@@ -1,0 +1,417 @@
+#include "config.h"
+#include "log.h"
+
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+
+// ---------------------------------------------------------------------------
+// Key names
+// ---------------------------------------------------------------------------
+
+struct KeyName {
+    const char* name;
+    BYTE vk;
+};
+
+// Friendly aliases first; the letter/digit/F-key ranges are handled
+// programmatically so this table stays short.
+static const KeyName kNamedKeys[] = {
+    { "UP",         VK_UP },        { "DOWN",       VK_DOWN },
+    { "LEFT",       VK_LEFT },      { "RIGHT",      VK_RIGHT },
+    { "SPACE",      VK_SPACE },     { "SPACEBAR",   VK_SPACE },
+    { "TAB",        VK_TAB },
+    { "RETURN",     VK_RETURN },    { "ENTER",      VK_RETURN },
+    { "CONTROL",    VK_CONTROL },   { "CTRL",       VK_CONTROL },
+    { "SHIFT",      VK_SHIFT },
+    { "ALT",        VK_MENU },      { "MENU",       VK_MENU },
+    { "ESCAPE",     VK_ESCAPE },    { "ESC",        VK_ESCAPE },
+    { "INSERT",     VK_INSERT },    { "INS",        VK_INSERT },
+    { "DELETE",     VK_DELETE },    { "DEL",        VK_DELETE },
+    { "HOME",       VK_HOME },      { "END",        VK_END },
+    { "PAGEUP",     VK_PRIOR },     { "PRIOR",      VK_PRIOR },
+    { "PAGEDOWN",   VK_NEXT },      { "NEXT",       VK_NEXT },
+    { "BACKSPACE",  VK_BACK },      { "BACK",       VK_BACK },
+    { "CAPSLOCK",   VK_CAPITAL },   { "PAUSE",      VK_PAUSE },
+    { "COMMA",      VK_OEM_COMMA }, { "PERIOD",     VK_OEM_PERIOD },
+    { "SLASH",      VK_OEM_2 },     { "SEMICOLON",  VK_OEM_1 },
+    { "APOSTROPHE", VK_OEM_7 },     { "GRAVE",      VK_OEM_3 },
+    { "TILDE",      VK_OEM_3 },     { "MINUS",      VK_OEM_MINUS },
+    { "EQUALS",     VK_OEM_PLUS },  { "LBRACKET",   VK_OEM_4 },
+    { "RBRACKET",   VK_OEM_6 },     { "BACKSLASH",  VK_OEM_5 },
+};
+
+// Parse a key name into a virtual-key code. Returns 0 on failure (0 is not a
+// usable VK, so it doubles as the error value).
+static BYTE ParseKeyName(const char* s)
+{
+    if (!s || !*s) {
+        return 0;
+    }
+
+    size_t len = strlen(s);
+
+    // Single letter or digit.
+    if (len == 1) {
+        char c = s[0];
+        if (c >= 'A' && c <= 'Z') return (BYTE)c;
+        if (c >= 'a' && c <= 'z') return (BYTE)(c - 'a' + 'A');
+        if (c >= '0' && c <= '9') return (BYTE)c;
+        return 0;
+    }
+
+    // F1 - F24
+    if ((s[0] == 'F' || s[0] == 'f') && len <= 3) {
+        bool digits = true;
+        for (size_t i = 1; i < len; ++i) {
+            if (s[i] < '0' || s[i] > '9') { digits = false; break; }
+        }
+        if (digits) {
+            int n = atoi(s + 1);
+            if (n >= 1 && n <= 24) {
+                return (BYTE)(VK_F1 + n - 1);
+            }
+        }
+    }
+
+    // NUMPAD0 - NUMPAD9
+    if (_strnicmp(s, "NUMPAD", 6) == 0 && len == 7 && s[6] >= '0' && s[6] <= '9') {
+        return (BYTE)(VK_NUMPAD0 + (s[6] - '0'));
+    }
+
+    // Raw hex escape hatch, e.g. 0x4D
+    if (len > 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) {
+        long v = strtol(s + 2, NULL, 16);
+        if (v > 0 && v <= 0xFF) {
+            return (BYTE)v;
+        }
+    }
+
+    for (size_t i = 0; i < _countof(kNamedKeys); ++i) {
+        if (_stricmp(s, kNamedKeys[i].name) == 0) {
+            return kNamedKeys[i].vk;
+        }
+    }
+    return 0;
+}
+
+const char* JhVkName(BYTE vk)
+{
+    // Rotating pool, not a single buffer: log lines routinely name two keys
+    // ("W -> UP"), and a single static would make both arguments print the same
+    // string. Four slots covers every call site here.
+    static char pool[4][16];
+    static unsigned turn = 0;
+    char* buf = pool[turn++ & 3];
+    const size_t cap = sizeof(pool[0]);
+
+    if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) {
+        buf[0] = (char)vk; buf[1] = 0;
+        return buf;
+    }
+    if (vk >= VK_F1 && vk <= VK_F24) {
+        _snprintf_s(buf, cap, _TRUNCATE, "F%d", vk - VK_F1 + 1);
+        return buf;
+    }
+    if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) {
+        _snprintf_s(buf, cap, _TRUNCATE, "NUMPAD%d", vk - VK_NUMPAD0);
+        return buf;
+    }
+    for (size_t i = 0; i < _countof(kNamedKeys); ++i) {
+        if (kNamedKeys[i].vk == vk) {
+            _snprintf_s(buf, cap, _TRUNCATE, "%s", kNamedKeys[i].name);
+            return buf;
+        }
+    }
+    _snprintf_s(buf, cap, _TRUNCATE, "0x%02X", vk);
+    return buf;
+}
+
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
+
+// The virtual key the 2001 engine actually tests for each action. Verified by
+// scanning Neutron.exe for references into the keystate array at 0x00509838:
+// every one of these indices has live xrefs.
+struct Action {
+    const char* name;
+    BYTE engineVk;
+};
+
+static const Action kActions[] = {
+    { "MoveForward",  VK_UP },
+    { "MoveBack",     VK_DOWN },
+    { "TurnLeft",     VK_LEFT },
+    { "TurnRight",    VK_RIGHT },
+    { "Jump",         VK_SHIFT },
+    { "Fire",         VK_RETURN },
+    { "GadgetScreen", VK_TAB },
+    { "Menu",         VK_ESCAPE },
+    { "Back",         VK_ESCAPE },
+};
+
+static const Action* FindAction(const char* name)
+{
+    for (size_t i = 0; i < _countof(kActions); ++i) {
+        if (_stricmp(name, kActions[i].name) == 0) {
+            return &kActions[i];
+        }
+    }
+    return NULL;
+}
+
+// ---------------------------------------------------------------------------
+// Presets
+// ---------------------------------------------------------------------------
+
+struct Pair { BYTE from, to; };
+
+// WASD movement plus SPACE for jump. Nothing stock is removed except SPACE's
+// secondary "open gadget screen" role, which TAB still covers.
+// W/A/S/D themselves have zero references in the game's keystate array, so
+// binding them cannot shadow an existing function.
+static const Pair kModernPreset[] = {
+    { 'W', VK_UP },
+    { 'S', VK_DOWN },
+    { 'A', VK_LEFT },
+    { 'D', VK_RIGHT },
+    { VK_SPACE, VK_SHIFT },
+};
+
+// ---------------------------------------------------------------------------
+// Parsing
+// ---------------------------------------------------------------------------
+
+// Accept the usual spellings so nobody has to guess: 1/0, on/off, yes/no,
+// true/false. Anything unrecognised keeps the current value.
+static bool ParseBool(const char* s, bool current)
+{
+    if (!s || !*s) {
+        return current;
+    }
+    if (_stricmp(s, "1") == 0 || _stricmp(s, "on") == 0 ||
+        _stricmp(s, "yes") == 0 || _stricmp(s, "true") == 0) {
+        return true;
+    }
+    if (_stricmp(s, "0") == 0 || _stricmp(s, "off") == 0 ||
+        _stricmp(s, "no") == 0 || _stricmp(s, "false") == 0) {
+        return false;
+    }
+    return current;
+}
+
+void JhConfigDefaults(JhConfig& cfg)
+{
+    cfg.present = false;
+    cfg.identity = true;
+    cfg.logLevel = JH_LOG_INFO;
+    cfg.remapCount = 0;
+    // Off by default: with no controls.ini the game must behave exactly as it
+    // shipped, and pausing on focus loss is what it shipped with.
+    cfg.suppressFocusLoss = false;
+    cfg.widescreen = false;
+    cfg.widescreenWidth = 848;   // 848/480 = 1.767, and 848*3 = 2544 still fits 2560
+    cfg.widescreenHud = true;
+    for (int i = 0; i < 256; ++i) {
+        cfg.map[i] = (BYTE)i;
+    }
+}
+
+static char* Trim(char* s)
+{
+    while (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n') {
+        ++s;
+    }
+    char* end = s + strlen(s);
+    while (end > s) {
+        char c = end[-1];
+        if (c != ' ' && c != '\t' && c != '\r' && c != '\n') {
+            break;
+        }
+        *--end = 0;
+    }
+    return s;
+}
+
+static void Bind(JhConfig& cfg, BYTE physical, BYTE engine, const char* why)
+{
+    if (physical == 0) {
+        return;
+    }
+    if (cfg.map[physical] != physical && cfg.map[physical] != engine) {
+        JH_INFO("config: warning - %s is bound twice (was -> %s, now -> %s)",
+                JhVkName(physical), JhVkName(cfg.map[physical]), JhVkName(engine));
+    }
+    cfg.map[physical] = engine;
+    JH_DEBUG("config: bind %s -> %s (%s)", JhVkName(physical), JhVkName(engine), why);
+}
+
+static void ApplyPreset(JhConfig& cfg, const char* preset)
+{
+    if (_stricmp(preset, "modern") == 0) {
+        for (size_t i = 0; i < _countof(kModernPreset); ++i) {
+            Bind(cfg, kModernPreset[i].from, kModernPreset[i].to, "preset=modern");
+        }
+        JH_INFO("config: applied preset 'modern'");
+    } else if (_stricmp(preset, "original") == 0 || _stricmp(preset, "stock") == 0) {
+        JH_INFO("config: preset 'original' - identity mapping");
+    } else {
+        JH_INFO("config: warning - unknown preset '%s', treating as 'original'", preset);
+    }
+}
+
+// Read the whole file. controls.ini is a handful of lines; a 64 KB ceiling is
+// generous and avoids any streaming logic inside DllMain.
+static char* ReadWholeFile(const char* path, DWORD* sizeOut)
+{
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                           NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) {
+        return NULL;
+    }
+    DWORD size = GetFileSize(h, NULL);
+    if (size == INVALID_FILE_SIZE || size > 64 * 1024) {
+        CloseHandle(h);
+        return NULL;
+    }
+    char* buf = (char*)HeapAlloc(GetProcessHeap(), 0, size + 1);
+    if (!buf) {
+        CloseHandle(h);
+        return NULL;
+    }
+    DWORD got = 0;
+    if (!ReadFile(h, buf, size, &got, NULL)) {
+        got = 0;
+    }
+    CloseHandle(h);
+    buf[got] = 0;
+    *sizeOut = got;
+    return buf;
+}
+
+bool JhConfigLoad(JhConfig& cfg, const char* iniPath)
+{
+    JhConfigDefaults(cfg);
+
+    DWORD size = 0;
+    char* text = ReadWholeFile(iniPath, &size);
+    if (!text) {
+        JH_INFO("config: %s not found - identity mapping, hook is a no-op", iniPath);
+        return false;
+    }
+    cfg.present = true;
+    JH_INFO("config: loaded %s (%lu bytes)", iniPath, (unsigned long)size);
+
+    // Two passes over an untouched buffer. Pass 0 handles [general] so that
+    // `log = debug` is live before the binds are logged and `preset` is applied
+    // before the explicit per-action overrides that must win over it. Each line
+    // is copied out first, because tokenising a value is destructive and pass 1
+    // has to see the original text again.
+    char section[64];
+    char line[512];
+    for (int pass = 0; pass < 2; ++pass) {
+        const char* p = text;
+        section[0] = 0;
+        while (*p) {
+            const char* eol = strchr(p, '\n');
+            size_t len = eol ? (size_t)(eol - p) : strlen(p);
+            if (len >= sizeof(line)) {
+                len = sizeof(line) - 1;
+            }
+            memcpy(line, p, len);
+            line[len] = 0;
+            p = eol ? eol + 1 : p + strlen(p);
+
+            char* semi = strpbrk(line, ";#");
+            if (semi) {
+                *semi = 0;
+            }
+            char* s = Trim(line);
+            if (*s == 0) {
+                continue;
+            }
+
+            if (*s == '[') {
+                char* close = strchr(s, ']');
+                if (close) {
+                    *close = 0;
+                    strncpy_s(section, sizeof(section), Trim(s + 1), _TRUNCATE);
+                }
+                continue;
+            }
+
+            char* eq = strchr(s, '=');
+            if (!eq) {
+                continue;
+            }
+            *eq = 0;
+            char* key = Trim(s);
+            char* val = Trim(eq + 1);
+
+            if (pass == 0 && _stricmp(section, "general") == 0) {
+                if (_stricmp(key, "log") == 0) {
+                    if (_stricmp(val, "off") == 0)        cfg.logLevel = JH_LOG_OFF;
+                    else if (_stricmp(val, "debug") == 0) cfg.logLevel = JH_LOG_DEBUG;
+                    else                                  cfg.logLevel = JH_LOG_INFO;
+                    g_jhLogLevel = cfg.logLevel;
+                } else if (_stricmp(key, "preset") == 0) {
+                    ApplyPreset(cfg, val);
+                }
+            } else if (pass == 0 && _stricmp(section, "video") == 0) {
+                if (_stricmp(key, "Widescreen") == 0) {
+                    cfg.widescreen = ParseBool(val, cfg.widescreen);
+                } else if (_stricmp(key, "Width") == 0) {
+                    int w = atoi(val);
+                    if (w > 0) {
+                        cfg.widescreenWidth = w;
+                    }
+                } else if (_stricmp(key, "WidescreenHud") == 0) {
+                    cfg.widescreenHud = ParseBool(val, cfg.widescreenHud);
+                }
+            } else if (pass == 0 && _stricmp(section, "compat") == 0) {
+                if (_stricmp(key, "SuppressFocusLoss") == 0) {
+                    cfg.suppressFocusLoss = ParseBool(val, cfg.suppressFocusLoss);
+                    JH_INFO("config: SuppressFocusLoss = %s",
+                            cfg.suppressFocusLoss ? "on" : "off");
+                }
+            } else if (pass == 1 && _stricmp(section, "keyboard") == 0) {
+                const Action* act = FindAction(key);
+                if (!act) {
+                    JH_INFO("config: warning - unknown action '%s'", key);
+                } else {
+                    // Comma or space separated list of physical keys.
+                    char* ctx = NULL;
+                    for (char* tok = strtok_s(val, ", \t", &ctx); tok;
+                         tok = strtok_s(NULL, ", \t", &ctx)) {
+                        BYTE vk = ParseKeyName(tok);
+                        if (vk == 0) {
+                            JH_INFO("config: warning - unknown key '%s' for %s", tok, key);
+                        } else {
+                            Bind(cfg, vk, act->engineVk, key);
+                        }
+                    }
+                }
+            } else if (pass == 1 && _stricmp(section, "remap") == 0) {
+                BYTE from = ParseKeyName(key);
+                BYTE to = ParseKeyName(val);
+                if (from == 0 || to == 0) {
+                    JH_INFO("config: warning - bad [remap] line '%s = %s'", key, val);
+                } else {
+                    Bind(cfg, from, to, "remap");
+                }
+            }
+        }
+    }
+
+    HeapFree(GetProcessHeap(), 0, text);
+
+    cfg.remapCount = 0;
+    for (int i = 0; i < 256; ++i) {
+        if (cfg.map[i] != (BYTE)i) {
+            ++cfg.remapCount;
+        }
+    }
+    cfg.identity = (cfg.remapCount == 0);
+    return true;
+}

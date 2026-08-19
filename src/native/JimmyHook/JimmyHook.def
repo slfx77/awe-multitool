@@ -1,0 +1,12 @@
+; The five exports of the real dinput8.dll. OMT2.dll only imports
+; DirectInput8Create, but DDrawCompat and any COM consumer may ask for the
+; others, so all five are forwarded.
+LIBRARY dinput8
+EXPORTS
+    DirectInput8Create
+    ; PRIVATE keeps the COM entry points out of the generated import library,
+    ; which is what LNK4104 asks for. They are still real exports.
+    DllCanUnloadNow PRIVATE
+    DllGetClassObject PRIVATE
+    DllRegisterServer PRIVATE
+    DllUnregisterServer PRIVATE

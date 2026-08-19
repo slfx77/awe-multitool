@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/JimmyPCTool/JimmyPCTool.csproj" />
+  <Project Path="tests/JimmyPCTool.Tests/JimmyPCTool.Tests.csproj" />
+</Solution>

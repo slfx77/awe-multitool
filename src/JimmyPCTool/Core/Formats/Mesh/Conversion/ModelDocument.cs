@@ -1,0 +1,264 @@
+using System.Numerics;
+
+namespace JimmyPCTool.Core.Formats.Mesh.Conversion;
+
+/// <summary>
+/// Renderer-neutral scene description sitting between the game's parsers and the glTF exporter.
+/// </summary>
+/// <remarks>
+/// Flat and index-referenced, mirroring glTF: nodes point at meshes by index, primitives at materials,
+/// materials at textures. Level assembly adds geometry once and then one node per placement.
+/// </remarks>
+public sealed class ModelDocument
+{
+    public required string Name { get; init; }
+
+    public List<ModelScene> Scenes { get; } = [];
+
+    public List<ModelNode> Nodes { get; } = [];
+
+    public List<ModelMesh> Meshes { get; } = [];
+
+    public List<RenderMaterial> Materials { get; } = [];
+
+    public List<ModelTexture> Textures { get; } = [];
+
+    /// <summary>Timing for the morph targets carried by this document's primitives.</summary>
+    public ModelMorphAnimation? Animation { get; set; }
+
+    public int TriangleCount { get; set; }
+
+    /// <summary>
+    /// Decides each material's wrap mode from the texture coordinates actually used with it.
+    /// </summary>
+    /// <remarks>
+    /// A material whose every coordinate lands inside the sheet is clamped; one that runs outside it
+    /// is tiling deliberately and keeps repeating. The tolerance covers coordinates that reach
+    /// exactly 0 or 1, which is the common case and not tiling.
+    /// </remarks>
+    public void ApplyTextureWrapFromUvBounds()
+    {
+        const float tolerance = 1f / 512f;
+
+        var repeats = new bool[Materials.Count];
+        foreach (var primitive in Meshes.SelectMany(mesh => mesh.Primitives))
+        {
+            if ((uint)primitive.MaterialIndex >= (uint)repeats.Length || repeats[primitive.MaterialIndex])
+            {
+                continue;
+            }
+
+            foreach (var uv in primitive.Vertices.Select(vertex => vertex.TexCoord))
+            {
+                if (uv.X < -tolerance || uv.X > 1f + tolerance ||
+                    uv.Y < -tolerance || uv.Y > 1f + tolerance)
+                {
+                    repeats[primitive.MaterialIndex] = true;
+                    break;
+                }
+            }
+        }
+
+        for (var i = 0; i < Materials.Count; i++)
+        {
+            Materials[i].RepeatTexture = repeats[i];
+        }
+    }
+
+    /// <summary>
+    /// Recomputes <see cref="TriangleCount"/> by walking the scene graph.
+    /// </summary>
+    /// <remarks>
+    /// Counting the mesh list instead would undercount an instanced document: a level places one
+    /// sprite quad under forty-seven tree nodes, and what the viewer draws is forty-seven of them.
+    /// </remarks>
+    public void RecomputeTriangleCount()
+    {
+        var perMesh = Meshes.Select(mesh => mesh.Primitives.Sum(p => p.TriangleCount)).ToArray();
+        var visited = new HashSet<int>();
+        var total = 0;
+
+        var roots = Scenes.Count > 0
+            ? Scenes.SelectMany(static s => s.RootNodeIndices)
+            : Enumerable.Range(0, Nodes.Count);
+
+        var pending = new Stack<int>(roots);
+        while (pending.Count > 0)
+        {
+            var index = pending.Pop();
+            if ((uint)index >= (uint)Nodes.Count || !visited.Add(index))
+            {
+                continue;
+            }
+
+            var node = Nodes[index];
+            if (node.MeshIndex is { } meshIndex && (uint)meshIndex < (uint)perMesh.Length)
+            {
+                total += perMesh[meshIndex];
+            }
+
+            foreach (var child in node.ChildNodeIndices)
+            {
+                pending.Push(child);
+            }
+        }
+
+        TriangleCount = total;
+    }
+}
+
+public sealed class ModelScene
+{
+    public required string Name { get; init; }
+
+    public List<int> RootNodeIndices { get; } = [];
+}
+
+public sealed class ModelNode
+{
+    public required string Name { get; init; }
+
+    public int? MeshIndex { get; init; }
+
+    public Matrix4x4 Transform { get; init; } = Matrix4x4.Identity;
+
+    public List<int> ChildNodeIndices { get; } = [];
+
+    /// <summary>
+    /// How a viewer should orient this node at render time, or <see langword="null"/> for ordinary
+    /// static geometry.
+    /// </summary>
+    /// <remarks>
+    /// glTF has no billboard concept, so the flag travels as node <c>extras</c> and reaches three.js
+    /// as <c>userData</c>. Exported to another tool the node is simply a quad facing the camera's
+    /// resting direction, which is the best a static format can do.
+    /// </remarks>
+    public ModelBillboard? Billboard { get; init; }
+
+    /// <summary>
+    /// Marks this node (and everything under it) as the level's sky.
+    /// </summary>
+    /// <remarks>
+    /// The engine draws the sky dome centred on the camera, behind everything, so a viewer must
+    /// exclude it from framing and collision and re-centre it every frame. The flag travels as node
+    /// <c>extras</c> the same way <see cref="Billboard"/> does.
+    /// </remarks>
+    public bool Sky { get; init; }
+}
+
+/// <summary>
+/// Playback timing for a document's morph targets.
+/// </summary>
+/// <remarks>
+/// <paramref name="FrameTimes"/> holds one entry per pose in seconds, starting with the rest pose:
+/// entry 0 is the base mesh and entry <c>i + 1</c> is morph target <c>i</c>. Playing the animation
+/// means holding each pose's weight at 1 while every other is 0, interpolating in between.
+/// </remarks>
+public sealed record ModelMorphAnimation(string Name, IReadOnlyList<float> FrameTimes);
+
+/// <summary>How a billboarded node tracks the camera.</summary>
+public enum ModelBillboard
+{
+    /// <summary>Yaw only, staying upright. What a sprite tree does.</summary>
+    Axial,
+
+    /// <summary>Full facing, including pitch.</summary>
+    Spherical,
+}
+
+public sealed class ModelMesh
+{
+    public required string Name { get; init; }
+
+    public List<ModelPrimitive> Primitives { get; } = [];
+}
+
+public sealed class ModelPrimitive
+{
+    public required string Name { get; init; }
+
+    public int MaterialIndex { get; init; } = -1;
+
+    public required ModelVertex[] Vertices { get; init; }
+
+    public required int[] Indices { get; init; }
+
+    /// <summary>
+    /// Vertex position deltas from the rest pose, one array per animation frame after the first.
+    /// Each inner array runs parallel to <see cref="Vertices"/>.
+    /// </summary>
+    /// <remarks>
+    /// This is how the game's characters animate: no skeleton, just whole-mesh snapshots per
+    /// keyframe. glTF calls them morph targets and stores them as deltas, so the rest pose is
+    /// frame 0 and every later frame becomes one target.
+    /// </remarks>
+    public IReadOnlyList<Vector3[]> MorphTargets { get; init; } = [];
+
+    public int TriangleCount => Indices.Length / 3;
+}
+
+public readonly record struct ModelVertex(
+    Vector3 Position,
+    Vector3 Normal,
+    Vector4 Color,
+    Vector2 TexCoord);
+
+public sealed class RenderMaterial
+{
+    public required string Name { get; init; }
+
+    public Vector4 BaseColor { get; set; } = Vector4.One;
+
+    public int? TextureIndex { get; set; }
+
+    public ModelAlphaMode AlphaMode { get; set; } = ModelAlphaMode.Opaque;
+
+    public float AlphaCutoff { get; set; } = 0.5f;
+
+    public bool DoubleSided { get; set; }
+
+    /// <summary>
+    /// Whether the texture should tile. False clamps it to its edges.
+    /// </summary>
+    /// <remarks>
+    /// Set from the geometry rather than assumed: a UV island lying flush against the edge of its
+    /// sheet pulls in the opposite edge under bilinear filtering, which shows up as a stripe of the
+    /// wrong colour along a border. Clamping everything is equally wrong — plenty of surfaces here
+    /// genuinely tile, reaching a <c>u</c> of 34.
+    /// </remarks>
+    public bool RepeatTexture { get; set; } = true;
+
+    /// <summary>
+    /// Whether to emit an unlit material. These are fixed-function-era surfaces whose colour is
+    /// already baked, so unlit is usually closer to the original than a PBR response.
+    /// </summary>
+    public bool Unlit { get; set; } = true;
+}
+
+public sealed class ModelTexture
+{
+    public required string Name { get; init; }
+
+    /// <summary>Already-encoded PNG. Nothing downstream sees raw pixels.</summary>
+    public required byte[] PngBytes { get; init; }
+
+    /// <summary>Source chunk id, used to deduplicate textures shared across materials.</summary>
+    public int SourceChunkId { get; init; } = -1;
+
+    public int Width { get; init; }
+
+    public int Height { get; init; }
+
+    /// <summary>
+    /// Whether the decoded image contains fully transparent pixels. Canvases carry a colour key
+    /// rather than an alpha channel, so this is what tells a material it needs alpha testing.
+    /// </summary>
+    public bool HasTransparency { get; init; }
+}
+
+public enum ModelAlphaMode
+{
+    Opaque,
+    Mask,
+    Blend,
+}

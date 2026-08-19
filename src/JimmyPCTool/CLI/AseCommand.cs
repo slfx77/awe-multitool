@@ -1,0 +1,199 @@
+using System.CommandLine;
+using System.Diagnostics;
+using JimmyPCTool.Core.Formats.Mesh.Ase;
+using JimmyPCTool.Core.Formats.Mesh.Conversion;
+using Spectre.Console;
+
+namespace JimmyPCTool.CLI;
+
+/// <summary>Exports the game's 3ds Max ASCII character and prop meshes to glTF binary.</summary>
+public static class AseCommand
+{
+    public static Command Create()
+    {
+        var inputArgument = new Argument<string>("input")
+        {
+            Description = "An .ASE file, or a directory of them",
+        };
+        var outputOption = new Option<string>("-o", "--output")
+        {
+            Description = "Output directory for .glb files",
+            DefaultValueFactory = _ => "TestOutput",
+        };
+        var noTexturesOption = new Option<bool>("--no-textures")
+        {
+            Description = "Skip texture lookup, exporting untextured geometry",
+        };
+        var verboseOption = new Option<bool>("-v", "--verbose")
+        {
+            Description = "Report every exported model",
+        };
+        var groupsOption = new Option<bool>("-g", "--groups")
+        {
+            Description = "List the characters the meshes group into, and exit without exporting",
+        };
+
+        var command = new Command("ase", "Export 3ds Max ASCII meshes (.ASE) to glTF (.glb)");
+        command.Arguments.Add(inputArgument);
+        command.Options.Add(outputOption);
+        command.Options.Add(noTexturesOption);
+        command.Options.Add(verboseOption);
+        command.Options.Add(groupsOption);
+
+        command.SetAction((parseResult, cancellationToken) => Task.FromResult(
+            parseResult.GetValue(groupsOption)
+                ? ListGroups(parseResult.GetValue(inputArgument)!)
+                : Execute(
+                    parseResult.GetValue(inputArgument)!,
+                    parseResult.GetValue(outputOption)!,
+                    !parseResult.GetValue(noTexturesOption),
+                    parseResult.GetValue(verboseOption),
+                    cancellationToken)));
+
+        return command;
+    }
+
+    /// <summary>Prints the characters the directory groups into, and what the engine calls them.</summary>
+    internal static int ListGroups(string input)
+    {
+        var directory = Directory.Exists(input) ? input : Path.GetDirectoryName(Path.GetFullPath(input));
+        if (directory is null || !Directory.Exists(directory))
+        {
+            AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
+            return 1;
+        }
+
+        var table = AseClassTable.Default;
+        var characters = new AseCompanionIndex(directory, table).GroupCharacters();
+
+        foreach (var character in characters)
+        {
+            // Through the group, not the base file: a group's base can be a mesh the table never
+            // named, and reading the class off it would report the whole character as unclaimed.
+            var owner = character.ClassName;
+            var texture = character.AnimationPaths
+                .Prepend(character.BasePath)
+                .Select(table.TextureFor)
+                .FirstOrDefault(static t => t is not null);
+            AnsiConsole.MarkupLine(
+                $"[green]{Markup.Escape(character.Name)}[/] " +
+                $"[grey]{Markup.Escape(owner ?? "unclaimed")}" +
+                (texture is null ? "" : $" · {Markup.Escape(texture)}") + "[/]");
+
+            foreach (var file in character.AnimationPaths.Prepend(character.BasePath))
+            {
+                var mark = file == character.BasePath ? "*" : " ";
+                AnsiConsole.MarkupLine(
+                    $"    {mark} {Markup.Escape(Path.GetFileNameWithoutExtension(file))}");
+            }
+        }
+
+        var grouped = characters.Sum(c => c.AnimationPaths.Count + 1);
+        AnsiConsole.WriteLine();
+        AnsiConsole.MarkupLine(
+            $"[bold]{characters.Count} character(s)[/] over {grouped} file(s); " +
+            $"{characters.Count(c => c.AnimationPaths.Count > 0)} have more than one animation.");
+        return 0;
+    }
+
+    internal static int Execute(
+        string input, string output, bool withTextures, bool verbose,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        string[] files;
+        if (Directory.Exists(input))
+        {
+            files = Directory.GetFiles(input, "*.ase", SearchOption.AllDirectories);
+        }
+        else if (File.Exists(input))
+        {
+            files = [input];
+        }
+        else
+        {
+            AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
+            return 1;
+        }
+
+        Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+
+        var stopwatch = Stopwatch.StartNew();
+        var exported = 0;
+        var failed = 0;
+        var animated = 0;
+        var totalTriangles = 0;
+        var textures = withTextures && files.Length > 0 ? GameTextureLibrary.ForFile(files[0]) : null;
+
+        // Animation files carry no surface of their own; they borrow one from the character's base
+        // mesh, which lives beside them.
+        var companions = files.Length > 0 && Path.GetDirectoryName(Path.GetFullPath(files[0])) is { } dir
+            ? new AseCompanionIndex(dir)
+            : null;
+        var borrowed = 0;
+
+        foreach (var file in files)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            try
+            {
+                var scene = AseParser.Parse(File.ReadAllText(file), Path.GetFileNameWithoutExtension(file));
+                var donor = companions?.FindDonor(scene, file);
+                var document = AseSceneBuilder.Build(scene, textures, donor);
+                if (donor is not null)
+                {
+                    borrowed++;
+                }
+                var (path, triangles) = GltfModelExporter.Save(document, output, scene.Name);
+
+                if (path is null)
+                {
+                    continue;
+                }
+
+                exported++;
+                totalTriangles += triangles;
+                if (document.Animation is not null)
+                {
+                    animated++;
+                }
+
+                if (verbose)
+                {
+                    var frames = document.Animation is { } a ? $", {a.FrameTimes.Count} frame(s)" : "";
+                    var from = donor is null ? "" : $", surface from {donor.Name}";
+                    AnsiConsole.MarkupLine(
+                        $"[green]{Markup.Escape(scene.Name)}[/] {scene.Objects.Count} object(s), " +
+                        $"{document.Textures.Count} texture(s), {triangles:N0} triangles{frames}" +
+                        Markup.Escape(from));
+                }
+            }
+            catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or IOException)
+            {
+                failed++;
+                AnsiConsole.MarkupLine(
+                    $"[red]{Markup.Escape(Path.GetFileName(file))}: {Markup.Escape(ex.Message)}[/]");
+            }
+        }
+
+        stopwatch.Stop();
+        AnsiConsole.MarkupLine(
+            $"Exported [green]{exported}[/] mesh(es), {animated} animated, " +
+            $"{borrowed} textured from a sibling, {totalTriangles:N0} triangles" +
+            (failed > 0 ? $", [red]{failed} failed[/]" : "") +
+            $" in {stopwatch.Elapsed.TotalSeconds:F2}s");
+
+        if (textures is { Missing.Count: > 0 })
+        {
+            // These are the artist's working textures; they were never included in the build.
+            AnsiConsole.MarkupLine(
+                $"[yellow]{textures.Missing.Count} texture(s) referenced but not shipped:[/] " +
+                Markup.Escape(string.Join(", ", textures.Missing.Order(StringComparer.OrdinalIgnoreCase).Take(12))) +
+                (textures.Missing.Count > 12 ? ", …" : ""));
+        }
+
+        return failed > 0 ? 1 : 0;
+    }
+}

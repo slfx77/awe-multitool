@@ -1,0 +1,714 @@
+{
+ "classes": [
+  {
+   "code": "3ABD",
+   "class": "C3DAbductee",
+   "ctor": "0x4076e0",
+   "ase": "abductstruggle.ase"
+  },
+  {
+   "code": "3AIO",
+   "class": "C3DAIOmtObj",
+   "ctor": "0x40ae30"
+  },
+  {
+   "code": "3AIT",
+   "class": "C3DAITrigger",
+   "ctor": "0x40ba70"
+  },
+  {
+   "code": "3ANI",
+   "class": "C3DAnimatedSprite",
+   "ctor": "0x40e880"
+  },
+  {
+   "code": "3ARR",
+   "class": "C3DArrow",
+   "ctor": "0x40f2d0"
+  },
+  {
+   "code": "3BAL",
+   "class": "C3DBalloon",
+   "ctor": "0x40f710"
+  },
+  {
+   "code": "3BAS",
+   "class": "C3DBaseball",
+   "ctor": "0x40fc50"
+  },
+  {
+   "code": "3BEN",
+   "class": "C3DBenny",
+   "ctor": "0x410340",
+   "ase": "bennywalk.ase"
+  },
+  {
+   "code": "3BIG",
+   "class": "C3DYokBigdoor",
+   "ctor": "0x448fe0",
+   "omt": "objectslevel5a.omt",
+   "omtIndex": 3
+  },
+  {
+   "code": "3BPU",
+   "class": "C3DBaseballPickup",
+   "ctor": "0x410090"
+  },
+  {
+   "code": "3BUB",
+   "class": "C3DBubble",
+   "ctor": "0x410840"
+  },
+  {
+   "code": "3BUP",
+   "class": "C3DBubblePickup",
+   "ctor": "0x410e47"
+  },
+  {
+   "code": "3BUS",
+   "class": "C3DBush"
+  },
+  {
+   "code": "3BUT",
+   "class": "C3DButton",
+   "ctor": "0x4115c0",
+   "ase": "Down.ase"
+  },
+  {
+   "code": "3CAM",
+   "class": "C3DCutSceneCamera",
+   "ctor": "0x415abd"
+  },
+  {
+   "code": "3CAR",
+   "class": "C3DCarl",
+   "ctor": "0x413af0",
+   "ase": "carlwalk.ase"
+  },
+  {
+   "code": "3CHI",
+   "class": "C3DChick"
+  },
+  {
+   "code": "3CHK",
+   "class": "C3DCheckPoint",
+   "ctor": "0x414247"
+  },
+  {
+   "code": "3CIN",
+   "class": "C3DCindy",
+   "ctor": "0x414db0",
+   "ase": "cindwave.ase"
+  },
+  {
+   "code": "3CML",
+   "class": "C3DCamel",
+   "ctor": "0x412150",
+   "omt": "camel.omt"
+  },
+  {
+   "code": "3CON",
+   "class": "C3DCone",
+   "ctor": "0x4152a0"
+  },
+  {
+   "code": "3COR",
+   "class": "C3DCorona",
+   "ctor": "0x4154b0",
+   "ase": "3darrow.ase"
+  },
+  {
+   "code": "3CUB",
+   "class": "C3DCube",
+   "ctor": "0x461320"
+  },
+  {
+   "code": "3DIG",
+   "class": "C3DDigger",
+   "ctor": "0x416fc2"
+  },
+  {
+   "code": "3DIN",
+   "class": "C3DDino",
+   "ctor": "0x41721c",
+   "ase": "dinowalk.ase"
+  },
+  {
+   "code": "3DOR",
+   "class": "C3DYokDoor",
+   "ctor": "0x449cb0"
+  },
+  {
+   "code": "3DUD",
+   "class": "C3DDoorUpDown",
+   "ctor": "0x4174f0"
+  },
+  {
+   "code": "3EYE",
+   "class": "C3DEye",
+   "ctor": "0x418090",
+   "ase": "eye.ase"
+  },
+  {
+   "code": "3FAN",
+   "class": "C3DFan",
+   "ctor": "0x418390",
+   "ase": "fan.ase"
+  },
+  {
+   "code": "3FER",
+   "class": "C3DFerris",
+   "ctor": "0x418cc0",
+   "ase": "wheel.ase"
+  },
+  {
+   "code": "3FIS",
+   "class": "C3DDarwinFish",
+   "ctor": "0x416ac0",
+   "ase": "darwinwalk.ase"
+  },
+  {
+   "code": "3FLA",
+   "class": "C3DFlag",
+   "ctor": "0x41964b"
+  },
+  {
+   "code": "3FLE",
+   "class": "C3DFleetCommander",
+   "ctor": "0x41987e",
+   "ase": "commandertalk.ase"
+  },
+  {
+   "code": "3FOW",
+   "class": "C3DFowl",
+   "ctor": "0x41b0a0",
+   "ase": "fowlwalk.ase"
+  },
+  {
+   "code": "3FUE",
+   "class": "C3DRocketFuel",
+   "ctor": "0x43d530"
+  },
+  {
+   "code": "3GAT",
+   "class": "C3DGate1",
+   "ctor": "0x41bca0",
+   "omt": "objects.omt",
+   "omtIndex": 1
+  },
+  {
+   "code": "3GEY",
+   "class": "C3DGeyser",
+   "ctor": "0x41bfd0",
+   "omt": "objectslevel5a.omt",
+   "omtIndex": 8
+  },
+  {
+   "code": "3GIR",
+   "class": "C3DGirlEatingPlant",
+   "ctor": "0x41c2d0",
+   "ase": "plantwalk.ase"
+  },
+  {
+   "code": "3GOD",
+   "class": "C3DGoddard",
+   "ctor": "0x41c810",
+   "ase": "godfly.ASE"
+  },
+  {
+   "code": "3GRI",
+   "class": "C3DGrill",
+   "ctor": "0x41f1a0",
+   "ase": "grillopen.ase"
+  },
+  {
+   "code": "3GUA",
+   "class": "C3DYokianGuard",
+   "ctor": "0x44b220",
+   "ase": "guardwalk.ASE"
+  },
+  {
+   "code": "3HAR",
+   "class": "C3DHarrier",
+   "ctor": "0x41f4a0",
+   "ase": "choper.ase"
+  },
+  {
+   "code": "3HEL",
+   "class": "C3DHelmet",
+   "ctor": "0x41fd70"
+  },
+  {
+   "code": "3HOO",
+   "class": "C3DHook",
+   "ctor": "0x420060",
+   "ase": "hook.ase"
+  },
+  {
+   "code": "3HUG",
+   "class": "C3DHugh",
+   "ctor": "0x42044c",
+   "ase": "hughtalk.ase"
+  },
+  {
+   "code": "3HUM",
+   "class": "C3DHumphrey",
+   "ctor": "0x42084b",
+   "ase": "humprun.ase"
+  },
+  {
+   "code": "3HYD",
+   "class": "C3DHydrant",
+   "ctor": "0x420df0",
+   "ase": "waterhydrant.ase"
+  },
+  {
+   "code": "3JEE",
+   "class": "C3DJeep",
+   "ctor": "0x4211a0"
+  },
+  {
+   "code": "3JIM",
+   "class": "C3DJimmy",
+   "ctor": "0x422160"
+  },
+  {
+   "code": "3KIT",
+   "class": "C3DKitty",
+   "ctor": "0x42b800",
+   "ase": "catrun.ase"
+  },
+  {
+   "code": "3LAS",
+   "class": "C3DLaserTrigger",
+   "ctor": "0x42c050",
+   "omt": "objectslevel5a.omt",
+   "omtIndex": 1
+  },
+  {
+   "code": "3LCO",
+   "class": "C3DLightCone",
+   "ctor": "0x42d410",
+   "ase": "lightcone.ase"
+  },
+  {
+   "code": "3LEA",
+   "class": "C3DLeaves",
+   "ctor": "0x42c6f0"
+  },
+  {
+   "code": "3LIB",
+   "class": "C3DLibby",
+   "ctor": "0x42cd40",
+   "ase": "libytalk.ase"
+  },
+  {
+   "code": "3LIG",
+   "class": "C3DLight",
+   "ctor": "0x461990"
+  },
+  {
+   "code": "3LIO",
+   "class": "C3DLightObj",
+   "ctor": "0x42dba0"
+  },
+  {
+   "code": "3MCA",
+   "class": "C3DMultiCutScene",
+   "ctor": "0x4308d0"
+  },
+  {
+   "code": "3MEP",
+   "class": "C3DMetalPickup",
+   "ctor": "0x42e8e0"
+  },
+  {
+   "code": "3MER",
+   "class": "C3DMerryGo",
+   "ctor": "0x42e220",
+   "omt": "objects.omt",
+   "omtIndex": 16
+  },
+  {
+   "code": "3MIN",
+   "class": "C3DMine",
+   "ctor": "0x42efa0",
+   "ase": "missile.ase"
+  },
+  {
+   "code": "3MOM",
+   "class": "C3DJudy",
+   "ctor": "0x42b2d0",
+   "ase": "judyfix.ase"
+  },
+  {
+   "code": "3MOV",
+   "class": "C3DMover",
+   "ctor": "0x42f9f0",
+   "omt": "objectslevel5a.omt",
+   "omtIndex": 0
+  },
+  {
+   "code": "3MUS",
+   "class": "C3DMusicTrigger",
+   "ctor": "0x431a20"
+  },
+  {
+   "code": "3MUT",
+   "class": "C3DMutantFish",
+   "ctor": "0x432170",
+   "ase": "fish1r.ase"
+  },
+  {
+   "code": "3NC2",
+   "class": "C3DNeuCar2",
+   "ctor": "0x4327f2",
+   "ase": "car.ase"
+  },
+  {
+   "code": "3NCA",
+   "class": "C3DNeuCar",
+   "ctor": "0x432582",
+   "ase": "car.ase"
+  },
+  {
+   "code": "3NEU",
+   "class": "C3DNeutron",
+   "ctor": "0x4329a0"
+  },
+  {
+   "code": "3NIC",
+   "class": "C3DNick",
+   "ctor": "0x433490",
+   "ase": "nicktalkboard.ase"
+  },
+  {
+   "code": "3OCT",
+   "class": "C3DOctapuke",
+   "ctor": "0x433e70",
+   "ase": "octo.ase"
+  },
+  {
+   "code": "3OMT",
+   "class": "C3DOmtObj",
+   "ctor": "0x434530"
+  },
+  {
+   "code": "3PAS",
+   "class": "C3DPasscard",
+   "ctor": "0x434880"
+  },
+  {
+   "code": "3PAT",
+   "class": "C3DPatrolPoint",
+   "ctor": "0x434b30"
+  },
+  {
+   "code": "3PEN",
+   "class": "C3DPendulum",
+   "ctor": "0x434f60",
+   "ase": "chain.ase"
+  },
+  {
+   "code": "3PHO",
+   "class": "C3DPhoneBooth",
+   "ctor": "0x4355a0",
+   "omt": "phone.omt",
+   "omtIndex": 0
+  },
+  {
+   "code": "3PIC",
+   "class": "C3DPickupItem",
+   "ctor": "0x4358b0"
+  },
+  {
+   "code": "3PIR",
+   "class": "C3DPirate",
+   "ctor": "0x436c40",
+   "ase": "viking.ase"
+  },
+  {
+   "code": "3POD",
+   "class": "C3DPod",
+   "ctor": "0x43b990",
+   "omt": "objects.omt",
+   "omtIndex": 6,
+   "ase": "pointarrow.ase"
+  },
+  {
+   "code": "3PRO",
+   "class": "C3DProjectile",
+   "ctor": "0x43bf10"
+  },
+  {
+   "code": "3RCK",
+   "class": "C3DRocket",
+   "ctor": "0x43d090",
+   "omt": "objects.omt",
+   "omtIndex": 15
+  },
+  {
+   "code": "3RED",
+   "class": "C3DRedNeutron",
+   "ctor": "0x43c370"
+  },
+  {
+   "code": "3ROC",
+   "class": "C3DRocketShip",
+   "ctor": "0x43d916",
+   "ase": "Strato.ase"
+  },
+  {
+   "code": "3ROK",
+   "class": "C3DRock",
+   "ctor": "0x43cc40",
+   "omt": "objectslevel5a.omt",
+   "omtIndex": 10
+  },
+  {
+   "code": "3SAI",
+   "class": "C3DSailboat",
+   "ctor": "0x43ecc0",
+   "omt": "objects.omt",
+   "omtIndex": 13
+  },
+  {
+   "code": "3SBU",
+   "class": "C3DBus",
+   "ctor": "0x411060",
+   "ase": "bus.ase"
+  },
+  {
+   "code": "3SCD",
+   "class": "C3DSchoolDoor",
+   "ctor": "0x43f15b"
+  },
+  {
+   "code": "3SCR",
+   "class": "C3DScreen",
+   "ctor": "0x42bcc2",
+   "ase": "screen.ase"
+  },
+  {
+   "code": "3SHE",
+   "class": "C3DSheen",
+   "ctor": "0x43f920",
+   "ase": "shenpick.ase"
+  },
+  {
+   "code": "3SHR",
+   "class": "C3DShrinkRay",
+   "ctor": "0x43fe20",
+   "ase": "ray.ase"
+  },
+  {
+   "code": "3SM1",
+   "class": "C3DSmoke",
+   "ctor": "0x440530"
+  },
+  {
+   "code": "3SMO",
+   "class": "C3DSmokePuff",
+   "ctor": "0x440980"
+  },
+  {
+   "code": "3SOL",
+   "class": "C3DYokianSoldier",
+   "ctor": "0x44bee0",
+   "ase": "soldwalk.ase"
+  },
+  {
+   "code": "3SOU",
+   "class": "C3DSoundEffect",
+   "ctor": "0x440e20"
+  },
+  {
+   "code": "3SPA",
+   "class": "C3DSparkWire",
+   "ctor": "0x441260",
+   "ase": "powerline.ase"
+  },
+  {
+   "code": "3SPH",
+   "class": "C3DSphere",
+   "ctor": "0x4415a0"
+  },
+  {
+   "code": "3SPR",
+   "class": "C3DSprite"
+  },
+  {
+   "code": "3SPW",
+   "class": "C3DSparrow",
+   "ctor": "0x4416d4",
+   "ase": "batsfly.ase"
+  },
+  {
+   "code": "3SPY",
+   "class": "C3DYokianSpy",
+   "ctor": "0x44c2b0",
+   "ase": "yokcapatak.ase"
+  },
+  {
+   "code": "3STA",
+   "class": "C3DStalagtite",
+   "ctor": "0x441c7a",
+   "omt": "objectslevel5a.omt",
+   "omtIndex": 4
+  },
+  {
+   "code": "3STE",
+   "class": "C3DSteamVent",
+   "ctor": "0x4429d3",
+   "ase": "buttondown.ase"
+  },
+  {
+   "code": "3SUB",
+   "class": "C3DSub",
+   "ctor": "0x443350",
+   "ase": "Strato.ase"
+  },
+  {
+   "code": "3SUM",
+   "class": "C3DSumo",
+   "ctor": "0x443dc0",
+   "ase": "sumo.ase"
+  },
+  {
+   "code": "3SUV",
+   "class": "C3DAISuv",
+   "ctor": "0x40b1b0",
+   "omt": "jeep.omt",
+   "omtIndex": 2
+  },
+  {
+   "code": "3SWI",
+   "class": "C3DSwitch",
+   "ctor": "0x444a73",
+   "ase": "switch.ase"
+  },
+  {
+   "code": "3SWN",
+   "class": "C3DDoorSwing",
+   "ctor": "0x44453b"
+  },
+  {
+   "code": "3TAR",
+   "class": "C3DMovingTarget",
+   "ctor": "0x430220"
+  },
+  {
+   "code": "3TEL",
+   "class": "C3DTeleportFX",
+   "ctor": "0x445600",
+   "ase": "sfxteleport.ase"
+  },
+  {
+   "code": "3TES",
+   "class": "C3DTesla",
+   "ctor": "0x445870",
+   "ase": "tesla.ase"
+  },
+  {
+   "code": "3TOL",
+   "class": "C3DToolChest",
+   "ctor": "0x445f30",
+   "ase": "toolchestopen.ase"
+  },
+  {
+   "code": "3TRA",
+   "class": "C3DTranslucent",
+   "ctor": "0x4466c0"
+  },
+  {
+   "code": "3TRC",
+   "class": "C3DTractorBeam",
+   "ctor": "0x4462c0",
+   "ase": "yrayupdown.ASE"
+  },
+  {
+   "code": "3TRE",
+   "class": "C3DTree",
+   "ctor": "0x446c50"
+  },
+  {
+   "code": "3TRI",
+   "class": "C3DTrigger",
+   "ctor": "0x446f07"
+  },
+  {
+   "code": "3TRO",
+   "class": "C3DTrophy",
+   "ctor": "0x448d25",
+   "ase": "trophy.ase"
+  },
+  {
+   "code": "3TRS",
+   "class": "C3DTrashCan",
+   "ctor": "0x446a10",
+   "omt": "objects.omt",
+   "omtIndex": 4
+  },
+  {
+   "code": "3TUR",
+   "class": "C3DYokTurret",
+   "ctor": "0x44c6f0",
+   "omt": "objectslevel5a.omt",
+   "omtIndex": 5
+  },
+  {
+   "code": "3ULT",
+   "class": "C3DUltraLord",
+   "ctor": "0x448310",
+   "ase": "ultrawalk.ase"
+  },
+  {
+   "code": "3VAL",
+   "class": "C3DValve",
+   "ctor": "0x448780",
+   "ase": "valve.ase"
+  },
+  {
+   "code": "3YCA",
+   "class": "C3DYokCargo",
+   "ctor": "0x449360",
+   "omt": "objectslevel5a.omt",
+   "omtIndex": 2
+  },
+  {
+   "code": "3YSH",
+   "class": "C3DYokianShip",
+   "ctor": "0x44b7d0",
+   "omt": "yokianship.omt"
+  },
+  {
+   "code": "LOAD",
+   "class": "C3DLoadLevel",
+   "ctor": "0x457b10"
+  },
+  {
+   "code": "STRT",
+   "class": "C3DStartPoint",
+   "ctor": "0x442398"
+  }
+ ],
+ "levelSkies": {
+  "level1d": "space.omt",
+  "level1e": "space.omt",
+  "level1f": "space.omt",
+  "level1": "bluesky3.omt",
+  "level2": "bluesky3.omt",
+  "level3a": "nightsky.omt",
+  "level3b": "nightsky.omt",
+  "level3c": "nightsky.omt",
+  "level3d": "nightsky.omt",
+  "level3e": "nightsky.omt",
+  "level3": "nightsky.omt",
+  "level4a": "nightsky.omt",
+  "level4c": "bluesky3.omt",
+  "level4d": "nightsky.omt",
+  "level4": "bluesky3.omt",
+  "level5": "skylevel5.omt",
+  "level7": "space.omt"
+ }
+}

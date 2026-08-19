@@ -1,0 +1,1526 @@
+[
+ {
+  "ase": "3Darrow.ASE",
+  "class": "C3DCursor",
+  "texture": "3darrow.png",
+  "source": "exe"
+ },
+ {
+  "ase": "abductstop.ASE",
+  "class": "C3DAbductee",
+  "texture": "abducted.png",
+  "source": "exe"
+ },
+ {
+  "ase": "abductstruggle.ASE",
+  "class": "C3DAbductee",
+  "texture": "abducted.png",
+  "source": "exe"
+ },
+ {
+  "ase": "abductwave.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "bars.ASE",
+  "class": "",
+  "texture": "chain.png",
+  "source": "gam"
+ },
+ {
+  "ase": "batsfly.ASE",
+  "class": "C3DSparrow",
+  "texture": "bats.png",
+  "source": "exe"
+ },
+ {
+  "ase": "batstop.ASE",
+  "class": "C3DSparrow",
+  "texture": "bats.png",
+  "source": "exe"
+ },
+ {
+  "ase": "beams.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "bennyphone.ASE",
+  "class": "C3DBenny",
+  "texture": "benny.png",
+  "source": "exe"
+ },
+ {
+  "ase": "bennystop.ASE",
+  "class": "C3DBenny",
+  "texture": "benny.png",
+  "source": "exe"
+ },
+ {
+  "ase": "bennytalk.ASE",
+  "class": "C3DBenny",
+  "texture": "benny.png",
+  "source": "exe"
+ },
+ {
+  "ase": "bennywalk.ASE",
+  "class": "C3DBenny",
+  "texture": "benny.png",
+  "source": "exe"
+ },
+ {
+  "ase": "bennywipe.ASE",
+  "class": "C3DBenny",
+  "texture": "benny.png",
+  "source": "exe"
+ },
+ {
+  "ase": "bennywipephone.ASE",
+  "class": "C3DBenny",
+  "texture": "benny.png",
+  "source": "exe"
+ },
+ {
+  "ase": "bigcagedoor.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "birdhouse.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "BlocksDoor.ASE",
+  "class": "",
+  "texture": "blocksdoor.png",
+  "source": "gam"
+ },
+ {
+  "ase": "board.ASE",
+  "class": "C3DSkateBoard",
+  "texture": "skate.png",
+  "source": "exe"
+ },
+ {
+  "ase": "bus.ASE",
+  "class": "C3DBus",
+  "texture": "bus.png",
+  "source": "exe"
+ },
+ {
+  "ase": "buttondown.ASE",
+  "class": "C3DButton",
+  "texture": "switch.png",
+  "source": "exe"
+ },
+ {
+  "ase": "buttondownship.ASE",
+  "class": "C3DButton",
+  "texture": "switch.png",
+  "source": "exe"
+ },
+ {
+  "ase": "buttonup.ASE",
+  "class": "C3DButton",
+  "texture": "switch.png",
+  "source": "exe"
+ },
+ {
+  "ase": "buttonupship.ASE",
+  "class": "C3DButton",
+  "texture": "switch.png",
+  "source": "exe"
+ },
+ {
+  "ase": "car.ASE",
+  "class": "C3DNeuCar",
+  "texture": "cargreen.png",
+  "source": "exe"
+ },
+ {
+  "ase": "carlcheer.ASE",
+  "class": "C3DCarl",
+  "texture": "carl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "carlinhale.ASE",
+  "class": "C3DCarl",
+  "texture": "carl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "carlstop.ASE",
+  "class": "C3DCarl",
+  "texture": "carl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "carltalk.ASE",
+  "class": "C3DCarl",
+  "texture": "carl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "carlteleport.ASE",
+  "class": "C3DCarl",
+  "texture": "carl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "carlwalk.ASE",
+  "class": "C3DCarl",
+  "texture": "carl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "catrun.ASE",
+  "class": "C3DKitty",
+  "texture": "cat.png",
+  "source": "exe"
+ },
+ {
+  "ase": "catsit.ASE",
+  "class": "C3DKitty",
+  "texture": "cat.png",
+  "source": "exe"
+ },
+ {
+  "ase": "cattalk.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "chain.ASE",
+  "class": "C3DPendulum",
+  "texture": "chain.png",
+  "source": "exe"
+ },
+ {
+  "ase": "chair.ASE",
+  "class": "C3DFerChair",
+  "texture": "wheel.png",
+  "source": "exe"
+ },
+ {
+  "ase": "chick.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "choper.ASE",
+  "class": "C3DHarrier",
+  "texture": "choper.png",
+  "source": "exe"
+ },
+ {
+  "ase": "cindstop.ASE",
+  "class": "C3DCindy",
+  "texture": "cindy.png",
+  "source": "exe"
+ },
+ {
+  "ase": "cindtalk.ASE",
+  "class": "C3DCindy",
+  "texture": "cindy.png",
+  "source": "exe"
+ },
+ {
+  "ase": "cindteleport.ASE",
+  "class": "C3DCindy",
+  "texture": "cindy.png",
+  "source": "exe"
+ },
+ {
+  "ase": "cindwalk.ASE",
+  "class": "C3DCindy",
+  "texture": "cindy.png",
+  "source": "exe"
+ },
+ {
+  "ase": "cindwave.ASE",
+  "class": "C3DCindy",
+  "texture": "cindy.png",
+  "source": "exe"
+ },
+ {
+  "ase": "cindycheer.ASE",
+  "class": "C3DCindy",
+  "texture": "cindy.png",
+  "source": "exe"
+ },
+ {
+  "ase": "commandershrink.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "commanderstop.ASE",
+  "class": "C3DFleetCommander",
+  "texture": "comander.png",
+  "source": "exe"
+ },
+ {
+  "ase": "commandertalk.ASE",
+  "class": "C3DFleetCommander",
+  "texture": "comander.png",
+  "source": "exe"
+ },
+ {
+  "ase": "commanderwalk.ASE",
+  "class": "C3DFleetCommander",
+  "texture": "comander.png",
+  "source": "exe"
+ },
+ {
+  "ase": "darwinshrink.ASE",
+  "class": "C3DDarwinFish",
+  "texture": "darwin.png",
+  "source": "exe"
+ },
+ {
+  "ase": "darwinstop.ASE",
+  "class": "C3DDarwinFish",
+  "texture": "darwin.png",
+  "source": "exe"
+ },
+ {
+  "ase": "darwinwalk.ASE",
+  "class": "C3DDarwinFish",
+  "texture": "darwin.png",
+  "source": "exe"
+ },
+ {
+  "ase": "diamondpress.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "dinoshrink.ASE",
+  "class": "C3DDino",
+  "texture": "dino.png",
+  "source": "exe"
+ },
+ {
+  "ase": "dinostop.ASE",
+  "class": "C3DDino",
+  "texture": "dino.png",
+  "source": "exe"
+ },
+ {
+  "ase": "dinowalk.ASE",
+  "class": "C3DDino",
+  "texture": "dino.png",
+  "source": "exe"
+ },
+ {
+  "ase": "door.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "door2a.ASE",
+  "class": "",
+  "texture": "doorfowl.png",
+  "source": "gam"
+ },
+ {
+  "ase": "doorcave.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "doorcavelevel5.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "DoorCloset.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "doorfowl.ASE",
+  "class": "C3DDoorUpDown",
+  "texture": "doorfowl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "doorgrill.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "DoorGrill2.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "DoorGrill3.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "DoorPP1.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "DoorPP2.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "doorretro.ASE",
+  "class": "",
+  "texture": "exit.png",
+  "source": "gam"
+ },
+ {
+  "ase": "downdoor2a.ASE",
+  "class": "",
+  "texture": "doorfowl.png",
+  "source": "gam"
+ },
+ {
+  "ase": "drill.ASE",
+  "class": "C3DDigger",
+  "texture": "drill.png",
+  "source": "exe"
+ },
+ {
+  "ase": "eye.ASE",
+  "class": "C3DEye",
+  "texture": "eyemap.png",
+  "source": "exe"
+ },
+ {
+  "ase": "fan.ASE",
+  "class": "C3DFan",
+  "texture": "fan.png",
+  "source": "exe"
+ },
+ {
+  "ase": "fire.ASE",
+  "class": "C3DJetpackFire",
+  "texture": "fire.png",
+  "source": "exe"
+ },
+ {
+  "ase": "fire2.ASE",
+  "class": "C3DJetpackFire",
+  "texture": "fire.png",
+  "source": "exe"
+ },
+ {
+  "ase": "firedoor.ASE",
+  "class": "",
+  "texture": "firedoor.png",
+  "source": "gam"
+ },
+ {
+  "ase": "firehydrant.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "firestrato.ASE",
+  "class": "C3DFireStrato",
+  "texture": "fire.png",
+  "source": "exe"
+ },
+ {
+  "ase": "fireworks1.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "fireworks2.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "fish1l.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "fish1r.ASE",
+  "class": "C3DMutantFish",
+  "texture": "fish3.png",
+  "source": "exe"
+ },
+ {
+  "ase": "fish2.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "flag.ASE",
+  "class": "C3DFlag",
+  "texture": "flag.png",
+  "source": "exe"
+ },
+ {
+  "ase": "fowlcheer.ASE",
+  "class": "C3DFowl",
+  "texture": "fowl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "fowlstop.ASE",
+  "class": "C3DFowl",
+  "texture": "fowl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "fowltalk.ASE",
+  "class": "C3DFowl",
+  "texture": "fowl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "fowlteleport.ASE",
+  "class": "C3DFowl",
+  "texture": "fowl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "fowlwalk.ASE",
+  "class": "C3DFowl",
+  "texture": "fowl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "gate1.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "godbark.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "goddead.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "godeat.ASE",
+  "class": "C3DGoddard",
+  "texture": "goddard02.png",
+  "source": "exe"
+ },
+ {
+  "ase": "godfly.ASE",
+  "class": "C3DGoddard",
+  "texture": "goddard02.png",
+  "source": "exe"
+ },
+ {
+  "ase": "godgrowl.ASE",
+  "class": "C3DGoddard",
+  "texture": "goddard02.png",
+  "source": "exe"
+ },
+ {
+  "ase": "godpoint.ASE",
+  "class": "C3DGoddard",
+  "texture": "goddard02.png",
+  "source": "exe"
+ },
+ {
+  "ase": "godrocket.ASE",
+  "class": "C3DGoddard",
+  "texture": "goddard02.png",
+  "source": "exe"
+ },
+ {
+  "ase": "godrun.ASE",
+  "class": "C3DGoddard",
+  "texture": "goddard02.png",
+  "source": "exe"
+ },
+ {
+  "ase": "godscooter.ASE",
+  "class": "C3DGoddard",
+  "texture": "goddard02.png",
+  "source": "exe"
+ },
+ {
+  "ase": "godscooter2.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "godsit.ASE",
+  "class": "C3DGoddard",
+  "texture": "goddard02.png",
+  "source": "exe"
+ },
+ {
+  "ase": "godwag.ASE",
+  "class": "C3DGoddard",
+  "texture": "goddard02.png",
+  "source": "exe"
+ },
+ {
+  "ase": "grillclosed.ASE",
+  "class": "C3DGrill",
+  "texture": "grill.png",
+  "source": "exe"
+ },
+ {
+  "ase": "grillnoburger.ASE",
+  "class": "C3DGrill",
+  "texture": "grill.png",
+  "source": "exe"
+ },
+ {
+  "ase": "grillopen.ASE",
+  "class": "C3DGrill",
+  "texture": "grill.png",
+  "source": "exe"
+ },
+ {
+  "ase": "guardatak.ASE",
+  "class": "C3DYokianGuard",
+  "texture": "yokguard.png",
+  "source": "exe"
+ },
+ {
+  "ase": "guardshrink.ASE",
+  "class": "C3DYokianGuard",
+  "texture": "yokguard.png",
+  "source": "exe"
+ },
+ {
+  "ase": "guardwalk.ASE",
+  "class": "C3DYokianGuard",
+  "texture": "yokguard.png",
+  "source": "exe"
+ },
+ {
+  "ase": "hook.ASE",
+  "class": "C3DHook",
+  "texture": "fan.png",
+  "source": "exe"
+ },
+ {
+  "ase": "housefireplacedoors.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "houseRefrig.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "hughcount.ASE",
+  "class": "C3DHugh",
+  "texture": "hugh.png",
+  "source": "exe"
+ },
+ {
+  "ase": "hughstop.ASE",
+  "class": "C3DHugh",
+  "texture": "hugh.png",
+  "source": "exe"
+ },
+ {
+  "ase": "hughtalk.ASE",
+  "class": "C3DHugh",
+  "texture": "hugh.png",
+  "source": "exe"
+ },
+ {
+  "ase": "hughwalk.ASE",
+  "class": "C3DHugh",
+  "texture": "hugh.png",
+  "source": "exe"
+ },
+ {
+  "ase": "humpboo.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "humpgrow.ASE",
+  "class": "C3DHumphrey",
+  "texture": "humphrey.png",
+  "source": "exe"
+ },
+ {
+  "ase": "humprun.ASE",
+  "class": "C3DHumphrey",
+  "texture": "humphrey.png",
+  "source": "exe"
+ },
+ {
+  "ase": "humprunshrunk.ASE",
+  "class": "C3DHumphrey",
+  "texture": "humphrey.png",
+  "source": "exe"
+ },
+ {
+  "ase": "humpshrink.ASE",
+  "class": "C3DHumphrey",
+  "texture": "humphrey.png",
+  "source": "exe"
+ },
+ {
+  "ase": "humpsleep.ASE",
+  "class": "C3DHumphrey",
+  "texture": "humphrey.png",
+  "source": "exe"
+ },
+ {
+  "ase": "humpsleeplook.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "humpstop.ASE",
+  "class": "C3DHumphrey",
+  "texture": "humphrey.png",
+  "source": "exe"
+ },
+ {
+  "ase": "humpwalk.ASE",
+  "class": "C3DHumphrey",
+  "texture": "humphrey.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimbackpedal.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimbuttons.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimdrive.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimfall.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimfence.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimfly.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimheadshrink.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimhit.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimjump.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimladder.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimleft.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimpickup.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "jimright.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimrun.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimscooter.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimscooterstop.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimscratch.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimshoot.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimsplat.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimstop.ase",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimswing.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "jimtalk.ASE",
+  "class": "C3DJimmy",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "judyfix.ASE",
+  "class": "C3DJudy",
+  "texture": "judy.png",
+  "source": "exe"
+ },
+ {
+  "ase": "judystop.ASE",
+  "class": "C3DJudy",
+  "texture": "judy.png",
+  "source": "exe"
+ },
+ {
+  "ase": "judytalk.ASE",
+  "class": "C3DJudy",
+  "texture": "judy.png",
+  "source": "exe"
+ },
+ {
+  "ase": "judywalk.ASE",
+  "class": "C3DJudy",
+  "texture": "judy.png",
+  "source": "exe"
+ },
+ {
+  "ase": "lake.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "laser02.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "lava.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "lavafall.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "lavalevel5a.ASE",
+  "class": "",
+  "texture": "lava2.png",
+  "source": "gam"
+ },
+ {
+  "ase": "level1cwater.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "libbyphone.ASE",
+  "class": "C3DLibby",
+  "texture": "libby.png",
+  "source": "exe"
+ },
+ {
+  "ase": "libyrun.ASE",
+  "class": "C3DLibby",
+  "texture": "libby.png",
+  "source": "exe"
+ },
+ {
+  "ase": "libystop.ASE",
+  "class": "C3DLibby",
+  "texture": "libby.png",
+  "source": "exe"
+ },
+ {
+  "ase": "libytalk.ASE",
+  "class": "C3DLibby",
+  "texture": "libby.png",
+  "source": "exe"
+ },
+ {
+  "ase": "libywalk.ASE",
+  "class": "C3DLibby",
+  "texture": "libby.png",
+  "source": "exe"
+ },
+ {
+  "ase": "libywave.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "lightcone.ASE",
+  "class": "C3DLightCone",
+  "texture": "lightcone.png",
+  "source": "exe"
+ },
+ {
+  "ase": "missile.ASE",
+  "class": "C3DMissile",
+  "texture": "missile.png",
+  "source": "exe"
+ },
+ {
+  "ase": "monitor.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "mudlevel2.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "nest.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "nick.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "nickcoin.ASE",
+  "class": "C3DNick",
+  "texture": "nick.png",
+  "source": "exe"
+ },
+ {
+  "ase": "nickskate1.ASE",
+  "class": "C3DNick",
+  "texture": "nick.png",
+  "source": "exe"
+ },
+ {
+  "ase": "nickskate2.ASE",
+  "class": "C3DNick",
+  "texture": "nick.png",
+  "source": "exe"
+ },
+ {
+  "ase": "nickstop.ASE",
+  "class": "C3DNick",
+  "texture": "nick.png",
+  "source": "exe"
+ },
+ {
+  "ase": "nicktalk.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "nicktalkboard.ASE",
+  "class": "C3DNick",
+  "texture": "nick.png",
+  "source": "exe"
+ },
+ {
+  "ase": "nickwalk.ASE",
+  "class": "C3DNick",
+  "texture": "nick.png",
+  "source": "exe"
+ },
+ {
+  "ase": "nickwave.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "octo.ASE",
+  "class": "C3DOctapuke",
+  "texture": "octapuke1.png",
+  "source": "exe"
+ },
+ {
+  "ase": "octostop.ASE",
+  "class": "C3DOctapuke",
+  "texture": "octapuke1.png",
+  "source": "exe"
+ },
+ {
+  "ase": "phone.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "plantshrink.ASE",
+  "class": "C3DGirlEatingPlant",
+  "texture": "plant.png",
+  "source": "exe"
+ },
+ {
+  "ase": "plantstop.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "plantwait.ASE",
+  "class": "C3DGirlEatingPlant",
+  "texture": "plant.png",
+  "source": "exe"
+ },
+ {
+  "ase": "plantwalk.ASE",
+  "class": "C3DGirlEatingPlant",
+  "texture": "plant.png",
+  "source": "exe"
+ },
+ {
+  "ase": "pointarrow.ASE",
+  "class": "C3DPointCursor",
+  "texture": "3darrow.png",
+  "source": "exe"
+ },
+ {
+  "ase": "powerline.ASE",
+  "class": "C3DSparkWire",
+  "texture": "powerline01.png",
+  "source": "exe"
+ },
+ {
+  "ase": "powerlinestop.ASE",
+  "class": "C3DSparkWire",
+  "texture": "powerline01.png",
+  "source": "exe"
+ },
+ {
+  "ase": "pyramiddoor1.ASE",
+  "class": "",
+  "texture": "pyramiddoor1.png",
+  "source": "gam"
+ },
+ {
+  "ase": "ray.ASE",
+  "class": "C3DShrinkRay",
+  "texture": "ray0000.png",
+  "source": "exe"
+ },
+ {
+  "ase": "RefrigDoor.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "retrobus.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "retrodoor.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "retrowater.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "riverlevel1.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "rocket.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "rocketfire.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "rope01.ASE",
+  "class": "C3DGraplingHook",
+  "texture": "jimycarl.png",
+  "source": "exe"
+ },
+ {
+  "ase": "rope02.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "screen.ASE",
+  "class": "C3DLabScreen",
+  "texture": "screen1.png",
+  "source": "exe"
+ },
+ {
+  "ase": "secretbrick.ASE",
+  "class": "",
+  "texture": "secretbrick.png",
+  "source": "gam"
+ },
+ {
+  "ase": "sfxteleport.ASE",
+  "class": "C3DTeleportFX",
+  "texture": "sfxteleport.png",
+  "source": "exe"
+ },
+ {
+  "ase": "shenpick.ASE",
+  "class": "C3DSheen",
+  "texture": "sheen.png",
+  "source": "exe"
+ },
+ {
+  "ase": "shenstop.ASE",
+  "class": "C3DSheen",
+  "texture": "sheen.png",
+  "source": "exe"
+ },
+ {
+  "ase": "shentalk.ASE",
+  "class": "C3DSheen",
+  "texture": "sheen.png",
+  "source": "exe"
+ },
+ {
+  "ase": "shenwalk.ASE",
+  "class": "C3DSheen",
+  "texture": "sheen.png",
+  "source": "exe"
+ },
+ {
+  "ase": "shenwave.ASE",
+  "class": "C3DSheen",
+  "texture": "sheen.png",
+  "source": "exe"
+ },
+ {
+  "ase": "showmedoor.ASE",
+  "class": "",
+  "texture": "showmedoor.png",
+  "source": "gam"
+ },
+ {
+  "ase": "smallcagedoor.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "soldatak.ASE",
+  "class": "C3DYokianSoldier",
+  "texture": "vryoksoldier.png",
+  "source": "exe"
+ },
+ {
+  "ase": "soldshrink.ASE",
+  "class": "C3DYokianSoldier",
+  "texture": "vryoksoldier.png",
+  "source": "exe"
+ },
+ {
+  "ase": "soldwalk.ASE",
+  "class": "C3DYokianSoldier",
+  "texture": "vryoksoldier.png",
+  "source": "exe"
+ },
+ {
+  "ase": "sparrow.ASE",
+  "class": "C3DSparrow",
+  "texture": "sparrow.png",
+  "source": "exe"
+ },
+ {
+  "ase": "sparrow2.ASE",
+  "class": "C3DSparrow",
+  "texture": "sparrow.png",
+  "source": "exe"
+ },
+ {
+  "ase": "strato.ASE",
+  "class": "C3DRocketShip",
+  "texture": "strato.png",
+  "source": "exe"
+ },
+ {
+  "ase": "sumo.ASE",
+  "class": "C3DSumo",
+  "texture": "sumo.png",
+  "source": "exe"
+ },
+ {
+  "ase": "swing.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "switch.ASE",
+  "class": "C3DSwitch",
+  "texture": "switch.png",
+  "source": "exe"
+ },
+ {
+  "ase": "tesla.ASE",
+  "class": "C3DTeleportFX",
+  "texture": "tesla0000.png",
+  "source": "exe"
+ },
+ {
+  "ase": "toolchestclosed.ASE",
+  "class": "C3DToolChest",
+  "texture": "toolchest.png",
+  "source": "exe"
+ },
+ {
+  "ase": "toolchestopen.ASE",
+  "class": "C3DToolChest",
+  "texture": "toolchest.png",
+  "source": "exe"
+ },
+ {
+  "ase": "toolchestopen2.ASE",
+  "class": "C3DToolChest",
+  "texture": "toolchest.png",
+  "source": "exe"
+ },
+ {
+  "ase": "trophy.ASE",
+  "class": "C3DVRTrophy",
+  "texture": "trophy.png",
+  "source": "exe"
+ },
+ {
+  "ase": "ultraflex.ASE",
+  "class": "C3DUltraLord",
+  "texture": "ultralord.png",
+  "source": "exe"
+ },
+ {
+  "ase": "ultraflex2.ASE",
+  "class": "C3DUltraLord",
+  "texture": "ultralord.png",
+  "source": "exe"
+ },
+ {
+  "ase": "ultraflex3.ASE",
+  "class": "C3DUltraLord",
+  "texture": "ultralord.png",
+  "source": "exe"
+ },
+ {
+  "ase": "ultragive.ASE",
+  "class": "C3DUltraLord",
+  "texture": "ultralord.png",
+  "source": "exe"
+ },
+ {
+  "ase": "ultrastop.ASE",
+  "class": "C3DUltraLord",
+  "texture": "ultralord.png",
+  "source": "exe"
+ },
+ {
+  "ase": "ultratalk.ASE",
+  "class": "C3DUltraLord",
+  "texture": "ultralord.png",
+  "source": "exe"
+ },
+ {
+  "ase": "ultrawalk.ASE",
+  "class": "C3DUltraLord",
+  "texture": "ultralord.png",
+  "source": "exe"
+ },
+ {
+  "ase": "ultrawhisper.ASE",
+  "class": "C3DUltraLord",
+  "texture": "ultralord.png",
+  "source": "exe"
+ },
+ {
+  "ase": "valve.ASE",
+  "class": "C3DUltraLord",
+  "texture": "valve.png",
+  "source": "exe"
+ },
+ {
+  "ase": "viking.ASE",
+  "class": "C3DPirate",
+  "texture": "viking.png",
+  "source": "exe"
+ },
+ {
+  "ase": "vrlava.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "vulture01.ASE",
+  "class": "C3DSparrow",
+  "texture": "vulture.png",
+  "source": "exe"
+ },
+ {
+  "ase": "vulture02.ASE",
+  "class": "C3DSparrow",
+  "texture": "vulture.png",
+  "source": "exe"
+ },
+ {
+  "ase": "water3d.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "water4c.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "waterhydrant.ASE",
+  "class": "C3DHydrant",
+  "texture": "whydrant0000.png",
+  "source": "exe"
+ },
+ {
+  "ase": "waterlevel1b.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "waterlevel4.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "waterlevel4c.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "waterlevel5a.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "watersewer.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "wheel.ASE",
+  "class": "C3DFerris",
+  "texture": "wheel.png",
+  "source": "exe"
+ },
+ {
+  "ase": "windows.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "yokcapatak.ASE",
+  "class": "C3DYokianSpy",
+  "texture": "yokcaptn.png",
+  "source": "exe"
+ },
+ {
+  "ase": "yokcaphelm.ASE",
+  "class": "C3DYokHelmet",
+  "texture": "yokcaptn.png",
+  "source": "exe"
+ },
+ {
+  "ase": "yokcaphit.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "yokcaplook.ASE",
+  "class": "C3DYokianSpy",
+  "texture": "yokcaptn.png",
+  "source": "exe"
+ },
+ {
+  "ase": "yokcapshrink.ASE",
+  "class": "C3DYokianSpy",
+  "texture": "yokcaptn.png",
+  "source": "exe"
+ },
+ {
+  "ase": "yokcaptnbroken.ASE",
+  "class": "C3DYokianSpy",
+  "texture": "yokcaptn.png",
+  "source": "exe"
+ },
+ {
+  "ase": "yokcaptnstop.ASE",
+  "class": "C3DYokianSpy",
+  "texture": "yokcaptn.png",
+  "source": "exe"
+ },
+ {
+  "ase": "yokianpart.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "yokshadow.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "yokspy0.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "yokspy01.ASE",
+  "class": "",
+  "texture": "",
+  "source": "orphan"
+ },
+ {
+  "ase": "yraystop.ASE",
+  "class": "C3DTractorBeam",
+  "texture": "yray1.png",
+  "source": "exe"
+ },
+ {
+  "ase": "yrayupdown.ASE",
+  "class": "C3DTractorBeam",
+  "texture": "yray1.png",
+  "source": "exe"
+ }
+]

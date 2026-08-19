@@ -1,0 +1,93 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Multi-target: cross-platform CLI + Windows GUI -->
+    <TargetFrameworks>net10.0;net10.0-windows10.0.19041.0</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>JimmyPCTool</RootNamespace>
+    <AssemblyName>JimmyPCTool</AssemblyName>
+    <Version>0.1.0</Version>
+    <Platforms>x64;AnyCPU</Platforms>
+  </PropertyGroup>
+
+  <!-- Single-file and trimming options for CLI builds -->
+  <PropertyGroup Condition="!$(TargetFramework.Contains('windows'))">
+    <RuntimeIdentifiers>win-x64;linux-x64;osx-x64</RuntimeIdentifiers>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+  </PropertyGroup>
+
+  <!-- Windows GUI settings -->
+  <PropertyGroup Condition="$(TargetFramework.Contains('windows'))">
+    <OutputType>WinExe</OutputType>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN;WINDOWS_GUI</DefineConstants>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="JimmyPCTool.Tests" />
+  </ItemGroup>
+
+  <!-- Shared packages -->
+  <ItemGroup>
+    <PackageReference Include="SharpGLTF.Toolkit" Version="1.0.6" />
+    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
+    <PackageReference Include="System.CommandLine" Version="2.0.1" />
+    <PackageReference Include="Spectre.Console" Version="0.55.2" />
+    <PackageReference Include="System.IO.Hashing" Version="10.0.8" />
+  </ItemGroup>
+
+  <!-- Windows GUI packages. WinUI 3 was renamed back to "WinUI" in WindowsAppSDK 2.0. -->
+  <ItemGroup Condition="$(TargetFramework.Contains('windows'))">
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.1.3" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.1839" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.2.251219" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Sizers" Version="8.2.251219" />
+  </ItemGroup>
+
+  <!-- The engine's own mesh-to-class-to-texture table, recovered from Neutron.exe. Embedded rather
+       than copied, because every code path that reads a .ASE needs it and neither fact it carries
+       is present in the mesh files. Belongs to both target frameworks. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\ase-classes.json" />
+    <EmbeddedResource Include="Assets\gam-classes.json" />
+  </ItemGroup>
+
+  <!-- The verified-working support files the `fix` verb drops beside the game. Embedded so that
+       what ships is exactly the configuration that was measured, comments included. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\DDrawCompat.ini" />
+    <EmbeddedResource Include="Assets\PlayJimmyNeutron.bat" />
+    <EmbeddedResource Include="Assets\controls.ini" />
+  </ItemGroup>
+
+  <!-- GUI assets. The three/ tree must keep its directory shape: GLTFLoader imports
+       BufferGeometryUtils by relative path, and the page resolves 'three' via an import map. -->
+  <ItemGroup Condition="$(TargetFramework.Contains('windows'))">
+    <Content Include="Assets\AppIcon.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\mesh-viewer.html" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\three\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Exclude GUI code from the cross-platform build -->
+  <ItemGroup Condition="!$(TargetFramework.Contains('windows'))">
+    <Compile Remove="App\**\*.cs" />
+    <Page Remove="App\**\*.xaml" />
+    <Page Remove="App.xaml" />
+    <Compile Remove="App.xaml.cs" />
+    <Compile Remove="GuiEntryPoint.cs" />
+    <None Remove="app.manifest" />
+  </ItemGroup>
+</Project>

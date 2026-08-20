@@ -26,6 +26,16 @@ public static class LauncherAssets
     /// <summary>The DirectDraw wrapper itself, which this tool never ships.</summary>
     public const string WrapperFileName = "ddraw.dll";
 
+    /// <summary>
+    /// The JimmyHook proxy, built from <c>src/native/JimmyHook</c>. Named for the DLL it stands in
+    /// for: OMT2.dll imports <c>DirectInput8Create</c>, so the loader resolves this copy from the
+    /// game directory before anything the game does.
+    /// </summary>
+    public const string HookFileName = "dinput8.dll";
+
+    /// <summary>PE machine type for 32-bit x86. Both the game and everything beside it are x86.</summary>
+    private const ushort ImageFileMachineI386 = 0x014C;
+
     private static readonly (string Resource, string FileName)[] TextAssets =
     [
         ("PlayJimmyNeutron.bat", LauncherFileName),
@@ -64,13 +74,14 @@ public static class LauncherAssets
         return results;
     }
 
-    /// <summary>Removes the files <see cref="WriteAll"/> writes, plus the wrapper.</summary>
+    /// <summary>Removes the files <see cref="WriteAll"/> writes, plus both DLLs.</summary>
     public static IReadOnlyList<(string FileName, InstallResult Result)> RemoveAll(
         string gameDirectory, bool dryRun = false)
     {
         var results = new List<(string, InstallResult)>();
 
-        foreach (var fileName in TextAssets.Select(a => a.FileName).Append(WrapperFileName))
+        foreach (var fileName in TextAssets.Select(a => a.FileName)
+                     .Append(WrapperFileName).Append(HookFileName))
         {
             var path = Path.Combine(gameDirectory, fileName);
             if (!File.Exists(path))
@@ -102,44 +113,113 @@ public static class LauncherAssets
     /// <exception cref="FileNotFoundException"><paramref name="source"/> does not exist.</exception>
     /// <exception cref="InvalidDataException">A zip was given that holds no <c>ddraw.dll</c>.</exception>
     public static InstallResult DeployWrapper(
-        string gameDirectory, string source, bool force = false, bool dryRun = false)
+        string gameDirectory, string source, bool force = false, bool dryRun = false) =>
+        DeployDll(gameDirectory, source, WrapperFileName, "a DDrawCompat release zip", force, dryRun);
+
+    /// <summary>
+    /// Copies the JimmyHook proxy into the game directory. Built by
+    /// <c>src/native/JimmyHook/build.ps1</c>; not shipped inside this tool, which is x64 and so
+    /// cannot even load it.
+    /// </summary>
+    public static InstallResult DeployHook(
+        string gameDirectory, string source, bool force = false, bool dryRun = false) =>
+        DeployDll(gameDirectory, source, HookFileName, "a JimmyHook build", force, dryRun);
+
+    /// <summary>
+    /// Installs one 32-bit DLL beside the game, from either a loose file or a release zip.
+    /// </summary>
+    /// <remarks>
+    /// The bytes are read and checked before anything is written. Copying an x64 build of either
+    /// DLL is an easy mistake and a silent one — the game simply ignores a DLL it cannot load, so
+    /// the symptom is "the fix did nothing" rather than an error. Refusing it here turns that into
+    /// a sentence.
+    /// </remarks>
+    private static InstallResult DeployDll(string gameDirectory, string source, string fileName,
+                                           string expected, bool force, bool dryRun)
     {
         if (!File.Exists(source))
         {
             throw new FileNotFoundException($"'{source}' does not exist.", source);
         }
 
-        var destination = Path.Combine(gameDirectory, WrapperFileName);
+        var destination = Path.Combine(gameDirectory, fileName);
         if (File.Exists(destination) && !force)
         {
             return new InstallResult(
                 InstallAction.Skipped, "already present, left as it is (--force to replace)");
         }
 
+        byte[] bytes;
+        string detail;
         if (source.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
         {
             using var archive = ZipFile.OpenRead(source);
             var entry = archive.Entries.FirstOrDefault(e =>
-                string.Equals(e.Name, WrapperFileName, StringComparison.OrdinalIgnoreCase))
+                string.Equals(e.Name, fileName, StringComparison.OrdinalIgnoreCase))
                 ?? throw new InvalidDataException(
-                    $"'{source}' contains no {WrapperFileName}. Expected a DDrawCompat release zip.");
+                    $"'{source}' contains no {fileName}. Expected {expected}.");
 
-            if (!dryRun)
-            {
-                entry.ExtractToFile(destination, overwrite: true);
-            }
-
-            return new InstallResult(
-                InstallAction.Applied, $"extracted {WrapperFileName} from {Path.GetFileName(source)}");
+            using var stream = entry.Open();
+            using var buffer = new MemoryStream();
+            stream.CopyTo(buffer);
+            bytes = buffer.ToArray();
+            detail = $"extracted {fileName} from {Path.GetFileName(source)}";
         }
+        else
+        {
+            bytes = File.ReadAllBytes(source);
+            detail = $"copied from {Path.GetFileName(source)}";
+        }
+
+        RequireX86(bytes, source, fileName);
 
         if (!dryRun)
         {
-            File.Copy(source, destination, overwrite: true);
+            File.WriteAllBytes(destination, bytes);
         }
 
-        return new InstallResult(InstallAction.Applied, $"copied from {Path.GetFileName(source)}");
+        return new InstallResult(InstallAction.Applied, detail);
     }
+
+    /// <summary>
+    /// Throws unless <paramref name="bytes"/> is a 32-bit x86 PE image.
+    /// </summary>
+    /// <exception cref="InvalidDataException">Not a PE file, or built for the wrong architecture.</exception>
+    private static void RequireX86(byte[] bytes, string source, string fileName)
+    {
+        // MZ header -> e_lfanew at 0x3C -> "PE\0\0" -> COFF header, whose first field is the
+        // machine type.
+        const int PeOffsetLocation = 0x3C;
+        var name = Path.GetFileName(source);
+
+        if (bytes.Length < PeOffsetLocation + 4 || bytes[0] != 'M' || bytes[1] != 'Z')
+        {
+            throw new InvalidDataException($"'{name}' is not a Windows DLL.");
+        }
+
+        var peOffset = BitConverter.ToInt32(bytes, PeOffsetLocation);
+        if (peOffset < 0 || peOffset + 6 > bytes.Length ||
+            bytes[peOffset] != 'P' || bytes[peOffset + 1] != 'E')
+        {
+            throw new InvalidDataException($"'{name}' is not a Windows DLL.");
+        }
+
+        var machine = BitConverter.ToUInt16(bytes, peOffset + 4);
+        if (machine != ImageFileMachineI386)
+        {
+            throw new InvalidDataException(
+                $"'{name}' is a {DescribeMachine(machine)} build. The game is 32-bit and can only " +
+                $"load a 32-bit {fileName}.");
+        }
+    }
+
+    private static string DescribeMachine(ushort machine) => machine switch
+    {
+        0x8664 => "64-bit x64",
+        0xAA64 => "64-bit ARM64",
+        0x01C4 => "32-bit ARM",
+        _ => $"0x{machine:X4}",
+    };
 
     private static string ReadResource(string name)
     {

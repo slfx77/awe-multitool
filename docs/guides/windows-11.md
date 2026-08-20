@@ -1,8 +1,11 @@
 # Running *Jimmy Neutron: Boy Genius* (2001, PC) on Windows 11
 
-**Status:** Working. Borderless window at desktop resolution, the 3D rendered well above the
-native 640×480, true 16:9 widescreen, remappable controls, and no crash on Alt-Tab. Verified
-on Windows 11 (10.0.26200), RTX 4080, dual 2560×1440 @ 120 Hz.
+**Status:** Working, and played through. Borderless window at desktop resolution, the 3D rendered
+well above the native 640×480, true 16:9 widescreen, remappable controls with the mouse and
+`SHIFT` unbound, and no crash on Alt-Tab. Verified on Windows 11 (10.0.26200), RTX 4080, dual
+2560×1440 @ 120 Hz. Two known limitations are recorded in [step 6](#6-controls-widescreen-and-alt-tab-jimmyhook)
+and [Troubleshooting](#troubleshooting): the wrapper's full-screen window stays above other
+windows, and window-based capture crops to the game's internal resolution.
 
 ## Summary
 
@@ -16,6 +19,7 @@ reasons, each with its own fix:
 | 640×480 exclusive fullscreen | A 2001 DirectDraw/Direct3D 7 renderer | DDrawCompat wrapper, configured below |
 | Crash when you Alt-Tab back in | The engine rebuilds its display surfaces on reactivation | Hide the focus change from the game |
 | 4:3 only, controls hardcoded | 2001 defaults, with no options screen for either | A small proxy DLL, `JimmyHook` |
+| Character walks and spins on its own | The mouse is wired into the movement code, not optional | The same DLL, `[mouse] Mode = off` |
 
 Nothing here distributes game files. You need your own retail CD or a dump of it. The one
 third-party binary involved, DDrawCompat, is [0BSD-licensed](https://github.com/narzoul/DDrawCompat)
@@ -195,9 +199,19 @@ Mouse movement is a second *movement* control, not a camera control — see
 [The mouse](#the-mouse) below.
 
 `JimmyHook` is a small DLL in this repository (`src/native/JimmyHook`) that ships as a proxy
-`dinput8.dll`. Build it with its `build.ps1`, then put `dinput8.dll` and `controls.ini` next to
-`Neutron.exe`. **With `controls.ini` absent it does nothing at all** — the game is bit-for-bit
-stock — so it is safe to drop in and back out.
+`dinput8.dll`. Build it and install it:
+
+```
+powershell -ExecutionPolicy Bypass -File src\native\JimmyHook\build.ps1 -Configuration Release
+JimmyPCTool fix "C:\Games\Jimmy Neutron" --jimmyhook src\native\JimmyHook\bin\Release\dinput8.dll
+```
+
+or copy `dinput8.dll` and `controls.ini` next to `Neutron.exe` by hand. It must be the 32-bit
+build — the game cannot load anything else, and would ignore it silently; `fix` checks the PE
+header and refuses rather than letting that happen.
+
+**With `controls.ini` absent it does nothing at all** — the game is bit-for-bit stock — so it is
+safe to drop in and back out.
 
 Each of the following is independently switchable in `controls.ini`.
 

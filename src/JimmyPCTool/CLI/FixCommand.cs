@@ -23,15 +23,19 @@ public static class FixCommand
         };
         var cdCheckOption = new Option<bool>("--cd-check")
         {
-            Description = "Remove the disc check from the executables",
+            Description = "Only remove the disc check from the executables",
         };
         var launcherOption = new Option<bool>("--launcher")
         {
-            Description = "Write DDrawCompat.ini, controls.ini and the launcher",
+            Description = "Only write DDrawCompat.ini, controls.ini and the launcher",
         };
         var wrapperOption = new Option<string?>("--ddrawcompat")
         {
-            Description = "DDrawCompat release zip, or a ddraw.dll, to copy in",
+            Description = "DDrawCompat release zip, or a ddraw.dll, to install as part of the fix",
+        };
+        var hookOption = new Option<string?>("--jimmyhook")
+        {
+            Description = "JimmyHook dinput8.dll to install (controls, widescreen, Alt-Tab)",
         };
         var restoreOption = new Option<bool>("--restore")
         {
@@ -51,6 +55,7 @@ public static class FixCommand
         command.Options.Add(cdCheckOption);
         command.Options.Add(launcherOption);
         command.Options.Add(wrapperOption);
+        command.Options.Add(hookOption);
         command.Options.Add(restoreOption);
         command.Options.Add(dryRunOption);
         command.Options.Add(forceOption);
@@ -61,6 +66,7 @@ public static class FixCommand
                 parseResult.GetValue(cdCheckOption),
                 parseResult.GetValue(launcherOption),
                 parseResult.GetValue(wrapperOption),
+                parseResult.GetValue(hookOption),
                 parseResult.GetValue(restoreOption),
                 parseResult.GetValue(dryRunOption),
                 parseResult.GetValue(forceOption)),
@@ -73,6 +79,7 @@ public static class FixCommand
     /// <param name="CdCheck">Remove the disc check.</param>
     /// <param name="Launcher">Write the configuration and launcher files.</param>
     /// <param name="WrapperSource">DDrawCompat zip or DLL to install, if any.</param>
+    /// <param name="HookSource">JimmyHook dinput8.dll to install, if any.</param>
     /// <param name="Restore">Undo everything instead of applying it.</param>
     /// <param name="DryRun">Decide and report, but write nothing.</param>
     /// <param name="Force">Patch an unrecognised build, and replace existing files.</param>
@@ -80,6 +87,7 @@ public static class FixCommand
         bool CdCheck,
         bool Launcher,
         string? WrapperSource,
+        string? HookSource,
         bool Restore,
         bool DryRun,
         bool Force);
@@ -90,7 +98,7 @@ public static class FixCommand
         ArgumentNullException.ThrowIfNull(options);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (cdCheck, launcher, wrapperSource, restore, dryRun, force) = options;
+        var (cdCheck, launcher, wrapperSource, hookSource, restore, dryRun, force) = options;
 
         if (!Directory.Exists(gameDirectory))
         {
@@ -99,8 +107,11 @@ public static class FixCommand
             return 1;
         }
 
-        // No step selected means every step; naming one narrows it to that one.
-        var all = !cdCheck && !launcher && wrapperSource is null && !restore;
+        // No step selected means every step; naming one narrows it to that one. Only the step
+        // flags narrow: --ddrawcompat and --jimmyhook supply a file for a step that would run
+        // anyway, so "fix <dir> --ddrawcompat <zip>" is a complete install rather than a
+        // wrapper-only one.
+        var all = !cdCheck && !launcher && !restore;
 
         if (dryRun)
         {
@@ -133,6 +144,23 @@ public static class FixCommand
                     $"  [yellow]![/] {LauncherAssets.WrapperFileName} is not installed. Download DDrawCompat from");
                 AnsiConsole.MarkupLine(
                     "    https://github.com/narzoul/DDrawCompat/releases and re-run with --ddrawcompat <zip>.");
+            }
+
+            if (hookSource is not null)
+            {
+                Report(
+                    LauncherAssets.HookFileName,
+                    LauncherAssets.DeployHook(gameDirectory, hookSource, force, dryRun),
+                    dryRun,
+                    "installed");
+            }
+            else if (all && !File.Exists(Path.Combine(gameDirectory, LauncherAssets.HookFileName)))
+            {
+                AnsiConsole.MarkupLine(
+                    $"  [yellow]![/] {LauncherAssets.HookFileName} (JimmyHook) is not installed, so controls.ini");
+                AnsiConsole.MarkupLine(
+                    "    will not be read. Build it with [grey]src/native/JimmyHook/build.ps1[/] and re-run");
+                AnsiConsole.MarkupLine("    with --jimmyhook <path to dinput8.dll>.");
             }
 
             if (all || launcher)

@@ -27,11 +27,18 @@ Start with **[docs/guides/windows-11.md](docs/guides/windows-11.md)**. It covers
 the disc, removing the disc check, configuring the DirectDraw wrapper for a borderless window at
 your desktop resolution, and the optional widescreen and control remapping.
 
-Most of it is automated:
+Most of it is automated. One command removes the disc check, installs the DirectDraw wrapper and
+the `JimmyHook` proxy, and writes the configuration and launcher:
 
 ```
-JimmyPCTool fix "C:\Games\Jimmy Neutron" --ddrawcompat DDrawCompat-v0.7.1.zip
+powershell -ExecutionPolicy Bypass -File src\native\JimmyHook\build.ps1 -Configuration Release
+
+JimmyPCTool fix "C:\Games\Jimmy Neutron" ^
+    --ddrawcompat DDrawCompat-v0.7.1.zip ^
+    --jimmyhook src\native\JimmyHook\bin\Release\dinput8.dll
 ```
+
+Add `--dry-run` to see what it would do first; `--restore` puts everything back.
 
 ## Layout
 

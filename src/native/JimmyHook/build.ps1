@@ -64,7 +64,8 @@ $env:INCLUDE = ($inc -join ';')
 $env:LIB = ($lib -join ';')
 
 # --- compile + link -------------------------------------------------------
-$sources = @('dllmain.cpp', 'input_hook.cpp', 'video_patch.cpp', 'config.cpp', 'iat.cpp', 'log.cpp') |
+$sources = @('dllmain.cpp', 'input_hook.cpp', 'video_patch.cpp', 'mouse_patch.cpp',
+             'config.cpp', 'iat.cpp', 'log.cpp') |
     ForEach-Object { Join-Path $here $_ }
 
 $clFlags = @(

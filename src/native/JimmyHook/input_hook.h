@@ -21,5 +21,11 @@
 // installation has succeeded. Returns true if the message-pump hooks are live.
 bool JhInstallHooks(const JhConfig& cfg);
 
+// Start watching for ddraw.dll so the wrapper's presentation window can be
+// caught the moment it is created. Must be called at startup: by the time the
+// game pumps its first message the window already exists, and the wrapper hides
+// it from every window-enumeration API from inside the process.
+void JhStartDdrawWatch(const JhConfig& cfg);
+
 // True once JhInstallHooks has succeeded.
 bool JhHooksInstalled();

@@ -20,6 +20,7 @@
 #include "input_hook.h"
 #include "iat.h"
 #include "log.h"
+#include "mouse_patch.h"
 #include "video_patch.h"
 
 static HMODULE   s_self = NULL;
@@ -188,14 +189,23 @@ static void Startup(HMODULE self)
     LogMapping(s_cfg);
 
     // Before any hook: the mode globals are read during display init, which
-    // happens well after DllMain but before the first message is pumped.
+    // happens well after DllMain but before the first message is pumped. The
+    // mouse patch is code rather than data, but the same timing works and
+    // getting it in early means no frame ever sees the stock behaviour.
     JhApplyVideoPatch(s_cfg);
+    JhApplyMousePatch(s_cfg);
+    JhStartDdrawWatch(s_cfg);
 
     // The hooks are only worth installing if they would actually do something.
-    // With no controls.ini this is the identity map with focus suppression off,
-    // so nothing is patched at all and the game is bit-for-bit stock.
-    if (s_cfg.identity && !s_cfg.suppressFocusLoss) {
-        JH_INFO("nothing to change - not installing any hook (stock game)");
+    // With no controls.ini this is the identity map with everything off, so
+    // nothing is patched at all and the game is bit-for-bit stock.
+    //
+    // Mode=off is in this test even though the mouse patch itself needs no
+    // hook: releasing the wrapper's cursor clip does, and that is half of what
+    // switching the mouse off means.
+    if (s_cfg.identity && !s_cfg.suppressFocusLoss && !s_cfg.altTabFriendly &&
+        s_cfg.mouseMode != JH_MOUSE_OFF) {
+        JH_INFO("nothing more to change - not installing any message hook");
         return;
     }
 

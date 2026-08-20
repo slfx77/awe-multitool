@@ -127,6 +127,26 @@ immediately outside it on both sides.
 | Shift | `0x00509848` | `= 0x509838 + VK_SHIFT (0x10)` |
 | Ctrl | `0x00509849` | `= 0x509838 + VK_CONTROL (0x11)` |
 
+### What each index is actually used for
+
+Every absolute reference into the array was enumerated, which gives the complete stock binding
+without guessing. The one worth calling out is Jump: it is a three-way OR, and the same triple of
+reads appears at four sites — `0x004378DD`/`E6`/`EF`, `0x0041D471`/`7E`/`8B`,
+`0x004215C4`/`CC`/`D4` and `0x0042A775`/`7E`/`87`.
+
+| Action | Indices | Count of read sites |
+|---|---|---|
+| Turn left / right | `0x25` / `0x27` | 9 each |
+| Forward / back | `0x26` / `0x28` | 12 / 11 |
+| Jump | `0x2D` INSERT, `0x10` SHIFT, `0x60` NUMPAD0 | 6 / 10 / 6 |
+| Fire | `0x0D` RETURN, `0x11` CONTROL | 18 / 11 |
+| Gadget screen | `0x09` TAB, `0x20` SPACE | 3 / 16 |
+| Menu / back | `0x1B` ESCAPE | 17 |
+
+`SHIFT` being a jump key rather than a modifier is the reason the shipped `controls.ini` unbinds
+it: there is no way to hold it for anything else. Nothing reads index `0x07`, which is what makes
+it usable as the hook's "unbound" sentinel.
+
 **Shift and Ctrl are ordinary array entries, not a modifier bitfield.** OMT does maintain one —
 `?get_command_keys_status@OMediaInputEngine@@UAEGXZ` is exported by `OMT2.dll` — but `Neutron.exe`
 does not import it. Of the 194 symbols the game takes from `OMT2.dll`, **not one has `key` or `Key`
@@ -157,6 +177,76 @@ hook is both easier and reversible.
 That hook is being built at `src/native/JimmyHook` — a 32-bit DLL loaded into the game process. It
 is the implementation of this document; its own design and internals are documented with it.
 
+## The mouse
+
+The mouse is a movement control, not a camera control, and it is not optional in the stock build.
+
+`get_mouse_delta` at `0x0046A460` takes two `short*` out-parameters. It reads the cursor, subtracts
+the viewport centre, stores both deltas, and warps the cursor back to the centre:
+
+```
+0046a46d:  e8 fe c8 00 00     call 0x476d70    ; cursor position -> two locals
+0046a472:  e8 59 c9 00 00     call 0x476dd0    ; viewport centre X = (right-left)/2
+0046a477:  8b 54 24 08        mov edx, [esp+8]
+0046a47b:  2b c2              sub eax, edx     ; dx = centreX - cursorX
+0046a481:  66 89 02           mov [edx], ax
+0046a484:  e8 67 c9 00 00     call 0x476df0    ; viewport centre Y
+0046a48d:  2b c1              sub eax, ecx     ; dy = centreY - cursorY
+0046a493:  66 89 01           mov [ecx], ax
+0046a496:  e8 15 c9 00 00     call 0x476db0    ; recentre the cursor
+```
+
+Ten call sites read it. Three are the per-frame player controllers — `0x0041A6DC`, `0x0043991D`
+and `0x0043A13C` — and all three have the same shape. Taking `0x0043991D`:
+
+```
+0043992e:  db 44 24 18        fild dword [esp+0x18]    ; (float)dx
+00439932:  d8 15 14 d9 48 00  fcom dword [0x48d914]    ; against 0.0f
+0043993d:  0f 84 08 01 00 00  je 0x439a4b              ; dx != 0 -> the mouse branch
+00439943:  38 1d 5d 98 50 00  cmp byte [0x50985d], bl  ; dx == 0 -> keystate[VK_LEFT]
+00439966:  38 1d 5f 98 50 00  cmp byte [0x50985f], bl  ;            keystate[VK_RIGHT]
+...
+00439a4b:  d8 8c 24 90 00 00  fmul dword [esp+0x90]    ; yaw += dx * dt
+00439a52:  88 9e e6 06 00 00  mov byte [esi+0x6e6], bl ; clear "turning by keyboard"
+00439a58:  d8 86 d4 06 00 00  fadd dword [esi+0x6d4]   ; the same accumulator the arrows write
+```
+
+Two things follow. First, the mouse **replaces** the arrow keys for a frame rather than adding to
+them — it is an if/else. Second, the branch writes `[esi+0x6d4]`, the player's own turn
+accumulator, which is exactly what the `LEFT`/`RIGHT` branches at `0x00439A1B`/`0x00439A33` write.
+There is no separate camera yaw anywhere in the path: the camera is a follow-cam that tracks the
+player's facing, so "steer with the mouse" and "control the camera" are the same operation, and a
+free-look independent of the character is not something the engine has an axis for.
+
+Immediately after, the vertical delta becomes a second walk-forward trigger:
+
+```
+00439a5e:  0f bf 44 24 20     movsx eax, word [esp+0x20]  ; dy
+00439a69:  d9 05 24 d9 48 00  fld dword [0x48d924]        ; 1.0f
+00439a6f:  d8 b4 24 90 00 00  fdiv dword [esp+0x90]       ; / dt
+00439a8d:  da 4c 24 18        fimul dword [esp+0x18]      ; * dy   -> a speed
+00439a86:  a0 5e 98 50 00     mov al, [0x50985e]          ; keystate[VK_UP]
+00439aae:  d8 1d d4 fa 49 00  fcomp dword [0x49fad4]      ; against 40.0f
+```
+
+Dividing by the frame time is what makes this so intrusive on modern hardware: at 60 fps the
+threshold of 40.0 is met by less than one pixel of movement per frame.
+
+The turn rate tells the same story — the keyboard branch multiplies `dt` by 100.0 (`0x0048D96C`)
+while the mouse branch multiplies `dt` by the raw pixel delta, so the two were tuned against each
+other on a machine running far slower than anything today.
+
+`0x0046A400` is the capture toggle, called from 41 sites at state transitions: on, it calls
+`OMediaMouseCursor::hide`, saves the cursor position to `0x0050993E`/`0x00509940`, recentres, and
+sets a flag at `0x0050993C`; off, it restores the saved position and calls
+`OMediaMouseCursor::force_show`. The game itself never calls `ClipCursor` — neither executable
+imports it, and neither does `OMT2.dll`. Any confinement beyond the per-frame recentre comes from
+the DirectDraw wrapper, which does import it.
+
+`src/native/JimmyHook/mouse_patch.cpp` disables this by zeroing the two deltas at the source,
+which switches off all ten call sites at once rather than editing three near-identical
+controllers.
+
 ## Open questions
 
 - Whether OMT's `filter_event` implementation is what dispatches to `listen_to_message`, or whether
@@ -168,8 +258,15 @@ is the implementation of this document; its own design and internals are documen
   Jump flags, so those two are not driven from `MSG.wParam` the way the array is.
 - The two `GetAsyncKeyState` sites in `OMT2.dll` (`0x100F3F12`, `0x100F5337`) belong to the engine's
   own input engine. Whether either runs during gameplay in this game has not been established.
-- Mouse and gamepad. `OMT2.dll` imports `DirectInput8Create` from `DINPUT8.dll`, but the game
-  imports nothing from that side of the engine; the DirectInput path is likely dead here.
+- Gamepad. `OMT2.dll` imports `DirectInput8Create` from `DINPUT8.dll`, but the game imports
+  nothing from that side of the engine; the DirectInput path is likely dead here. (The mouse does
+  not go through it either — see above; it is polled through `GetCursorPos` behind the OMT
+  cursor object.)
+- What drives `[0x00509AC4]`, the third term in the fire test at `0x00466CB0` alongside the fire
+  flag and `keystate[VK_UP]`.
+- The remaining seven `get_mouse_delta` call sites. `0x0046C4E7`, `0x0046C5DE` and `0x0046C752`
+  sit in a routine gated on `keystate[VK_CONTROL]` and look like a debug fly-camera; the rest
+  have not been attributed.
 
 ## Evidence trail
 
@@ -190,3 +287,10 @@ is the implementation of this document; its own design and internals are documen
   by the game).
 - All static facts read from `Sample/Backups/*.orig`, the pristine copies — the installed
   executables carry the disc-check patch.
+- The keystate index census and the `get_mouse_delta` caller list were produced by scanning
+  `.text` for absolute references to `0x00509838+vk` and for `call rel32` targets, not by string
+  search; the disassembly quoted above is Capstone output at those addresses.
+- The mouse patch sites were checked against `NeutronSW.exe` as well. It holds different bytes at
+  the same addresses (`01 C3 66 A1 40 99` and `FF C8 00 00 83 C4`), so the hook's byte comparison
+  rejects that build rather than corrupting it — the two executables share data addresses but not
+  code addresses.

@@ -18,6 +18,7 @@ static bool s_installed = false;
 static BYTE s_map[256];
 static bool s_seenPhysical[256];
 static bool s_suppressFocusLoss = false;
+static bool s_altTabFriendly = false;
 
 static volatile LONG s_keyMsgCount = 0;
 static volatile LONG s_rewriteCount = 0;
@@ -194,20 +195,9 @@ static void ReleaseHeldInput()
     memset(s_probeLast, 0, sizeof(s_probeLast));
 }
 
-// Returns true if this activation transition should be hidden from the game.
-static bool ShouldSwallowActivation(bool activating)
+// Hide this activation transition from the game. Returns true if it was.
+static bool SwallowActivation(bool activating)
 {
-    // The game needs the activation it gets while coming up: swallowing that one
-    // leaves it believing it never became the foreground app, and it shuts
-    // itself down mid-startup (measured - it exits cleanly just after creating
-    // the D3D device). Only transitions after that are real alt-tabs, and those
-    // are the ones worth hiding.
-    if (activating && !s_sawFirstActivation) {
-        s_sawFirstActivation = true;
-        JH_INFO("focus: passing through the initial WM_ACTIVATEAPP - startup needs it");
-        return false;
-    }
-
     LONG n = InterlockedIncrement(&s_focusMsgCount);
     if (n <= 8 || (n % 50) == 0) {
         JH_INFO("focus: swallowed WM_ACTIVATEAPP(%s) #%ld - game keeps its surfaces",
@@ -235,21 +225,311 @@ static bool ShouldSwallowActivation(bool activating)
 static WNDPROC s_realWndProc = NULL;
 static HWND    s_gameWnd = NULL;
 
+// Defined below, with the reasoning for it.
+static void SetAlwaysOnTop(bool onTop);
+
 static LRESULT CALLBACK JhWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
-    if (s_suppressFocusLoss && msg == WM_ACTIVATEAPP) {
-        if (ShouldSwallowActivation(wParam != 0)) {
+    if (msg == WM_ACTIVATEAPP) {
+        const bool activating = (wParam != 0);
+
+        // The activation the game gets while coming up is not an alt-tab and
+        // must reach it: swallowing that one leaves the engine believing it
+        // never became the foreground app and it shuts itself down mid-startup
+        // (measured - it exits cleanly just after creating the D3D device).
+        // The window is also still being positioned at that point, so the
+        // Z-order is left alone too.
+        const bool first = activating && !s_sawFirstActivation;
+        if (first) {
+            s_sawFirstActivation = true;
+            JH_INFO("focus: passing through the initial WM_ACTIVATEAPP - startup needs it");
+            return CallWindowProcA(s_realWndProc, hwnd, msg, wParam, lParam);
+        }
+
+        if (s_altTabFriendly) {
+            SetAlwaysOnTop(activating);
+        }
+        if (s_suppressFocusLoss && SwallowActivation(activating)) {
             return 0;
         }
     }
     return CallWindowProcA(s_realWndProc, hwnd, msg, wParam, lParam);
 }
 
+// ---------------------------------------------------------------------------
+// Alt-tab behaviour
+//
+// The game's own window is WS_EX_TOPMOST, and so is the borderless window
+// DDrawCompat presents through. Normally the wrapper takes them out of the
+// always-on-top band when the app is deactivated - but that handling hangs off
+// WM_ACTIVATEAPP, which is the very message being swallowed above to stop the
+// engine rebuilding its display surfaces. The result is a game that never
+// yields: alt-tab moves the keyboard focus, and the window you switched to
+// stays buried behind a full-screen sprite of Retroville.
+//
+// So do the half of it that is safe. Dropping to HWND_NOTOPMOST costs the
+// engine nothing - no surface is touched, no mode changes, the game does not
+// even find out - while letting every other window come forward normally. On
+// the way back in the topmost flag goes on again and the game is in front where
+// it belongs.
+//
+// It is deliberately NOT a minimize. The engine keeps rendering, which is what
+// makes coming back instant and keeps a capture running while you are away.
+//
+// (Measured first, in case the wrapper was minimizing after all: ShowWindow and
+// SetWindowPos were both hooked in ddraw.dll's IAT and logged across eight real
+// focus transitions. ddraw called neither. Nothing minimizes this window - it
+// only ever sat on top of everything.)
+// ---------------------------------------------------------------------------
+
+static HWND s_presentWnd = NULL;
+static volatile LONG s_appActive = 1;
+
+static bool s_freeCursor = false;
+
+// ---------------------------------------------------------------------------
+// Why this is enforced on a timer rather than hooked
+//
+// The two behaviours that need overriding - the cursor clip and the
+// presentation window's place in the always-on-top band - both belong to
+// DDrawCompat, and both were first attempted the tidy way, by hooking
+// ClipCursor and SetWindowPos in ddraw.dll's import table. Both hooks installed
+// (the import slots are there and were patched) and neither made any
+// difference: the pointer stayed inside the game's rectangle and the
+// presentation window stayed on top.
+//
+// That is not surprising in hindsight. DDrawCompat is itself a USER32 hooking
+// library and hooks these very functions; its own calls go to the addresses it
+// resolved when it installed its hooks, not through its import table. Its IAT
+// is simply not on the path.
+//
+// Hooking USER32's exports directly would reach it, but that means patching
+// entry points DDrawCompat has already patched, and getting the ordering wrong
+// there breaks the whole display. Re-asserting what we want a few times a
+// second from the message pump is unglamorous and cannot break anything: worst
+// case the wrapper wins a frame and we win the next one.
+// ---------------------------------------------------------------------------
+
+static DWORD s_lastEnforce = 0;
+
+// ---------------------------------------------------------------------------
+// Finding the window the picture is presented on
+//
+// Not by enumeration. DDrawCompat hooks FindWindow, FindWindowEx, EnumWindows,
+// EnumChildWindows, EnumThreadWindows, GetTopWindow and GetWindow - all of them
+// appear in its import table - so that an application cannot see the helper
+// windows it creates. Measured both ways: EnumWindows and FindWindowExA each
+// report zero windows of class DDrawCompatPresentationWindow from inside the
+// process, while the identical filter run from another process finds two dozen
+// of them belonging to this very pid. The filtering is the whole point of those
+// hooks and it is not something to work around by trying a third enumerator.
+//
+// So take the handle at the source instead. The wrapper creates its windows by
+// calling CreateWindowExA, and *that* call does go through its import table,
+// because it is the wrapper making an ordinary call to USER32 rather than the
+// wrapper's own hook being invoked. Watching the return value costs one
+// comparison per window created in the process.
+// ---------------------------------------------------------------------------
+
+typedef HWND(WINAPI* PFN_CreateWindowExA)(DWORD, LPCSTR, LPCSTR, DWORD, int, int,
+                                          int, int, HWND, HMENU, HINSTANCE, LPVOID);
+typedef HWND(WINAPI* PFN_CreateWindowExW)(DWORD, LPCWSTR, LPCWSTR, DWORD, int, int,
+                                          int, int, HWND, HMENU, HINSTANCE, LPVOID);
+static PFN_CreateWindowExA s_realCreateWindowExA = NULL;
+static PFN_CreateWindowExW s_realCreateWindowExW = NULL;
+static bool s_createHooked = false;
+static int  s_presentWidth = 0;
+
+// Only the full-size one matters: the wrapper keeps a couple of dozen 1x1
+// windows of the same class around, and those are not what covers the screen.
+// Take the widest one it ever makes.
+static void NotePresentationWindow(HWND hwnd, int w, int h, char variant)
+{
+    if (!hwnd || w <= s_presentWidth) {
+        return;
+    }
+    s_presentWidth = w;
+    s_presentWnd = hwnd;
+    JH_INFO("alttab: presentation window is 0x%08X (%dx%d) - caught at creation (%c)",
+            (unsigned)(UINT_PTR)hwnd, w, h, variant);
+}
+
+static HWND WINAPI Hook_CreateWindowExA(DWORD exStyle, LPCSTR cls, LPCSTR name,
+                                        DWORD style, int x, int y, int w, int h,
+                                        HWND parent, HMENU menu, HINSTANCE inst,
+                                        LPVOID param)
+{
+    HWND hwnd = s_realCreateWindowExA(exStyle, cls, name, style, x, y, w, h,
+                                      parent, menu, inst, param);
+    if (cls && !IS_INTRESOURCE(cls) && strcmp(cls, "DDrawCompatPresentationWindow") == 0) {
+        NotePresentationWindow(hwnd, w, h, 'A');
+    }
+    return hwnd;
+}
+
+static HWND WINAPI Hook_CreateWindowExW(DWORD exStyle, LPCWSTR cls, LPCWSTR name,
+                                        DWORD style, int x, int y, int w, int h,
+                                        HWND parent, HMENU menu, HINSTANCE inst,
+                                        LPVOID param)
+{
+    HWND hwnd = s_realCreateWindowExW(exStyle, cls, name, style, x, y, w, h,
+                                      parent, menu, inst, param);
+    if (cls && !IS_INTRESOURCE(cls) &&
+        wcscmp(cls, L"DDrawCompatPresentationWindow") == 0) {
+        NotePresentationWindow(hwnd, w, h, 'W');
+    }
+    return hwnd;
+}
+
+static void EnsureCreateWindowHook()
+{
+    if (s_createHooked || !s_altTabFriendly) {
+        return;
+    }
+    HMODULE ddraw = GetModuleHandleA("ddraw.dll");
+    if (!ddraw) {
+        return;   // loaded on the first DirectDraw call; the watcher retries
+    }
+    s_createHooked = true;
+
+    void* oldA = JhIatHook(ddraw, "USER32.dll", "CreateWindowExA", (void*)&Hook_CreateWindowExA);
+    void* oldW = JhIatHook(ddraw, "USER32.dll", "CreateWindowExW", (void*)&Hook_CreateWindowExW);
+    if (oldA) {
+        s_realCreateWindowExA = (PFN_CreateWindowExA)oldA;
+    }
+    if (oldW) {
+        s_realCreateWindowExW = (PFN_CreateWindowExW)oldW;
+    }
+    if (oldA || oldW) {
+        JH_INFO("alttab: watching ddraw.dll's window creation (%s%s%s)",
+                oldA ? "A" : "", (oldA && oldW) ? "+" : "", oldW ? "W" : "");
+    } else {
+        JH_INFO("alttab: ddraw.dll imports neither CreateWindowEx variant - only the "
+                "game's own window can be moved out of the always-on-top band");
+    }
+}
+
+// The presentation window is created during display initialisation, which
+// happens before the game pumps its first message - so waiting for the pump to
+// install the watch above is too late by a comfortable margin (measured: the
+// hook went in twelve seconds after the window it was meant to catch). ddraw.dll
+// itself loads on the first DirectDraw call, later than DllMain, so there is
+// nothing to hook at startup either. A short-lived watcher covers the gap.
+static DWORD WINAPI DdrawWatchThread(LPVOID)
+{
+    for (int i = 0; i < 2000 && !s_createHooked; ++i) {
+        EnsureCreateWindowHook();
+        Sleep(5);
+    }
+    if (!s_createHooked) {
+        JH_INFO("alttab: ddraw.dll never loaded - nothing to watch");
+    }
+    return 0;
+}
+
+void JhStartDdrawWatch(const JhConfig& cfg)
+{
+    if (!cfg.altTabFriendly) {
+        return;
+    }
+    s_altTabFriendly = true;   // EnsureCreateWindowHook checks this
+    HANDLE t = CreateThread(NULL, 0, DdrawWatchThread, NULL, 0, NULL);
+    if (t) {
+        CloseHandle(t);
+    }
+}
+
+// Order matters and is the same in both directions: the game's own window
+// first, the presentation window second, so the presentation window always ends
+// up the higher of the two. Reversed, the game's window - which nothing draws
+// to under this wrapper - would sit on top as a rectangle of nothing.
+static void SetAlwaysOnTop(bool onTop)
+{
+    InterlockedExchange(&s_appActive, onTop ? 1 : 0);
+
+
+    HWND band = onTop ? HWND_TOPMOST : HWND_NOTOPMOST;
+    const UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+    HWND targets[2] = { s_gameWnd, s_presentWnd };
+    int moved = 0;
+
+    for (int i = 0; i < 2; ++i) {
+        HWND w = targets[i];
+        if (!w || !IsWindow(w)) {
+            continue;
+        }
+        // Skip anything already in the right band. This runs several times a
+        // second while another app has focus, and without the test it would be
+        // a stream of redundant calls and log lines.
+        if (((GetWindowLongA(w, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0) == onTop) {
+            continue;
+        }
+        if (SetWindowPos(w, band, 0, 0, 0, 0, flags)) {
+            ++moved;
+        }
+    }
+
+    if (moved == 0) {
+        return;
+    }
+
+    static volatile LONG n = 0;
+    LONG i = InterlockedIncrement(&n);
+    if (i <= 8 || (i % 50) == 0) {
+        JH_INFO("alttab: %s - %d of 2 windows moved (game=0x%08X presentation=0x%08X)",
+                onTop ? "back on top" : "yielded the always-on-top band", moved,
+                (unsigned)(UINT_PTR)s_gameWnd, (unsigned)(UINT_PTR)s_presentWnd);
+    }
+}
+
+// Called from the message pump, throttled. The wrapper re-asserts both of these
+// on its own schedule, so setting them once when focus changes does not hold.
+static void Enforce()
+{
+    EnsureCreateWindowHook();
+
+    if (!s_freeCursor && !s_altTabFriendly) {
+        return;
+    }
+    DWORD now = GetTickCount();
+    if (now - s_lastEnforce < 250) {
+        return;
+    }
+    s_lastEnforce = now;
+
+    if (s_freeCursor) {
+        RECT clip = { 0, 0, 0, 0 };
+        // Only act when something has actually confined the pointer, so the
+        // common case costs one cheap query and nothing else.
+        if (GetClipCursor(&clip)) {
+            RECT screen = { 0, 0, GetSystemMetrics(SM_CXVIRTUALSCREEN),
+                            GetSystemMetrics(SM_CYVIRTUALSCREEN) };
+            if (clip.right - clip.left < screen.right - screen.left ||
+                clip.bottom - clip.top < screen.bottom - screen.top) {
+                ClipCursor(NULL);
+                static volatile LONG n = 0;
+                LONG i = InterlockedIncrement(&n);
+                if (i <= 3 || (i % 400) == 0) {
+                    JH_INFO("mouse: released a cursor clip of %ld,%ld-%ld,%ld (#%ld) - "
+                            "the pointer can reach the rest of the desktop",
+                            clip.left, clip.top, clip.right, clip.bottom, i);
+                }
+            }
+        }
+    }
+
+    if (s_altTabFriendly && !s_appActive) {
+        SetAlwaysOnTop(false);
+    }
+}
+
 // Called from the pump hooks: by the time the game is pumping messages its
 // window exists, so this needs no extra thread and no CreateWindow hook.
-static void EnsureSubclass()
+static void EnsureWindowHooks()
 {
-    if (s_gameWnd || !s_suppressFocusLoss) {
+    Enforce();
+
+    if (s_gameWnd || (!s_suppressFocusLoss && !s_altTabFriendly)) {
         return;
     }
 
@@ -271,6 +551,7 @@ static void EnsureSubclass()
         JH_INFO("focus: SetWindowLong(GWLP_WNDPROC) failed (%lu) - suppression inactive",
                 GetLastError());
         s_suppressFocusLoss = false;
+        s_altTabFriendly = false;
         return;
     }
     s_realWndProc = prev;
@@ -369,7 +650,7 @@ static void FilterMessage(LPMSG m, const char* src)
 
 static BOOL WINAPI Hook_GetMessageA(LPMSG lpMsg, HWND hWnd, UINT wMsgFilterMin, UINT wMsgFilterMax)
 {
-    EnsureSubclass();
+    EnsureWindowHooks();
     ProbeKeystate("previous message");
     BOOL r = s_realGetMessage(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax);
     if (r != 0 && r != -1) {
@@ -381,7 +662,7 @@ static BOOL WINAPI Hook_GetMessageA(LPMSG lpMsg, HWND hWnd, UINT wMsgFilterMin, 
 static BOOL WINAPI Hook_PeekMessageA(LPMSG lpMsg, HWND hWnd, UINT wMsgFilterMin,
                                      UINT wMsgFilterMax, UINT wRemoveMsg)
 {
-    EnsureSubclass();
+    EnsureWindowHooks();
     BOOL r = s_realPeekMessage(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax, wRemoveMsg);
     if (r) {
         // The pump's first PeekMessageA is PM_NOREMOVE and only tests "is there
@@ -446,6 +727,10 @@ bool JhInstallHooks(const JhConfig& cfg)
     memcpy(s_map, cfg.map, sizeof(s_map));
     memset(s_seenPhysical, 0, sizeof(s_seenPhysical));
     s_suppressFocusLoss = cfg.suppressFocusLoss;
+    s_altTabFriendly = cfg.altTabFriendly;
+    // With the mouse switched off there is nothing the confinement serves, and
+    // it is what keeps the pointer inside the game's rectangle.
+    s_freeCursor = (cfg.mouseMode == JH_MOUSE_OFF);
 
     // Resolve the engine's input bytes *before* the hooks go live, so the very
     // first message already has somewhere to release held keys to.
@@ -477,9 +762,12 @@ bool JhInstallHooks(const JhConfig& cfg)
     }
 
     s_installed = true;
-    JH_INFO("install: message-pump hooks live (%d remapped key%s, focus-loss suppression %s)",
+    JH_INFO("install: message-pump hooks live (%d remapped key%s including %d unbind%s, "
+            "focus-loss suppression %s, alt-tab-friendly %s)",
             cfg.remapCount, cfg.remapCount == 1 ? "" : "s",
-            s_suppressFocusLoss ? "on" : "off");
+            cfg.unbindCount, cfg.unbindCount == 1 ? "" : "s",
+            s_suppressFocusLoss ? "on" : "off",
+            s_altTabFriendly ? "on" : "off");
     if (s_suppressFocusLoss && !s_keystate) {
         JH_INFO("focus: keystate probe unavailable - keys held across a focus "
                 "change may latch until pressed again");

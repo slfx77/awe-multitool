@@ -184,55 +184,100 @@ key. The shipped layout is:
 
 | Action | Keys |
 |---|---|
-| Move / turn | Arrow keys |
+| Move / turn | Arrow keys, or the mouse |
 | Fire | `ENTER` or `CTRL`, or left mouse button |
-| Jump / jet pack | `SHIFT` or `INS`, or right mouse button |
+| Jump / jet pack | `INS`, `SHIFT` or `NUMPAD0`, or right mouse button |
 | Gadget screen | `TAB` or `SPACE` |
 | Menu / objectives / help / inventory / call Goddard | `M` / `O` / `H` / `I` / `G` |
 | Quit, back, skip cutscene | `ESC` |
 
-Mouse movement is a second movement control, not a camera control; the camera is a scripted
-follow-cam with no free-look, so mouse-look is not offered.
+Mouse movement is a second *movement* control, not a camera control — see
+[The mouse](#the-mouse) below.
 
 `JimmyHook` is a small DLL in this repository (`src/native/JimmyHook`) that ships as a proxy
 `dinput8.dll`. Build it with its `build.ps1`, then put `dinput8.dll` and `controls.ini` next to
 `Neutron.exe`. **With `controls.ini` absent it does nothing at all** — the game is bit-for-bit
 stock — so it is safe to drop in and back out.
 
-It does three things, each independently switchable in `controls.ini`.
+Each of the following is independently switchable in `controls.ini`.
 
 ### Remappable controls
 
 ```ini
 [general]
-preset = modern        ; original = stock 2001 controls; modern = WASD + SPACE to jump
+preset = modern        ; original = stock 2001 controls; modern = WASD, SPACE to jump
 
 [keyboard]
 MoveForward  = W, UP
 MoveBack     = S, DOWN
 TurnLeft     = A, LEFT
 TurnRight    = D, RIGHT
-Jump         = SPACE, SHIFT, INSERT
+Jump         = SPACE, INSERT
 Fire         = RETURN, CONTROL
 GadgetScreen = TAB
+
+[remap]
+SHIFT = NONE           ; take a key away entirely
 ```
 
-Bindings *add* rather than replace, so the arrow keys keep working alongside WASD. The one
-exception is `SPACE`, which the modern preset takes for Jump; `TAB` still opens the gadget
-screen.
+Bindings *add* rather than replace, so the arrow keys keep working alongside WASD. `NONE` in the
+`[remap]` section is the only way to remove one.
+
+The modern preset removes two: `SPACE` loses its stock second job of opening the gadget screen
+(`TAB` still does that), and `SHIFT` is unbound. `SHIFT` was one of the engine's three jump keys
+— it checks `INSERT`, `SHIFT` and `NUMPAD0` — which makes it impossible to hold with your left
+hand without jumping.
+
+### The mouse
+
+```ini
+[mouse]
+Mode = off             ; off | steer | stock
+```
+
+The 2001 build steers the player with the mouse, and in the original it is neither optional nor
+configurable. Any sideways movement turns you *instead of* the arrow keys for that frame — it is
+an if/else in the per-frame controller, not an addition — and any forward movement walks you
+forward. The forward threshold is a speed comparison against 40.0, which at modern frame rates
+works out at well under one pixel of movement per frame. The result on a modern machine is a
+character that wanders and spins whenever the mouse is nudged.
+
+- `off` — the mouse drives nothing. It also stops the engine warping the pointer back to the
+  middle of the viewport every frame.
+- `steer` — sideways movement still turns you, forward movement no longer walks you. This is as
+  close to mouse-look as the engine allows: the camera is a follow-cam with no yaw of its own, so
+  the mouse branch writes the player's own turn accumulator — the same one the arrow keys write.
+  There is no separate camera to control.
+- `stock` — the 2001 behaviour.
 
 ### Surviving Alt-Tab
 
 ```ini
 [compat]
 SuppressFocusLoss = 1
+AltTabFriendly    = 1
 ```
 
 The engine rebuilds its display surfaces whenever Windows tells it the app lost focus, and that
-rebuild intermittently kills the process — it dies coming *back in*, not on the way out. This
-hides the focus change from the game so there is nothing to rebuild. Any key you were holding
-is released for you. The trade-off is that the game keeps running instead of pausing while you
-are in another window; set it to `0` for the original behaviour.
+rebuild intermittently kills the process — it dies coming *back in*, not on the way out.
+`SuppressFocusLoss` hides the focus change from the game so there is nothing to rebuild. Any key
+you were holding is released for you. The trade-off is that the game keeps running instead of
+pausing while you are in another window; set it to `0` for the original behaviour.
+
+`AltTabFriendly` takes the game's own window out of the always-on-top band while another
+application has focus, and puts it back when you return. It does not minimize anything, so
+coming back is instant and a running capture keeps working.
+
+**Known limitation.** This only moves the game's own window. DDrawCompat's borderless
+presentation window — the one the picture is actually drawn on — stays always-on-top, so on the
+monitor the game is running on, windows you switch to are still covered. It cannot be moved from
+inside the process: DDrawCompat hooks `FindWindow`, `FindWindowEx`, `EnumWindows`,
+`EnumChildWindows`, `EnumThreadWindows`, `GetTopWindow` and `GetWindow` in order to hide its own
+helper windows from the application, and it does not create this one through any import that can
+be intercepted. Measured both ways — every enumerator reports zero windows of that class from
+inside the process, while the identical filter run from another process finds two dozen of them
+belonging to that same process. There is no DDrawCompat setting for it either. On a
+multi-monitor desktop the other screens are unaffected.
 
 ### True widescreen
 
@@ -322,6 +367,25 @@ offered.
 
 **No `DDrawCompat-Neutron.log` appears at all.**
 `ddraw.dll` is not next to `Neutron.exe`, or you copied the 64-bit build. The game is 32-bit.
+
+**The character walks or spins on its own.**
+That is the stock mouse control, not a fault. Install `JimmyHook` and set `[mouse] Mode = off`.
+
+**The mouse pointer will not leave the top-left corner of the screen.**
+`Mode = off` removes the engine's own per-frame recentre, which is half of it. The rest is
+DDrawCompat, which keeps the physical pointer inside the application's coordinate space while
+the game has focus — that space is the game's internal resolution, so on a 2560×1440 desktop the
+pointer is confined to roughly the top-left 848×480. This one is not fixable from inside the
+process (see the known limitation in step 6). Alt-Tab away first and the pointer is released; a
+full-screen screenshot with `PrtScn` or `Win+PrtScn` needs no pointer at all.
+
+**Streaming or recording the game shows only the top-left corner.**
+Anything that captures by *window* — Discord's game share, OBS's game capture — finds the game's
+own window and crops to it. That window is the game's internal resolution (848×480, or 640×480
+without widescreen) sitting at the top-left of the screen, while the picture is drawn on a
+separate full-screen window belonging to DDrawCompat. Share the **screen/display** rather than
+the game window and it captures correctly. Resizing the game's own window to match the screen is
+not a workaround — DDrawCompat derives its presentation geometry from it.
 
 **Stuttering or a pegged CPU core.**
 Try adding `FpsLimiter = flipend(60)`. Also disable Steam, Discord, and GeForce overlays and

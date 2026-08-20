@@ -105,6 +105,12 @@ const char* JhVkName(BYTE vk)
     char* buf = pool[turn++ & 3];
     const size_t cap = sizeof(pool[0]);
 
+    // Our own sentinel rather than a real key name. Anyone who writes the raw
+    // code 0x07 in controls.ini gets this too, which is accurate: it is the
+    // slot nothing reads.
+    if (vk == JH_VK_UNBOUND) {
+        return "(unbound)";
+    }
     if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) {
         buf[0] = (char)vk; buf[1] = 0;
         return buf;
@@ -134,6 +140,12 @@ const char* JhVkName(BYTE vk)
 // The virtual key the 2001 engine actually tests for each action. Verified by
 // scanning Neutron.exe for references into the keystate array at 0x00509838:
 // every one of these indices has live xrefs.
+//
+// Several actions have more than one stock key. Jump in particular is a
+// three-way OR of INSERT, SHIFT and NUMPAD0 - the same triple appears at
+// 0x004378DD/E6/EF, 0x0041D471/7E/8B, 0x004215C4/CC/D4 and 0x0042A775/7E/87.
+// INSERT is the one used here, so that unbinding SHIFT (which is what most
+// people want - it is a modifier, not a jump button) cannot disturb Jump.
 struct Action {
     const char* name;
     BYTE engineVk;
@@ -144,7 +156,7 @@ static const Action kActions[] = {
     { "MoveBack",     VK_DOWN },
     { "TurnLeft",     VK_LEFT },
     { "TurnRight",    VK_RIGHT },
-    { "Jump",         VK_SHIFT },
+    { "Jump",         VK_INSERT },
     { "Fire",         VK_RETURN },
     { "GadgetScreen", VK_TAB },
     { "Menu",         VK_ESCAPE },
@@ -167,8 +179,10 @@ static const Action* FindAction(const char* name)
 
 struct Pair { BYTE from, to; };
 
-// WASD movement plus SPACE for jump. Nothing stock is removed except SPACE's
-// secondary "open gadget screen" role, which TAB still covers.
+// WASD movement, SPACE to jump, and SHIFT unbound. SPACE loses its secondary
+// "open gadget screen" role, which TAB still covers; SHIFT loses jump, which it
+// only ever had as one of three stock jump keys, and which makes it impossible
+// to walk-and-hold anything else with the left hand.
 // W/A/S/D themselves have zero references in the game's keystate array, so
 // binding them cannot shadow an existing function.
 static const Pair kModernPreset[] = {
@@ -176,7 +190,8 @@ static const Pair kModernPreset[] = {
     { 'S', VK_DOWN },
     { 'A', VK_LEFT },
     { 'D', VK_RIGHT },
-    { VK_SPACE, VK_SHIFT },
+    { VK_SPACE, VK_INSERT },
+    { VK_SHIFT, JH_VK_UNBOUND },
 };
 
 // ---------------------------------------------------------------------------
@@ -207,9 +222,12 @@ void JhConfigDefaults(JhConfig& cfg)
     cfg.identity = true;
     cfg.logLevel = JH_LOG_INFO;
     cfg.remapCount = 0;
+    cfg.unbindCount = 0;
     // Off by default: with no controls.ini the game must behave exactly as it
     // shipped, and pausing on focus loss is what it shipped with.
     cfg.suppressFocusLoss = false;
+    cfg.altTabFriendly = false;
+    cfg.mouseMode = JH_MOUSE_STOCK;
     cfg.widescreen = false;
     cfg.widescreenWidth = 848;   // 848/480 = 1.767, and 848*3 = 2544 still fits 2560
     cfg.widescreenHud = true;
@@ -374,6 +392,22 @@ bool JhConfigLoad(JhConfig& cfg, const char* iniPath)
                     cfg.suppressFocusLoss = ParseBool(val, cfg.suppressFocusLoss);
                     JH_INFO("config: SuppressFocusLoss = %s",
                             cfg.suppressFocusLoss ? "on" : "off");
+                } else if (_stricmp(key, "AltTabFriendly") == 0) {
+                    cfg.altTabFriendly = ParseBool(val, cfg.altTabFriendly);
+                    JH_INFO("config: AltTabFriendly = %s", cfg.altTabFriendly ? "on" : "off");
+                }
+            } else if (pass == 0 && _stricmp(section, "mouse") == 0) {
+                if (_stricmp(key, "Mode") == 0) {
+                    if (_stricmp(val, "off") == 0 || _stricmp(val, "0") == 0) {
+                        cfg.mouseMode = JH_MOUSE_OFF;
+                    } else if (_stricmp(val, "steer") == 0 || _stricmp(val, "turn") == 0) {
+                        cfg.mouseMode = JH_MOUSE_STEER;
+                    } else if (_stricmp(val, "stock") == 0 || _stricmp(val, "original") == 0) {
+                        cfg.mouseMode = JH_MOUSE_STOCK;
+                    } else {
+                        JH_INFO("config: warning - unknown mouse Mode '%s' "
+                                "(expected off, steer or stock)", val);
+                    }
                 }
             } else if (pass == 1 && _stricmp(section, "keyboard") == 0) {
                 const Action* act = FindAction(key);
@@ -394,11 +428,17 @@ bool JhConfigLoad(JhConfig& cfg, const char* iniPath)
                 }
             } else if (pass == 1 && _stricmp(section, "remap") == 0) {
                 BYTE from = ParseKeyName(key);
-                BYTE to = ParseKeyName(val);
+                // "NONE" is an unbind, not a key: the press is routed to a slot
+                // the game never reads, so the key stops doing whatever the
+                // 2001 build had it doing.
+                const bool unbind = _stricmp(val, "none") == 0 ||
+                                    _stricmp(val, "off") == 0 ||
+                                    strcmp(val, "-") == 0;
+                BYTE to = unbind ? (BYTE)JH_VK_UNBOUND : ParseKeyName(val);
                 if (from == 0 || to == 0) {
                     JH_INFO("config: warning - bad [remap] line '%s = %s'", key, val);
                 } else {
-                    Bind(cfg, from, to, "remap");
+                    Bind(cfg, from, to, unbind ? "unbind" : "remap");
                 }
             }
         }
@@ -407,9 +447,13 @@ bool JhConfigLoad(JhConfig& cfg, const char* iniPath)
     HeapFree(GetProcessHeap(), 0, text);
 
     cfg.remapCount = 0;
+    cfg.unbindCount = 0;
     for (int i = 0; i < 256; ++i) {
         if (cfg.map[i] != (BYTE)i) {
             ++cfg.remapCount;
+            if (cfg.map[i] == JH_VK_UNBOUND) {
+                ++cfg.unbindCount;
+            }
         }
     }
     cfg.identity = (cfg.remapCount == 0);

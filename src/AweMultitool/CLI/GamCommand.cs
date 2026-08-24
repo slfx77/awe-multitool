@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using AweMultitool.Core.Formats.Level;
 using Spectre.Console;
 
@@ -205,6 +206,22 @@ public static class GamCommand
 
         var outputPath = Path.Combine(
             outputDirectory, Path.GetFileNameWithoutExtension(sourcePath) + ".json");
-        File.WriteAllText(outputPath, document.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        File.WriteAllText(outputPath, document.ToJsonString(JsonOptions));
     }
+
+    /// <summary>
+    /// Writing options for the JSON export.
+    /// </summary>
+    /// <remarks>
+    /// The shipped data contains real NaNs — <c>level1_b.gam</c>'s <c>3GRO</c> declares
+    /// <c>ResetToStop</c> as one — and JSON has no literal for them. Without
+    /// <see cref="JsonNumberHandling.AllowNamedFloatingPointLiterals"/> the value is accepted into the
+    /// tree and then throws on serialisation, which took the export down after 5 of 30 levels. The
+    /// alternative, substituting zero, would silently turn a designer's "unset" into a real number.
+    /// </remarks>
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
+    };
 }

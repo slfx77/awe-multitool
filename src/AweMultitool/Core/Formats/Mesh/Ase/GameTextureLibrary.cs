@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Omt;
+using SixLabors.ImageSharp;
 
 namespace AweMultitool.Core.Formats.Mesh.Ase;
 
@@ -171,11 +172,34 @@ public sealed class GameTextureLibrary
                 HasTransparency = ImageWriter.HasTransparentPixel(bytes),
             };
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or NotSupportedException)
+        catch (Exception ex) when (IsUnreadableImage(ex))
         {
             return null;
         }
     }
+
+    /// <summary>
+    /// Whether an exception means "these bytes are not a readable image" rather than a defect.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// ImageSharp signals an unreadable file with <see cref="UnknownImageFormatException"/> or
+    /// <see cref="InvalidImageContentException"/>, and both derive from
+    /// <see cref="ImageFormatException"/>, which derives from <see cref="Exception"/> and from
+    /// nothing else. Catching <see cref="IOException"/>, <see cref="InvalidDataException"/> and
+    /// <see cref="NotSupportedException"/> — the obvious set, and what this used to do — therefore
+    /// misses both, and one bad file ends the whole conversion instead of costing one mesh its skin.
+    /// </para>
+    /// <para>
+    /// It is not hypothetical. <c>png/Vulture.png</c> in <i>Jimmy Neutron vs. Jimmy Negatron</i> is a
+    /// Paint Shop Pro image under a <c>.png</c> name; with it present nothing exported, and with it
+    /// removed all 291 meshes did.
+    /// </para>
+    /// </remarks>
+    private static bool IsUnreadableImage(Exception exception) =>
+        exception is ImageFormatException or InvalidDataException or NotSupportedException
+                  or IOException or UnauthorizedAccessException
+                  or ArgumentException or OverflowException or IndexOutOfRangeException;
 
     /// <summary>
     /// Finds the mesh's bitmap as a canvas in a container that also holds a shape of the mesh's
@@ -226,7 +250,7 @@ public sealed class GameTextureLibrary
             _cache[bitmapStem] = texture;
             return texture;
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException)
+        catch (Exception ex) when (IsUnreadableImage(ex))
         {
             return null;
         }

@@ -1,6 +1,6 @@
 import struct
 import pe
-DIR = r'c:\Users\mmc99\source\repos\JimmyPCTool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
+DIR = r'c:\Users\mmc99\source\repos\AweMultitool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
 b, base, secs = pe.load(DIR + r'\OMT2.dll')
 
 VK = {0x25:'VK_LEFT',0x26:'VK_UP',0x27:'VK_RIGHT',0x28:'VK_DOWN',0x20:'VK_SPACE',

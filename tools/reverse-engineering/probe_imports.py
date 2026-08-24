@@ -1,6 +1,6 @@
 import sys, struct
 import pe
-DIR = r'c:\Users\mmc99\source\repos\JimmyPCTool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
+DIR = r'c:\Users\mmc99\source\repos\AweMultitool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
 
 def build(name):
     b, base, secs = pe.load(DIR + '\\' + name)

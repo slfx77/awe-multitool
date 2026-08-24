@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Jimmy PC Tool viewer</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #12161f; }
+  #canvas-host { position: absolute; inset: 0; }
+  #status {
+    position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%);
+    text-align: center; color: #b9c2d0; font: 13px "Segoe UI", system-ui, sans-serif;
+    pointer-events: none;
+  }
+  #status.hidden { display: none; }
+  #hint {
+    position: absolute; left: 12px; bottom: 10px; color: #7d8797;
+    font: 11px "Segoe UI", system-ui, sans-serif; pointer-events: none;
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./three/three.module.min.js" } }
+</script>
+</head>
+<body>
+<div id="canvas-host"></div>
+<div id="status">Select a level to preview.</div>
+<div id="hint"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './three/loaders/GLTFLoader.js';
+import { OrbitControls } from './three/controls/OrbitControls.js';
+
+const host = document.getElementById('canvas-host');
+const status = document.getElementById('status');
+const hint = document.getElementById('hint');
+
+window.addEventListener('error', e => {
+  post({ type: 'error', message: `${e.message} (${e.filename}:${e.lineno})` });
+});
+window.addEventListener('unhandledrejection', e => {
+  post({ type: 'error', message: String(e.reason && e.reason.message ? e.reason.message : e.reason) });
+});
+
+function post(message) {
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.postMessage(JSON.stringify(message));
+  }
+}
+
+// ---------------------------------------------------------------- renderer
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setSize(window.innerWidth, window.innerHeight);
+host.appendChild(renderer.domElement);
+
+const canvas = renderer.domElement;
+canvas.tabIndex = 0;
+canvas.style.outline = 'none';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x12161f);
+
+// Two lights, no shadows, and deliberately gentle. Everything this tool exports is unlit — these
+// are fixed-function-era surfaces whose colour is already baked into the texture — so the lights
+// only matter if a future material opts back into a lit response. Overdriving them is what turns
+// a light-coloured surface white.
+const hemisphereLight = new THREE.HemisphereLight(0xffffff, 0x445566, 1.0);
+const keyLight = new THREE.DirectionalLight(0xffffff, 0.7);
+keyLight.position.set(1, 2, 1.5);
+scene.add(hemisphereLight, keyLight);
+
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 10000);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = false;
+controls.screenSpacePanning = true;
+controls.mouseButtons.MIDDLE = THREE.MOUSE.PAN;
+
+// ---------------------------------------------------------------- state
+
+let modelRoot = null;
+let loadGeneration = 0;
+let framingRadius = 1;
+let framingCenter = new THREE.Vector3();
+let controlMode = 'orbit';
+let flySpeed = 1;
+let walkSpeed = 1;
+let eyeHeight = 1;
+let wireframe = false;
+let walkEyeHeightHint = 0;
+let contextLost = false;
+const keysDown = new Set();
+let yaw = 0;
+let pitch = 0;
+let lookPointerId = null;
+let lastPointer = null;
+
+const MOUSE_SENSITIVITY = 0.003;
+const PITCH_LIMIT = THREE.MathUtils.degToRad(89.9);
+const raycaster = new THREE.Raycaster();
+const downVector = new THREE.Vector3(0, -1, 0);
+
+// Nodes the exporter flagged as billboards, re-oriented every frame. Collected once per load so the
+// render loop never has to walk the scene graph.
+let billboards = [];
+
+// Flipbook sprites: the frames of one animated pickup arrive as sibling quads, each tagged
+// "group:frame:count:periodMs", and only one of a group is shown at a time.
+let flipbooks = [];
+
+// Meshes the exporter flagged as the sky. Drawn first without depth so the world always covers
+// them, and excluded from framing and from the walk-mode ground ray. Each root's home position is
+// its authored offset from the container origin, which the engine keeps glued to the camera.
+let skyMeshes = [];
+let skyRoots = [];
+
+// Walk-mode vertical state: Space launches a jump, gravity integrates until landing.
+let verticalVelocity = 0;
+let airborne = false;
+const GRAVITY_PER_EYE = 10;   // units/s^2 per unit of eye height
+const JUMP_PER_EYE = 4;       // launch speed; apex ~= 0.8 eye heights
+
+// Morph-target playback for the character meshes.
+let mixer = null;
+let animating = true;
+let clipCount = 0;
+
+// ---------------------------------------------------------------- loading
+
+// Reports what actually reached the GPU, so a blank or untextured render can be diagnosed from the
+// host instead of guessing at the data.
+function describeScene(root) {
+  let meshes = 0, withMap = 0, mapsReady = 0, vertexColors = 0, uvSets = 0, basic = 0;
+  const types = new Set();
+  root.traverse(obj => {
+    if (!obj.isMesh) return;
+    meshes++;
+    if (obj.geometry.getAttribute('uv')) uvSets++;
+    const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const m of materials) {
+      if (!m) continue;
+      types.add(m.type);
+      if (m.isMeshBasicMaterial) basic++;
+      if (m.vertexColors) vertexColors++;
+      if (m.map) {
+        withMap++;
+        const image = m.map.image;
+        if (image && (image.width > 0 || image.complete)) mapsReady++;
+      }
+    }
+  });
+  const sample = [];
+  root.traverse(obj => {
+    if (!obj.isMesh || sample.length >= 2) return;
+    const m = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+    const uv = obj.geometry.getAttribute('uv');
+    const col = obj.geometry.getAttribute('color');
+    sample.push({
+      name: obj.name,
+      mapType: m && m.map ? (m.map.image ? m.map.image.constructor.name : 'no-image') : 'no-map',
+      mapSize: m && m.map && m.map.image ? `${m.map.image.width}x${m.map.image.height}` : '-',
+      mapChannel: m && m.map ? m.map.channel : -1,
+      colorSpace: m && m.map ? m.map.colorSpace : '-',
+      matColor: m ? m.color.getHexString() : '-',
+      uvCount: uv ? uv.count : 0,
+      uv0: uv ? [+uv.getX(0).toFixed(3), +uv.getY(0).toFixed(3)] : null,
+      colType: col ? `${col.itemSize}x${col.count}` : 'none',
+      col0: col ? [+col.getX(0).toFixed(3), +col.getY(0).toFixed(3), +col.getZ(0).toFixed(3)] : null
+    });
+  });
+
+  return {
+    meshes, withMap, mapsReady, vertexColors, uvSets, basic,
+    types: Array.from(types).join(','),
+    renderer: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+                textures: renderer.info.memory.textures },
+    sample
+  };
+}
+
+function disposeModel(root) {
+  root.traverse(obj => {
+    if (obj.geometry) obj.geometry.dispose();
+    const materials = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+    for (const material of materials) {
+      for (const key of Object.keys(material)) {
+        const value = material[key];
+        if (value && value.isTexture) value.dispose();
+      }
+      material.dispose();
+    }
+  });
+}
+
+function unloadCurrent() {
+  loadGeneration++;
+  billboards = [];
+  flipbooks = [];
+  skyMeshes = [];
+  skyRoots = [];
+  verticalVelocity = 0;
+  airborne = false;
+  if (mixer) { mixer.stopAllAction(); mixer.uncacheRoot(mixer.getRoot()); mixer = null; }
+  clipCount = 0;
+  if (modelRoot) {
+    scene.remove(modelRoot);
+    disposeModel(modelRoot);
+    modelRoot = null;
+  }
+}
+
+// ------------------------------------------------------------- animation
+
+// The characters animate by morph target: each keyframe is a whole-mesh snapshot rather than a
+// skeleton pose, so playback is just weights over time.
+function startAnimations(gltf) {
+  clipCount = gltf.animations ? gltf.animations.length : 0;
+  if (clipCount === 0) return;
+  mixer = new THREE.AnimationMixer(gltf.scene);
+  for (const clip of gltf.animations) mixer.clipAction(clip).play();
+}
+
+function setAnimating(enabled) {
+  animating = !!enabled;
+  // Returning to the rest pose on pause is clearer than freezing mid-blend.
+  if (!animating && mixer) mixer.setTime(0);
+}
+
+// ------------------------------------------------------------- billboards
+
+// glTF has no billboard concept, so the exporter tags the nodes it wants camera-facing with
+// extras, which GLTFLoader hands over as userData. Sprite trees and pickups are drawn this way in
+// the game: a single quad that turns to follow the viewer.
+function collectBillboards(root) {
+  const found = [];
+  root.traverse(obj => {
+    const kind = obj.userData && obj.userData.billboard;
+    if (!kind) return;
+    // The quad is modelled facing +Z about its own origin, so the node's own rotation is the only
+    // thing that needs replacing each frame; its scale and position stay as exported. The anchor
+    // position is kept because the yaw is re-derived from it every frame.
+    found.push({
+      object: obj,
+      spherical: kind === 'spherical',
+      anchor: obj.position.clone()
+    });
+  });
+  return found;
+}
+
+// The frames of one animated sprite arrive as sibling nodes tagged "group:frame:count:periodMs".
+// Grouping them once per load keeps the render loop to an index computation per pickup.
+function collectFlipbooks(root) {
+  const groups = new Map();
+  root.traverse(obj => {
+    const tag = obj.userData && obj.userData.flipbook;
+    if (typeof tag !== 'string') return;
+    const [group, frame, count, period] = tag.split(':').map(Number);
+    if (!groups.has(group)) groups.set(group, { count, period, frames: [] });
+    groups.get(group).frames[frame] = obj;
+  });
+  return [...groups.values()];
+}
+
+// The atoms spin by cycling their frames — 819 ms per revolution, from the sprite class's own
+// update. Playback is keyed to the shared clock so every pickup in a level spins in step, which
+// is how the game looks: one animation position, many sprites.
+function updateFlipbooks(elapsedMs) {
+  for (const book of flipbooks) {
+    const index = Math.floor(elapsedMs / (book.period / book.count)) % book.count;
+    for (let i = 0; i < book.frames.length; i++) {
+      if (book.frames[i]) book.frames[i].visible = i === index;
+    }
+  }
+}
+
+// Sky meshes surround the level; the world must always paint over them. Killing their depth
+// entirely and drawing them first does that without any far-plane bookkeeping.
+function collectSky(root) {
+  const found = [];
+  const claimed = new Set();
+  skyRoots = [];
+  root.traverse(obj => {
+    // `claimed` is why the tag is checked against it: the pass below stamps userData.sky onto every
+    // mesh beneath a sky node, and this traversal reaches those same meshes afterwards. Without the
+    // guard each one would be enrolled as a root of its own and displaced twice.
+    if (!(obj.userData && obj.userData.sky) || claimed.has(obj)) return;
+    // The tagged node is the one carrying the placement, so it is the one that moves; the meshes
+    // under it may sit at identity when a shape exported as several primitives.
+    skyRoots.push({ object: obj, home: obj.position.clone() });
+    obj.traverse(part => {
+      claimed.add(part);
+      if (!part.isMesh) return;
+      part.renderOrder = -1000;
+      part.userData.sky = true;
+      const materials = Array.isArray(part.material) ? part.material : [part.material];
+      for (const m of materials) {
+        if (m) { m.depthWrite = false; m.depthTest = false; }
+      }
+      found.push(part);
+    });
+  });
+  return found;
+}
+
+// The engine draws the sky in its own layer whose view matrix keeps the camera's rotation but
+// zeroes its translation, so the sky container's origin rides the camera on all three axes and
+// its vertices are pure offsets from the eye. Following the full position — height included —
+// reproduces that: the horizon photo plane stays its authored distance below the eye no matter
+// how far the camera climbs or dives, and no viewpoint can ever leave the box.
+function updateSky() {
+  for (const { object, home } of skyRoots) {
+    object.position.set(
+      home.x + camera.position.x,
+      home.y + camera.position.y,
+      home.z + camera.position.z);
+  }
+}
+
+// Billboards are exported as scene roots, so a node's local rotation is also its world rotation and
+// no parent orientation has to be divided out here.
+function updateBillboards() {
+  for (const { object, spherical, anchor } of billboards) {
+    // The quad stays on its anchor. Its plane passes through whatever solid thing stands there, so a
+    // tree's trunk pokes through the front half of its canopy — but the game does that too, and
+    // pulling the quad toward the camera to hide it moved every sprite off the position the level
+    // placed it at.
+    if (spherical) {
+      // Match the camera's orientation outright, keeping the quad square-on at any pitch.
+      object.quaternion.copy(camera.quaternion);
+      continue;
+    }
+    // Axial: yaw only, so a tree turns to follow the camera without tipping over as it rises.
+    object.rotation.set(
+      0,
+      Math.atan2(camera.position.x - anchor.x, camera.position.z - anchor.z),
+      0);
+  }
+}
+
+let idlePrompt = 'Select a level to preview.';
+
+function setIdlePrompt(text) {
+  idlePrompt = text || idlePrompt;
+  if (!modelRoot) status.textContent = idlePrompt;
+}
+
+// `reason` explains an empty viewport that the user did ask for — a mesh with nothing drawable —
+// as opposed to the idle state before any selection.
+function clearModel(reason) {
+  unloadCurrent();
+  status.textContent = reason || idlePrompt;
+  status.classList.remove('hidden');
+  hint.textContent = '';
+}
+
+async function loadModel(url, isLevel, preserveCamera, eyeHeightHint) {
+  walkEyeHeightHint = eyeHeightHint > 0 ? eyeHeightHint : 0;
+  const saved = preserveCamera && modelRoot ? captureCamera() : null;
+  status.textContent = 'Loading...';
+  status.classList.remove('hidden');
+  unloadCurrent();
+  const generation = loadGeneration;
+
+  try {
+    const response = await fetch(url, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const buffer = await response.arrayBuffer();
+    if (generation !== loadGeneration) return;
+
+    new GLTFLoader().parse(buffer, '', gltf => {
+      if (generation !== loadGeneration) { disposeModel(gltf.scene); return; }
+      modelRoot = gltf.scene;
+      billboards = collectBillboards(modelRoot);
+      flipbooks = collectFlipbooks(modelRoot);
+      updateFlipbooks(0);
+      skyMeshes = collectSky(modelRoot);
+      applyAlphaToCoverage(modelRoot);
+      applyAdditive(modelRoot);
+      startAnimations(gltf);
+      applyWireframe(modelRoot);
+      scene.add(modelRoot);
+      frameModel(modelRoot, isLevel);
+      if (!restoreCamera(saved)) setControlMode(isLevel ? 'fly' : 'orbit');
+      // After the camera is placed, not before: both follow it.
+      updateBillboards();
+      updateSky();
+      canvas.focus();
+      status.classList.add('hidden');
+      hint.textContent = isLevel
+        ? 'WASD move · Q/E down/up · Space jump · drag to look · F fly/walk · O orbit · P copy pose'
+        : 'WASD move · Q/E down/up · drag to look · F fly/walk · O orbit · P copy pose';
+      post({ type: 'loaded', clips: clipCount, diagnostics: describeScene(modelRoot) });
+    }, error => {
+      status.textContent = 'Failed to load model';
+      post({ type: 'error', message: String(error && error.message ? error.message : error) });
+    });
+  } catch (e) {
+    status.textContent = 'Failed to load model';
+    post({ type: 'error', message: String(e && e.message ? e.message : e) });
+  }
+}
+
+// ---------------------------------------------------------------- framing
+
+function frameModel(root, isLevel) {
+  const box = new THREE.Box3();
+  const meshBox = new THREE.Box3();
+  root.updateWorldMatrix(true, true);
+  root.traverse(obj => {
+    if (!obj.isMesh) return;
+    // The sky surrounds the level by design; letting it into the bounds would frame the dome.
+    if (obj.userData.sky) return;
+    if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+    meshBox.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld);
+    box.union(meshBox);
+  });
+  if (box.isEmpty()) box.setFromObject(root);
+
+  const sphere = box.getBoundingSphere(new THREE.Sphere());
+  framingRadius = Math.max(sphere.radius, 1e-4);
+  framingCenter = sphere.center.clone();
+
+  camera.near = framingRadius / 500;
+  camera.far = framingRadius * 100;
+  camera.updateProjectionMatrix();
+
+  // Movement speeds scale with the scene so a 45,000-unit level and a 200-unit prop both feel sane.
+  flySpeed = framingRadius * 0.6;
+
+  // Walking is different: it wants a real body height, not a fraction of the scene. The host passes
+  // one in world units for levels, since deriving it from the bounds puts the eye several storeys up.
+  eyeHeight = walkEyeHeightHint > 0
+    ? walkEyeHeightHint
+    : THREE.MathUtils.clamp(framingRadius * 0.034, framingRadius * 0.01, framingRadius * 0.1);
+  walkSpeed = eyeHeight * 3.5;
+
+  controls.target.copy(framingCenter);
+  const distance = framingRadius / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.15;
+
+  // The game's characters were modelled facing away from Max's front viewport, which converts to
+  // facing -Z. Opening a model on the +Z side therefore shows the back of its head; levels have no
+  // front to speak of and keep the high three-quarter view that reads best.
+  const view = isLevel ? [0.6, 0.45, 0.6] : [0.45, 0.28, -0.85];
+  camera.position.set(
+    framingCenter.x + distance * view[0],
+    framingCenter.y + distance * view[1],
+    framingCenter.z + distance * view[2]);
+  camera.lookAt(framingCenter);
+  controls.update();
+  syncYawPitchFromCamera();
+}
+
+function captureCamera() {
+  return {
+    mode: controlMode,
+    position: camera.position.clone(),
+    quaternion: camera.quaternion.clone(),
+    target: controls.target.clone()
+  };
+}
+
+function restoreCamera(saved) {
+  if (!saved) return false;
+  camera.position.copy(saved.position);
+  camera.quaternion.copy(saved.quaternion);
+  controls.target.copy(saved.target);
+  // A variant can have smaller bounds than the model it replaced, so widen the far plane.
+  camera.far = Math.max(camera.far, camera.position.distanceTo(controls.target) + framingRadius * 4);
+  camera.updateProjectionMatrix();
+  controls.update();
+  syncYawPitchFromCamera();
+  setControlMode(saved.mode);
+  return true;
+}
+
+function setViewPreset(preset) {
+  const r = framingRadius * 2.2;
+  // Front is -Z: see the comment in frameModel about which way the characters face.
+  const offsets = {
+    front: [0, 0, -r], back: [0, 0, r], left: [r, 0, 0], right: [-r, 0, 0],
+    top: [0, r, 0.001], bottom: [0, -r, 0.001]
+  };
+  const offset = offsets[preset] || offsets.front;
+  camera.position.set(
+    framingCenter.x + offset[0], framingCenter.y + offset[1], framingCenter.z + offset[2]);
+  controls.target.copy(framingCenter);
+  camera.lookAt(framingCenter);
+  controls.update();
+  syncYawPitchFromCamera();
+}
+
+// ---------------------------------------------------------------- appearance
+
+// Plain alpha testing cannot anti-alias: a texel either passes the cutoff or vanishes, leaving a
+// jagged staircase along every cut-out edge. The canvas is multisampled, so alpha-to-coverage
+// converts the alpha into MSAA coverage instead and the edges resolve smoothly.
+function applyAlphaToCoverage(root) {
+  root.traverse(obj => {
+    if (!obj.isMesh) return;
+    const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const m of materials) {
+      if (m && m.alphaTest > 0) m.alphaToCoverage = true;
+      if (m && m.map) disableMipmaps(m.map);
+    }
+  });
+}
+
+// Effects the game blends additively — the tractor beam, the hydrant's spray, the light cone. Their
+// art is painted on black, and the engine adds it to the frame rather than mixing, so the black
+// contributes nothing and vanishes. glTF cannot say "additive", so the exporter tags the material
+// and the tag is honoured here.
+function applyAdditive(root) {
+  root.traverse(obj => {
+    if (!obj.isMesh) return;
+    const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const m of materials) {
+      if (!m || !m.userData || m.userData.blend !== 'add') continue;
+      m.blending = THREE.AdditiveBlending;
+      m.transparent = true;
+      // The engine draws these in its second pass: depth-tested against the world, but not
+      // writing depth, so overlapping effect surfaces all show through one another.
+      m.depthWrite = false;
+      m.depthTest = true;
+      obj.renderOrder = 10;
+    }
+  });
+}
+
+// The game's textures are atlases whose charts sit flush — Fowl's red skirt touches her black
+// hair chart with no padding row between them. Mip levels average across those borders, so every
+// chart edge darkens into a seam that grows with distance. The engine never had the problem: a
+// canvas stores a single image and the 2001 renderer sampled only that, so matching it both
+// removes the seams and reproduces the era's distance shimmer.
+function disableMipmaps(texture) {
+  texture.generateMipmaps = false;
+  texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+}
+
+function applyWireframe(root) {
+  if (!root) return;
+  root.traverse(obj => {
+    if (!obj.isMesh) return;
+    const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const material of materials) {
+      if (material) material.wireframe = wireframe;
+    }
+  });
+}
+
+function setWireframe(enabled) {
+  wireframe = !!enabled;
+  applyWireframe(modelRoot);
+}
+
+// ---------------------------------------------------------------- navigation
+
+function syncYawPitchFromCamera() {
+  const euler = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+  yaw = euler.y;
+  pitch = euler.x;
+}
+
+function setControlMode(mode) {
+  if (mode !== 'orbit' && mode !== 'fly' && mode !== 'walk') return;
+  controlMode = mode;
+  controls.enabled = mode === 'orbit';
+  if (mode !== 'orbit') syncYawPitchFromCamera();
+  if (mode === 'walk') {
+    // Entering walk mid-air (from fly, or on load) falls to the ground instead of snapping.
+    airborne = true;
+    verticalVelocity = 0;
+  }
+  post({ type: 'controlMode', mode });
+}
+
+function updateFlyWalk(dt) {
+  const speed = (controlMode === 'walk' ? walkSpeed : flySpeed)
+    * (keysDown.has('shiftleft') || keysDown.has('shiftright') ? 4 : 1)
+    * (keysDown.has('controlleft') || keysDown.has('controlright') ? 0.25 : 1);
+
+  const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+  if (controlMode === 'walk') { forward.y = 0; forward.normalize(); right.y = 0; right.normalize(); }
+
+  const move = new THREE.Vector3();
+  if (keysDown.has('keyw')) move.add(forward);
+  if (keysDown.has('keys')) move.sub(forward);
+  if (keysDown.has('keyd')) move.add(right);
+  if (keysDown.has('keya')) move.sub(right);
+  if (controlMode === 'fly') {
+    if (keysDown.has('keye')) move.y += 1;
+    if (keysDown.has('keyq')) move.y -= 1;
+  }
+  if (move.lengthSq() > 0) camera.position.addScaledVector(move.normalize(), speed * dt);
+
+  if (controlMode === 'walk' && modelRoot) updateWalkHeight(dt);
+}
+
+// Sprites are not floors and the sky is not a ceiling; both are skipped when sampling.
+function isOverlay(object) {
+  const data = object.userData || {};
+  return !!(data.billboard || data.sky) || (object.parent && isOverlay(object.parent));
+}
+
+// The tallest rise the walker will climb without jumping, and the height the ground ray starts
+// from. Keeping the origin near the feet is what stops a tunnel roof from being read as the floor:
+// the ray begins below the ceiling, so the first surface under it is the one being stood on.
+const STEP_PER_EYE = 0.35;
+
+// Down-ray from a step's height above the feet.
+function sampleGroundY(fromY) {
+  raycaster.set(new THREE.Vector3(camera.position.x, fromY, camera.position.z), downVector);
+  raycaster.far = framingRadius * 4;
+  const ground = raycaster.intersectObject(modelRoot, true).find(hit => !isOverlay(hit.object));
+  return ground ? ground.point.y : null;
+}
+
+// The floor under the walker, and a recovery for having ended up inside it.
+function findGroundY() {
+  const step = eyeHeight * STEP_PER_EYE;
+  const ground = sampleGroundY(camera.position.y - eyeHeight + step);
+  if (ground !== null) return ground;
+  // Nothing below the feet means the surface is overhead — the camera is inside the geometry.
+  // A ray from clear above finds it again; without this the walker stays buried, because a ray
+  // cast from inside a hill can never see the hillside it should be standing on.
+  return sampleGroundY(camera.position.y + eyeHeight * 2);
+}
+
+function sampleCeilingDistance() {
+  raycaster.set(camera.position, new THREE.Vector3(0, 1, 0));
+  raycaster.far = eyeHeight;
+  const hit = raycaster.intersectObject(modelRoot, true).find(h => !isOverlay(h.object));
+  return hit ? hit.distance : null;
+}
+
+function updateWalkHeight(dt) {
+  const groundY = findGroundY();
+
+  if (airborne) {
+    verticalVelocity -= GRAVITY_PER_EYE * eyeHeight * dt;
+    camera.position.y += verticalVelocity * dt;
+    if (verticalVelocity > 0) {
+      // Head against a ceiling kills the ascent; gravity brings the camera back down.
+      const headroom = sampleCeilingDistance();
+      if (headroom !== null && headroom < eyeHeight * 0.3) verticalVelocity = 0;
+    } else if (groundY !== null && camera.position.y <= groundY + eyeHeight) {
+      camera.position.y = groundY + eyeHeight;
+      airborne = false;
+      verticalVelocity = 0;
+    }
+    return;
+  }
+
+  if (keysDown.has('space')) {
+    verticalVelocity = JUMP_PER_EYE * eyeHeight;
+    airborne = true;
+    return;
+  }
+
+  if (groundY === null) return;
+  const rise = groundY + eyeHeight - camera.position.y;
+
+  if (rise > 0) {
+    // Rising ground is taken immediately rather than eased into. Easing upward lets a run up a
+    // slope outpace the correction, and once the eye is under the surface the ground ray starts
+    // inside the hill and stops finding it — so the walker sinks further with every frame instead
+    // of recovering. The ray origin is capped a step above the feet, so this can only ever be a
+    // small hop.
+    camera.position.y = groundY + eyeHeight;
+    return;
+  }
+  if (rise < -eyeHeight * 2.5) {
+    // Walked off a ledge: fall under gravity rather than teleporting to the ground below.
+    airborne = true;
+    verticalVelocity = 0;
+    return;
+  }
+  // Dropping is still eased, frame-rate independently, so walking down a kerb or a ramp settles
+  // smoothly rather than snapping.
+  camera.position.y += rise * (1 - Math.exp(-12 * dt));
+}
+
+// ------------------------------------------------------------- camera pose
+
+// P copies the camera as ready-to-run capture arguments — the bridge from "I can see it here" to
+// a headless reproduction. The page only reports; the host owns the clipboard.
+function postCameraPose() {
+  syncYawPitchFromCamera();
+  post({
+    type: 'pose',
+    x: camera.position.x,
+    y: camera.position.y,
+    z: camera.position.z,
+    yaw: yaw * (180 / Math.PI),
+    pitch: pitch * (180 / Math.PI),
+    fov: camera.fov,
+    width: window.innerWidth,
+    height: window.innerHeight,
+    mode: controlMode
+  });
+}
+
+// The other half of the bridge: a capture run replays a copied pose exactly.
+function setCameraPose(x, y, z, yawDegrees, pitchDegrees, fovDegrees) {
+  camera.position.set(x, y, z);
+  yaw = yawDegrees * (Math.PI / 180);
+  pitch = pitchDegrees * (Math.PI / 180);
+  camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+  if (fovDegrees > 0) camera.fov = fovDegrees;
+  camera.updateProjectionMatrix();
+  if (controlMode === 'orbit') setControlMode('fly');
+}
+
+// ---------------------------------------------------------------- mouse look
+
+function applyLook(dx, dy) {
+  yaw -= dx * MOUSE_SENSITIVITY;
+  pitch = THREE.MathUtils.clamp(pitch - dy * MOUSE_SENSITIVITY, -PITCH_LIMIT, PITCH_LIMIT);
+  camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+}
+
+// Every pointer currently held down on the canvas, and which button it was.
+const activePointers = new Map();
+
+function buttonMask(button) {
+  if (button === 0) return 1;
+  if (button === 1) return 4;
+  if (button === 2) return 2;
+  return 0;
+}
+
+// Ends an interaction through the normal cancellation path, so that OrbitControls drops its
+// temporary listeners and pointer capture is released alongside our own state.
+function cancelPointerInteraction(pointerId, pointerType = 'mouse') {
+  if (!activePointers.delete(pointerId)) return;
+  canvas.dispatchEvent(new PointerEvent('pointercancel', { pointerId, pointerType, buttons: 0 }));
+}
+
+function cancelAllPointerInteractions() {
+  for (const pointerId of [...activePointers.keys()]) cancelPointerInteraction(pointerId);
+}
+
+// A mouse-up can happen outside the WebView while Chromium still thinks the canvas owns the
+// pointer. Cancelling here, in the capture phase, gets in before either controller sees the
+// returning move — otherwise it applies the whole off-view delta at once and the camera snaps.
+canvas.addEventListener('pointermove', e => {
+  const pressedMask = activePointers.get(e.pointerId);
+  if (pressedMask !== undefined && e.pointerType === 'mouse' && (e.buttons & pressedMask) === 0) {
+    cancelPointerInteraction(e.pointerId, e.pointerType);
+  }
+}, { capture: true });
+
+canvas.addEventListener('pointerdown', e => {
+  const mask = buttonMask(e.button);
+  if (mask !== 0) activePointers.set(e.pointerId, mask);
+  canvas.focus(); // keyboard reach after any click
+  if (controlMode === 'orbit' || e.button !== 0) return;
+  lookPointerId = e.pointerId;
+  lastPointer = { x: e.clientX, y: e.clientY };
+  // Capture, not pointer lock: locking hides the cursor and warps it to the middle of the window.
+  canvas.setPointerCapture(e.pointerId);
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (controlMode === 'orbit' || e.pointerId !== lookPointerId || !lastPointer) return;
+  const dx = e.clientX - lastPointer.x;
+  const dy = e.clientY - lastPointer.y;
+  lastPointer = { x: e.clientX, y: e.clientY };
+  if (dx !== 0 || dy !== 0) applyLook(dx, dy);
+});
+
+function endLookDrag(e) {
+  activePointers.delete(e.pointerId);
+  if (e.pointerId !== lookPointerId) return;
+  lookPointerId = null;
+  lastPointer = null;
+  if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+}
+
+canvas.addEventListener('pointerup', endLookDrag);
+canvas.addEventListener('pointercancel', endLookDrag);
+canvas.addEventListener('pointerleave', cancelAllPointerInteractions);
+
+function endWindowPointer(e) {
+  // The canvas handlers already removed this id before it bubbled here. Reaching the page with the
+  // id still active means capture was lost, so route it through cancellation instead.
+  if (activePointers.has(e.pointerId)) cancelPointerInteraction(e.pointerId, e.pointerType);
+  else endLookDrag(e);
+}
+
+window.addEventListener('pointerup', endWindowPointer);
+window.addEventListener('pointercancel', endWindowPointer);
+// A null relatedTarget means the cursor left the window altogether.
+window.addEventListener('mouseout', e => {
+  if (e.relatedTarget === null) cancelAllPointerInteractions();
+});
+
+canvas.addEventListener('wheel', e => {
+  if (controlMode === 'orbit') return;
+  const factor = Math.pow(1.2, -Math.sign(e.deltaY));
+  flySpeed = THREE.MathUtils.clamp(flySpeed * factor, framingRadius * 0.01, framingRadius * 10);
+  walkSpeed = THREE.MathUtils.clamp(walkSpeed * factor, framingRadius * 0.002, framingRadius * 2);
+  e.preventDefault();
+}, { passive: false });
+
+window.addEventListener('keydown', e => {
+  const code = e.code.toLowerCase();
+  if (code === 'keyf') { setControlMode(controlMode === 'fly' ? 'walk' : 'fly'); return; }
+  if (code === 'keyo') { setControlMode(controlMode === 'orbit' ? 'fly' : 'orbit'); return; }
+  if (code === 'keyp' && !e.repeat) { postCameraPose(); return; }
+  keysDown.add(code);
+});
+window.addEventListener('keyup', e => keysDown.delete(e.code.toLowerCase()));
+// Held keys would otherwise stick when the window loses focus mid-move.
+window.addEventListener('blur', () => keysDown.clear());
+document.addEventListener('visibilitychange', () => keysDown.clear());
+
+// ---------------------------------------------------------------- loop
+
+// WebGL can lose its context on a driver reset or GPU process restart. Without these handlers the
+// canvas simply freezes and no amount of reselecting brings it back, because three.js keeps issuing
+// draw calls against a dead context.
+canvas.addEventListener('webglcontextlost', e => {
+  // Preventing the default is what makes the context restorable at all.
+  e.preventDefault();
+  contextLost = true;
+  setStatus('Graphics context lost, restoring...');
+  post({ type: 'contextlost' });
+}, false);
+
+canvas.addEventListener('webglcontextrestored', () => {
+  contextLost = false;
+  status.classList.add('hidden');
+  post({ type: 'contextrestored' });
+}, false);
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  if (contextLost) return;
+  const dt = Math.min(clock.getDelta(), 0.1);
+  if (controlMode === 'orbit') controls.update();
+  else updateFlyWalk(dt);
+  updateBillboards();
+  updateSky();
+  if (animating) updateFlipbooks(clock.elapsedTime * 1000);
+  if (mixer && animating) mixer.update(dt);
+  renderer.render(scene, camera);
+});
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / Math.max(h, 1);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+
+function setStatus(text) {
+  status.textContent = text;
+  status.classList.remove('hidden');
+}
+
+window.loadModel = loadModel;
+window.clearModel = clearModel;
+window.setIdlePrompt = setIdlePrompt;
+window.setStatus = setStatus;
+window.setControlMode = setControlMode;
+window.setViewPreset = setViewPreset;
+window.setWireframe = setWireframe;
+window.setAnimating = setAnimating;
+window.setCameraPose = setCameraPose;
+
+post({ type: 'ready' });
+</script>
+</body>
+</html>

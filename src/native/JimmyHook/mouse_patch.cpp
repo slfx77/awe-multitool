@@ -123,7 +123,9 @@ static bool Apply(const Patch& p)
 
 void JhApplyMousePatch(const JhConfig& cfg)
 {
-    if (cfg.mouseMode == JH_MOUSE_STOCK) {
+    // Look mode is camera_hook.cpp's job. It detours the same function, and the
+    // byte patches below would zero the very deltas it needs.
+    if (cfg.mouseMode == JH_MOUSE_STOCK || cfg.mouseMode == JH_MOUSE_LOOK) {
         return;
     }
 

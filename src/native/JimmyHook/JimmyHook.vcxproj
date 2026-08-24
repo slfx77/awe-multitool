@@ -70,6 +70,7 @@
     <ClCompile Include="input_hook.cpp" />
     <ClCompile Include="video_patch.cpp" />
     <ClCompile Include="mouse_patch.cpp" />
+    <ClCompile Include="camera_hook.cpp" />
     <ClCompile Include="config.cpp" />
     <ClCompile Include="iat.cpp" />
     <ClCompile Include="log.cpp" />
@@ -78,6 +79,7 @@
     <ClInclude Include="input_hook.h" />
     <ClInclude Include="video_patch.h" />
     <ClInclude Include="mouse_patch.h" />
+    <ClInclude Include="camera_hook.h" />
     <ClInclude Include="config.h" />
     <ClInclude Include="iat.h" />
     <ClInclude Include="log.h" />

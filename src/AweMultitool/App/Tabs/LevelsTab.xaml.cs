@@ -1,0 +1,453 @@
+using System.Collections.ObjectModel;
+using AweMultitool.Core.Formats.Archives;
+using AweMultitool.Core.Formats.Level;
+using AweMultitool.Core.Formats.Mesh.Ase;
+using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Formats.Mesh.Omt;
+using AweMultitool.Core.Formats.Omt;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Windows.Storage.Pickers;
+using WinRT.Interop;
+
+namespace AweMultitool;
+
+/// <summary>What a geometry container actually is.</summary>
+public enum ContainerKind
+{
+    /// <summary>A place, paired with a <c>.gam</c> that positions everything in it.</summary>
+    Level,
+
+    /// <summary>
+    /// One prop out of an art kit. A container without a <c>.gam</c> is not a scene: each of its
+    /// shapes is modelled about its own origin and placed independently by whichever entity uses
+    /// it, so drawing them together stacks unrelated props on top of each other.
+    /// </summary>
+    Prop,
+
+    /// <summary>A sky container, drawn around the camera rather than standing in the world.</summary>
+    Sky,
+}
+
+/// <summary>One entry in the container list: a whole level or sky, or a single prop out of a kit.</summary>
+public sealed class LevelEntry
+{
+    public required string Path { get; init; }
+
+    public required string DisplayName { get; init; }
+
+    public required string Summary { get; init; }
+
+    public int ShapeCount { get; init; }
+
+    public ContainerKind Kind { get; init; }
+
+    /// <summary>The chunk id of the one shape to draw, or −1 for the whole container.</summary>
+    public int ShapeId { get; init; } = -1;
+
+    /// <summary>Heading this entry sits under in the grouped list.</summary>
+    public string Group => Kind switch
+    {
+        ContainerKind.Prop => "Props",
+        ContainerKind.Sky => "Skies",
+        _ => "Levels",
+    };
+}
+
+/// <summary>
+/// Lists the game's level containers and previews the selected one in the 3D viewer.
+/// </summary>
+public sealed partial class LevelsTab : UserControl, IDisposable
+{
+    /// <summary>
+    /// Jimmy's eye height in world units. Calibrated against the shipped art: a car measures 248
+    /// units tall and a house 1200, putting the scale near 165 units per metre.
+    /// </summary>
+    private const double WalkEyeHeight = 200;
+
+    private readonly ObservableCollection<LevelEntry> _levels = [];
+    private CancellationTokenSource? _previewCts;
+    private bool _constructed;
+    private bool _disposed;
+
+    /// <summary>
+    /// Raised while the story picker is being refilled for a new level, whose selection events
+    /// must not rebuild the scene the refill was triggered by.
+    /// </summary>
+    private bool _refillingStory;
+    private SharedFolderBinding? _folder;
+
+    public LevelsTab()
+    {
+        InitializeComponent();
+        LevelList.ItemsSource = _levels;
+        Loaded += OnLoaded;
+
+        // A checkbox declared IsChecked="True" raises Checked while the XAML tree is still being
+        // built, so its handler runs before the rest of this control's fields exist.
+        _constructed = true;
+    }
+
+    // Every async void handler below is wrapped: an exception escaping one has no caller to observe
+    // it, so the runtime terminates the application rather than surfacing an error in the UI.
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        Loaded -= OnLoaded;
+
+        try
+        {
+            _folder = new SharedFolderBinding(
+                this, nameof(LevelsTab), path => FolderText.Text = path, LoadLevelsAsync);
+            _folder.Sync();
+        }
+        catch (Exception ex)
+        {
+            Report(ex);
+        }
+    }
+
+    private static void Report(Exception ex)
+    {
+        Console.WriteLine($"[AweMultitool] LevelsTab: {ex}");
+        MainWindow.Instance?.SetStatus($"Error: {ex.Message}");
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _folder?.Dispose();
+        _previewCts?.Cancel();
+        _previewCts?.Dispose();
+        ModelViewer.Dispose();
+    }
+
+    private async void Browse_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            // Shared: the pick moves every tab, and this one reloads through the binding.
+            if (_folder is { } binding)
+            {
+                await binding.PickAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Report(ex);
+        }
+    }
+
+    private async Task LoadLevelsAsync(string openedRoot)
+    {
+        MainWindow.Instance?.SetStatus("Scanning for level geometry…");
+
+        // Anchor on the installed game: the disc root also holds the installer payload, and
+        // scanning it turns up duplicate containers as well as taking far longer.
+        var root = GameTextureLibrary.FindInstalledRoot(openedRoot);
+
+        var found = await Task.Run(() =>
+        {
+            var entries = new List<LevelEntry>();
+            foreach (var file in Directory.EnumerateFiles(root, "*.omt", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    var data = File.ReadAllBytes(file);
+                    if (!OmtFile.IsOmt(data))
+                    {
+                        continue;
+                    }
+
+                    var chunks = OmtFile.GetFileList(data);
+                    var shapeChunks = chunks.Where(c => c.Directory == OmtFile.ShapeType).ToList();
+                    if (shapeChunks.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    entries.AddRange(Classify(file, chunks, shapeChunks));
+                }
+                catch (Exception ex) when (ex is InvalidDataException or IOException)
+                {
+                    // Not a readable container; skip it rather than failing the whole scan.
+                }
+            }
+
+            // Levels first, then the prop kits, then the skies; alphabetical within each, so a named
+            // level can be found where its name says it will be. Ordering by size instead put level1
+            // after level4c and scattered each level's own variants.
+            return entries
+                .OrderBy(x => x.Kind)
+                .ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        });
+
+        _levels.Clear();
+        foreach (var entry in found)
+        {
+            _levels.Add(entry);
+        }
+
+        MainWindow.Instance?.SetStatus($"Found {found.Count} container(s) with geometry.");
+    }
+
+    /// <summary>
+    /// Works out what a geometry container is, and turns a prop kit into one entry per prop.
+    /// </summary>
+    /// <remarks>
+    /// A container with a sibling <c>.gam</c> is a level: the entity file places its shapes in a
+    /// world. Without one there is no scene to assemble — each shape is modelled about its own
+    /// origin and positioned by whichever entity loads it — so listing the container as a level and
+    /// drawing all of it at once stacks unrelated props inside each other. <c>jeep.omt</c> is the
+    /// clearest case: its lawnmower sits entirely within the truck's bounds.
+    /// </remarks>
+    private static IEnumerable<LevelEntry> Classify(
+        string file, IReadOnlyList<ArchiveEntry> chunks, IReadOnlyList<ArchiveEntry> shapeChunks)
+    {
+        var stem = Path.GetFileNameWithoutExtension(file);
+        var textures = chunks.Count(c => c.Directory == OmtFile.CanvasType);
+
+        if (LevelAssembler.FindSibling(file, stem + ".gam") is not null)
+        {
+            return
+            [
+                new LevelEntry
+                {
+                    Path = file,
+                    DisplayName = stem,
+                    ShapeCount = shapeChunks.Count,
+                    Kind = ContainerKind.Level,
+                    Summary = $"{shapeChunks.Count} shape(s), {textures} texture(s)",
+                },
+            ];
+        }
+
+        if (GamClassTable.Default.IsSkyContainer(stem))
+        {
+            return
+            [
+                new LevelEntry
+                {
+                    Path = file,
+                    DisplayName = stem,
+                    ShapeCount = shapeChunks.Count,
+                    Kind = ContainerKind.Sky,
+                    Summary = $"sky · {textures} texture(s)",
+                },
+            ];
+        }
+
+        return shapeChunks.Select(shape => new LevelEntry
+        {
+            Path = file,
+            DisplayName = $"{stem} · {shape.Name}",
+            ShapeCount = 1,
+            Kind = ContainerKind.Prop,
+            ShapeId = shape.Id,
+            Summary = $"prop from {stem}.omt",
+        });
+    }
+
+    private async void Layers_Changed(object sender, RoutedEventArgs e)
+    {
+        // Re-convert with the new settings. Every layer is resolved during scene assembly rather
+        // than hidden at render time, so the level has to be rebuilt.
+        try
+        {
+            if (_constructed && LevelList.SelectedItem is LevelEntry)
+            {
+                await ShowSelectedAsync(preserveCamera: true);
+            }
+        }
+        catch (Exception ex)
+        {
+            Report(ex);
+        }
+    }
+
+    private async void LevelList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        try
+        {
+            await RefillStoryPickerAsync();
+            await ShowSelectedAsync(preserveCamera: false);
+        }
+        catch (Exception ex)
+        {
+            Report(ex);
+        }
+    }
+
+    private async void Story_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        try
+        {
+            if (_constructed && !_refillingStory && LevelList.SelectedItem is LevelEntry)
+            {
+                await ShowSelectedAsync(preserveCamera: true);
+            }
+        }
+        catch (Exception ex)
+        {
+            Report(ex);
+        }
+    }
+
+    /// <summary>
+    /// Fills the story picker with the values at which the selected level's population changes.
+    /// </summary>
+    private async Task RefillStoryPickerAsync()
+    {
+        _refillingStory = true;
+        try
+        {
+            StoryCombo.Items.Clear();
+            StoryCombo.Items.Add("Whole story");
+
+            // Only a level has a story: a prop kit and a sky have no entity file to gate.
+            if (LevelList.SelectedItem is LevelEntry { Kind: ContainerKind.Level } entry)
+            {
+                var gates = await Task.Run(() => LevelAssembler.StoryGates(entry.Path));
+                foreach (var gate in gates)
+                {
+                    StoryCombo.Items.Add($"Story {gate}");
+                }
+            }
+
+            StoryCombo.SelectedIndex = 0;
+            StoryCombo.IsEnabled = StoryCombo.Items.Count > 1;
+        }
+        finally
+        {
+            _refillingStory = false;
+        }
+    }
+
+    /// <summary>The picked story progress, or <see langword="null"/> for the whole story.</summary>
+    private int? SelectedStoryProgress =>
+        StoryCombo.SelectedItem is string text &&
+        text.StartsWith("Story ", StringComparison.Ordinal) &&
+        int.TryParse(text.AsSpan("Story ".Length), out var value)
+            ? value
+            : null;
+
+    private async Task ShowSelectedAsync(bool preserveCamera)
+    {
+        if (LevelList.SelectedItem is not LevelEntry entry)
+        {
+            await ModelViewer.ClearAsync();
+            return;
+        }
+
+        // Publish the replacement before cancelling, so a newer selection cannot be overwritten by
+        // an older one resuming from its await.
+        var cts = new CancellationTokenSource();
+        var previous = Interlocked.Exchange(ref _previewCts, cts);
+        if (previous is not null)
+        {
+            await previous.CancelAsync();
+            previous.Dispose();
+        }
+
+        var token = cts.Token;
+
+        await ModelViewer.InitializeAsync();
+        if (token.IsCancellationRequested)
+        {
+            return;
+        }
+
+        var options = new LevelAssemblyOptions
+        {
+            IncludeCollision = CollisionCheckBox.IsChecked == true,
+            IncludeSprites = SpritesCheckBox.IsChecked == true,
+            IncludeEntityMeshes = SpritesCheckBox.IsChecked == true,
+            IncludeEditorIcons = IconsCheckBox.IsChecked == true,
+            StoryProgress = SelectedStoryProgress,
+        };
+
+        ModelViewer.SetError(null);
+        ModelViewer.SetLoading(true);
+        ModelViewer.SetInfo($"Converting {entry.DisplayName}…");
+        await ModelViewer.SetViewerStatusAsync("Converting…");
+
+        try
+        {
+            var result = await Task.Run(() =>
+            {
+                // A prop is one shape out of a kit, built on its own. Assembling the whole
+                // container would draw every unrelated prop in it at the same origin.
+                if (entry.Kind == ContainerKind.Prop)
+                {
+                    var bytes = File.ReadAllBytes(entry.Path);
+                    var shape = OmtFile.GetFileList(bytes)
+                        .First(c => c.Directory == OmtFile.ShapeType && c.Id == entry.ShapeId);
+                    var document = OmSceneBuilder.BuildShape(
+                        bytes, shape, entry.DisplayName, options.IncludeCollision);
+                    var (propGlb, propTriangles) = GltfModelExporter.BuildGlbBytes(document);
+                    return (
+                        Glb: propGlb,
+                        Triangles: propTriangles,
+                        Textures: document.Textures.Count,
+                        Sprites: 0,
+                        Meshes: 1,
+                        Warnings: (IReadOnlyList<string>)[]);
+                }
+
+                var assembly = LevelAssembler.Build(entry.Path, options);
+                var (glb, triangles) = GltfModelExporter.BuildGlbBytes(assembly.Document);
+                return (
+                    Glb: glb,
+                    Triangles: triangles,
+                    Textures: assembly.Document.Textures.Count,
+                    Sprites: assembly.SpriteCount,
+                    Meshes: assembly.MeshCount,
+                    Warnings: assembly.Warnings);
+            }, token);
+
+            if (token.IsCancellationRequested || !ReferenceEquals(Volatile.Read(ref _previewCts), cts))
+            {
+                return;
+            }
+
+            ModelViewer.SetLoading(false);
+
+            if (result.Glb is null)
+            {
+                var reason = $"{entry.DisplayName} has no drawable geometry.";
+                ModelViewer.SetError(reason);
+                ModelViewer.SetInfo("");
+                await ModelViewer.ClearAsync(reason);
+                return;
+            }
+
+            var sprites = result.Sprites + result.Meshes > 0
+                ? $" · {result.Sprites} sprite(s) · {result.Meshes} entity mesh(es)"
+                : "";
+            ModelViewer.SetInfo(
+                $"{entry.ShapeCount} shape(s) · {result.Triangles:N0} triangles · " +
+                $"{result.Textures} texture(s){sprites} · {result.Glb.Length / 1024:N0} KB");
+
+            ModelViewer.CaptureSource = entry.Path;
+            await ModelViewer.LoadGlbAsync(result.Glb, isLevel: true, preserveCamera, WalkEyeHeight);
+
+            MainWindow.Instance?.SetStatus(result.Warnings.Count > 0
+                ? $"Loaded {entry.DisplayName}. {result.Warnings[0]}"
+                : $"Loaded {entry.DisplayName}.");
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by a newer selection.
+        }
+        catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or IOException)
+        {
+            ModelViewer.SetLoading(false);
+            ModelViewer.SetError($"{entry.DisplayName}: {ex.Message}");
+        }
+    }
+}

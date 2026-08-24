@@ -11,7 +11,7 @@ param(
     # Copy the built DLL (and controls.ini, if missing) into the game folder.
     [switch]$Deploy,
 
-    [string]$GameDir = 'C:\Users\mmc99\source\repos\JimmyPCTool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
+    [string]$GameDir = 'C:\Users\mmc99\source\repos\AweMultitool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -64,7 +64,7 @@ $env:INCLUDE = ($inc -join ';')
 $env:LIB = ($lib -join ';')
 
 # --- compile + link -------------------------------------------------------
-$sources = @('dllmain.cpp', 'input_hook.cpp', 'video_patch.cpp', 'mouse_patch.cpp',
+$sources = @('dllmain.cpp', 'input_hook.cpp', 'video_patch.cpp', 'mouse_patch.cpp', 'camera_hook.cpp',
              'config.cpp', 'iat.cpp', 'log.cpp') |
     ForEach-Object { Join-Path $here $_ }
 

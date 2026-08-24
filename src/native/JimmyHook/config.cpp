@@ -228,6 +228,23 @@ void JhConfigDefaults(JhConfig& cfg)
     cfg.suppressFocusLoss = false;
     cfg.altTabFriendly = false;
     cfg.mouseMode = JH_MOUSE_STOCK;
+    cfg.mouseSensitivity = 100;
+    cfg.mouseInvertX = false;
+    cfg.mouseAllModes = false;
+    cfg.mouseAimWithMouse = true;
+    // Jimmy on foot, and the scooter. Both confirmed by playing them; every
+    // other class stands down and says so in the log.
+    //
+    // Jimmy is uncapped because outrunning his slow keyboard turn is the whole
+    // point of mouse-look on foot. The scooter is capped to its own handling:
+    // uncapped, the mouse takes corners the vehicle cannot, which makes the game
+    // quietly easier than it was designed to be.
+    memset(cfg.mouseClasses, 0, sizeof(cfg.mouseClasses));
+    strncpy_s(cfg.mouseClasses[0], JH_MAX_CLASS_NAME, "C3DJimmy", _TRUNCATE);
+    cfg.mouseClassRate[0] = JH_RATE_UNCAPPED;
+    strncpy_s(cfg.mouseClasses[1], JH_MAX_CLASS_NAME, "C3DJeep", _TRUNCATE);
+    cfg.mouseClassRate[1] = JH_RATE_STOCK;
+    cfg.mouseClassCount = 2;
     cfg.widescreen = false;
     cfg.widescreenWidth = 848;   // 848/480 = 1.767, and 848*3 = 2544 still fits 2560
     cfg.widescreenHud = true;
@@ -402,12 +419,67 @@ bool JhConfigLoad(JhConfig& cfg, const char* iniPath)
                         cfg.mouseMode = JH_MOUSE_OFF;
                     } else if (_stricmp(val, "steer") == 0 || _stricmp(val, "turn") == 0) {
                         cfg.mouseMode = JH_MOUSE_STEER;
+                    } else if (_stricmp(val, "look") == 0 || _stricmp(val, "camera") == 0) {
+                        cfg.mouseMode = JH_MOUSE_LOOK;
                     } else if (_stricmp(val, "stock") == 0 || _stricmp(val, "original") == 0) {
                         cfg.mouseMode = JH_MOUSE_STOCK;
                     } else {
                         JH_INFO("config: warning - unknown mouse Mode '%s' "
-                                "(expected off, steer or stock)", val);
+                                "(expected look, off, steer or stock)", val);
                     }
+                } else if (_stricmp(key, "Sensitivity") == 0) {
+                    int v = atoi(val);
+                    if (v >= 10 && v <= 1000) {
+                        cfg.mouseSensitivity = v;
+                    } else {
+                        JH_INFO("config: warning - mouse Sensitivity %s out of range "
+                                "(10-1000), keeping %d", val, cfg.mouseSensitivity);
+                    }
+                } else if (_stricmp(key, "InvertX") == 0) {
+                    cfg.mouseInvertX = ParseBool(val, cfg.mouseInvertX);
+                } else if (_stricmp(key, "AllModes") == 0) {
+                    cfg.mouseAllModes = ParseBool(val, cfg.mouseAllModes);
+                } else if (_stricmp(key, "AimWithMouse") == 0) {
+                    cfg.mouseAimWithMouse = ParseBool(val, cfg.mouseAimWithMouse);
+                } else if (_stricmp(key, "Objects") == 0) {
+                    // An explicit list replaces the default rather than adding
+                    // to it, so a class can be removed as well as added.
+                    cfg.mouseClassCount = 0;
+                    char* ctx = NULL;
+                    for (char* tok = strtok_s(val, ", 	", &ctx);
+                         tok && cfg.mouseClassCount < JH_MAX_CLASSES;
+                         tok = strtok_s(NULL, ", 	", &ctx)) {
+                        // "Name", "Name:stock" or "Name:<degrees per second>".
+                        // The colon is split off before the name is stored so a
+                        // bare name keeps meaning exactly what it always did.
+                        float rate = JH_RATE_UNCAPPED;
+                        char* colon = strchr(tok, ':');
+                        if (colon) {
+                            *colon = 0;
+                            const char* spec = Trim(colon + 1);
+                            if (_stricmp(spec, "stock") == 0) {
+                                rate = JH_RATE_STOCK;
+                            } else if (_stricmp(spec, "off") == 0 ||
+                                       _stricmp(spec, "none") == 0) {
+                                rate = JH_RATE_UNCAPPED;
+                            } else {
+                                double v = atof(spec);
+                                if (v > 0.0 && v <= 10000.0) {
+                                    rate = (float)v;
+                                } else {
+                                    JH_INFO("config: warning - turn limit '%s' for %s is not "
+                                            "'stock', 'off' or a positive number of degrees "
+                                            "per second - leaving %s uncapped", spec, tok, tok);
+                                }
+                            }
+                        }
+                        strncpy_s(cfg.mouseClasses[cfg.mouseClassCount],
+                                  JH_MAX_CLASS_NAME, tok, _TRUNCATE);
+                        cfg.mouseClassRate[cfg.mouseClassCount] = rate;
+                        ++cfg.mouseClassCount;
+                    }
+                    JH_INFO("config: mouse-look will steer %d class%s",
+                            cfg.mouseClassCount, cfg.mouseClassCount == 1 ? "" : "es");
                 }
             } else if (pass == 1 && _stricmp(section, "keyboard") == 0) {
                 const Action* act = FindAction(key);

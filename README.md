@@ -1,27 +1,58 @@
-# JimmyPCTool
+# AWE Multitool
 
-Tooling and reverse-engineering notes for the 2001 THQ PC game *Jimmy Neutron: Boy Genius*.
+Tooling and reverse-engineering notes for the PC games of **AWE Games** — eight titles shipped
+between 2001 and 2006 on their own layer over Open Media Toolkit, starting with *Jimmy Neutron: Boy
+Genius*.
 
 Two things live here:
 
-- **Asset tooling** — readers for the game's file formats (InstallShield 5 cabinets, OMT
-  containers and canvases, `.gam` levels, `.ASE` meshes), a CLI, and a WPF viewer that renders
+- **Asset tooling** — readers for the games' file formats (InstallShield 5 and 7 cabinets, OMT
+  containers and canvases, `.gam` levels, `.ASE` meshes), a CLI, and a WinUI viewer that renders
   meshes and levels through three.js.
-- **Making the game run on a modern machine** — a documented set of fixes, plus `JimmyHook`, a
+- **Making the games run on a modern machine** — a documented set of fixes, plus `JimmyHook`, a
   small proxy DLL that adds remappable controls, true widescreen, and survives Alt-Tab.
 
 No game files are included or distributed. Everything here works against your own copy.
+
+## The games
+
+| Title | Year | Engine generation |
+|---|---|---|
+| Jimmy Neutron: Boy Genius | 2001 | Gen 1 — real-time 3D |
+| SpongeBob: Operation Krabby Patty | 2001 | *unrelated engine — out of scope* |
+| Jimmy Neutron vs. Jimmy Negatron | 2002 | Gen 1 — real-time 3D |
+| SpongeBob: Employee of the Month | 2002 | Gen 2 — pre-rendered |
+| SpongeBob: Battle for Bikini Bottom (PC) | 2003 | Gen 2 — pre-rendered |
+| Scooby-Doo 2: Monsters Unleashed | 2004 | Gen 2 — pre-rendered |
+| The SpongeBob SquarePants Movie | 2004 | Gen 3 — no container |
+| SpongeBob: Lights, Camera, Pants! | 2005 | Gen 3 — no container |
+| SpongeBob: Nighty Nightmare | 2006 | Gen 4 — plain text |
+
+All nine ship as InstallShield installers — four at cabinet version 5, five at version 7 — and the
+tool reads both through one path.
+
+The *Battle for Bikini Bottom* and *Scooby-Doo 2* PC games are AWE originals, unrelated to the
+console games of the same name. See **[docs/formats/awe-engine-family.md](docs/formats/awe-engine-family.md)**
+for the full survey: what decodes today, what each generation changed, and what is left to solve.
 
 ## Getting started
 
 ```
 dotnet build
-dotnet run --project src/JimmyPCTool -- --help
+dotnet run --project src/AweMultitool -- --help
 ```
 
 Running the executable with no verb opens the GUI; any verb keeps it on the command line.
 
-## Playing the game on Windows 11
+Extraction starts at the installer, and both cabinet versions are handled automatically:
+
+```
+AweMultitool archive "D:\data1.hdr" -o extracted
+AweMultitool canvas extracted -o png
+AweMultitool audio  extracted -o wav
+```
+
+## Playing Jimmy Neutron on Windows 11
 
 Start with **[docs/guides/windows-11.md](docs/guides/windows-11.md)**. It covers installing from
 the disc, removing the disc check, configuring the DirectDraw wrapper for a borderless window at
@@ -33,7 +64,7 @@ the `JimmyHook` proxy, and writes the configuration and launcher:
 ```
 powershell -ExecutionPolicy Bypass -File src\native\JimmyHook\build.ps1 -Configuration Release
 
-JimmyPCTool fix "C:\Games\Jimmy Neutron" ^
+AweMultitool fix "C:\Games\Jimmy Neutron" ^
     --ddrawcompat DDrawCompat-v0.7.1.zip ^
     --jimmyhook src\native\JimmyHook\bin\Release\dinput8.dll
 ```
@@ -44,10 +75,10 @@ Add `--dry-run` to see what it would do first; `--restore` puts everything back.
 
 | Path | What it holds |
 |---|---|
-| `src/JimmyPCTool/` | The .NET app: format readers (`Core/`), CLI verbs (`CLI/`), install fixes (`Core/Install/`), GUI (`App/`) |
+| `src/AweMultitool/` | The .NET app: format readers (`Core/`), CLI verbs (`CLI/`), install fixes (`Core/Install/`), GUI (`App/`) |
 | `src/native/JimmyHook/` | The 32-bit proxy `dinput8.dll`: control remapping, widescreen, Alt-Tab survival |
 | `docs/formats/` | File-format specifications |
 | `docs/re/` | Executable behaviour: the disc check, display and windowing, input |
 | `docs/guides/` | The Windows 11 guide |
 | `tools/` | Python probes and the headless Ghidra pipeline used to derive the above |
-| `tests/` | xUnit tests. Corpus-dependent ones skip when the game is absent, so a bare clone runs green |
+| `tests/` | xUnit tests. Corpus-dependent ones skip when the games are absent, so a bare clone runs green |

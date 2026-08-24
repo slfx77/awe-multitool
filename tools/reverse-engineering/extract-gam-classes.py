@@ -24,17 +24,17 @@
 # (omt\bluesky3.omt etc.) just before its own level container, so pairing each sky
 # string ref with the level ref that follows it recovers the level->sky map.
 #
-# Output: ../src/JimmyPCTool/Assets/gam-classes.json
+# Output: ../src/AweMultitool/Assets/gam-classes.json
 
 import struct, os, re, json, sys, collections
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pe
 
-ROOT = r'c:\Users\mmc99\source\repos\JimmyPCTool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
+ROOT = r'c:\Users\mmc99\source\repos\AweMultitool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
 EXE = os.path.join(ROOT, 'Neutron.exe')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                   '..', '..', 'src', 'JimmyPCTool', 'Assets', 'gam-classes.json')
+                   '..', '..', 'src', 'AweMultitool', 'Assets', 'gam-classes.json')
 
 b, base, secs = pe.load(EXE)
 text = next(s for s in secs if s[0] == '.text')

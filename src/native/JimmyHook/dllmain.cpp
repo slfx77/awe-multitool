@@ -16,6 +16,7 @@
 #include <windows.h>
 #include <string.h>
 
+#include "camera_hook.h"
 #include "config.h"
 #include "input_hook.h"
 #include "iat.h"
@@ -194,6 +195,7 @@ static void Startup(HMODULE self)
     // getting it in early means no frame ever sees the stock behaviour.
     JhApplyVideoPatch(s_cfg);
     JhApplyMousePatch(s_cfg);
+    JhInstallCameraHook(s_cfg);
     JhStartDdrawWatch(s_cfg);
 
     // The hooks are only worth installing if they would actually do something.
@@ -204,7 +206,7 @@ static void Startup(HMODULE self)
     // hook: releasing the wrapper's cursor clip does, and that is half of what
     // switching the mouse off means.
     if (s_cfg.identity && !s_cfg.suppressFocusLoss && !s_cfg.altTabFriendly &&
-        s_cfg.mouseMode != JH_MOUSE_OFF) {
+        s_cfg.mouseMode != JH_MOUSE_OFF && s_cfg.mouseMode != JH_MOUSE_LOOK) {
         JH_INFO("nothing more to change - not installing any message hook");
         return;
     }

@@ -13,16 +13,16 @@
 # group's first: sparrow.ase sits in a merged bird-and-powerline group whose
 # first slot-0 texture is the powerline's.
 #
-# Rewrites src/JimmyPCTool/Assets/ase-classes.json in place.
+# Rewrites src/AweMultitool/Assets/ase-classes.json in place.
 
 import json, os, re, struct, bisect
 import pe
 from strings import strings
 
-ROOT = r'c:\Users\mmc99\source\repos\JimmyPCTool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
+ROOT = r'c:\Users\mmc99\source\repos\AweMultitool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
 EXE = os.path.join(ROOT, 'Neutron.exe')
 TABLE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                     '..', '..', 'src', 'JimmyPCTool', 'Assets', 'ase-classes.json')
+                     '..', '..', 'src', 'AweMultitool', 'Assets', 'ase-classes.json')
 
 b, base, secs = pe.load(EXE)
 _, ss = strings(EXE, 1)

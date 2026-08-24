@@ -2,7 +2,7 @@ import re
 import pe
 
 for name in ('Neutron.exe', 'OMT2.dll'):
-    path = r'c:\Users\mmc99\source\repos\JimmyPCTool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1' + '\\' + name
+    path = r'c:\Users\mmc99\source\repos\AweMultitool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1' + '\\' + name
     b, base, secs = pe.load(path)
     print(f'===== {name}')
     keys = ('insert', 'cd-rom', 'cdrom', 'disc', 'cannot', 'failed', 'error', 'unable',

@@ -65,7 +65,15 @@ The base mesh — almost always `<name>stop` — holds the UVs, the material and
 The rest are pure vertex-position streams played against it. **108 of the 116 texture-less files
 match a textured sibling by exact topology**; the remaining eight have no counterpart in the corpus.
 
-`JimmyPCTool` pairs them automatically (`AseCompanionIndex`), matching geometry objects positionally
+Those eight are `cindwave`, `godscooter`, `godscooter2`, `jimpickup`, `libywave`, `shenpick`,
+`shenwave` and `yokcaplook`, and they cannot be skinned from anything the disc ships. Each is a
+pose whose vertex and face counts match no textured file anywhere — Cindy waving is 231 vertices
+against her rest pose's 259, and both Goddard scooter meshes are 195 against the rest of Goddard's
+222. Grouping them with their character is correct and worth doing, but it buys them nothing: the
+coordinates do not exist to borrow. Belonging to a class is not the problem — `cindwave` is
+`C3DCindy` in the table, bound to `cindy.png`, and still has nowhere to put it.
+
+`AweMultitool` pairs them automatically (`AseCompanionIndex`), matching geometry objects positionally
 and only accepting a donor whose vertex and face counts agree exactly — texture coordinates are
 indexed per face, so a near-miss would map the texture onto the wrong geometry rather than merely
 looking approximate. Candidates are ranked by engine class first and filename second: several
@@ -77,6 +85,33 @@ different mesh from `cindstop`, 231 vertices against 266), and it wrongly unites
 which are all eight-vertex boxes and all separate props. The class table in section 3 is what
 actually says which files are one character; topology only decides whether a surface can be
 borrowed.
+
+### The 79 files the table cannot name
+
+None of the 79 appear in `Neutron.exe` at all — searched as strings, they are simply absent — so
+there is no engine answer for them and a heuristic is the only option. Two rules run after every
+class has taken its own rows, so a file the table *does* name is never in play:
+
+- **Name.** A file with no surface whose name extends the character's shared name is an animation
+  the table missed: `godbark` and `goddead` are Goddard's, `libywave` is Libby's. Requiring no
+  surface is what stops a prop like `doorgrill` being swallowed by a character called "door".
+- **Name plus exact topology.** Five characters of shared filename with any *individual* class
+  member, and an identical vertex and face signature. Compared against the members rather than the
+  name they collapse to, because that name is often too specific to match: Hugh's two files share
+  `abductst`, which `abductwave` does not extend even though it is the same 72-vertex mesh.
+
+The second rule adopts nine files and every one is right. Five is where the corpus separates — at
+four it starts claiming `waterlevel4` for the hydrant and every `door*` for the one door the table
+names, because a door and a water plane are both boxes and topology alone cannot tell them apart.
+
+Two of the nine matter beyond tidiness. `abductwave` carries no material and no texture
+coordinates, so it is drawn at all only by borrowing Hugh's; and `plantstop` is Girl Eating
+Plant's **only** textured pose, so until it joined, the other three had no surface to borrow and
+the whole character rendered white.
+
+A mesh that borrows a surface now also borrows that file's class binding when it has none of its
+own, which is the other half of the `abductwave` fix — its own row names no texture, and the
+material it inherits from `abductstop` asks for a `hugh.bmp` that never shipped.
 
 ---
 
@@ -108,7 +143,7 @@ only place that knows `bennystop`, `bennywalk` and `bennytalk` are one character
 gives a table of 254 rows: 175 meshes claimed by 60 classes, and 79 authoring files nothing loads.
 
 `tools/extract-ase-classes.py` recovers it by scanning `.text` for the two registration call shapes;
-the result ships as `src/JimmyPCTool/Assets/ase-classes.json` and is read by `AseClassTable`. It was
+the result ships as `src/AweMultitool/Assets/ase-classes.json` and is read by `AseClassTable`. It was
 cross-checked against an independent Ghidra decompilation, which agreed on the file membership of 49
 of the 51 classes both passes found.
 
@@ -124,11 +159,24 @@ handful of image formats, so the extension cannot be trusted — sniff the heade
   node sits at z 6.9 and its mesh centroid at z 3.0, so the mesh is already placed.
 - **Coordinates convert as `(x, y, z) → (x, z, −y)`.** Max is right-handed Z-up, glTF right-handed
   Y-up. The determinant is +1, so handedness is preserved and triangle winding is left alone —
-  unlike the OMT path, which is mirrored and must be re-wound.
+  unlike the OMT path, which is mirrored, and whose mirror alone already restores glTF's front
+  faces (see `omt-shape.md`).
+- **The meshes are not watertight, and the game's output hid it.** Fowl's single object has 39
+  boundary edges whose rings sit 0.2–2.8 units apart — under 2 cm at world scale — with no two of
+  her 222 vertices sharing a position. On the engine's unantialiased 640×480 output a gap that thin
+  never landed on a pixel centre; a multisampled renderer integrates the sliver of background and
+  draws a dark seam instead. `AseSceneBuilder.WeldOpenBoundaries` pulls near-touching boundary
+  vertices together (tolerance 1.5% of the object's radius, applied identically to every animation
+  frame) to reproduce what the game showed.
+- **Texture atlases have no chart padding, so mipmaps bleed.** Fowl's red skirt chart sits flush
+  against her black hair chart; every mip level averages across the border and the chart edges
+  darken into seams that grow with distance. A canvas stores a single image and the 2001 renderer
+  sampled only that, so the viewer disables mipmap generation outright — which also brings back the
+  era's distance shimmer.
 - **The characters face −Z once converted**, because they were modelled facing away from Max's front
   viewport (+Y in Max). glTF's de-facto convention is +Z forward, so a viewer that opens an asset
   from the +Z side shows the back of its head. The conversion is left faithful rather than rotating
-  the geometry to suit the convention; `JimmyPCTool` simply frames them from the front instead.
+  the geometry to suit the convention; `AweMultitool` simply frames them from the front instead.
 - **The textures are fully opaque.** All 125 loose PNGs are palette images with no transparency of
   any kind. Assuming otherwise costs them alpha testing, which cannot anti-alias and leaves visibly
   jagged edges wherever a mesh crosses itself — the alpha channel has to be read, not guessed.

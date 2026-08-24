@@ -1,7 +1,7 @@
 import struct
 import pe
 
-DIR = r'c:\Users\mmc99\source\repos\JimmyPCTool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
+DIR = r'c:\Users\mmc99\source\repos\AweMultitool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
 
 # --- 1. In Neutron.exe, map IAT slot 0x48d2ac -> imported symbol name from OMT2.dll
 eb, ebase, esecs = pe.load(DIR + r'\Neutron.exe')

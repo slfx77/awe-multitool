@@ -2,7 +2,7 @@ import struct, os, re, json, collections
 import pe
 from strings import strings
 
-ROOT = r'c:\Users\mmc99\source\repos\JimmyPCTool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
+ROOT = r'c:\Users\mmc99\source\repos\AweMultitool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
 EXE = os.path.join(ROOT, 'Neutron.exe')
 b, base, secs = pe.load(EXE)
 _, ss = strings(EXE, 1)

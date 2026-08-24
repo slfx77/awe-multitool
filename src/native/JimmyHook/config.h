@@ -14,12 +14,28 @@
 // records the press, in a slot nothing looks at.
 #define JH_VK_UNBOUND 0x07
 
+// How many object classes mouse-look may steer, and how long a name may be.
+#define JH_MAX_CLASSES 8
+#define JH_MAX_CLASS_NAME 32
+
+// Per-class ceiling on how fast the mouse may turn you, in degrees per second.
+//
+// Writing the heading directly bypasses whatever turn model the object has, so
+// on anything with real handling the mouse can take corners the vehicle was
+// never meant to take. Capping it at what that object's own controls achieve
+// keeps the mouse from being a cheat. On foot there is nothing to protect - the
+// keyboard turn is slow and deliberately outrun by the mouse - so Jimmy is
+// uncapped and vehicles are not.
+#define JH_RATE_UNCAPPED 0.0f     // as fast as you can move the mouse
+#define JH_RATE_STOCK    (-1.0f)  // learn the limit from the object's own controls
+
 // What the mouse is allowed to drive. See mouse_patch.cpp for why the stock
 // behaviour is a problem on a modern machine.
 enum JhMouseMode {
     JH_MOUSE_STOCK = 0,  // 2001 behaviour: mouse steers AND walks
-    JH_MOUSE_STEER,      // horizontal only - the mouse turns you, the camera follows
+    JH_MOUSE_STEER,      // horizontal only - the engine's own steering, minus the walk trigger
     JH_MOUSE_OFF,        // the mouse drives nothing; keyboard only
+    JH_MOUSE_LOOK,       // mouse-look: turns the player, camera follows (see camera_hook.cpp)
 };
 
 struct JhConfig {
@@ -31,7 +47,17 @@ struct JhConfig {
     int  unbindCount;        // how many of those are unbinds (-> JH_VK_UNBOUND)
     bool suppressFocusLoss;  // hide WM_ACTIVATEAPP from the game (see input_hook.cpp)
     bool altTabFriendly;     // yield the always-on-top band while unfocused (see input_hook.cpp)
-    int  mouseMode;          // JhMouseMode (see mouse_patch.cpp)
+    int  mouseMode;          // JhMouseMode (see mouse_patch.cpp / camera_hook.cpp)
+    int  mouseSensitivity;   // percent; 100 = the default 0.15 deg of turn per pixel
+    bool mouseInvertX;       // flip which way the mouse turns you
+    bool mouseAllModes;      // steer in every movement mode, not just on foot
+    bool mouseAimWithMouse;  // let the mouse aim while the fire button is held
+    // RTTI class names mouse-look is allowed to steer, e.g. "C3DJimmy".
+    char  mouseClasses[JH_MAX_CLASSES][JH_MAX_CLASS_NAME];
+    // Turn ceiling for each of those, in degrees per second: JH_RATE_UNCAPPED,
+    // JH_RATE_STOCK, or a positive literal.
+    float mouseClassRate[JH_MAX_CLASSES];
+    int   mouseClassCount;
     bool widescreen;         // ask DirectDraw for a 16:9 mode (see video_patch.cpp)
     int  widescreenWidth;    // the width to ask for; height stays 480
     bool widescreenHud;      // keep HUD sprites square in the wider mode

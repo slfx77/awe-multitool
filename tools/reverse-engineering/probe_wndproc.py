@@ -1,6 +1,6 @@
 import struct
 import pe
-DIR = r'c:\Users\mmc99\source\repos\JimmyPCTool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
+DIR = r'c:\Users\mmc99\source\repos\AweMultitool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
 
 b, base, secs = pe.load(DIR + r'\OMT2.dll')
 text = next(s for s in secs if s[0] == '.text')

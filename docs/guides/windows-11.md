@@ -31,7 +31,7 @@ and downloaded from its official releases.
 - [DDrawCompat v0.7.1](https://github.com/narzoul/DDrawCompat/releases) (or newer).
 - A user-writable install location. **Not** `C:\Program Files` — the game writes its saves
   and the wrapper writes its log next to the executable.
-- Optional: this repository's `JimmyPCTool`, which can extract the disc and apply the patch
+- Optional: this repository's `AweMultitool`, which can extract the disc and apply the patch
   for you.
 
 ## 1. Install the game
@@ -43,8 +43,8 @@ The disc is entirely an InstallShield 5 installer; every game file lives in `DAT
 extraction does not auto-chain:
 
 ```
-JimmyPCTool archive "Jimmy Neutron.bin" -o extracted
-JimmyPCTool archive extracted\DATA1.HDR -o "C:\Games\Jimmy Neutron"
+AweMultitool archive "Jimmy Neutron.bin" -o extracted
+AweMultitool archive extracted\DATA1.HDR -o "C:\Games\Jimmy Neutron"
 ```
 
 That yields all 524 files. The game is fully portable — it uses relative paths only and
@@ -75,7 +75,7 @@ three-byte change: replace the function prologue with "return true".
 **With the tool:**
 
 ```
-JimmyPCTool fix "C:\Games\Jimmy Neutron" --cd-check
+AweMultitool fix "C:\Games\Jimmy Neutron" --cd-check
 ```
 
 It verifies the file hash, makes a `.orig` backup, checks the expected bytes before writing,
@@ -203,7 +203,7 @@ Mouse movement is a second *movement* control, not a camera control — see
 
 ```
 powershell -ExecutionPolicy Bypass -File src\native\JimmyHook\build.ps1 -Configuration Release
-JimmyPCTool fix "C:\Games\Jimmy Neutron" --jimmyhook src\native\JimmyHook\bin\Release\dinput8.dll
+AweMultitool fix "C:\Games\Jimmy Neutron" --jimmyhook src\native\JimmyHook\bin\Release\dinput8.dll
 ```
 
 or copy `dinput8.dll` and `controls.ini` next to `Neutron.exe` by hand. It must be the 32-bit

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/AweMultitool/AweMultitool.csproj" />
+  <Project Path="tests/AweMultitool.Tests/AweMultitool.Tests.csproj" />
+</Solution>

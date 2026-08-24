@@ -96,7 +96,11 @@ positionGltf = (x, y, -z)
 normalGltf   = (nx, ny, -nz)
 ```
 
-Mirroring also reverses triangle orientation, so winding must be reversed to keep front faces outward.
+**Do not also reverse the winding.** The stored order is clockwise-front — the DirectX convention
+the left-handed engine renders with — and mirroring Z reverses orientation exactly once, which
+lands the mirrored polygons counter-clockwise: already glTF's front. Reversing on top of the mirror
+faces every polygon backwards. Double-sided rendering hides the mistake completely; the moment back
+faces are culled (as the engine culls them — see below), the level is visible only from underneath.
 
 Importing the coordinates unchanged is not obviously wrong — the level still looks like a coherent
 level, textures land correctly, and nothing fails validation. It is simply **mirrored**, which only
@@ -111,6 +115,15 @@ Using the field as-is makes almost every surface fully transparent.
 The format permits convex n-gons since OMT 2.0, but this game's pipeline emitted **triangles only** —
 19,542 sampled polygons, all three corners, pinned by `EveryPolygonIsATriangle`. Parsers should still
 fan-triangulate rather than assume.
+
+### Everything is one-sided, and the artists doubled by hand
+
+Every one of the corpus's 66,731 polygons has `twoSided == 0`, so the engine culls back faces on
+all of them; the census is pinned in `PolygonsWithAnUnresolvableMaterialAreTheInvisibleLayer`.
+Where a surface had to be visible from both sides, the artists built it twice with opposite
+winding — `level1C.omt`'s `Stairs01` carries 132 such opposed coplanar edges. This is why an
+exporter must not "helpfully" mark materials double-sided: the hand-doubled copies sit at identical
+depth, and drawing both sides makes them z-fight speckle that the game never shows.
 
 ## `3DMa` — material
 
@@ -175,7 +188,8 @@ roads, the phone booth and playground equipment, plus one large box enclosing th
 Renderers must skip these by default. Drawing them produces a solid untextured shell that hides the
 entire level from outside, which looks exactly like a missing skybox texture. Corpus-wide, excluding
 them takes the drawn triangle count from 66,731 to 60,675, and takes the share of rendered meshes that
-carry a texture from 79% to **100%**.
+carry a texture from 79% to **100%**. Excluding the dangling-material polygons of the next section as
+well brings the drawn count to 59,616.
 
 ### Dangling links are normal
 
@@ -183,6 +197,25 @@ carry a texture from 79% to **100%**.
 canvas ids that are absent from their own container. The engine hits the same case — the link only
 binds when the database actually holds the chunk — and renders those surfaces untextured. Consumers
 must tolerate an unresolvable id rather than treat it as corruption.
+
+### A dangling *material* link joins the invisible layer
+
+Polygons can also dangle one level up: 1059 polygons across 90 shapes in four containers
+(`level1b.omt` 325, `level5b.omt` 334, `level5.omt` 284, `level4.omt` 116) carry
+`loadMaterial == 1` and a link to a `3DMa` id their container no longer holds. The unbound link
+leaves the polygon's material NULL, which is the "not drawn" case above — these polygons are
+invisible in-game, exactly like the `BLOCKING_*` volumes.
+
+The deletion is deliberate, and in two flavours. Most are collision hulls that shared one
+placeholder material per level (`blockworld`, `blockcrate12`, `blockfan`, the `cacto` cactus
+hit-shapes of `level5.omt` — one missing id per container, everything invisible pointing at it).
+The other is a **disabled duplicate**: `level5b.omt` embeds a 258-polygon `phone` shape whose
+material (a different id from the level's shared placeholder) was removed because the
+`C3DPhoneBooth` entity draws the booth from `phone.omt` instead. Deleting the material was the
+pipeline's way of switching a shape off without touching the geometry.
+
+A renderer that substitutes a default material for the unresolvable id puts white shells in four
+levels. Skip the polygon instead. Pinned by `PolygonsWithAnUnresolvableMaterialAreTheInvisibleLayer`.
 
 ## Corpus statistics
 

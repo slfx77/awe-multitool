@@ -55,8 +55,8 @@ Sample/
 tests/TestData/Omt/
 tests/TestData/Ase/
 tests/TestData/Gam/
-tests/JimmyPCTool.Tests/GoldenFiles/Omt/
-tests/JimmyPCTool.Tests/GoldenFiles/Canvas/
+tests/AweMultitool.Tests/GoldenFiles/Omt/
+tests/AweMultitool.Tests/GoldenFiles/Canvas/
 
 # tools/ holds tracked source: scripts, pipelines and their READMEs.
 #
@@ -66,7 +66,7 @@ tests/JimmyPCTool.Tests/GoldenFiles/Canvas/
 # generated output, Ghidra projects, vendored/game binaries and caches.
 
 # Derived tables. `extract-ase-classes.py` writes this beside itself; the
-# committed artefact is src/JimmyPCTool/Assets/ase-classes.json, not this.
+# committed artefact is src/AweMultitool/Assets/ase-classes.json, not this.
 tools/reverse-engineering/classcalls.json
 
 # Vendored third-party payloads: keep the provenance README, never the binary.

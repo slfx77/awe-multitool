@@ -1,7 +1,7 @@
 # tools/reverse-engineering
 
 One-off scripts that read the game's executables directly, to recover data the game keeps in its
-code rather than its data files. They are here so the results in `src/JimmyPCTool/Assets/` and the
+code rather than its data files. They are here so the results in `src/AweMultitool/Assets/` and the
 notes in `docs/re/` can be re-derived and checked, not because the tool needs them at runtime.
 
 Everything reads `Sample/Builds/Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1`. Run them
@@ -61,7 +61,7 @@ The script scans `Neutron.exe`'s `.text` section for the two call shapes that do
     push <ase>  ; push <tag>     ; call [reg+0xD8]     animation registration
 
 and joins the string addresses against the PE's string table. Output feeds
-`src/JimmyPCTool/Assets/ase-classes.json`, which is embedded in the assembly and read by
+`src/AweMultitool/Assets/ase-classes.json`, which is embedded in the assembly and read by
 `AseClassTable`. The raw grouped call sites are dropped beside the script as `classcalls.json`
 (generated, not tracked).
 
@@ -80,7 +80,7 @@ belongs to a neighbour. Three bird meshes are pinned by hand: their `bats.png` b
 a `jmp` into a shared tail (VA `0x44181d`) that the call-shape scan cannot see.
 
 It re-derives the registrations from the executable and rewrites
-`src/JimmyPCTool/Assets/ase-classes.json` in place, so that table must exist first.
+`src/AweMultitool/Assets/ase-classes.json` in place, so that table must exist first.
 
 ### `extract-gam-classes.py`
 
@@ -96,7 +96,7 @@ Recovers the `.gam` entity class tables — the other half of what only the exec
 - each level loader's sky container, paired by position: outdoor loaders push a
   night/dusk/day choice beside their own container, `level7` pushes its `space.omt` just after.
 
-Output is `src/JimmyPCTool/Assets/gam-classes.json`, embedded and read by `GamClassTable`. It is
+Output is `src/AweMultitool/Assets/gam-classes.json`, embedded and read by `GamClassTable`. It is
 what places the phone booths, rocks, trash cans and characters when a level is assembled, and what
 gives each level its sky.
 
@@ -110,7 +110,7 @@ The original disc-gate patcher: rewrites the media-presence routine's first thre
 `83 EC 28` to `B0 01 C3` in both `Neutron.exe` and `NeutronSW.exe`, refusing to run if the bytes are
 not what it expects and reporting cleanly if the patch is already applied.
 
-**Superseded by the `JimmyPCTool fix` verb**, which does the same edit with backups and verification.
+**Superseded by the `AweMultitool fix` verb**, which does the same edit with backups and verification.
 This is kept as the primary source for what the patch actually is — it is the script that produced
 the shipped patch, and its byte-level assertions are the executable form of
 [`docs/re/cd-check.md`](../../docs/re/cd-check.md). Prefer the tool for anything routine.

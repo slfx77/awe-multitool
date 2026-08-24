@@ -31,7 +31,7 @@ nobody has the disc in the drive.
 Both executables are byte-identical in this routine; only its address differs, because
 `NeutronSW.exe` (the software-renderer build) carries `0xC0` more code ahead of it.
 
-Applied by the `JimmyPCTool fix` verb, which takes backups first. The original patcher is preserved
+Applied by the `AweMultitool fix` verb, which takes backups first. The original patcher is preserved
 at `tools/reverse-engineering/cd-check-patch.py`.
 
 ## Why a bare `ret` is stack-correct

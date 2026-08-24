@@ -20,6 +20,7 @@ public static class Program
         MeshCommand.Create,
         AseCommand.Create,
         GamCommand.Create,
+        ScriptCommand.Create,
         CaptureCommand.Create,
         FixCommand.Create,
     ];

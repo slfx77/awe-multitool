@@ -206,9 +206,71 @@ The offsets were measured rather than read out of a struct, and three checks kee
   0, ±5000, −10000 in generation 3 — which is what a hand-authored layer key looks like and what a
   float read from the wrong place does not.
 
-**Record order is not draw order.** Only 3 of the 28 *Battle for Bikini Bottom* scenes with three or
-more bodies are monotonic in Y, so a Y sort would stack two thirds of the game's rooms wrongly.
-Sort on depth, with file order breaking a tie — which is what `SceneBody.InDrawOrder` does.
+### Draw order
+
+**Record order is not draw order, and neither is Y.** Only 3 of the 28 *Battle for Bikini Bottom*
+scenes with three or more bodies are monotonic in Y, so a Y sort would stack two thirds of the
+game's rooms wrongly. The depth key decides, with file order breaking a tie.
+
+**The key runs ascending: a larger depth is nearer the camera.** Generation 3 proves this
+physically. A room in the Movie stacks
+
+| depth | layer |
+|---:|---|
+| −10000 | `Elements\Skies\Backgrounds\sky05.jpg` |
+| −8000 | `Elements\Skies\Cutouts\flowers02.tga` |
+| −5000 | `Scenes\AbyPlains\Backgrounds\Plains01.tga` |
+| −500 | `Scenes\AbyPlains\Cutouts\beam.tga` |
+| +2000 | `Elements\Effects\Swamp Gas\gas01.tga` |
+
+and a sky cannot be anything but the backmost thing in a room. Composited the other way the sky is
+drawn last and buries the entire scene.
+
+Two things in generation 2 look like evidence for the opposite and are not, which is worth recording
+because both are tempting:
+
+- `bcbg01`'s dance floor holds twelve `square01`–`square12` at depth 50 and twelve `over01`–`over12`
+  at depth 35 on the same coordinates to the pixel. But `over` there is the **lit state shown when
+  the player is stood over a tile**, not a z-order — the two orderings render as plain tiles and as
+  glowing tiles respectively, and only the name suggests otherwise.
+- The `cut*` slices are named for being **cut out of the backdrop**, not for being in front of it.
+
+Neither is decisive, and generation 3's sky is. This matters in 20 of *Battle for Bikini Bottom*'s
+115 rooms; in the other 95 no two layers share an opaque pixel, so the order is unobservable there
+and proves nothing either way.
+
+## Compositing a room
+
+`SceneCompositor` draws a room the way the engine does — a painter's algorithm, not a renderer.
+
+The backdrop comes first. Generation 2 states its size outright: **all 116 *Battle for Bikini
+Bottom* containers hold a canvas named `background`, and in all 116 it is the largest one there.**
+No `2DOB` names it, so the engine draws it as the room itself. Generation 3 has no such name, and
+the room is taken to be its largest layer — not the union of every layer, which was the obvious
+first try and is wrong: the Movie's `rockmaze` places a light-glow sprite well outside the backdrop,
+and measuring the union stretched an 800-pixel room to 946 with the rest left as blank margin.
+
+Then each body in depth order, blitted source-over at its top-left anchor and clipped to the room,
+exactly as the game clips art that overhangs an edge.
+
+`scene --render <dir>` writes the result. Over the staged corpus:
+
+| game | rooms | layers drawn | naming art that is not there |
+|---|---:|---:|---:|
+| Employee of the Month | 123 | 239 | 6 |
+| Battle for Bikini Bottom | 115 | 522 | 9 |
+| Scooby-Doo 2 | 155 | 672 | 70 |
+| The SpongeBob SquarePants Movie | 155 | 550 | 1 |
+| Lights, Camera, Pants! | 208 | 613 | 2 |
+
+Scooby-Doo 2's 70 are its dress-up rooms, which name character frames the sibling container never
+shipped. The Movie's single miss is the game's own bug rather than the reader's: `Chapter2b.sb4`
+names `Elements\Interface\Loading\Backgrounds\Chapter02a.jpg`, and that directory holds
+`Chapter02.sbg` and `Chapter02b.sbg` but nothing called `Chapter02a` under any extension.
+
+Generation 3 resolves its paths against the install root, retrying the extension because the records
+name what the artist exported — `.tga`, `.jpg` — while the disc ships the `.sba` and `.sbg` the
+installer renamed them to.
 
 ## Record census
 

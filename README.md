@@ -59,7 +59,7 @@ walkable-area grid and the chapter index:
 
 ```
 AweMultitool script extracted -o txt --tsv dialogue.tsv
-AweMultitool scene  extracted -j json --grid grids
+AweMultitool scene  extracted -j json --grid grids --render rooms
 ```
 
 ## Playing Jimmy Neutron on Windows 11

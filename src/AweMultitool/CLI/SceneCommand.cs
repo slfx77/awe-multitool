@@ -33,6 +33,15 @@ public static class SceneCommand
         {
             Description = "Write each walk grid and minigame tile map as a PNG into this directory",
         };
+        var renderOption = new Option<string?>("-r", "--render")
+        {
+            Description = "Composite each room to a PNG in this directory. Wants the install root",
+        };
+        var smallestFrontOption = new Option<bool>("--depth-smallest-front")
+        {
+            Description =
+                "Read the depth key the other way round, with the smallest value nearest the camera",
+        };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
             Description = "List every record rather than a census",
@@ -43,6 +52,8 @@ public static class SceneCommand
         command.Options.Add(outputOption);
         command.Options.Add(jsonOption);
         command.Options.Add(gridOption);
+        command.Options.Add(renderOption);
+        command.Options.Add(smallestFrontOption);
         command.Options.Add(verboseOption);
 
         command.SetAction((parseResult, cancellationToken) => Task.FromResult(Execute(
@@ -50,6 +61,8 @@ public static class SceneCommand
             parseResult.GetValue(outputOption),
             parseResult.GetValue(jsonOption),
             parseResult.GetValue(gridOption),
+            parseResult.GetValue(renderOption),
+            parseResult.GetValue(smallestFrontOption),
             parseResult.GetValue(verboseOption),
             cancellationToken)));
 
@@ -62,6 +75,17 @@ public static class SceneCommand
         string? json,
         string? grid,
         bool verbose,
+        CancellationToken cancellationToken = default) =>
+        Execute(input, output, json, grid, null, false, verbose, cancellationToken);
+
+    internal static int Execute(
+        string input,
+        string? output,
+        string? json,
+        string? grid,
+        string? render,
+        bool smallestInFront,
+        bool verbose,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -72,7 +96,7 @@ public static class SceneCommand
             return 1;
         }
 
-        var run = new SceneRun(input, output, json, grid, verbose);
+        var run = new SceneRun(input, output, json, grid, render, smallestInFront, verbose);
         foreach (var file in Inputs(input))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -102,9 +126,17 @@ public static class SceneCommand
     /// One invocation's counters and writers. A class rather than a pile of <c>ref</c> parameters,
     /// because the census tracks eight things at once.
     /// </summary>
-    private sealed class SceneRun(string input, string? output, string? json, string? grid, bool verbose)
+    private sealed class SceneRun(
+        string input,
+        string? output,
+        string? json,
+        string? grid,
+        string? render,
+        bool smallestInFront,
+        bool verbose)
     {
         private readonly Dictionary<string, int> _codes = new(StringComparer.Ordinal);
+        private readonly Lazy<string> _installRoot = new(() => InstallRootOf(input));
 
         public int Failed { get; private set; }
 
@@ -121,6 +153,12 @@ public static class SceneCommand
         private int Grids { get; set; }
 
         private int TileMaps { get; set; }
+
+        private int Rendered { get; set; }
+
+        private int LayersDrawn { get; set; }
+
+        private int LayersMissing { get; set; }
 
         public void Read(string file)
         {
@@ -164,6 +202,13 @@ public static class SceneCommand
             {
                 AnsiConsole.MarkupLine(
                     $"[green]{Grids}[/] walk grid(s), [green]{TileMaps}[/] minigame tile map(s)");
+            }
+
+            if (Rendered > 0)
+            {
+                AnsiConsole.MarkupLine(
+                    $"[green]{Rendered}[/] room(s) composited, [green]{LayersDrawn}[/] layer(s) drawn" +
+                    (LayersMissing > 0 ? $", [yellow]{LayersMissing}[/] naming art that is not there" : ""));
             }
 
             if (Scenes > Complete)
@@ -231,6 +276,100 @@ public static class SceneCommand
             {
                 WriteGrids(scene, file);
             }
+
+            if (render is not null)
+            {
+                RenderRoom(scene, file);
+            }
+        }
+
+        /// <summary>Composites one room and writes it beside the others.</summary>
+        private void RenderRoom(SceneDocument scene, string file)
+        {
+            var root = _installRoot.Value;
+            var entry = new SceneEntry
+            {
+                Path = file,
+                Stem = Path.GetFileNameWithoutExtension(file),
+                RelativePath = Path.GetRelativePath(root, file),
+                Generation = scene.Generation,
+                ArtContainer = ArtContainerFor(root, file),
+            };
+
+            var art = SceneArtLibrary.ForScene(entry, root);
+            var order = smallestInFront
+                ? SceneDepthOrder.SmallestInFront
+                : SceneDepthOrder.LargestInFront;
+
+            var composite = SceneCompositor.Render(scene, art, order);
+            if (!composite.HasBackground && composite.Drawn == 0)
+            {
+                return;
+            }
+
+            Rendered++;
+            LayersDrawn += composite.Drawn;
+            LayersMissing += composite.MissingArt;
+
+            var destination = Destination(file, render!, ".png");
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            ImageWriter.WritePng(
+                destination, composite.Image.Width, composite.Image.Height, composite.Image.Rgba);
+
+            if (verbose)
+            {
+                var drawn = string.Join(", ", composite.Placements
+                    .Where(placement => placement.Resolved)
+                    .Select(placement => $"{placement.Body.Art}@{placement.Body.Depth:0}"));
+                AnsiConsole.MarkupLine(
+                    $"  [grey]rendered {composite.Image.Width}x{composite.Image.Height}, " +
+                    $"{composite.Drawn} layer(s)" +
+                    $"{(composite.MissingArt > 0 ? $", {composite.MissingArt} without art" : "")}[/]");
+                AnsiConsole.MarkupLine($"  [grey]back to front: {Markup.Escape(drawn)}[/]");
+            }
+        }
+
+        /// <summary>The <c>Sceneart</c> container beside a generation-2 scene, matched by stem.</summary>
+        private static string? ArtContainerFor(string root, string scene)
+        {
+            var art = Directory.Exists(root)
+                ? Directory.EnumerateDirectories(root).FirstOrDefault(directory => string.Equals(
+                    Path.GetFileName(directory), "Sceneart", StringComparison.OrdinalIgnoreCase))
+                : null;
+            if (art is null)
+            {
+                return null;
+            }
+
+            var candidate = Path.Combine(art, Path.GetFileNameWithoutExtension(scene) + ".omt");
+            return File.Exists(candidate) ? candidate : null;
+        }
+
+        /// <summary>
+        /// The installed payload root, which is what art paths are relative to.
+        /// </summary>
+        /// <remarks>
+        /// Walks up from what was opened, because pointing the verb at <c>DATA1/Scenes</c> is the
+        /// natural thing to do and the art lives one level above it — <c>Sceneart</c> is that
+        /// directory's sibling, and a generation-3 body's path starts at the payload root.
+        /// </remarks>
+        private static string InstallRootOf(string input)
+        {
+            var directory = Directory.Exists(input)
+                ? new DirectoryInfo(input)
+                : new FileInfo(input).Directory;
+
+            for (var i = 0; i < 4 && directory is not null; i++, directory = directory.Parent)
+            {
+                if (directory.EnumerateDirectories().Any(child =>
+                        child.Name.Equals("Sceneart", StringComparison.OrdinalIgnoreCase) ||
+                        child.Name.Equals("Elements", StringComparison.OrdinalIgnoreCase)))
+                {
+                    return directory.FullName;
+                }
+            }
+
+            return Directory.Exists(input) ? input : Path.GetDirectoryName(input) ?? input;
         }
 
         private void ReadChapter(byte[] data, string file)

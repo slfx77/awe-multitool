@@ -102,17 +102,40 @@ public sealed class SceneBody
 
     /// <summary>Every body in a scene, back to front, with file order breaking a tie.</summary>
     /// <remarks>
-    /// Sorting on depth rather than on Y is the correction that makes a composite come out right:
-    /// only 3 of the 28 <i>Battle for Bikini Bottom</i> scenes holding three or more bodies are
-    /// monotonic in Y, so a Y sort would stack two thirds of the game's rooms wrongly.
+    /// <para>
+    /// Sorting on depth rather than on Y is the first correction that makes a composite come out
+    /// right: only 3 of the 28 <i>Battle for Bikini Bottom</i> scenes holding three or more bodies
+    /// are monotonic in Y, so a Y sort would stack two thirds of the game's rooms wrongly.
+    /// </para>
+    /// <para>
+    /// The second is which way the key runs, and it runs <b>ascending</b>: a larger depth is nearer
+    /// the camera. Generation 3 proves it physically rather than by inference. A room in the Movie
+    /// stacks <c>Elements\Skies\Backgrounds\sky05.jpg</c> at −10000, the scene's own backdrop at
+    /// −5000, a light beam at −500 and drifting swamp gas at +2000 — and a sky cannot be anything
+    /// but the backmost thing in a room. Composited the other way, the sky is drawn last and buries
+    /// the entire scene.
+    /// </para>
+    /// <para>
+    /// Two things in generation 2 look like evidence for the opposite and are not. <c>bcbg01</c>'s
+    /// dance floor holds twelve <c>square01</c>–<c>square12</c> at depth 50 and twelve
+    /// <c>over01</c>–<c>over12</c> at 35 on the same coordinates, but <c>over</c> there is the lit
+    /// state shown when the player is stood over a tile, not a z-order. And the <c>cut*</c> slices
+    /// are named for being cut out of the backdrop, not for being in front of it.
+    /// </para>
     /// </remarks>
-    public static IReadOnlyList<SceneBody> InDrawOrder(SceneDocument scene)
+    public static IReadOnlyList<SceneBody> InDrawOrder(SceneDocument scene) =>
+        InDrawOrder(scene, SceneDepthOrder.LargestInFront);
+
+    /// <summary>Every body in a scene, back to front, reading the depth key the given way.</summary>
+    public static IReadOnlyList<SceneBody> InDrawOrder(SceneDocument scene, SceneDepthOrder order)
     {
         ArgumentNullException.ThrowIfNull(scene);
-        return [.. scene.OfCode(Code)
-            .Select(TryParse)
-            .OfType<SceneBody>()
-            .OrderBy(body => body.Depth)
-            .ThenBy(body => body.Record.Offset)];
+
+        var bodies = scene.OfCode(Code).Select(TryParse).OfType<SceneBody>();
+
+        // Back to front either way; only which end of the key counts as the back changes.
+        return order == SceneDepthOrder.LargestInFront
+            ? [.. bodies.OrderBy(body => body.Depth).ThenBy(body => body.Record.Offset)]
+            : [.. bodies.OrderByDescending(body => body.Depth).ThenBy(body => body.Record.Offset)];
     }
 }

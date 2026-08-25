@@ -129,6 +129,7 @@ is the striking part. The last three are the readers this roadmap has added sinc
 | Script tables | **1,133 / 1,134** tables decode to their exact byte length, 14,419 lines across five games |
 | Scene records | **394 / 394** generation-2 scenes consume every byte; 246 of 443 in generation 3 |
 | Loose media | 2,170 images in the Movie and 609 in Nighty Nightmare, zero failures |
+| Room compositor | **756 rooms** composited across five games, 2,596 layers drawn |
 
 The canvas header census is the reason this holds: across all four OMT games every canvas is `OmCv`
 version 1 with an `OmGW` header, at depth 8, 16 or 32 and pack mode 0, 1 or 2 — exactly the cases the
@@ -255,7 +256,7 @@ turned jagged. `EncodedTexture.HasSoftAlpha` now carries the distinction through
 alpha-mode sites, measured in the same pass that measures transparency and free for OMT, which has no
 soft alpha by construction.
 
-### 6. A 2D scene viewer — *new UI, unblocked by item 4*
+### 6. A 2D scene viewer — *compositor done, tab outstanding*
 
 The existing viewer is a three.js 3D scene, which is the right tool for Gen 1 and the wrong one for
 everything after it. A Gen 2 room is a **layered 2D composite**, and the scene-art container states
@@ -273,9 +274,10 @@ scene positions, draw the cutouts over them, and optionally overlay the walk gri
 painter's-algorithm compositor, not a renderer, and it wants its own tab rather than a mode on the
 3D one.
 
-Nothing gates this any more. Item 4 supplies the layer list, the position of each layer and the
-depth to sort it by, and the art already decodes. The remaining work is the compositor itself and a
-tab to show it in.
+The compositor is done: `scene --render` composites **756 rooms across all five games**, and
+`docs/formats/awe-scene-files.md` records the two facts it turned on — a layer's X and Y anchor its
+top-left corner with Y running down, and the depth key runs ascending, which generation 3's skies
+prove and generation 2 cannot settle either way. What remains is a tab to show it in.
 
 **Gen 1 collision already works** — `mesh --collision` includes the `BLOCKING_*` volumes the engine
 never draws. The Gen 2 equivalent is the `GRID` overlay, which item 4 also supplies; `scene --grid`

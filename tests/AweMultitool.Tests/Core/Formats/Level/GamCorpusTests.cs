@@ -56,6 +56,25 @@ public sealed class GamCorpusTests(TestPaths paths)
     }
 
     /// <summary>
+    /// Every object's trailing checksum verifies. The parser mirrors the engine's additive rule
+    /// (<c>read_class</c> at <c>0x473b30</c>), so a decode regression in any dword-valued property
+    /// breaks this loudly rather than reading plausible-but-wrong values.
+    /// </summary>
+    [CorpusFact]
+    public void EveryObjectChecksumVerifies()
+    {
+        Assert.SkipUnless(paths.HasCorpus, "Sample corpus not present.");
+
+        foreach (var file in paths.GamFiles)
+        {
+            var level = GamFile.Parse(File.ReadAllBytes(file), Path.GetFileName(file));
+            Assert.All(level.Objects, entity => Assert.True(
+                entity.IsChecksumValid,
+                $"{Path.GetFileName(file)}: '{entity.Tag}' checksum 0x{entity.Checksum:X8} does not verify."));
+        }
+    }
+
+    /// <summary>
     /// Every object carries the placement fields the assembler relies on. Four of the 3,299 are
     /// stubs with no properties at all, which is why this counts rather than asserting on all.
     /// </summary>

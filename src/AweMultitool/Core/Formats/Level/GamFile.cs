@@ -4,24 +4,47 @@ using AweMultitool.Core.BinaryIO;
 
 namespace AweMultitool.Core.Formats.Level;
 
-/// <summary>Value encodings seen in the <c>.gam</c> corpus.</summary>
+/// <summary>
+/// The complete <c>.gam</c> value-type space. The engine's codec (<c>read_class</c> at
+/// <c>0x473b30</c>) dispatches 0–6 through seven-entry jump tables and rejects everything above,
+/// naming the codes in its error strings; the shipped data uses five of the seven.
+/// </summary>
 public enum GamValueKind
 {
-    /// <summary>Length-prefixed text: a count byte followed by that many characters.</summary>
+    /// <summary><c>EDIT_NONE</c>: no payload, size must be 0. Never written by the editor.</summary>
+    None = 0,
+
+    /// <summary>
+    /// <c>EDIT_ALPHA</c>: length-prefixed text, a count byte followed by that many characters.
+    /// </summary>
     Text = 1,
 
-    /// <summary>Four packed bytes. Only <c>RotateToDest</c> uses this, once per object.</summary>
+    /// <summary>
+    /// <c>EDIT_BOOL</c>. Only <c>RotateToDest</c> uses this, once per object. The last byte is the
+    /// boolean; the leading three are struct spill the editor wrote from around an unaligned byte
+    /// member, which is why the raw values look like packed flags.
+    /// </summary>
     Flags = 2,
 
-    /// <summary>Big-endian IEEE-754 single.</summary>
+    /// <summary><c>EDIT_FLOAT</c>: big-endian IEEE-754 single.</summary>
     Real = 3,
 
-    /// <summary>Enumeration. Only <c>LightType</c> uses this, four times in the whole game.</summary>
+    /// <summary>
+    /// <c>EDIT_SPECIFIC</c>. Only <c>LightType</c> uses this, four times in the whole game; on the
+    /// wire it is identical to <see cref="Word"/>.
+    /// </summary>
     Enumeration = 4,
 
     /// <summary>
-    /// A big-endian 32-bit word. Carries integers, booleans and four-character codes alike —
-    /// <c>ObjectID</c> holds <c>'3TRE'</c> where <c>SpriteIndex</c> holds a chunk number.
+    /// Payload-free like <see cref="None"/> — the engine's writer shares one body between them —
+    /// but unnamed: no string for it exists in the binary, and nothing ever registers it.
+    /// </summary>
+    Reserved = 5,
+
+    /// <summary>
+    /// <c>EDIT_LONG</c>: a big-endian 32-bit word. Carries integers, booleans and four-character
+    /// codes alike — <c>ObjectID</c> holds <c>'3TRE'</c> where <c>SpriteIndex</c> holds a chunk
+    /// number.
     /// </summary>
     Word = 6,
 }
@@ -83,11 +106,13 @@ public sealed class GamObject
 {
     private readonly Dictionary<string, GamProperty> _byName;
 
-    internal GamObject(string classCode, IReadOnlyList<GamProperty> properties, uint trailer)
+    internal GamObject(
+        string classCode, IReadOnlyList<GamProperty> properties, uint checksum, bool checksumValid)
     {
         ClassCode = classCode;
         Properties = properties;
-        Trailer = trailer;
+        Checksum = checksum;
+        IsChecksumValid = checksumValid;
 
         _byName = new Dictionary<string, GamProperty>(properties.Count, StringComparer.OrdinalIgnoreCase);
         foreach (var property in properties)
@@ -103,11 +128,15 @@ public sealed class GamObject
     public IReadOnlyList<GamProperty> Properties { get; }
 
     /// <summary>
-    /// Four opaque bytes closing every object record. Their values are neither float-like nor
-    /// index-like and vary between otherwise identical objects; consuming them is what makes the
-    /// stream parse exactly.
+    /// The word closing every object record: a 32-bit wrapping sum of the raw big-endian value of
+    /// every <see cref="GamValueKind.Flags"/>, <see cref="GamValueKind.Real"/>,
+    /// <see cref="GamValueKind.Enumeration"/> and <see cref="GamValueKind.Word"/> property. The
+    /// engine verifies it on load (<c>0x473e5c</c>) and logs a cheat warning on mismatch.
     /// </summary>
-    public uint Trailer { get; }
+    public uint Checksum { get; }
+
+    /// <summary>Whether <see cref="Checksum"/> matches the recomputed sum. True corpus-wide.</summary>
+    public bool IsChecksumValid { get; }
 
     /// <summary>The designer's name for this instance, e.g. <c>JIM1</c> or <c>C3DTREE</c>.</summary>
     public string Tag => GetText("ObjectTag") ?? ClassCode;
@@ -200,17 +229,30 @@ public static class GamFile
         }
 
         var properties = new GamProperty[propertyCount];
+        uint sum = 0;
         for (var i = 0; i < propertyCount; i++)
         {
             properties[i] = ReadProperty(data, ref p, name, index, i);
+            sum += Contribution(properties[i]);
         }
 
-        Require(p, 4, data.Length, name, $"object {index} trailer");
-        var trailer = BigEndian.U32(data, p);
+        Require(p, 4, data.Length, name, $"object {index} checksum");
+        var checksum = BigEndian.U32(data, p);
         p += 4;
 
-        return new GamObject(classCode, properties, trailer);
+        return new GamObject(classCode, properties, checksum, checksum == sum);
     }
+
+    /// <summary>
+    /// What one property adds to the object checksum: its raw big-endian value word for the four
+    /// dword-valued types, nothing for text and the two payload-free types — mirroring the
+    /// engine's accumulator adds at <c>0x473c4f</c>–<c>0x473cb2</c>.
+    /// </summary>
+    private static uint Contribution(GamProperty property) =>
+        property.Kind is GamValueKind.Flags or GamValueKind.Real
+            or GamValueKind.Enumeration or GamValueKind.Word && property.Raw.Length >= 4
+            ? BigEndian.U32(property.Raw, 0)
+            : 0;
 
     private static GamProperty ReadProperty(
         ReadOnlySpan<byte> data, ref int p, string name, int objectIndex, int propertyIndex)
@@ -233,8 +275,8 @@ public static class GamFile
             throw new InvalidDataException($"'{name}': property '{propertyName}' declares a negative size.");
         }
 
-        // The stream is self-describing only as far as `size`, so an unknown code is a genuine gap in
-        // the format table rather than something to skip past quietly.
+        // The enum is the engine's complete space — its jump tables accept exactly 0-6 and its own
+        // default path desynchronises — so a code outside it is corruption, not a gap to skip.
         if (!Enum.IsDefined(kind))
         {
             throw new InvalidDataException(

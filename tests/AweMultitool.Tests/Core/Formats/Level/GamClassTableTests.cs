@@ -49,11 +49,15 @@ public sealed class GamClassTableTests
     {
         var table = GamClassTable.Default;
 
-        // Outdoor loaders choose night/dusk/day at runtime; the table carries the day default.
+        // Three-way loaders switch on the SCENE counter; the table carries the day default.
         Assert.Equal("bluesky3.omt", table.SkyFor("level1"));
+        Assert.Equal("bluesky3.omt", table.SkyFor("level2b"));
         Assert.Equal("nightsky.omt", table.SkyFor("level3"));
         Assert.Equal("skylevel5.omt", table.SkyFor("level5"));
         Assert.Equal("space.omt", table.SkyFor("level7"));
+
+        // Three-way in code, but its content is gated to scene 460-480: only the night arm runs.
+        Assert.Equal("nightsky.omt", table.SkyFor("level4c"));
 
         // Interiors and the VR rooms load none.
         Assert.Null(table.SkyFor("level1a"));

@@ -90,8 +90,11 @@ public sealed class GamClassTable
     /// The sky container a level's loader picks, or <see langword="null"/> for interiors.
     /// </summary>
     /// <remarks>
-    /// Outdoor loaders choose between night, dusk and day variants at runtime; the table carries the
-    /// daytime default. Interiors and the VR rooms load no sky at all.
+    /// The three-way loaders switch on the SCENE story counter (below 250 day, 250–319 dusk, 320+
+    /// night; getter <c>0x44df50</c>); the table carries their daytime default, except
+    /// <c>level4c</c>, whose content is gated 460–480 so only its night arm ever runs. Eight
+    /// levels hard-code <c>nightsky.omt</c> with no branch, and interiors and the VR rooms load no
+    /// sky at all.
     /// </remarks>
     public string? SkyFor(string levelStem) =>
         _levelSkies.TryGetValue(levelStem, out var sky) ? sky : null;

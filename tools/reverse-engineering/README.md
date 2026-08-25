@@ -100,6 +100,13 @@ Output is `src/AweMultitool/Assets/gam-classes.json`, embedded and read by `GamC
 what places the phone booths, rocks, trash cans and characters when a level is assembled, and what
 gives each level its sky.
 
+**Two `levelSkies` entries are hand-maintained on top of the extraction** — re-running the script
+must not silently drop them. `level2b` is a three-way sky level the loader-pairing scan misses
+(its call site is `0x450f2c`), and `level4c` is recorded as `nightsky.omt` rather than its literal
+daytime default because its content is gated to scene 460–480, where only the night arm of the
+selector at `0x44df50` can run. Evidence: the time-of-day section of
+`docs/formats/awe-game-formats.md`.
+
 ---
 
 ## Compatibility work

@@ -1,7 +1,4 @@
 using System.CommandLine;
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
 using AweMultitool.Core.Formats.Level;
 using Spectre.Console;
 
@@ -115,7 +112,13 @@ public static class GamCommand
 
             if (jsonDirectory is not null)
             {
-                WriteJson(level, file, jsonDirectory);
+                // Relative to the input directory, so a recursive run over several installs keeps
+                // their same-named levels apart instead of overwriting one with the other.
+                var relative = Directory.Exists(input)
+                    ? Path.GetRelativePath(input, file)
+                    : Path.GetFileName(file);
+                GamJsonWriter.WriteTo(
+                    level, Path.Combine(jsonDirectory, Path.ChangeExtension(relative, ".json")));
             }
         }
 
@@ -166,62 +169,4 @@ public static class GamCommand
         }
     }
 
-    private static void WriteJson(GamLevel level, string sourcePath, string outputDirectory)
-    {
-        Directory.CreateDirectory(outputDirectory);
-
-        var objects = new JsonArray();
-        foreach (var entity in level.Objects)
-        {
-            var properties = new JsonObject();
-            foreach (var property in entity.Properties)
-            {
-                // Words stay numbers unless they are four-character codes, so a consumer can read
-                // SpriteIndex arithmetically without unwrapping a string first.
-                properties[property.Name] = property.Kind switch
-                {
-                    GamValueKind.Text => JsonValue.Create(property.Text ?? ""),
-                    GamValueKind.Real => JsonValue.Create(property.Real ?? 0f),
-                    GamValueKind.Word or GamValueKind.Enumeration when property.IsCode =>
-                        JsonValue.Create(property.Display()),
-                    GamValueKind.Word or GamValueKind.Enumeration => JsonValue.Create(property.Word ?? 0),
-                    _ => JsonValue.Create("0x" + Convert.ToHexString(property.Raw)),
-                };
-            }
-
-            objects.Add(new JsonObject
-            {
-                ["class"] = entity.ClassCode,
-                ["tag"] = entity.Tag,
-                ["properties"] = properties,
-            });
-        }
-
-        var document = new JsonObject
-        {
-            ["levelId"] = level.LevelId,
-            ["objectCount"] = level.Objects.Count,
-            ["objects"] = objects,
-        };
-
-        var outputPath = Path.Combine(
-            outputDirectory, Path.GetFileNameWithoutExtension(sourcePath) + ".json");
-        File.WriteAllText(outputPath, document.ToJsonString(JsonOptions));
-    }
-
-    /// <summary>
-    /// Writing options for the JSON export.
-    /// </summary>
-    /// <remarks>
-    /// The shipped data contains real NaNs — <c>level1_b.gam</c>'s <c>3GRO</c> declares
-    /// <c>ResetToStop</c> as one — and JSON has no literal for them. Without
-    /// <see cref="JsonNumberHandling.AllowNamedFloatingPointLiterals"/> the value is accepted into the
-    /// tree and then throws on serialisation, which took the export down after 5 of 30 levels. The
-    /// alternative, substituting zero, would silently turn a designer's "unset" into a real number.
-    /// </remarks>
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
-    };
 }

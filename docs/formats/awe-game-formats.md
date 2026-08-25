@@ -1,7 +1,9 @@
 # AWE Games formats: `.gam`, `.tsk`, and the `mCTy` chunk
 
-**Status:** `.gam` is solved — all 35 files parse to their exact byte length. `.tsk` and the `mCTy`
-instance records remain open.
+**Status:** all three are solved. Every `.gam` parses to its exact byte length with its trailing
+checksum verified, all three 2001-era `.tsk` files account for every byte, and every `mCTy` chunk
+in all 100 containers parses exactly. What remains open is listed at the end — semantics of a few
+fields the shipped binaries provably never read.
 
 ## Summary
 
@@ -10,8 +12,11 @@ Games' own layer on top of it, and no public documentation of any kind exists fo
 v2.5.0 SDK contains no `.gam`, no `.tsk`, and no `mCTy`. Everything below was recovered from the
 shipped data.
 
-`mCTy` is registered with the OMT object database at runtime via `OMediaDataBase::register_object()`,
-which is why it appears alongside genuine OMT chunk types in the directory.
+`mCTy` sits alongside genuine OMT chunk types in the directory, but nothing in the shipped game
+registers or reads it: the four `OMediaDataBase::register_object()` call sites in `Neutron.exe`
+(`0x40e29a`, `0x42fd0e`, `0x4436a6`, `0x475f04`, all through IAT slot `0x48d1b0`) register exactly
+`Canv`, `3DSh`, `3DMa`, `A3dm` and `Wave` — never `mCTy`. It is output of the AWE authoring tool
+that the game only carries.
 
 All three are big-endian, matching the OMT container they live beside.
 
@@ -35,7 +40,7 @@ repeat objectCount:
         u32   type
         u32   size
         byte  value[...]  // see the table; type 1 stores 1 + size bytes, everything else stores size
-    u32      trailer      // four opaque bytes, see below
+    u32      checksum     // additive, over the value words — see below
 ```
 
 Three things here are easy to get wrong, and each one desynchronises the whole stream:
@@ -44,27 +49,73 @@ Three things here are easy to get wrong, and each one desynchronises the whole s
   against; the structure parsing cleanly to the end of the file is the only check available.
 - **The second word is an object count, not a byte size.** Objects are grouped and self-delimiting;
   they are not a flat property stream to be re-segmented at each `ObjectTag`.
-- **Every object ends with four bytes beyond its last property.** Their values are neither
-  float-like nor index-like and differ between objects that are otherwise identical, so their
-  meaning is unknown — but consuming them is what makes all 35 files land exactly on their end.
+- **Every object ends with a checksum word.** A 32-bit wrapping sum of the raw big-endian value
+  word of every type 2, 3, 4 and 6 property — strings contribute nothing, floats are summed as
+  their IEEE bit pattern, not their numeric value. It reproduces all 3,299 trailers in the corpus
+  exactly, and the four property-less `3DAI` stubs carry `0x00000000`, the empty sum.
 
-Value types:
+Value types. The codec is one shared `read_class` at `0x473b30` (vtable slot `+0x004` in all 204
+entity vtables; the editor's `write_class` is compiled in too, at `0x473960`, slot `+0x008`). It
+dispatches on the type through seven-entry jump tables guarded by `cmp eax, 6 / ja` (`0x473bc7`
+known-property path, `0x473d0a` unknown-property path), so **0–6 is the entire type space**, and
+the engine's own names for the codes come from its error strings:
 
-| Code | Meaning | Encoding | Uses |
+| Code | Engine name | Encoding | Uses |
 |---:|---|---|---:|
-| 1 | string | `u8 length` then that many characters; `size` repeats the length | 22,505 |
-| 2 | flags | four packed bytes | 3,295 |
-| 3 | float | IEEE-754 32-bit, big-endian | 26,965 |
-| 4 | enumeration | 32-bit, big-endian | 4 |
-| 6 | word | 32-bit, big-endian | 31,275 |
+| 0 | `EDIT_NONE` | no payload; `size` must be 0 | 0 |
+| 1 | `EDIT_ALPHA` | `u8 length` then that many characters; `size` repeats the length | 22,505 |
+| 2 | `EDIT_BOOL` | 32-bit, big-endian; the boolean is the last byte | 3,295 |
+| 3 | `EDIT_FLOAT` | IEEE-754 32-bit, big-endian | 26,965 |
+| 4 | `EDIT_SPECIFIC` | 32-bit, big-endian | 4 |
+| 5 | — | no payload; `size` unchecked | 0 |
+| 6 | `EDIT_LONG` | 32-bit, big-endian | 31,275 |
 
 Type 6 carries integers, booleans and four-character codes alike: `ObjectID` holds `'3TRE'` where
 `SpriteIndex` holds a chunk number. Type 2 appears only on `RotateToDest`, exactly once per object;
-type 4 only on `LightType`, four times in the whole game.
+type 4 only on `LightType`, four times in the whole game, every value zero — on the wire types 4
+and 6 are identical, and `EDIT_SPECIFIC` is an editor distinction the file does not encode.
 
-**A parser must fail loudly on an unrecognised type code rather than skipping the record** — the
-stream is self-describing only as far as `size`, and silently tolerating unknowns would hide real
-gaps in this table.
+Codes 0 and 5 carry nothing: both writer cases jump to one shared body at `0x4739c7`, which emits
+size 0 and no value, and neither reader case consumes anything past the size. Neither is ever
+registered — the ~316 `AddProperty` sites in `.text` use only 1, 2, 3, 4 and 6, matching the
+shipped data. Code 5 has no name string anywhere in the binary; sharing `EDIT_NONE`'s writer reads
+like an editor-only pseudo-type, but that is inference. (A trap for anyone re-running that census:
+`AddProperty` takes a fourth argument, always `push 0`, ahead of the type — a naive three-push
+pattern match eats the previous registration's trailing zero and reports phantom type-0 sites.)
+
+`EDIT_BOOL` is not a packed byte quartet. The reader uses `operator>>(int&)` and writes the full
+dword to the member address the class registered — for `RotateToDest` an unaligned byte member at
+`this+0x0A` (`0x470427`), so the write also captures three neighbouring bytes. The file's last byte
+is the boolean (3,094 false, 201 true); the leading three are struct spill taking 50 distinct
+values. That garbage is summed into the checksum like everything else, and the corpus still
+verifies — confirmation the sum is over the stored words verbatim.
+
+One more registration subtlety: the type is per class, not per name. `DeactivateInv` is registered
+as type 6 on some classes (218 objects) and as type 1 on others (23 objects, each a one-character
+string) — an importer building a global name→type map mis-parses those 23.
+
+**A parser must fail loudly on a type code outside 0–6.** The engine does not: both default paths
+log `ERROR: invalid type reading variable %s in object %s` and continue *without* skipping `size`
+bytes, desynchronising the rest of the stream — its only symptom the checksum failing. (Another
+fingerprint for matching this codec in other AWE titles: the reader's type-1 length-mismatch error
+at `0x4f6348` says "…EDIT_ALPHA **writing** variable…" even though it fires during load.)
+
+### The trailing word is a checksum
+
+`CEditor::LoadGame` reads only the fourCC of each object and hands the stream to `read_class`,
+which zeroes an accumulator (`xor ebp, ebp` at `0x473b54`) and, after each type 2/3/4/6 property,
+adds the freshly decoded 32-bit word to it (`add ebp, […]` at `0x473c4f`, `0x473c6e`, `0x473c89`,
+`0x473cb2`, and their unknown-property twins). Type 1 has no add, and types 0 and 5 read nothing.
+When the property loop ends it reads one more big-endian long (`0x473e54`) and compares
+(`cmp ebp, eax`, `0x473e5c`); a mismatch logs
+
+    ERROR: Cheat warning: Invalid FILE checksum
+
+(string `0x4f6188`) and loading continues — the value is never stored and has no other consumer.
+`write_class` mirrors it exactly, so a tool that rewrites a `.gam` must recompute the word or the
+game will log that warning on every touched object. Type 4's participation is proven by the
+disassembly alone: all four corpus values are zero, so the data cannot distinguish summing
+{2,3,4,6} from {2,3,6}.
 
 ### What a `.gam` can resolve on its own
 
@@ -96,6 +147,48 @@ comes from the C++ class behind the fourCC, and the binding lives only in `Neutr
 next section.
 
 Two entity files have no matching container: `Level3B.gam` and `Level3E.gam`, four objects each.
+
+### The wiring between entities
+
+Beyond art, an object's text properties carry the scripting layer: the tags of other entities.
+Exactly forty property names do this — the census that established the list matters, because the
+look-alikes carry other vocabularies entirely (`TargetAnim0`–`7`, `WaitAnim` and `ActivateAnim`
+name animation clips, `RequiredTask` a task):
+
+- **Triggers and activation** — `ToggleObject`, `ActivateObject` (+`0`–`4`), `ActivateBy`,
+  `ActivateButton`, `NextTrigger`, `StartTrigger`, `Next`, `NextButton`, `SwitchObject`,
+  `TalkTrigger0`–`4`, `PickupLink`, `CallObjectTag`.
+- **Camera sequences** — `CameraTarget` and `CameraTarget0`–`7`.
+- **AI movement and attention** — `NextPatrolPoint`, `PatrolPoint`, `AIPatrol`, `AINewPos`,
+  `AITarget`, `FaceObject`, `StartPoint`, `TargetName`, `PlayerControlled`, `IsA`.
+
+Across the 35 files these carry 2,579 references once the placeholders are set aside — `none`
+(5,645 occurrences corpus-wide), `NULL` (161), the empty string, and `default` (122), which is
+`NextTrigger`'s "chain ends here": it appears only on that property and no entity in the game
+carries it as a tag. Tag matching must be case-insensitive — the same files write `JIM1`, `Jim1`
+and `jim1` for one entity — and under that rule 2,430 resolve inside their own level, the only
+lookup the running game can perform. Jimmy is the hub: 57 references in `Level1.gam` alone point
+at `JIM1`.
+
+Of the rest, 70 resolve in another level and 79 in no level's data — but only a minority of those
+are stale. 39 name `c3dgoddard`: no `.gam` row places Goddard (every Goddard-ish row is a trigger
+or waypoint *about* him), because he is spawned in code beside Jimmy — one of the three
+"load only one" classes — so those references are live wiring a data-only resolver cannot see.
+Around twenty are typos and renames the near-miss is obvious for (`fyoy1`→`fyok1`,
+`carashpod`→`crashpod`, `zap2`→`azap2`); `NextPatrolPoint` values `SCAN` and `WAIT` look like
+engine keywords in `default`'s family, unverified; and only the last ~15 are genuinely cut — a
+`crashsmoke` effect, trimmed patrol waypoints, camera targets never placed. One `LOAD` in
+`level4.gam` even carries `StartPoint level1.gam`, a filename where a spawn tag belongs.
+The cross-level ones are mostly the door idiom: a `LOAD` object pairs `LevelName level2b.gam` with
+`StartPoint startlv2b`, and the start point lives in the destination file. A resolver should try
+the level the object's own `LevelName` names before searching everywhere — `startlv2b` exists only
+in `Level2b.gam`, but `yoke4` (a `Level3.gam` door) exists in several levels and only the
+`LevelName` hint picks `level1e.gam` correctly.
+
+`GamScriptCatalog` implements this resolution for the Scripts tab, and its corpus tests pin every
+count above. It also classifies what a failed lookup means: `c3dgoddard` references are reported as
+resolving to the code-spawned class rather than dangling, the patrol values (`SCAN`, `WAIT`,
+`AIPatrol turn`) as suspected keywords, and only the remaining 35 as genuinely stale.
 
 ### The entity class tables inside `Neutron.exe`
 
@@ -141,11 +234,73 @@ push "phone.omt" ; call strdup ; mov [this+4A8], eax    ; the class's container
 merry-go-round, sailboat, turrets. 54 more register `.ASE` meshes instead and join the table in
 `ase-classes.json`. Classes with neither are logic objects with no body.
 
-**Level skies.** Each level-loader function pushes its sky container beside its own: outdoor
-loaders carry a three-way `nightsky.omt`/`dusksky.omt`/`bluesky3.omt` choice switched on a
-time-of-day value, interiors and the VR rooms none, `level5` its alien sky and `level7` (plus the
-rocket trip levels `level1d`–`1f`) `space.omt`. The sky is ordinary `3DSh` geometry the engine keeps
-centred on the camera, which is why a viewer must exclude it from framing and draw it without depth.
+**Level skies, and what picks the time of day.** Each level-loader function (vtable slot `+0xb4`)
+pushes its sky container beside its own; the sky is ordinary `3DSh` geometry the engine keeps
+centred on the camera, which is why a viewer must exclude it from framing and draw it without
+depth. The three-way `bluesky3.omt`/`dusksky.omt`/`nightsky.omt` choice is a virtual call, not a
+global: the loader calls `vtbl+0x15c` and switches on 0/1/2. Every level and VR class inherits one
+implementation of that slot from `CJimmyGame`, at `0x44df50`, whose entire body is
+`GetTask("SCENE")` against two constants — **below 250 is day, 250–319 dusk, 320 and up night**.
+There is no other time-of-day state: the sky is a pure function of the `scene` story counter,
+which starts at 30, is advanced by exact-equality-guarded story handlers (the dusk step is Judy's
+`230 → 250` at `0x42b5cb`, the night step Sheen's `310 → 320` at `0x43fceb`), and rides the `.tsk`
+save (`LoadTask`'s `SetTask` call at `0x460ce2` is the one unconstrained writer). The choice is
+made once, at level load — pushing `scene` past a threshold changes nothing until a level is
+re-entered.
+
+Only five loaders consult the getter; the sky-name string references partition all 27 level
+classes exactly:
+
+| Levels | Sky | What is actually seen |
+|---|---|---|
+| `level1`, `level2`, `level2b`, `level4` | three-way | `level1` shows all three across a playthrough (its gates span 65–320). `level2`/`level2b`'s authored content tops out at scene 280/260 — day and dusk; night only if the player backtracks after 320, which nothing in the data evidences. `level4` runs 180–380: all three. |
+| `level4c` | three-way | night only — its content is gated `RequiredLevel` 460–480, so the day and dusk arms never execute. |
+| `level3`, `3a`–`3e`, `level4a`, `level4d` | hard-coded `nightsky.omt` | night, unconditionally — no branch at all. |
+| `level5` | `skylevel5.omt` | the alien sky, no time of day. |
+| `level7`, `level1d`–`1f` | `space.omt` | space, no time of day. |
+| `level1a/1b/1c`, `level2a`, `level4b`, `level5a/5b`, `level6/6a`, the VR rooms | none | interiors create no sky element. |
+
+That is the story on screen: Retroville is daylit for the first two thirds, turns to dusk when
+Judy's scene at 250 ends, and is night from 320 — when the Yokian ship arrives, the parents are
+taken (`level4c`, 460–480), and the rescue plays out. One authoring quirk: `level4a` (the Candy
+Bar) hard-codes `nightsky` at `0x4530c2` although its own content (`C3DHUGH`) is gated
+`RequiredLevel 100` — authored for a daylight visit. A related dead end: the level byte `+0x5b4`,
+set to 1 by shared init and cleared only inside the five three-way night branches, has no reader
+anywhere — abandoned "is daylight" state.
+
+The extraction table records what a viewer should draw: `nightsky.omt` for the eight hard-coded
+levels, the daytime `bluesky3.omt` default for the three-way levels — except `level4c`, recorded
+as `nightsky.omt` because only its night arm is reachable.
+
+### `3RCK` is `C3DRocket`; the `C3DYOKIANSHIP` label is a copy-paste leftover
+
+The class registry row at `0x4f3540` calls `3RCK` `C3DRocket`, but its constructor at `0x43d090`
+logs `C3DYOKIANSHIP()`. The registry is right, and the compiler itself says so: the binary carries
+MSVC RTTI, and every vtable that constructor installs resolves to the type descriptor
+`.?AVC3DRocket@@` at `0x4f08a8` — while `C3DYokianShip` (fourCC `3YSH`, registry `0x4f39c0`, ctor
+`0x44b7d0`) is a separate type at `0x4f1898` and the flyable `C3DRocketShip` a third at `0x4f0920`.
+
+The stray name has a mechanical cause: `C3DRocket`'s constructor is an instruction-for-instruction
+clone of `C3DYokianShip`'s, and the two lines the programmer forgot to edit are exactly the two
+carrying the class name — the IsA-chain string `"C3DYOKIANSHIP"` and the trace line
+`"C3DYOKIANSHIP()"`, each a single pooled literal referenced only by the two constructors, so the
+source text really was shared. Everything edited says rocket: the fourCC push (`0x43d157`), the
+allocation label `"C3DRocket"` at the factory site `0x45be42`, and the art — `objects.omt` `3DSh`
+id 15, which the directory names **`Rocket`**. (The lookup is by the record's stored id, not its
+directory position — `C3DMERRYGO`'s index 16 resolves to `RideSpin` by id where position 16 is
+`Swing`.) Five other lines differ, all mundane: sizes `0x9cc`/`0x9ac`, and a `700.0f` member only
+the Yokian copy sets. The class's own overrides are launch-pad code: an exhaust emitter at
+`0x43d380` cycling the ten `C3DNewSmokePuff` children the ctor builds. Which source file was typed
+first is not provable; a cut Yokian ship reusing the slot is ruled out by the art and the RTTI.
+
+The one non-cosmetic consequence: `IsA` (`0x470380`) is a `strstr` over the accumulated class-name
+chain, so a `3RCK` object *fails* `IsA("C3DROCKET")` — those four tests only ever match
+`C3DRocketShip` and `C3DRocketFuel`, whose names contain the substring — and *falsely passes*
+`IsA("C3DYOKIAN")` (tested at `0x4178d0`, `0x42fe73`, `0x44a0e0`). Whether that false positive is
+reachable in play is open: eight of the nine `3RCK` rows spawn with `InitiallyVisible 0`, but
+`level1e.gam`'s carries the −1 "class default" sentinel, and `C3DRocket`'s constructor default has
+not been read. (`3YSH` itself is placed 11 times: four rows each in `Level1D` and `Level1F`, one
+each in `Level7`, `level4` and `level4c` — one `Level1D` row is even tagged `C3DYOKIANSHIP`.)
 
 **The sky rides the camera on all three axes, in its own render layer.** The sky is a `C3DSky`
 (`3SKY`, ctor `0x463110`), created by each level loader in code — no `.gam` places one — with its
@@ -403,56 +558,139 @@ tasks as if they moved in step.
 
 ## `.tsk` — task / save state
 
-Header `LV1B`. References `.gam` filenames (`level1b.gam`) and object tags (`LIBBY`, `BENNY`,
-`SCENE`, `CLONE`, `KITTY1`, `HYDRANT1`, `REACTOR`, `STARTEXP`).
+**Solved.** A flat, fixed-shape OMT stream — big-endian, no chunk headers, no directory, nothing
+optional. Every field is written by `TaskGameSave` (`0x45fee0`) and read back in the same order by
+`TaskGameLoad` (`0x4603f0`); a third routine at `0x460210` reads only the five header fields to
+populate the save-slot menu. The family is `NewGame.tsk` (ships on disc), `RestartLevel.tsk` and
+`JimmyGame%d.tsk` for slots 1–10, written at runtime. All three files present on this machine
+parse to their exact byte lengths (17,185 / 17,189 / 17,192).
 
-`Neutron.exe` shows the family: `NewGame.tsk`, `RestartLevel.tsk`, and `JimmyGame%d.tsk` for save
-slots 1–10. Only `NewGame.tsk` ships on the disc; the rest are written at runtime.
+Strings are `OMediaStreamOperators::operator<<(char*)`: one unsigned length byte, then that many
+raw bytes — no terminator, 255 maximum.
 
-The internal record layout is not yet confirmed. This is the lowest-value format in the game and is
-deliberately last in the work queue.
+```
+char[4]   levelCode          // 'LV1B', 'LEV7' …, read as a big-endian long
+float32   health             // 20.0 in NewGame.tsk
+int16     pickupCount
+int32     score
+int32     levelOrdinal
+int32     objectState[4200]  // per-object "consumed" counters, indexed by persistent index
+int32     itemCount[29]      // inventory counters
+str       spawnTag           // where Jimmy is placed on load
+str       (discarded)        // round-trips to disc, value never reaches the game
+str       returnGam
+str       returnTag
+float32   posX, posY, posZ
+int32     page0Active[9]     // HUD item flags, page 0 — raw values, applied unconditionally
+int32     page1Active[10]    // page 1, same
+int32     taskCount
+repeat taskCount:
+    str    taskName
+    int32  taskValue
+```
+
+Field names other than `score` (nailed by its `%6.0d` format string) are inferred from HUD and
+menu use. `levelCode` maps to a `.gam` through the switch at `0x460635`: `LEV1`–`LEV8` →
+`level1.gam`–`level8.gam`, plus `LV1A`–`LV1F`, `LV2A`/`LV2B`, `LV3A`–`LV3E`, `LV4A`–`LV4D`,
+`LV5A`/`LV5B`, `LV6A` and `VR01`–`VR08` — 36 codes. `objectState` is bounded at exactly 4200
+(`cmp eax, 0x1068` at `0x435b3e`); non-zero means the object is consumed and hides itself on load.
+`itemCount` streams the first dword of each 8-byte slot at `0x4f7db8`; on load each is cleared and
+re-activated only if positive, whereas the two HUD flag runs are applied as-is with no test — a
+rewriter must preserve that asymmetry. The second string is genuinely dead: the loader copies
+string 1 into both of Jimmy's two tag fields, reads string 2 into a scratch buffer, and overwrites
+it with string 3 before anything looks at it.
+
+`taskCount` is 12 in every file seen — the complete story-task roster (`MOM`, `LIBBY`, `BENNY`,
+`SCENE`, `DINO`, `CLONE`, `KITTY1`–`3`, `HYDRANT1`/`2`, `REACTOR`), each record fed straight to
+`SetTask` (`0x45f990`). `STARTEXP` is not a task; it is the spawn tag. `NewGame.tsk` in full is:
+level `LV1B` at `STARTEXP`, health 20, nothing scored or consumed, position
+(470.597, 609.242, −87.763), one HUD item lit, and `SCENE` = 30 — exactly the value `CTASKLIST`'s
+constructor hard-codes.
+
+The 2002 sequel's eleven `.tsk` files (all 21,260 bytes) are a revised format — strings first,
+opening `08 "DUMMY   "`, a raw fourCC, the `.gam` name and a save-name field. This layout consumes
+17,030 of their bytes and stops; treat it as a separate, unsolved revision.
 
 ---
 
 ## `mCTy` — game class-type registry
 
-One chunk per `.omt` file, 99 in total. It records which OMT classes the file instantiates and how
-many of each.
+One chunk per `.omt` file, 100 in total (99 in `omt/` plus `alpha.omt` in the payload root). It
+records which OMT classes the file instantiates, and which chunk of each.
 
 ```
 u16  formatVersion = 5
 u32  classCount
 repeat classCount:
     char[4]  type            // matches a directory chunk type, e.g. 'Canv', 'Wave'
-    u16      classVersion
-    u32      classId
-    u16      instanceCount
-    byte     instanceRecord[9][instanceCount]
+    u16      classVersion    // 1 in all 198 class blocks
+    u16      unknownA        // 0 in 164 blocks, 1 in 34
+    u32      instanceCount
+    repeat instanceCount:
+        i32       chunkId    // the directory chunk id, big-endian
+        OmString  name       // empty (one 0x00 byte) in 6,680 of 6,827 records
+        u32       flags
 ```
 
-The trailing byte of each 9-byte instance record is a sequential index (`0, 1, 2, …`); the remaining
-eight bytes are zero in every file examined, so their purpose is unknown.
+The class-block header is **12 bytes** and the instance record is variable-length — 4 + the
+encoded `OmString` + 4, which is 9 bytes only when the name is empty. An earlier reading described
+a fixed 9-byte record of "eight zero bytes plus a sequential index"; that parse framed the records
+four bytes late (the written 12-byte header cannot produce it), leaving the low byte of the
+big-endian `chunkId` where the record's last byte appears to be. The ascending byte is `chunkId`,
+and the ids are the directory's, not `0, 1, 2, …` — in 34 of the 198 class blocks they are a
+permutation rather than a run (`level1a.omt` opens its `3DMa` block with id 120; `level1b.omt`
+lists `Canv` 820 and 825 mid-run).
 
-Verified against `icons.omt` (declares 12 `Canv`, directory holds 12), `sounds.omt` (4 `Wave`), and
-`musicvr01.omt` (1 `Wave`).
+Under this layout all 100 chunks parse exactly, and in every class block the record id set equals
+the directory's id set for that type. The old fixed-9-byte model desynchronises on the four
+`voice*.omt` files whose records carry a non-empty name — the literal string `"Wave"`, 147 records
+across `voiceretroland` (57), `voicedowntown` (45), `voicemiscellaneous` (29) and
+`voicephonebooth` (16), each 13 bytes. `voicephonebooth.omt` is the clean demonstration: class
+block `57 61 76 65 00 01 00 01 00 00 00 10` (`Wave`, 16 instances), first record
+`00 00 00 00 | 04 57 61 76 65 | 00 01 00 00`, and sixteen 13-byte records land on the payload end
+to the byte.
 
-`mCTy` is redundant with the directory for extraction purposes — a reader can ignore it — but it is
-worth parsing as a consistency check.
+`flags` takes three values: `0x00000000` (6,623 records), `0x00010000` (203) and `0x00000001`
+(once). Its meaning cannot be recovered from the game: the fourCC `mCTy` appears nowhere in
+`Neutron.exe`, `NeutronSW.exe` or `OMT2.dll` — not as a string, and not as the immediate a
+`push`/`mov` would leave — while the sibling codes do (`push 'Canv'` at `0x40e2a3`,
+`push '3DSh'` at `0x40e2b3`). Positively: the four `register_object` call sites register exactly
+`Canv`, `3DSh`, `3DMa`, `A3dm` and `Wave`, so no class in the shipped binaries registers or
+serialises `mCTy` and its payload is never parsed — it is authoring-tool output. Usually exactly
+one record per class block carries `0x00010000`, but `VR01.omt` sets it on all 120 of its `3DMa`
+records, and it tracks neither record position, nor chunk offset, nor `unknownA`. One honest
+ambiguity: header bytes +8..+9 are zero in all 198 blocks, so `u16 unknownA; u32 count` and
+`u32 unknownA; u16 count` are byte-identical on this corpus.
+
+**32 of the 100 chunks carry stale bytes after the last record** — up to 1,287 in `level2.omt`.
+They are leftovers, not fields: `musicvr.omt` declares one `Wave` and the 72 bytes after its
+record are eight more well-formed records, ids 1–8, from a version of the file that held nine
+sounds. `OMediaFormattedStream::write` only ever grows a chunk (`setsize` fires only when a write
+would pass the current end), so rewriting with fewer bytes leaves the old tail in place. A reader
+must stop after `classCount` blocks and ignore the remainder.
+
+`mCTy` is redundant with the directory for extraction purposes — a reader can ignore it — but it
+is worth parsing as a consistency check.
 
 ---
 
 ## Open questions
 
-- The eight leading bytes of each `mCTy` instance record.
-- The four trailing bytes of each `.gam` object record.
-- `.gam` type codes other than 1, 2, 3, 4 and 6 (none observed, but the space is clearly larger).
-- `.tsk` record layout.
-- Which of the three time-of-day skies each outdoor level actually shows during play; the tables
-  carry the daytime default.
-- Why `3RCK` answers to two names: the class registry calls it `C3DRocket`, but its own
-  constructor at `0x43d090` logs `C3DYOKIANSHIP()`. The corpus tags (`rocket`, `rocket2`,
-  `rocket3` — the launch-pad props) match the registry, so it reads like a reused or renamed
-  class. Only the label is in doubt; the constructor's art binding is unaffected.
+The six questions this section used to hold are answered in their sections above (the `mCTy`
+record layout, the `.gam` checksum and full type table, the `.tsk` layout, the time-of-day sky
+selector, and the `3RCK`/`C3DYOKIANSHIP` label). What remains:
+
+- The `mCTy` per-record `flags` word, the per-class `unknownA`, and why four `voice*.omt` files
+  store the literal `"Wave"` as record names when the directory holds real ones. Provably not
+  closable from this game: no shipped binary parses the chunk.
+- What the AWE editor used `.gam` type codes 0 (`EDIT_NONE`) and 5 for. Both are accepted and
+  payload-free; neither is ever registered or written.
+- The sequel's revised `.tsk` (eleven files, 21,260 bytes, strings-first header).
+- Whether `level2`/`level2b` are ever seen at night in a normal playthrough — authored gates end
+  at scene 280/260, so night there requires a backtrack the data neither forces nor forbids.
+- Whether the `3RCK` `IsA("C3DYOKIAN")` false positive is reachable: `level1e.gam`'s rocket row
+  carries `InitiallyVisible` −1, and `C3DRocket`'s constructor visibility default at `0x43d090`
+  has not been read.
 
 ## Evidence trail
 

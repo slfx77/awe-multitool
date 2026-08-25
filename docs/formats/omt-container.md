@@ -91,8 +91,11 @@ Types are the `db_get_type()` value of the OMT class that serialises the payload
 | `3DSh` | `OMedia3DShape` | Mesh, payload magic `3DSP` | 2155 in 49 files |
 | `3DMa` | `OMedia3DMaterial` | Material, fixed 52-byte record | 2183 in 49 files |
 | `Font` | `OMediaCanvasFont` | Bitmap font | not present |
-| `0HDR` | — | The directory itself | 99 |
-| `mCTy` | — | **Not an OMT type.** Game-specific — see [omt-mcty.md](omt-mcty.md) | 99 |
+| `0HDR` | — | The directory itself | 100, one per file |
+| `mCTy` | — | **Not an OMT type.** Game-specific — see [awe-game-formats.md](awe-game-formats.md) | 100, one per file |
+
+The game also registers a fifth OMT class, `A3dm` (`OMedia3DMorphAnimDef`), alongside these at its
+four `register_object` call sites — but no shipped container holds such a chunk.
 
 `Wave` payloads need no decoding: slice `[offset, offset+size)` and write it out as `.wav`. One entry
 in the corpus is MPEG Layer-3 (`wFormatTag` 0x0055) inside a RIFF wrapper and should be routed
@@ -104,9 +107,10 @@ An earlier census of this corpus reported 1483 canvases in 57 files by missing t
 
 ## Open questions
 
-- The `mCTy` chunk is registered by the game, not the toolkit. Its instance-record semantics are
-  only partly understood.
-- Whether the 8 zero bytes leading each `mCTy` instance record ever carry a value.
+- None on the container itself. The `mCTy` chunk — game-specific, never parsed by any shipped
+  binary — is solved in [awe-game-formats.md](awe-game-formats.md), where its one remaining
+  unknown (the per-record `flags` word) is recorded. The "8 zero bytes" this section used to ask
+  about were a mis-framing of the record layout; there are none.
 
 ## Evidence trail
 

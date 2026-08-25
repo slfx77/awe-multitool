@@ -1,0 +1,414 @@
+using System.Collections.ObjectModel;
+using AweMultitool.Core.Formats.Level;
+using AweMultitool.Core.Formats.Script;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace AweMultitool;
+
+/// <summary>
+/// Browses the game's scripting layer. For the <c>.gam</c> games that is every placed entity with
+/// the properties that wire them together — trigger chains, patrol routes, camera sequences —
+/// navigable by following links. For the later games it is the decoded script and dialogue tables.
+/// </summary>
+public sealed partial class ScriptsTab : UserControl, IDisposable
+{
+    private static readonly string[] TablePatterns = ["*.sb2", "*.sb3", "*.sd2", "*.sbt"];
+
+    private readonly ObservableCollection<ListRow> _files = [];
+    private readonly ObservableCollection<ListRow> _items = [];
+
+    /// <summary>Where each followed link came from, so Back can retrace a chain.</summary>
+    private readonly Stack<(GamScriptLevel Level, int Index)> _back = new();
+
+    private GamScriptCatalog? _catalog;
+    private string? _root;
+    private List<ScriptObjectRow> _objectRows = [];
+    private List<ScriptLineRow> _lineRows = [];
+    private GamScriptLevel? _currentLevel;
+    private ScriptTableRow? _currentTable;
+    private bool _constructed;
+    private bool _disposed;
+    private SharedFolderBinding? _folder;
+
+    public ScriptsTab()
+    {
+        InitializeComponent();
+        FileList.ItemsSource = _files;
+        ItemList.ItemsSource = _items;
+
+        Loaded += OnLoaded;
+        _constructed = true;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _folder?.Dispose();
+    }
+
+    // Every async void handler below is wrapped: an exception escaping one has no caller to observe
+    // it, so the runtime terminates the application rather than surfacing an error in the UI.
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        Loaded -= OnLoaded;
+
+        try
+        {
+            PanelSelector.SelectedItem = DetailsPanelItem;
+            _ = new PanelWidthClamp(ContentColumnsGrid, FilesColumn, DetailColumn, ItemsColumn);
+
+            _folder = new SharedFolderBinding(
+                this, nameof(ScriptsTab), path => FolderText.Text = path, LoadAsync);
+            _folder.Sync();
+        }
+        catch (Exception ex)
+        {
+            TabChrome.Report(nameof(ScriptsTab), ex);
+        }
+    }
+
+    private async void Browse_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            // Shared: the pick moves every tab, and this one reloads through the binding.
+            if (_folder is { } binding)
+            {
+                await binding.PickAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            TabChrome.Report(nameof(ScriptsTab), ex);
+        }
+    }
+
+    private async Task LoadAsync(string root)
+    {
+        TabChrome.SetStatus("Scanning for scripts…");
+
+        var (catalog, tables) = await Task.Run(() => Scan(root));
+
+        // Assigned together with the rows it describes, after the await: a second folder pick
+        // during the scan must not leave _root naming a folder the listed rows did not come from —
+        // the export pane computes paths relative to it.
+        _root = root;
+        _catalog = catalog;
+
+        _back.Clear();
+        BackButton.IsEnabled = false;
+        _files.Clear();
+        _items.Clear();
+        _objectRows = [];
+        _lineRows = [];
+        _currentLevel = null;
+        _currentTable = null;
+        ResetDetails();
+
+        var linkCounts = catalog.Links
+            .GroupBy(link => link.SourceLevel)
+            .ToDictionary(group => group.Key, group => group.Count());
+
+        foreach (var entry in catalog.Levels)
+        {
+            // The relative directory keeps same-named levels apart when the root spans more than
+            // one install — both Jimmy titles ship a Level1.gam.
+            var directory = Path.GetDirectoryName(Path.GetRelativePath(root, entry.Path));
+            _files.Add(new ScriptFileRow
+            {
+                Entry = entry,
+                DisplayName = entry.Stem,
+                Summary = $"id '{entry.Level.LevelId}' · {entry.Level.Objects.Count} object(s), " +
+                          $"{linkCounts.GetValueOrDefault(entry)} link(s)" +
+                          (string.IsNullOrEmpty(directory) ? "" : $" · {directory}"),
+            });
+        }
+
+        foreach (var row in tables)
+        {
+            _files.Add(row);
+        }
+
+        ExportSelectedButton.IsEnabled = false;
+        ExportAllButton.IsEnabled = _files.Count > 0;
+
+        var failures = catalog.Failures.Count > 0 ? $", {catalog.Failures.Count} unreadable" : "";
+        TabChrome.SetStatus(
+            $"Found {catalog.Levels.Count} level(s) and {tables.Count} table(s), " +
+            $"{catalog.Links.Count} link(s){failures}.");
+    }
+
+    private static (GamScriptCatalog Catalog, List<ScriptTableRow> Tables) Scan(string root)
+    {
+        var catalog = GamScriptCatalog.Load(root);
+        var tables = new List<ScriptTableRow>();
+
+        // IgnoreInaccessible: one permission-denied subdirectory must not empty the whole tab.
+        var enumeration = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = true,
+            MatchCasing = MatchCasing.CaseInsensitive,
+        };
+
+        foreach (var file in TablePatterns
+                     .SelectMany(pattern => Directory.GetFiles(root, pattern, enumeration))
+                     .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var data = File.ReadAllBytes(file);
+
+                // The save files sharing these extensions declare no lines and then carry bytes
+                // anyway, which is how the sniffer turns them away.
+                if (!ScriptTableFile.IsScriptTable(data))
+                {
+                    continue;
+                }
+
+                var table = ScriptTableFile.Parse(data, Path.GetFileName(file));
+                var directory = Path.GetDirectoryName(Path.GetRelativePath(root, file));
+                tables.Add(new ScriptTableRow
+                {
+                    Path = file,
+                    Table = table,
+                    DisplayName = Path.GetFileNameWithoutExtension(file),
+                    Summary = $"{table.Lines.Count} line(s)" +
+                              (string.IsNullOrEmpty(directory) ? "" : $" · {directory}"),
+                });
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                // A table that will not read is skipped; the rest of the folder still lists.
+            }
+        }
+
+        return (catalog, tables);
+    }
+
+    private void FileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        try
+        {
+            switch (FileList.SelectedItem)
+            {
+                case ScriptFileRow file:
+                    ShowLevel(file.Entry);
+                    break;
+                case ScriptTableRow table:
+                    ShowTable(table);
+                    break;
+                default:
+                    // Ctrl+click deselects; a button that stays lit for a selection that no longer
+                    // exists would click into a silent no-op.
+                    ExportSelectedButton.IsEnabled = false;
+                    return;
+            }
+
+            ExportSelectedButton.IsEnabled = true;
+        }
+        catch (Exception ex)
+        {
+            TabChrome.Report(nameof(ScriptsTab), ex);
+        }
+    }
+
+    private void ShowLevel(GamScriptLevel entry)
+    {
+        _currentLevel = entry;
+        _currentTable = null;
+        _lineRows = [];
+        ItemsTitle.Text = "Objects";
+        BackButton.IsEnabled = _back.Count > 0;
+
+        var table = GamClassTable.Default;
+        _objectRows = new List<ScriptObjectRow>(entry.Level.Objects.Count);
+        for (var i = 0; i < entry.Level.Objects.Count; i++)
+        {
+            var entity = entry.Level.Objects[i];
+            _objectRows.Add(new ScriptObjectRow
+            {
+                Index = i,
+                Entity = entity,
+                DisplayName = entity.Tag,
+                Summary = $"#{i} · {entity.ClassCode} · {table.Find(entity.ClassCode)?.Class ?? "unregistered"}",
+            });
+        }
+
+        ApplyFilter();
+        ShowLevelDetails(entry);
+    }
+
+    private void ShowTable(ScriptTableRow row)
+    {
+        _currentLevel = null;
+        _currentTable = row;
+        _objectRows = [];
+        ItemsTitle.Text = "Lines";
+
+        // Back retraces entity chains; pressing it while reading a table would silently discard
+        // the table for a .gam level. The stack survives — returning to a level re-enables it.
+        BackButton.IsEnabled = false;
+
+        _lineRows = new List<ScriptLineRow>(row.Table.Lines.Count);
+        foreach (var line in row.Table.Lines)
+        {
+            _lineRows.Add(new ScriptLineRow
+            {
+                Line = line,
+                DisplayName = line.Text.Length == 0 ? "(empty)" : line.Text,
+                Summary = $"line {line.Index}",
+            });
+        }
+
+        ApplyFilter();
+        ShowTableDetails(row);
+    }
+
+    private void Filter_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_constructed)
+        {
+            ApplyFilter();
+        }
+    }
+
+    private void ApplyFilter()
+    {
+        var filter = FilterBox.Text;
+        var all = string.IsNullOrWhiteSpace(filter);
+        _items.Clear();
+
+        if (_currentLevel is not null)
+        {
+            foreach (var row in _objectRows.Where(row => all || row.Matches(filter)))
+            {
+                _items.Add(row);
+            }
+
+            return;
+        }
+
+        foreach (var row in _lineRows.Where(row =>
+                     all || row.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase)))
+        {
+            _items.Add(row);
+        }
+    }
+
+    private void ItemList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        try
+        {
+            switch (ItemList.SelectedItem)
+            {
+                case ScriptObjectRow entity:
+                    ShowObjectDetails(entity);
+                    break;
+                case ScriptLineRow line:
+                    ShowLineDetails(line);
+                    break;
+                default:
+                    // A cleared selection — filtering, a jump landing nowhere — must not leave the
+                    // previous entity's wiring on screen with its links still clickable.
+                    ShowCurrentFileDetails();
+                    return;
+            }
+        }
+        catch (Exception ex)
+        {
+            TabChrome.Report(nameof(ScriptsTab), ex);
+        }
+    }
+
+    private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (_back.Count == 0)
+            {
+                return;
+            }
+
+            var (level, index) = _back.Pop();
+            BackButton.IsEnabled = _back.Count > 0;
+            JumpTo(level, index, push: false);
+        }
+        catch (Exception ex)
+        {
+            TabChrome.Report(nameof(ScriptsTab), ex);
+        }
+    }
+
+    /// <summary>
+    /// Moves the selection to an entity, switching level if the link crosses files. With
+    /// <paramref name="push"/>, the place the user left is recorded for Back first.
+    /// </summary>
+    private void JumpTo(GamScriptLevel level, int index, bool push)
+    {
+        ScriptFileRow? row = null;
+        var crossing = !ReferenceEquals(_currentLevel, level);
+        if (crossing)
+        {
+            row = _files.OfType<ScriptFileRow>()
+                .FirstOrDefault(file => ReferenceEquals(file.Entry, level));
+            if (row is null)
+            {
+                // A jump that cannot land must not record a Back entry either.
+                return;
+            }
+        }
+
+        if (push && _currentLevel is not null)
+        {
+            var from = ItemList.SelectedItem is ScriptObjectRow current ? current.Index : -1;
+            _back.Push((_currentLevel, from));
+            BackButton.IsEnabled = true;
+        }
+
+        if (crossing)
+        {
+            // Selecting the file row rebuilds the object list synchronously via its handler; the
+            // scroll is explicit because assigning SelectedItem alone never moves the viewport.
+            FileList.SelectedItem = row;
+            FileList.ScrollIntoView(row);
+        }
+
+        if (index < 0 || index >= _objectRows.Count)
+        {
+            ItemList.SelectedItem = null;
+            return;
+        }
+
+        var target = _objectRows[index];
+        if (!_items.Contains(target))
+        {
+            // The target is filtered out; a jump the user cannot see is worse than losing the
+            // filter. TextChanged lands on a later dispatcher turn, so the rebuild is called
+            // directly — selecting a row the list does not hold silently selects nothing.
+            FilterBox.Text = "";
+            ApplyFilter();
+        }
+
+        ItemList.SelectedItem = target;
+        ItemList.ScrollIntoView(target);
+    }
+
+    private void PanelSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (!_constructed)
+        {
+            return;
+        }
+
+        var showingDetails = ReferenceEquals(sender.SelectedItem, DetailsPanelItem);
+        DetailsPane.Visibility = showingDetails ? Visibility.Visible : Visibility.Collapsed;
+        ExportPane.Visibility = showingDetails ? Visibility.Collapsed : Visibility.Visible;
+    }
+}

@@ -83,6 +83,7 @@ public sealed partial class MainWindow : Window
         ModelsTabContent.Visibility = Visibility.Collapsed;
         TexturesTabContent.Visibility = Visibility.Collapsed;
         AudioTabContent.Visibility = Visibility.Collapsed;
+        ScriptsTabContent.Visibility = Visibility.Collapsed;
 
         switch (tag)
         {
@@ -94,6 +95,9 @@ public sealed partial class MainWindow : Window
                 break;
             case "Audio":
                 AudioTabContent.Visibility = Visibility.Visible;
+                break;
+            case "Scripts":
+                ScriptsTabContent.Visibility = Visibility.Visible;
                 break;
             default:
                 LevelsTabContent.Visibility = Visibility.Visible;
@@ -112,5 +116,6 @@ public sealed partial class MainWindow : Window
         ModelsTabContent.Dispose();
         TexturesTabContent.Dispose();
         AudioTabContent.Dispose();
+        ScriptsTabContent.Dispose();
     }
 }

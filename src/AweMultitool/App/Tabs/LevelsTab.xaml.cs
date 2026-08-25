@@ -207,7 +207,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     /// clearest case: its lawnmower sits entirely within the truck's bounds.
     /// </remarks>
     private static IEnumerable<LevelEntry> Classify(
-        string file, IReadOnlyList<ArchiveEntry> chunks, IReadOnlyList<ArchiveEntry> shapeChunks)
+        string file, IReadOnlyList<ArchiveEntry> chunks, List<ArchiveEntry> shapeChunks)
     {
         var stem = Path.GetFileNameWithoutExtension(file);
         var textures = chunks.Count(c => c.Directory == OmtFile.CanvasType);

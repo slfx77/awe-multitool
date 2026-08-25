@@ -7,8 +7,9 @@ Genius*.
 Two things live here:
 
 - **Asset tooling** — readers for the games' file formats (InstallShield 5 and 7 cabinets, OMT
-  containers and canvases, `.gam` levels, `.ASE` meshes), a CLI, and a WinUI viewer that renders
-  meshes and levels through three.js.
+  containers and canvases, loose JPEG/Targa/DDS, `.gam` levels, `.ASE` meshes, the obfuscated script
+  and dialogue tables, and the scene records that describe a pre-rendered room), a CLI, and a WinUI
+  viewer that renders meshes and levels through three.js.
 - **Making the games run on a modern machine** — a documented set of fixes, plus `JimmyHook`, a
   small proxy DLL that adds remappable controls, true widescreen, and survives Alt-Tab.
 
@@ -48,8 +49,17 @@ Extraction starts at the installer, and both cabinet versions are handled automa
 
 ```
 AweMultitool archive "D:\data1.hdr" -o extracted
-AweMultitool canvas extracted -o png
-AweMultitool audio  extracted -o wav
+AweMultitool canvas  extracted -o png
+AweMultitool audio   extracted -o wav
+```
+
+The later games add two more verbs. `script` decodes the obfuscated tables that carry every line of
+dialogue and every gameplay script, and `scene` reads the room descriptions — the layer list, the
+walkable-area grid and the chapter index:
+
+```
+AweMultitool script extracted -o txt --tsv dialogue.tsv
+AweMultitool scene  extracted -j json --grid grids
 ```
 
 ## Playing Jimmy Neutron on Windows 11

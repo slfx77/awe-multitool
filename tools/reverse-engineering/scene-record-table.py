@@ -1,0 +1,320 @@
+"""Solve the scene record-size table and regenerate src/AweMultitool/Assets/scene-records.json.
+
+A scene file is a stream of serialised C++ objects: a four-character class code stored as a
+little-endian integer, a u16 class version, and a body whose length lives only in the engine's own
+class layout. Nothing in the file states a length, so the table below is measured, and the measure
+is exact consumption: every byte belongs to one record, so a single wrong length lands the cursor
+somewhere other than the end of the file.
+
+The solve runs in three passes.
+
+  1. Seed. For every candidate record start, take the distance to the next candidate start. Records
+     are contiguous, so for a real record that distance is its size; a four-letter run inside a name
+     or a float payload scatters instead of clustering, and the majority throws it away.
+
+  2. Propagate. Walk each file with what is known. At the first record whose size is not, try every
+     plausible landing and keep the one where the whole rest of the file walks to the end with no
+     further guesses. When exactly one landing does that, the size is forced. Repeat to a fixed
+     point.
+
+  3. Prune. Drop every row no successful walk used, then re-verify that dropping them changed
+     nothing.
+
+Three lengths are computed rather than tabled, and are implemented in Core/Formats/Scene/SceneFile:
+
+  GRID  24 + (2 * halfExtent)^2                     the walk raster, which states its own extent
+  CAMR  a versioned base, plus u16 w, u16 h and w*h cells when the u16 at +274 reads 1
+  some generation-3 records grow in whole 512-byte blocks; the field counting them has been found
+  for MODL (u16 at +10) and IDLE (u16 at +8), both at base - 2, but not for SPOT, NPCX, 2DAN or
+  ITEM, so the reader resolves the count by requiring the stream to close
+
+Usage:  python scene-record-table.py [path-to-Sample/Builds]
+"""
+
+import collections
+import json
+import os
+import re
+import struct
+import sys
+
+TAG_RE = re.compile(rb'[A-Z0-9]{4}')
+CODE_RE = re.compile(r'^[A-Z0-9]{4}$')
+MAX_VERSION = 64
+GRID = 'DIRG'
+CAMERA = 'RMAC'
+GEN3_PREAMBLE = 4 + 256
+TILE_MAP_FLAG = 274
+BLOCK = 512
+MAX_BLOCKS = 32
+
+# The camera's fixed part, measured as the distance to the next record in the 826 files that carry
+# no tile map. Seeded rather than solved: the camera is both the first record and a variable one,
+# so nothing precedes it to pin it down.
+CAMERA_BASES = {20: 4170, 22: 272, 23: 274, 24: 276, 27: 312}
+
+GAMES = {
+    'eotm': ('SpongeBob SquarePants Employee of the Month (2002-9-3, PC - Final)', ('.scn',)),
+    'bfbb': ('SpongeBob SquarePants Battle for Bikini Bottom (2003-9-16, PC - Final)', ('.scn3',)),
+    'scooby': ('Scooby-Doo 2 Monsters Unleashed (2004-2-23, PC - Final)', ('.stoo',)),
+    'movie': ('The SpongeBob SquarePants Movie (2004-9-3, PC - Final)', ('.sb4',)),
+    'lcp': ('SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)', ('.sb5',)),
+}
+
+
+def scenes(builds, game):
+    name, extensions = GAMES[game]
+    root = os.path.join(builds, name, 'DATA1')
+    found = []
+    for directory, _sub, files in os.walk(root):
+        for f in files:
+            if os.path.splitext(f)[1].lower() in extensions:
+                found.append(os.path.join(directory, f))
+    return sorted(found)
+
+
+def tag_at(b, p):
+    return b[p:p + 4].decode('latin-1'), struct.unpack_from('<H', b, p + 4)[0]
+
+
+def start_of(b):
+    return GEN3_PREAMBLE if b[:4] == b'NECS' else 0
+
+
+def candidates(b):
+    """Where a record could begin. Only ever used to guess an unknown length, so a plausible
+    version word is required — it costs nothing on records reached by arithmetic."""
+    return [m.start() for m in TAG_RE.finditer(b)
+            if m.start() + 6 <= len(b) and struct.unpack_from('<H', b, m.start() + 4)[0] <= MAX_VERSION]
+
+
+def grid_size(b, p):
+    half = struct.unpack_from('<f', b, p + 4)[0]
+    if not (0.5 <= half <= 512) or half != int(half):
+        return None
+    side = int(half) * 2
+    return 24 + side * side
+
+
+def camera_size(b, p):
+    _tag, version = tag_at(b, p)
+    base = CAMERA_BASES.get(version)
+    if base is None or p + base > len(b):
+        return None
+    if base < TILE_MAP_FLAG + 2 or struct.unpack_from('<H', b, p + TILE_MAP_FLAG)[0] != 1:
+        return base
+    if p + base + 4 > len(b):
+        return None
+    w, h = struct.unpack_from('<HH', b, p + base)
+    if not (0 < w <= 4096 and 0 < h <= 4096):
+        return None
+    return base + 4 + w * h
+
+
+def sizer(table, unversioned):
+    def size_of(b, p):
+        tag, version = tag_at(b, p)
+        if tag == GRID:
+            return grid_size(b, p)
+        if tag == CAMERA:
+            return camera_size(b, p)
+        hit = table.get((tag, version))
+        return hit if hit is not None else unversioned.get(tag)
+    return size_of
+
+
+def run(b, size_of, p):
+    """Walk with known sizes only. Returns (end, stopped_at); stopped_at None means it finished."""
+    n = len(b)
+    while p < n:
+        if p + 6 > n:
+            return p, p
+        s = size_of(b, p)
+        if s is None or s < 6 or p + s > n:
+            return p, p
+        p += s
+    return p, None
+
+
+def walk(b, size_of):
+    """The whole file, letting any record grow by whole blocks. Returns the chain or None."""
+    n = len(b)
+    memo = {}
+
+    def step(p):
+        if p == n:
+            return []
+        if p + 6 > n:
+            return None
+        if p in memo:
+            return memo[p]
+        memo[p] = None
+        base = size_of(b, p)
+        if base is None or base < 6:
+            return None
+        for k in range(MAX_BLOCKS):
+            size = base + k * BLOCK
+            if p + size > n:
+                break
+            rest = step(p + size)
+            if rest is not None:
+                memo[p] = [(p, base, k)] + rest
+                return memo[p]
+        return None
+
+    return step(start_of(b))
+
+
+def learn_one(b, size_of, cands):
+    """One forced observation from this file, or None."""
+    n = len(b)
+    _end, stop = run(b, size_of, start_of(b))
+    if stop is None:
+        return None
+    landings = []
+    for q in cands:
+        if q < stop + 6:
+            continue
+        tail, tail_stop = run(b, size_of, q)
+        if tail_stop is None and tail == n:
+            landings.append(q)
+            if len(landings) > 1:
+                return None
+    return (tag_at(b, stop), landings[0] - stop) if len(landings) == 1 else None
+
+
+def seed(blobs):
+    gaps = collections.defaultdict(collections.Counter)
+    for _game, _path, b, cands in blobs:
+        for i, p in enumerate(cands):
+            nxt = cands[i + 1] if i + 1 < len(cands) else len(b)
+            gaps[tag_at(b, p)][nxt - p] += 1
+
+    table = {}
+    for key, counts in gaps.items():
+        if key[0] in (GRID, CAMERA):
+            continue
+        total = sum(counts.values())
+        best, n = counts.most_common(1)[0]
+        if total >= 2 and n / total >= 0.5 and best >= 6:
+            table[key] = best
+    return table
+
+
+def propagate(blobs, table, rounds=25):
+    unversioned = {}
+    for r in range(rounds):
+        size_of = sizer(table, unversioned)
+        found = collections.defaultdict(collections.Counter)
+        complete = 0
+        for _game, _path, b, cands in blobs:
+            end, stop = run(b, size_of, start_of(b))
+            if stop is None and end == len(b):
+                complete += 1
+                continue
+            got = learn_one(b, size_of, cands)
+            if got is None:
+                continue
+            (tag, version), size = got
+            # The stop position is reached by arithmetic rather than by the candidate filter, so an
+            # earlier wrong size can land on filler and offer it as a class. Refusing anything that
+            # is not four printable code characters is what keeps that out of the table — and it
+            # matters: one such row let the walk skip whole regions it cannot really parse, and
+            # inflated the reported coverage by 70 files.
+            if tag not in (GRID, CAMERA) and CODE_RE.match(tag):
+                found[(tag, version)][size] += 1
+
+        new = dict(table)
+        for key, counts in found.items():
+            if key in table:
+                continue
+            best, n = counts.most_common(1)[0]
+            if n >= 2 and n / sum(counts.values()) >= 0.6:
+                new[key] = best
+
+        # A code whose size never varies with its version word does not carry one: the u16 is some
+        # other field, and in Employee of the Month's STPT it is uninitialised memory that reads
+        # differently in every file. One size then covers every spelling of it.
+        by_tag = collections.defaultdict(set)
+        for (tag, _version), size in new.items():
+            by_tag[tag].add(size)
+        fresh = {t: next(iter(s)) for t, s in by_tag.items() if len(s) == 1}
+
+        print(f'round {r}: {complete}/{len(blobs)} complete, {len(new)} rows, {len(fresh)} unversioned')
+        if (new, fresh) == (table, unversioned):
+            break
+        table, unversioned = new, fresh
+
+    return table, unversioned
+
+
+def coverage(blobs, table, unversioned):
+    size_of = sizer(table, unversioned)
+    exact = collections.Counter()
+    total = collections.Counter()
+    used_keys = set()
+    used_tags = set()
+    for game, _path, b, _cands in blobs:
+        total[game] += 1
+        chain = walk(b, size_of)
+        if chain is None:
+            continue
+        exact[game] += 1
+        for p, _base, _k in chain:
+            key = tag_at(b, p)
+            used_tags.add(key[0])
+            if key in table:
+                used_keys.add(key)
+    return exact, total, used_keys, used_tags
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    default = os.path.join(here, '..', '..', 'Sample', 'Builds')
+    builds = sys.argv[1] if len(sys.argv) > 1 else os.path.normpath(default)
+
+    blobs = []
+    for game in GAMES:
+        for path in scenes(builds, game):
+            with open(path, 'rb') as h:
+                b = h.read()
+            blobs.append((game, path, b, candidates(b)))
+    if not blobs:
+        print(f'No scene files under {builds}')
+        return 1
+    print(f'{len(blobs)} scene file(s)')
+
+    table = seed(blobs)
+    print(f'seeded {len(table)} rows')
+    table, unversioned = propagate(blobs, table)
+
+    exact, total, used_keys, used_tags = coverage(blobs, table, unversioned)
+    table = {k: v for k, v in table.items() if k in used_keys}
+    unversioned = {t: s for t, s in unversioned.items() if t in used_tags}
+    exact, total, _used_keys, _used_tags = coverage(blobs, table, unversioned)
+
+    print()
+    for game in GAMES:
+        print(f'{game}: {exact[game]}/{total[game]} consume every byte')
+    print(f'{sum(exact.values())}/{sum(total.values())} overall, '
+          f'{len(table)} rows and {len(unversioned)} unversioned code(s)')
+
+    document = {
+        'records': [{'code': tag[::-1], 'version': version, 'size': size}
+                    for (tag, version), size in sorted(table.items())],
+        'unversioned': [{'code': tag[::-1], 'size': size}
+                        for tag, size in sorted(unversioned.items())],
+        'cameraBases': [{'version': version, 'size': size}
+                        for version, size in sorted(CAMERA_BASES.items())],
+    }
+    destination = os.path.normpath(
+        os.path.join(here, '..', '..', 'src', 'AweMultitool', 'Assets', 'scene-records.json'))
+    with open(destination, 'w', encoding='utf-8') as h:
+        json.dump(document, h, indent=1)
+        h.write('\n')
+    print(f'wrote {destination}')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

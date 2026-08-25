@@ -1,0 +1,589 @@
+{
+ "records": [
+  {
+   "code": "2DOB",
+   "version": 17,
+   "size": 256
+  },
+  {
+   "code": "2DOB",
+   "version": 20,
+   "size": 352
+  },
+  {
+   "code": "2DOB",
+   "version": 21,
+   "size": 356
+  },
+  {
+   "code": "2DOB",
+   "version": 25,
+   "size": 366
+  },
+  {
+   "code": "2DOB",
+   "version": 26,
+   "size": 368
+  },
+  {
+   "code": "2DOB",
+   "version": 31,
+   "size": 1134
+  },
+  {
+   "code": "2DOB",
+   "version": 39,
+   "size": 1416
+  },
+  {
+   "code": "2DOB",
+   "version": 40,
+   "size": 1420
+  },
+  {
+   "code": "PIEC",
+   "version": 25,
+   "size": 160
+  },
+  {
+   "code": "MUSC",
+   "version": 1,
+   "size": 522
+  },
+  {
+   "code": "MUSC",
+   "version": 2,
+   "size": 1034
+  },
+  {
+   "code": "MUSC",
+   "version": 3,
+   "size": 1546
+  },
+  {
+   "code": "LADD",
+   "version": 12,
+   "size": 154
+  },
+  {
+   "code": "IDLE",
+   "version": 1,
+   "size": 10
+  },
+  {
+   "code": "ROPE",
+   "version": 10,
+   "size": 150
+  },
+  {
+   "code": "LITE",
+   "version": 12,
+   "size": 52
+  },
+  {
+   "code": "LITE",
+   "version": 24,
+   "size": 100
+  },
+  {
+   "code": "LITE",
+   "version": 33,
+   "size": 640
+  },
+  {
+   "code": "GADG",
+   "version": 16,
+   "size": 80
+  },
+  {
+   "code": "TRIG",
+   "version": 25,
+   "size": 394
+  },
+  {
+   "code": "MOVI",
+   "version": 2,
+   "size": 266
+  },
+  {
+   "code": "MOVI",
+   "version": 40,
+   "size": 1420
+  },
+  {
+   "code": "SNAK",
+   "version": 21,
+   "size": 62
+  },
+  {
+   "code": "WALK",
+   "version": 0,
+   "size": 6
+  },
+  {
+   "code": "WALK",
+   "version": 1,
+   "size": 32
+  },
+  {
+   "code": "WALK",
+   "version": 2,
+   "size": 58
+  },
+  {
+   "code": "WALK",
+   "version": 3,
+   "size": 84
+  },
+  {
+   "code": "WALK",
+   "version": 4,
+   "size": 110
+  },
+  {
+   "code": "WALK",
+   "version": 6,
+   "size": 162
+  },
+  {
+   "code": "BINK",
+   "version": 1,
+   "size": 90
+  },
+  {
+   "code": "BINK",
+   "version": 19,
+   "size": 260
+  },
+  {
+   "code": "BINK",
+   "version": 40,
+   "size": 1420
+  },
+  {
+   "code": "MODL",
+   "version": 2,
+   "size": 12
+  },
+  {
+   "code": "MODL",
+   "version": 3,
+   "size": 16
+  },
+  {
+   "code": "BBPL",
+   "version": 18,
+   "size": 114
+  },
+  {
+   "code": "DGPL",
+   "version": 18,
+   "size": 114
+  },
+  {
+   "code": "ITEM",
+   "version": 24,
+   "size": 274
+  },
+  {
+   "code": "ITEM",
+   "version": 43,
+   "size": 1432
+  },
+  {
+   "code": "ANIM",
+   "version": 8,
+   "size": 32
+  },
+  {
+   "code": "ANIM",
+   "version": 9,
+   "size": 416
+  },
+  {
+   "code": "ANIM",
+   "version": 10,
+   "size": 800
+  },
+  {
+   "code": "ANIM",
+   "version": 11,
+   "size": 1184
+  },
+  {
+   "code": "ANIM",
+   "version": 15,
+   "size": 2720
+  },
+  {
+   "code": "ANIM",
+   "version": 17,
+   "size": 3488
+  },
+  {
+   "code": "ANIM",
+   "version": 27,
+   "size": 276
+  },
+  {
+   "code": "ANIM",
+   "version": 28,
+   "size": 278
+  },
+  {
+   "code": "ANIM",
+   "version": 29,
+   "size": 282
+  },
+  {
+   "code": "ANIM",
+   "version": 31,
+   "size": 286
+  },
+  {
+   "code": "FORM",
+   "version": 13,
+   "size": 70
+  },
+  {
+   "code": "2DAN",
+   "version": 40,
+   "size": 1420
+  },
+  {
+   "code": "LABP",
+   "version": 18,
+   "size": 114
+  },
+  {
+   "code": "KELP",
+   "version": 18,
+   "size": 114
+  },
+  {
+   "code": "PROP",
+   "version": 16,
+   "size": 80
+  },
+  {
+   "code": "2DSP",
+   "version": 6,
+   "size": 24
+  },
+  {
+   "code": "2DSP",
+   "version": 7,
+   "size": 26
+  },
+  {
+   "code": "PRUP",
+   "version": 16,
+   "size": 80
+  },
+  {
+   "code": "GEAR",
+   "version": 16,
+   "size": 80
+  },
+  {
+   "code": "CHAR",
+   "version": 31,
+   "size": 528
+  },
+  {
+   "code": "CHAR",
+   "version": 32,
+   "size": 530
+  },
+  {
+   "code": "DOOR",
+   "version": 43,
+   "size": 1432
+  },
+  {
+   "code": "HOTS",
+   "version": 4,
+   "size": 778
+  },
+  {
+   "code": "EVNT",
+   "version": 1,
+   "size": 522
+  },
+  {
+   "code": "BBOT",
+   "version": 22,
+   "size": 124
+  },
+  {
+   "code": "CBOT",
+   "version": 22,
+   "size": 124
+  },
+  {
+   "code": "GBOT",
+   "version": 23,
+   "size": 156
+  },
+  {
+   "code": "KBOT",
+   "version": 22,
+   "size": 124
+  },
+  {
+   "code": "LBOT",
+   "version": 23,
+   "size": 156
+  },
+  {
+   "code": "BOOT",
+   "version": 16,
+   "size": 80
+  },
+  {
+   "code": "SPOT",
+   "version": 14,
+   "size": 188
+  },
+  {
+   "code": "SPOT",
+   "version": 22,
+   "size": 354
+  },
+  {
+   "code": "SPOT",
+   "version": 23,
+   "size": 356
+  },
+  {
+   "code": "SPOT",
+   "version": 40,
+   "size": 1420
+  },
+  {
+   "code": "STPT",
+   "version": 0,
+   "size": 164
+  },
+  {
+   "code": "PART",
+   "version": 16,
+   "size": 80
+  },
+  {
+   "code": "PART",
+   "version": 30,
+   "size": 1380
+  },
+  {
+   "code": "SPRT",
+   "version": 2,
+   "size": 16
+  },
+  {
+   "code": "SPRT",
+   "version": 3,
+   "size": 14
+  },
+  {
+   "code": "SPRT",
+   "version": 4,
+   "size": 15
+  },
+  {
+   "code": "SYST",
+   "version": 19,
+   "size": 72
+  },
+  {
+   "code": "SYST",
+   "version": 20,
+   "size": 76
+  },
+  {
+   "code": "CREV",
+   "version": 10,
+   "size": 150
+  },
+  {
+   "code": "SUBX",
+   "version": 21,
+   "size": 62
+  },
+  {
+   "code": "NPCX",
+   "version": 31,
+   "size": 234
+  },
+  {
+   "code": "NPCX",
+   "version": 43,
+   "size": 1432
+  },
+  {
+   "code": "SQRX",
+   "version": 14,
+   "size": 188
+  },
+  {
+   "code": "PCXX",
+   "version": 21,
+   "size": 122
+  },
+  {
+   "code": "PCXX",
+   "version": 43,
+   "size": 1432
+  },
+  {
+   "code": "PLAY",
+   "version": 18,
+   "size": 114
+  },
+  {
+   "code": "LKEY",
+   "version": 16,
+   "size": 80
+  }
+ ],
+ "unversioned": [
+  {
+   "code": "PIEC",
+   "size": 160
+  },
+  {
+   "code": "LADD",
+   "size": 154
+  },
+  {
+   "code": "IDLE",
+   "size": 10
+  },
+  {
+   "code": "ROPE",
+   "size": 150
+  },
+  {
+   "code": "GADG",
+   "size": 80
+  },
+  {
+   "code": "TRIG",
+   "size": 394
+  },
+  {
+   "code": "SNAK",
+   "size": 62
+  },
+  {
+   "code": "BBPL",
+   "size": 114
+  },
+  {
+   "code": "DGPL",
+   "size": 114
+  },
+  {
+   "code": "FORM",
+   "size": 70
+  },
+  {
+   "code": "2DAN",
+   "size": 1420
+  },
+  {
+   "code": "LABP",
+   "size": 114
+  },
+  {
+   "code": "KELP",
+   "size": 114
+  },
+  {
+   "code": "PROP",
+   "size": 80
+  },
+  {
+   "code": "PRUP",
+   "size": 80
+  },
+  {
+   "code": "GEAR",
+   "size": 80
+  },
+  {
+   "code": "DOOR",
+   "size": 1432
+  },
+  {
+   "code": "HOTS",
+   "size": 778
+  },
+  {
+   "code": "BBOT",
+   "size": 124
+  },
+  {
+   "code": "CBOT",
+   "size": 124
+  },
+  {
+   "code": "GBOT",
+   "size": 156
+  },
+  {
+   "code": "KBOT",
+   "size": 124
+  },
+  {
+   "code": "LBOT",
+   "size": 156
+  },
+  {
+   "code": "BOOT",
+   "size": 80
+  },
+  {
+   "code": "STPT",
+   "size": 164
+  },
+  {
+   "code": "CREV",
+   "size": 150
+  },
+  {
+   "code": "SUBX",
+   "size": 62
+  },
+  {
+   "code": "PLAY",
+   "size": 114
+  },
+  {
+   "code": "LKEY",
+   "size": 80
+  }
+ ],
+ "cameraBases": [
+  {
+   "version": 20,
+   "size": 4170
+  },
+  {
+   "version": 22,
+   "size": 272
+  },
+  {
+   "version": 23,
+   "size": 274
+  },
+  {
+   "version": 24,
+   "size": 276
+  },
+  {
+   "version": 27,
+   "size": 312
+  }
+ ]
+}

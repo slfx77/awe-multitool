@@ -94,7 +94,7 @@ canvases and sounds inside are bit-identical in kind to Jimmy's.
 | Audio | `Wave` (RIFF) | `Wave` (RIFF) | `.sbv` RIFF WAVE | `.wav` |
 | World geometry | `3DSh` + `3DMa` | *(pre-rendered)* | *(pre-rendered)* | *(pre-rendered)* |
 | Character meshes | `.ASE`, `.grn` | `.grn`, `.gr2` | `.gr2` | `.gr2` |
-| Level / entities | `.gam` | `RMAC` (`.scn`, `.scn3`, `.stoo`) | `SCEN` (`.sb4`, `.sb5`) | `.def` text |
+| Level / entities | `.gam` | scene records (`.scn`, `.scn3`, `.stoo`) | the same, plus `SCEN` preamble (`.sb4`, `.sb5`, `.loc`) | `.def` text |
 | Scripts / dialogue | *(in `.gam`)* | `.sb2`, `.sb3`, `.sd2` | `.sbt` | `.txt` plain text |
 | Video | — | Bink `.bik` | Bink `.bik` | Bink `.bik` |
 | Runtime | `OMT2.dll` | `OMT.dll` + `granny(2).dll` | `granny2.dll` | `granny2.dll` |
@@ -113,9 +113,9 @@ Per-disc counts, taken from the extracted installs:
 
 ## What already works
 
-Every result below came from the build as it stood **before** any work on this survey — that is, the
-readers written for Jimmy Neutron alone, pointed at the other games with no source edits. Only the
-cabinet reader needed extending, and that is now done (item 1 below).
+The first seven rows came from the build as it stood **before** any work on this survey — that is,
+the readers written for Jimmy Neutron alone, pointed at the other games with no source edits, which
+is the striking part. The last three are the readers this roadmap has added since.
 
 | Reader | Result |
 |---|---|
@@ -126,6 +126,9 @@ cabinet reader needed extending, and that is now done (item 1 below).
 | `.gam` levels | **30 / 30** Jimmy vs. Negatron levels parse exactly — 5,317 objects, 369 property names |
 | `3DSh` → glTF | **35** Jimmy vs. Negatron containers exported, 190,971 triangles, with `.gam` entity placement |
 | `.ASE` → glTF | **291 / 291** meshes exported, 186 animated, 60,189 triangles |
+| Script tables | **1,133 / 1,134** tables decode to their exact byte length, 14,419 lines across five games |
+| Scene records | **394 / 394** generation-2 scenes consume every byte; 246 of 443 in generation 3 |
+| Loose media | 2,170 images in the Movie and 609 in Nighty Nightmare, zero failures |
 
 The canvas header census is the reason this holds: across all four OMT games every canvas is `OmCv`
 version 1 with an `OmGW` header, at depth 8, 16 or 32 and pack mode 0, 1 or 2 — exactly the cases the
@@ -157,7 +160,7 @@ Bikini Bottom twice, Nighty Nightmare three times, always installer scaffolding 
 `setup.inx` or a zero-length entry with a corrupt name), so the later write lands on the earlier
 one. The `archive` verb reports entries processed, not files on disk.
 
-### 2. Script and dialogue tables — *solved, trivial to implement*
+### 2. Script and dialogue tables — **done**
 
 `.sb2` / `.sb3` / `.sd2` / `.sbt` are the same format in all five games that have them, and it is
 fully recovered:
@@ -190,51 +193,69 @@ Those objects place with no compiled-in art. `tools/reverse-engineering/extract-
 should run against `Neutron2.exe` to produce a second registry; the mechanism is identical, only the
 addresses move.
 
-### 4. `RMAC` scene files — *tractable, needs RE*
+### 4. Scene files — **done**
 
-`.scn` (Employee of the Month, v22–23), `.scn3` (Battle for Bikini Bottom, v23–24) and `.stoo`
-(Scooby-Doo 2, v27) share the magic `RMAC` — the little-endian FourCC `CAMR` — followed by a `u32`
-version. They are fixed-layout binary records with floats and inline fixed-width name fields
-(`trafficloop2`, `outside`, `script help`). This is the same kind of problem `.gam` was, with the
-advantage of three versions of the same format to diff against each other.
+`.scn` (*Employee of the Month*), `.scn3` (*Battle for Bikini Bottom*), `.stoo` (*Scooby-Doo 2*),
+`.sb4` (*The Movie*) and `.sb5` (*Lights, Camera, Pants!*) are **one format, not two**. What looked
+like a `RMAC` magic followed by a `u32` version is the first *record* of a flat stream: the code
+`CAMR` and its `u16` class version. Generation 3 only adds a preamble — the code `SCEN` and a
+256-byte slot holding the scene's own path — and then writes the same stream. Items 4 and 5 of the
+original roadmap were therefore one reader, and it is implemented in `Core/Formats/Scene/` behind
+the `scene` verb.
 
-**The walkable-area data is in here somewhere, and finding it is part of the job.** The scripts prove
-the system exists — `walkgrid` is used 121 times across the Gen 2 corpus, `block`/`unblock` 74 more —
-but the grid itself has not been located. It is *not* a canvas in the scene-art container (those hold
-only `background`, the `cut*` cutouts and character frames), and the long runs of `0x00`/`0x01` in the
-scene files are not it either: only 8 of 115 Battle for Bikini Bottom scenes carry one, and they read
-as record padding and boolean fields rather than a grid. Whoever solves the record layout will get
-the walkgrid with it.
+A record is `code(4) + u16 classVersion + body`, with no length anywhere in the file, so the body
+size is a function of `(code, classVersion)` that lives only in the engine's own class layout. It
+was recovered by requiring every file to consume its bytes exactly, and ships as the embedded table
+`Assets/scene-records.json`. **All 394 generation-2 scenes now consume every byte**; generation 3
+reaches 246 of 443, held back by a handful of classes that grow in 512-byte blocks whose count
+field has not been located.
 
-### 5. `SCEN` scene files — *tractable, needs RE*
+**The walkable-area data has been found.** It is the `GRID` record — `DIRG` on disc — and it is a
+plain raster: `f32 halfExtent`, `f32 cellSize`, `f32 origin[3]`, then one byte per cell over a
+square `2 × halfExtent` a side. Every generation-2 scene carries exactly two of them, 788 in all,
+of which 261 are authored and 8 scenes author both. That last figure matters: the second grid is not
+merely an unauthored slot, and a walkable set plus a blocking set fits the scripts' `walkgrid`
+against `block` and `unblock`.
 
-`.sb4` / `.sb5` open with `NECS` (little-endian `SCEN`) and are a chunk stream of reversed FourCCs —
-`NAD2` = `2DAN`, `METI` = `ITEM`, `IVOM` = `MOVI`, `BOD2` = `2DOB`, `IVNI` = `INVI`. Asset references
-are stored as plain paths, so a great deal is legible before the structure is solved:
+The long runs of `0x00`/`0x01` this document previously dismissed as record padding are also a real
+structure, just not that one. They are a **minigame tile map** in the camera record, flagged by a
+`u16` at a fixed +274, and in nine of the eleven scenes that carry one the map covers the room's
+background canvas at exactly ten pixels per cell in both axes — a cross-check against a different
+file format entirely, and the strongest evidence in the scene work.
 
-```
-Elements\Interface\Inventory\slot01.tga
-Items\Chapter1\clocka_model.GR2
-Sounds\effects\trans1.wav      "Use Alarm Clock"   "Scare Repairman with Alarm Clock"
-```
+Scene files also name their own art, which is what makes a 2D viewer possible: a `2DOB` record
+carries a canvas name (generation 2, resolved in `Sceneart/<scene>.omt`) or a path below the install
+(generation 3), with X, Y and a depth key beside it. Record order is not draw order — sort on the
+depth.
 
-### 6. Gen 3 / Gen 4 loose media — *plumbing, not codecs*
+Generation 3 ships an undocumented chapter index too, `.loc`: a `u16` count and 258-byte entries of
+a start flag and a 256-byte path, 38 files and 501 entries, every one accounted for.
+
+Full specification and evidence trail: [awe-scene-files.md](awe-scene-files.md).
+
+### 5. Loose media of the post-container games — **done**
 
 `.sbv` (4,049 files) is RIFF WAVE, `.sbg` (2,113) is JPEG, `.sba` (1,117) is Targa — verified by magic
-on every file — and Gen 4 adds loose `.tga` (458), `.png` (108) and `.jpg` (31).
+on every file — and Gen 4 adds loose `.tga` (458), `.png` (108), `.jpg` (31) and `.dds` (5).
 
-**Almost none of this needs a decoder.** ImageSharp 3.1.12, already referenced, decodes TGA, JPEG,
-PNG, BMP, WebP, TIFF, QOI and PBM. The only format in the whole corpus it cannot read is **DDS**, and
-that is 5 files in Nighty Nightmare, all with an empty pixel-format FourCC — uncompressed, so no BCn
-decompression is involved and a reader is a few dozen lines.
+Almost none of it needed a decoder. ImageSharp reads everything in the corpus except DDS, and those
+five files are uncompressed, so `DdsFile` covers them in one generic channel-mask path rather than a
+BCn decompressor.
 
-The actual work is *routing*. Every texture path in the tool assumes "a `Canv` chunk inside an OMT
-container": `CanvasCatalog`, `GameTextureLibrary` and the thumbnailer all start from a container.
-Gen 3 and Gen 4 have no container at all, so what these games need is a texture **source**
-abstraction — container chunk or loose file behind one interface — after which the existing decode,
-thumbnail and export paths work unchanged.
+The work was *routing*, and it is done: `ITextureSource` puts a container chunk and a loose file
+behind one interface, `LooseImageIndex` and `LooseImageFile` find and sniff the files — never by
+extension, since `png/yokspy.png` is really a Windows bitmap and Gen 3 renames JPEG and Targa to
+`.sbg` and `.sba` — and `canvas --loose` defaults on for any tree holding no container. `CanvasInfo`
+was split so a loose file states its real depth instead of faking a container's storage fields as
+zeros.
 
-### 7. A 2D scene viewer — *new UI, unblocked by item 4*
+One correctness bug fell out of it. `HasTransparency` used to imply the OMT colour key, which implies
+alpha testing; a Gen 3 Targa with a soft alpha ramp then got a hard cutoff at 0.5 and every soft edge
+turned jagged. `EncodedTexture.HasSoftAlpha` now carries the distinction through to the three
+alpha-mode sites, measured in the same pass that measures transparency and free for OMT, which has no
+soft alpha by construction.
+
+### 6. A 2D scene viewer — *new UI, unblocked by item 4*
 
 The existing viewer is a three.js 3D scene, which is the right tool for Gen 1 and the wrong one for
 everything after it. A Gen 2 room is a **layered 2D composite**, and the scene-art container states
@@ -252,14 +273,15 @@ scene positions, draw the cutouts over them, and optionally overlay the walk gri
 painter's-algorithm compositor, not a renderer, and it wants its own tab rather than a mode on the
 3D one.
 
-Entity positions come from item 4, so this is gated on the `RMAC` layout — but the background and
-cutout art already decode today, so a background-plus-cutouts view could ship before the scene format
-is solved.
+Nothing gates this any more. Item 4 supplies the layer list, the position of each layer and the
+depth to sort it by, and the art already decodes. The remaining work is the compositor itself and a
+tab to show it in.
 
 **Gen 1 collision already works** — `mesh --collision` includes the `BLOCKING_*` volumes the engine
-never draws. The Gen 2 equivalent is the walk grid, and it is waiting on the same item 4.
+never draws. The Gen 2 equivalent is the `GRID` overlay, which item 4 also supplies; `scene --grid`
+already writes the rasters out as PNG.
 
-### 8. Granny — *the one genuinely hard problem*
+### 7. Granny — *the one genuinely hard problem*
 
 | Extension | Magic | Games |
 |---|---|---|

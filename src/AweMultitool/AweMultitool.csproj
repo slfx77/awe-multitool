@@ -65,6 +65,13 @@
     <EmbeddedResource Include="Assets\gam-classes.json" />
   </ItemGroup>
 
+  <!-- How long each kind of scene record is. A scene file carries no lengths at all, so without
+       this table not one byte past the first record can be read. Solved against the corpus by
+       tools/reverse-engineering/scene-record-table.py. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\scene-records.json" />
+  </ItemGroup>
+
   <!-- The verified-working support files the `fix` verb drops beside the game. Embedded so that
        what ships is exactly the configuration that was measured, comments included. -->
   <ItemGroup>

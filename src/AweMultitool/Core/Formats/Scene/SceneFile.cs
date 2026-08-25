@@ -1,0 +1,451 @@
+using AweMultitool.Core.BinaryIO;
+
+namespace AweMultitool.Core.Formats.Scene;
+
+/// <summary>Which engine generation wrote a scene.</summary>
+public enum SceneGeneration
+{
+    /// <summary>
+    /// The pre-rendered isometric games — <c>.scn</c>, <c>.scn3</c> and <c>.stoo</c>. The record
+    /// stream starts at byte zero with the camera, and art is named against a sibling container.
+    /// </summary>
+    Generation2 = 2,
+
+    /// <summary>
+    /// The container-free games — <c>.sb4</c> and <c>.sb5</c>. A <c>SCEN</c> preamble carries the
+    /// scene's own path, and art is named as a path relative to the install.
+    /// </summary>
+    Generation3 = 3,
+}
+
+/// <summary>One serialised object in a scene's record stream.</summary>
+public sealed class SceneRecord
+{
+    /// <summary>
+    /// The class code as the engine names it, e.g. <c>2DOB</c> or <c>GRID</c>.
+    /// </summary>
+    /// <remarks>
+    /// Stored as a little-endian integer, so on disc it reads backwards: <c>BOD2</c> and
+    /// <c>DIRG</c>. <see cref="LittleEndian.TagReversed"/> turns it back the right way round once,
+    /// here, so nothing downstream has to remember which way it is looking at.
+    /// </remarks>
+    public required string Code { get; init; }
+
+    /// <summary>
+    /// The <c>u16</c> after the code. A class version for most records — <c>2DOB</c> is 17 in
+    /// <i>Employee of the Month</i> and 40 in <i>Lights, Camera, Pants!</i> — but see
+    /// <see cref="SceneRecordTable"/> for the classes that carry no version at all and whose word
+    /// is something else entirely.
+    /// </summary>
+    public required int Version { get; init; }
+
+    /// <summary>Byte offset of the record's code within the file.</summary>
+    public required int Offset { get; init; }
+
+    /// <summary>The record's total length, including its code and version word.</summary>
+    public required int Length { get; init; }
+
+    /// <summary>
+    /// How many 512-byte blocks the record carries beyond its tabled size, which is zero for all
+    /// but a handful of generation-3 records. See <see cref="SceneFile"/> on how it is resolved.
+    /// </summary>
+    public required int ExtraBlocks { get; init; }
+
+    /// <summary>The record's bytes, code and version word included.</summary>
+    public required ReadOnlyMemory<byte> Data { get; init; }
+
+    /// <summary>
+    /// The NUL-terminated string in the slot after the version word, or an empty string when the
+    /// slot holds nothing. This is what a <c>2DOB</c> names its art with.
+    /// </summary>
+    public string Name => ReadName(Data.Span);
+
+    private static string ReadName(ReadOnlySpan<byte> record)
+    {
+        if (record.Length <= NameSlot)
+        {
+            return "";
+        }
+
+        // Capped at the widest slot any class uses. The terminator is always there in practice, but
+        // without the cap a class whose slot happened to be full would read the fields after it as
+        // more of the name — and for a camera carrying a tile map, that is 30,000 bytes of it.
+        var slot = record[NameSlot..];
+        if (slot.Length > MaxNameSlot)
+        {
+            slot = slot[..MaxNameSlot];
+        }
+
+        var end = slot.IndexOf((byte)0);
+        return Windows1252.GetString(end < 0 ? slot : slot[..end]);
+    }
+
+    /// <summary>Where a record's inline name begins: straight after the code and version word.</summary>
+    internal const int NameSlot = 6;
+
+    /// <summary>
+    /// The widest name slot in the corpus: 32 bytes in generation 2 and 256 in generation 3, which
+    /// is where a body's texture path goes.
+    /// </summary>
+    private const int MaxNameSlot = 256;
+}
+
+/// <summary>A parsed scene file.</summary>
+public sealed class SceneDocument
+{
+    /// <summary>The name this scene was parsed under, for error messages.</summary>
+    public required string Name { get; init; }
+
+    public required SceneGeneration Generation { get; init; }
+
+    /// <summary>
+    /// The path the file writes for itself, e.g. <c>Scenes\SBHouse\SBSink.sb4</c>. Generation 2
+    /// writes no such thing, so it is empty there.
+    /// </summary>
+    public required string SelfPath { get; init; }
+
+    /// <summary>Every record read, in file order.</summary>
+    public required IReadOnlyList<SceneRecord> Records { get; init; }
+
+    /// <summary>
+    /// Bytes consumed by the preamble and the records. Equal to the file length for a scene that
+    /// read cleanly, and the format's only integrity check — see the remarks on
+    /// <see cref="SceneFile"/>.
+    /// </summary>
+    public required int BytesConsumed { get; init; }
+
+    /// <summary>The file's length, so a caller can weigh <see cref="BytesConsumed"/> against it.</summary>
+    public required int Length { get; init; }
+
+    /// <summary>Whether the record stream ran the whole way to the end of the file.</summary>
+    public bool IsComplete => BytesConsumed == Length;
+
+    /// <summary>Every record carrying one class code.</summary>
+    public IEnumerable<SceneRecord> OfCode(string code) =>
+        Records.Where(record => string.Equals(record.Code, code, StringComparison.Ordinal));
+}
+
+/// <summary>
+/// Reader for the scene files of the five games that have them: <c>.scn</c>, <c>.scn3</c>,
+/// <c>.stoo</c>, <c>.sb4</c> and <c>.sb5</c>.
+/// </summary>
+/// <remarks>
+/// <para>Specification and evidence trail: <c>docs/formats/awe-scene-files.md</c>.</para>
+/// <para>
+/// A scene is a flat stream of serialised C++ objects. Each is a four-character class code stored
+/// as a little-endian integer, a <c>u16</c> class version, and a fixed body — no length prefix, no
+/// terminator, no directory. Generation 3 adds a <c>SCEN</c> preamble holding the scene's own path
+/// in a 256-byte slot and then writes the same stream.
+/// </para>
+/// <para>
+/// With no length anywhere in the file, <see cref="SceneDocument.BytesConsumed"/> is the whole
+/// proof that the record sizes are right: every byte belongs to exactly one record, so a single
+/// wrong length lands the cursor somewhere other than the end. Landing exactly on it, for all 394
+/// generation-2 scenes, is what the table in <see cref="SceneRecordTable"/> was solved against.
+/// </para>
+/// <para>
+/// Two records are variable and computed rather than tabled. <c>GRID</c> is the walk raster and
+/// states its own extent; the camera carries an optional minigame tile map. A third case is
+/// unfinished: some generation-3 records grow in whole 512-byte blocks, and the field counting the
+/// blocks has been found for two classes but not for the rest. Rather than guess it, the reader
+/// resolves the count by requiring the stream to close on a record boundary — which is a search,
+/// and is why <see cref="SceneRecord.ExtraBlocks"/> is reported rather than hidden.
+/// </para>
+/// </remarks>
+public static class SceneFile
+{
+    /// <summary>The generation-3 preamble: the <c>SCEN</c> code and a 256-byte path slot.</summary>
+    private const int Gen3PreambleLength = 4 + 256;
+
+    /// <summary>The code that opens a generation-3 file, before reversal.</summary>
+    private const string SceneCode = "SCEN";
+
+    /// <summary>The code every scene's first record carries.</summary>
+    private const string CameraCode = "CAMR";
+
+    /// <summary>The walk raster, whose length is a function of the extent it declares.</summary>
+    private const string GridCode = "GRID";
+
+    /// <summary>
+    /// Where the camera's tile-map flag sits, whatever the class version. The two
+    /// <i>Employee of the Month</i> cameras are 272 and 274 bytes long and so end before it, which
+    /// is exactly why that game has no minigame tile map.
+    /// </summary>
+    private const int TileMapFlagOffset = 274;
+
+    /// <summary>The block size the growable generation-3 records step in.</summary>
+    private const int BlockSize = 512;
+
+    /// <summary>
+    /// The most blocks one record may take. The largest observed is 18, and the cap is what stops
+    /// a malformed file turning the resolver's search into a long walk over nothing.
+    /// </summary>
+    private const int MaxBlocks = 32;
+
+    /// <summary>The shortest possible record: a code and its version word.</summary>
+    private const int MinRecordLength = 6;
+
+    /// <summary>Whether these bytes open like a scene file.</summary>
+    public static bool IsScene(ReadOnlySpan<byte> data)
+    {
+        if (data.Length < Gen3PreambleLength)
+        {
+            return data.Length >= MinRecordLength && OpensWith(data, 0, CameraCode);
+        }
+
+        return OpensWith(data, 0, CameraCode) ||
+               (OpensWith(data, 0, SceneCode) && OpensWith(data, Gen3PreambleLength, CameraCode));
+    }
+
+    /// <summary>Reads a scene, taking what it can when the stream will not close.</summary>
+    /// <exception cref="InvalidDataException">The file does not open with a scene or camera record.</exception>
+    public static SceneDocument Parse(byte[] data, string name = "scene")
+    {
+        ArgumentNullException.ThrowIfNull(data);
+
+        var generation = ReadGeneration(data, name);
+        var start = generation == SceneGeneration.Generation3 ? Gen3PreambleLength : 0;
+        var records = Walk(data, start);
+
+        return new SceneDocument
+        {
+            Name = name,
+            Generation = generation,
+            SelfPath = generation == SceneGeneration.Generation3 ? ReadSelfPath(data) : "",
+            Records = records,
+            BytesConsumed = records.Count > 0 ? records[^1].Offset + records[^1].Length : start,
+            Length = data.Length,
+        };
+    }
+
+    /// <summary>
+    /// The length of one record, or <see langword="null"/> when its class is unknown. Excludes the
+    /// growable blocks, which no field this reader knows about accounts for.
+    /// </summary>
+    internal static int? BaseLength(ReadOnlySpan<byte> data, int offset)
+    {
+        if (!LittleEndian.IsRangeWithin(offset, MinRecordLength, data.Length))
+        {
+            return null;
+        }
+
+        var code = LittleEndian.TagReversed(data, offset);
+        var version = LittleEndian.U16(data, offset + 4);
+
+        return code switch
+        {
+            GridCode => GridLength(data, offset),
+            CameraCode => CameraLength(data, offset, version),
+            _ => SceneRecordTable.Default.SizeOf(code, version),
+        };
+    }
+
+    /// <summary>
+    /// The walk raster: <c>f32 halfExtent</c>, <c>f32 cellSize</c>, <c>f32 origin[3]</c>, then one
+    /// byte per cell over a square of <c>2 * halfExtent</c> a side.
+    /// </summary>
+    /// <remarks>
+    /// The floats start at +4, not +6: this record carries no version word, and the <c>u16</c> that
+    /// would be one is the low half of the extent. Every generation-2 scene holds exactly two of
+    /// these, and in all 394 the second is the unauthored 40-byte default — an extent of 2, which
+    /// is a four-by-four grid of zeroes.
+    /// </remarks>
+    private static int? GridLength(ReadOnlySpan<byte> data, int offset)
+    {
+        if (!LittleEndian.IsRangeWithin(offset, SceneWalkGrid.HeaderLength, data.Length))
+        {
+            return null;
+        }
+
+        var halfExtent = LittleEndian.F32(data, offset + 4);
+        if (!float.IsInteger(halfExtent) || halfExtent < 0.5f || halfExtent > 512f)
+        {
+            return null;
+        }
+
+        var side = (int)halfExtent * 2;
+        return SceneWalkGrid.HeaderLength + (side * side);
+    }
+
+    /// <summary>
+    /// The camera: a fixed part whose length is the class version's, then a minigame tile map when
+    /// the flag at <see cref="TileMapFlagOffset"/> says so.
+    /// </summary>
+    private static int? CameraLength(ReadOnlySpan<byte> data, int offset, int version)
+    {
+        if (SceneRecordTable.Default.CameraBase(version) is not { } fixedPart ||
+            !LittleEndian.IsRangeWithin(offset, fixedPart, data.Length))
+        {
+            return null;
+        }
+
+        if (fixedPart < TileMapFlagOffset + 2 ||
+            LittleEndian.U16(data, offset + TileMapFlagOffset) != 1)
+        {
+            return fixedPart;
+        }
+
+        if (!LittleEndian.IsRangeWithin(offset + fixedPart, SceneTileMap.HeaderLength, data.Length))
+        {
+            return null;
+        }
+
+        var width = LittleEndian.U16(data, offset + fixedPart);
+        var height = LittleEndian.U16(data, offset + fixedPart + 2);
+        if (width is 0 or > SceneTileMap.MaxSide || height is 0 or > SceneTileMap.MaxSide)
+        {
+            return null;
+        }
+
+        return fixedPart + SceneTileMap.HeaderLength + (width * height);
+    }
+
+    private static SceneGeneration ReadGeneration(ReadOnlySpan<byte> data, string name)
+    {
+        if (OpensWith(data, 0, CameraCode))
+        {
+            return SceneGeneration.Generation2;
+        }
+
+        if (OpensWith(data, 0, SceneCode))
+        {
+            return SceneGeneration.Generation3;
+        }
+
+        throw new InvalidDataException(
+            $"'{name}': opens with '{Describe(data)}' rather than a {SceneCode} or {CameraCode} record, " +
+            $"so it is not a scene file.");
+    }
+
+    private static string Describe(ReadOnlySpan<byte> data) =>
+        data.Length >= 4 ? LittleEndian.TagReversed(data, 0) : "";
+
+    private static bool OpensWith(ReadOnlySpan<byte> data, int offset, string code) =>
+        LittleEndian.IsRangeWithin(offset, 4, data.Length) &&
+        string.Equals(LittleEndian.TagReversed(data, offset), code, StringComparison.Ordinal);
+
+    private static string ReadSelfPath(ReadOnlySpan<byte> data)
+    {
+        var slot = data.Slice(4, Gen3PreambleLength - 4);
+        var end = slot.IndexOf((byte)0);
+        return Windows1252.GetString(end < 0 ? slot : slot[..end]);
+    }
+
+    /// <summary>
+    /// Walks the record stream, preferring the reading where no record grows.
+    /// </summary>
+    /// <remarks>
+    /// The straight walk is tried first and answers for all 394 generation-2 scenes and most of the
+    /// generation-3 ones. Only when it fails does the resolver search the block counts, so the
+    /// common path pays nothing for a case it never meets, and a scene that grows is still read
+    /// rather than abandoned.
+    /// </remarks>
+    private static List<SceneRecord> Walk(byte[] data, int start)
+    {
+        var straight = Read(data, start, resolveBlocks: false);
+        if (Consumed(straight, start) == data.Length)
+        {
+            return straight;
+        }
+
+        var resolved = Read(data, start, resolveBlocks: true);
+        return Consumed(resolved, start) == data.Length ? resolved : straight;
+    }
+
+    private static int Consumed(List<SceneRecord> records, int start) =>
+        records.Count > 0 ? records[^1].Offset + records[^1].Length : start;
+
+    /// <summary>
+    /// Reads records from <paramref name="start"/>, backtracking over block counts when asked.
+    /// </summary>
+    /// <remarks>
+    /// Written as an explicit stack rather than recursion: a large scene holds thousands of records
+    /// and the search would otherwise be thousands of frames deep. <c>exhausted</c> remembers the
+    /// offsets already proven to lead nowhere, which is what keeps the search linear instead of
+    /// exponential.
+    /// </remarks>
+    private static List<SceneRecord> Read(byte[] data, int start, bool resolveBlocks)
+    {
+        var records = new List<SceneRecord>();
+        var blocks = new List<int>();
+        var exhausted = new bool[data.Length + 1];
+        var limit = resolveBlocks ? MaxBlocks : 1;
+        var offset = start;
+        var block = 0;
+
+        while (offset < data.Length)
+        {
+            var length = Extend(data, offset, ref block, limit, exhausted);
+            if (length > 0)
+            {
+                records.Add(Build(data, offset, length, block));
+                blocks.Add(block);
+                offset += length;
+                block = 0;
+                continue;
+            }
+
+            // Nothing fits here, so this offset can never start a record: say so, then reopen the
+            // record before it on its next block count. With no record before it, the walk is over.
+            exhausted[offset] = true;
+            if (!resolveBlocks || records.Count == 0)
+            {
+                break;
+            }
+
+            offset = records[^1].Offset;
+            block = blocks[^1] + 1;
+            records.RemoveAt(records.Count - 1);
+            blocks.RemoveAt(blocks.Count - 1);
+        }
+
+        return records;
+    }
+
+    /// <summary>
+    /// The record length at <paramref name="offset"/> for the first block count from
+    /// <paramref name="block"/> that both fits inside the file and lands somewhere not already
+    /// proven dead, or 0 when none does.
+    /// </summary>
+    /// <remarks>
+    /// Skipping the dead landings here rather than at the call site is what makes the search
+    /// complete: a record whose first block count leads nowhere still has its longer readings tried,
+    /// where returning the first fitting length would abandon the whole offset on one bad landing.
+    /// </remarks>
+    private static int Extend(byte[] data, int offset, ref int block, int limit, bool[] exhausted)
+    {
+        if (BaseLength(data, offset) is not { } baseLength || baseLength < MinRecordLength)
+        {
+            return 0;
+        }
+
+        for (; block < limit; block++)
+        {
+            var length = baseLength + (block * BlockSize);
+
+            // Past the end of the file, and every longer reading is further past it.
+            if (!LittleEndian.IsRangeWithin(offset, length, data.Length))
+            {
+                break;
+            }
+
+            if (!exhausted[offset + length])
+            {
+                return length;
+            }
+        }
+
+        return 0;
+    }
+
+    private static SceneRecord Build(byte[] data, int offset, int length, int blocks) =>
+        new()
+        {
+            Code = LittleEndian.TagReversed(data, offset),
+            Version = LittleEndian.U16(data, offset + 4),
+            Offset = offset,
+            Length = length,
+            ExtraBlocks = blocks,
+            Data = data.AsMemory(offset, length),
+        };
+}

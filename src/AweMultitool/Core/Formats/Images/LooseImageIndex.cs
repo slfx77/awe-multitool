@@ -1,0 +1,172 @@
+using System.Collections.Immutable;
+
+namespace AweMultitool.Core.Formats.Images;
+
+/// <summary>
+/// Finds the image files an install ships beside — or instead of — its containers.
+/// </summary>
+/// <remarks>
+/// <para>
+/// One implementation, two shapes: <see cref="Enumerate"/> for a browser that wants every file, and
+/// <see cref="ByStem"/> for the mesh pipeline, which looks a texture up by the bare name a material
+/// or the class table gives it. Two copies of this used to exist — one in the canvas catalog and one
+/// in the texture library — hardcoding the same two directories and the same <c>*.png</c> glob.
+/// </para>
+/// <para>
+/// Generations 1 and 2 keep a handful of loose PNGs beside their containers; generations 3 and 4
+/// ship nothing else — 2,113 JPEGs and 1,117 Targas in the SpongeBob Movie alone, in a tree many
+/// directories deep — so the search recurses. <c>&lt;root&gt;/png</c> is still walked first and the
+/// install root second, which is what keeps a stem in <c>png/</c> winning over one at the root.
+/// </para>
+/// </remarks>
+public static class LooseImageIndex
+{
+    /// <summary>
+    /// Extensions worth opening, lower-cased with the leading dot.
+    /// </summary>
+    /// <remarks>
+    /// <c>.sbg</c> and <c>.sba</c> are generation 3's own names for ordinary JPEG and Targa. The
+    /// extension is never trusted for the decode — <see cref="LooseImageFile"/> sniffs — only for
+    /// deciding what is worth opening in a tree of thousands of files.
+    /// </remarks>
+    public static readonly ImmutableArray<string> Extensions =
+        [".png", ".tga", ".jpg", ".jpeg", ".bmp", ".dds", ".sbg", ".sba"];
+
+    /// <summary>
+    /// Directories that hold the installer rather than the game.
+    /// </summary>
+    /// <remarks>
+    /// Generations 3 and 4 have no <c>png/</c>, so the anchor that keeps a scan inside the installed
+    /// game for the first two generations does not fire, and opening a disc root would otherwise
+    /// walk the cabinet scratch and the redistributables.
+    /// </remarks>
+    private static readonly string[] SkipDirectories =
+        ["AUTORUN", "DIRECTX", "_SETUP", "REDIST", "BIN", "OBJ"];
+
+    /// <summary>Every admitted image under <paramref name="root"/>, in priority order.</summary>
+    public static IEnumerable<string> Enumerate(
+        string root, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        return Walk(root, cancellationToken);
+    }
+
+    private static IEnumerable<string> Walk(string root, CancellationToken cancellationToken)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var pngDirectory = Path.Combine(root, "png");
+
+        foreach (var file in InDirectory(pngDirectory, cancellationToken).Where(seen.Add))
+        {
+            yield return file;
+        }
+
+        foreach (var file in InDirectory(root, cancellationToken).Where(seen.Add))
+        {
+            yield return file;
+        }
+
+        if (!Directory.Exists(root))
+        {
+            yield break;
+        }
+
+        var below = Descendants(root, cancellationToken)
+            .Where(directory => !string.Equals(
+                directory, pngDirectory, StringComparison.OrdinalIgnoreCase));
+
+        foreach (var directory in below)
+        {
+            foreach (var file in InDirectory(directory, cancellationToken).Where(seen.Add))
+            {
+                yield return file;
+            }
+        }
+    }
+
+    /// <summary>
+    /// First file per stem, case-insensitively, in <see cref="Enumerate"/> order.
+    /// </summary>
+    public static Dictionary<string, string> ByStem(
+        string root, CancellationToken cancellationToken = default)
+    {
+        var index = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in Enumerate(root, cancellationToken))
+        {
+            index.TryAdd(Path.GetFileNameWithoutExtension(file), file);
+        }
+
+        return index;
+    }
+
+    /// <summary>
+    /// The admitted images directly inside one directory, ordered.
+    /// </summary>
+    /// <remarks>
+    /// Sorted rather than left in filesystem order, because "first wins" would otherwise depend on
+    /// how the directory happens to be laid out on disk.
+    /// </remarks>
+    private static IEnumerable<string> InDirectory(string directory, CancellationToken cancellationToken)
+    {
+        if (!Directory.Exists(directory))
+        {
+            yield break;
+        }
+
+        string[] files;
+        try
+        {
+            files = Directory.GetFiles(directory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            yield break;
+        }
+
+        Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var file in files.Where(
+                     candidate => Extensions.Contains(Path.GetExtension(candidate).ToLowerInvariant())))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return file;
+        }
+    }
+
+    /// <summary>Every directory below <paramref name="root"/>, skipping the installer's own.</summary>
+    private static IEnumerable<string> Descendants(string root, CancellationToken cancellationToken)
+    {
+        var pending = new Stack<string>();
+        pending.Push(root);
+
+        while (pending.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var current = pending.Pop();
+
+            string[] children;
+            try
+            {
+                children = Directory.GetDirectories(current);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            Array.Sort(children, StringComparer.OrdinalIgnoreCase);
+
+            foreach (var child in children)
+            {
+                var name = Path.GetFileName(child).ToUpperInvariant();
+                if (SkipDirectories.Contains(name))
+                {
+                    continue;
+                }
+
+                pending.Push(child);
+                yield return child;
+            }
+        }
+    }
+}

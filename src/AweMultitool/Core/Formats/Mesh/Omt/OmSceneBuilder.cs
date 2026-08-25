@@ -230,7 +230,7 @@ public static class OmSceneBuilder
 
         var parsed = OmMaterialFile.Parse(omt.Slice((int)entry.Offset, (int)entry.Size), entry.Name);
         var textureIndex = ResolveTexture(omt, parsed.TextureChunkId, document, canvasEntries, textureCache);
-        var keyedTexture = textureIndex >= 0 && document.Textures[textureIndex].HasTransparency;
+        var texture = textureIndex >= 0 ? document.Textures[textureIndex] : null;
 
         var material = new RenderMaterial
         {
@@ -247,7 +247,7 @@ public static class OmSceneBuilder
             // rectangle wound both ways 66 times over, invisible in-game and speckling here.
             DoubleSided = false,
             Unlit = true,
-            AlphaMode = ResolveAlphaMode(parsed.Alpha, keyedTexture),
+            AlphaMode = ResolveAlphaMode(parsed.Alpha, texture),
         };
 
         var index = document.Materials.Count;
@@ -263,16 +263,17 @@ public static class OmSceneBuilder
     /// Canvases store transparency as a colour key rather than a gradient, so a keyed texture wants
     /// alpha <em>testing</em>, not blending — MASK keeps depth writes on, where BLEND would disable
     /// them and make the level z-fight against itself. A material-level alpha that rounds to a full
-    /// byte is treated as opaque.
+    /// byte is treated as opaque. A texture with a real alpha ramp has to blend regardless, since
+    /// alpha testing has no partial coverage to give it.
     /// </remarks>
-    private static ModelAlphaMode ResolveAlphaMode(float materialAlpha, bool keyedTexture)
+    private static ModelAlphaMode ResolveAlphaMode(float materialAlpha, ModelTexture? texture)
     {
-        if (materialAlpha < 1f - (1f / 255f))
+        if (materialAlpha < 1f - (1f / 255f) || texture?.HasSoftAlpha == true)
         {
             return ModelAlphaMode.Blend;
         }
 
-        return keyedTexture ? ModelAlphaMode.Mask : ModelAlphaMode.Opaque;
+        return texture?.HasTransparency == true ? ModelAlphaMode.Mask : ModelAlphaMode.Opaque;
     }
 
     private static int ResolveTexture(

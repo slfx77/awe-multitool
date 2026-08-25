@@ -82,6 +82,7 @@
               <ComboBoxItem Content="Any depth" />
               <ComboBoxItem Content="8-bit" />
               <ComboBoxItem Content="16-bit" />
+              <ComboBoxItem Content="24-bit" />
               <ComboBoxItem Content="32-bit" />
             </ComboBox>
             <ComboBox x:Name="SizeFilter" MinWidth="132" SelectedIndex="0"

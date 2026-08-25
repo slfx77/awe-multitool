@@ -1,5 +1,6 @@
 using System.Globalization;
 using AweMultitool.Core.Formats.Canvas;
+using AweMultitool.Core.Formats.Images;
 using AweMultitool.Core.Formats.Omt;
 using Microsoft.UI.Xaml;
 
@@ -38,7 +39,7 @@ public sealed partial class TexturesTab
 
         if (reference.Info is { } info)
         {
-            AddFormatFacts(info, reference.Origin);
+            AddFormatFacts(info);
         }
 
         if (reference.Length > 0)
@@ -55,23 +56,33 @@ public sealed partial class TexturesTab
         DetailsNote.Visibility = DetailsNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void AddFormatFacts(CanvasInfo info, CanvasOrigin origin)
+    /// <summary>
+    /// The facts an image declares. Depth and transparency come from any store; the rest describe
+    /// how a container packed its pixels and are absent for a loose file rather than faked as zero.
+    /// </summary>
+    private void AddFormatFacts(CanvasInfo info)
     {
-        if (origin == CanvasOrigin.LooseFile)
+        TabChrome.AddFact(DetailsFacts, "Depth", $"{info.Depth}-bit");
+        TabChrome.AddFact(DetailsFacts, "Transparency", info.Transparency switch
+        {
+            TransparencyKind.ColorKey => "keyed",
+            TransparencyKind.AlphaChannel => "alpha channel",
+            _ => "none",
+        });
+
+        if (info.Omt is not { } omt)
         {
             return;
         }
 
-        TabChrome.AddFact(DetailsFacts, "Depth", $"{info.Depth}-bit");
-        TabChrome.AddFact(DetailsFacts, "Pack unit", $"{info.PackUnitSize} byte(s)");
-        TabChrome.AddFact(DetailsFacts, "Row bytes", info.RowBytes.ToString("N0", CultureInfo.CurrentCulture));
-        TabChrome.AddFact(DetailsFacts, "Transparency", info.HasTransparency ? "keyed" : "none");
+        TabChrome.AddFact(DetailsFacts, "Pack unit", $"{omt.PackUnitSize} byte(s)");
+        TabChrome.AddFact(DetailsFacts, "Row bytes", omt.RowBytes.ToString("N0", CultureInfo.CurrentCulture));
 
         // 1602 of 1614 canvases carry no palette, so the row is noise unless there is one.
-        if (info.PaletteKind != "none")
+        if (omt.PaletteKind != "none")
         {
             TabChrome.AddFact(
-                DetailsFacts, "Palette", $"{info.PaletteKind}, {info.PaletteEntries} entries");
+                DetailsFacts, "Palette", $"{omt.PaletteKind}, {omt.PaletteEntries} entries");
         }
     }
 
@@ -155,8 +166,9 @@ public sealed partial class TexturesTab
         CancelExportButton.Visibility = Visibility.Visible;
         try
         {
-            var cache = new ContainerCache();
-            await _export.RunAsync(ordered, "image", (item, _) => WriteOne(cache, folder, item));
+            var cache = new TextureSourceCache();
+            var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            await _export.RunAsync(ordered, "image", (item, _) => WriteOne(cache, folder, item, taken));
         }
         finally
         {
@@ -168,51 +180,49 @@ public sealed partial class TexturesTab
     /// Where one image is written. Always a subfolder per container: canvas names repeat both across
     /// containers and within one, so a flat export would silently overwrite.
     /// </summary>
+    /// <remarks>
+    /// A loose file mirrors its own directory below <c>loose/</c> for the same reason. The first two
+    /// generations keep their handful of images in one place, but a generation-3 tree holds the same
+    /// stem under many directories, and flattening those would lose all but the last.
+    /// </remarks>
     private static string DirectoryFor(string folder, CanvasRef item)
     {
-        var directory = item.Origin == CanvasOrigin.LooseFile
-            ? Path.Combine(folder, "png")
-            : Path.Combine(folder, Path.GetFileNameWithoutExtension(item.SourcePath));
+        if (item.Origin == CanvasOrigin.LooseFile)
+        {
+            var loose = Path.Combine(folder, "loose");
+            return item.RelativeDirectory.Length > 0
+                ? Path.Combine(loose, item.RelativeDirectory)
+                : loose;
+        }
 
+        var directory = Path.Combine(folder, Path.GetFileNameWithoutExtension(item.SourcePath));
         return item.Origin == CanvasOrigin.Recovered
             ? Path.Combine(directory, "recovered")
             : directory;
     }
 
-    private static bool WriteOne(ContainerCache cache, string folder, CanvasRef item)
+    private static bool WriteOne(
+        TextureSourceCache sources, string folder, CanvasRef item, HashSet<string> taken)
     {
         var directory = DirectoryFor(folder, item);
 
+        // Every export is a PNG, so two loose sources differing only by extension would land on the
+        // same file — Nighty Nightmare ships nine such pairs as both a JPEG and a Targa. The first
+        // keeps the plain name and later ones carry their source extension.
+        var name = item.Name;
+        if (!taken.Add(Path.Combine(directory, name)) && item.Origin == CanvasOrigin.LooseFile)
+        {
+            name += Path.GetExtension(item.SourcePath);
+        }
+
         try
         {
-            var image = item.Origin == CanvasOrigin.LooseFile
-                ? CanvasCatalog.DecodeLoose(item.SourcePath)
-                : CanvasCatalog.Decode(item, cache.Read(item.SourcePath));
-
-            OmtAssetWriter.WriteCanvas(image, item.Name, directory);
+            OmtAssetWriter.WriteCanvas(sources.Decode(item), name, directory);
             return true;
         }
-        catch (Exception ex) when (ex is InvalidDataException or ArgumentException or OverflowException)
+        catch (Exception ex) when (LooseImageFile.IsDecodeFailure(ex))
         {
             return false;
-        }
-    }
-
-    /// <summary>Holds the container currently being exported from, so a run reads it once.</summary>
-    private sealed class ContainerCache
-    {
-        private string? _path;
-        private byte[]? _bytes;
-
-        public byte[] Read(string path)
-        {
-            if (!string.Equals(_path, path, StringComparison.OrdinalIgnoreCase))
-            {
-                _bytes = File.ReadAllBytes(path);
-                _path = path;
-            }
-
-            return _bytes!;
         }
     }
 }

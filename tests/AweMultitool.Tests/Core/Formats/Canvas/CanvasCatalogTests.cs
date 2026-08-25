@@ -64,7 +64,7 @@ public sealed class CanvasCatalogTests(TestPaths paths)
             {
                 Assert.True(item.Info is not null, $"{item.Name} in {Path.GetFileName(file)} has no header facts.");
 
-                var image = CanvasCatalog.Decode(item, data);
+                var image = new OmtTextureSource(file, data).Decode(item);
                 Assert.Equal(image.Width, item.Info!.Width);
                 Assert.Equal(image.Height, item.Info.Height);
                 Assert.Equal(image.Depth, item.Info.Depth);
@@ -97,16 +97,21 @@ public sealed class CanvasCatalogTests(TestPaths paths)
             foreach (var item in CanvasCatalog.ReadLive(file, data))
             {
                 var info = item.Info!;
-                if (info.PaletteKind == "none")
+
+                // A container-backed canvas always carries its storage facts; only a loose file,
+                // which this sweep never sees, leaves them absent.
+                var omt = Assert.IsType<OmtCanvasInfo>(info.Omt);
+
+                if (omt.PaletteKind == "none")
                 {
-                    Assert.Equal(0, info.PaletteEntries);
+                    Assert.Equal(0, omt.PaletteEntries);
                     continue;
                 }
 
                 palettised++;
                 Assert.Equal(8, info.Depth);
-                Assert.Equal("OPa2", info.PaletteKind);
-                Assert.True(info.PaletteEntries > 0);
+                Assert.Equal("OPa2", omt.PaletteKind);
+                Assert.True(omt.PaletteEntries > 0);
             }
         }
 
@@ -122,10 +127,67 @@ public sealed class CanvasCatalogTests(TestPaths paths)
 
         foreach (var item in loose.Live)
         {
-            var image = CanvasCatalog.DecodeLoose(item.SourcePath);
+            var image = LooseTextureSource.Instance.Decode(item);
             Assert.Equal(image.Width * image.Height * 4, image.Rgba.Length);
             Assert.Equal(image.Width, item.Info!.Width);
             Assert.Equal(image.Height, item.Info.Height);
         }
+    }
+
+    /// <summary>
+    /// A loose file reports the depth it really has, rather than the zero it used to fake.
+    /// </summary>
+    /// <remarks>
+    /// Faking the container's storage fields as zeros is what made the gallery's depth filter lie:
+    /// there was no way to tell a declared zero from an absent one, so every loose file matched only
+    /// "any depth".
+    /// </remarks>
+    [CorpusFact]
+    public void EveryLooseFileReportsItsOwnDepthAndNoContainerFacts()
+    {
+        Assert.SkipUnless(paths.HasCorpus, "Sample corpus not present.");
+
+        var loose = CanvasCatalog.Scan(paths.InstalledDir!).Single(source => source.IsLooseFiles);
+
+        Assert.Equal(ExpectedLooseFiles, loose.Live.Count);
+        Assert.All(loose.Live, item =>
+        {
+            Assert.NotNull(item.Info);
+            Assert.True(item.Info!.Depth > 0, $"{item.Name} reported depth {item.Info.Depth}.");
+            Assert.Null(item.Info.Omt);
+        });
+    }
+
+    /// <summary>
+    /// A loose PNG reaches the model pipeline as its own bytes, with no decode and re-encode.
+    /// </summary>
+    /// <remarks>
+    /// The exception is <c>yokspy.png</c>, a Windows bitmap under a <c>.png</c> name, which has to be
+    /// re-encoded — and is the reason the format is sniffed rather than taken from the extension.
+    /// </remarks>
+    [CorpusFact]
+    public void LoosePngsReachTheModelPipelineWithoutBeingReencoded()
+    {
+        Assert.SkipUnless(paths.HasCorpus, "Sample corpus not present.");
+
+        var loose = CanvasCatalog.Scan(paths.InstalledDir!).Single(source => source.IsLooseFiles);
+        var passedThrough = 0;
+        var reencoded = new List<string>();
+
+        foreach (var item in loose.Live)
+        {
+            var original = File.ReadAllBytes(item.SourcePath);
+            if (LooseTextureSource.Instance.Encode(item).Png.AsSpan().SequenceEqual(original))
+            {
+                passedThrough++;
+            }
+            else
+            {
+                reencoded.Add(Path.GetFileName(item.SourcePath));
+            }
+        }
+
+        Assert.Equal(["yokspy.png"], reencoded);
+        Assert.Equal(ExpectedLooseFiles - 1, passedThrough);
     }
 }

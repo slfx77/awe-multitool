@@ -5,21 +5,62 @@ namespace AweMultitool.Core.Formats.Canvas;
 /// <summary>A decoded canvas: 8-bit RGBA, top-left origin, <c>Width * Height * 4</c> bytes.</summary>
 public sealed record CanvasImage(int Width, int Height, int Depth, byte[] Rgba);
 
+/// <summary>How an image stores the pixels a viewer must not draw.</summary>
+public enum TransparencyKind
+{
+    /// <summary>Opaque, or the header does not say.</summary>
+    None,
+
+    /// <summary>
+    /// A colour key. <see cref="OmCvDecoder"/> emits alpha <c>0x00</c> or <c>0xFF</c> and nothing
+    /// between, leaving the key colour in RGB; a PNG <c>tRNS</c> chunk means the same thing.
+    /// </summary>
+    ColorKey,
+
+    /// <summary>A real per-pixel alpha channel, which may hold any value in between.</summary>
+    AlphaChannel,
+}
+
 /// <summary>
-/// What a canvas header declares, read without unpacking the pixels.
+/// The storage facts that belong to an OMT <c>Canv</c> chunk and to nothing else.
 /// </summary>
 /// <param name="PackUnitSize">RLE unit width in bytes: 1, 2 or 4.</param>
 /// <param name="PaletteKind"><c>OmPa</c>, <c>OPa2</c>, or <c>none</c> for the 1602 unpalettised canvases.</param>
+public sealed record OmtCanvasInfo(
+    int RowBytes,
+    int Version,
+    int PackUnitSize,
+    string PaletteKind,
+    int PaletteEntries);
+
+/// <summary>
+/// What an image declares, read without unpacking the pixels.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <paramref name="Omt"/> is null for anything that is not a <c>Canv</c> chunk, and that nullability
+/// is the point of the split. A loose file used to fake row stride, pack mode and palette as zeros,
+/// so a browser had no way to tell a declared zero from an absent one — which made the gallery's
+/// depth and size filters lie about every loose file and grew an origin special case at two call
+/// sites to hide it.
+/// </para>
+/// <para>
+/// <paramref name="Transparency"/> is <em>declared</em>, not measured: it says the store carries a
+/// mechanism, not that any pixel uses it. The measured question is
+/// <c>EncodedTexture.HasTransparency</c>, and the model pipeline asks that one instead, because
+/// assuming transparency costs a texture its anti-aliasing.
+/// </para>
+/// </remarks>
 public sealed record CanvasInfo(
     int Width,
     int Height,
     int Depth,
-    int RowBytes,
-    int Version,
-    int PackUnitSize,
-    bool HasTransparency,
-    string PaletteKind,
-    int PaletteEntries);
+    TransparencyKind Transparency,
+    OmtCanvasInfo? Omt = null)
+{
+    /// <summary>Whether the image declares any way of being see-through.</summary>
+    public bool HasTransparency => Transparency != TransparencyKind.None;
+}
 
 /// <summary>
 /// Decoder for Open Media Toolkit canvas chunks — the <c>Canv</c> payloads inside <c>.omt</c> files,
@@ -110,8 +151,14 @@ public static class OmCvDecoder
         {
             var header = ReadHeader(payload, "canvas");
             info = new CanvasInfo(
-                header.Width, header.Height, header.Depth, header.RowBytes, header.Version,
-                header.UnitSize, header.DoTransparent, header.PaletteKind, header.PaletteEntries);
+                header.Width,
+                header.Height,
+                header.Depth,
+                // Always a key, never a gradient: ToRgba writes 0x00 or 0xFF and nothing between.
+                header.DoTransparent ? TransparencyKind.ColorKey : TransparencyKind.None,
+                new OmtCanvasInfo(
+                    header.RowBytes, header.Version, header.UnitSize,
+                    header.PaletteKind, header.PaletteEntries));
             return true;
         }
         catch (Exception ex) when (ex is InvalidDataException or ArgumentException or OverflowException

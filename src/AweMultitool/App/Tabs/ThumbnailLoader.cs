@@ -37,12 +37,17 @@ internal sealed class ThumbnailLoader : IDisposable
     }
 
     /// <summary>
-    /// Abandons the previous session and starts one over <paramref name="containerBytes"/>, which may
-    /// be null for a source whose items are all loose files.
+    /// Abandons the previous session and starts one reading through <paramref name="source"/>.
     /// </summary>
-    public void BeginSession(byte[]? containerBytes)
+    /// <remarks>
+    /// The session used to hold one container's bytes, which quietly assumed every tile in a source
+    /// came from the same place. A texture source carries that assumption in its own type instead: a
+    /// container source holds the bytes, the loose source holds nothing, and a mixed listing takes a
+    /// cache.
+    /// </remarks>
+    public void BeginSession(ITextureSource source)
     {
-        var session = new Session(containerBytes);
+        var session = new Session(source);
 
         // Publish before cancelling, so a worker checking whether it is current cannot see the old
         // session as the live one.
@@ -125,11 +130,7 @@ internal sealed class ThumbnailLoader : IDisposable
 
         try
         {
-            var image = item.Reference.Origin == CanvasOrigin.LooseFile
-                ? CanvasCatalog.DecodeLoose(item.Reference.SourcePath)
-                : CanvasCatalog.Decode(item.Reference, session.Bytes);
-
-            var fitted = CanvasThumbnailer.Fit(image, _cellPixels);
+            var fitted = CanvasThumbnailer.Fit(session.Source.Decode(item.Reference), _cellPixels);
             width = fitted.Width;
             height = fitted.Height;
             bgra = BitmapHelper.ToPremultipliedBgra(fitted.Rgba);
@@ -161,14 +162,14 @@ internal sealed class ThumbnailLoader : IDisposable
         });
     }
 
-    /// <summary>One container's worth of decoding, cancelled as a unit.</summary>
+    /// <summary>One source's worth of decoding, cancelled as a unit.</summary>
     private sealed class Session : IDisposable
     {
         private readonly CancellationTokenSource _cts = new();
 
-        public Session(byte[]? bytes) => Bytes = bytes ?? [];
+        public Session(ITextureSource source) => Source = source;
 
-        public byte[] Bytes { get; }
+        public ITextureSource Source { get; }
 
         public ConcurrentStack<CanvasGalleryItem> Pending { get; } = new();
 

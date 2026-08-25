@@ -1,8 +1,7 @@
-using System.Buffers.Binary;
-using AweMultitool.Core.BinaryIO;
+using AweMultitool.Core.Formats.Canvas;
+using AweMultitool.Core.Formats.Images;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Omt;
-using SixLabors.ImageSharp;
 
 namespace AweMultitool.Core.Formats.Mesh.Ase;
 
@@ -150,7 +149,7 @@ public sealed class GameTextureLibrary
 
     private ModelTexture? LoadLoose(string stem)
     {
-        _looseFiles ??= IndexLooseFiles();
+        _looseFiles ??= LooseImageIndex.ByStem(_root);
         if (!_looseFiles.TryGetValue(stem, out var path))
         {
             return null;
@@ -158,48 +157,16 @@ public sealed class GameTextureLibrary
 
         try
         {
-            var bytes = ImageWriter.EnsurePng(File.ReadAllBytes(path));
-            var (width, height) = ReadPngSize(bytes);
-            return new ModelTexture
-            {
-                Name = stem,
-                PngBytes = bytes,
-                Width = width,
-                Height = height,
-                // Read rather than assumed. Every loose texture in this game turns out to be fully
-                // opaque, and marking one transparent costs it alpha testing, which cannot
-                // anti-alias and leaves visibly jagged edges wherever a mesh overlaps itself.
-                HasTransparency = ImageWriter.HasTransparentPixel(bytes),
-            };
+            // Transparency is read rather than assumed. Every loose texture in the first game turns
+            // out to be fully opaque, and marking one transparent costs it alpha testing, which
+            // cannot anti-alias and leaves jagged edges wherever a mesh overlaps itself.
+            return CanvasTexture.From(LooseImageFile.Encode(path), stem);
         }
-        catch (Exception ex) when (IsUnreadableImage(ex))
+        catch (Exception ex) when (LooseImageFile.IsDecodeFailure(ex))
         {
             return null;
         }
     }
-
-    /// <summary>
-    /// Whether an exception means "these bytes are not a readable image" rather than a defect.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// ImageSharp signals an unreadable file with <see cref="UnknownImageFormatException"/> or
-    /// <see cref="InvalidImageContentException"/>, and both derive from
-    /// <see cref="ImageFormatException"/>, which derives from <see cref="Exception"/> and from
-    /// nothing else. Catching <see cref="IOException"/>, <see cref="InvalidDataException"/> and
-    /// <see cref="NotSupportedException"/> — the obvious set, and what this used to do — therefore
-    /// misses both, and one bad file ends the whole conversion instead of costing one mesh its skin.
-    /// </para>
-    /// <para>
-    /// It is not hypothetical. <c>png/Vulture.png</c> in <i>Jimmy Neutron vs. Jimmy Negatron</i> is a
-    /// Paint Shop Pro image under a <c>.png</c> name; with it present nothing exported, and with it
-    /// removed all 291 meshes did.
-    /// </para>
-    /// </remarks>
-    private static bool IsUnreadableImage(Exception exception) =>
-        exception is ImageFormatException or InvalidDataException or NotSupportedException
-                  or IOException or UnauthorizedAccessException
-                  or ArgumentException or OverflowException or IndexOutOfRangeException;
 
     /// <summary>
     /// Finds the mesh's bitmap as a canvas in a container that also holds a shape of the mesh's
@@ -250,7 +217,7 @@ public sealed class GameTextureLibrary
             _cache[bitmapStem] = texture;
             return texture;
         }
-        catch (Exception ex) when (IsUnreadableImage(ex))
+        catch (Exception ex) when (LooseImageFile.IsDecodeFailure(ex))
         {
             return null;
         }
@@ -324,28 +291,4 @@ public sealed class GameTextureLibrary
         return stem.Length == 0 ? null : stem;
     }
 
-    private Dictionary<string, string> IndexLooseFiles()
-    {
-        var index = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var directory in new[] { Path.Combine(_root, "png"), _root })
-        {
-            if (!Directory.Exists(directory))
-            {
-                continue;
-            }
-
-            foreach (var file in Directory.EnumerateFiles(directory, "*.png"))
-            {
-                index.TryAdd(Path.GetFileNameWithoutExtension(file), file);
-            }
-        }
-
-        return index;
-    }
-
-    /// <summary>Reads a PNG's dimensions from its IHDR chunk, which always leads the file.</summary>
-    private static (int Width, int Height) ReadPngSize(ReadOnlySpan<byte> png) =>
-        png.Length >= 24
-            ? (BinaryPrimitives.ReadInt32BigEndian(png[16..]), BinaryPrimitives.ReadInt32BigEndian(png[20..]))
-            : (0, 0);
 }

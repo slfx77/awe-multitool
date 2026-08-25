@@ -28,7 +28,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable
     private IReadOnlyList<CanvasSource> _catalogue = [];
     private List<CanvasGalleryItem> _items = [];
     private ThumbnailLoader? _thumbnails;
-    private byte[]? _containerBytes;
+    private ITextureSource? _source;
     private CanvasRef? _selected;
     private CanvasImage? _selectedImage;
 
@@ -191,15 +191,15 @@ public sealed partial class TexturesTab : UserControl, IDisposable
             result => PresentSource(source, result));
     }
 
-    private static (byte[]? Bytes, IReadOnlyList<CanvasRef> Items) ReadSource(
+    private static (ITextureSource Source, IReadOnlyList<CanvasRef> Items) ReadSource(
         CanvasSource source, bool includeRecovered)
     {
-        if (source.IsLooseFiles)
+        var opened = source.Open();
+        if (opened is not OmtTextureSource container)
         {
-            return (null, CanvasSourceRow.Sorted(source.Live));
+            return (opened, CanvasSourceRow.Sorted(source.Live));
         }
 
-        var bytes = File.ReadAllBytes(source.Path);
         var items = source.Live.AsEnumerable();
 
         if (includeRecovered)
@@ -209,7 +209,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable
                 // A carved payload identical to a live chunk is a stale copy left by a rewrite, not a
                 // recovery, so showing both would only duplicate the tile.
                 items = items.Concat(
-                    CanvasCatalog.Recover(source.Path, bytes)
+                    CanvasCatalog.Recover(source.Path, container.Container)
                         .Where(item => !item.IsDuplicateOfLiveChunk));
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException)
@@ -218,12 +218,13 @@ public sealed partial class TexturesTab : UserControl, IDisposable
             }
         }
 
-        return (bytes, CanvasSourceRow.Sorted(items));
+        return (opened, CanvasSourceRow.Sorted(items));
     }
 
-    private void PresentSource(CanvasSource source, (byte[]? Bytes, IReadOnlyList<CanvasRef> Items) result)
+    private void PresentSource(
+        CanvasSource source, (ITextureSource Source, IReadOnlyList<CanvasRef> Items) result)
     {
-        _containerBytes = result.Bytes;
+        _source = result.Source;
         _items = [.. result.Items.Select(item => new CanvasGalleryItem
         {
             Reference = item,
@@ -231,7 +232,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable
         })];
 
         // The session must exist before any tile is realized, or the first screenful never decodes.
-        _thumbnails?.BeginSession(result.Bytes);
+        _thumbnails?.BeginSession(result.Source);
         ApplyFilter();
 
         var recovered = result.Items.Count(item => item.Origin == CanvasOrigin.Recovered);
@@ -281,11 +282,16 @@ public sealed partial class TexturesTab : UserControl, IDisposable
         string.IsNullOrWhiteSpace(filter) ||
         item.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Depth filter. 24-bit is here because the later games' loose JPEGs and Targas are almost all
+    /// truecolour, and before loose files reported their real depth they matched nothing but "any".
+    /// </summary>
     private static bool MatchesDepth(CanvasGalleryItem item, int selection) => selection switch
     {
         1 => item.Reference.Info?.Depth == 8,
         2 => item.Reference.Info?.Depth == 16,
-        3 => item.Reference.Info?.Depth == 32,
+        3 => item.Reference.Info?.Depth == 24,
+        4 => item.Reference.Info?.Depth == 32,
         _ => true,
     };
 
@@ -363,12 +369,14 @@ public sealed partial class TexturesTab : UserControl, IDisposable
             Preview.SetLoading(true);
 
             var reference = item.Reference;
-            var bytes = _containerBytes;
+            var source = _source;
+            if (source is null)
+            {
+                return;
+            }
 
             await _previewJob.RunAsync(
-                _ => reference.Origin == CanvasOrigin.LooseFile
-                    ? CanvasCatalog.DecodeLoose(reference.SourcePath)
-                    : CanvasCatalog.Decode(reference, bytes ?? []),
+                _ => source.Decode(reference),
                 image => ShowPreview(reference, image));
         }
         catch (Exception ex)

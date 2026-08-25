@@ -110,6 +110,60 @@ public static class ImageWriter
     }
 
     /// <summary>
+    /// Whether a PNG's header allows for a pixel that is not fully opaque: colour type 4 or 6, or a
+    /// <c>tRNS</c> chunk on a type 0, 2 or 3 image.
+    /// </summary>
+    /// <remarks>
+    /// Conservative in the safe direction — false means definitively opaque, true means "decode to
+    /// find out". This is what lets a loose PNG reach the model pipeline without being decoded at
+    /// all: all 128 in the first game are opaque truecolour, so all 128 take the false branch.
+    /// Anything that is not a well-formed PNG is reported as possibly transparent, so the caller
+    /// falls through to a real decode rather than trusting a header this could not read.
+    /// </remarks>
+    public static bool PngDeclaresAlpha(ReadOnlySpan<byte> png)
+    {
+        // 8-byte signature, then IHDR: length, tag, width, height, bit depth, colour type.
+        if (!IsPng(png) || png.Length < 26 || !BigEndian.TagEquals(png, 12, "IHDR"))
+        {
+            return true;
+        }
+
+        var colourType = png[25];
+        if (colourType is 4 or 6)
+        {
+            return true;
+        }
+
+        // Walk the chunk list for tRNS, which makes one palette entry or one colour see-through.
+        var p = 8;
+        while (BigEndian.IsRangeWithin(p, 8, png.Length))
+        {
+            var length = BigEndian.U32(png, p);
+            var tag = BigEndian.Tag(png, p + 4);
+            if (tag == "tRNS")
+            {
+                return true;
+            }
+
+            if (tag == "IDAT" || tag == "IEND")
+            {
+                return false;
+            }
+
+            // Length, tag, payload, CRC. A chunk claiming more than the file holds is malformed, so
+            // fall back to the safe answer rather than reading past the end.
+            if (length > int.MaxValue - 12 || !BigEndian.IsRangeWithin(p, 12L + length, png.Length))
+            {
+                return true;
+            }
+
+            p += 12 + (int)length;
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Whether an encoded image contains a pixel that is not fully opaque.
     /// </summary>
     /// <remarks>

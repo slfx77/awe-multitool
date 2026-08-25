@@ -1239,7 +1239,7 @@ public static class LevelAssembler
         /// </summary>
         private static ModelAlphaMode SpriteAlphaMode(ModelTexture texture, Vector4 tint)
         {
-            if (tint.W < 1f)
+            if (tint.W < 1f || texture.HasSoftAlpha)
             {
                 return ModelAlphaMode.Blend;
             }

@@ -648,20 +648,29 @@ public static class AseSceneBuilder
             // they never had: even at roughness 1 the dielectric Fresnel term climbs towards white
             // at grazing angles, so a character seen from below washes out as though fogged.
             Unlit = true,
-            AlphaMode = ResolveAlphaMode(alpha, textureIndex >= 0 && document.Textures[textureIndex].HasTransparency),
+            AlphaMode = ResolveAlphaMode(alpha, textureIndex >= 0 ? document.Textures[textureIndex] : null),
         });
 
         cache[key] = index;
         return index;
     }
 
-    private static ModelAlphaMode ResolveAlphaMode(float alpha, bool keyedTexture)
+    /// <summary>
+    /// Picks how a material's transparency is drawn.
+    /// </summary>
+    /// <remarks>
+    /// A colour key alpha-tests, which keeps depth writes on. A real alpha ramp cannot: alpha
+    /// testing has no partial coverage, so a feathered edge gets a hard cutoff at half opacity and
+    /// turns jagged. The first two generations only ever have the key; the later ones ship Targas
+    /// with genuine ramps.
+    /// </remarks>
+    private static ModelAlphaMode ResolveAlphaMode(float alpha, ModelTexture? texture)
     {
-        if (alpha < 1f - (1f / 255f))
+        if (alpha < 1f - (1f / 255f) || texture?.HasSoftAlpha == true)
         {
             return ModelAlphaMode.Blend;
         }
 
-        return keyedTexture ? ModelAlphaMode.Mask : ModelAlphaMode.Opaque;
+        return texture?.HasTransparency == true ? ModelAlphaMode.Mask : ModelAlphaMode.Opaque;
     }
 }

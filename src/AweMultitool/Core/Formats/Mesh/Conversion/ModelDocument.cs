@@ -279,10 +279,22 @@ public sealed class ModelTexture
     public int Height { get; init; }
 
     /// <summary>
-    /// Whether the decoded image contains fully transparent pixels. Canvases carry a colour key
-    /// rather than an alpha channel, so this is what tells a material it needs alpha testing.
+    /// Whether the decoded image contains any pixel that is not fully opaque. This is what tells a
+    /// material it needs alpha testing.
     /// </summary>
     public bool HasTransparency { get; init; }
+
+    /// <summary>
+    /// Whether any pixel's alpha is strictly between 0 and 255.
+    /// </summary>
+    /// <remarks>
+    /// False for every OMT canvas by construction — the container stores a colour key, so the
+    /// decoder emits 0 or 255 and nothing between — and that is why alpha testing was always the
+    /// right mode for the first two generations. The later games ship loose Targas with real alpha
+    /// ramps, and a soft edge run through a mask gets a hard cutoff at half opacity, which turns
+    /// every feathered edge jagged. A texture that says so here gets blended instead.
+    /// </remarks>
+    public bool HasSoftAlpha { get; init; }
 }
 
 public enum ModelAlphaMode

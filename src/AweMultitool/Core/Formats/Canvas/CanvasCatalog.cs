@@ -1,8 +1,7 @@
 using AweMultitool.Core.Formats.Archives;
+using AweMultitool.Core.Formats.Images;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Omt;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace AweMultitool.Core.Formats.Canvas;
 
@@ -41,6 +40,16 @@ public sealed record CanvasRef
     /// <summary>Recovered only: these bytes also exist as a live chunk in the same container.</summary>
     public bool IsDuplicateOfLiveChunk { get; init; }
 
+    /// <summary>
+    /// Loose only: the file's directory relative to the install root, or empty at the root.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Name"/> is the bare stem, which is unique in the first two generations but not in
+    /// the later ones — a generation-3 tree holds the same stem under many directories, and an
+    /// export that flattened them would silently overwrite.
+    /// </remarks>
+    public string RelativeDirectory { get; init; } = "";
+
     /// <summary>Header facts, read without unpacking. Null when the header will not parse.</summary>
     public CanvasInfo? Info { get; init; }
 
@@ -63,6 +72,16 @@ public sealed record CanvasSource
 
     /// <summary>Canvases the directory lists, or the loose files. Never includes recovered ones.</summary>
     public required IReadOnlyList<CanvasRef> Live { get; init; }
+
+    /// <summary>
+    /// Opens whatever backs this source, reading a container once.
+    /// </summary>
+    /// <remarks>
+    /// This is what lets a caller stop branching on <see cref="IsLooseFiles"/>: the loose group has
+    /// no bytes to read and the container has, and both answer the same two questions afterwards.
+    /// </remarks>
+    public ITextureSource Open() =>
+        IsLooseFiles ? LooseTextureSource.Instance : OmtTextureSource.Open(Path);
 }
 
 /// <summary>
@@ -202,87 +221,47 @@ public static class CanvasCatalog
         return found;
     }
 
-    /// <summary>Decodes a container-backed canvas from bytes the caller already holds.</summary>
-    public static CanvasImage Decode(CanvasRef item, ReadOnlySpan<byte> containerBytes)
-    {
-        ArgumentNullException.ThrowIfNull(item);
-
-        if (item.Origin == CanvasOrigin.LooseFile)
-        {
-            return DecodeLoose(item.SourcePath);
-        }
-
-        return OmCvDecoder.Decode(containerBytes.Slice(item.Offset, item.Length), item.Name);
-    }
-
-    /// <summary>
-    /// Decodes a loose image to RGBA.
-    /// </summary>
-    /// <remarks>
-    /// The format is sniffed rather than taken from the extension: <c>png/yokspy.png</c> is a Windows
-    /// bitmap under a <c>.png</c> name.
-    /// </remarks>
-    public static CanvasImage DecodeLoose(string path)
-    {
-        using var image = Image.Load<Rgba32>(path);
-        var rgba = new byte[image.Width * image.Height * 4];
-        image.CopyPixelDataTo(rgba);
-        return new CanvasImage(image.Width, image.Height, 32, rgba);
-    }
-
     private static List<CanvasRef> ReadLoose(string root, CancellationToken cancellationToken)
     {
         var found = new List<CanvasRef>();
 
-        // The same two directories GameTextureLibrary indexes: png/ holds the textures, and the
-        // install root holds fontsmall.png and green_font.png.
-        foreach (var directory in new[] { System.IO.Path.Combine(root, "png"), root })
+        foreach (var file in LooseImageIndex.Enumerate(root, cancellationToken))
         {
-            if (!Directory.Exists(directory))
-            {
-                continue;
-            }
-
-            foreach (var file in Directory.EnumerateFiles(directory, "*.png"))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                found.Add(DescribeLoose(file));
-            }
+            found.Add(DescribeLoose(root, file));
         }
 
         found.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
         return found;
     }
 
-    private static CanvasRef DescribeLoose(string file)
+    private static CanvasRef DescribeLoose(string root, string file)
     {
-        CanvasInfo? info = null;
         var length = 0;
-
         try
         {
             length = (int)new FileInfo(file).Length;
-
-            // Identify reads the header only, so this stays a listing rather than a decode.
-            var identified = Image.Identify(file);
-            info = new CanvasInfo(
-                identified.Width, identified.Height, identified.PixelType.BitsPerPixel,
-                RowBytes: 0, Version: 0, PackUnitSize: 0, HasTransparency: false,
-                PaletteKind: "none", PaletteEntries: 0);
         }
-        catch (Exception ex) when (ex is UnknownImageFormatException or InvalidImageContentException
-                                      or IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // A file that will not identify still belongs in the listing; it just has no facts.
+            // A file that will not stat still belongs in the listing; it just has no size.
         }
+
+        var directory = System.IO.Path.GetDirectoryName(file);
+        var relative = directory is null
+            ? ""
+            : System.IO.Path.GetRelativePath(root, directory);
 
         return new CanvasRef
         {
             Origin = CanvasOrigin.LooseFile,
             SourcePath = file,
             Name = System.IO.Path.GetFileNameWithoutExtension(file),
+            RelativeDirectory = relative is "." ? "" : relative,
             Length = length,
-            Info = info,
+
+            // Header only, so this stays a listing rather than a decode. A file that will not
+            // identify still belongs in the listing; it just has no facts.
+            Info = LooseImageFile.Identify(file),
         };
     }
 }

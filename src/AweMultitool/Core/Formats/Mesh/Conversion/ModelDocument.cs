@@ -26,6 +26,19 @@ public sealed class ModelDocument
     /// <summary>Timing for the morph targets carried by this document's primitives.</summary>
     public ModelMorphAnimation? Animation { get; set; }
 
+    /// <summary>
+    /// The skins this document's nodes deform through, or empty for the morph-only games.
+    /// </summary>
+    /// <remarks>
+    /// A non-empty list is what tells the exporter to take its node-tree path instead of flattening
+    /// the hierarchy into world matrices: a skeleton cannot survive flattening. The generations that
+    /// animate by whole-mesh morph never fill this, so their export is unchanged.
+    /// </remarks>
+    public List<ModelSkin> Skins { get; } = [];
+
+    /// <summary>The skeletal animation clips, each a set of per-bone transform tracks.</summary>
+    public List<ModelSkeletalAnimation> SkeletalAnimations { get; } = [];
+
     public int TriangleCount { get; set; }
 
     /// <summary>
@@ -122,6 +135,23 @@ public sealed class ModelNode
 
     public Matrix4x4 Transform { get; init; } = Matrix4x4.Identity;
 
+    /// <summary>
+    /// The skin in <see cref="ModelDocument.Skins"/> that deforms this node's mesh, or
+    /// <see langword="null"/> for rigid geometry.
+    /// </summary>
+    public int? SkinIndex { get; init; }
+
+    /// <summary>
+    /// The node's local transform as separate translation, rotation and scale, or
+    /// <see langword="null"/> to use <see cref="Transform"/>.
+    /// </summary>
+    /// <remarks>
+    /// glTF animation targets translation, rotation and scale as separate channels, so a skeleton
+    /// carries them apart rather than as one matrix a channel would have to decompose. When set it
+    /// must compose to <see cref="Transform"/>, so the flattening path can keep reading the matrix.
+    /// </remarks>
+    public ModelTrs? LocalTrs { get; init; }
+
     public List<int> ChildNodeIndices { get; } = [];
 
     /// <summary>
@@ -213,6 +243,13 @@ public sealed class ModelPrimitive
     public required int[] Indices { get; init; }
 
     /// <summary>
+    /// Per-vertex skin bindings running parallel to <see cref="Vertices"/>, or <see langword="null"/>
+    /// for rigid geometry. It is a separate array rather than fields on <see cref="ModelVertex"/> so
+    /// that the morph-only pipeline that fills the vertex never has to know skinning exists.
+    /// </summary>
+    public IReadOnlyList<ModelVertexSkin>? VertexSkin { get; init; }
+
+    /// <summary>
     /// Vertex position deltas from the rest pose, one array per animation frame after the first.
     /// Each inner array runs parallel to <see cref="Vertices"/>.
     /// </summary>
@@ -231,6 +268,56 @@ public readonly record struct ModelVertex(
     Vector3 Normal,
     Vector4 Color,
     Vector2 TexCoord);
+
+/// <summary>A node's local transform kept as its separate translation, rotation and scale.</summary>
+public readonly record struct ModelTrs(Vector3 Translation, Quaternion Rotation, Vector3 Scale);
+
+/// <summary>
+/// One vertex's skin binding: up to four joints and their weights.
+/// </summary>
+/// <remarks>
+/// <see cref="Joints"/> holds indices into the owning skin's joint list — glTF <c>JOINTS_0</c>
+/// semantics — not node indices. Weights are expected to sum to one; a reader that finds more than
+/// four influences keeps the four largest and renormalises.
+/// </remarks>
+public readonly record struct ModelVertexSkin(Vector4 Joints, Vector4 Weights);
+
+/// <summary>The skeleton a skinned mesh deforms through.</summary>
+public sealed class ModelSkin
+{
+    public required string Name { get; init; }
+
+    /// <summary>The nodes that are joints, in the order the vertices' joint indices address them.</summary>
+    public required int[] JointNodeIndices { get; init; }
+
+    /// <summary>The inverse bind matrix for each joint, parallel to <see cref="JointNodeIndices"/>.</summary>
+    public required Matrix4x4[] InverseBindMatrices { get; init; }
+
+    /// <summary>The node the skeleton is rooted at, when one is distinguished.</summary>
+    public int? SkeletonRootNodeIndex { get; init; }
+}
+
+/// <summary>One bone's animation: keyframed translation, rotation and scale over shared times.</summary>
+/// <remarks>
+/// Any of the three channels may be <see langword="null"/> when the bone does not animate it. Each
+/// non-null channel runs parallel to <paramref name="Times"/>.
+/// </remarks>
+public sealed record ModelBoneTrack(
+    int NodeIndex,
+    IReadOnlyList<float> Times,
+    IReadOnlyList<Vector3>? Translations,
+    IReadOnlyList<Quaternion>? Rotations,
+    IReadOnlyList<Vector3>? Scales);
+
+/// <summary>A skeletal animation clip — one set of per-bone tracks.</summary>
+public sealed class ModelSkeletalAnimation
+{
+    public required string Name { get; init; }
+
+    public List<ModelBoneTrack> Tracks { get; } = [];
+
+    public float Duration { get; set; }
+}
 
 public sealed class RenderMaterial
 {

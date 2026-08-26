@@ -14,6 +14,8 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
 using GltfVertex = VertexBuilder<VertexPositionNormal, VertexColor1Texture1, VertexEmpty>;
 using GltfMesh = MeshBuilder<VertexPositionNormal, VertexColor1Texture1, VertexEmpty>;
+using SkinnedGltfVertex = VertexBuilder<VertexPositionNormal, VertexColor1Texture1, VertexJoints4>;
+using SkinnedGltfMesh = MeshBuilder<VertexPositionNormal, VertexColor1Texture1, VertexJoints4>;
 
 /// <summary>
 /// Builds a glTF 2.0 binary (GLB) from a <see cref="ModelDocument"/>.
@@ -73,6 +75,14 @@ public static class GltfModelExporter
         var materials = document.Materials
             .Select(m => BuildMaterial(m, document.Textures, bakedAlpha))
             .ToArray();
+
+        // A skinned document cannot be flattened — its skeleton has to survive as a node tree — so it
+        // takes an entirely separate path. Everything below is the rigid, flattening path unchanged.
+        if (document.Skins.Count > 0)
+        {
+            return BuildSkinnedModel(document, scene, materials);
+        }
+
         var totalTriangles = 0;
 
         var roots = document.Scenes.Count > 0
@@ -96,6 +106,252 @@ public static class GltfModelExporter
         AddMorphAnimation(model, document);
         GltfNormalSmoother.SmoothNormals(model);
         return (model, totalTriangles);
+    }
+
+    /// <summary>
+    /// The skinned path: the node hierarchy is reproduced as a glTF node tree so the skeleton
+    /// survives, meshes bind to their skin's joints, and each bone track becomes a node animation.
+    /// </summary>
+    /// <remarks>
+    /// Nothing here touches the rigid path's methods, so a document with no skins never reaches it
+    /// and its export is byte-identical to before.
+    /// </remarks>
+    private static (ModelRoot? Model, int Triangles) BuildSkinnedModel(
+        ModelDocument document, SceneBuilder scene, IReadOnlyList<MaterialBuilder> materials)
+    {
+        var builders = new NodeBuilder?[document.Nodes.Count];
+        var visited = new HashSet<int>();
+        foreach (var root in SkinnedRoots(document))
+        {
+            BuildNodeTree(document, root, null, builders, visited);
+        }
+
+        var totalTriangles = 0;
+        var meshCache = new Dictionary<int, GltfMesh?>();
+
+        for (var i = 0; i < document.Nodes.Count; i++)
+        {
+            var node = document.Nodes[i];
+            if (builders[i] is not { } nb ||
+                node.MeshIndex is not { } meshIndex ||
+                (uint)meshIndex >= (uint)document.Meshes.Count)
+            {
+                continue;
+            }
+
+            if (node.SkinIndex is { } skinIndex && (uint)skinIndex < (uint)document.Skins.Count)
+            {
+                totalTriangles += AddSkinnedMesh(
+                    document, scene, materials, meshIndex, document.Skins[skinIndex], builders);
+            }
+            else
+            {
+                // A rigid mesh inside a skinned document rides its own node, not a joint.
+                var (mesh, triangles) = GetOrBuildMesh(document, materials, meshIndex, meshCache);
+                if (mesh is not null)
+                {
+                    scene.AddRigidMesh(mesh, nb);
+                    totalTriangles += triangles;
+                }
+            }
+        }
+
+        if (totalTriangles == 0)
+        {
+            return (null, 0);
+        }
+
+        WireSkeletalAnimations(document, builders);
+
+        var model = scene.ToGltf2();
+        AddMorphAnimation(model, document);
+        GltfNormalSmoother.SmoothNormals(model);
+        return (model, totalTriangles);
+    }
+
+    /// <summary>The topological roots: scene roots when given, otherwise nodes no node parents.</summary>
+    private static IEnumerable<int> SkinnedRoots(ModelDocument document)
+    {
+        if (document.Scenes.Count > 0)
+        {
+            return document.Scenes.SelectMany(static s => s.RootNodeIndices).Distinct();
+        }
+
+        var children = new HashSet<int>();
+        foreach (var node in document.Nodes)
+        {
+            foreach (var child in node.ChildNodeIndices)
+            {
+                children.Add(child);
+            }
+        }
+
+        return Enumerable.Range(0, document.Nodes.Count).Where(index => !children.Contains(index));
+    }
+
+    /// <summary>Reproduces one node and its descendants as a <see cref="NodeBuilder"/> subtree.</summary>
+    private static void BuildNodeTree(
+        ModelDocument document, int index, NodeBuilder? parent, NodeBuilder?[] builders, HashSet<int> visited)
+    {
+        if ((uint)index >= (uint)document.Nodes.Count || !visited.Add(index))
+        {
+            return;
+        }
+
+        var node = document.Nodes[index];
+        var nb = parent is null ? new NodeBuilder(node.Name) : parent.CreateNode(node.Name);
+        if (node.LocalTrs is { } trs)
+        {
+            nb.WithLocalScale(trs.Scale).WithLocalRotation(trs.Rotation).WithLocalTranslation(trs.Translation);
+        }
+        else
+        {
+            nb.LocalMatrix = node.Transform;
+        }
+
+        builders[index] = nb;
+        foreach (var child in node.ChildNodeIndices)
+        {
+            BuildNodeTree(document, child, nb, builders, visited);
+        }
+    }
+
+    /// <summary>Builds a skinned mesh and binds it to its skin's joints, with the IR's bind matrices.</summary>
+    private static int AddSkinnedMesh(
+        ModelDocument document, SceneBuilder scene, IReadOnlyList<MaterialBuilder> materials,
+        int meshIndex, ModelSkin skin, NodeBuilder?[] builders)
+    {
+        var bindings = new (NodeBuilder Joint, Matrix4x4 InverseBindMatrix)[skin.JointNodeIndices.Length];
+        for (var j = 0; j < bindings.Length; j++)
+        {
+            var nodeIndex = skin.JointNodeIndices[j];
+            if ((uint)nodeIndex >= (uint)builders.Length || builders[nodeIndex] is not { } joint)
+            {
+                return 0;   // a skin whose joints were never built cannot be posed
+            }
+
+            bindings[j] = (joint, skin.InverseBindMatrices[j]);
+        }
+
+        var modelMesh = document.Meshes[meshIndex];
+        var mesh = new SkinnedGltfMesh(modelMesh.Name);
+        var triangles = 0;
+        foreach (var primitive in modelMesh.Primitives)
+        {
+            var builder = mesh.UsePrimitive(ResolveMaterial(primitive, materials));
+            triangles += AddSkinnedTriangles(builder, primitive, bindings.Length);
+        }
+
+        if (triangles == 0)
+        {
+            return 0;
+        }
+
+        scene.AddSkinnedMesh(mesh, bindings);
+        return triangles;
+    }
+
+    private static int AddSkinnedTriangles(
+        PrimitiveBuilder<MaterialBuilder, VertexPositionNormal, VertexColor1Texture1, VertexJoints4> builder,
+        ModelPrimitive primitive, int jointCount)
+    {
+        if (primitive.Indices.Length % 3 != 0)
+        {
+            throw new InvalidDataException(
+                $"Mesh primitive '{primitive.Name}' has {primitive.Indices.Length} indices; " +
+                "triangle indices must come in complete triples.");
+        }
+
+        var triangles = 0;
+        for (var i = 0; i + 2 < primitive.Indices.Length; i += 3)
+        {
+            var ia = primitive.Indices[i];
+            var ib = primitive.Indices[i + 1];
+            var ic = primitive.Indices[i + 2];
+
+            if ((uint)ia >= (uint)primitive.Vertices.Length ||
+                (uint)ib >= (uint)primitive.Vertices.Length ||
+                (uint)ic >= (uint)primitive.Vertices.Length)
+            {
+                continue;
+            }
+
+            builder.AddTriangle(
+                MakeSkinnedVertex(primitive, ia, jointCount),
+                MakeSkinnedVertex(primitive, ib, jointCount),
+                MakeSkinnedVertex(primitive, ic, jointCount));
+            triangles++;
+        }
+
+        return triangles;
+    }
+
+    private static SkinnedGltfVertex MakeSkinnedVertex(ModelPrimitive primitive, int index, int jointCount)
+    {
+        var vertex = primitive.Vertices[index];
+        var geometry = new VertexPositionNormal(vertex.Position, vertex.Normal);
+        var material = new VertexColor1Texture1(vertex.Color, vertex.TexCoord);
+        var skin = primitive.VertexSkin is { } bindings && index < bindings.Count
+            ? MakeJoints(bindings[index], jointCount)
+            : new VertexJoints4(0);
+        return new SkinnedGltfVertex(geometry, material, skin);
+    }
+
+    private static VertexJoints4 MakeJoints(ModelVertexSkin binding, int jointCount)
+    {
+        Span<float> indices = [binding.Joints.X, binding.Joints.Y, binding.Joints.Z, binding.Joints.W];
+        Span<float> weights = [binding.Weights.X, binding.Weights.Y, binding.Weights.Z, binding.Weights.W];
+
+        var pairs = new (int, float)[4];
+        for (var k = 0; k < 4; k++)
+        {
+            var joint = (int)indices[k];
+            pairs[k] = ((uint)joint < (uint)jointCount ? joint : 0, weights[k]);
+        }
+
+        return new VertexJoints4(pairs);
+    }
+
+    private static void WireSkeletalAnimations(ModelDocument document, NodeBuilder?[] builders)
+    {
+        foreach (var clip in document.SkeletalAnimations)
+        {
+            foreach (var track in clip.Tracks)
+            {
+                if ((uint)track.NodeIndex >= (uint)builders.Length || builders[track.NodeIndex] is not { } joint)
+                {
+                    continue;
+                }
+
+                var times = track.Times;
+                if (track.Translations is { } translations)
+                {
+                    var curve = joint.UseTranslation(clip.Name);
+                    for (var k = 0; k < times.Count && k < translations.Count; k++)
+                    {
+                        curve.SetPoint(times[k], translations[k]);
+                    }
+                }
+
+                if (track.Rotations is { } rotations)
+                {
+                    var curve = joint.UseRotation(clip.Name);
+                    for (var k = 0; k < times.Count && k < rotations.Count; k++)
+                    {
+                        curve.SetPoint(times[k], rotations[k]);
+                    }
+                }
+
+                if (track.Scales is { } scales)
+                {
+                    var curve = joint.UseScale(clip.Name);
+                    for (var k = 0; k < times.Count && k < scales.Count; k++)
+                    {
+                        curve.SetPoint(times[k], scales[k]);
+                    }
+                }
+            }
+        }
     }
 
     /// <summary>

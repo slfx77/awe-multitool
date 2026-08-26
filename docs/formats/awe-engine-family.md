@@ -79,8 +79,11 @@ corpus offers.
 The one binary format left is the level itself: 16 extensionless files under `*/levelfile/`, up to
 5.7 MB each, holding the same entity model as a stream of **fixed-width padded key/value records**
 (a 32-byte key slot followed by a 97-byte value slot). Entity types appear as reversed fourCCs
-matching `baseid` — `RPS2` on disc for `2spr` — and 114 of the 145 property names used by the `.def`
-files appear verbatim inside them. Reading it needs no type table: the file names its own fields.
+matching `baseid` — `RPS2` on disc for `2spr` — and the property names used by the `.def` files
+appear verbatim inside them. Reading it needs no type table: the file names its own fields. **This is
+done** — the `entity` verb reads all three formats, every one of the 16 level files consuming to the
+exact byte (5,633 objects, 217,998 properties), the `.def` files last-wins, and the `.txt` scripts
+split from prose. See [awe-gen4-entities.md](awe-gen4-entities.md).
 
 That the container survived generation 2 unchanged is the reason this tool reaches so far: the
 canvases and sounds inside are bit-identical in kind to Jimmy's.

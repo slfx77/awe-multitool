@@ -53,13 +53,15 @@ AweMultitool canvas  extracted -o png
 AweMultitool audio   extracted -o wav
 ```
 
-The later games add two more verbs. `script` decodes the obfuscated tables that carry every line of
-dialogue and every gameplay script, and `scene` reads the room descriptions — the layer list, the
-walkable-area grid and the chapter index:
+The later games add three more verbs. `script` decodes the obfuscated tables that carry every line of
+dialogue and every gameplay script, `scene` reads the room descriptions — the layer list, the
+walkable-area grid and the chapter index — and `entity` reads the fourth generation's plain-text
+entities: the level files, the `.def` class descriptions and the `.txt` scripts:
 
 ```
 AweMultitool script extracted -o txt --tsv dialogue.tsv
 AweMultitool scene  extracted -j json --grid grids --render rooms
+AweMultitool entity extracted -o out --json json --grid grids
 ```
 
 ## Playing Jimmy Neutron on Windows 11

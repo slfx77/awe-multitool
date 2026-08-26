@@ -72,6 +72,16 @@ Write-Host ""
 
 foreach ($name in $Target) {
     $path = Resolve-Target $name
+
+    # analyzeHeadless.bat parses its arguments through cmd `if` blocks that break on the spaces and
+    # parentheses in a build directory name ("(2004-9-3, PC - Final)" -> ") was unexpected"). Stage
+    # the binary in a paren-free temp directory under its real filename, so the imported program
+    # keeps the name later -process runs expect, and import from there.
+    $stageDir = Join-Path $env:TEMP ("awe_ghidra_" + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+    $staged = Join-Path $stageDir $name
+    Copy-Item -LiteralPath $path -Destination $staged -Force
+
     $logPath = Join-Path $outputDir ("import_" + $name + ".log")
     $stdoutPath = $logPath + ".stdout"
     $stderrPath = $logPath + ".stderr"
@@ -81,16 +91,26 @@ foreach ($name in $Target) {
     Write-Host "Log:   $logPath"
     Write-Host ""
 
-    # analyzeHeadless.bat misbehaves when started directly from PowerShell, so go through
-    # cmd.exe /c call and let the batch file set up its own environment.
-    $cmdCommand = "call `"$analyzeHeadless`" `"$ProjectDir`" `"$Project`" -import `"$path`" -overwrite -analysisTimeoutPerFile 1800"
+    # analyzeHeadless.bat misbehaves when started directly from PowerShell, so it runs through
+    # cmd.exe and sets up its own environment. The invocation is written to a temporary .cmd file
+    # rather than passed as a /c string: the build paths contain spaces and parentheses, and cmd
+    # reading a quoted line from a file treats them literally, where Start-Process re-quoting an
+    # argument array mangles the parens into grouping operators ("was unexpected at this time").
+    $runner = Join-Path $env:TEMP ("ghidra_run_" + [guid]::NewGuid().ToString('N') + ".cmd")
+    Set-Content -Path $runner -Encoding ASCII -Value @(
+        "@echo off",
+        "call `"$analyzeHeadless`" `"$ProjectDir`" `"$Project`" -import `"$staged`" -overwrite -analysisTimeoutPerFile 1800"
+    )
 
     $process = Start-Process `
         -FilePath "cmd.exe" `
-        -ArgumentList @("/c", $cmdCommand) `
+        -ArgumentList @("/c", "`"$runner`"") `
         -Wait -PassThru -NoNewWindow `
         -RedirectStandardOutput $stdoutPath `
         -RedirectStandardError $stderrPath
+
+    Remove-Item $runner -ErrorAction SilentlyContinue
+    Remove-Item $stageDir -Recurse -Force -ErrorAction SilentlyContinue
 
     @(
         if (Test-Path $stdoutPath) { Get-Content $stdoutPath }

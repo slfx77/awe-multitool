@@ -26,15 +26,29 @@
 #
 # Output: ../src/AweMultitool/Assets/gam-classes.json
 
-import struct, os, re, json, sys, collections
+import struct, os, re, json, sys, collections, argparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pe
 
-ROOT = r'c:\Users\mmc99\source\repos\AweMultitool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
-EXE = os.path.join(ROOT, 'Neutron.exe')
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                   '..', '..', 'src', 'AweMultitool', 'Assets', 'gam-classes.json')
+# The corpus root is derived from this script's location rather than hardcoded, so the script runs
+# wherever the repository is checked out. --build selects which game's executable to read; the
+# defaults reproduce the committed Jimmy Neutron gam-classes.json byte for byte.
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+ASSETS = os.path.join(REPO_ROOT, 'src', 'AweMultitool', 'Assets')
+DEFAULT_BUILD = 'Jimmy Neutron Boy Genius (2001-10-1, PC - Final)'
+
+_ap = argparse.ArgumentParser(description='Recover the .gam entity class tables from an AWE executable.')
+_ap.add_argument('--build', default=DEFAULT_BUILD,
+                 help='the Sample/Builds/<name> directory holding the executable')
+_ap.add_argument('--exe', default='Neutron.exe', help='the executable within the build DATA1')
+_ap.add_argument('--out', default=os.path.join(ASSETS, 'gam-classes.json'),
+                 help='the class-registry JSON to write')
+_args = _ap.parse_args()
+
+ROOT = os.path.join(REPO_ROOT, 'Sample', 'Builds', _args.build, 'DATA1')
+EXE = os.path.join(ROOT, _args.exe)
+OUT = _args.out
 
 b, base, secs = pe.load(EXE)
 text = next(s for s in secs if s[0] == '.text')

@@ -4,9 +4,10 @@ Headless Ghidra creates the analyzed project; the interactive UI does the renami
 recovery and subsystem mapping. Modelled on the same-era pipeline at
 `OTWINRe/tools/ghidra/otwin32/`.
 
-**Status: untested as written.** The scripts under `scripts/` are the ones that actually produced
-this session's decompilation, but they ran from an ad-hoc directory; `run_import.ps1` has not been
-executed in this layout. Expect to fix a path before the first run succeeds.
+The import harness is now the generalised [`../run_import.ps1`](../run_import.ps1), which takes
+`-Project`, `-Build` and `-Target`; the `run_import.ps1` beside this file is a thin wrapper that
+calls it with the three Jimmy binaries. `sync_scripts.ps1` lives at [`../sync_scripts.ps1`](../sync_scripts.ps1)
+and copies every `scripts/*.java` under `tools/ghidra/` onto Ghidra's search path.
 
 ## Targets
 
@@ -28,8 +29,16 @@ because the game barely touches Win32 directly.
 powershell -ExecutionPolicy Bypass -File tools\ghidra\neutron\run_import.ps1
 ```
 
+or, equivalently, straight through the generalised script:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\ghidra\run_import.ps1 `
+    -Project Neutron -Build "Jimmy Neutron Boy Genius (2001-10-1, PC - Final)" `
+    -Target Neutron.exe, NeutronSW.exe, OMT2.dll
+```
+
 Ghidra 12.0.2 is expected at `C:\tools\ghidra_12.0.2_PUBLIC`; set `GHIDRA_HOME` to override.
-`-ExeOnly` / `-DllOnly` narrow the import.
+The wrapper's `-ExeOnly` / `-DllOnly` narrow the import.
 
 Pass **`-Pristine`** to import `Sample/Backups/*.orig` instead of the installed copies. The installed
 `Neutron.exe` and `NeutronSW.exe` carry the disc-check patch, so their routine at `0x0045E860` /
@@ -47,12 +56,12 @@ that indirection.
 ## Post-scripts
 
 `scripts/` holds the headless post-scripts. Ghidra only finds scripts on its own search path, so
-copy them into `%USERPROFILE%\ghidra_scripts` (which is on that path by default) before a headless
-run that uses them. `run_import.ps1` calls `sync_scripts.ps1` for this if that helper is present;
-there is no such helper here yet, so copy by hand for now:
+they have to be copied into `%USERPROFILE%\ghidra_scripts` (which is on that path by default) before
+a headless run that uses them. `run_import.ps1` calls [`../sync_scripts.ps1`](../sync_scripts.ps1)
+for this; run that helper by hand after editing a script:
 
 ```powershell
-Copy-Item tools\ghidra\neutron\scripts\*.java $env:USERPROFILE\ghidra_scripts\
+powershell -ExecutionPolicy Bypass -File tools\ghidra\sync_scripts.ps1
 ```
 
 Then run one against an already-imported program with `-process` and `-noanalysis`:

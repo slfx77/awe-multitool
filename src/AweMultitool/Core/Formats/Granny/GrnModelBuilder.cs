@@ -183,8 +183,8 @@ public static class GrnModelBuilder
                     vertex = vertices.Count;
                     map[(position, texel)] = vertex;
                     vertices.Add(new ModelVertex(
-                        Vec3(pos, position * Vec3Stride),
-                        position < normalCount ? Vec3(nrm, position * Vec3Stride) : Vector3.UnitZ,
+                        ZUpToYUp(Vec3(pos, position * Vec3Stride)),
+                        position < normalCount ? ZUpToYUp(Vec3(nrm, position * Vec3Stride)) : Vector3.UnitY,
                         Vector4.One,
                         texel < uvCount ? Vec2(uv, UvHeader + (texel * UvStride)) : Vector2.Zero));
                     vertexSkins.Add(bindings[position]);
@@ -274,6 +274,17 @@ public static class GrnModelBuilder
 
     private static Vector3 Vec3(ReadOnlySpan<byte> span, int offset) =>
         new(LittleEndian.F32(span, offset), LittleEndian.F32(span, offset + 4), LittleEndian.F32(span, offset + 8));
+
+    /// <summary>
+    /// Rotates a Granny (3ds Max, Z-up) vector into glTF's Y-up frame — the −90° turn about X that
+    /// stands the models upright and faces them at the camera.
+    /// </summary>
+    /// <remarks>
+    /// Baked into the mesh here rather than applied to the rig because at the bind pose the skin
+    /// matrices are the identity — the bones' inverse-bind space cancels — so a baked position passes
+    /// straight through. Skeletal animation will instead rotate the whole rig, once it lands.
+    /// </remarks>
+    private static Vector3 ZUpToYUp(Vector3 v) => new(v.X, v.Z, -v.Y);
 
     private static Vector2 Vec2(ReadOnlySpan<byte> span, int offset) =>
         new(LittleEndian.F32(span, offset), LittleEndian.F32(span, offset + 4));

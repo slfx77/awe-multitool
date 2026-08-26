@@ -22,6 +22,7 @@ public static class Program
         GamCommand.Create,
         ScriptCommand.Create,
         SceneCommand.Create,
+        EntityCommand.Create,
         CaptureCommand.Create,
         FixCommand.Create,
     ];

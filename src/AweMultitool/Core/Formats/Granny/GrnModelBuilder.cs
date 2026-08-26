@@ -1,0 +1,280 @@
+using System.Numerics;
+using AweMultitool.Core.BinaryIO;
+using AweMultitool.Core.Formats.Mesh.Conversion;
+
+namespace AweMultitool.Core.Formats.Granny;
+
+/// <summary>
+/// Turns a Granny 1 file into a skinned <see cref="ModelDocument"/>: the skeleton becomes a node tree
+/// and a skin, the mesh becomes deformable geometry.
+/// </summary>
+/// <remarks>
+/// The geometry needs no vertex-deduplication map, which was the format's one puzzle. The render
+/// vertices are the positions one-to-one, and the triangle list (<c>0901</c>) interleaves the real
+/// faces with a secondary split representation: real triangle <c>i</c> is words <c>6i, 6i+1, 6i+2</c>,
+/// and those three values already index the positions. Per-corner texture coordinates come from
+/// <c>0e06</c>, whose entry <c>i</c> is aligned to real triangle <c>i</c>; normals are per position.
+/// </remarks>
+public static class GrnModelBuilder
+{
+    private const int Bone = 0x0506;
+    private const int Positions = 0x0801;
+    private const int Normals = 0x0802;
+    private const int TexCoords = 0x0803;
+    private const int Topology = 0x0901;
+    private const int Skin = 0x0702;
+    private const int UvIndices = 0x0e06;
+
+    private const int Vec3Stride = 12;
+    private const int UvHeader = 4;      // a u32 dimension word before the f32[3] coordinates
+    private const int UvStride = 12;
+    private const int UvEntryStride = 16; // one 0e06 entry: u32 seq + u32[3] uv indices
+
+    /// <summary>Builds a skinned document, or returns null when the file carries no mesh.</summary>
+    public static ModelDocument? Build(GrannyFile grn, string name)
+    {
+        ArgumentNullException.ThrowIfNull(grn);
+        var body = grn.Body;
+        if (body is null)
+        {
+            return null;
+        }
+
+        var bones = body.OfCode(Bone).ToArray();
+        var positions = body.FirstOfCode(Positions);
+        var topology = body.FirstOfCode(Topology);
+        var uvIndices = body.FirstOfCode(UvIndices);
+        if (bones.Length == 0 || positions is null || topology is null || uvIndices is null)
+        {
+            return null;
+        }
+
+        var document = new ModelDocument { Name = name };
+        document.Skins.Add(BuildSkeleton(document, bones));
+
+        var mesh = BuildMesh(name, positions, body.FirstOfCode(Normals),
+            body.FirstOfCode(TexCoords), topology, uvIndices, body.FirstOfCode(Skin), bones.Length);
+        if (mesh is null)
+        {
+            return null;
+        }
+
+        document.Meshes.Add(mesh);
+        document.Nodes.Add(new ModelNode { Name = "mesh", MeshIndex = 0, SkinIndex = 0 });
+        var meshNode = document.Nodes.Count - 1;
+
+        var scene = new ModelScene { Name = name };
+        scene.RootNodeIndices.Add(0);
+        scene.RootNodeIndices.Add(meshNode);
+        document.Scenes.Add(scene);
+
+        document.Materials.Add(new RenderMaterial
+        {
+            Name = "granny",
+            DoubleSided = true,     // the two representations disagree on winding; sidestep it
+            Unlit = true,
+        });
+
+        document.RecomputeTriangleCount();
+        return document;
+    }
+
+    private static ModelSkin BuildSkeleton(ModelDocument document, GrannyRecord[] bones)
+    {
+        var local = new Matrix4x4[bones.Length];
+        var world = new Matrix4x4[bones.Length];
+        var parent = new int[bones.Length];
+
+        for (var b = 0; b < bones.Length; b++)
+        {
+            var span = bones[b].Payload.Span;
+            var parentIndex = (int)LittleEndian.U32(span, 0);
+            parent[b] = parentIndex == b ? -1 : parentIndex;   // a bone whose parent is itself is a root
+            local[b] = BoneLocal(span);
+            world[b] = parent[b] >= 0 && parent[b] < b ? local[b] * world[parent[b]] : local[b];
+
+            document.Nodes.Add(new ModelNode { Name = $"bone{b}", Transform = local[b] });
+        }
+
+        for (var b = 0; b < bones.Length; b++)
+        {
+            if (parent[b] >= 0 && parent[b] < bones.Length)
+            {
+                document.Nodes[parent[b]].ChildNodeIndices.Add(b);
+            }
+        }
+
+        var inverseBind = new Matrix4x4[bones.Length];
+        var joints = new int[bones.Length];
+        for (var b = 0; b < bones.Length; b++)
+        {
+            joints[b] = b;
+            inverseBind[b] = Matrix4x4.Invert(world[b], out var inverse) ? inverse : Matrix4x4.Identity;
+        }
+
+        var rootBone = Array.FindIndex(parent, p => p < 0);
+        return new ModelSkin
+        {
+            Name = "skeleton",
+            JointNodeIndices = joints,
+            InverseBindMatrices = inverseBind,
+            SkeletonRootNodeIndex = rootBone < 0 ? 0 : rootBone,
+        };
+    }
+
+    /// <summary>Composes a bone's local transform: scale-shear, then orientation, then position.</summary>
+    private static Matrix4x4 BoneLocal(ReadOnlySpan<byte> span)
+    {
+        var position = new Vector3(LittleEndian.F32(span, 4), LittleEndian.F32(span, 8), LittleEndian.F32(span, 12));
+        var orientation = new Quaternion(
+            LittleEndian.F32(span, 16), LittleEndian.F32(span, 20),
+            LittleEndian.F32(span, 24), LittleEndian.F32(span, 28));
+        var scaleShear = new Matrix4x4(
+            LittleEndian.F32(span, 32), LittleEndian.F32(span, 36), LittleEndian.F32(span, 40), 0,
+            LittleEndian.F32(span, 44), LittleEndian.F32(span, 48), LittleEndian.F32(span, 52), 0,
+            LittleEndian.F32(span, 56), LittleEndian.F32(span, 60), LittleEndian.F32(span, 64), 0,
+            0, 0, 0, 1);
+
+        return scaleShear * Matrix4x4.CreateFromQuaternion(orientation) * Matrix4x4.CreateTranslation(position);
+    }
+
+    private static ModelMesh? BuildMesh(
+        string name, GrannyRecord positions, GrannyRecord? normals,
+        GrannyRecord? texCoords, GrannyRecord topology, GrannyRecord uvIndices, GrannyRecord? skin, int boneCount)
+    {
+        var pos = positions.Payload.Span;
+        ReadOnlySpan<byte> nrm = normals is not null ? normals.Payload.Span : default;
+        ReadOnlySpan<byte> uv = texCoords is not null ? texCoords.Payload.Span : default;
+        var idx = topology.Payload.Span;
+        var e06 = uvIndices.Payload.Span;
+
+        var positionCount = pos.Length / Vec3Stride;
+        var normalCount = nrm.Length / Vec3Stride;
+        var uvCount = uv.Length >= UvHeader ? (uv.Length - UvHeader) / UvStride : 0;
+        var realTriangles = e06.Length >= UvHeader ? (e06.Length - UvHeader) / UvEntryStride : 0;
+        if (positionCount == 0 || realTriangles == 0 || idx.Length < realTriangles * 24)
+        {
+            return null;
+        }
+
+        var bindings = ParseSkin(skin, positionCount, boneCount);
+
+        var map = new Dictionary<(int Position, int Uv), int>();
+        var vertices = new List<ModelVertex>();
+        var vertexSkins = new List<ModelVertexSkin>();
+        var indices = new List<int>();
+
+        for (var i = 0; i < realTriangles; i++)
+        {
+            var triangle = new int[3];
+            var ok = true;
+            for (var j = 0; j < 3; j++)
+            {
+                var position = (int)LittleEndian.U32(idx, (i * 24) + (j * 4));
+                var texel = (int)LittleEndian.U32(e06, UvHeader + (i * UvEntryStride) + 4 + (j * 4));
+                if ((uint)position >= (uint)positionCount)
+                {
+                    ok = false;
+                    break;
+                }
+
+                if (!map.TryGetValue((position, texel), out var vertex))
+                {
+                    vertex = vertices.Count;
+                    map[(position, texel)] = vertex;
+                    vertices.Add(new ModelVertex(
+                        Vec3(pos, position * Vec3Stride),
+                        position < normalCount ? Vec3(nrm, position * Vec3Stride) : Vector3.UnitZ,
+                        Vector4.One,
+                        texel < uvCount ? Vec2(uv, UvHeader + (texel * UvStride)) : Vector2.Zero));
+                    vertexSkins.Add(bindings[position]);
+                }
+
+                triangle[j] = vertex;
+            }
+
+            if (ok)
+            {
+                indices.Add(triangle[0]);
+                indices.Add(triangle[1]);
+                indices.Add(triangle[2]);
+            }
+        }
+
+        if (indices.Count == 0)
+        {
+            return null;
+        }
+
+        var mesh = new ModelMesh { Name = name };
+        mesh.Primitives.Add(new ModelPrimitive
+        {
+            Name = name,
+            MaterialIndex = 0,
+            Vertices = [.. vertices],
+            Indices = [.. indices],
+            VertexSkin = vertexSkins,
+        });
+        return mesh;
+    }
+
+    /// <summary>
+    /// Parses the per-position skin bindings — <c>0702</c> is <c>{count, bones, maxInfluences}</c>
+    /// then, per position, an influence count and that many <c>{bone, weight}</c> pairs.
+    /// </summary>
+    private static ModelVertexSkin[] ParseSkin(GrannyRecord? skin, int positionCount, int boneCount)
+    {
+        var bindings = new ModelVertexSkin[positionCount];
+        Array.Fill(bindings, new ModelVertexSkin(Vector4.Zero, new Vector4(1, 0, 0, 0)));
+        if (skin is null || skin.Payload.Length < 12)
+        {
+            return bindings;
+        }
+
+        var span = skin.Payload.Span;
+        var offset = 12;
+        Span<float> joints = stackalloc float[4];
+        Span<float> weights = stackalloc float[4];
+        for (var v = 0; v < positionCount; v++)
+        {
+            if (offset + 4 > span.Length)
+            {
+                break;
+            }
+
+            var influences = (int)LittleEndian.U32(span, offset);
+            offset += 4;
+
+            joints.Clear();
+            weights.Clear();
+            for (var k = 0; k < influences; k++)
+            {
+                if (offset + 8 > span.Length)
+                {
+                    break;
+                }
+
+                var bone = (int)LittleEndian.U32(span, offset);
+                var weight = LittleEndian.F32(span, offset + 4);
+                offset += 8;
+                if (k < 4)
+                {
+                    joints[k] = bone < boneCount ? bone : 0;
+                    weights[k] = weight;
+                }
+            }
+
+            bindings[v] = new ModelVertexSkin(
+                new Vector4(joints[0], joints[1], joints[2], joints[3]),
+                new Vector4(weights[0], weights[1], weights[2], weights[3]));
+        }
+
+        return bindings;
+    }
+
+    private static Vector3 Vec3(ReadOnlySpan<byte> span, int offset) =>
+        new(LittleEndian.F32(span, offset), LittleEndian.F32(span, offset + 4), LittleEndian.F32(span, offset + 8));
+
+    private static Vector2 Vec2(ReadOnlySpan<byte> span, int offset) =>
+        new(LittleEndian.F32(span, offset), LittleEndian.F32(span, offset + 4));
+}

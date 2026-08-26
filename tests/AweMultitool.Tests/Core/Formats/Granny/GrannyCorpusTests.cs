@@ -1,0 +1,77 @@
+using AweMultitool.Core.Formats.Granny;
+using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Tests.Helpers;
+using Xunit;
+
+namespace AweMultitool.Tests.Core.Formats.Granny;
+
+/// <summary>Acceptance gates for the Granny 1 reader and its skinned export.</summary>
+public sealed class GrannyCorpusTests(TestPaths paths)
+{
+    private const int ExpectedGrannyFiles = 1_063;
+
+    /// <summary>
+    /// The two hero characters build a skinned document whose geometry matches the decode — the real
+    /// triangle count is the <c>0e06</c> count — and export to a valid skinned glTF.
+    /// </summary>
+    [CorpusFact]
+    public void TheHeroCharactersExportToValidSkinnedGlb()
+    {
+        var negatron = paths.Build(AweGame.JimmyVsNegatron);
+        var employee = paths.Build(AweGame.EmployeeOfTheMonth);
+        Assert.SkipWhen(negatron is null || employee is null, "The Granny games are not staged.");
+
+        Check(negatron!.File("grn/jimmybase.grn"), triangles: 698, joints: 35);
+        Check(employee!.File("models/people/SB_Model.grn"), triangles: 1264, joints: 48);
+
+        static void Check(string? path, int triangles, int joints)
+        {
+            Assert.NotNull(path);
+            var grn = GrannyFile.Parse(File.ReadAllBytes(path!), Path.GetFileName(path!));
+            var document = GrnModelBuilder.Build(grn, Path.GetFileNameWithoutExtension(path!));
+
+            Assert.NotNull(document);
+            Assert.Single(document!.Skins);
+            Assert.Equal(joints, document.Skins[0].JointNodeIndices.Length);
+
+            var built = document.Meshes.Sum(mesh => mesh.Primitives.Sum(p => p.Indices.Length / 3));
+            Assert.Equal(triangles, built);
+
+            var (glb, _) = GltfModelExporter.BuildGlbBytes(document);
+            Assert.NotNull(glb);
+            SkinnedGlbAssert.IsSkinned(glb!, Path.GetFileName(path!), minNodes: joints + 1, expectedJoints: joints, expectAnimation: false);
+        }
+    }
+
+    /// <summary>
+    /// Every one of the 1,063 Granny files parses — the container tree closes — and the model files
+    /// among them build a skinned mesh.
+    /// </summary>
+    [CorpusFact]
+    public void EveryGrannyFileParsesAndTheModelsBuildAMesh()
+    {
+        Assert.SkipUnless(paths.GrannyGames.Count == 2, "The Granny games are not staged.");
+
+        var parsed = 0;
+        var models = 0;
+
+        foreach (var build in paths.GrannyGames)
+        {
+            foreach (var file in build.Grn1Files)
+            {
+                var grn = GrannyFile.Parse(File.ReadAllBytes(file), Path.GetFileName(file));
+                parsed++;
+
+                if (GrnModelBuilder.Build(grn, Path.GetFileNameWithoutExtension(file)) is { } document)
+                {
+                    models++;
+                    Assert.NotEmpty(document.Meshes);
+                    Assert.Single(document.Skins);
+                }
+            }
+        }
+
+        Assert.Equal(ExpectedGrannyFiles, parsed);
+        Assert.True(models >= 200, $"only {models} of {parsed} Granny files built a mesh.");
+    }
+}

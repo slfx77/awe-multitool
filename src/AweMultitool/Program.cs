@@ -23,6 +23,7 @@ public static class Program
         ScriptCommand.Create,
         SceneCommand.Create,
         EntityCommand.Create,
+        GrannyCommand.Create,
         CaptureCommand.Create,
         FixCommand.Create,
     ];

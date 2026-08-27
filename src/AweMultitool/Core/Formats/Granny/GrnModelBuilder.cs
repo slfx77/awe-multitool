@@ -18,6 +18,7 @@ namespace AweMultitool.Core.Formats.Granny;
 public static class GrnModelBuilder
 {
     private const int Bone = 0x0506;
+    private const int Strings = 0x0200;
     private const int Positions = 0x0801;
     private const int Normals = 0x0802;
     private const int TexCoords = 0x0803;
@@ -25,13 +26,21 @@ public static class GrnModelBuilder
     private const int Skin = 0x0702;
     private const int UvIndices = 0x0e06;
 
+    private static readonly string[] ImageExtensions = [".bmp", ".tga", ".jpg", ".jpeg", ".png", ".dds"];
+
     private const int Vec3Stride = 12;
     private const int UvHeader = 4;      // a u32 dimension word before the f32[3] coordinates
     private const int UvStride = 12;
     private const int UvEntryStride = 16; // one 0e06 entry: u32 seq + u32[3] uv indices
 
-    /// <summary>Builds a skinned document, or returns null when the file carries no mesh.</summary>
-    public static ModelDocument? Build(GrannyFile grn, string name)
+    /// <summary>
+    /// Builds a skinned document, or returns null when the file carries no mesh.
+    /// </summary>
+    /// <param name="resolveTexture">
+    /// Given the texture name the model records, returns a decoded texture, or null. Left null the
+    /// model is untextured — the internal texture is RAD Bink and cannot be decoded here.
+    /// </param>
+    public static ModelDocument? Build(GrannyFile grn, string name, Func<string, ModelTexture?>? resolveTexture = null)
     {
         ArgumentNullException.ThrowIfNull(grn);
         var body = grn.Body;
@@ -68,12 +77,23 @@ public static class GrnModelBuilder
         scene.RootNodeIndices.Add(meshNode);
         document.Scenes.Add(scene);
 
-        document.Materials.Add(new RenderMaterial
+        var material = new RenderMaterial
         {
             Name = "granny",
             DoubleSided = true,     // the two representations disagree on winding; sidestep it
             Unlit = true,
-        });
+        };
+
+        if (resolveTexture is not null &&
+            TextureName(body) is { } textureName &&
+            resolveTexture(textureName) is { } texture)
+        {
+            document.Textures.Add(texture);
+            material.TextureIndex = 0;
+            material.AlphaMode = texture.HasTransparency ? ModelAlphaMode.Mask : ModelAlphaMode.Opaque;
+        }
+
+        document.Materials.Add(material);
 
         document.RecomputeTriangleCount();
         return document;
@@ -288,4 +308,41 @@ public static class GrnModelBuilder
 
     private static Vector2 Vec2(ReadOnlySpan<byte> span, int offset) =>
         new(LittleEndian.F32(span, offset), LittleEndian.F32(span, offset + 4));
+
+    /// <summary>
+    /// The first image path in the body's string pool — the source art the model was textured with,
+    /// e.g. <c>D:\SpongeBob 2\Characters\SpongeBob\sponge.bmp</c>.
+    /// </summary>
+    private static string? TextureName(GrannySection body)
+    {
+        var strings = body.FirstOfCode(Strings);
+        if (strings is null || strings.Payload.Length <= 8)
+        {
+            return null;
+        }
+
+        // The pool is {u32 count, u32 byteLength, NUL-separated blob}; the paths follow the header.
+        var blob = strings.Payload.Span[8..];
+        var start = 0;
+        for (var i = 0; i <= blob.Length; i++)
+        {
+            if (i < blob.Length && blob[i] != 0)
+            {
+                continue;
+            }
+
+            if (i > start)
+            {
+                var text = Windows1252.GetString(blob[start..i]);
+                if (ImageExtensions.Any(ext => text.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return text;
+                }
+            }
+
+            start = i + 1;
+        }
+
+        return null;
+    }
 }

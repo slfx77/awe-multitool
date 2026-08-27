@@ -48,8 +48,10 @@ public static class GrannyCommand
         }
 
         var files = Inputs(input);
+        var library = new GrannyTextureLibrary(InstallRootOf(input));
         var models = 0;
         var meshes = 0;
+        var textured = 0;
         var exported = 0;
         var triangles = 0;
         var failed = 0;
@@ -63,7 +65,8 @@ public static class GrannyCommand
             try
             {
                 var grn = GrannyFile.Parse(File.ReadAllBytes(file), Path.GetFileName(file));
-                var document = GrnModelBuilder.Build(grn, Path.GetFileNameWithoutExtension(file));
+                var document = GrnModelBuilder.Build(
+                    grn, Path.GetFileNameWithoutExtension(file), name => library.Resolve(file, name));
                 if (document is null)
                 {
                     continue;   // an animation-only file carries no mesh
@@ -72,6 +75,10 @@ public static class GrannyCommand
                 models++;
                 meshes += document.Meshes.Count;
                 triangles += document.TriangleCount;
+                if (document.Textures.Count > 0)
+                {
+                    textured++;
+                }
 
                 if (verbose)
                 {
@@ -94,9 +101,29 @@ public static class GrannyCommand
         }
 
         AnsiConsole.MarkupLine(
-            $"[green]{models}[/] model(s), [green]{meshes}[/] mesh(es), [green]{triangles}[/] triangle(s)" +
+            $"[green]{models}[/] model(s), [green]{textured}[/] textured, [green]{triangles}[/] triangle(s)" +
             (output is not null ? $", [green]{exported}[/] exported" : ""));
         return failed > 0 ? 1 : 0;
+    }
+
+    /// <summary>
+    /// The installed payload root the loose textures are resolved against — the directory holding
+    /// <c>png/</c> or <c>omt/</c>, found by walking up from what was opened.
+    /// </summary>
+    private static string InstallRootOf(string input)
+    {
+        var directory = Directory.Exists(input) ? new DirectoryInfo(input) : new FileInfo(input).Directory;
+        for (var i = 0; i < 6 && directory is not null; i++, directory = directory.Parent)
+        {
+            if (directory.EnumerateDirectories().Any(child =>
+                    child.Name.Equals("png", StringComparison.OrdinalIgnoreCase) ||
+                    child.Name.Equals("omt", StringComparison.OrdinalIgnoreCase)))
+            {
+                return directory.FullName;
+            }
+        }
+
+        return Directory.Exists(input) ? input : Path.GetDirectoryName(input) ?? input;
     }
 
     private static string[] Inputs(string input)

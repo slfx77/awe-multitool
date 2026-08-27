@@ -44,6 +44,35 @@ public sealed class GrannyCorpusTests(TestPaths paths)
     }
 
     /// <summary>
+    /// Models resolve the texture they name to the art the game ships beside them: Employee of the
+    /// Month from a sibling <c>.omt</c>, Jimmy vs Negatron from a loose image.
+    /// </summary>
+    [CorpusFact]
+    public void ModelsResolveTheirShippedTexture()
+    {
+        var negatron = paths.Build(AweGame.JimmyVsNegatron);
+        var employee = paths.Build(AweGame.EmployeeOfTheMonth);
+        Assert.SkipWhen(negatron is null || employee is null, "The Granny games are not staged.");
+
+        Textured(employee!.File("models/people/SB_Model.grn"), employee.InstalledDir);   // sibling .omt
+        Textured(negatron!.File("grn/goddbase.grn"), negatron.InstalledDir);             // loose png/goddard02.png
+
+        static void Textured(string? path, string installRoot)
+        {
+            Assert.NotNull(path);
+            var library = new GrannyTextureLibrary(installRoot);
+            var grn = GrannyFile.Parse(File.ReadAllBytes(path!), Path.GetFileName(path!));
+            var document = GrnModelBuilder.Build(
+                grn, Path.GetFileNameWithoutExtension(path!), name => library.Resolve(path!, name));
+
+            Assert.NotNull(document);
+            Assert.Single(document!.Textures);
+            Assert.NotEmpty(document.Textures[0].PngBytes);
+            Assert.Equal(0, document.Materials[0].TextureIndex);
+        }
+    }
+
+    /// <summary>
     /// Every one of the 1,063 Granny files parses — the container tree closes — and the model files
     /// among them build a skinned mesh.
     /// </summary>

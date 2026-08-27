@@ -85,7 +85,7 @@ public static class GrannyCommand
                     exported++;
                 }
             }
-            catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or ArgumentException)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 AnsiConsole.MarkupLine(
                     $"[red]Error:[/] {Markup.Escape(Path.GetFileName(file))}: {Markup.Escape(ex.Message)}");

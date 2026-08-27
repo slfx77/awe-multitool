@@ -73,6 +73,40 @@ public sealed class GrannyCorpusTests(TestPaths paths)
     }
 
     /// <summary>
+    /// A clip's <c>0x1204</c> tracks decode one per bone, and a model retargets a sibling clip onto
+    /// its own skeleton and exports an animated glTF.
+    /// </summary>
+    [CorpusFact]
+    public void AModelPlaysASiblingAnimation()
+    {
+        var negatron = paths.Build(AweGame.JimmyVsNegatron);
+        Assert.SkipWhen(negatron is null, "Jimmy vs Negatron is not staged.");
+
+        var walkPath = negatron!.File("grn/jimmywalk.grn");
+        var basePath = negatron.File("grn/jimmybase.grn");
+        Assert.NotNull(walkPath);
+        Assert.NotNull(basePath);
+
+        // The clip decodes: one track per bone, times in seconds.
+        var walk = GrannyFile.Parse(File.ReadAllBytes(walkPath!), "jimmywalk.grn");
+        var clip = GrnAnimation.Decode(walk, "jimmywalk");
+        Assert.NotNull(clip);
+        Assert.Equal(37, clip!.Tracks.Count);
+        Assert.InRange(clip.Duration, 0.8f, 0.85f);
+
+        // The model retargets it and exports with an animation carrying rotation channels.
+        var model = GrannyFile.Parse(File.ReadAllBytes(basePath!), "jimmybase.grn");
+        var document = GrnModelBuilder.Build(model, "jimmybase", animations: [("jimmywalk", walk)]);
+        Assert.NotNull(document);
+        Assert.NotEmpty(document!.SkeletalAnimations);
+        Assert.NotEmpty(document.SkeletalAnimations[0].Tracks);
+
+        var (glb, _) = GltfModelExporter.BuildGlbBytes(document);
+        Assert.NotNull(glb);
+        SkinnedGlbAssert.IsSkinned(glb!, "jimmybase", minNodes: 36, expectedJoints: 35, expectAnimation: true);
+    }
+
+    /// <summary>
     /// Every one of the 1,063 Granny files parses — the container tree closes — and the model files
     /// among them build a skinned mesh.
     /// </summary>

@@ -40,7 +40,11 @@ public static class GrnModelBuilder
     /// Given the texture name the model records, returns a decoded texture, or null. Left null the
     /// model is untextured — the internal texture is RAD Bink and cannot be decoded here.
     /// </param>
-    public static ModelDocument? Build(GrannyFile grn, string name, Func<string, ModelTexture?>? resolveTexture = null)
+    public static ModelDocument? Build(
+        GrannyFile grn,
+        string name,
+        Func<string, ModelTexture?>? resolveTexture = null,
+        IReadOnlyList<(string Name, GrannyFile File)>? animations = null)
     {
         ArgumentNullException.ThrowIfNull(grn);
         var body = grn.Body;
@@ -59,7 +63,8 @@ public static class GrnModelBuilder
         }
 
         var document = new ModelDocument { Name = name };
-        document.Skins.Add(BuildSkeleton(document, bones));
+        var (skin, world, rootBone, restTrs) = BuildSkeleton(document, bones);
+        document.Skins.Add(skin);
 
         var mesh = BuildMesh(name, positions, body.FirstOfCode(Normals),
             body.FirstOfCode(TexCoords), topology, uvIndices, body.FirstOfCode(Skin), bones.Length);
@@ -72,8 +77,16 @@ public static class GrnModelBuilder
         document.Nodes.Add(new ModelNode { Name = "mesh", MeshIndex = 0, SkinIndex = 0 });
         var meshNode = document.Nodes.Count - 1;
 
+        // The skeleton is authored Z-up (3ds Max). Rather than bake the Z-up→Y-up turn into the
+        // vertices — which is only right at the bind pose — parent the whole rig under a rotation
+        // node, so the correction rides through every animated frame.
+        var yup = new ModelNode { Name = "yup", Transform = YUpMatrix, LocalTrs = YUpTrs };
+        yup.ChildNodeIndices.Add(rootBone);
+        document.Nodes.Add(yup);
+        var yupNode = document.Nodes.Count - 1;
+
         var scene = new ModelScene { Name = name };
-        scene.RootNodeIndices.Add(0);
+        scene.RootNodeIndices.Add(yupNode);
         scene.RootNodeIndices.Add(meshNode);
         document.Scenes.Add(scene);
 
@@ -95,25 +108,31 @@ public static class GrnModelBuilder
 
         document.Materials.Add(material);
 
+        if (animations is not null)
+        {
+            foreach (var (clipName, animFile) in animations)
+            {
+                AttachAnimation(document, world, restTrs, animFile, clipName);
+            }
+        }
+
         document.RecomputeTriangleCount();
         return document;
     }
 
-    private static ModelSkin BuildSkeleton(ModelDocument document, GrannyRecord[] bones)
+    private static readonly Matrix4x4 YUpMatrix = Matrix4x4.CreateRotationX(-MathF.PI / 2);
+
+    private static readonly ModelTrs YUpTrs = new(
+        Vector3.Zero, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2), Vector3.One);
+
+    private static (ModelSkin Skin, Matrix4x4[] World, int RootBone, ModelTrs[] Trs) BuildSkeleton(
+        ModelDocument document, GrannyRecord[] bones)
     {
-        var local = new Matrix4x4[bones.Length];
-        var world = new Matrix4x4[bones.Length];
-        var parent = new int[bones.Length];
+        var (local, world, parent, trs) = ReadBones(bones);
 
         for (var b = 0; b < bones.Length; b++)
         {
-            var span = bones[b].Payload.Span;
-            var parentIndex = (int)LittleEndian.U32(span, 0);
-            parent[b] = parentIndex == b ? -1 : parentIndex;   // a bone whose parent is itself is a root
-            local[b] = BoneLocal(span);
-            world[b] = parent[b] >= 0 && parent[b] < b ? local[b] * world[parent[b]] : local[b];
-
-            document.Nodes.Add(new ModelNode { Name = $"bone{b}", Transform = local[b] });
+            document.Nodes.Add(new ModelNode { Name = $"bone{b}", Transform = local[b], LocalTrs = trs[b] });
         }
 
         for (var b = 0; b < bones.Length; b++)
@@ -133,29 +152,148 @@ public static class GrnModelBuilder
         }
 
         var rootBone = Array.FindIndex(parent, p => p < 0);
-        return new ModelSkin
+        var skin = new ModelSkin
         {
             Name = "skeleton",
             JointNodeIndices = joints,
             InverseBindMatrices = inverseBind,
             SkeletonRootNodeIndex = rootBone < 0 ? 0 : rootBone,
         };
+        return (skin, world, rootBone < 0 ? 0 : rootBone, trs);
     }
 
-    /// <summary>Composes a bone's local transform: scale-shear, then orientation, then position.</summary>
-    private static Matrix4x4 BoneLocal(ReadOnlySpan<byte> span)
+    /// <summary>Reads the bind pose: each bone's local matrix, its world matrix, its parent, and its TRS.</summary>
+    private static (Matrix4x4[] Local, Matrix4x4[] World, int[] Parent, ModelTrs[] Trs) ReadBones(GrannyRecord[] bones)
     {
-        var position = new Vector3(LittleEndian.F32(span, 4), LittleEndian.F32(span, 8), LittleEndian.F32(span, 12));
-        var orientation = new Quaternion(
-            LittleEndian.F32(span, 16), LittleEndian.F32(span, 20),
-            LittleEndian.F32(span, 24), LittleEndian.F32(span, 28));
-        var scaleShear = new Matrix4x4(
-            LittleEndian.F32(span, 32), LittleEndian.F32(span, 36), LittleEndian.F32(span, 40), 0,
-            LittleEndian.F32(span, 44), LittleEndian.F32(span, 48), LittleEndian.F32(span, 52), 0,
-            LittleEndian.F32(span, 56), LittleEndian.F32(span, 60), LittleEndian.F32(span, 64), 0,
-            0, 0, 0, 1);
+        var local = new Matrix4x4[bones.Length];
+        var world = new Matrix4x4[bones.Length];
+        var parent = new int[bones.Length];
+        var trs = new ModelTrs[bones.Length];
 
-        return scaleShear * Matrix4x4.CreateFromQuaternion(orientation) * Matrix4x4.CreateTranslation(position);
+        for (var b = 0; b < bones.Length; b++)
+        {
+            var span = bones[b].Payload.Span;
+            var parentIndex = (int)LittleEndian.U32(span, 0);
+            parent[b] = parentIndex == b ? -1 : parentIndex;   // a bone whose parent is itself is a root
+
+            var position = new Vector3(LittleEndian.F32(span, 4), LittleEndian.F32(span, 8), LittleEndian.F32(span, 12));
+            var orientation = new Quaternion(
+                LittleEndian.F32(span, 16), LittleEndian.F32(span, 20),
+                LittleEndian.F32(span, 24), LittleEndian.F32(span, 28));
+            var scaleShear = new Matrix4x4(
+                LittleEndian.F32(span, 32), LittleEndian.F32(span, 36), LittleEndian.F32(span, 40), 0,
+                LittleEndian.F32(span, 44), LittleEndian.F32(span, 48), LittleEndian.F32(span, 52), 0,
+                LittleEndian.F32(span, 56), LittleEndian.F32(span, 60), LittleEndian.F32(span, 64), 0,
+                0, 0, 0, 1);
+            var scale = new Vector3(
+                new Vector3(scaleShear.M11, scaleShear.M12, scaleShear.M13).Length(),
+                new Vector3(scaleShear.M21, scaleShear.M22, scaleShear.M23).Length(),
+                new Vector3(scaleShear.M31, scaleShear.M32, scaleShear.M33).Length());
+
+            // Compose scale-shear, then orientation, then position (row-vector convention).
+            local[b] = scaleShear * Matrix4x4.CreateFromQuaternion(orientation) * Matrix4x4.CreateTranslation(position);
+            world[b] = parent[b] >= 0 && parent[b] < b ? local[b] * world[parent[b]] : local[b];
+            trs[b] = new ModelTrs(position, orientation, scale);
+        }
+
+        return (local, world, parent, trs);
+    }
+
+    /// <summary>
+    /// Retargets a clip onto the model's skeleton and adds it as an animation. The clip drives its own
+    /// skeleton one bone per track, so the model's bones are matched to the clip's by nearest bind-pose
+    /// world position — which works because a model and its animations are the same character.
+    /// </summary>
+    private static void AttachAnimation(
+        ModelDocument document, Matrix4x4[] modelWorld, ModelTrs[] modelRest, GrannyFile animFile, string clipName)
+    {
+        var clip = GrnAnimation.Decode(animFile, clipName);
+        var animBody = animFile.Body;
+        if (clip is null || animBody is null)
+        {
+            return;
+        }
+
+        var animBones = animBody.OfCode(Bone).ToArray();
+        if (animBones.Length != clip.Tracks.Count)
+        {
+            return;   // track and bone must line up one to one
+        }
+
+        var (_, animWorld, _, _) = ReadBones(animBones);
+        var map = Retarget(modelWorld, animWorld);
+        if (map.Count(track => track >= 0) < (modelWorld.Length + 2) / 3)
+        {
+            return;   // too few bones matched — this clip is for a different character
+        }
+
+        // Rotation only, and as a delta from the clip's own bind pose: model rotation at time t is the
+        // model's bind rotation composed with the change the clip makes from its bind. So at t=0 the
+        // model sits at its own upright bind, and only the motion — not the clip skeleton's slightly
+        // different rest pose — transfers. Translation and scale stay at the model's bind.
+        var animation = new ModelSkeletalAnimation { Name = clipName, Duration = clip.Duration };
+        for (var bone = 0; bone < modelWorld.Length; bone++)
+        {
+            var track = map[bone];
+            if (track < 0)
+            {
+                continue;
+            }
+
+            var curves = clip.Tracks[track];
+            if (curves.Orientations.Count == 0)
+            {
+                continue;
+            }
+
+            var modelBind = modelRest[bone].Rotation;
+            var fromAnimBind = Quaternion.Inverse(curves.Orientations[0]);
+            var rotations = new Quaternion[curves.Orientations.Count];
+            for (var k = 0; k < rotations.Length; k++)
+            {
+                rotations[k] = Quaternion.Normalize(modelBind * fromAnimBind * curves.Orientations[k]);
+            }
+
+            animation.Tracks.Add(new ModelBoneTrack(
+                bone, curves.OrientationTimes, Translations: null, rotations, Scales: null));
+        }
+
+        if (animation.Tracks.Count > 0)
+        {
+            document.SkeletalAnimations.Add(animation);
+        }
+    }
+
+    /// <summary>
+    /// Matches each model bone to the clip bone whose bind-pose world position is nearest, within a
+    /// generous tolerance — a model and its own clips are the same character, so a match short of the
+    /// tolerance still belongs; only wrong-character clips fall away.
+    /// </summary>
+    private static int[] Retarget(Matrix4x4[] modelWorld, Matrix4x4[] animWorld)
+    {
+        var origins = modelWorld.Select(world => world.Translation).ToArray();
+        var min = origins.Aggregate(new Vector3(float.MaxValue), Vector3.Min);
+        var max = origins.Aggregate(new Vector3(float.MinValue), Vector3.Max);
+        var threshold = (max - min).Length() * 0.15f;
+        var thresholdSquared = threshold * threshold;
+
+        var map = new int[modelWorld.Length];
+        for (var i = 0; i < modelWorld.Length; i++)
+        {
+            map[i] = -1;
+            var best = thresholdSquared;
+            for (var j = 0; j < animWorld.Length; j++)
+            {
+                var distance = Vector3.DistanceSquared(modelWorld[i].Translation, animWorld[j].Translation);
+                if (distance < best)
+                {
+                    best = distance;
+                    map[i] = j;
+                }
+            }
+        }
+
+        return map;
     }
 
     private static ModelMesh? BuildMesh(
@@ -203,8 +341,8 @@ public static class GrnModelBuilder
                     vertex = vertices.Count;
                     map[(position, texel)] = vertex;
                     vertices.Add(new ModelVertex(
-                        ZUpToYUp(Vec3(pos, position * Vec3Stride)),
-                        position < normalCount ? ZUpToYUp(Vec3(nrm, position * Vec3Stride)) : Vector3.UnitY,
+                        Vec3(pos, position * Vec3Stride),
+                        position < normalCount ? Vec3(nrm, position * Vec3Stride) : Vector3.UnitZ,
                         Vector4.One,
                         texel < uvCount ? Vec2(uv, UvHeader + (texel * UvStride)) : Vector2.Zero));
                     vertexSkins.Add(bindings[position]);
@@ -295,16 +433,6 @@ public static class GrnModelBuilder
     private static Vector3 Vec3(ReadOnlySpan<byte> span, int offset) =>
         new(LittleEndian.F32(span, offset), LittleEndian.F32(span, offset + 4), LittleEndian.F32(span, offset + 8));
 
-    /// <summary>
-    /// Rotates a Granny (3ds Max, Z-up) vector into glTF's Y-up frame — the −90° turn about X that
-    /// stands the models upright and faces them at the camera.
-    /// </summary>
-    /// <remarks>
-    /// Baked into the mesh here rather than applied to the rig because at the bind pose the skin
-    /// matrices are the identity — the bones' inverse-bind space cancels — so a baked position passes
-    /// straight through. Skeletal animation will instead rotate the whole rig, once it lands.
-    /// </remarks>
-    private static Vector3 ZUpToYUp(Vector3 v) => new(v.X, v.Z, -v.Y);
 
     private static Vector2 Vec2(ReadOnlySpan<byte> span, int offset) =>
         new(LittleEndian.F32(span, offset), LittleEndian.F32(span, offset + 4));

@@ -42,11 +42,17 @@ public static class GrnModelBuilder
     /// Given the texture name the model records, returns a decoded texture, or null. Left null the
     /// model is untextured — the internal texture is RAD Bink and cannot be decoded here.
     /// </param>
+    /// <param name="animate">
+    /// When set and the file is self-contained — it carries its own animation tracks, one per bone
+    /// alongside the mesh — the model plays that animation. A model whose animations live in separate
+    /// sibling files stays at its bind pose: retargeting one skeleton's clip onto another cannot be done
+    /// correctly without the bone names this format does not record, so it is not attempted.
+    /// </param>
     public static ModelDocument? Build(
         GrannyFile grn,
         string name,
         Func<string, ModelTexture?>? resolveTexture = null,
-        IReadOnlyList<(string Name, GrannyFile File)>? animations = null)
+        bool animate = false)
     {
         ArgumentNullException.ThrowIfNull(grn);
         var body = grn.Body;
@@ -65,7 +71,7 @@ public static class GrnModelBuilder
         }
 
         var document = new ModelDocument { Name = name };
-        var (skin, rootBone, restTrs, restParent) = BuildSkeleton(document, bones);
+        var (skin, rootBone, restTrs) = BuildSkeleton(document, bones);
         document.Skins.Add(skin);
 
         var mesh = BuildMesh(name, positions, body.FirstOfCode(Normals),
@@ -110,12 +116,9 @@ public static class GrnModelBuilder
 
         document.Materials.Add(material);
 
-        if (animations is not null)
+        if (animate)
         {
-            foreach (var (clipName, animFile) in animations)
-            {
-                AttachAnimation(document, restParent, restTrs, animFile, clipName);
-            }
+            AttachSelfAnimation(document, restTrs, grn, name);
         }
 
         document.RecomputeTriangleCount();
@@ -127,7 +130,7 @@ public static class GrnModelBuilder
     private static readonly ModelTrs YUpTrs = new(
         Vector3.Zero, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2), Vector3.One);
 
-    private static (ModelSkin Skin, int RootBone, ModelTrs[] Trs, int[] Parent) BuildSkeleton(
+    private static (ModelSkin Skin, int RootBone, ModelTrs[] Trs) BuildSkeleton(
         ModelDocument document, GrannyRecord[] bones)
     {
         var (local, world, parent, trs) = ReadBones(bones);
@@ -161,7 +164,7 @@ public static class GrnModelBuilder
             InverseBindMatrices = inverseBind,
             SkeletonRootNodeIndex = rootBone < 0 ? 0 : rootBone,
         };
-        return (skin, rootBone < 0 ? 0 : rootBone, trs, parent);
+        return (skin, rootBone < 0 ? 0 : rootBone, trs);
     }
 
     /// <summary>Reads the bind pose: each bone's local matrix, its world matrix, its parent, and its TRS.</summary>
@@ -202,291 +205,44 @@ public static class GrnModelBuilder
     }
 
     /// <summary>
-    /// Retargets a clip onto the model's skeleton and adds it as an animation. The clip drives its own
-    /// skeleton one bone per track, but that skeleton is a different export — a different bone count and
-    /// order, with 3ds Max <c>Dummy</c>/<c>Footsteps</c> helper bones the model lacks — so bones are
-    /// matched by <see cref="MatchSkeletons"/>, the largest common subtree the two rigs share. Bones
-    /// with no match keep their bind pose, exactly as Granny's own name-based binding drops them.
+    /// Plays a self-contained file's own animation: such a file carries one <c>0x1204</c> track per bone
+    /// beside the mesh, so track <c>k</c> drives bone <c>k</c> directly — no retargeting, correct by
+    /// construction. Each bone's rotation is the track's motion as a delta from its first keyframe, so the
+    /// model sits at its bind at time zero and only the recorded motion transfers.
     /// </summary>
-    private static void AttachAnimation(
-        ModelDocument document, int[] modelParent, ModelTrs[] modelRest, GrannyFile animFile, string clipName)
+    private static void AttachSelfAnimation(ModelDocument document, ModelTrs[] rest, GrannyFile grn, string name)
     {
-        var clip = GrnAnimation.Decode(animFile, clipName);
-        var animBody = animFile.Body;
-        if (clip is null || animBody is null)
+        var clip = GrnAnimation.Decode(grn, name);
+        if (clip is null || clip.Tracks.Count != rest.Length)
         {
-            return;
+            return;   // not self-contained — the tracks do not line up one per bone with this skeleton
         }
 
-        var animBones = animBody.OfCode(Bone).ToArray();
-        if (animBones.Length != clip.Tracks.Count)
+        var animation = new ModelSkeletalAnimation { Name = name, Duration = clip.Duration };
+        for (var bone = 0; bone < rest.Length; bone++)
         {
-            return;   // track and bone must line up one to one
-        }
-
-        var (_, _, _, animTrs) = ReadBones(animBones);
-        var map = MatchSkeletons(modelRest, animTrs);
-        if (map.Count(track => track >= 0) < (modelRest.Length + 3) / 4)
-        {
-            return;   // too little of the rig matched — this clip is for a different character
-        }
-
-        // Rotation only, and as a delta from the clip's own bind pose: model rotation at time t is the
-        // model's bind rotation composed with the change the clip makes from its bind. So at t=0 the
-        // model sits at its own upright bind, and only the motion — not the clip skeleton's slightly
-        // different rest pose — transfers. Translation and scale stay at the model's bind.
-        var animation = new ModelSkeletalAnimation { Name = clipName, Duration = clip.Duration };
-        for (var bone = 0; bone < modelRest.Length; bone++)
-        {
-            var track = map[bone];
-            if (track < 0)
-            {
-                continue;
-            }
-
-            var curves = clip.Tracks[track];
+            var curves = clip.Tracks[bone];
             if (curves.Orientations.Count == 0)
             {
                 continue;
             }
 
-            var modelBind = modelRest[bone].Rotation;
-            var fromAnimBind = Quaternion.Inverse(curves.Orientations[0]);
+            var bind = rest[bone].Rotation;
+            var fromStart = Quaternion.Inverse(curves.Orientations[0]);
             var rotations = new Quaternion[curves.Orientations.Count];
             for (var k = 0; k < rotations.Length; k++)
             {
-                rotations[k] = Quaternion.Normalize(modelBind * fromAnimBind * curves.Orientations[k]);
+                rotations[k] = Quaternion.Normalize(bind * fromStart * curves.Orientations[k]);
             }
 
             animation.Tracks.Add(new ModelBoneTrack(
                 bone, curves.OrientationTimes, Translations: null, rotations, Scales: null));
         }
 
-        // The match is deliberately incomplete, and whether its gaps tear the mesh depends on the clip:
-        // a skinned joint left at bind while its neighbour moves pulls the seam between them into a spike.
-        // Rather than ship that, drop a clip whose retarget stretches an edge past breaking — the model
-        // then simply holds its bind pose for that clip, which is honest where a torn mesh is not.
-        if (animation.Tracks.Count > 0 && !Tears(document, animation, modelRest, modelParent))
+        if (animation.Tracks.Count > 0)
         {
             document.SkeletalAnimations.Add(animation);
         }
-    }
-
-    private const float TearThreshold = 3f;   // an edge stretched past 3x its bind length reads as torn
-    private const int TearSamples = 4;
-
-    /// <summary>
-    /// Whether playing <paramref name="animation"/> stretches any mesh edge past <see cref="TearThreshold"/>
-    /// — the signature of a mis-corresponded joint dragging its skinned vertices away from their neighbours.
-    /// Skins the mesh at a handful of times and compares every triangle edge to its bind length.
-    /// </summary>
-    private static bool Tears(ModelDocument document, ModelSkeletalAnimation animation, ModelTrs[] rest, int[] parent)
-    {
-        var primitive = document.Meshes[0].Primitives[0];
-        if (primitive.VertexSkin is not { } skins)
-        {
-            return false;
-        }
-
-        var vertices = primitive.Vertices;
-        var (bindPos, bindRot) = ForwardKinematics(rest, parent, null, 0f);
-
-        var edges = UniqueEdges(primitive.Indices);
-        var bindLength = new float[edges.Length];
-        for (var e = 0; e < edges.Length; e++)
-        {
-            bindLength[e] = Vector3.Distance(vertices[edges[e].A].Position, vertices[edges[e].B].Position) + 1e-6f;
-        }
-
-        var tracks = new ModelBoneTrack?[rest.Length];
-        foreach (var track in animation.Tracks)
-        {
-            tracks[track.NodeIndex] = track;
-        }
-
-        var skinned = new Vector3[vertices.Length];
-        for (var s = 1; s <= TearSamples; s++)
-        {
-            var time = animation.Duration * s / TearSamples;
-            var (worldPos, worldRot) = ForwardKinematics(rest, parent, tracks, time);
-
-            for (var v = 0; v < vertices.Length; v++)
-            {
-                skinned[v] = SkinVertex(vertices[v].Position, skins[v], bindPos, bindRot, worldPos, worldRot, rest.Length);
-            }
-
-            for (var e = 0; e < edges.Length; e++)
-            {
-                if (Vector3.Distance(skinned[edges[e].A], skinned[edges[e].B]) / bindLength[e] > TearThreshold)
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// The world position and rotation of every bone, either at the bind pose (<paramref name="tracks"/>
-    /// null) or with each bone's tracked rotation sampled at <paramref name="time"/>. Translation and
-    /// scale stay at the bind, so only local rotation varies.
-    /// </summary>
-    private static (Vector3[] Pos, Quaternion[] Rot) ForwardKinematics(
-        ModelTrs[] rest, int[] parent, ModelBoneTrack?[]? tracks, float time)
-    {
-        var pos = new Vector3[rest.Length];
-        var rot = new Quaternion[rest.Length];
-        for (var b = 0; b < rest.Length; b++)
-        {
-            var local = tracks?[b] is { Rotations: { } keys } track ? SampleRotation(track.Times, keys, time) : rest[b].Rotation;
-            if (parent[b] < 0 || parent[b] >= b)
-            {
-                pos[b] = rest[b].Translation;
-                rot[b] = local;
-            }
-            else
-            {
-                pos[b] = pos[parent[b]] + Vector3.Transform(rest[b].Translation, rot[parent[b]]);
-                rot[b] = rot[parent[b]] * local;
-            }
-        }
-
-        return (pos, rot);
-    }
-
-    private static Vector3 SkinVertex(
-        Vector3 position, ModelVertexSkin skin,
-        Vector3[] bindPos, Quaternion[] bindRot, Vector3[] worldPos, Quaternion[] worldRot, int boneCount)
-    {
-        var joints = skin.Joints;
-        var weights = skin.Weights;
-        var result = Vector3.Zero;
-        var total = 0f;
-        for (var k = 0; k < 4; k++)
-        {
-            var weight = k switch { 0 => weights.X, 1 => weights.Y, 2 => weights.Z, _ => weights.W };
-            if (weight <= 0f)
-            {
-                continue;
-            }
-
-            var bone = (int)(k switch { 0 => joints.X, 1 => joints.Y, 2 => joints.Z, _ => joints.W });
-            if ((uint)bone >= (uint)boneCount)
-            {
-                continue;
-            }
-
-            var local = Vector3.Transform(position - bindPos[bone], Quaternion.Conjugate(bindRot[bone]));
-            result += weight * (worldPos[bone] + Vector3.Transform(local, worldRot[bone]));
-            total += weight;
-        }
-
-        return total > 1e-6f ? result / total : position;
-    }
-
-    private static Quaternion SampleRotation(IReadOnlyList<float> times, IReadOnlyList<Quaternion> values, float time)
-    {
-        if (times.Count == 0)
-        {
-            return Quaternion.Identity;
-        }
-
-        if (time <= times[0])
-        {
-            return values[0];
-        }
-
-        if (time >= times[^1])
-        {
-            return values[^1];
-        }
-
-        var i = 1;
-        while (i < times.Count && times[i] < time)
-        {
-            i++;
-        }
-
-        var span = times[i] - times[i - 1];
-        var t = span > 1e-6f ? (time - times[i - 1]) / span : 0f;
-        return Quaternion.Normalize(Quaternion.Slerp(values[i - 1], values[i], t));
-    }
-
-    private static (int A, int B)[] UniqueEdges(int[] indices)
-    {
-        var set = new HashSet<(int, int)>();
-        for (var t = 0; t + 2 < indices.Length; t += 3)
-        {
-            int a = indices[t], b = indices[t + 1], c = indices[t + 2];
-            set.Add((Math.Min(a, b), Math.Max(a, b)));
-            set.Add((Math.Min(b, c), Math.Max(b, c)));
-            set.Add((Math.Min(a, c), Math.Max(a, c)));
-        }
-
-        return [.. set];
-    }
-
-    // A bone's local bind transform — its offset from its parent and its orientation — is fixed by the
-    // rig and does not change with pose, so two exports of one character agree on it to the float. That
-    // makes (offset, orientation) a near-unique fingerprint for a joint. Offset alone is ambiguous: the
-    // left and right of a symmetric pair sit the same distance from their shared parent, and matching one
-    // to the other is parent-consistent yet wrong — and one wrong skinned bone tears the mesh. The
-    // orientation distinguishes them (a mirrored joint faces the other way), so both must agree, tightly.
-    private const float MatchTolerance = 0.6f;
-    private const float OrientationToleranceDegrees = 12f;
-
-    /// <summary>
-    /// Maps each model bone to the clip bone that is the same joint, or <c>-1</c>. The two skeletons are
-    /// different exports of one character — different bone counts and order, helper bones one has and the
-    /// other lacks — so a joint is identified by its pose-invariant bind fingerprint: bones pair only when
-    /// both their local offset and their local orientation agree. Assignment is global and cheapest-first,
-    /// each side claimed once, which keeps a symmetric pair from cross-matching. Deliberately incomplete:
-    /// a joint whose fingerprint is ambiguous stays unmatched rather than matched wrong, and the caller
-    /// drops a clip whose gaps would tear the mesh (see <see cref="AttachAnimation"/>).
-    /// </summary>
-    private static int[] MatchSkeletons(ModelTrs[] model, ModelTrs[] anim)
-    {
-        var pairs = new List<(float Cost, int Model, int Anim)>();
-        for (var i = 0; i < model.Length; i++)
-        {
-            for (var j = 0; j < anim.Length; j++)
-            {
-                if (Vector3.DistanceSquared(model[i].Translation, anim[j].Translation) > MatchTolerance * MatchTolerance)
-                {
-                    continue;
-                }
-
-                var angle = OrientationDegrees(model[i].Rotation, anim[j].Rotation);
-                if (angle <= OrientationToleranceDegrees)
-                {
-                    pairs.Add((Vector3.Distance(model[i].Translation, anim[j].Translation) + (0.02f * angle), i, j));
-                }
-            }
-        }
-
-        pairs.Sort((a, b) => a.Cost.CompareTo(b.Cost));
-
-        var map = new int[model.Length];
-        Array.Fill(map, -1);
-        var used = new bool[anim.Length];
-        foreach (var (_, i, j) in pairs)
-        {
-            if (map[i] < 0 && !used[j])
-            {
-                map[i] = j;
-                used[j] = true;
-            }
-        }
-
-        return map;
-    }
-
-    /// <summary>The angle in degrees between two orientations, sign-agnostic (q and -q are one rotation).</summary>
-    private static float OrientationDegrees(Quaternion a, Quaternion b)
-    {
-        var dot = MathF.Min(1f, MathF.Abs((a.X * b.X) + (a.Y * b.Y) + (a.Z * b.Z) + (a.W * b.W)));
-        return MathF.Acos(dot) * 2f * (180f / MathF.PI);
     }
 
     private static ModelMesh? BuildMesh(

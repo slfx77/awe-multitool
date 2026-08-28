@@ -73,48 +73,45 @@ public sealed class GrannyCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// A clip's <c>0x1204</c> tracks decode one per bone; a model retargets a sibling clip that fits and
-    /// exports it, and drops one whose retarget would tear the mesh rather than shipping a torn one.
+    /// A separate clip's <c>0x1204</c> tracks decode one per bone, and a self-contained file — its mesh
+    /// and its own tracks together — plays its animation by identity when asked, and stays at bind when
+    /// not (the default the level assembler relies on).
     /// </summary>
     [CorpusFact]
-    public void AModelPlaysASiblingAnimation()
+    public void ASelfContainedModelPlaysItsOwnAnimation()
     {
         var negatron = paths.Build(AweGame.JimmyVsNegatron);
         Assert.SkipWhen(negatron is null, "Jimmy vs Negatron is not staged.");
 
         var walkPath = negatron!.File("grn/jimmywalk.grn");
-        var dancePath = negatron.File("grn/jimmydance.grn");
-        var basePath = negatron.File("grn/jimmybase.grn");
+        var scratchPath = negatron.File("grn/jimmyscratch.grn");
         Assert.NotNull(walkPath);
-        Assert.NotNull(dancePath);
-        Assert.NotNull(basePath);
+        Assert.NotNull(scratchPath);
 
-        // The clip decodes: one track per bone, times in seconds.
+        // A separate clip decodes: one track per bone, times in seconds.
         var walk = GrannyFile.Parse(File.ReadAllBytes(walkPath!), "jimmywalk.grn");
         var clip = GrnAnimation.Decode(walk, "jimmywalk");
         Assert.NotNull(clip);
         Assert.Equal(37, clip!.Tracks.Count);
         Assert.InRange(clip.Duration, 0.8f, 0.85f);
 
-        // Bones are matched to the clip's differently-exported skeleton by their pose-invariant bind
-        // fingerprint (offset and orientation), and only joints that match cleanly are driven. jimmydance
-        // shares enough of the upper body to retarget without tearing, so it exports with rotation tracks.
-        var model = GrannyFile.Parse(File.ReadAllBytes(basePath!), "jimmybase.grn");
-        var dance = GrannyFile.Parse(File.ReadAllBytes(dancePath!), "jimmydance.grn");
-        var document = GrnModelBuilder.Build(model, "jimmybase", animations: [("jimmydance", dance)]);
+        // jimmyscratch keeps its mesh and its tracks in one file — one track per bone — so it plays by
+        // identity, no retargeting, and exports an animated skinned glTF.
+        var grn = GrannyFile.Parse(File.ReadAllBytes(scratchPath!), "jimmyscratch.grn");
+        var document = GrnModelBuilder.Build(grn, "jimmyscratch", animate: true);
         Assert.NotNull(document);
-        Assert.NotEmpty(document!.SkeletalAnimations);
-        Assert.InRange(document.SkeletalAnimations[0].Tracks.Count, 12, 30);
+        Assert.Single(document!.SkeletalAnimations);
+        Assert.NotEmpty(document.SkeletalAnimations[0].Tracks);
 
         var (glb, _) = GltfModelExporter.BuildGlbBytes(document);
         Assert.NotNull(glb);
-        SkinnedGlbAssert.IsSkinned(glb!, "jimmybase", minNodes: 36, expectedJoints: 35, expectAnimation: true);
+        var joints = document.Skins[0].JointNodeIndices.Length;
+        SkinnedGlbAssert.IsSkinned(glb!, "jimmyscratch", minNodes: joints + 1, expectedJoints: joints, expectAnimation: true);
 
-        // jimmywalk's legs do not correspond cleanly, so its retarget would tear the mesh — the tear
-        // guard drops it, leaving the model in its bind pose rather than shipping flung, spiked limbs.
-        var walking = GrnModelBuilder.Build(model, "jimmybase", animations: [("jimmywalk", walk)]);
-        Assert.NotNull(walking);
-        Assert.Empty(walking!.SkeletalAnimations);
+        // Built without animation — the default — the same file stays at its bind pose.
+        var still = GrnModelBuilder.Build(grn, "jimmyscratch");
+        Assert.NotNull(still);
+        Assert.Empty(still!.SkeletalAnimations);
     }
 
     /// <summary>

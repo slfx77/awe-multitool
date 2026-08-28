@@ -20,7 +20,7 @@ public static class GrannyCommand
         };
         var animateOption = new Option<bool>("-a", "--animate")
         {
-            Description = "Attach each model's sibling animation clips, retargeted onto its skeleton",
+            Description = "Play a self-contained model's own animation (its mesh and tracks in one file)",
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
@@ -77,8 +77,7 @@ public static class GrannyCommand
             {
                 var grn = GrannyFile.Parse(File.ReadAllBytes(file), Path.GetFileName(file));
                 var document = GrnModelBuilder.Build(
-                    grn, Path.GetFileNameWithoutExtension(file), name => library.Resolve(file, name),
-                    animate ? SiblingAnimations(file) : null);
+                    grn, Path.GetFileNameWithoutExtension(file), name => library.Resolve(file, name), animate);
                 if (document is null)
                 {
                     continue;   // an animation-only file carries no mesh
@@ -123,67 +122,6 @@ public static class GrannyCommand
             $", [green]{triangles}[/] triangle(s)" +
             (output is not null ? $", [green]{exported}[/] exported" : ""));
         return failed > 0 ? 1 : 0;
-    }
-
-    /// <summary>
-    /// The animation clips that belong to a model — the sibling <c>.grn</c> files whose name starts
-    /// with the same character prefix. Retargeting in the builder discards any that do not fit.
-    /// </summary>
-    private static readonly string[] RoleSuffixes = ["base", "_model", "model", "shadow", "nude"];
-
-    private static List<(string Name, GrannyFile File)> SiblingAnimations(string modelPath)
-    {
-        var directory = Path.GetDirectoryName(modelPath);
-        if (directory is null)
-        {
-            return [];
-        }
-
-        var stem = Path.GetFileNameWithoutExtension(modelPath);
-        var prefix = CharacterPrefix(stem);
-        if (prefix.Length < 3)
-        {
-            return [];
-        }
-
-        var clips = new List<(string Name, GrannyFile File)>();
-        foreach (var sibling in Directory.EnumerateFiles(directory, "*.grn").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
-        {
-            var siblingStem = Path.GetFileNameWithoutExtension(sibling);
-            if (string.Equals(siblingStem, stem, StringComparison.OrdinalIgnoreCase) ||
-                !siblingStem.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            try
-            {
-                var grn = GrannyFile.Parse(File.ReadAllBytes(sibling), Path.GetFileName(sibling));
-                // Only animation-carrying files (no mesh) are clips; a model is not another's animation.
-                if (grn.Body?.FirstOfCode(0x1204) is not null && grn.Body.FirstOfCode(0x0601) is null)
-                {
-                    clips.Add((siblingStem, grn));
-                }
-            }
-            catch (Exception ex) when (ex is IOException or InvalidDataException)
-            {
-                // A sibling that will not parse simply contributes no clip.
-            }
-
-            if (clips.Count >= 12)
-            {
-                break;
-            }
-        }
-
-        return clips;
-    }
-
-    /// <summary>The character-name prefix of a model stem, dropping a trailing role word.</summary>
-    private static string CharacterPrefix(string stem)
-    {
-        var suffix = RoleSuffixes.FirstOrDefault(s => stem.EndsWith(s, StringComparison.OrdinalIgnoreCase));
-        return suffix is null ? stem : stem[..^suffix.Length].TrimEnd('_');
     }
 
     /// <summary>

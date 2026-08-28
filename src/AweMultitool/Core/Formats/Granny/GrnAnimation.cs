@@ -18,7 +18,7 @@ public sealed class GrnBoneCurves
 
     public required IReadOnlyList<Vector3> Scales { get; init; }
 
-    /// <summary>The bind local translation this bone animates around: keyframe zero of the curve.</summary>
+    /// <summary>The first local translation, used as this track's bind-pose fingerprint.</summary>
     public Vector3 RestPosition => Positions.Count > 0 ? Positions[0] : Vector3.Zero;
 
     /// <summary>The clip's last keyframe on this bone, across all three curves.</summary>
@@ -28,12 +28,13 @@ public sealed class GrnBoneCurves
 }
 
 /// <summary>
-/// A Granny 1 animation clip — one <c>0x1204</c> transform track per skeleton bone, in bone order.
+/// A Granny 1 animation clip — one <c>0x1204</c> transform track per skeleton bone.
 /// </summary>
 /// <remarks>
 /// The clip carries no duration of its own (the <c>0x120x</c> marker nodes are empty), so it is the
-/// largest keyframe time across every track. Track <c>k</c> drives bone <c>k</c> of the file's own
-/// embedded skeleton, one to one.
+/// largest keyframe time across every track. Tracks are permuted relative to the anonymous
+/// <c>0506</c> bone array; a self-contained model recovers that correspondence from each track's
+/// first transform.
 /// </remarks>
 public sealed class GrnClip
 {
@@ -87,20 +88,26 @@ public static class GrnAnimation
             return null;
         }
 
-        var kp = (int)LittleEndian.U32(span, PositionCountWord * 4);
-        var kq = (int)LittleEndian.U32(span, OrientationCountWord * 4);
-        var ks = (int)LittleEndian.U32(span, ScaleCountWord * 4);
-        if (kp < 0 || kq < 0 || ks < 0)
+        var kpValue = LittleEndian.U32(span, PositionCountWord * 4);
+        var kqValue = LittleEndian.U32(span, OrientationCountWord * 4);
+        var ksValue = LittleEndian.U32(span, ScaleCountWord * 4);
+        if (kpValue > int.MaxValue || kqValue > int.MaxValue || ksValue > int.MaxValue)
         {
             return null;
         }
 
-        // header, then the three knot-time arrays, then the three value arrays.
-        var expected = (HeaderWords + kp + kq + ks + (kp * 3) + (kq * 4) + (ks * 9)) * 4;
+        // Header, three knot-time arrays, then vec3/quaternion/mat3 values. Keep this arithmetic
+        // wide: corrupt corpus files can put uint-sized counts here, and an overflowing int used to
+        // turn them into a seemingly valid short payload before allocation or slicing failed.
+        var expected = TrackPayloadLength(kpValue, kqValue, ksValue);
         if (span.Length < expected)
         {
             return null;
         }
+
+        var kp = (int)kpValue;
+        var kq = (int)kqValue;
+        var ks = (int)ksValue;
 
         var offset = HeaderWords * 4;
         var positionTimes = ReadFloats(span, ref offset, kp);
@@ -142,6 +149,11 @@ public static class GrnAnimation
             Scales = scales,
         };
     }
+
+    /// <summary>Required track bytes, kept wide so valid positive counts cannot wrap an <see cref="int"/>.</summary>
+    internal static long TrackPayloadLength(uint positionCount, uint orientationCount, uint scaleCount) =>
+        (HeaderWords + ((long)positionCount * 4) + ((long)orientationCount * 5) +
+            ((long)scaleCount * 10)) * 4;
 
     private static float[] ReadFloats(ReadOnlySpan<byte> span, ref int offset, int count)
     {

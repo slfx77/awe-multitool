@@ -74,8 +74,8 @@ public sealed class GrannyCorpusTests(TestPaths paths)
 
     /// <summary>
     /// A separate clip's <c>0x1204</c> tracks decode one per bone, and a self-contained file — its mesh
-    /// and its own tracks together — plays its animation by identity when asked, and stays at bind when
-    /// not (the default the level assembler relies on).
+    /// and its own tracks together — recovers the file's bone/track permutation when asked, and stays
+    /// at bind when not (the default the level assembler relies on).
     /// </summary>
     [CorpusFact]
     public void ASelfContainedModelPlaysItsOwnAnimation()
@@ -95,8 +95,8 @@ public sealed class GrannyCorpusTests(TestPaths paths)
         Assert.Equal(37, clip!.Tracks.Count);
         Assert.InRange(clip.Duration, 0.8f, 0.85f);
 
-        // jimmyscratch keeps its mesh and its tracks in one file — one track per bone — so it plays by
-        // identity, no retargeting, and exports an animated skinned glTF.
+        // jimmyscratch keeps its mesh and its tracks in one file — one track per bone — so it can
+        // recover their bind-transform correspondence without cross-file retargeting.
         var grn = GrannyFile.Parse(File.ReadAllBytes(scratchPath!), "jimmyscratch.grn");
         var document = GrnModelBuilder.Build(grn, "jimmyscratch", animate: true);
         Assert.NotNull(document);
@@ -108,10 +108,55 @@ public sealed class GrannyCorpusTests(TestPaths paths)
         var joints = document.Skins[0].JointNodeIndices.Length;
         SkinnedGlbAssert.IsSkinned(glb!, "jimmyscratch", minNodes: joints + 1, expectedJoints: joints, expectAnimation: true);
 
+        // Its old rotation-only skin interpretation opened one seam to 3.71x. The 0c0a palette maps
+        // 0702 slots to the real bones and keeps this motion within the game-1 mesh oracle's range.
+        var stretch = SkinnedAnimationAssert.Measure(document);
+        Assert.InRange(stretch.Maximum, 0.99f, 1.5f);
+
         // Built without animation — the default — the same file stays at its bind pose.
         var still = GrnModelBuilder.Build(grn, "jimmyscratch");
         Assert.NotNull(still);
         Assert.Empty(still!.SkeletalAnimations);
+    }
+
+    /// <summary>
+    /// All physical Granny files that carry mesh, skeleton and one track per bone animate and export.
+    /// A low-poly rigid parent/child seam can intentionally open at a joint, so the gate uses each
+    /// frame's 99th percentile as the broad-tear detector while retaining a generous cap on the
+    /// handful of hard seams.
+    /// </summary>
+    [CorpusFact]
+    public void EverySelfContainedAnimationExportsWithoutWidespreadTearing()
+    {
+        Assert.SkipUnless(paths.GrannyGames.Count == 2, "The Granny games are not staged.");
+
+        var animated = 0;
+        foreach (var build in paths.GrannyGames)
+        {
+            foreach (var file in build.Grn1Files)
+            {
+                var grn = GrannyFile.Parse(File.ReadAllBytes(file), Path.GetFileName(file));
+                var document = GrnModelBuilder.Build(grn, Path.GetFileNameWithoutExtension(file), animate: true);
+                if (document?.SkeletalAnimations.Count != 1)
+                {
+                    continue;
+                }
+
+                animated++;
+                var stretch = SkinnedAnimationAssert.Measure(document);
+                Assert.True(stretch.WorstFrameP99 < 3f,
+                    $"{Path.GetFileName(file)} tears broadly in one frame: " +
+                    $"p99={stretch.WorstFrameP99:F3}x, max={stretch.Maximum:F3}x, " +
+                    $"{stretch.WorstFrameOverThree}/{stretch.Edges} edges >3x.");
+                Assert.True(stretch.Maximum < 12f,
+                    $"{Path.GetFileName(file)} has an implausible spike: max={stretch.Maximum:F3}x.");
+
+                var (glb, _) = GltfModelExporter.BuildGlbBytes(document);
+                Assert.NotNull(glb);
+            }
+        }
+
+        Assert.Equal(15, animated);
     }
 
     /// <summary>

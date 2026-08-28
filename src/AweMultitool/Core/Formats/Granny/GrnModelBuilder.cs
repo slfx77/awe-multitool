@@ -26,6 +26,8 @@ public static class GrnModelBuilder
     private const int TexCoords = 0x0803;
     private const int Topology = 0x0901;
     private const int Skin = 0x0702;
+    private const int SkinBoneGroup = 0x0c03;
+    private const int SkinBone = 0x0c0a;
     private const int UvIndices = 0x0e06;
 
     private static readonly string[] ImageExtensions = [".bmp", ".tga", ".jpg", ".jpeg", ".png", ".dds"];
@@ -34,6 +36,8 @@ public static class GrnModelBuilder
     private const int UvHeader = 4;      // a u32 dimension word before the f32[3] coordinates
     private const int UvStride = 12;
     private const int UvEntryStride = 16; // one 0e06 entry: u32 seq + u32[3] uv indices
+    private const double MissingFingerprintCost = 1d;
+    private const double InvalidMatchCost = 1e12d;
 
     /// <summary>
     /// Builds a skinned document, or returns null when the file carries no mesh.
@@ -74,8 +78,16 @@ public static class GrnModelBuilder
         var (skin, rootBone, restTrs) = BuildSkeleton(document, bones);
         document.Skins.Add(skin);
 
+        var skinRecord = body.FirstOfCode(Skin);
+        var skinBones = ReadSkinBonePalette(body, meshId: 1, boneCount: bones.Length);
+        if (skinRecord is not null &&
+            (skinBones.Length == 0 || skinBones.Any(static bone => bone < 0)))
+        {
+            return null;   // 0702 values are palette slots; guessing direct bone indices is unsafe
+        }
+
         var mesh = BuildMesh(name, positions, body.FirstOfCode(Normals),
-            body.FirstOfCode(TexCoords), topology, uvIndices, body.FirstOfCode(Skin), bones.Length);
+            body.FirstOfCode(TexCoords), topology, uvIndices, skinRecord, bones.Length, skinBones);
         if (mesh is null)
         {
             return null;
@@ -133,18 +145,33 @@ public static class GrnModelBuilder
     private static (ModelSkin Skin, int RootBone, ModelTrs[] Trs) BuildSkeleton(
         ModelDocument document, GrannyRecord[] bones)
     {
-        var (local, world, parent, trs) = ReadBones(bones);
+        var (scaleShear, world, parent, trs) = ReadBones(bones);
 
+        // A Granny local transform is scale/shear * rotation * translation. glTF cannot animate a
+        // matrix node, so split each bone into an animated rotation/translation node and a static
+        // scale/shear child. In row-vector order the child's world transform is exactly
+        // scale/shear * rotation * translation, preserving the authored bind matrix without trying
+        // to approximate a shear as three scale values.
         for (var b = 0; b < bones.Length; b++)
         {
-            document.Nodes.Add(new ModelNode { Name = $"bone{b}", Transform = local[b], LocalTrs = trs[b] });
+            var animated = Matrix4x4.CreateFromQuaternion(trs[b].Rotation) *
+                Matrix4x4.CreateTranslation(trs[b].Translation);
+            document.Nodes.Add(new ModelNode { Name = $"bone{b}", Transform = animated, LocalTrs = trs[b] });
+        }
+
+        var scaleShearNode = new int[bones.Length];
+        for (var b = 0; b < bones.Length; b++)
+        {
+            scaleShearNode[b] = document.Nodes.Count;
+            document.Nodes.Add(new ModelNode { Name = $"bone{b}_scaleShear", Transform = scaleShear[b] });
+            document.Nodes[b].ChildNodeIndices.Add(scaleShearNode[b]);
         }
 
         for (var b = 0; b < bones.Length; b++)
         {
             if (parent[b] >= 0 && parent[b] < bones.Length)
             {
-                document.Nodes[parent[b]].ChildNodeIndices.Add(b);
+                document.Nodes[scaleShearNode[parent[b]]].ChildNodeIndices.Add(b);
             }
         }
 
@@ -152,7 +179,7 @@ public static class GrnModelBuilder
         var joints = new int[bones.Length];
         for (var b = 0; b < bones.Length; b++)
         {
-            joints[b] = b;
+            joints[b] = scaleShearNode[b];
             inverseBind[b] = Matrix4x4.Invert(world[b], out var inverse) ? inverse : Matrix4x4.Identity;
         }
 
@@ -168,8 +195,10 @@ public static class GrnModelBuilder
     }
 
     /// <summary>Reads the bind pose: each bone's local matrix, its world matrix, its parent, and its TRS.</summary>
-    private static (Matrix4x4[] Local, Matrix4x4[] World, int[] Parent, ModelTrs[] Trs) ReadBones(GrannyRecord[] bones)
+    private static (Matrix4x4[] ScaleShear, Matrix4x4[] World, int[] Parent, ModelTrs[] Trs) ReadBones(
+        GrannyRecord[] bones)
     {
+        var scaleShear = new Matrix4x4[bones.Length];
         var local = new Matrix4x4[bones.Length];
         var world = new Matrix4x4[bones.Length];
         var parent = new int[bones.Length];
@@ -182,35 +211,62 @@ public static class GrnModelBuilder
             parent[b] = parentIndex == b ? -1 : parentIndex;   // a bone whose parent is itself is a root
 
             var position = new Vector3(LittleEndian.F32(span, 4), LittleEndian.F32(span, 8), LittleEndian.F32(span, 12));
-            var orientation = new Quaternion(
+            var orientation = NormalizeOrIdentity(new Quaternion(
                 LittleEndian.F32(span, 16), LittleEndian.F32(span, 20),
-                LittleEndian.F32(span, 24), LittleEndian.F32(span, 28));
-            var scaleShear = new Matrix4x4(
+                LittleEndian.F32(span, 24), LittleEndian.F32(span, 28)));
+            scaleShear[b] = new Matrix4x4(
                 LittleEndian.F32(span, 32), LittleEndian.F32(span, 36), LittleEndian.F32(span, 40), 0,
                 LittleEndian.F32(span, 44), LittleEndian.F32(span, 48), LittleEndian.F32(span, 52), 0,
                 LittleEndian.F32(span, 56), LittleEndian.F32(span, 60), LittleEndian.F32(span, 64), 0,
                 0, 0, 0, 1);
-            var scale = new Vector3(
-                new Vector3(scaleShear.M11, scaleShear.M12, scaleShear.M13).Length(),
-                new Vector3(scaleShear.M21, scaleShear.M22, scaleShear.M23).Length(),
-                new Vector3(scaleShear.M31, scaleShear.M32, scaleShear.M33).Length());
 
             // Compose scale-shear, then orientation, then position (row-vector convention).
-            local[b] = scaleShear * Matrix4x4.CreateFromQuaternion(orientation) * Matrix4x4.CreateTranslation(position);
-            world[b] = parent[b] >= 0 && parent[b] < b ? local[b] * world[parent[b]] : local[b];
-            trs[b] = new ModelTrs(position, orientation, scale);
+            local[b] = scaleShear[b] * Matrix4x4.CreateFromQuaternion(orientation) *
+                Matrix4x4.CreateTranslation(position);
+            trs[b] = new ModelTrs(position, orientation, Vector3.One);
         }
 
-        return (local, world, parent, trs);
+        // Parent records are usually before their children, but the indices define the hierarchy;
+        // do not make file order an undocumented correctness requirement.
+        var state = new byte[bones.Length];
+        for (var b = 0; b < bones.Length; b++)
+        {
+            ResolveWorld(b);
+        }
+
+        return (scaleShear, world, parent, trs);
+
+        Matrix4x4 ResolveWorld(int bone)
+        {
+            if (state[bone] == 2)
+            {
+                return world[bone];
+            }
+
+            if (state[bone] == 1)
+            {
+                return local[bone];   // malformed cycle: stop it at the repeated node
+            }
+
+            state[bone] = 1;
+            var p = parent[bone];
+            world[bone] = (uint)p < (uint)bones.Length
+                ? local[bone] * ResolveWorld(p)
+                : local[bone];
+            state[bone] = 2;
+            return world[bone];
+        }
     }
 
     /// <summary>
     /// Plays a self-contained file's own animation: such a file carries one <c>0x1204</c> track per bone
     /// beside the mesh. The tracks are <em>not</em> in bone order, though — track <c>k</c> does not drive
-    /// bone <c>k</c>. Each track's first keyframe is its bone's bind orientation, identical to that bone's
-    /// <c>0506</c> transform, so every bone is matched to the track whose first orientation is its own
-    /// bind. That fingerprint is exact, and being the bind it also means the track's orientations are the
-    /// bone's local rotations directly — no retargeting.
+    /// bone <c>k</c>. Each track's first transform is its bone's bind fingerprint (usually exact, with a
+    /// few small authored gaps), so every bone is matched to the closest track start. Rotation alone is
+    /// often ambiguous (many helper bones use the identity quaternion), so the first translation
+    /// participates and the complete one-to-one assignment is solved globally. The curves are applied
+    /// relative to their first key so a clip that starts just off bind remains continuous with the
+    /// mesh's authored pose.
     /// </summary>
     private static void AttachSelfAnimation(ModelDocument document, ModelTrs[] rest, GrannyFile grn, string name)
     {
@@ -230,21 +286,34 @@ public static class GrnModelBuilder
             }
 
             var curves = clip.Tracks[trackOfBone[bone]];
-            if (curves.Orientations.Count == 0)
+            if (curves.Orientations.Count > 0)
             {
-                continue;
+                var rotations = new Quaternion[curves.Orientations.Count];
+                for (var k = 0; k < rotations.Length; k++)
+                {
+                    rotations[k] = BindRelativeRotation(
+                        rest[bone].Rotation, curves.Orientations[0], curves.Orientations[k]);
+                }
+
+                animation.Tracks.Add(new ModelBoneTrack(
+                    bone, curves.OrientationTimes, Translations: null, rotations, Scales: null));
             }
 
-            // The first keyframe is the bind, so play the track's orientations as-is: at time zero the
-            // bone sits at its bind and the mesh is undeformed.
-            var rotations = new Quaternion[curves.Orientations.Count];
-            for (var k = 0; k < rotations.Length; k++)
+            if (curves.Positions.Count > 0 && HasVectorMotion(curves.Positions))
             {
-                rotations[k] = Quaternion.Normalize(curves.Orientations[k]);
+                var translations = new Vector3[curves.Positions.Count];
+                for (var k = 0; k < translations.Length; k++)
+                {
+                    translations[k] = rest[bone].Translation + (curves.Positions[k] - curves.Positions[0]);
+                }
+
+                animation.Tracks.Add(new ModelBoneTrack(
+                    bone, curves.PositionTimes, translations, Rotations: null, Scales: null));
             }
 
-            animation.Tracks.Add(new ModelBoneTrack(
-                bone, curves.OrientationTimes, Translations: null, rotations, Scales: null));
+            // Scale keys are full 3x3 scale/shear matrices, not independent XYZ scale. None of the
+            // self-contained corpus tracks carries them; do not flatten a future shearing curve into
+            // a glTF scale channel until its matrix order and representation are established.
         }
 
         if (animation.Tracks.Count > 0)
@@ -255,50 +324,182 @@ public static class GrnModelBuilder
 
     /// <summary>
     /// Matches each bone to the track that animates it — the one whose first orientation is the bone's
-    /// bind. Cheapest-first, each claimed once; the fingerprint is near-exact so the assignment is the
-    /// track-to-bone permutation the file omits.
+    /// bind. Quaternion magnitude is not rotation, so both sides are normalized; first translation
+    /// disambiguates the many identity-rotation helper bones. A global minimum-cost assignment avoids a
+    /// locally cheap pair consuming the only correct track for another bone.
     /// </summary>
-    private static int[] MatchTracksToBones(ModelTrs[] rest, IReadOnlyList<GrnBoneCurves> tracks)
+    internal static int[] MatchTracksToBones(ModelTrs[] rest, IReadOnlyList<GrnBoneCurves> tracks)
     {
-        var pairs = new List<(float Cost, int Bone, int Track)>();
+        if (rest.Length == 0 || tracks.Count != rest.Length)
+        {
+            return Enumerable.Repeat(-1, rest.Length).ToArray();
+        }
+
+        var lengths = rest.Select(static transform => transform.Translation.Length())
+            .Where(static length => float.IsFinite(length) && length > 1e-5f)
+            .Order()
+            .ToArray();
+        var positionScale = lengths.Length == 0 ? 1f : MathF.Max(1e-5f, lengths[lengths.Length / 2]);
+        var inversePositionScaleSquared = 1d / ((double)positionScale * positionScale);
+
+        var costs = new double[rest.Length, tracks.Count];
         for (var bone = 0; bone < rest.Length; bone++)
         {
             for (var track = 0; track < tracks.Count; track++)
             {
-                if (tracks[track].Orientations.Count > 0)
+                var curves = tracks[track];
+                var rotationCost = curves.Orientations.Count > 0
+                    ? OrientationDistance(rest[bone].Rotation, curves.Orientations[0])
+                    : MissingFingerprintCost;
+                var positionCost = MissingFingerprintCost;
+                if (curves.Positions.Count > 0)
                 {
-                    pairs.Add((OrientationDegrees(rest[bone].Rotation, tracks[track].Orientations[0]), bone, track));
+                    var firstPosition = curves.Positions[0];
+                    var distance = IsFinite(rest[bone].Translation) && IsFinite(firstPosition)
+                        ? Vector3.DistanceSquared(rest[bone].Translation, firstPosition)
+                        : float.PositiveInfinity;
+                    positionCost = float.IsFinite(distance)
+                        ? Math.Min(InvalidMatchCost, distance * inversePositionScaleSquared)
+                        : InvalidMatchCost;
                 }
+
+                costs[bone, track] = Math.Min(InvalidMatchCost, rotationCost + positionCost);
             }
         }
 
-        pairs.Sort((a, b) => a.Cost.CompareTo(b.Cost));
-
-        var trackOfBone = new int[rest.Length];
-        Array.Fill(trackOfBone, -1);
-        var usedTrack = new bool[tracks.Count];
-        foreach (var (_, bone, track) in pairs)
-        {
-            if (trackOfBone[bone] < 0 && !usedTrack[track])
-            {
-                trackOfBone[bone] = track;
-                usedTrack[track] = true;
-            }
-        }
-
-        return trackOfBone;
+        return MinimumCostAssignment(costs);
     }
 
-    /// <summary>The angle in degrees between two orientations, sign-agnostic (q and -q are one rotation).</summary>
-    private static float OrientationDegrees(Quaternion a, Quaternion b)
+    private static int[] MinimumCostAssignment(double[,] costs)
     {
-        var dot = MathF.Min(1f, MathF.Abs((a.X * b.X) + (a.Y * b.Y) + (a.Z * b.Z) + (a.W * b.W)));
-        return MathF.Acos(dot) * 2f * (180f / MathF.PI);
+        var count = costs.GetLength(0);
+        var rowPotential = new double[count + 1];
+        var columnPotential = new double[count + 1];
+        var rowOfColumn = new int[count + 1];
+        var previousColumn = new int[count + 1];
+
+        for (var row = 1; row <= count; row++)
+        {
+            rowOfColumn[0] = row;
+            var column0 = 0;
+            var minimum = Enumerable.Repeat(double.PositiveInfinity, count + 1).ToArray();
+            var used = new bool[count + 1];
+            do
+            {
+                used[column0] = true;
+                var row0 = rowOfColumn[column0];
+                var delta = double.PositiveInfinity;
+                var column1 = 0;
+                for (var column = 1; column <= count; column++)
+                {
+                    if (used[column])
+                    {
+                        continue;
+                    }
+
+                    var current = costs[row0 - 1, column - 1] - rowPotential[row0] - columnPotential[column];
+                    if (current < minimum[column])
+                    {
+                        minimum[column] = current;
+                        previousColumn[column] = column0;
+                    }
+
+                    if (minimum[column] < delta)
+                    {
+                        delta = minimum[column];
+                        column1 = column;
+                    }
+                }
+
+                for (var column = 0; column <= count; column++)
+                {
+                    if (used[column])
+                    {
+                        rowPotential[rowOfColumn[column]] += delta;
+                        columnPotential[column] -= delta;
+                    }
+                    else
+                    {
+                        minimum[column] -= delta;
+                    }
+                }
+
+                column0 = column1;
+            }
+            while (rowOfColumn[column0] != 0);
+
+            do
+            {
+                var column1 = previousColumn[column0];
+                rowOfColumn[column0] = rowOfColumn[column1];
+                column0 = column1;
+            }
+            while (column0 != 0);
+        }
+
+        var result = new int[count];
+        for (var column = 1; column <= count; column++)
+        {
+            result[rowOfColumn[column] - 1] = column - 1;
+        }
+
+        return result;
+    }
+
+    private static double OrientationDistance(Quaternion a, Quaternion b)
+    {
+        if (!IsFinite(a) || !IsFinite(b))
+        {
+            return 1d;
+        }
+
+        var length = Math.Sqrt(a.LengthSquared() * b.LengthSquared());
+        if (!double.IsFinite(length) || length <= 1e-12d)
+        {
+            return 1d;
+        }
+
+        var dot = Math.Min(1d, Math.Abs(Quaternion.Dot(a, b)) / length);
+        return 1d - dot;
+    }
+
+    /// <summary>
+    /// Applies a track's motion relative to its first key while preserving the bone's authored bind.
+    /// <see cref="Quaternion"/> multiplication reverses <see cref="Matrix4x4"/> row-vector order, so
+    /// the operands here correspond to matrix <c>bind * inverse(start) * current</c>.
+    /// </summary>
+    internal static Quaternion BindRelativeRotation(Quaternion bind, Quaternion start, Quaternion current) =>
+        NormalizeOrIdentity(
+            NormalizeOrIdentity(current) * Quaternion.Inverse(NormalizeOrIdentity(start)) *
+            NormalizeOrIdentity(bind));
+
+    private static Quaternion NormalizeOrIdentity(Quaternion value) =>
+        IsFinite(value) && value.LengthSquared() > 1e-12f ? Quaternion.Normalize(value) : Quaternion.Identity;
+
+    private static bool IsFinite(Quaternion value) =>
+        float.IsFinite(value.X) && float.IsFinite(value.Y) &&
+        float.IsFinite(value.Z) && float.IsFinite(value.W);
+
+    private static bool IsFinite(Vector3 value) =>
+        float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+
+    private static bool HasVectorMotion(IReadOnlyList<Vector3> values)
+    {
+        for (var i = 1; i < values.Count; i++)
+        {
+            if (Vector3.DistanceSquared(values[0], values[i]) > 1e-10f)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static ModelMesh? BuildMesh(
         string name, GrannyRecord positions, GrannyRecord? normals,
-        GrannyRecord? texCoords, GrannyRecord topology, GrannyRecord uvIndices, GrannyRecord? skin, int boneCount)
+        GrannyRecord? texCoords, GrannyRecord topology, GrannyRecord uvIndices, GrannyRecord? skin,
+        int boneCount, IReadOnlyList<int> skinBones)
     {
         var pos = positions.Payload.Span;
         ReadOnlySpan<byte> nrm = normals is not null ? normals.Payload.Span : default;
@@ -315,7 +516,7 @@ public static class GrnModelBuilder
             return null;
         }
 
-        var bindings = ParseSkin(skin, positionCount, boneCount);
+        var bindings = ParseSkin(skin, positionCount, boneCount, skinBones);
 
         var map = new Dictionary<(int RenderVertex, int Uv), int>();
         var vertices = new List<ModelVertex>();
@@ -383,13 +584,55 @@ public static class GrnModelBuilder
     }
 
     /// <summary>
-    /// Parses the per-position skin bindings — <c>0702</c> is <c>{count, bones, maxInfluences}</c>
-    /// then, per position, an influence count and that many <c>{bone, weight}</c> pairs.
+    /// The <c>0c0a</c> array is the skin's bone palette. Its first word names a <c>0506</c> bone;
+    /// <c>0702</c> influences address slots in this array rather than bones directly.
     /// </summary>
-    private static ModelVertexSkin[] ParseSkin(GrannyRecord? skin, int positionCount, int boneCount)
+    internal static int[] ReadSkinBonePalette(GrannySection body, int meshId, int boneCount)
+    {
+        for (var index = 0; index < body.Records.Count; index++)
+        {
+            var record = body.Records[index];
+            if (record.Code == SkinBoneGroup && record.Payload.Length >= 4 &&
+                LittleEndian.U32(record.Payload.Span, 0) == (uint)meshId)
+            {
+                return DecodeSkinBonePalette(body.Subtree(index).Where(static child => child.Code == SkinBone), boneCount);
+            }
+        }
+
+        return [];
+    }
+
+    internal static int[] DecodeSkinBonePalette(IEnumerable<GrannyRecord> records, int boneCount)
+    {
+        return records.Select(record =>
+        {
+            if (record.Payload.Length < 4)
+            {
+                return -1;
+            }
+
+            var bone = (int)LittleEndian.U32(record.Payload.Span, 0);
+            return (uint)bone < (uint)boneCount ? bone : -1;
+        }).ToArray();
+    }
+
+    /// <summary>
+    /// Parses the per-position skin bindings — <c>0702</c> is <c>{count, maxPaletteSlot,
+    /// maxInfluences}</c>, then an influence count and that many <c>{paletteSlot, weight}</c> pairs
+    /// per position. glTF permits four influences, so the strongest four are retained and normalized;
+    /// an explicitly unweighted vertex is attached to the identity root instead of emitting an invalid
+    /// zero-sum binding.
+    /// </summary>
+    internal static ModelVertexSkin[] ParseSkin(
+        GrannyRecord? skin, int positionCount, int boneCount, IReadOnlyList<int>? bonePalette = null)
     {
         var bindings = new ModelVertexSkin[positionCount];
-        Array.Fill(bindings, new ModelVertexSkin(Vector4.Zero, new Vector4(1, 0, 0, 0)));
+        var fallbackBone = skin is not null && skin.Payload.Length >= 12 &&
+            LittleEndian.U32(skin.Payload.Span, 0) == 0
+                ? MapSkinBone(0, boneCount, bonePalette)
+                : 0;
+        Array.Fill(bindings, new ModelVertexSkin(
+            new Vector4(fallbackBone, 0, 0, 0), new Vector4(1, 0, 0, 0)));
         if (skin is null || skin.Payload.Length < 12)
         {
             return bindings;
@@ -406,26 +649,45 @@ public static class GrnModelBuilder
                 break;
             }
 
-            var influences = (int)LittleEndian.U32(span, offset);
+            var influences = LittleEndian.U32(span, offset);
             offset += 4;
+            if (influences > (uint)((span.Length - offset) / 8))
+            {
+                break;
+            }
+
+            var decoded = new List<(int Bone, float Weight)>((int)Math.Min(influences, 8u));
+            for (var k = 0u; k < influences; k++)
+            {
+                var paletteSlot = (int)LittleEndian.U32(span, offset);
+                var weight = LittleEndian.F32(span, offset + 4);
+                offset += 8;
+                if (float.IsFinite(weight) && weight > 0f)
+                {
+                    var bone = MapSkinBone(paletteSlot, boneCount, bonePalette);
+                    decoded.Add((bone, weight));
+                }
+            }
+
+            var strongest = decoded
+                .GroupBy(static influence => influence.Bone)
+                .Select(static group => (Bone: group.Key, Weight: group.Sum(static influence => influence.Weight)))
+                .Where(static influence => float.IsFinite(influence.Weight) && influence.Weight > 0f)
+                .OrderByDescending(static influence => influence.Weight)
+                .Take(4)
+                .ToArray();
+            var total = strongest.Sum(static influence => influence.Weight);
+            if (!float.IsFinite(total) || total <= 1e-8f)
+            {
+                continue;
+            }
 
             joints.Clear();
             weights.Clear();
-            for (var k = 0; k < influences; k++)
+            for (var k = 0; k < strongest.Length; k++)
             {
-                if (offset + 8 > span.Length)
-                {
-                    break;
-                }
-
-                var bone = (int)LittleEndian.U32(span, offset);
-                var weight = LittleEndian.F32(span, offset + 4);
-                offset += 8;
-                if (k < 4)
-                {
-                    joints[k] = bone < boneCount ? bone : 0;
-                    weights[k] = weight;
-                }
+                joints[k] = strongest[k].Bone;
+                weights[k] = strongest[k].Weight / total;
             }
 
             bindings[v] = new ModelVertexSkin(
@@ -434,6 +696,19 @@ public static class GrnModelBuilder
         }
 
         return bindings;
+    }
+
+    private static int MapSkinBone(int paletteSlot, int boneCount, IReadOnlyList<int>? bonePalette)
+    {
+        if (bonePalette is { Count: > 0 })
+        {
+            return (uint)paletteSlot < (uint)bonePalette.Count &&
+                (uint)bonePalette[paletteSlot] < (uint)boneCount
+                    ? bonePalette[paletteSlot]
+                    : 0;
+        }
+
+        return (uint)paletteSlot < (uint)boneCount ? paletteSlot : 0;
     }
 
     private static Vector3 Vec3(ReadOnlySpan<byte> span, int offset) =>

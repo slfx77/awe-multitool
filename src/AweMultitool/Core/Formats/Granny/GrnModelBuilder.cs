@@ -63,7 +63,7 @@ public static class GrnModelBuilder
         }
 
         var document = new ModelDocument { Name = name };
-        var (skin, world, rootBone, restTrs) = BuildSkeleton(document, bones);
+        var (skin, rootBone, restTrs, restParent) = BuildSkeleton(document, bones);
         document.Skins.Add(skin);
 
         var mesh = BuildMesh(name, positions, body.FirstOfCode(Normals),
@@ -112,7 +112,7 @@ public static class GrnModelBuilder
         {
             foreach (var (clipName, animFile) in animations)
             {
-                AttachAnimation(document, world, restTrs, animFile, clipName);
+                AttachAnimation(document, restParent, restTrs, animFile, clipName);
             }
         }
 
@@ -125,7 +125,7 @@ public static class GrnModelBuilder
     private static readonly ModelTrs YUpTrs = new(
         Vector3.Zero, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2), Vector3.One);
 
-    private static (ModelSkin Skin, Matrix4x4[] World, int RootBone, ModelTrs[] Trs) BuildSkeleton(
+    private static (ModelSkin Skin, int RootBone, ModelTrs[] Trs, int[] Parent) BuildSkeleton(
         ModelDocument document, GrannyRecord[] bones)
     {
         var (local, world, parent, trs) = ReadBones(bones);
@@ -159,7 +159,7 @@ public static class GrnModelBuilder
             InverseBindMatrices = inverseBind,
             SkeletonRootNodeIndex = rootBone < 0 ? 0 : rootBone,
         };
-        return (skin, world, rootBone < 0 ? 0 : rootBone, trs);
+        return (skin, rootBone < 0 ? 0 : rootBone, trs, parent);
     }
 
     /// <summary>Reads the bind pose: each bone's local matrix, its world matrix, its parent, and its TRS.</summary>
@@ -201,11 +201,13 @@ public static class GrnModelBuilder
 
     /// <summary>
     /// Retargets a clip onto the model's skeleton and adds it as an animation. The clip drives its own
-    /// skeleton one bone per track, so the model's bones are matched to the clip's by nearest bind-pose
-    /// world position — which works because a model and its animations are the same character.
+    /// skeleton one bone per track, but that skeleton is a different export — a different bone count and
+    /// order, with 3ds Max <c>Dummy</c>/<c>Footsteps</c> helper bones the model lacks — so bones are
+    /// matched by <see cref="MatchSkeletons"/>, the largest common subtree the two rigs share. Bones
+    /// with no match keep their bind pose, exactly as Granny's own name-based binding drops them.
     /// </summary>
     private static void AttachAnimation(
-        ModelDocument document, Matrix4x4[] modelWorld, ModelTrs[] modelRest, GrannyFile animFile, string clipName)
+        ModelDocument document, int[] modelParent, ModelTrs[] modelRest, GrannyFile animFile, string clipName)
     {
         var clip = GrnAnimation.Decode(animFile, clipName);
         var animBody = animFile.Body;
@@ -220,11 +222,11 @@ public static class GrnModelBuilder
             return;   // track and bone must line up one to one
         }
 
-        var (_, animWorld, _, _) = ReadBones(animBones);
-        var map = Retarget(modelWorld, animWorld);
-        if (map.Count(track => track >= 0) < (modelWorld.Length + 2) / 3)
+        var (_, _, animParent, animTrs) = ReadBones(animBones);
+        var map = MatchSkeletons(modelRest, modelParent, animTrs, animParent);
+        if (map.Count(track => track >= 0) < (modelRest.Length + 3) / 4)
         {
-            return;   // too few bones matched — this clip is for a different character
+            return;   // too little of the rig matched — this clip is for a different character
         }
 
         // Rotation only, and as a delta from the clip's own bind pose: model rotation at time t is the
@@ -232,7 +234,7 @@ public static class GrnModelBuilder
         // model sits at its own upright bind, and only the motion — not the clip skeleton's slightly
         // different rest pose — transfers. Translation and scale stay at the model's bind.
         var animation = new ModelSkeletalAnimation { Name = clipName, Duration = clip.Duration };
-        for (var bone = 0; bone < modelWorld.Length; bone++)
+        for (var bone = 0; bone < modelRest.Length; bone++)
         {
             var track = map[bone];
             if (track < 0)
@@ -264,36 +266,135 @@ public static class GrnModelBuilder
         }
     }
 
-    /// <summary>
-    /// Matches each model bone to the clip bone whose bind-pose world position is nearest, within a
-    /// generous tolerance — a model and its own clips are the same character, so a match short of the
-    /// tolerance still belongs; only wrong-character clips fall away.
-    /// </summary>
-    private static int[] Retarget(Matrix4x4[] modelWorld, Matrix4x4[] animWorld)
-    {
-        var origins = modelWorld.Select(world => world.Translation).ToArray();
-        var min = origins.Aggregate(new Vector3(float.MaxValue), Vector3.Min);
-        var max = origins.Aggregate(new Vector3(float.MinValue), Vector3.Max);
-        var threshold = (max - min).Length() * 0.15f;
-        var thresholdSquared = threshold * threshold;
+    // A bone's local offset from its parent is fixed by the rig and does not change with pose, so two
+    // exports of one character agree on it to the float; two bones are the same anatomical bone when
+    // their offsets and their whole parent chain agree. This tolerance (in the model's own units) is
+    // wide enough to absorb export round-off yet far tighter than the gap between adjacent joints.
+    private const float MatchTolerance = 0.5f;
 
-        var map = new int[modelWorld.Length];
-        for (var i = 0; i < modelWorld.Length; i++)
+    /// <summary>
+    /// Maps each model bone to the clip bone that is the same joint, or <c>-1</c>. The two skeletons are
+    /// different exports of one character — different bone counts and order, with helper bones one has
+    /// and the other does not — so the correspondence is the largest subtree they share: rooted at the
+    /// one joint pair whose offsets agree, matched child-for-child down the tree by local offset, and
+    /// seeing through an unmatched helper bone to the real joint beyond it.
+    /// </summary>
+    private static int[] MatchSkeletons(ModelTrs[] model, int[] modelParent, ModelTrs[] anim, int[] animParent)
+    {
+        var modelChildren = BuildChildren(modelParent);
+        var animChildren = BuildChildren(animParent);
+
+        var best = new int[model.Length];
+        Array.Fill(best, -1);
+        var bestCount = 0;
+        for (var ri = 0; ri < model.Length; ri++)
         {
-            map[i] = -1;
-            var best = thresholdSquared;
-            for (var j = 0; j < animWorld.Length; j++)
+            for (var rj = 0; rj < anim.Length; rj++)
             {
-                var distance = Vector3.DistanceSquared(modelWorld[i].Translation, animWorld[j].Translation);
-                if (distance < best)
+                if (Vector3.DistanceSquared(model[ri].Translation, anim[rj].Translation) > MatchTolerance * MatchTolerance)
                 {
-                    best = distance;
-                    map[i] = j;
+                    continue;
+                }
+
+                var map = MatchRooted(ri, rj, model, modelChildren, anim, animChildren);
+                var count = map.Count(track => track >= 0);
+                if (count > bestCount)
+                {
+                    bestCount = count;
+                    best = map;
                 }
             }
         }
 
+        return best;
+    }
+
+    /// <summary>Grows one bone correspondence down both trees from a matched root pair.</summary>
+    private static int[] MatchRooted(
+        int rootModel, int rootAnim,
+        ModelTrs[] model, List<int>[] modelChildren, ModelTrs[] anim, List<int>[] animChildren)
+    {
+        var map = new int[model.Length];
+        Array.Fill(map, -1);
+        map[rootModel] = rootAnim;
+        var used = new bool[anim.Length];
+        used[rootAnim] = true;
+
+        var queue = new Queue<int>();
+        queue.Enqueue(rootModel);
+        var candidates = new List<(Vector3 Offset, int Bone)>();
+        var pairs = new List<(float Distance, int ModelChild, int AnimBone)>();
+        while (queue.Count > 0)
+        {
+            var i = queue.Dequeue();
+            var j = map[i];
+
+            // The clip joints i's children can bind to: j's own children, and — through a helper bone
+            // the model lacks — a grandchild, whose offset in j's frame folds in the helper's transform.
+            candidates.Clear();
+            foreach (var child in animChildren[j])
+            {
+                if (used[child])
+                {
+                    continue;
+                }
+
+                candidates.Add((anim[child].Translation, child));
+                foreach (var grand in animChildren[child])
+                {
+                    if (!used[grand])
+                    {
+                        candidates.Add((anim[child].Translation + Vector3.Transform(anim[grand].Translation, anim[child].Rotation), grand));
+                    }
+                }
+            }
+
+            pairs.Clear();
+            foreach (var child in modelChildren[i])
+            {
+                foreach (var (offset, bone) in candidates)
+                {
+                    pairs.Add((Vector3.DistanceSquared(model[child].Translation, offset), child, bone));
+                }
+            }
+
+            pairs.Sort((a, b) => a.Distance.CompareTo(b.Distance));
+            var takenModel = new HashSet<int>();
+            foreach (var (distance, child, bone) in pairs)
+            {
+                if (distance > MatchTolerance * MatchTolerance || used[bone] || takenModel.Contains(child))
+                {
+                    continue;   // closest wins; each child and each clip bone is claimed once
+                }
+
+                takenModel.Add(child);
+                map[child] = bone;
+                used[bone] = true;
+                queue.Enqueue(child);
+            }
+        }
+
         return map;
+    }
+
+    /// <summary>The child index lists of a parent array, roots (self- or out-of-range parent) excluded.</summary>
+    private static List<int>[] BuildChildren(int[] parent)
+    {
+        var children = new List<int>[parent.Length];
+        for (var i = 0; i < parent.Length; i++)
+        {
+            children[i] = [];
+        }
+
+        for (var i = 0; i < parent.Length; i++)
+        {
+            if (parent[i] >= 0 && parent[i] < parent.Length && parent[i] != i)
+            {
+                children[parent[i]].Add(i);
+            }
+        }
+
+        return children;
     }
 
     private static ModelMesh? BuildMesh(

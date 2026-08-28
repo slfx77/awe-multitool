@@ -94,12 +94,15 @@ public sealed class GrannyCorpusTests(TestPaths paths)
         Assert.Equal(37, clip!.Tracks.Count);
         Assert.InRange(clip.Duration, 0.8f, 0.85f);
 
-        // The model retargets it and exports with an animation carrying rotation channels.
+        // The model retargets it and exports with an animation carrying rotation channels. The clip
+        // skeleton is a different export (37 bones to the model's 35, with helper bones the model
+        // lacks), so the subtree match must still bind most of the shared rig — a thin match is what
+        // produced flung, over-stretched limbs before. jimmybase and jimmywalk share 27 body joints.
         var model = GrannyFile.Parse(File.ReadAllBytes(basePath!), "jimmybase.grn");
         var document = GrnModelBuilder.Build(model, "jimmybase", animations: [("jimmywalk", walk)]);
         Assert.NotNull(document);
         Assert.NotEmpty(document!.SkeletalAnimations);
-        Assert.NotEmpty(document.SkeletalAnimations[0].Tracks);
+        Assert.InRange(document.SkeletalAnimations[0].Tracks.Count, 24, 35);
 
         var (glb, _) = GltfModelExporter.BuildGlbBytes(document);
         Assert.NotNull(glb);

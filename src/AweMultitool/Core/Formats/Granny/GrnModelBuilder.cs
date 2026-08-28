@@ -222,8 +222,8 @@ public static class GrnModelBuilder
             return;   // track and bone must line up one to one
         }
 
-        var (_, _, animParent, animTrs) = ReadBones(animBones);
-        var map = MatchSkeletons(modelRest, modelParent, animTrs, animParent);
+        var (_, _, _, animTrs) = ReadBones(animBones);
+        var map = MatchSkeletons(modelRest, animTrs);
         if (map.Count(track => track >= 0) < (modelRest.Length + 3) / 4)
         {
             return;   // too little of the rig matched — this clip is for a different character
@@ -260,141 +260,231 @@ public static class GrnModelBuilder
                 bone, curves.OrientationTimes, Translations: null, rotations, Scales: null));
         }
 
-        if (animation.Tracks.Count > 0)
+        // The match is deliberately incomplete, and whether its gaps tear the mesh depends on the clip:
+        // a skinned joint left at bind while its neighbour moves pulls the seam between them into a spike.
+        // Rather than ship that, drop a clip whose retarget stretches an edge past breaking — the model
+        // then simply holds its bind pose for that clip, which is honest where a torn mesh is not.
+        if (animation.Tracks.Count > 0 && !Tears(document, animation, modelRest, modelParent))
         {
             document.SkeletalAnimations.Add(animation);
         }
     }
 
-    // A bone's local offset from its parent is fixed by the rig and does not change with pose, so two
-    // exports of one character agree on it to the float; two bones are the same anatomical bone when
-    // their offsets and their whole parent chain agree. This tolerance (in the model's own units) is
-    // wide enough to absorb export round-off yet far tighter than the gap between adjacent joints.
-    private const float MatchTolerance = 0.5f;
+    private const float TearThreshold = 3f;   // an edge stretched past 3x its bind length reads as torn
+    private const int TearSamples = 4;
 
     /// <summary>
-    /// Maps each model bone to the clip bone that is the same joint, or <c>-1</c>. The two skeletons are
-    /// different exports of one character — different bone counts and order, with helper bones one has
-    /// and the other does not — so the correspondence is the largest subtree they share: rooted at the
-    /// one joint pair whose offsets agree, matched child-for-child down the tree by local offset, and
-    /// seeing through an unmatched helper bone to the real joint beyond it.
+    /// Whether playing <paramref name="animation"/> stretches any mesh edge past <see cref="TearThreshold"/>
+    /// — the signature of a mis-corresponded joint dragging its skinned vertices away from their neighbours.
+    /// Skins the mesh at a handful of times and compares every triangle edge to its bind length.
     /// </summary>
-    private static int[] MatchSkeletons(ModelTrs[] model, int[] modelParent, ModelTrs[] anim, int[] animParent)
+    private static bool Tears(ModelDocument document, ModelSkeletalAnimation animation, ModelTrs[] rest, int[] parent)
     {
-        var modelChildren = BuildChildren(modelParent);
-        var animChildren = BuildChildren(animParent);
-
-        var best = new int[model.Length];
-        Array.Fill(best, -1);
-        var bestCount = 0;
-        for (var ri = 0; ri < model.Length; ri++)
+        var primitive = document.Meshes[0].Primitives[0];
+        if (primitive.VertexSkin is not { } skins)
         {
-            for (var rj = 0; rj < anim.Length; rj++)
-            {
-                if (Vector3.DistanceSquared(model[ri].Translation, anim[rj].Translation) > MatchTolerance * MatchTolerance)
-                {
-                    continue;
-                }
+            return false;
+        }
 
-                var map = MatchRooted(ri, rj, model, modelChildren, anim, animChildren);
-                var count = map.Count(track => track >= 0);
-                if (count > bestCount)
+        var vertices = primitive.Vertices;
+        var (bindPos, bindRot) = ForwardKinematics(rest, parent, null, 0f);
+
+        var edges = UniqueEdges(primitive.Indices);
+        var bindLength = new float[edges.Length];
+        for (var e = 0; e < edges.Length; e++)
+        {
+            bindLength[e] = Vector3.Distance(vertices[edges[e].A].Position, vertices[edges[e].B].Position) + 1e-6f;
+        }
+
+        var tracks = new ModelBoneTrack?[rest.Length];
+        foreach (var track in animation.Tracks)
+        {
+            tracks[track.NodeIndex] = track;
+        }
+
+        var skinned = new Vector3[vertices.Length];
+        for (var s = 1; s <= TearSamples; s++)
+        {
+            var time = animation.Duration * s / TearSamples;
+            var (worldPos, worldRot) = ForwardKinematics(rest, parent, tracks, time);
+
+            for (var v = 0; v < vertices.Length; v++)
+            {
+                skinned[v] = SkinVertex(vertices[v].Position, skins[v], bindPos, bindRot, worldPos, worldRot, rest.Length);
+            }
+
+            for (var e = 0; e < edges.Length; e++)
+            {
+                if (Vector3.Distance(skinned[edges[e].A], skinned[edges[e].B]) / bindLength[e] > TearThreshold)
                 {
-                    bestCount = count;
-                    best = map;
+                    return true;
                 }
             }
         }
 
-        return best;
+        return false;
     }
 
-    /// <summary>Grows one bone correspondence down both trees from a matched root pair.</summary>
-    private static int[] MatchRooted(
-        int rootModel, int rootAnim,
-        ModelTrs[] model, List<int>[] modelChildren, ModelTrs[] anim, List<int>[] animChildren)
+    /// <summary>
+    /// The world position and rotation of every bone, either at the bind pose (<paramref name="tracks"/>
+    /// null) or with each bone's tracked rotation sampled at <paramref name="time"/>. Translation and
+    /// scale stay at the bind, so only local rotation varies.
+    /// </summary>
+    private static (Vector3[] Pos, Quaternion[] Rot) ForwardKinematics(
+        ModelTrs[] rest, int[] parent, ModelBoneTrack?[]? tracks, float time)
     {
-        var map = new int[model.Length];
-        Array.Fill(map, -1);
-        map[rootModel] = rootAnim;
-        var used = new bool[anim.Length];
-        used[rootAnim] = true;
-
-        var queue = new Queue<int>();
-        queue.Enqueue(rootModel);
-        var candidates = new List<(Vector3 Offset, int Bone)>();
-        var pairs = new List<(float Distance, int ModelChild, int AnimBone)>();
-        while (queue.Count > 0)
+        var pos = new Vector3[rest.Length];
+        var rot = new Quaternion[rest.Length];
+        for (var b = 0; b < rest.Length; b++)
         {
-            var i = queue.Dequeue();
-            var j = map[i];
-
-            // The clip joints i's children can bind to: j's own children, and — through a helper bone
-            // the model lacks — a grandchild, whose offset in j's frame folds in the helper's transform.
-            candidates.Clear();
-            foreach (var child in animChildren[j])
+            var local = tracks?[b] is { Rotations: { } keys } track ? SampleRotation(track.Times, keys, time) : rest[b].Rotation;
+            if (parent[b] < 0 || parent[b] >= b)
             {
-                if (used[child])
+                pos[b] = rest[b].Translation;
+                rot[b] = local;
+            }
+            else
+            {
+                pos[b] = pos[parent[b]] + Vector3.Transform(rest[b].Translation, rot[parent[b]]);
+                rot[b] = rot[parent[b]] * local;
+            }
+        }
+
+        return (pos, rot);
+    }
+
+    private static Vector3 SkinVertex(
+        Vector3 position, ModelVertexSkin skin,
+        Vector3[] bindPos, Quaternion[] bindRot, Vector3[] worldPos, Quaternion[] worldRot, int boneCount)
+    {
+        var joints = skin.Joints;
+        var weights = skin.Weights;
+        var result = Vector3.Zero;
+        var total = 0f;
+        for (var k = 0; k < 4; k++)
+        {
+            var weight = k switch { 0 => weights.X, 1 => weights.Y, 2 => weights.Z, _ => weights.W };
+            if (weight <= 0f)
+            {
+                continue;
+            }
+
+            var bone = (int)(k switch { 0 => joints.X, 1 => joints.Y, 2 => joints.Z, _ => joints.W });
+            if ((uint)bone >= (uint)boneCount)
+            {
+                continue;
+            }
+
+            var local = Vector3.Transform(position - bindPos[bone], Quaternion.Conjugate(bindRot[bone]));
+            result += weight * (worldPos[bone] + Vector3.Transform(local, worldRot[bone]));
+            total += weight;
+        }
+
+        return total > 1e-6f ? result / total : position;
+    }
+
+    private static Quaternion SampleRotation(IReadOnlyList<float> times, IReadOnlyList<Quaternion> values, float time)
+    {
+        if (times.Count == 0)
+        {
+            return Quaternion.Identity;
+        }
+
+        if (time <= times[0])
+        {
+            return values[0];
+        }
+
+        if (time >= times[^1])
+        {
+            return values[^1];
+        }
+
+        var i = 1;
+        while (i < times.Count && times[i] < time)
+        {
+            i++;
+        }
+
+        var span = times[i] - times[i - 1];
+        var t = span > 1e-6f ? (time - times[i - 1]) / span : 0f;
+        return Quaternion.Normalize(Quaternion.Slerp(values[i - 1], values[i], t));
+    }
+
+    private static (int A, int B)[] UniqueEdges(int[] indices)
+    {
+        var set = new HashSet<(int, int)>();
+        for (var t = 0; t + 2 < indices.Length; t += 3)
+        {
+            int a = indices[t], b = indices[t + 1], c = indices[t + 2];
+            set.Add((Math.Min(a, b), Math.Max(a, b)));
+            set.Add((Math.Min(b, c), Math.Max(b, c)));
+            set.Add((Math.Min(a, c), Math.Max(a, c)));
+        }
+
+        return [.. set];
+    }
+
+    // A bone's local bind transform — its offset from its parent and its orientation — is fixed by the
+    // rig and does not change with pose, so two exports of one character agree on it to the float. That
+    // makes (offset, orientation) a near-unique fingerprint for a joint. Offset alone is ambiguous: the
+    // left and right of a symmetric pair sit the same distance from their shared parent, and matching one
+    // to the other is parent-consistent yet wrong — and one wrong skinned bone tears the mesh. The
+    // orientation distinguishes them (a mirrored joint faces the other way), so both must agree, tightly.
+    private const float MatchTolerance = 0.6f;
+    private const float OrientationToleranceDegrees = 12f;
+
+    /// <summary>
+    /// Maps each model bone to the clip bone that is the same joint, or <c>-1</c>. The two skeletons are
+    /// different exports of one character — different bone counts and order, helper bones one has and the
+    /// other lacks — so a joint is identified by its pose-invariant bind fingerprint: bones pair only when
+    /// both their local offset and their local orientation agree. Assignment is global and cheapest-first,
+    /// each side claimed once, which keeps a symmetric pair from cross-matching. Deliberately incomplete:
+    /// a joint whose fingerprint is ambiguous stays unmatched rather than matched wrong, and the caller
+    /// drops a clip whose gaps would tear the mesh (see <see cref="AttachAnimation"/>).
+    /// </summary>
+    private static int[] MatchSkeletons(ModelTrs[] model, ModelTrs[] anim)
+    {
+        var pairs = new List<(float Cost, int Model, int Anim)>();
+        for (var i = 0; i < model.Length; i++)
+        {
+            for (var j = 0; j < anim.Length; j++)
+            {
+                if (Vector3.DistanceSquared(model[i].Translation, anim[j].Translation) > MatchTolerance * MatchTolerance)
                 {
                     continue;
                 }
 
-                candidates.Add((anim[child].Translation, child));
-                foreach (var grand in animChildren[child])
+                var angle = OrientationDegrees(model[i].Rotation, anim[j].Rotation);
+                if (angle <= OrientationToleranceDegrees)
                 {
-                    if (!used[grand])
-                    {
-                        candidates.Add((anim[child].Translation + Vector3.Transform(anim[grand].Translation, anim[child].Rotation), grand));
-                    }
+                    pairs.Add((Vector3.Distance(model[i].Translation, anim[j].Translation) + (0.02f * angle), i, j));
                 }
             }
+        }
 
-            pairs.Clear();
-            foreach (var child in modelChildren[i])
+        pairs.Sort((a, b) => a.Cost.CompareTo(b.Cost));
+
+        var map = new int[model.Length];
+        Array.Fill(map, -1);
+        var used = new bool[anim.Length];
+        foreach (var (_, i, j) in pairs)
+        {
+            if (map[i] < 0 && !used[j])
             {
-                foreach (var (offset, bone) in candidates)
-                {
-                    pairs.Add((Vector3.DistanceSquared(model[child].Translation, offset), child, bone));
-                }
-            }
-
-            pairs.Sort((a, b) => a.Distance.CompareTo(b.Distance));
-            var takenModel = new HashSet<int>();
-            foreach (var (distance, child, bone) in pairs)
-            {
-                if (distance > MatchTolerance * MatchTolerance || used[bone] || takenModel.Contains(child))
-                {
-                    continue;   // closest wins; each child and each clip bone is claimed once
-                }
-
-                takenModel.Add(child);
-                map[child] = bone;
-                used[bone] = true;
-                queue.Enqueue(child);
+                map[i] = j;
+                used[j] = true;
             }
         }
 
         return map;
     }
 
-    /// <summary>The child index lists of a parent array, roots (self- or out-of-range parent) excluded.</summary>
-    private static List<int>[] BuildChildren(int[] parent)
+    /// <summary>The angle in degrees between two orientations, sign-agnostic (q and -q are one rotation).</summary>
+    private static float OrientationDegrees(Quaternion a, Quaternion b)
     {
-        var children = new List<int>[parent.Length];
-        for (var i = 0; i < parent.Length; i++)
-        {
-            children[i] = [];
-        }
-
-        for (var i = 0; i < parent.Length; i++)
-        {
-            if (parent[i] >= 0 && parent[i] < parent.Length && parent[i] != i)
-            {
-                children[parent[i]].Add(i);
-            }
-        }
-
-        return children;
+        var dot = MathF.Min(1f, MathF.Abs((a.X * b.X) + (a.Y * b.Y) + (a.Z * b.Z) + (a.W * b.W)));
+        return MathF.Acos(dot) * 2f * (180f / MathF.PI);
     }
 
     private static ModelMesh? BuildMesh(

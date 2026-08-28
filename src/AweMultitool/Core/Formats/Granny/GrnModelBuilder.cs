@@ -9,11 +9,13 @@ namespace AweMultitool.Core.Formats.Granny;
 /// and a skin, the mesh becomes deformable geometry.
 /// </summary>
 /// <remarks>
-/// The geometry needs no vertex-deduplication map, which was the format's one puzzle. The render
-/// vertices are the positions one-to-one, and the triangle list (<c>0901</c>) interleaves the real
-/// faces with a secondary split representation: real triangle <c>i</c> is words <c>6i, 6i+1, 6i+2</c>,
-/// and those three values already index the positions. Per-corner texture coordinates come from
-/// <c>0e06</c>, whose entry <c>i</c> is aligned to real triangle <c>i</c>; normals are per position.
+/// The triangle list (<c>0901</c>) interleaves two views of each real face. Real triangle <c>i</c> is
+/// six words: <c>6i, 6i+1, 6i+2</c> index the deformable <em>positions</em> (<c>0801</c>), and
+/// <c>6i+3, 6i+4, 6i+5</c> index the <em>render vertices</em>. There are more render vertices than
+/// positions — a hard edge or UV seam splits one position into several — and normals (<c>0802</c>) are
+/// one per render vertex, so a corner takes its position and skin from the even index and its normal
+/// from the odd one. Per-corner texture coordinates come from <c>0e06</c>, entry <c>i</c> aligned to
+/// real triangle <c>i</c>.
 /// </remarks>
 public static class GrnModelBuilder
 {
@@ -508,7 +510,7 @@ public static class GrnModelBuilder
 
         var bindings = ParseSkin(skin, positionCount, boneCount);
 
-        var map = new Dictionary<(int Position, int Uv), int>();
+        var map = new Dictionary<(int RenderVertex, int Uv), int>();
         var vertices = new List<ModelVertex>();
         var vertexSkins = new List<ModelVertexSkin>();
         var indices = new List<int>();
@@ -519,7 +521,13 @@ public static class GrnModelBuilder
             var ok = true;
             for (var j = 0; j < 3; j++)
             {
+                // Each real-triangle corner names both a deformable position (the even index) and a render
+                // vertex (the odd, partner index). Position drives the skin; the render vertex carries the
+                // normal, one per render vertex in 0802 — there are more render vertices than positions
+                // (hard edges and UV seams split a position into several), so a normal read by position
+                // index is the wrong one, which shades the model as a mass of black facets.
                 var position = (int)LittleEndian.U32(idx, (i * 24) + (j * 4));
+                var renderVertex = (int)LittleEndian.U32(idx, (i * 24) + 12 + (j * 4));
                 var texel = (int)LittleEndian.U32(e06, UvHeader + (i * UvEntryStride) + 4 + (j * 4));
                 if ((uint)position >= (uint)positionCount)
                 {
@@ -527,13 +535,13 @@ public static class GrnModelBuilder
                     break;
                 }
 
-                if (!map.TryGetValue((position, texel), out var vertex))
+                if (!map.TryGetValue((renderVertex, texel), out var vertex))
                 {
                     vertex = vertices.Count;
-                    map[(position, texel)] = vertex;
+                    map[(renderVertex, texel)] = vertex;
                     vertices.Add(new ModelVertex(
                         Vec3(pos, position * Vec3Stride),
-                        position < normalCount ? Vec3(nrm, position * Vec3Stride) : Vector3.UnitZ,
+                        renderVertex < normalCount ? Vec3(nrm, renderVertex * Vec3Stride) : Vector3.UnitZ,
                         Vector4.One,
                         texel < uvCount ? Vec2(uv, UvHeader + (texel * UvStride)) : Vector2.Zero));
                     vertexSkins.Add(bindings[position]);

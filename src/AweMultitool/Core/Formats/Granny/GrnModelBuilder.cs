@@ -206,9 +206,11 @@ public static class GrnModelBuilder
 
     /// <summary>
     /// Plays a self-contained file's own animation: such a file carries one <c>0x1204</c> track per bone
-    /// beside the mesh, so track <c>k</c> drives bone <c>k</c> directly — no retargeting, correct by
-    /// construction. Each bone's rotation is the track's motion as a delta from its first keyframe, so the
-    /// model sits at its bind at time zero and only the recorded motion transfers.
+    /// beside the mesh. The tracks are <em>not</em> in bone order, though — track <c>k</c> does not drive
+    /// bone <c>k</c>. Each track's first keyframe is its bone's bind orientation, identical to that bone's
+    /// <c>0506</c> transform, so every bone is matched to the track whose first orientation is its own
+    /// bind. That fingerprint is exact, and being the bind it also means the track's orientations are the
+    /// bone's local rotations directly — no retargeting.
     /// </summary>
     private static void AttachSelfAnimation(ModelDocument document, ModelTrs[] rest, GrannyFile grn, string name)
     {
@@ -218,21 +220,27 @@ public static class GrnModelBuilder
             return;   // not self-contained — the tracks do not line up one per bone with this skeleton
         }
 
+        var trackOfBone = MatchTracksToBones(rest, clip.Tracks);
         var animation = new ModelSkeletalAnimation { Name = name, Duration = clip.Duration };
         for (var bone = 0; bone < rest.Length; bone++)
         {
-            var curves = clip.Tracks[bone];
+            if (trackOfBone[bone] < 0)
+            {
+                continue;
+            }
+
+            var curves = clip.Tracks[trackOfBone[bone]];
             if (curves.Orientations.Count == 0)
             {
                 continue;
             }
 
-            var bind = rest[bone].Rotation;
-            var fromStart = Quaternion.Inverse(curves.Orientations[0]);
+            // The first keyframe is the bind, so play the track's orientations as-is: at time zero the
+            // bone sits at its bind and the mesh is undeformed.
             var rotations = new Quaternion[curves.Orientations.Count];
             for (var k = 0; k < rotations.Length; k++)
             {
-                rotations[k] = Quaternion.Normalize(bind * fromStart * curves.Orientations[k]);
+                rotations[k] = Quaternion.Normalize(curves.Orientations[k]);
             }
 
             animation.Tracks.Add(new ModelBoneTrack(
@@ -243,6 +251,49 @@ public static class GrnModelBuilder
         {
             document.SkeletalAnimations.Add(animation);
         }
+    }
+
+    /// <summary>
+    /// Matches each bone to the track that animates it — the one whose first orientation is the bone's
+    /// bind. Cheapest-first, each claimed once; the fingerprint is near-exact so the assignment is the
+    /// track-to-bone permutation the file omits.
+    /// </summary>
+    private static int[] MatchTracksToBones(ModelTrs[] rest, IReadOnlyList<GrnBoneCurves> tracks)
+    {
+        var pairs = new List<(float Cost, int Bone, int Track)>();
+        for (var bone = 0; bone < rest.Length; bone++)
+        {
+            for (var track = 0; track < tracks.Count; track++)
+            {
+                if (tracks[track].Orientations.Count > 0)
+                {
+                    pairs.Add((OrientationDegrees(rest[bone].Rotation, tracks[track].Orientations[0]), bone, track));
+                }
+            }
+        }
+
+        pairs.Sort((a, b) => a.Cost.CompareTo(b.Cost));
+
+        var trackOfBone = new int[rest.Length];
+        Array.Fill(trackOfBone, -1);
+        var usedTrack = new bool[tracks.Count];
+        foreach (var (_, bone, track) in pairs)
+        {
+            if (trackOfBone[bone] < 0 && !usedTrack[track])
+            {
+                trackOfBone[bone] = track;
+                usedTrack[track] = true;
+            }
+        }
+
+        return trackOfBone;
+    }
+
+    /// <summary>The angle in degrees between two orientations, sign-agnostic (q and -q are one rotation).</summary>
+    private static float OrientationDegrees(Quaternion a, Quaternion b)
+    {
+        var dot = MathF.Min(1f, MathF.Abs((a.X * b.X) + (a.Y * b.Y) + (a.Z * b.Z) + (a.W * b.W)));
+        return MathF.Acos(dot) * 2f * (180f / MathF.PI);
     }
 
     private static ModelMesh? BuildMesh(

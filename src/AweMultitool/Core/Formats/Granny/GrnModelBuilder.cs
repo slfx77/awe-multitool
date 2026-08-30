@@ -724,11 +724,11 @@ public static class GrnModelBuilder
             var orientation = NormalizeOrIdentity(new Quaternion(
                 LittleEndian.F32(span, 16), LittleEndian.F32(span, 20),
                 LittleEndian.F32(span, 24), LittleEndian.F32(span, 28)));
-            scaleShear[b] = new Matrix4x4(
+            scaleShear[b] = TrsRepresentable(new Matrix4x4(
                 LittleEndian.F32(span, 32), LittleEndian.F32(span, 36), LittleEndian.F32(span, 40), 0,
                 LittleEndian.F32(span, 44), LittleEndian.F32(span, 48), LittleEndian.F32(span, 52), 0,
                 LittleEndian.F32(span, 56), LittleEndian.F32(span, 60), LittleEndian.F32(span, 64), 0,
-                0, 0, 0, 1);
+                0, 0, 0, 1));
 
             // Compose scale-shear, then orientation, then position (row-vector convention).
             local[b] = scaleShear[b] * Matrix4x4.CreateFromQuaternion(orientation) *
@@ -766,6 +766,26 @@ public static class GrnModelBuilder
             state[bone] = 2;
             return world[bone];
         }
+    }
+
+    /// <summary>
+    /// A glTF node transform must decompose to translation, rotation and axis-aligned scale — it cannot
+    /// carry shear. Granny's scale-shear is a symmetric stretch: its diagonal is the per-axis scale and
+    /// the off-diagonal is a shear the engine applies with the raw matrix. When the matrix will not
+    /// decompose, keep the diagonal scale and drop the shear. The bind pose is unaffected — a bone's bind
+    /// joint matrix is the identity for any consistent bind, so the mesh shows exactly as authored — and
+    /// no animated model in the corpus carries shear, so animation is unchanged; only a static export
+    /// (SBWet_Model) loses a shear glTF could never have represented, in exchange for exporting at all.
+    /// </summary>
+    private static Matrix4x4 TrsRepresentable(Matrix4x4 scaleShear)
+    {
+        if (Matrix4x4.Decompose(scaleShear, out _, out _, out _))
+        {
+            return scaleShear;
+        }
+
+        var diagonal = Matrix4x4.CreateScale(scaleShear.M11, scaleShear.M22, scaleShear.M33);
+        return Matrix4x4.Decompose(diagonal, out _, out _, out _) ? diagonal : Matrix4x4.Identity;
     }
 
     /// <summary>

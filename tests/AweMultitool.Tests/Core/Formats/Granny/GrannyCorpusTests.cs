@@ -46,6 +46,29 @@ public sealed class GrannyCorpusTests(TestPaths paths)
     }
 
     /// <summary>
+    /// A model with authored bind shear exports. Granny stores a symmetric scale-shear the engine applies
+    /// as a raw matrix, but glTF node transforms may not carry shear; the reader keeps the per-axis scale
+    /// and drops the shear so the mesh still exports rather than being rejected. <c>SBWet_Model</c> is the
+    /// only shear-bearing model in the corpus.
+    /// </summary>
+    [CorpusFact]
+    public void AModelWithBindShearStillExports()
+    {
+        var employee = paths.Build(AweGame.EmployeeOfTheMonth);
+        Assert.SkipWhen(employee is null, "Employee of the Month is not staged.");
+
+        var path = employee!.File("models/people/SBWet_Model.grn");
+        Assert.NotNull(path);
+        var grn = GrannyFile.Parse(File.ReadAllBytes(path!), "SBWet_Model.grn");
+        var document = GrnModelBuilder.Build(grn, "SBWet_Model");
+        Assert.NotNull(document);
+
+        var (glb, _) = GltfModelExporter.BuildGlbBytes(document!);
+        Assert.NotNull(glb);
+        SkinnedGlbAssert.IsSkinned(glb!, "SBWet_Model", minNodes: 49, expectedJoints: 48, expectAnimation: false);
+    }
+
+    /// <summary>
     /// Models resolve the texture they name to the art the game ships beside them: Employee of the
     /// Month from a sibling <c>.omt</c>, Jimmy vs Negatron from a loose image.
     /// </summary>

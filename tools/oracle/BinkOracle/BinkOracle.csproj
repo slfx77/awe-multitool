@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Developer-only oracle. Decodes a Bink1 texture through the game's own binkw32.dll (a proprietary
+    RAD codec kept black-box). Not part of the shipped tool: it is deliberately excluded from
+    AweMultitool.slnx, gets none of the AweMultitool analyzers, and is never referenced by src/. The
+    Bink DLL and any decoded output are provided by the developer at run time and never committed.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseAppHost>false</UseAppHost>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+</Project>

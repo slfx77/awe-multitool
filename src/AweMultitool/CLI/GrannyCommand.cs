@@ -117,7 +117,7 @@ public static class GrannyCommand
         }
 
         AnsiConsole.MarkupLine(
-            $"[green]{models}[/] model(s), [green]{textured}[/] textured" +
+            $"[green]{models}[/] model(s), [green]{meshes}[/] mesh(es), [green]{textured}[/] textured" +
             (animate ? $", [green]{animated}[/] animated" : "") +
             $", [green]{triangles}[/] triangle(s)" +
             (output is not null ? $", [green]{exported}[/] exported" : ""));

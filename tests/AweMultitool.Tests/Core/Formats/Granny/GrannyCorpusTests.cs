@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Numerics;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Tests.Helpers;
@@ -70,6 +72,182 @@ public sealed class GrannyCorpusTests(TestPaths paths)
             Assert.NotEmpty(document.Textures[0].PngBytes);
             Assert.Equal(0, document.Materials[0].TextureIndex);
         }
+    }
+
+    /// <summary>
+    /// Multi-mesh bindings follow <c>0c03</c>'s geometry permutation, and every material follows its
+    /// own <c>0301</c> metadata reference rather than image-string encounter order. Patalteat also
+    /// carries the only two non-Bink internal images, one alongside each Bink representation.
+    /// </summary>
+    [CorpusFact]
+    public void MultiMeshMaterialsResolveTheirOwnGeometryAndTexture()
+    {
+        var employee = paths.Build(AweGame.EmployeeOfTheMonth);
+        Assert.SkipWhen(employee is null, "Employee of the Month is not staged.");
+
+        var library = new GrannyTextureLibrary(employee!.InstalledDir);
+        CheckIkp6(employee.File("models/items/ikp6_model.grn"), library);
+        CheckPatalteat(employee.File("models/people/patalteat_model.grn"), library);
+
+        static void CheckIkp6(string? path, GrannyTextureLibrary library)
+        {
+            Assert.NotNull(path);
+            var requested = new List<string>();
+            var grn = GrannyFile.Parse(File.ReadAllBytes(path!), Path.GetFileName(path!));
+            var document = GrnModelBuilder.Build(grn, "ikp6", name =>
+            {
+                requested.Add(Path.GetFileName(name));
+                return library.Resolve(path!, name, allowSiblingFallback: false);
+            });
+
+            Assert.NotNull(document);
+            Assert.Equal([440, 100, 144], document!.Meshes.Select(Triangles));
+            Assert.Equal([0, 1, 2], document.Meshes.Select(MaterialIndex));
+            Assert.Equal(["condoms.bmp", "patty.bmp", "plate.bmp"], requested);
+            Assert.Equal(["condoms", "patty", "plate"], document.Textures.Select(texture => texture.Name));
+            Assert.Equal([0, 1, 2], document.Materials.Select(material => material.TextureIndex));
+            Assert.Equal(684, document.TriangleCount);
+
+            var (glb, _) = GltfModelExporter.BuildGlbBytes(document);
+            Assert.NotNull(glb);
+            var joints = document.Skins[0].JointNodeIndices.Length;
+            SkinnedGlbAssert.IsSkinned(
+                glb!, "ikp6", minNodes: joints + document.Meshes.Count, expectedJoints: joints,
+                expectAnimation: false);
+        }
+
+        static void CheckPatalteat(string? path, GrannyTextureLibrary library)
+        {
+            Assert.NotNull(path);
+            var requested = new List<string>();
+            var grn = GrannyFile.Parse(File.ReadAllBytes(path!), Path.GetFileName(path!));
+            var document = GrnModelBuilder.Build(grn, "patalteat", name =>
+            {
+                requested.Add(Path.GetFileName(name));
+                return library.Resolve(path!, name, allowSiblingFallback: false);
+            });
+
+            Assert.NotNull(document);
+            Assert.Equal([934, 80], document!.Meshes.Select(Triangles));
+            Assert.Equal([0, 1], document.Meshes.Select(MaterialIndex));
+            Assert.Equal(["patrickalt.bmp", "hoeggy.bmp"], requested);
+            Assert.Equal(["patrickalt", "hoeggy"], document.Textures.Select(texture => texture.Name));
+            Assert.Null(library.Resolve(path!, "not-a-patalteat-material.bmp", allowSiblingFallback: false));
+
+            // With no external resolver, each logical texture chooses its uncompressed RGBA image;
+            // the paired Bink representations remain untouched and do not become extra textures.
+            var internalOnly = GrnModelBuilder.Build(grn, "patalteat");
+            Assert.NotNull(internalOnly);
+            Assert.Equal(2, internalOnly!.Textures.Count);
+            Assert.Equal(["patrickalt", "hoeggy"], internalOnly.Textures.Select(texture => texture.Name));
+            Assert.All(internalOnly.Textures, texture =>
+            {
+                Assert.Equal(256, texture.Width);
+                Assert.Equal(256, texture.Height);
+                Assert.True(texture.HasTransparency);
+                Assert.NotEmpty(texture.PngBytes);
+            });
+        }
+
+        static int Triangles(ModelMesh mesh) => mesh.Primitives.Single().TriangleCount;
+
+        static int MaterialIndex(ModelMesh mesh) => mesh.Primitives.Single().MaterialIndex;
+    }
+
+    /// <summary>Every physical multi-mesh file survives the complete document-to-GLB path.</summary>
+    [CorpusFact]
+    public void EveryMultiMeshModelExportsToGlb()
+    {
+        Assert.SkipUnless(paths.GrannyGames.Count == 2, "The Granny games are not staged.");
+
+        var multiMeshModels = 0;
+        foreach (var build in paths.GrannyGames)
+        {
+            var library = new GrannyTextureLibrary(build.InstalledDir);
+            foreach (var file in build.Grn1Files)
+            {
+                var grn = GrannyFile.Parse(File.ReadAllBytes(file), Path.GetFileName(file));
+                var document = GrnModelBuilder.Build(
+                    grn, Path.GetFileNameWithoutExtension(file), name => library.Resolve(file, name));
+                if (document is null || document.Meshes.Count < 2)
+                {
+                    continue;
+                }
+
+                multiMeshModels++;
+                var (glb, triangles) = GltfModelExporter.BuildGlbBytes(document);
+                Assert.NotNull(glb);
+                Assert.Equal(document.TriangleCount, triangles);
+            }
+        }
+
+        Assert.Equal(33, multiMeshModels);
+    }
+
+    /// <summary>
+    /// The alternate <c>0e06</c> layouts are real surface variants: four character bases interleave
+    /// two UV channels, while 32 small surfaces carry triangle sequence numbers with no UV channel.
+    /// Both variants must preserve the declared triangle count; the dual form uses its normalized
+    /// second channel as the texture UV.
+    /// </summary>
+    [CorpusFact]
+    public void AlternateSurfaceLayoutsPreserveTrianglesAndTextureUvs()
+    {
+        var negatron = paths.Build(AweGame.JimmyVsNegatron);
+        var employee = paths.Build(AweGame.EmployeeOfTheMonth);
+        Assert.SkipWhen(negatron is null || employee is null, "The Granny games are not staged.");
+
+        var library = new GrannyTextureLibrary(negatron!.InstalledDir);
+        var dualUvCases = new (
+            string File, int Triangles, int Vertices, int Joints, bool Textured, Vector2[] FirstTriangle)[]
+        {
+            ("carlbase.grn", 532, 918, 34, false,
+                [new(0.12545691f, 0.01932621f), new(0.01392249f, 0.21434277f), new(0.1747204f, 0.21440417f)]),
+            ("cindybase.grn", 502, 644, 32, true,
+                [new(0.9436869f, 0.051472783f), new(0.9923781f, 0.11423212f), new(0.99248457f, 0.1329953f)]),
+            ("momybase.grn", 631, 843, 34, false,
+                [new(0.8033332f, 0.8618033f), new(0.8322381f, 0.8326707f), new(0.8047329f, 0.8326707f)]),
+            ("sheenbase.grn", 521, 482, 23, true,
+                [new(0.97627974f, 0.79726166f), new(0.97750545f, 0.44393814f), new(0.8653947f, 0.79764307f)]),
+        };
+
+        foreach (var item in dualUvCases)
+        {
+            var path = negatron.File($"grn/{item.File}");
+            Assert.NotNull(path);
+            var grn = GrannyFile.Parse(File.ReadAllBytes(path!), item.File);
+            var document = GrnModelBuilder.Build(
+                grn, Path.GetFileNameWithoutExtension(item.File), name => library.Resolve(path!, name));
+
+            Assert.NotNull(document);
+            Assert.Equal(item.Triangles, document!.TriangleCount);
+            var primitive = Assert.Single(Assert.Single(document.Meshes).Primitives);
+            Assert.Equal(item.Vertices, primitive.Vertices.Length);
+            Assert.Equal(item.Joints, document.Skins[0].JointNodeIndices.Length);
+            Assert.Equal(item.Textured ? 1 : 0, document.Textures.Count);
+            Assert.Equal(item.Textured ? 0 : null, document.Materials[0].TextureIndex);
+            var firstTriangle = primitive.Indices.Take(3)
+                .Select(index => primitive.Vertices[index].TexCoord)
+                .ToArray();
+            Assert.Equal(3, firstTriangle.Length);
+            for (var corner = 0; corner < 3; corner++)
+            {
+                Assert.True(Vector2.Distance(item.FirstTriangle[corner], firstTriangle[corner]) < 0.00001f,
+                    $"{item.File} UV{corner}: expected {item.FirstTriangle[corner]}, got {firstTriangle[corner]}.");
+            }
+        }
+
+        var noUvPath = employee!.File("models/items/icl2_model.grn");
+        Assert.NotNull(noUvPath);
+        var noUvGrn = GrannyFile.Parse(File.ReadAllBytes(noUvPath!), "icl2_model.grn");
+        var noUvDocument = GrnModelBuilder.Build(noUvGrn, "icl2_model");
+
+        Assert.NotNull(noUvDocument);
+        Assert.Equal([756, 14], noUvDocument!.Meshes.Select(Triangles));
+        Assert.All(noUvDocument.Meshes[1].Primitives.Single().Vertices,
+            vertex => Assert.Equal(Vector2.Zero, vertex.TexCoord));
+
+        static int Triangles(ModelMesh mesh) => mesh.Primitives.Single().TriangleCount;
     }
 
     /// <summary>
@@ -170,6 +348,8 @@ public sealed class GrannyCorpusTests(TestPaths paths)
 
         var parsed = 0;
         var models = 0;
+        var meshes = 0;
+        var triangles = 0;
 
         foreach (var build in paths.GrannyGames)
         {
@@ -181,13 +361,41 @@ public sealed class GrannyCorpusTests(TestPaths paths)
                 if (GrnModelBuilder.Build(grn, Path.GetFileNameWithoutExtension(file)) is { } document)
                 {
                     models++;
+                    meshes += document.Meshes.Count;
+                    triangles += document.TriangleCount;
                     Assert.NotEmpty(document.Meshes);
                     Assert.Single(document.Skins);
+                    Assert.Equal(document.Meshes.Count, document.Nodes.Count(node => node.MeshIndex is not null));
+                    Assert.Equal(
+                        document.Meshes.Sum(mesh => mesh.Primitives.Sum(primitive => primitive.TriangleCount)),
+                        document.TriangleCount);
+                    var declaredTriangles = grn.Body!.OfCode(0x0e06).Sum(record =>
+                        record.Payload.Length >= 4
+                            ? (long)BinaryPrimitives.ReadUInt32LittleEndian(record.Payload.Span)
+                            : 0);
+                    Assert.Equal((int)declaredTriangles, document.TriangleCount);
+
+                    foreach (var primitive in document.Meshes.SelectMany(mesh => mesh.Primitives))
+                    {
+                        Assert.InRange(primitive.MaterialIndex, 0, document.Materials.Count - 1);
+                        Assert.NotNull(primitive.VertexSkin);
+                        Assert.Equal(primitive.Vertices.Length, primitive.VertexSkin!.Count);
+                    }
+
+                    foreach (var material in document.Materials)
+                    {
+                        if (material.TextureIndex is { } textureIndex)
+                        {
+                            Assert.InRange(textureIndex, 0, document.Textures.Count - 1);
+                        }
+                    }
                 }
             }
         }
 
         Assert.Equal(ExpectedGrannyFiles, parsed);
-        Assert.True(models >= 200, $"only {models} of {parsed} Granny files built a mesh.");
+        Assert.Equal(215, models);
+        Assert.Equal(267, meshes);
+        Assert.Equal(100_738, triangles);
     }
 }

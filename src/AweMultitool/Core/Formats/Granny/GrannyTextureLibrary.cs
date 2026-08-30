@@ -9,10 +9,10 @@ namespace AweMultitool.Core.Formats.Granny;
 /// <see cref="ModelTexture"/>.
 /// </summary>
 /// <remarks>
-/// The model's own internal texture is RAD Bink-compressed and cannot be decoded here, but the game
-/// ships the source art beside it: Employee of the Month a sibling <c>&lt;model&gt;.omt</c> container,
-/// Jimmy vs Negatron a loose image under <c>png/</c>. Both are read through the same texture-source
-/// seam every other mesh path uses.
+/// Nearly every internal texture is RAD Bink-compressed and cannot be decoded here (the builder
+/// handles the two known raw-RGBA exceptions). The games often also ship source art: Employee of the
+/// Month in a sibling <c>&lt;model&gt;.omt</c> container, Jimmy vs Negatron as a loose image under
+/// <c>png/</c>. Both are read through the same texture-source seam every other mesh path uses.
 /// </remarks>
 public sealed class GrannyTextureLibrary
 {
@@ -26,7 +26,16 @@ public sealed class GrannyTextureLibrary
     }
 
     /// <summary>The texture a model names, resolved to art on disc, or null when it is not found.</summary>
-    public ModelTexture? Resolve(string modelPath, string textureName)
+    public ModelTexture? Resolve(string modelPath, string textureName) =>
+        Resolve(modelPath, textureName, allowSiblingFallback: true);
+
+    /// <summary>The texture a model names, resolved to art on disc, or null when it is not found.</summary>
+    /// <param name="allowSiblingFallback">
+    /// Whether a sibling OMT without an exact canvas-name match may supply its largest canvas. This
+    /// preserves legacy single-texture files whose source name went stale, but must be false for a
+    /// multi-texture model or one missing stem could silently receive another material's image.
+    /// </param>
+    public ModelTexture? Resolve(string modelPath, string textureName, bool allowSiblingFallback)
     {
         ArgumentNullException.ThrowIfNull(modelPath);
         ArgumentNullException.ThrowIfNull(textureName);
@@ -37,10 +46,11 @@ public sealed class GrannyTextureLibrary
             return null;
         }
 
-        // The sibling container is the model's own texture, so its single canvas is taken even when
-        // its name does not match the stem the mesh recorded.
+        // Exact canvas names are authoritative. Legacy single-texture callers may opt into the
+        // fallback for stale source names; multi-texture consumers disable it or reject a returned
+        // canvas whose name differs (GrnModelBuilder does the latter for its legacy resolver seam).
         var sibling = SiblingOmt(modelPath);
-        if (sibling is not null && FromContainer(sibling, stem, allowFallback: true) is { } fromSibling)
+        if (sibling is not null && FromContainer(sibling, stem, allowFallback: false) is { } fromSibling)
         {
             return fromSibling;
         }
@@ -53,8 +63,15 @@ public sealed class GrannyTextureLibrary
             }
             catch (Exception ex) when (LooseImageFile.IsDecodeFailure(ex))
             {
-                return null;
+                // A corrupt exact loose image does not suppress the legacy sibling-container
+                // fallback below; callers that require exact matches have already disabled it.
             }
+        }
+
+        if (allowSiblingFallback && sibling is not null &&
+            FromContainer(sibling, stem, allowFallback: true) is { } fromSiblingFallback)
+        {
+            return fromSiblingFallback;
         }
 
         return null;

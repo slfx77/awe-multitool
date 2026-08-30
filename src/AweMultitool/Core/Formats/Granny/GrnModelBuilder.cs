@@ -6,7 +6,7 @@ namespace AweMultitool.Core.Formats.Granny;
 
 /// <summary>
 /// Turns a Granny 1 file into a skinned <see cref="ModelDocument"/>: the skeleton becomes a node tree
-/// and a skin, the mesh becomes deformable geometry.
+/// and a shared skin, while every model-mesh binding becomes deformable geometry.
 /// </summary>
 /// <remarks>
 /// The triangle list (<c>0901</c>) interleaves two views of each real face. Real triangle <c>i</c> is
@@ -14,13 +14,19 @@ namespace AweMultitool.Core.Formats.Granny;
 /// <c>6i+3, 6i+4, 6i+5</c> index the <em>render vertices</em>. There are more render vertices than
 /// positions — a hard edge or UV seam splits one position into several — and normals (<c>0802</c>) are
 /// one per render vertex, so a corner takes its position and skin from the even index and its normal
-/// from the odd one. Per-corner texture coordinates come from <c>0e06</c>, entry <c>i</c> aligned to
-/// real triangle <c>i</c>.
+/// from the odd one. <c>0e06.word0</c> declares the real-triangle count. Its entries are aligned to
+/// those triangles and contain a sequence alone, one UV-index triplet, or two UV-index triplets
+/// interleaved per corner; the dual variant's second channel is the normalized texture UV.
 /// </remarks>
 public static class GrnModelBuilder
 {
     private const int Bone = 0x0506;
     private const int Strings = 0x0200;
+    private const int TextureList = 0x0304;
+    private const int Texture = 0x0301;
+    private const int TexturePixels = 0x0303;
+    private const int MeshList = 0x0602;
+    private const int Mesh = 0x0601;
     private const int Positions = 0x0801;
     private const int Normals = 0x0802;
     private const int TexCoords = 0x0803;
@@ -28,14 +34,25 @@ public static class GrnModelBuilder
     private const int Skin = 0x0702;
     private const int SkinBoneGroup = 0x0c03;
     private const int SkinBone = 0x0c0a;
+    private const int MaterialList = 0x0d01;
+    private const int Material = 0x0d00;
+    private const int MaterialColor = 0x0d02;
+    private const int MaterialTexture = 0x0d03;
+    private const int Surface = 0x0e02;
     private const int UvIndices = 0x0e06;
-
-    private static readonly string[] ImageExtensions = [".bmp", ".tga", ".jpg", ".jpeg", ".png", ".dds"];
+    private const int MetadataList = 0x0f03;
+    private const int MetadataObject = 0x0f00;
+    private const int MetadataProperty = 0x0f01;
+    private const int MetadataValue = 0x0f02;
+    private const int MetadataReference = 0x0f04;
 
     private const int Vec3Stride = 12;
-    private const int UvHeader = 4;      // a u32 dimension word before the f32[3] coordinates
+    private const int UvHeader = 4;      // 0803: dimension; 0e06: triangle count
     private const int UvStride = 12;
-    private const int UvEntryStride = 16; // one 0e06 entry: u32 seq + u32[3] uv indices
+    private const int NoUvEntryStride = 4;     // u32 sequence only
+    private const int SingleUvEntryStride = 16; // u32 sequence + one u32[3] UV-index set
+    private const int DualUvEntryStride = 28;   // u32 sequence + two u32[3] UV-index sets
+    private const int RawTextureHeader = 12;
     private const double MissingFingerprintCost = 1d;
     private const double InvalidMatchCost = 1e12d;
 
@@ -43,8 +60,10 @@ public static class GrnModelBuilder
     /// Builds a skinned document, or returns null when the file carries no mesh.
     /// </summary>
     /// <param name="resolveTexture">
-    /// Given the texture name the model records, returns a decoded texture, or null. Left null the
-    /// model is untextured — the internal texture is RAD Bink and cannot be decoded here.
+    /// Given the texture name the model records, returns a decoded texture, or null. Left null,
+    /// externally stored art is not resolved. The two known uncompressed internal textures are still
+    /// decoded; proprietary RAD Bink payloads remain opaque. For a multi-texture model, a resolver's
+    /// differently named fallback is rejected so one material cannot silently receive another's art.
     /// </param>
     /// <param name="animate">
     /// When set and the file is self-contained — it carries its own animation tracks, one per bone
@@ -66,10 +85,7 @@ public static class GrnModelBuilder
         }
 
         var bones = body.OfCode(Bone).ToArray();
-        var positions = body.FirstOfCode(Positions);
-        var topology = body.FirstOfCode(Topology);
-        var uvIndices = body.FirstOfCode(UvIndices);
-        if (bones.Length == 0 || positions is null || topology is null || uvIndices is null)
+        if (bones.Length == 0 || !TryReadModelTables(body, bones.Length, out var sources))
         {
             return null;
         }
@@ -78,24 +94,31 @@ public static class GrnModelBuilder
         var (skin, rootBone, restTrs) = BuildSkeleton(document, bones);
         document.Skins.Add(skin);
 
-        var skinRecord = body.FirstOfCode(Skin);
-        var skinBones = ReadSkinBonePalette(body, meshId: 1, boneCount: bones.Length);
-        if (skinRecord is not null &&
-            (skinBones.Length == 0 || skinBones.Any(static bone => bone < 0)))
-        {
-            return null;   // 0702 values are palette slots; guessing direct bone indices is unsafe
-        }
+        BuildMaterials(document, sources.Materials, sources.Textures, resolveTexture);
 
-        var mesh = BuildMesh(name, positions, body.FirstOfCode(Normals),
-            body.FirstOfCode(TexCoords), topology, uvIndices, skinRecord, bones.Length, skinBones);
-        if (mesh is null)
+        var meshNodes = new List<int>(sources.Meshes.Length);
+        for (var index = 0; index < sources.Meshes.Length; index++)
         {
-            return null;
-        }
+            var source = sources.Meshes[index];
+            var meshName = sources.Meshes.Length == 1 ? name : $"{name}_mesh{source.MeshId}";
+            var mesh = BuildMesh(meshName, source.PositionRecord, source.NormalRecord,
+                source.PrimaryTexCoordRecord, source.SecondaryTexCoordRecord, source.TopologyRecord,
+                source.UvIndexRecord, source.SkinRecord, bones.Length, source.SkinBones,
+                source.MaterialIndex);
+            if (mesh is null)
+            {
+                return null;
+            }
 
-        document.Meshes.Add(mesh);
-        document.Nodes.Add(new ModelNode { Name = "mesh", MeshIndex = 0, SkinIndex = 0 });
-        var meshNode = document.Nodes.Count - 1;
+            document.Meshes.Add(mesh);
+            document.Nodes.Add(new ModelNode
+            {
+                Name = sources.Meshes.Length == 1 ? "mesh" : $"mesh{source.MeshId}",
+                MeshIndex = index,
+                SkinIndex = 0,
+            });
+            meshNodes.Add(document.Nodes.Count - 1);
+        }
 
         // The skeleton is authored Z-up (3ds Max). Rather than bake the Z-up→Y-up turn into the
         // vertices — which is only right at the bind pose — parent the whole rig under a rotation
@@ -107,26 +130,9 @@ public static class GrnModelBuilder
 
         var scene = new ModelScene { Name = name };
         scene.RootNodeIndices.Add(yupNode);
-        scene.RootNodeIndices.Add(meshNode);
+        scene.RootNodeIndices.AddRange(meshNodes);
         document.Scenes.Add(scene);
-
-        var material = new RenderMaterial
-        {
-            Name = "granny",
-            DoubleSided = true,     // the two representations disagree on winding; sidestep it
-            Unlit = true,
-        };
-
-        if (resolveTexture is not null &&
-            TextureName(body) is { } textureName &&
-            resolveTexture(textureName) is { } texture)
-        {
-            document.Textures.Add(texture);
-            material.TextureIndex = 0;
-            material.AlphaMode = texture.HasTransparency ? ModelAlphaMode.Mask : ModelAlphaMode.Opaque;
-        }
-
-        document.Materials.Add(material);
+        document.ApplyTextureWrapFromUvBounds();
 
         if (animate)
         {
@@ -135,6 +141,510 @@ public static class GrnModelBuilder
 
         document.RecomputeTriangleCount();
         return document;
+    }
+
+    private sealed record ModelSources(
+        MeshSource[] Meshes, MaterialSource[] Materials, TextureSource[] Textures);
+
+    private sealed record MeshSource(
+        int MeshId,
+        GrannyRecord PositionRecord,
+        GrannyRecord? NormalRecord,
+        GrannyRecord? PrimaryTexCoordRecord,
+        GrannyRecord? SecondaryTexCoordRecord,
+        GrannyRecord TopologyRecord,
+        GrannyRecord UvIndexRecord,
+        GrannyRecord SkinRecord,
+        int[] SkinBones,
+        int MaterialIndex);
+
+    private sealed record MaterialSource(Vector4 BaseColor, int? TextureSlot);
+
+    private sealed record TextureSource(string? FileName, GrannyRecord[] PixelRecords);
+
+    /// <summary>
+    /// Joins Granny's parallel geometry, binding, surface, material and texture tables. The geometry
+    /// groups are not in model-mesh order: each traversal-ordered <c>0c03</c> binding names a one-based
+    /// <c>0601</c> geometry ID, owns its palette, and shares its zero-based binding ordinal with
+    /// <c>0e02.word0</c>.
+    /// </summary>
+    private static bool TryReadModelTables(GrannySection body, int boneCount, out ModelSources sources)
+    {
+        sources = null!;
+        if (!TryDirectChildrenOfCode(body, MeshList, Mesh, out var geometryIndices) || geometryIndices.Length == 0 ||
+            !TryReadMaterials(body, out var materials) ||
+            !TryReadTextures(body, out var textures))
+        {
+            return false;
+        }
+
+        if (materials.Any(material => material.TextureSlot is { } slot &&
+                (uint)slot >= (uint)textures.Length))
+        {
+            return false;
+        }
+
+        var bindings = body.Records
+            .Select((record, index) => (record, index))
+            .Where(static item => item.record.Code == SkinBoneGroup)
+            .ToArray();
+        if (bindings.Length != geometryIndices.Length)
+        {
+            return false;
+        }
+
+        var geometrySeen = new bool[geometryIndices.Length];
+        var surfaces = new (GrannyRecord UvIndices, int MaterialIndex)?[bindings.Length];
+        for (var index = 0; index < body.Records.Count; index++)
+        {
+            var record = body.Records[index];
+            if (record.Code != Surface)
+            {
+                continue;
+            }
+
+            if (record.Payload.Length < 8)
+            {
+                return false;
+            }
+
+            var modelSlot = LittleEndian.U32(record.Payload.Span, 0);
+            var materialId = LittleEndian.U32(record.Payload.Span, 4);
+            var uvStreams = DescendantIndices(body, index, UvIndices);
+            if (modelSlot >= (uint)surfaces.Length || materialId == 0 ||
+                materialId > (uint)materials.Length || surfaces[(int)modelSlot] is not null ||
+                uvStreams.Length != 1)
+            {
+                return false;
+            }
+
+            surfaces[(int)modelSlot] = (body.Records[uvStreams[0]], (int)materialId - 1);
+        }
+
+        if (surfaces.Any(static surface => surface is null))
+        {
+            return false;
+        }
+
+        var meshes = new MeshSource[bindings.Length];
+        for (var modelSlot = 0; modelSlot < bindings.Length; modelSlot++)
+        {
+            var (binding, bindingIndex) = bindings[modelSlot];
+            if (binding.Payload.Length < 4)
+            {
+                return false;
+            }
+
+            var geometryId = LittleEndian.U32(binding.Payload.Span, 0);
+            if (geometryId == 0 || geometryId > (uint)geometryIndices.Length || geometrySeen[(int)geometryId - 1])
+            {
+                return false;   // the binding table must be a permutation of every geometry
+            }
+
+            geometrySeen[(int)geometryId - 1] = true;
+            var geometryIndex = geometryIndices[(int)geometryId - 1];
+            var positions = DescendantIndices(body, geometryIndex, Positions);
+            var normals = DescendantIndices(body, geometryIndex, Normals);
+            var texCoords = DescendantIndices(body, geometryIndex, TexCoords);
+            var topology = DescendantIndices(body, geometryIndex, Topology);
+            var skin = DescendantIndices(body, geometryIndex, Skin);
+            var skinBones = DecodeSkinBonePalette(
+                DescendantIndices(body, bindingIndex, SkinBone).Select(index => body.Records[index]), boneCount);
+            if (positions.Length != 1 || normals.Length > 1 || texCoords.Length > 2 ||
+                topology.Length != 1 || skin.Length != 1 || skinBones.Length == 0 ||
+                skinBones.Any(static bone => bone < 0))
+            {
+                return false;
+            }
+
+            var surface = surfaces[modelSlot]!.Value;
+            meshes[modelSlot] = new MeshSource(
+                modelSlot + 1,
+                body.Records[positions[0]],
+                normals.Length == 1 ? body.Records[normals[0]] : null,
+                texCoords.Length > 0 ? body.Records[texCoords[0]] : null,
+                texCoords.Length > 1 ? body.Records[texCoords[1]] : null,
+                body.Records[topology[0]],
+                surface.UvIndices,
+                body.Records[skin[0]],
+                skinBones,
+                surface.MaterialIndex);
+        }
+
+        sources = new ModelSources(meshes, materials, textures);
+        return true;
+    }
+
+    private static bool TryReadMaterials(GrannySection body, out MaterialSource[] materials)
+    {
+        materials = [];
+        if (!TryDirectChildrenOfCode(body, MaterialList, Material, out var materialIndices) ||
+            materialIndices.Length == 0)
+        {
+            return false;
+        }
+
+        materials = new MaterialSource[materialIndices.Length];
+        for (var slot = 0; slot < materialIndices.Length; slot++)
+        {
+            var index = materialIndices[slot];
+            var colors = DescendantIndices(body, index, MaterialColor);
+            var textureLinks = DescendantIndices(body, index, MaterialTexture);
+            if (colors.Length + textureLinks.Length != 1 || colors.Length > 1 || textureLinks.Length > 1)
+            {
+                return false;
+            }
+
+            if (colors.Length == 1)
+            {
+                var payload = body.Records[colors[0]].Payload.Span;
+                if (payload.Length < 16)
+                {
+                    return false;
+                }
+
+                var color = new Vector4(
+                    LittleEndian.F32(payload, 0), LittleEndian.F32(payload, 4),
+                    LittleEndian.F32(payload, 8), LittleEndian.F32(payload, 12));
+                materials[slot] = new MaterialSource(IsFinite(color) ? color : Vector4.One, null);
+                continue;
+            }
+
+            var link = body.Records[textureLinks[0]].Payload.Span;
+            if (link.Length < 12 || LittleEndian.U32(link, 0) != 0 || LittleEndian.U32(link, 8) != 1)
+            {
+                return false;
+            }
+
+            var textureId = LittleEndian.U32(link, 4);
+            if (textureId == 0 || textureId > int.MaxValue)
+            {
+                return false;
+            }
+
+            materials[slot] = new MaterialSource(Vector4.One, (int)textureId - 1);
+        }
+
+        return true;
+    }
+
+    private static bool TryReadTextures(GrannySection body, out TextureSource[] textures)
+    {
+        textures = [];
+        var textureRoots = body.Records
+            .Select((record, index) => (record, index))
+            .Where(static item => item.record.Code == TextureList)
+            .ToArray();
+        if (textureRoots.Length == 0)
+        {
+            return true;
+        }
+
+        if (textureRoots.Length != 1 ||
+            !TryDirectChildren(body, textureRoots[0].index, Texture, out var textureIndices))
+        {
+            return false;
+        }
+
+        if (textureIndices.Length == 0)
+        {
+            return true;
+        }
+
+        var hasStrings = TryReadStrings(body, out var strings);
+        var hasObjects = TryDirectChildrenOfCode(
+            body, MetadataList, MetadataObject, out var metadataObjects);
+        var hasMetadata = hasStrings && hasObjects;
+
+        textures = new TextureSource[textureIndices.Length];
+        for (var slot = 0; slot < textureIndices.Length; slot++)
+        {
+            var textureIndex = textureIndices[slot];
+            var references = DescendantIndices(body, textureIndex, MetadataReference);
+            string? fileName = null;
+            if (hasMetadata && references.Length == 1 && body.Records[references[0]].Payload.Length >= 4)
+            {
+                var objectId = LittleEndian.U32(body.Records[references[0]].Payload.Span, 0);
+                if (objectId > 0 && objectId <= (uint)metadataObjects.Length)
+                {
+                    fileName = ReadMetadataString(
+                        body, metadataObjects[(int)objectId - 1], strings, "__FileName");
+                }
+            }
+
+            textures[slot] = new TextureSource(
+                string.IsNullOrWhiteSpace(fileName) ? null : fileName,
+                DescendantIndices(body, textureIndex, TexturePixels)
+                    .Select(index => body.Records[index])
+                    .ToArray());
+        }
+
+        return true;
+    }
+
+    private static void BuildMaterials(
+        ModelDocument document,
+        IReadOnlyList<MaterialSource> sources,
+        IReadOnlyList<TextureSource> textures,
+        Func<string, ModelTexture?>? resolveTexture)
+    {
+        var textureIndices = Enumerable.Repeat<int?>(null, textures.Count).ToArray();
+        for (var slot = 0; slot < textures.Count; slot++)
+        {
+            var source = textures[slot];
+            var texture = source.FileName is { } fileName ? resolveTexture?.Invoke(fileName) : null;
+            if (texture is not null && textures.Count > 1 && source.FileName is { } expectedName &&
+                !string.Equals(
+                    Path.GetFileNameWithoutExtension(expectedName),
+                    Path.GetFileNameWithoutExtension(texture.Name),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                texture = null;   // a sibling-container fallback selected another material's canvas
+            }
+            if (texture is null)
+            {
+                var name = source.FileName is { } embeddedName
+                    ? Path.GetFileNameWithoutExtension(embeddedName)
+                    : null;
+                foreach (var pixels in source.PixelRecords)
+                {
+                    texture = DecodeRawTexture(
+                        pixels,
+                        string.IsNullOrEmpty(name) ? $"texture{slot + 1}" : name);
+                    if (texture is not null)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            if (texture is null)
+            {
+                continue;
+            }
+
+            textureIndices[slot] = document.Textures.Count;
+            document.Textures.Add(texture);
+        }
+
+        for (var slot = 0; slot < sources.Count; slot++)
+        {
+            var source = sources[slot];
+            var material = new RenderMaterial
+            {
+                Name = sources.Count == 1 ? "granny" : $"granny_material{slot + 1}",
+                BaseColor = source.BaseColor,
+                DoubleSided = true,     // the two representations disagree on winding; sidestep it
+                Unlit = true,
+            };
+
+            if (source.TextureSlot is { } textureSlot && textureIndices[textureSlot] is { } textureIndex)
+            {
+                var texture = document.Textures[textureIndex];
+                material.TextureIndex = textureIndex;
+                if (texture.HasSoftAlpha)
+                {
+                    material.AlphaMode = ModelAlphaMode.Blend;
+                }
+                else if (texture.HasTransparency)
+                {
+                    material.AlphaMode = ModelAlphaMode.Mask;
+                }
+            }
+
+            document.Materials.Add(material);
+        }
+    }
+
+    /// <summary>Decodes the uncompressed <c>0303 fmt=0</c> variant; Bink formats remain unsupported.</summary>
+    internal static ModelTexture? DecodeRawTexture(GrannyRecord record, string name)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        ArgumentNullException.ThrowIfNull(name);
+        var payload = record.Payload.Span;
+        if (payload.Length < RawTextureHeader || LittleEndian.U32(payload, 8) != 0)
+        {
+            return null;
+        }
+
+        var width = LittleEndian.U32(payload, 0);
+        var height = LittleEndian.U32(payload, 4);
+        var pixelBytes = (long)width * height * 4;
+        if (width == 0 || height == 0 || width > int.MaxValue || height > int.MaxValue ||
+            pixelBytes > int.MaxValue || payload.Length != RawTextureHeader + pixelBytes)
+        {
+            return null;
+        }
+
+        var rgba = payload[RawTextureHeader..].ToArray();
+        var hasTransparency = false;
+        var hasSoftAlpha = false;
+        for (var index = 3; index < rgba.Length; index += 4)
+        {
+            var alpha = rgba[index];
+            hasTransparency |= alpha < byte.MaxValue;
+            hasSoftAlpha |= alpha is > 0 and < byte.MaxValue;
+        }
+
+        return new ModelTexture
+        {
+            Name = name,
+            PngBytes = ImageWriter.WritePngToMemory((int)width, (int)height, rgba),
+            Width = (int)width,
+            Height = (int)height,
+            HasTransparency = hasTransparency,
+            HasSoftAlpha = hasSoftAlpha,
+        };
+    }
+
+    internal static bool TryReadStrings(GrannySection body, out string[] strings)
+    {
+        strings = [];
+        var pools = body.Records.Where(static record => record.Code == Strings).ToArray();
+        if (pools.Length != 1 || pools[0].Payload.Length < 8)
+        {
+            return false;
+        }
+
+        var payload = pools[0].Payload.Span;
+        var count = LittleEndian.U32(payload, 0);
+        var byteLength = LittleEndian.U32(payload, 4);
+        if (count > int.MaxValue || byteLength > int.MaxValue || count > byteLength ||
+            8L + byteLength > payload.Length)
+        {
+            return false;
+        }
+
+        var blob = payload.Slice(8, (int)byteLength);
+        var result = new List<string>((int)count);
+        var start = 0;
+        for (var index = 0; index < blob.Length && result.Count < (int)count; index++)
+        {
+            if (blob[index] != 0)
+            {
+                continue;
+            }
+
+            result.Add(Windows1252.GetString(blob[start..index]));
+            start = index + 1;
+        }
+
+        if (result.Count != (int)count || start != blob.Length)
+        {
+            return false;
+        }
+
+        strings = [.. result];
+        return true;
+    }
+
+    private static string? ReadMetadataString(
+        GrannySection body, int objectIndex, string[] strings, string key)
+    {
+        var properties = DescendantIndices(body, objectIndex, MetadataProperty);
+        string? result = null;
+        foreach (var propertyIndex in properties)
+        {
+            var property = body.Records[propertyIndex];
+            if (property.Payload.Length < 4)
+            {
+                continue;
+            }
+
+            var keyIndex = LittleEndian.U32(property.Payload.Span, 0);
+            if (keyIndex >= (uint)strings.Length || !string.Equals(strings[(int)keyIndex], key, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var values = DescendantIndices(body, propertyIndex, MetadataValue);
+            if (values.Length != 1 || body.Records[values[0]].Payload.Length < 8)
+            {
+                return null;
+            }
+
+            var valueIndex = LittleEndian.U32(body.Records[values[0]].Payload.Span, 4);
+            if (valueIndex >= (uint)strings.Length || result is not null)
+            {
+                return null;
+            }
+
+            result = strings[(int)valueIndex];
+        }
+
+        return result;
+    }
+
+    private static bool TryDirectChildrenOfCode(
+        GrannySection body, int parentCode, int childCode, out int[] children)
+    {
+        children = [];
+        var parents = body.Records
+            .Select((record, index) => (record, index))
+            .Where(item => item.record.Code == parentCode)
+            .ToArray();
+        return parents.Length == 1 && TryDirectChildren(body, parents[0].index, childCode, out children);
+    }
+
+    private static bool TryDirectChildren(
+        GrannySection body, int parentIndex, int childCode, out int[] children)
+    {
+        children = [];
+        if ((uint)parentIndex >= (uint)body.Records.Count || body.Records[parentIndex].DescendantCount < 0)
+        {
+            return false;
+        }
+
+        var end = (long)parentIndex + 1 + body.Records[parentIndex].DescendantCount;
+        if (end > body.Records.Count)
+        {
+            return false;
+        }
+
+        var result = new List<int>();
+        for (var index = parentIndex + 1; index < end;)
+        {
+            var record = body.Records[index];
+            if (record.Code == childCode)
+            {
+                result.Add(index);
+            }
+
+            var next = (long)index + 1 + record.DescendantCount;
+            if (record.DescendantCount < 0 || next > end || next <= index)
+            {
+                return false;
+            }
+
+            index = (int)next;
+        }
+
+        children = [.. result];
+        return true;
+    }
+
+    private static int[] DescendantIndices(GrannySection body, int parentIndex, int code)
+    {
+        if ((uint)parentIndex >= (uint)body.Records.Count || body.Records[parentIndex].DescendantCount < 0)
+        {
+            return [];
+        }
+
+        var end = (long)parentIndex + body.Records[parentIndex].DescendantCount;
+        if (end >= body.Records.Count)
+        {
+            return [];
+        }
+        var result = new List<int>();
+        for (var index = parentIndex + 1; index <= end; index++)
+        {
+            if (body.Records[index].Code == code)
+            {
+                result.Add(index);
+            }
+        }
+
+        return [.. result];
     }
 
     private static readonly Matrix4x4 YUpMatrix = Matrix4x4.CreateRotationX(-MathF.PI / 2);
@@ -483,6 +993,10 @@ public static class GrnModelBuilder
     private static bool IsFinite(Vector3 value) =>
         float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
 
+    private static bool IsFinite(Vector4 value) =>
+        float.IsFinite(value.X) && float.IsFinite(value.Y) &&
+        float.IsFinite(value.Z) && float.IsFinite(value.W);
+
     private static bool HasVectorMotion(IReadOnlyList<Vector3> values)
     {
         for (var i = 1; i < values.Count; i++)
@@ -498,20 +1012,34 @@ public static class GrnModelBuilder
 
     private static ModelMesh? BuildMesh(
         string name, GrannyRecord positions, GrannyRecord? normals,
-        GrannyRecord? texCoords, GrannyRecord topology, GrannyRecord uvIndices, GrannyRecord? skin,
-        int boneCount, IReadOnlyList<int> skinBones)
+        GrannyRecord? primaryTexCoords, GrannyRecord? secondaryTexCoords,
+        GrannyRecord topology, GrannyRecord uvIndices,
+        GrannyRecord? skin, int boneCount, IReadOnlyList<int> skinBones, int materialIndex)
     {
         var pos = positions.Payload.Span;
         ReadOnlySpan<byte> nrm = normals is not null ? normals.Payload.Span : default;
-        ReadOnlySpan<byte> uv = texCoords is not null ? texCoords.Payload.Span : default;
         var idx = topology.Payload.Span;
         var e06 = uvIndices.Payload.Span;
 
         var positionCount = pos.Length / Vec3Stride;
         var normalCount = nrm.Length / Vec3Stride;
+        var topologyCapacity = idx.Length / 24;
+        var declaredTriangles = e06.Length >= UvHeader ? LittleEndian.U32(e06, 0) : 0;
+        var uvBytes = e06.Length >= UvHeader ? e06.Length - UvHeader : 0;
+        var uvEntryStride = declaredTriangles > 0 && declaredTriangles <= int.MaxValue &&
+                            uvBytes % declaredTriangles == 0
+            ? uvBytes / (int)declaredTriangles
+            : 0;
+        if (uvEntryStride is not (NoUvEntryStride or SingleUvEntryStride or DualUvEntryStride))
+        {
+            uvEntryStride = 0;
+        }
+
+        var realTriangles = uvEntryStride == 0 ? 0 : (int)declaredTriangles;
+        var texCoords = uvEntryStride == DualUvEntryStride ? secondaryTexCoords : primaryTexCoords;
+        ReadOnlySpan<byte> uv = texCoords is not null ? texCoords.Payload.Span : default;
         var uvCount = uv.Length >= UvHeader ? (uv.Length - UvHeader) / UvStride : 0;
-        var realTriangles = e06.Length >= UvHeader ? (e06.Length - UvHeader) / UvEntryStride : 0;
-        if (positionCount == 0 || realTriangles == 0 || idx.Length < realTriangles * 24)
+        if (positionCount == 0 || realTriangles == 0 || realTriangles > topologyCapacity)
         {
             return null;
         }
@@ -536,7 +1064,17 @@ public static class GrnModelBuilder
                 // index is the wrong one, which shades the model as a mass of black facets.
                 var position = (int)LittleEndian.U32(idx, (i * 24) + (j * 4));
                 var renderVertex = (int)LittleEndian.U32(idx, (i * 24) + 12 + (j * 4));
-                var texel = (int)LittleEndian.U32(e06, UvHeader + (i * UvEntryStride) + 4 + (j * 4));
+                // Four models interleave a second UV channel per corner:
+                // {sequence, uv0[0], uv1[0], uv0[1], uv1[1], uv0[2], uv1[2]}. The second channel
+                // is the normalized texture-atlas UV; the first is auxiliary/projected data.
+                var texel = -1;
+                if (uvEntryStride != NoUvEntryStride)
+                {
+                    var uvCornerStride = uvEntryStride == DualUvEntryStride ? 8 : 4;
+                    var uvChannelOffset = uvEntryStride == DualUvEntryStride ? 4 : 0;
+                    texel = (int)LittleEndian.U32(
+                        e06, UvHeader + (i * uvEntryStride) + 4 + uvChannelOffset + (j * uvCornerStride));
+                }
                 if ((uint)position >= (uint)positionCount)
                 {
                     ok = false;
@@ -549,9 +1087,13 @@ public static class GrnModelBuilder
                     map[(renderVertex, texel)] = vertex;
                     vertices.Add(new ModelVertex(
                         Vec3(pos, position * Vec3Stride),
-                        renderVertex < normalCount ? Vec3(nrm, renderVertex * Vec3Stride) : Vector3.UnitZ,
+                        (uint)renderVertex < (uint)normalCount
+                            ? Vec3(nrm, renderVertex * Vec3Stride)
+                            : Vector3.UnitZ,
                         Vector4.One,
-                        texel < uvCount ? Vec2(uv, UvHeader + (texel * UvStride)) : Vector2.Zero));
+                        (uint)texel < (uint)uvCount
+                            ? Vec2(uv, UvHeader + (texel * UvStride))
+                            : Vector2.Zero));
                     vertexSkins.Add(bindings[position]);
                 }
 
@@ -575,7 +1117,7 @@ public static class GrnModelBuilder
         mesh.Primitives.Add(new ModelPrimitive
         {
             Name = name,
-            MaterialIndex = 0,
+            MaterialIndex = materialIndex,
             Vertices = [.. vertices],
             Indices = [.. indices],
             VertexSkin = vertexSkins,
@@ -585,15 +1127,16 @@ public static class GrnModelBuilder
 
     /// <summary>
     /// The <c>0c0a</c> array is the skin's bone palette. Its first word names a <c>0506</c> bone;
-    /// <c>0702</c> influences address slots in this array rather than bones directly.
+    /// <c>0702</c> influences address slots in this array rather than bones directly. Its owning
+    /// <c>0c03.word0</c> is a one-based <c>0601</c> geometry reference, not model-mesh order.
     /// </summary>
-    internal static int[] ReadSkinBonePalette(GrannySection body, int meshId, int boneCount)
+    internal static int[] ReadSkinBonePalette(GrannySection body, int geometryId, int boneCount)
     {
         for (var index = 0; index < body.Records.Count; index++)
         {
             var record = body.Records[index];
             if (record.Code == SkinBoneGroup && record.Payload.Length >= 4 &&
-                LittleEndian.U32(record.Payload.Span, 0) == (uint)meshId)
+                LittleEndian.U32(record.Payload.Span, 0) == (uint)geometryId)
             {
                 return DecodeSkinBonePalette(body.Subtree(index).Where(static child => child.Code == SkinBone), boneCount);
             }
@@ -717,41 +1260,4 @@ public static class GrnModelBuilder
 
     private static Vector2 Vec2(ReadOnlySpan<byte> span, int offset) =>
         new(LittleEndian.F32(span, offset), LittleEndian.F32(span, offset + 4));
-
-    /// <summary>
-    /// The first image path in the body's string pool — the source art the model was textured with,
-    /// e.g. <c>D:\SpongeBob 2\Characters\SpongeBob\sponge.bmp</c>.
-    /// </summary>
-    private static string? TextureName(GrannySection body)
-    {
-        var strings = body.FirstOfCode(Strings);
-        if (strings is null || strings.Payload.Length <= 8)
-        {
-            return null;
-        }
-
-        // The pool is {u32 count, u32 byteLength, NUL-separated blob}; the paths follow the header.
-        var blob = strings.Payload.Span[8..];
-        var start = 0;
-        for (var i = 0; i <= blob.Length; i++)
-        {
-            if (i < blob.Length && blob[i] != 0)
-            {
-                continue;
-            }
-
-            if (i > start)
-            {
-                var text = Windows1252.GetString(blob[start..i]);
-                if (ImageExtensions.Any(ext => text.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
-                {
-                    return text;
-                }
-            }
-
-            start = i + 1;
-        }
-
-        return null;
-    }
 }

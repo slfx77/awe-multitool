@@ -296,10 +296,11 @@ already writes the rasters out as PNG.
 Granny is RAD Game Tools' proprietary format: a compressed, self-describing type tree, not a fixed
 layout. It carries **every character mesh, skeleton and animation from 2002 onward** — 4,206 files
 across seven games — so it is simultaneously the highest-value and highest-cost item on this list.
-Third-party readers exist but none is a drop-in. Worth deciding deliberately rather than drifting
-into.
+Granny 1 mesh/skin/animation export and the codec-independent Granny 2 container reader are now
+implemented. [granny2.md](granny2.md) records the exact container layout and the remaining Oodle/type
+tree boundary; third-party readers exist but none is a drop-in.
 
-It is also now the *only* thing standing between the tool and complete asset coverage of the four
+It is also now the *only* thing standing between the tool and complete asset coverage of the three
 post-OMT games, since everything else they ship is either a standard media format or plain text.
 
 ## Copy protection: there is none

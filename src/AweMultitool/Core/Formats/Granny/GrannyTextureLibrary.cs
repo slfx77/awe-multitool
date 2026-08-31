@@ -9,10 +9,10 @@ namespace AweMultitool.Core.Formats.Granny;
 /// <see cref="ModelTexture"/>.
 /// </summary>
 /// <remarks>
-/// Nearly every internal texture is RAD Bink-compressed and cannot be decoded here (the builder
-/// handles the two known raw-RGBA exceptions). The games often also ship source art: Employee of the
-/// Month in a sibling <c>&lt;model&gt;.omt</c> container, Jimmy vs Negatron as a loose image under
-/// <c>png/</c>. Both are read through the same texture-source seam every other mesh path uses.
+/// Internal textures are handled by the generation-specific model builders. The games often also
+/// ship source art: Employee of the Month in a sibling <c>&lt;model&gt;.omt</c> container, Jimmy vs
+/// Negatron and later games as loose images. Those external sources are read through the same
+/// texture-source seam every other mesh path uses.
 /// </remarks>
 public sealed class GrannyTextureLibrary
 {
@@ -40,7 +40,7 @@ public sealed class GrannyTextureLibrary
         ArgumentNullException.ThrowIfNull(modelPath);
         ArgumentNullException.ThrowIfNull(textureName);
 
-        var stem = Path.GetFileNameWithoutExtension(textureName);
+        var stem = SourceStem(textureName);
         if (stem.Length == 0)
         {
             return null;
@@ -75,6 +75,17 @@ public sealed class GrannyTextureLibrary
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Returns the source-art stem from either Windows or Unix notation. Granny files preserve the
+    /// artists' Windows paths even when the command-line tool is running on Linux or macOS.
+    /// </summary>
+    internal static string SourceStem(string path)
+    {
+        var separator = path.LastIndexOfAny(['/', '\\']);
+        var leaf = separator < 0 ? path : path[(separator + 1)..];
+        return Path.GetFileNameWithoutExtension(leaf);
     }
 
     private static string? SiblingOmt(string modelPath)

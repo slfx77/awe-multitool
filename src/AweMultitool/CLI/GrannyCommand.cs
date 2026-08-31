@@ -5,29 +5,29 @@ using Spectre.Console;
 
 namespace AweMultitool.CLI;
 
-/// <summary>Reads the Granny 1 models and exports them as skinned glTF.</summary>
+/// <summary>Reads Granny 1 and Granny 2 models and exports them as glTF.</summary>
 public static class GrannyCommand
 {
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "A .grn model or a directory of them",
+            Description = "A .grn/.gr2 model or a directory of them",
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Write each model as a skinned .glb into this directory",
+            Description = "Write each model as a .glb into this directory",
         };
         var animateOption = new Option<bool>("-a", "--animate")
         {
-            Description = "Play a self-contained model's own animation (its mesh and tracks in one file)",
+            Description = "Play a self-contained Granny 1 model's own animation",
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
             Description = "List every model rather than a census",
         };
 
-        var command = new Command("granny", "Read Granny 1 models and export them as skinned glTF");
+        var command = new Command("granny", "Read Granny 1/2 models and export them as glTF");
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(animateOption);
@@ -75,9 +75,18 @@ public static class GrannyCommand
             // a build that throws, or an export the glTF layer rejects — is reported and skipped.
             try
             {
-                var grn = GrannyFile.Parse(File.ReadAllBytes(file), Path.GetFileName(file));
-                var document = GrnModelBuilder.Build(
-                    grn, Path.GetFileNameWithoutExtension(file), name => library.Resolve(file, name), animate);
+                var data = File.ReadAllBytes(file);
+                var name = Path.GetFileNameWithoutExtension(file);
+                var document = Gr2Container.IsGranny2(data)
+                    ? Gr2ModelBuilder.Build(
+                        Gr2TypeTree.Parse(Gr2Container.Parse(data, Path.GetFileName(file))),
+                        name,
+                        textureName => library.Resolve(file, textureName, allowSiblingFallback: false))
+                    : GrnModelBuilder.Build(
+                        GrannyFile.Parse(data, Path.GetFileName(file)),
+                        name,
+                        textureName => library.Resolve(file, textureName),
+                        animate);
                 if (document is null)
                 {
                     continue;   // an animation-only file carries no mesh
@@ -98,8 +107,9 @@ public static class GrannyCommand
 
                 if (verbose)
                 {
+                    var bones = document.Skins.Sum(skin => skin.JointNodeIndices.Length);
                     AnsiConsole.MarkupLine(
-                        $"[green]{Markup.Escape(document.Name)}[/] [grey]{document.Skins[0].JointNodeIndices.Length} bone(s), " +
+                        $"[green]{Markup.Escape(document.Name)}[/] [grey]{bones} bone(s), " +
                         $"{document.TriangleCount} triangle(s)[/]");
                 }
 
@@ -144,7 +154,7 @@ public static class GrannyCommand
         return Directory.Exists(input) ? input : Path.GetDirectoryName(input) ?? input;
     }
 
-    private static string[] Inputs(string input)
+    internal static string[] Inputs(string input)
     {
         if (!Directory.Exists(input))
         {
@@ -152,7 +162,9 @@ public static class GrannyCommand
         }
 
         var files = Directory.EnumerateFiles(input, "*", SearchOption.AllDirectories)
-            .Where(file => string.Equals(Path.GetExtension(file), ".grn", StringComparison.OrdinalIgnoreCase))
+            .Where(file => Path.GetExtension(file) is { } extension &&
+                (extension.Equals(".grn", StringComparison.OrdinalIgnoreCase) ||
+                 extension.Equals(".gr2", StringComparison.OrdinalIgnoreCase)))
             .ToArray();
         Array.Sort(files, StringComparer.OrdinalIgnoreCase);
         return files;

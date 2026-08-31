@@ -1,8 +1,9 @@
-# Granny 2 container (`.gr2`)
+# Granny 2 (`.gr2`)
 
-Status: the container, both legacy Granny Oodle codecs, logical relocation layer, and self-describing
-type tree are implemented and corpus-verified. Semantic mesh/material/texture mapping is the active
-implementation boundary. Granny 1 (`.grn`) uses a separate older reader.
+Status: the container, both legacy Granny Oodle codecs, logical relocation layer, self-describing
+type tree, canonical model/mesh/material/skeleton mapping, open texture decoding, and glTF export
+are implemented. Proprietary Granny-Bink texture decoding remains isolated in the developer oracle;
+track-group animation mapping is not implemented. Granny 1 (`.grn`) uses a separate older reader.
 
 ## File header
 
@@ -106,6 +107,49 @@ Two runtime behaviors matter:
 The acceptance gate expands and walks the roots of all 3,143 files: 112,390 reachable schema
 definitions and 412,204 members, with every root object/member range inside its expanded section.
 
+## Semantic model and glTF mapping
+
+The semantic reader starts from `FileInfo.Models[]` and exports only each model's `MeshBindings[]`.
+The 8,091 mesh resources reachable elsewhere in file roots are not model instances and must not be
+exported independently. Within a bound mesh:
+
+- `PrimaryVertexData.Vertices` is reflected rather than cast to a fixed native structure. The
+  audited corpus layouts are a 32-byte rigid row (`Position`, `Normal`, `TextureCoordinates0`) and a
+  40-byte skinned row adding four normalized-byte weights and four byte palette indices.
+- `PrimaryTopology.Groups[]` supplies mesh-local material slot, first triangle, and triangle count.
+  Each group becomes one glTF primitive and resolves its slot through that mesh's own
+  `MaterialBindings[]`. Zero-material helper meshes are intentionally not render geometry.
+- `BoneBindings[].BoneName` maps the vertex palette to exact, unique skeleton bone names. No ordinal
+  fallback is used. Positive weight lanes must resolve, are sorted, and are renormalized.
+- Skeleton bind transforms use row-vector `local * parent` composition. A valid stored
+  `InverseWorldTransform` is retained; otherwise it is recomputed from the bind hierarchy. Static
+  scale/shear lives on a child joint node so future translation/rotation animation can address the
+  animated parent without losing the bind matrix.
+- A rigid mesh with one bone binding is parented beneath that bone with an inverse-bind local
+  transform. This cancels exactly at rest and follows the bone without inventing vertex weights.
+- Materials follow a direct `Texture` reference or a cycle-safe base-colour map chain. Both
+  `Diffuse Color` and the Maya-exported `color` usage are explicit aliases; opacity, reflection, UV,
+  and other map usages are not mistaken for albedo.
+
+The `granny` command sniffs the file magic, accepts `.grn` and mixed-case `.gr2`, and sends both
+generations through the existing `ModelDocument`/GLB exporter. Granny 2 deliberately does not use
+Granny 1's `--animate` path.
+
+The semantic corpus gate walks all 3,143 files. It produces 958 model documents containing 1,661
+meshes, 1,902 material primitives, 715,493 mesh vertices, and 695,051 triangles. Files containing
+only animation or non-render helpers correctly produce no document. Seven shipped model files are
+strictly rejected rather than repaired: Triviabot and three flashlight variants contain referenced
+non-finite UVs, while three Lights, Camera, Pants! Dutchman variants contain non-finite bone
+transforms. The gate allowlists the exact file and diagnostic for those seven, so any new malformed
+case fails the census.
+
+An independent semantic census found 1,678 canonical bound-mesh candidates: 574 use the rigid
+32-byte layout (every one has exactly one bone binding), 1,104 use the skinned 40-byte layout, and
+none use another stride. It checked 663,263 emitted skinned vertex instances with no invalid joint
+or normalized-weight sum. Of 1,257 unique used root materials, 1,121 resolve through a direct texture
+or `Diffuse Color`, 134 through the explicit `color` alias, and two have no base-colour texture. A
+generic map fallback would misclassify unrelated map types and is intentionally absent.
+
 ## Section 5 is not a PNG section
 
 Section 5 is the sole uncompressed section, but it is a packed encoded-pixel arena. It is empty in
@@ -114,15 +158,18 @@ in those bytes. The compressed object tree holds the names, dimensions, encoding
 and payload lengths needed to identify them.
 
 The runtime-backed census is 21 raw textures, six S3TC textures (four DXT3 and two DXT5), and 1,453
-proprietary Granny-Bink textures. Therefore texture extraction cannot precede Oodle/type metadata.
-After that metadata is available, raw and S3TC can use ordinary decoders; Granny-Bink remains
-black-box and gated behind a developer-only oracle using the shipped runtime.
+proprietary Granny-Bink textures. The managed reader decodes the reflected raw layouts and S3TC top
+mips into PNG. Granny-Bink remains black-box and is exposed only through a callback backed by the
+developer-only x86 oracle and a user-supplied shipped runtime; no RAD DLL or codec enters the app's
+dependency graph. External loose images and exact-name sibling OMT canvases remain another texture
+source when a game shipped them.
 
 Absolute source-workstation texture paths must never be recreated on extraction. Future output names
 must retain a texture ordinal because 17 files contain colliding source basenames.
 
-## Next milestone
+## Remaining boundary
 
-Map reflected Granny meshes, skeletons, materials, textures, and track groups onto the existing
-`ModelDocument` skinning IR and glTF exporter. Decode Raw and S3TC texture payloads in managed code;
-keep proprietary Granny-Bink decoding in a developer-only shipped-runtime oracle.
+Track groups are reflected but are not yet mapped onto `ModelSkeletalAnimation`; Granny 2 exports are
+therefore bind-pose meshes. Shipping a proprietary Granny-Bink decoder is intentionally out of
+scope. The developer oracle remains the differential and end-to-end verification path for those
+textures, while the production command exports managed Raw/S3TC or externally resolved art.

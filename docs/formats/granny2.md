@@ -1,8 +1,8 @@
 # Granny 2 container (`.gr2`)
 
-Status: the codec-independent container is implemented and corpus-verified. Oodle decompression,
-the self-describing type tree, meshes, and animations are not implemented yet. Granny 1 (`.grn`)
-uses a separate older reader.
+Status: the container and both legacy Granny Oodle codecs are implemented and corpus-verified. The
+self-describing type tree, meshes, and animations are the active implementation boundary. Granny 1
+(`.grn`) uses a separate older reader.
 
 ## File header
 
@@ -64,6 +64,25 @@ not sorted. Marshalling counts are positive and both source and type addresses m
 - Compression is uniform within a file: 1,358 Oodle0 files and 1,785 Oodle1 files.
 - 1,944,928 relocations and 6,605 marshalling records validate in bounds.
 
+## Compression
+
+Both Granny-specific legacy codecs have managed decoders. They do not call or redistribute RAD
+code. A developer-only, 32-bit oracle under `tools/oracle/Granny2Oracle` loads a user-supplied shipped
+`granny2.dll` and is deliberately excluded from the application dependency graph.
+
+The codec gate was run over all 19,869 compressed corpus sections:
+
+- Oodle0: 7,374/7,374 sections decoded; all 3,734 non-empty outputs were byte-identical to both the
+  Granny 2.1.0.5 and 2.4.0.10 runtimes.
+- Oodle1: 12,495/12,495 sections decoded; all 5,797 non-empty outputs were byte-identical to the
+  Granny 2.4.0.10 runtime.
+- The remaining 10,338 compressed section records have zero expanded length and decode to empty
+  output.
+
+Both formats require four readable zero-padding bytes beyond the stored stream when passed to the
+native runtime. The managed readers enforce bounded input and output sizes and do not depend on that
+native read-past-end behavior.
+
 ## Section 5 is not a PNG section
 
 Section 5 is the sole uncompressed section, but it is a packed encoded-pixel arena. It is empty in
@@ -81,8 +100,7 @@ must retain a texture ordinal because 17 files contain colliding source basename
 
 ## Next milestone
 
-Implement a developer-only Granny decompression oracle, then Oodle0 and Oodle1 with byte-for-byte
-oracle gates. Expanded sections should retain logical `(section, offset)` addresses; do not patch
-serialized 32-bit pointers with native process addresses. Once decompression is exact, walk the root
-type tree and map Granny meshes, skeletons, and track groups onto the existing `ModelDocument` skinning
-IR and glTF exporter.
+Expand every section, retain logical `(section, offset)` addresses, and apply relocation records
+without patching serialized 32-bit pointers with native process addresses. Walk the root schema and
+object in all 3,143 files, then map Granny meshes, skeletons, materials, textures, and track groups
+onto the existing `ModelDocument` skinning IR and glTF exporter.

@@ -49,6 +49,15 @@
     <PackageReference Include="System.IO.Hashing" Version="10.0.8" />
   </ItemGroup>
 
+  <!-- Keep permissive-code attribution visible beside single-file application publishes. -->
+  <ItemGroup>
+    <None Include="..\..\THIRD-PARTY-NOTICES.md"
+          Link="THIRD-PARTY-NOTICES.md"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
   <!-- Windows GUI packages. WinUI 3 was renamed back to "WinUI" in WindowsAppSDK 2.0. -->
   <ItemGroup Condition="$(TargetFramework.Contains('windows'))">
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.1.3" />

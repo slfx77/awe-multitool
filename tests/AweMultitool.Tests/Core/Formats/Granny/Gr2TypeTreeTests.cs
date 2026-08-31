@@ -93,6 +93,35 @@ public sealed class Gr2TypeTreeTests
     }
 
     [Fact]
+    public void EmptyArraysIgnoreTheirStaleUnrelocatedPointerSlots()
+    {
+        var data = new byte[256];
+        WriteMember(data, 0, Gr2MemberType.ReferenceToArray);
+        WriteMember(data, 32, Gr2MemberType.ReferenceToVariantArray);
+        WriteMember(data, 64, Gr2MemberType.End);
+        WriteMember(data, 96, Gr2MemberType.UInt8);
+        WriteMember(data, 128, Gr2MemberType.End);
+        Write(data, 168, 0x001f782c);
+        Write(data, 172, 0x001f1234);
+        Write(data, 180, 0x001f5678);
+        var container = Container(
+            [Section(0, data, [new Gr2Relocation(8, new Gr2Address(0, 96))])],
+            new Gr2Address(0, 0),
+            new Gr2Address(0, 164));
+
+        var root = Gr2TypeTree.Parse(container).RootObject;
+        var direct = root.Members[0].ReadObjects();
+        var variant = root.Members[1].ReadObjects();
+
+        Assert.Empty(direct);
+        Assert.NotNull(direct.ElementType);
+        Assert.Null(direct.DataAddress);
+        Assert.Empty(variant);
+        Assert.Null(variant.ElementType);
+        Assert.Null(variant.DataAddress);
+    }
+
+    [Fact]
     public void RecognizesAllFixedMemberIdsAndTheirRuntimeSizes()
     {
         var data = new byte[1_024];

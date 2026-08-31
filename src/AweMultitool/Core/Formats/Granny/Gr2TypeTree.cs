@@ -472,12 +472,12 @@ public sealed class Gr2ObjectMember
             case Gr2MemberType.Inline:
                 return Owner.Tree.CreateObject(slot, RequireReferenceType());
             case Gr2MemberType.Reference:
-            {
-                var target = file.ReadPointer(slot);
-                return target is { } address
-                    ? Owner.Tree.CreateObject(address, RequireReferenceType())
-                    : null;
-            }
+                {
+                    var target = file.ReadPointer(slot);
+                    return target is { } address
+                        ? Owner.Tree.CreateObject(address, RequireReferenceType())
+                        : null;
+                }
             case Gr2MemberType.VariantReference:
                 return ReadVariantObject(slot);
             case Gr2MemberType.EmptyReference:
@@ -499,25 +499,32 @@ public sealed class Gr2ObjectMember
     /// <summary>Reads a direct array, pointer array, or variant array without materializing it.</summary>
     public Gr2ObjectList ReadObjects(int index = 0)
     {
-        var file = Owner.Tree.File;
         var slot = ElementAddress(index);
         return Definition.Type switch
         {
-            Gr2MemberType.ReferenceToArray => CreateArray(
-                file.ReadInt32(slot),
-                file.ReadPointer(file.Add(slot, 4)),
-                RequireReferenceType(),
-                pointers: false,
-                slot),
-            Gr2MemberType.ArrayOfReferences => CreateArray(
-                file.ReadInt32(slot),
-                file.ReadPointer(file.Add(slot, 4)),
-                RequireReferenceType(),
-                pointers: true,
-                slot),
+            Gr2MemberType.ReferenceToArray => ReadStaticArray(slot, pointers: false),
+            Gr2MemberType.ArrayOfReferences => ReadStaticArray(slot, pointers: true),
             Gr2MemberType.ReferenceToVariantArray => ReadVariantArray(slot),
             _ => throw WrongAccessor("an object array"),
         };
+    }
+
+    private Gr2ObjectList ReadStaticArray(Gr2Address slot, bool pointers)
+    {
+        var count = Owner.Tree.File.ReadInt32(slot);
+        var elementType = RequireReferenceType();
+
+        // Granny ignores the pointer half of an empty array. Real files retain stale native values
+        // there without relocation records, so trying to interpret that slot as a file pointer is
+        // both unnecessary and wrong.
+        return count == 0
+            ? new Gr2ObjectList(Owner.Tree, elementType, count, data: null, pointers)
+            : CreateArray(
+                count,
+                Owner.Tree.File.ReadPointer(Owner.Tree.File.Add(slot, 4)),
+                elementType,
+                pointers,
+                slot);
     }
 
     private Gr2Object? ReadVariantObject(Gr2Address slot)
@@ -541,15 +548,16 @@ public sealed class Gr2ObjectMember
     private Gr2ObjectList ReadVariantArray(Gr2Address slot)
     {
         var file = Owner.Tree.File;
-        var typeAddress = file.ReadPointer(slot);
         var count = file.ReadInt32(file.Add(slot, 4));
-        var dataAddress = file.ReadPointer(file.Add(slot, 8));
-        if (count == 0 && typeAddress is null && dataAddress is null)
+        if (count == 0)
         {
+            // As with static arrays, neither pointer slot is live when the count is zero.
             return new Gr2ObjectList(
-                Owner.Tree, elementType: null, count, dataAddress, pointers: false);
+                Owner.Tree, elementType: null, count, data: null, pointers: false);
         }
 
+        var typeAddress = file.ReadPointer(slot);
+        var dataAddress = file.ReadPointer(file.Add(slot, 8));
         if (typeAddress is null)
         {
             throw Owner.Tree.Invalid($"variant array at {slot} has no element type");

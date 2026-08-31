@@ -1,8 +1,8 @@
 # Granny 2 container (`.gr2`)
 
-Status: the container and both legacy Granny Oodle codecs are implemented and corpus-verified. The
-self-describing type tree, meshes, and animations are the active implementation boundary. Granny 1
-(`.grn`) uses a separate older reader.
+Status: the container, both legacy Granny Oodle codecs, logical relocation layer, and self-describing
+type tree are implemented and corpus-verified. Semantic mesh/material/texture mapping is the active
+implementation boundary. Granny 1 (`.grn`) uses a separate older reader.
 
 ## File header
 
@@ -83,6 +83,29 @@ Both formats require four readable zero-padding bytes beyond the stored stream w
 native runtime. The managed readers enforce bounded input and output sizes and do not depend on that
 native read-past-end behavior.
 
+## Expanded addresses and reflected types
+
+Expanded sections remain separate logical address spaces. A file pointer is represented as its
+relocation source slot and logical `(targetSection, targetOffset)`; serialized 32-bit values are never
+rewritten with native process addresses. Little-endian corpus files need no byte-order transform, so
+marshalling records are retained as validated metadata.
+
+A 32-bit type-member record is 32 bytes: member kind, relocated name pointer, optional relocated
+static child-type pointer, array width, three custom words, and traversal scratch. The type tree
+supports member IDs 0 through 22, computes packed object layouts with overflow/depth/cycle limits,
+and exposes lazy checked views of references, direct arrays, pointer arrays, and variants.
+
+Two runtime behaviors matter:
+
+- Only Inline, Reference, ReferenceToArray, and ArrayOfReferences use the record's child-type slot.
+  Other records may retain stale non-pointer bytes there and must not be relocation-checked.
+- Inline recursively embeds exactly one child object and ignores its raw array width. Both shipped
+  runtimes report that behavior directly. SwitchableType, absent from this corpus, has an eight-byte
+  unit size and does multiply by normalized width.
+
+The acceptance gate expands and walks the roots of all 3,143 files: 112,390 reachable schema
+definitions and 412,204 members, with every root object/member range inside its expanded section.
+
 ## Section 5 is not a PNG section
 
 Section 5 is the sole uncompressed section, but it is a packed encoded-pixel arena. It is empty in
@@ -100,7 +123,6 @@ must retain a texture ordinal because 17 files contain colliding source basename
 
 ## Next milestone
 
-Expand every section, retain logical `(section, offset)` addresses, and apply relocation records
-without patching serialized 32-bit pointers with native process addresses. Walk the root schema and
-object in all 3,143 files, then map Granny meshes, skeletons, materials, textures, and track groups
-onto the existing `ModelDocument` skinning IR and glTF exporter.
+Map reflected Granny meshes, skeletons, materials, textures, and track groups onto the existing
+`ModelDocument` skinning IR and glTF exporter. Decode Raw and S3TC texture payloads in managed code;
+keep proprietary Granny-Bink decoding in a developer-only shipped-runtime oracle.

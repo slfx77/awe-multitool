@@ -71,7 +71,11 @@ public sealed partial class Gen4Tab
         }
         finally
         {
-            CancelExportButton.Visibility = Visibility.Collapsed;
+            if (!_export.IsRunning)
+            {
+                CancelExportButton.Visibility = Visibility.Collapsed;
+            }
+
             ExportSelectedButton.IsEnabled = _selected?.HasWalkGrid == true;
             ExportAllButton.IsEnabled = _entries.Any(entry => entry.HasWalkGrid);
         }

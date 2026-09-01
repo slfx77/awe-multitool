@@ -7,10 +7,10 @@ Genius*.
 Two things live here:
 
 - **Asset tooling** — readers for the games' file formats (InstallShield 5 and 7 cabinets, OMT
-  containers and canvases, loose JPEG/Targa/DDS, `.gam` levels, `.ASE` meshes, the obfuscated script
-  and dialogue tables, and the scene records that describe a pre-rendered room), a CLI, and a WinUI
-  viewer that renders meshes and levels through three.js, composites generation-2/3 rooms, and
-  previews generation-4 collision grids.
+  containers and canvases, loose images and RIFF/WAVE audio, `.gam` levels, `.ASE`, Granny 1 and
+  Granny 2 meshes, the obfuscated script and dialogue tables, and the scene records that describe a
+  pre-rendered room), a CLI, and a WinUI viewer that renders meshes and levels through three.js,
+  composites generation-2/3 rooms, and previews generation-4 collision grids.
 - **Making the games run on a modern machine** — a documented set of fixes, plus `JimmyHook`, a
   small proxy DLL that adds remappable controls, true widescreen, and survives Alt-Tab.
 
@@ -54,6 +54,10 @@ AweMultitool canvas  extracted -o png
 AweMultitool audio   extracted -o wav
 ```
 
+`audio` recognizes both OMT `Wave` chunks and the later games' loose `.sbv`/`.wav` RIFF files by
+magic. Directory export keeps standalone sounds below `wav/loose/` in their install-relative tree,
+so repeated dialogue basenames do not overwrite one another.
+
 The later games add three more verbs. `script` decodes the obfuscated tables that carry every line of
 dialogue and every gameplay script, `scene` reads the room descriptions — the layer list, the
 walkable-area grid and the chapter index — and `entity` reads the fourth generation's entity data:
@@ -65,6 +69,43 @@ AweMultitool script extracted -o txt --tsv dialogue.tsv
 AweMultitool scene  extracted -j json --grid grids --render rooms
 AweMultitool entity extracted -o out --json json --grid grids
 ```
+
+The 3D exporters share one glTF path. `mesh` handles OMT props and levels, `ase` handles the first
+game's character sources, and `granny` handles both Granny generations. Granny 1 animation is
+self-contained and opt-in; Granny 2 animation is always an explicitly named file—no sibling clip is
+guessed:
+
+```
+AweMultitool mesh    extracted -o glb
+AweMultitool ase     character.ASE -o glb
+AweMultitool granny  model.grn --animate --textures png -o glb
+AweMultitool granny  model.gr2 --animation idle.gr2 --textures png -o glb
+```
+
+Recursive Granny export preserves each source's relative directory. Decoded textures carry a stable
+one-based export ordinal; Granny 2 preserves its reflected source slots, including proprietary Bink
+slots that are counted and skipped without failing the managed export.
+
+On Windows, `capture` sends a source model or an existing GLB through the same bundled three.js
+viewer used by the GUI. Its animation clock is absolute, so a scripted screenshot names the pose it
+wants rather than depending on load timing:
+
+```
+AweMultitool capture model.grn --animate --animation-time 0.5 -o pose.png
+AweMultitool capture model.glb --animation-time 1.25 -o pose.png
+AweMultitool capture props.omt --shape-id 417 -o prop.png
+```
+
+Capture writes PNG only and refuses to replace an existing file unless `--force` is supplied.
+Direct GLB input must be self-contained; external buffer and image URI files are not staged.
+
+The GUI's Models tab can browse `.ASE`, `.grn`, `.gr2`, `.glb`, and OMT shape sources; separate
+Granny 2 animation remains an explicit file-picker action. See
+[granny1.md](docs/formats/granny1.md) and [granny2.md](docs/formats/granny2.md) for the verified
+format boundaries.
+
+The Scenes tab also exposes the background and every authored `2DOB` placement independently.
+Export Selected follows that visibility snapshot; Export All writes canonical complete rooms.
 
 ## Playing Jimmy Neutron on Windows 11
 

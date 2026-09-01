@@ -1,7 +1,11 @@
+using System.Buffers.Binary;
 using System.CommandLine;
+using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Formats.Mesh.Omt;
+using AweMultitool.Core.Formats.Omt;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -20,7 +24,7 @@ public static class CaptureCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "A level container (.omt) or mesh (.ASE) inside an installed game",
+            Description = "A level (.omt), mesh (.ASE/.grn/.gr2), or self-contained glTF binary (.glb)",
         };
         var outputOption = new Option<string>("-o", "--output")
         {
@@ -52,8 +56,30 @@ public static class CaptureCommand
             Description = "Show the level at this story progress (the scene task's counter, " +
                           "1-550); omit to place every gated variant at once",
         };
+        var shapeIdOption = new Option<int?>("--shape-id")
+        {
+            Description = "Render only this 3DSh chunk from an OMT container",
+        };
+        var animateOption = new Option<bool>("-a", "--animate")
+        {
+            Description = "Apply a self-contained Granny 1 model's own animation",
+        };
+        var animationOption = new Option<string?>("--animation")
+        {
+            Description = "Apply this explicit Granny 2 .gr2 animation file",
+        };
+        var animationTimeOption = new Option<double>("--animation-time")
+        {
+            Description = "Freeze every animation at this absolute time in seconds",
+            DefaultValueFactory = _ => 0,
+        };
+        var forceOption = new Option<bool>("--force")
+        {
+            Description = "Replace an existing PNG output",
+        };
 
-        var command = new Command("capture", "Render a level or mesh to a PNG without the GUI");
+        var command = new Command(
+            "capture", "Render a level, source model, or glTF binary to a PNG without the GUI");
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(cameraX);
@@ -67,6 +93,11 @@ public static class CaptureCommand
         command.Options.Add(collisionOption);
         command.Options.Add(noEntitiesOption);
         command.Options.Add(storyOption);
+        command.Options.Add(shapeIdOption);
+        command.Options.Add(animateOption);
+        command.Options.Add(animationOption);
+        command.Options.Add(animationTimeOption);
+        command.Options.Add(forceOption);
 
         command.SetAction((parseResult, cancellationToken) =>
         {
@@ -85,21 +116,41 @@ public static class CaptureCommand
                 new CaptureLayers(
                     parseResult.GetValue(collisionOption),
                     parseResult.GetValue(noEntitiesOption),
-                    parseResult.GetValue(storyOption))));
+                    parseResult.GetValue(storyOption),
+                    parseResult.GetValue(shapeIdOption)),
+                new CaptureAnimation(
+                    parseResult.GetValue(animateOption),
+                    parseResult.GetValue(animationOption),
+                    parseResult.GetValue(animationTimeOption)),
+                parseResult.GetValue(forceOption)));
         });
 
         return command;
     }
 
     /// <summary>Which layers of a level the capture includes.</summary>
-    private readonly record struct CaptureLayers(bool IncludeCollision, bool NoEntities, int? StoryProgress);
+    internal readonly record struct CaptureLayers(
+        bool IncludeCollision, bool NoEntities, int? StoryProgress, int? ShapeId);
+
+    /// <summary>How a model's animation is selected and sampled for a deterministic capture.</summary>
+    internal readonly record struct CaptureAnimation(
+        bool AnimateOwn, string? AnimationPath, double TimeSeconds);
 
     private static int Execute(
         string input, string output,
         double? cameraX, double? cameraY, double? cameraZ,
         double yaw, double pitch, double fov,
-        int width, int height, CaptureLayers layers)
+        int width, int height, CaptureLayers layers, CaptureAnimation animation,
+        bool force)
     {
+        if (ValidateRequest(
+                input, output, cameraX, cameraY, cameraZ, yaw, pitch, fov,
+                width, height, layers, animation, force) is { } requestError)
+        {
+            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(requestError)}");
+            return 1;
+        }
+
 #if !WINDOWS_GUI
         _ = input;
         _ = output;
@@ -112,6 +163,8 @@ public static class CaptureCommand
         _ = width;
         _ = height;
         _ = layers;
+        _ = animation;
+        _ = force;
         AnsiConsole.MarkupLine("[red]Error:[/] capture renders through WebView2 and needs the Windows build.");
         return 2;
 #else
@@ -121,7 +174,20 @@ public static class CaptureCommand
             return 1;
         }
 
-        var (glb, isLevel, detail) = BuildGlb(input, layers);
+        byte[]? glb;
+        bool isLevel;
+        string detail;
+        try
+        {
+            (glb, isLevel, detail) = BuildGlb(input, layers, animation);
+        }
+        catch (Exception ex) when (
+            ex is InvalidDataException or NotSupportedException or IOException or ArgumentException)
+        {
+            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            return 1;
+        }
+
         if (glb is null)
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(detail)}");
@@ -133,25 +199,229 @@ public static class CaptureCommand
         var pose = cameraX is { } x && cameraY is { } y && cameraZ is { } z
             ? new CapturePose(x, y, z, yaw, pitch, fov)
             : null;
-        return HeadlessCapture.Run(glb, isLevel, pose, width, height, output);
+        return HeadlessCapture.Run(
+            glb, isLevel, pose, width, height, output, animation.TimeSeconds, force);
 #endif
+    }
+
+    /// <summary>Validates options before conversion or any output file is opened.</summary>
+    internal static string? ValidateRequest(
+        string input, string output,
+        double? cameraX, double? cameraY, double? cameraZ,
+        double yaw, double pitch, double fov,
+        int width, int height, CaptureLayers layers, CaptureAnimation animation,
+        bool force)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(input);
+        ArgumentException.ThrowIfNullOrWhiteSpace(output);
+
+        var cameraComponents = (cameraX is null ? 0 : 1) +
+                               (cameraY is null ? 0 : 1) +
+                               (cameraZ is null ? 0 : 1);
+        if (cameraComponents is > 0 and < 3)
+        {
+            return "--camera-x, --camera-y, and --camera-z must be supplied together.";
+        }
+
+        if ((cameraX is { } x && !double.IsFinite(x)) ||
+            (cameraY is { } y && !double.IsFinite(y)) ||
+            (cameraZ is { } z && !double.IsFinite(z)) ||
+            !double.IsFinite(yaw) || !double.IsFinite(pitch))
+        {
+            return "Camera position, yaw, and pitch must be finite numbers.";
+        }
+
+        if (!double.IsFinite(fov) || fov <= 0 || fov >= 180)
+        {
+            return "--fov must be a finite number greater than 0 and less than 180.";
+        }
+
+        const int maximumDimension = 8192;
+        const long maximumPixels = 33_554_432;
+        if (width <= 0 || height <= 0 || width > maximumDimension || height > maximumDimension ||
+            (long)width * height > maximumPixels)
+        {
+            return $"--width and --height must be positive, at most {maximumDimension}, and total at most {maximumPixels:N0} pixels.";
+        }
+
+        if (layers.StoryProgress is < 1 or > 550)
+        {
+            return "--story must be between 1 and 550.";
+        }
+
+        if (layers.ShapeId is < 0)
+        {
+            return "--shape-id must be non-negative.";
+        }
+
+        if (!double.IsFinite(animation.TimeSeconds) || animation.TimeSeconds < 0)
+        {
+            return "--animation-time must be a finite, non-negative number.";
+        }
+
+        if (animation.AnimateOwn && animation.AnimationPath is not null)
+        {
+            return "--animate and --animation are mutually exclusive.";
+        }
+
+        if (animation.AnimationPath is not null &&
+            string.IsNullOrWhiteSpace(animation.AnimationPath))
+        {
+            return "--animation must name a Granny 2 .gr2 file.";
+        }
+
+        var extension = Path.GetExtension(input);
+        var isOmt = extension.Equals(".omt", StringComparison.OrdinalIgnoreCase);
+        var isGrn = extension.Equals(".grn", StringComparison.OrdinalIgnoreCase);
+        var isGr2 = extension.Equals(".gr2", StringComparison.OrdinalIgnoreCase);
+        var hasLevelOptions = layers.IncludeCollision || layers.NoEntities ||
+                              layers.StoryProgress is not null || layers.ShapeId is not null;
+        if (!isOmt && hasLevelOptions)
+        {
+            return "--collision, --no-entities, --story, and --shape-id can only be used with an OMT container.";
+        }
+
+        if (isOmt && layers.ShapeId is not null &&
+            (layers.NoEntities || layers.StoryProgress is not null))
+        {
+            return "--no-entities and --story apply to assembled levels, not an OMT --shape-id.";
+        }
+
+        if (animation.AnimateOwn && !isGrn)
+        {
+            return "--animate can only be used with a self-contained Granny 1 .grn model.";
+        }
+
+        if (animation.AnimationPath is not null && !isGr2)
+        {
+            return "--animation can only be used with a Granny 2 .gr2 model.";
+        }
+
+        try
+        {
+            if (SamePath(input, output))
+            {
+                return "The output path must not overwrite the input model.";
+            }
+
+            if (animation.AnimationPath is { } animationPath && SamePath(animationPath, output))
+            {
+                return "The output path must not overwrite the animation source.";
+            }
+
+            if (!Path.GetExtension(output).Equals(".png", StringComparison.OrdinalIgnoreCase))
+            {
+                return "The capture output must have a .png extension.";
+            }
+
+            if (Directory.Exists(output))
+            {
+                return "The capture output names a directory, not a PNG file.";
+            }
+
+            if (!force && File.Exists(output))
+            {
+                return "The output PNG already exists; pass --force to replace it.";
+            }
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return $"Invalid capture path: {ex.Message}";
+        }
+
+        return null;
+    }
+
+    private static bool SamePath(string left, string right)
+    {
+        var comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        return string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), comparison);
     }
 
 #if WINDOWS_GUI
     private static (byte[]? Glb, bool IsLevel, string Detail) BuildGlb(
-        string input, CaptureLayers layers)
+        string input, CaptureLayers layers, CaptureAnimation animation)
     {
-        if (Path.GetExtension(input).Equals(".ase", StringComparison.OrdinalIgnoreCase))
+        var extension = Path.GetExtension(input);
+        if (layers.ShapeId is not null &&
+            !extension.Equals(".omt", StringComparison.OrdinalIgnoreCase))
+        {
+            return (null, false, "--shape-id can only be used with an OMT container.");
+        }
+
+        if (extension.Equals(".glb", StringComparison.OrdinalIgnoreCase))
+        {
+            if (animation.AnimateOwn || animation.AnimationPath is not null)
+            {
+                return (null, false,
+                    "--animate and --animation select source animations and cannot be used with a GLB.");
+            }
+
+            var glb = File.ReadAllBytes(input);
+            if (ValidateGlbHeader(glb) is { } error)
+            {
+                return (null, false, $"{Path.GetFileName(input)}: {error}");
+            }
+
+            return (glb, false, $"{Path.GetFileName(input)}: {glb.Length:N0} bytes");
+        }
+
+        if (extension.Equals(".grn", StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".gr2", StringComparison.OrdinalIgnoreCase))
+        {
+            var document = GrannyModelLoader.Load(
+                input, animation.AnimateOwn, animation.AnimationPath);
+            if (document is null)
+            {
+                return (null, false, "The Granny file contains no drawable model.");
+            }
+
+            return BuildModelGlb(input, document);
+        }
+
+        if (animation.AnimateOwn || animation.AnimationPath is not null)
+        {
+            return (null, false,
+                "--animate and --animation can only be used with Granny .grn/.gr2 models.");
+        }
+
+        if (extension.Equals(".ase", StringComparison.OrdinalIgnoreCase))
         {
             var scene = AseParser.ParseFile(input);
             var directory = Path.GetDirectoryName(Path.GetFullPath(input)) ?? ".";
             var donor = new AseCompanionIndex(directory).FindDonor(scene, input);
             var textures = GameTextureLibrary.ForFile(input);
             var document = AseSceneBuilder.Build(scene, textures, donor);
-            var (glb, triangles) = GltfModelExporter.BuildGlbBytes(document);
-            return glb is null
-                ? (null, false, "The mesh has no drawable geometry.")
-                : (glb, false, $"{Path.GetFileName(input)}: {triangles:N0} triangles");
+            return BuildModelGlb(input, document);
+        }
+
+        if (!extension.Equals(".omt", StringComparison.OrdinalIgnoreCase))
+        {
+            return (null, false,
+                "Unsupported input. Expected .omt, .ASE, .grn, .gr2, or .glb.");
+        }
+
+        if (layers.ShapeId is { } shapeId)
+        {
+            var data = File.ReadAllBytes(input);
+            if (!OmtFile.IsOmt(data))
+            {
+                return (null, false, $"{Path.GetFileName(input)} is not an OMT container.");
+            }
+
+            var shape = OmtFile.GetFileList(data).FirstOrDefault(entry =>
+                entry.Directory == OmtFile.ShapeType && entry.Id == shapeId);
+            if (shape is null)
+            {
+                return (null, false,
+                    $"{Path.GetFileName(input)} has no 3DSh chunk with id {shapeId}.");
+            }
+
+            var document = OmSceneBuilder.BuildShape(
+                data, shape, shape.Name, layers.IncludeCollision);
+            return BuildModelGlb(input, document);
         }
 
         var assembly = LevelAssembler.Build(input, new LevelAssemblyOptions
@@ -172,5 +442,35 @@ public static class CaptureCommand
             $"{Path.GetFileName(input)}: {levelTriangles:N0} triangles, " +
             $"{assembly.SpriteCount} sprite(s), {assembly.MeshCount} entity mesh(es){sky}");
     }
+
+    private static (byte[]? Glb, bool IsLevel, string Detail) BuildModelGlb(
+        string input, ModelDocument document)
+    {
+        var (glb, triangles) = GltfModelExporter.BuildGlbBytes(document);
+        return glb is null
+            ? (null, false, "The model has no drawable geometry.")
+            : (glb, false, $"{Path.GetFileName(input)}: {triangles:N0} triangles");
+    }
 #endif
+
+    /// <summary>Checks the fixed GLB header without parsing or rewriting the caller's payload.</summary>
+    internal static string? ValidateGlbHeader(ReadOnlySpan<byte> data)
+    {
+        if (data.Length < 12 || BinaryPrimitives.ReadUInt32LittleEndian(data) != 0x46546C67)
+        {
+            return "not a glTF binary file.";
+        }
+
+        if (BinaryPrimitives.ReadUInt32LittleEndian(data[4..]) != 2)
+        {
+            return "only glTF binary version 2 is supported.";
+        }
+
+        if (BinaryPrimitives.ReadUInt32LittleEndian(data[8..]) != data.Length)
+        {
+            return "the declared GLB length does not match the file length.";
+        }
+
+        return null;
+    }
 }

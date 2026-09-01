@@ -27,7 +27,7 @@ public sealed record CapturePose(double X, double Y, double Z, double Yaw, doubl
 internal static class HeadlessCapture
 {
     private const string VirtualHost = "model-viewer-assets";
-    private const string PayloadName = "payload-capture.glb";
+    private const string PayloadHost = "model-viewer-payload";
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern nint CreateWindowExW(
@@ -73,13 +73,15 @@ internal static class HeadlessCapture
     private const int SwShowNoActivate = 4;
 
     public static int Run(
-        byte[] glbBytes, bool isLevel, CapturePose? pose, int width, int height, string outputPath)
+        byte[] glbBytes, bool isLevel, CapturePose? pose, int width, int height, string outputPath,
+        double animationTime, bool overwrite)
     {
         // WebView2 insists on an STA thread. The CLI plumbing has usually touched COM on the main
         // thread by now — asking for STA there fails with "Cannot change thread mode after it is
         // set" — so the capture gets a thread of its own, declared STA before anything runs on it.
         var result = 1;
-        var thread = new Thread(() => result = RunOnStaThread(glbBytes, isLevel, pose, width, height, outputPath));
+        var thread = new Thread(() => result = RunOnStaThread(
+            glbBytes, isLevel, pose, width, height, outputPath, animationTime, overwrite));
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         thread.Join();
@@ -87,7 +89,8 @@ internal static class HeadlessCapture
     }
 
     private static int RunOnStaThread(
-        byte[] glbBytes, bool isLevel, CapturePose? pose, int width, int height, string outputPath)
+        byte[] glbBytes, bool isLevel, CapturePose? pose, int width, int height, string outputPath,
+        double animationTime, bool overwrite)
     {
         // The dispatcher is created on this thread and the method pumps messages until the async
         // capture posts quit. The synchronization context is what keeps every continuation inside
@@ -103,7 +106,8 @@ internal static class HeadlessCapture
         {
             try
             {
-                await CaptureAsync(glbBytes, isLevel, pose, width, height, outputPath);
+                await CaptureAsync(
+                    glbBytes, isLevel, pose, width, height, outputPath, animationTime, overwrite);
             }
             catch (Exception ex)
             {
@@ -140,22 +144,29 @@ internal static class HeadlessCapture
     }
 
     private static async Task CaptureAsync(
-        byte[] glbBytes, bool isLevel, CapturePose? pose, int width, int height, string outputPath)
+        byte[] glbBytes, bool isLevel, CapturePose? pose, int width, int height, string outputPath,
+        double animationTime, bool overwrite)
     {
         var assetsDirectory = Path.Combine(AppContext.BaseDirectory, "Assets");
-        var payloadPath = Path.Combine(assetsDirectory, PayloadName);
-        await File.WriteAllBytesAsync(payloadPath, glbBytes);
-
-        var hwnd = CreateWindowExW(
-            WsExToolWindow | WsExNoActivate, "STATIC", "AweMultitool capture", WsPopup,
-            -32000, -32000, width, height, 0, 0, 0, 0);
-        if (hwnd == 0)
-        {
-            throw new InvalidOperationException("Could not create the capture window.");
-        }
+        var payloadDirectory = Path.Combine(
+            Path.GetTempPath(), "AweMultitool", "capture-payload", Guid.NewGuid().ToString("N"));
+        var payloadPath = Path.Combine(payloadDirectory, "model.glb");
+        var payloadUrl = $"https://{PayloadHost}/model.glb";
+        nint hwnd = 0;
 
         try
         {
+            Directory.CreateDirectory(payloadDirectory);
+            await File.WriteAllBytesAsync(payloadPath, glbBytes);
+
+            hwnd = CreateWindowExW(
+                WsExToolWindow | WsExNoActivate, "STATIC", "AweMultitool capture", WsPopup,
+                -32000, -32000, width, height, 0, 0, 0, 0);
+            if (hwnd == 0)
+            {
+                throw new InvalidOperationException("Could not create the capture window.");
+            }
+
             ShowWindow(hwnd, SwShowNoActivate);
 
             var userData = Path.Combine(Path.GetTempPath(), "AweMultitool", "capture-webview2");
@@ -170,6 +181,8 @@ internal static class HeadlessCapture
                 var core = controller.CoreWebView2;
                 core.SetVirtualHostNameToFolderMapping(
                     VirtualHost, assetsDirectory, CoreWebView2HostResourceAccessKind.Allow);
+                core.SetVirtualHostNameToFolderMapping(
+                    PayloadHost, payloadDirectory, CoreWebView2HostResourceAccessKind.Allow);
 
                 var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 var loaded = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -208,17 +221,28 @@ internal static class HeadlessCapture
 
                 var inv = CultureInfo.InvariantCulture;
                 await core.ExecuteScriptAsync(string.Create(inv,
-                    $"loadModel('https://{VirtualHost}/{PayloadName}', {(isLevel ? "true" : "false")}, false, 0)"));
+                    $"loadModel('{payloadUrl}', {(isLevel ? "true" : "false")}, false, 0)"));
                 if (await loaded.Task.WaitAsync(TimeSpan.FromSeconds(30)) is { } loadError)
                 {
                     throw new InvalidOperationException(loadError);
                 }
 
+                await core.ExecuteScriptAsync(string.Create(inv,
+                    $"setAnimationTime({animationTime:R})"));
+
                 if (pose is not null)
                 {
                     await core.ExecuteScriptAsync(string.Create(inv,
-                        $"setCameraPose({pose.X:0.###}, {pose.Y:0.###}, {pose.Z:0.###}, " +
-                        $"{pose.Yaw:0.###}, {pose.Pitch:0.###}, {pose.Fov:0.###})"));
+                        $"setCameraPose({pose.X:R}, {pose.Y:R}, {pose.Z:R}, " +
+                        $"{pose.Yaw:R}, {pose.Pitch:R}, {pose.Fov:R})"));
+                }
+                else
+                {
+                    // The loader frames before its animation mixer has sampled. Re-measure after
+                    // seeking so translated roots and deformed skinned vertices at the requested
+                    // absolute pose cannot be cropped by rest-pose bounds.
+                    await core.ExecuteScriptAsync(
+                        $"frameCurrentModel({(isLevel ? "true" : "false")})");
                 }
 
                 // Textures decode asynchronously after 'loaded'; give the page a few frames.
@@ -227,7 +251,15 @@ internal static class HeadlessCapture
                 using var stream = new InMemoryRandomAccessStream();
                 await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream);
                 stream.Seek(0);
-                await using var output = File.Create(outputPath);
+                var fullOutputPath = Path.GetFullPath(outputPath);
+                Directory.CreateDirectory(Path.GetDirectoryName(fullOutputPath)!);
+                await using var output = new FileStream(
+                    fullOutputPath,
+                    overwrite ? FileMode.Create : FileMode.CreateNew,
+                    FileAccess.Write,
+                    FileShare.None,
+                    bufferSize: 81920,
+                    useAsync: true);
                 await stream.AsStreamForRead().CopyToAsync(output);
             }
             finally
@@ -237,14 +269,19 @@ internal static class HeadlessCapture
         }
         finally
         {
-            DestroyWindow(hwnd);
+            if (hwnd != 0)
+            {
+                DestroyWindow(hwnd);
+            }
+
             try
             {
                 File.Delete(payloadPath);
+                Directory.Delete(payloadDirectory, recursive: false);
             }
-            catch (IOException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // Housekeeping only.
+                // Per-capture temporary data only; the next run uses a different directory.
             }
         }
     }

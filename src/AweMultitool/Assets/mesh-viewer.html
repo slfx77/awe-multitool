@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; base-uri 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://model-viewer-payload blob: data:; img-src 'self' blob: data:; worker-src 'self' blob:" />
 <title>Jimmy PC Tool viewer</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #12161f; }
@@ -124,6 +126,7 @@ const JUMP_PER_EYE = 4;       // launch speed; apex ~= 0.8 eye heights
 // Morph-target playback for the character meshes.
 let mixer = null;
 let animating = true;
+let animationTime = 0;
 let clipCount = 0;
 let matrixClipCount = 0;
 let matrixTrackCount = 0;
@@ -204,6 +207,7 @@ function unloadCurrent() {
   skyRoots = [];
   verticalVelocity = 0;
   airborne = false;
+  animationTime = 0;
   if (mixer) { mixer.stopAllAction(); mixer.uncacheRoot(mixer.getRoot()); mixer = null; }
   clipCount = 0;
   matrixClipCount = 0;
@@ -387,7 +391,25 @@ function startAnimations(gltf) {
 function setAnimating(enabled) {
   animating = !!enabled;
   // Returning to the rest pose on pause is clearer than freezing mid-blend.
-  if (!animating && mixer) mixer.setTime(0);
+  if (!animating) {
+    animationTime = 0;
+    updateFlipbooks(0);
+    if (mixer) mixer.setTime(0);
+  }
+}
+
+// Headless captures use an absolute mixer time instead of sleeping while the animation free-runs.
+// That makes the sampled pose reproducible and keeps standard glTF channels and the Granny
+// full-matrix sidecar on the same clock. The GUI's play/pause control remains unchanged.
+function setAnimationTime(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) {
+    throw new Error('Animation time must be a finite, non-negative number.');
+  }
+
+  animating = false;
+  animationTime = seconds;
+  updateFlipbooks(seconds * 1000);
+  if (mixer) mixer.setTime(seconds);
 }
 
 // ------------------------------------------------------------- billboards
@@ -569,7 +591,7 @@ async function loadModel(url, isLevel, preserveCamera, eyeHeightHint) {
 
 // ---------------------------------------------------------------- framing
 
-function frameModel(root, isLevel) {
+function modelBounds(root) {
   const box = new THREE.Box3();
   const meshBox = new THREE.Box3();
   root.updateWorldMatrix(true, true);
@@ -577,11 +599,24 @@ function frameModel(root, isLevel) {
     if (!obj.isMesh) return;
     // The sky surrounds the level by design; letting it into the bounds would frame the dome.
     if (obj.userData.sky) return;
-    if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
-    meshBox.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld);
+    if (obj.isSkinnedMesh) {
+      // Raw geometry bounds ignore joint deformation. Granny vertices in particular can sit far
+      // from their rendered bind pose, which used to frame an empty patch and clip the character.
+      obj.skeleton.update();
+      obj.computeBoundingBox();
+      meshBox.copy(obj.boundingBox).applyMatrix4(obj.matrixWorld);
+    } else {
+      if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+      meshBox.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld);
+    }
     box.union(meshBox);
   });
   if (box.isEmpty()) box.setFromObject(root);
+  return box;
+}
+
+function frameModel(root, isLevel) {
+  const box = modelBounds(root);
 
   const sphere = box.getBoundingSphere(new THREE.Sphere());
   framingRadius = Math.max(sphere.radius, 1e-4);
@@ -615,6 +650,16 @@ function frameModel(root, isLevel) {
   camera.lookAt(framingCenter);
   controls.update();
   syncYawPitchFromCamera();
+}
+
+// Headless capture seeks after load. Reframe at that sampled pose so a root translation or skin
+// deformation cannot leave the requested frame outside bounds measured at rest.
+function frameCurrentModel(isLevel) {
+  if (!modelRoot) return false;
+  frameModel(modelRoot, !!isLevel);
+  updateBillboards();
+  updateSky();
+  return true;
 }
 
 function captureCamera() {
@@ -864,6 +909,7 @@ function postCameraPose() {
     fov: camera.fov,
     width: window.innerWidth,
     height: window.innerHeight,
+    animationTime,
     mode: controlMode
   });
 }
@@ -1012,8 +1058,15 @@ renderer.setAnimationLoop(timestamp => {
   else updateFlyWalk(dt);
   updateBillboards();
   updateSky();
-  if (animating) updateFlipbooks(timer.getElapsed() * 1000);
-  if (mixer && animating) mixer.update(dt);
+  if (animating) {
+    if (mixer) {
+      mixer.update(dt);
+      animationTime = mixer.time;
+    } else {
+      animationTime += dt;
+    }
+    updateFlipbooks(animationTime * 1000);
+  }
   renderer.render(scene, camera);
 });
 
@@ -1038,7 +1091,9 @@ window.setStatus = setStatus;
 window.setControlMode = setControlMode;
 window.setViewPreset = setViewPreset;
 window.setWireframe = setWireframe;
+window.frameCurrentModel = frameCurrentModel;
 window.setAnimating = setAnimating;
+window.setAnimationTime = setAnimationTime;
 window.setCameraPose = setCameraPose;
 
 post({ type: 'ready' });

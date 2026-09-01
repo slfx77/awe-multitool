@@ -31,6 +31,113 @@ const bridgeModuleUrl =
 const { matrixAnimationPlugin } = await import(bridgeModuleUrl);
 delete globalThis.__AWE_MATRIX_TEST_THREE__;
 
+const controlsStart = viewer.indexOf('function setAnimating');
+const controlsEnd = viewer.indexOf('// ------------------------------------------------------------- billboards', controlsStart);
+assert.ok(controlsStart >= 0 && controlsEnd > controlsStart,
+  'animation viewer controls were not found');
+const controlSource = [
+  'let animating = true;',
+  'let animationTime = 0;',
+  'let sampled = null;',
+  'let sampledFlipbook = null;',
+  'const mixer = { setTime(value) { sampled = value; } };',
+  'function updateFlipbooks(value) { sampledFlipbook = value; }',
+  viewer.slice(controlsStart, controlsEnd),
+  'export { setAnimating, setAnimationTime, readAnimating, readAnimationTime, readSampled, readFlipbook };',
+  'function readAnimating() { return animating; }',
+  'function readAnimationTime() { return animationTime; }',
+  'function readSampled() { return sampled; }',
+  'function readFlipbook() { return sampledFlipbook; }'
+].join('\n');
+const controlModuleUrl =
+  `data:text/javascript;base64,${Buffer.from(controlSource).toString('base64')}`;
+const animationControls = await import(controlModuleUrl);
+
+animationControls.setAnimationTime(1.25);
+assert.equal(animationControls.readAnimating(), false,
+  'an absolute animation sample must stop the free-running clock');
+assert.equal(animationControls.readSampled(), 1.25,
+  'an absolute animation sample must seek the shared mixer');
+assert.equal(animationControls.readFlipbook(), 1250,
+  'an absolute animation sample must seek level flipbooks on the same clock');
+assert.equal(animationControls.readAnimationTime(), 1.25,
+  'the reproducible pose clock must retain an absolute flipbook-only sample');
+assert.throws(() => animationControls.setAnimationTime(-1), /finite, non-negative/);
+
+animationControls.setAnimating(true);
+animationControls.setAnimating(false);
+assert.equal(animationControls.readSampled(), 0,
+  'pausing must return model animation to its rest pose');
+assert.equal(animationControls.readFlipbook(), 0,
+  'pausing must return level flipbooks to their rest pose');
+assert.equal(animationControls.readAnimationTime(), 0,
+  'pausing must reset the pose clock reported to capture');
+
+const boundsStart = viewer.indexOf('function modelBounds');
+const boundsEnd = viewer.indexOf('function frameModel', boundsStart);
+assert.ok(boundsStart >= 0 && boundsEnd > boundsStart, 'model-bounds helper was not found');
+const boundsSource = [
+  'const THREE = globalThis.__AWE_MATRIX_TEST_THREE__;',
+  viewer.slice(boundsStart, boundsEnd),
+  'export { modelBounds };'
+].join('\n');
+globalThis.__AWE_MATRIX_TEST_THREE__ = THREE;
+const boundsModuleUrl =
+  `data:text/javascript;base64,${Buffer.from(boundsSource).toString('base64')}`;
+const { modelBounds } = await import(boundsModuleUrl);
+delete globalThis.__AWE_MATRIX_TEST_THREE__;
+
+let skeletonUpdates = 0;
+const raw = new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(1, 1, 1));
+const deformed = new THREE.Box3(new THREE.Vector3(10, 20, 30), new THREE.Vector3(11, 21, 31));
+const skinned = {
+  isMesh: true,
+  isSkinnedMesh: true,
+  userData: {},
+  geometry: { boundingBox: raw },
+  skeleton: { update() { skeletonUpdates++; } },
+  computeBoundingBox() { this.boundingBox = deformed; },
+  matrixWorld: new THREE.Matrix4()
+};
+const fakeRoot = {
+  updateWorldMatrix() {},
+  traverse(callback) { callback(skinned); }
+};
+const measured = modelBounds(fakeRoot);
+assert.equal(skeletonUpdates, 1, 'skinned framing must update the skeleton first');
+assert.deepEqual(measured.min.toArray(), [10, 20, 30],
+  'skinned framing must use deformed rather than raw geometry bounds');
+
+const reframeStart = viewer.indexOf('function frameCurrentModel');
+const reframeEnd = viewer.indexOf('function captureCamera', reframeStart);
+assert.ok(reframeStart >= 0 && reframeEnd > reframeStart,
+  'sampled-pose reframing helper was not found');
+const reframeSource = [
+  'let modelRoot = null;',
+  'let framed = null, billboardsUpdated = 0, skyUpdated = 0;',
+  'function frameModel(root, isLevel) { framed = { root, isLevel }; }',
+  'function updateBillboards() { billboardsUpdated++; }',
+  'function updateSky() { skyUpdated++; }',
+  viewer.slice(reframeStart, reframeEnd),
+  'export { frameCurrentModel, setRoot, readState };',
+  'function setRoot(value) { modelRoot = value; }',
+  'function readState() { return { framed, billboardsUpdated, skyUpdated }; }'
+].join('\n');
+const reframeModuleUrl =
+  `data:text/javascript;base64,${Buffer.from(reframeSource).toString('base64')}`;
+const reframe = await import(reframeModuleUrl);
+assert.equal(reframe.frameCurrentModel(false), false,
+  'reframing without a loaded model must be a no-op');
+const sampledRoot = {};
+reframe.setRoot(sampledRoot);
+assert.equal(reframe.frameCurrentModel(true), true,
+  'a sampled model must be reframed');
+assert.deepEqual(reframe.readState(), {
+  framed: { root: sampledRoot, isLevel: true },
+  billboardsUpdated: 1,
+  skyUpdated: 1
+}, 'sampled-pose reframing must refresh camera-following content');
+
 const nativeTimes = new Float32Array([-1, 0, 0, 2]);
 const nativeMatrices = matrixValues([1, 2, 3, 5]);
 

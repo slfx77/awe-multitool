@@ -13,11 +13,13 @@ namespace AweMultitool;
 /// </remarks>
 internal sealed class ExportRun(ProgressBar progress, TextBlock status) : IDisposable
 {
+    private readonly object _gate = new();
     private CancellationTokenSource? _cts;
+    private Task _completion = Task.CompletedTask;
     private bool _disposed;
 
     /// <summary>True while a run is in flight, so a tab can show its cancel button.</summary>
-    public bool IsRunning => _cts is not null;
+    public bool IsRunning => Volatile.Read(ref _cts) is not null;
 
     /// <summary>
     /// Writes every item off the UI thread, ticking the bar between them.
@@ -30,15 +32,41 @@ internal sealed class ExportRun(ProgressBar progress, TextBlock status) : IDispo
     /// container across a run of items — belongs to the caller, because only it knows which items share
     /// a source. Exporting 1614 canvases without that reopens containers 1614 times.
     /// </remarks>
-    public async Task<int> RunAsync<T>(
+    public Task<int> RunAsync<T>(
         IReadOnlyList<T> items, string noun, Func<T, CancellationToken, bool> writeOne)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(writeOne);
 
-        Cancel();
-        var cts = new CancellationTokenSource();
-        _cts = cts;
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            // A replacement must not write beside the run it supersedes: two callbacks can target
+            // the same output tree. Publish its token now, cancel the old one, then queue behind the
+            // old completion so cleanup from one generation cannot detach the next Cancel button.
+            _cts?.Cancel();
+            var previous = _completion;
+            var cts = new CancellationTokenSource();
+            _cts = cts;
+            var run = RunAfterAsync(previous, items, noun, writeOne, cts);
+            _completion = run;
+            return run;
+        }
+    }
+
+    private async Task<int> RunAfterAsync<T>(
+        Task previous,
+        IReadOnlyList<T> items,
+        string noun,
+        Func<T, CancellationToken, bool> writeOne,
+        CancellationTokenSource cts)
+    {
+        // The previous caller observes its own unexpected failure. It must not poison the
+        // serialization chain and prevent a later user-requested export from starting.
+        await previous.ConfigureAwait(
+            ConfigureAwaitOptions.ContinueOnCapturedContext |
+            ConfigureAwaitOptions.SuppressThrowing);
 
         progress.Value = 0;
         progress.Maximum = Math.Max(items.Count, 1);
@@ -62,8 +90,15 @@ internal sealed class ExportRun(ProgressBar progress, TextBlock status) : IDispo
         }
         finally
         {
-            progress.Visibility = Visibility.Collapsed;
-            _cts = null;
+            lock (_gate)
+            {
+                if (ReferenceEquals(_cts, cts))
+                {
+                    progress.Visibility = Visibility.Collapsed;
+                    _cts = null;
+                }
+            }
+
             cts.Dispose();
         }
 
@@ -72,7 +107,10 @@ internal sealed class ExportRun(ProgressBar progress, TextBlock status) : IDispo
 
     public void Cancel()
     {
-        _cts?.Cancel();
+        lock (_gate)
+        {
+            _cts?.Cancel();
+        }
     }
 
     public void Dispose()

@@ -172,7 +172,10 @@ public sealed partial class TexturesTab
         }
         finally
         {
-            CancelExportButton.Visibility = Visibility.Collapsed;
+            if (!_export.IsRunning)
+            {
+                CancelExportButton.Visibility = Visibility.Collapsed;
+            }
         }
     }
 

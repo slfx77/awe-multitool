@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using AweMultitool.Core.CommandLine;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
@@ -24,6 +25,7 @@ namespace AweMultitool;
 public sealed partial class ModelViewerControl : UserControl, IDisposable
 {
     private const string VirtualHost = "model-viewer-assets";
+    private const string PayloadHost = "model-viewer-payload";
     private const string PayloadPrefix = "payload-";
 
     private readonly string _assetsDirectory =
@@ -61,6 +63,12 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     /// Pressing P in the viewer copies ready-to-run <c>capture</c> arguments built around it.
     /// </summary>
     public string? CaptureSource { get; set; }
+
+    /// <summary>
+    /// Source-selection switches that must accompany <see cref="CaptureSource"/>, such as an
+    /// explicit Granny clip. The viewer adds the current absolute animation time itself.
+    /// </summary>
+    public string? CaptureOptions { get; set; }
 
     /// <summary>What the page reported about the last loaded scene, for troubleshooting.</summary>
     public string? Diagnostics { get; private set; }
@@ -279,6 +287,11 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
             {
                 ModelWebView.CoreWebView2.SetVirtualHostNameToFolderMapping(
                     VirtualHost, _assetsDirectory, CoreWebView2HostResourceAccessKind.Allow);
+                // The shared page permits this origin for headless capture payloads. Intercept it
+                // in the GUI as well so an absolute URI in a crafted GLB cannot escape to DNS or
+                // the network when there is no headless payload mapping.
+                ModelWebView.CoreWebView2.SetVirtualHostNameToFolderMapping(
+                    PayloadHost, _assetsDirectory, CoreWebView2HostResourceAccessKind.DenyCors);
                 _hostMapped = true;
             }
 
@@ -463,11 +476,16 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         double Value(string name) => pose.TryGetProperty(name, out var p) ? p.GetDouble() : 0;
 
         var source = string.IsNullOrEmpty(CaptureSource) ? "<input>" : CaptureSource;
+        var sourceOptions = string.IsNullOrWhiteSpace(CaptureOptions)
+            ? string.Empty
+            : " " + CaptureOptions.Trim();
         var text = string.Format(
             inv,
-            "capture \"{0}\" --camera-x {1:0.#} --camera-y {2:0.#} --camera-z {3:0.#} " +
-            "--yaw {4:0.#} --pitch {5:0.#} --fov {6:0.#} --width {7:0} --height {8:0} -o capture.png",
-            source,
+            "capture {0}{1} --animation-time {2:R} " +
+            "--camera-x {3:R} --camera-y {4:R} --camera-z {5:R} " +
+            "--yaw {6:R} --pitch {7:R} --fov {8:R} --width {9:0} --height {10:0} " +
+            "-o capture.png",
+            PowerShellCommandText.QuoteLiteral(source), sourceOptions, Value("animationTime"),
             Value("x"), Value("y"), Value("z"),
             Value("yaw"), Value("pitch"), Value("fov"),
             Value("width"), Value("height"));

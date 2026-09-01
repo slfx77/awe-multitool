@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <!-- Multi-target: cross-platform CLI + Windows GUI -->
-    <TargetFrameworks>net10.0;net10.0-windows10.0.19041.0</TargetFrameworks>
+    <TargetFrameworks>net10.0;net10.0-windows10.0.26100.0</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <RootNamespace>AweMultitool</RootNamespace>
     <AssemblyName>AweMultitool</AssemblyName>
@@ -43,6 +43,8 @@
   <!-- Shared packages -->
   <ItemGroup>
     <PackageReference Include="SharpGLTF.Toolkit" Version="1.0.6" />
+    <!-- ImageSharp 4 requires a renewable build-time key for direct dependencies, including OSS.
+         Stay on the advisory-free v3 line until the project accepts that CI/contributor burden. -->
     <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
     <PackageReference Include="System.CommandLine" Version="2.0.11" />
     <PackageReference Include="Spectre.Console" Version="0.57.2" />
@@ -60,13 +62,17 @@
           CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest"
           ExcludeFromSingleFile="true" />
+    <None Include="..\..\LICENSES\Apache-2.0.txt"
+          Link="LICENSES\Apache-2.0.txt"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
   </ItemGroup>
 
   <!-- Windows GUI packages. WinUI 3 was renamed back to "WinUI" in WindowsAppSDK 2.0. -->
   <ItemGroup Condition="$(TargetFramework.Contains('windows'))">
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.4.0" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2705" />
-    <PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.2.251219" />
     <PackageReference Include="CommunityToolkit.WinUI.Controls.Sizers" Version="8.2.251219" />
   </ItemGroup>
 

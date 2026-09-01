@@ -837,15 +837,17 @@ canvas.addEventListener('webglcontextrestored', () => {
   post({ type: 'contextrestored' });
 }, false);
 
-const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => {
+const timer = new THREE.Timer();
+timer.connect(document);
+renderer.setAnimationLoop(timestamp => {
+  timer.update(timestamp);
   if (contextLost) return;
-  const dt = Math.min(clock.getDelta(), 0.1);
+  const dt = Math.min(timer.getDelta(), 0.1);
   if (controlMode === 'orbit') controls.update();
   else updateFlyWalk(dt);
   updateBillboards();
   updateSky();
-  if (animating) updateFlipbooks(clock.elapsedTime * 1000);
+  if (animating) updateFlipbooks(timer.getElapsed() * 1000);
   if (mixer && animating) mixer.update(dt);
   renderer.render(scene, camera);
 });

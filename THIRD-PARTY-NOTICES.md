@@ -1,5 +1,12 @@
 # Third-party notices
 
+## SixLabors.ImageSharp
+
+The application uses [SixLabors.ImageSharp 3.1.12](https://github.com/SixLabors/ImageSharp) for
+cross-platform image decoding and encoding. ImageSharp is copyright (c) Six Labors and
+contributors and is licensed to this open-source project under the Apache License, Version 2.0.
+The complete license is provided in `LICENSES/Apache-2.0.txt`.
+
 ## FFmpeg Bink video decoder
 
 The BIKi texture decoder files `BinkBundles.cs`, `BinkDsp.cs`, `BinkDsp.Tables.cs`,

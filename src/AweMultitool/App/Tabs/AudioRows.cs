@@ -2,7 +2,7 @@ using AweMultitool.Core.Formats.Audio;
 
 namespace AweMultitool;
 
-/// <summary>A container holding sounds, which expands to show them.</summary>
+/// <summary>A container or the loose-file group, which expands to show its sounds.</summary>
 public sealed class AudioContainerRow : ContainerRow
 {
     public required AudioSource Source { get; init; }
@@ -16,7 +16,7 @@ public sealed class AudioContainerRow : ContainerRow
     public override int ChildCount => Source.Live.Count;
 }
 
-/// <summary>One sound, live or recovered.</summary>
+/// <summary>One sound, whether live, loose or recovered.</summary>
 public sealed class AudioEntryRow : ListRow
 {
     public required AudioRef Reference { get; init; }
@@ -24,7 +24,12 @@ public sealed class AudioEntryRow : ListRow
     public override bool IsChildEntry => true;
 
     public override string Badge =>
-        Reference.Origin == AudioOrigin.Recovered ? "recovered" : "";
+        Reference.Origin switch
+        {
+            AudioOrigin.Recovered => "recovered",
+            AudioOrigin.LooseFile => "loose",
+            _ => "",
+        };
 
     /// <summary>Summary line for the list: format and duration, or why neither is known.</summary>
     public static string Describe(AudioRef reference)

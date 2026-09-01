@@ -7,8 +7,8 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 namespace AweMultitool;
 
 /// <summary>
-/// Browses and plays the game's sounds: every <c>Wave</c> chunk in its containers, plus what is still
-/// readable in their free space.
+/// Browses and plays the game's sounds: container <c>Wave</c> chunks, standalone RIFF files and what
+/// is still readable in container free space.
 /// </summary>
 public sealed partial class AudioTab : UserControl, IDisposable
 {
@@ -16,6 +16,7 @@ public sealed partial class AudioTab : UserControl, IDisposable
     private static readonly TimeSpan LoopPreviewLength = TimeSpan.FromMinutes(5);
 
     private readonly ObservableCollection<ListRow> _visible = [];
+    private readonly LatestOnlyJob _scanJob = new();
     private readonly LatestOnlyJob _selectionJob = new();
     private readonly AudioPlayer _player;
     private readonly ExportRun _export;
@@ -25,6 +26,7 @@ public sealed partial class AudioTab : UserControl, IDisposable
     private AudioRef? _selected;
     private WaveFile? _selectedWave;
     private byte[]? _selectedPayload;
+    private long _rootGeneration;
     private bool _updatingSlider;
 
     /// <summary>
@@ -60,6 +62,7 @@ public sealed partial class AudioTab : UserControl, IDisposable
 
         _disposed = true;
         _folder?.Dispose();
+        _scanJob.Dispose();
         _selectionJob.Dispose();
         _export.Dispose();
         _player.Progressed -= OnPlayerProgressed;
@@ -104,11 +107,20 @@ public sealed partial class AudioTab : UserControl, IDisposable
         }
     }
 
-    private async Task LoadAsync(string root)
+    private Task LoadAsync(string root)
     {
+        // A root change invalidates everything backed by the old paths before scanning can yield.
+        // The scan itself is latest-only, so a slow first folder can never overwrite a newer pick.
+        ResetForRootChange();
         TabChrome.SetStatus("Scanning for sounds…");
 
-        var catalogue = await Task.Run(() => AudioCatalog.Scan(root));
+        return _scanJob.RunAsync(
+            token => AudioCatalog.Scan(root, token),
+            ShowCatalogue);
+    }
+
+    private void ShowCatalogue(IReadOnlyList<AudioSource> catalogue)
+    {
         _catalogue = catalogue;
         _all = [.. catalogue.Select(source => (ListRow)new AudioContainerRow
         {
@@ -120,9 +132,66 @@ public sealed partial class AudioTab : UserControl, IDisposable
         ApplyFilter();
 
         var total = catalogue.Sum(source => source.Live.Count);
+        ExportAllButton.IsEnabled = total > 0;
         var minutes = catalogue.Aggregate(TimeSpan.Zero, (sum, source) => sum + source.Duration);
         TabChrome.SetStatus(
-            $"Found {total} sound(s) in {catalogue.Count} container(s), {minutes.TotalMinutes:F1} min.");
+            $"Found {total} sound(s) in {catalogue.Count} source(s), {minutes.TotalMinutes:F1} min.");
+    }
+
+    private void ResetForRootChange()
+    {
+        Interlocked.Increment(ref _rootGeneration);
+        _selectionJob.Cancel();
+        _export.Cancel();
+
+        _selected = null;
+        _catalogue = [];
+        _all = [];
+        SoundList.SelectedItem = null;
+        _visible.Clear();
+
+        SetExportEnabled(false);
+        ExportAllButton.IsEnabled = false;
+        ExportContainerButton.Content = "Export this container…";
+        CancelExportButton.Visibility = Visibility.Collapsed;
+        ExportProgress.Visibility = Visibility.Collapsed;
+        ExportStatus.Text = "";
+
+        ClearSelectedPresentation("Select a sound to play.", "Nothing selected");
+    }
+
+    /// <summary>
+    /// Clears every byte- and parser-derived control synchronously before a new selection reads.
+    /// This prevents play/loop actions from pairing the previous payload with the new row's key.
+    /// </summary>
+    private void ClearSelectedPresentation(string playerName, string detailsName)
+    {
+        _player.Stop();
+        _selectedWave = null;
+        _selectedPayload = null;
+
+        NowPlayingName.Text = playerName;
+        NowPlayingFormat.Text = "";
+        PlayerNote.Text = "";
+        PlayerNote.Visibility = Visibility.Collapsed;
+        PlayPauseButton.IsEnabled = false;
+        StopButton.IsEnabled = false;
+        LoopButton.IsEnabled = false;
+        LoopButton.IsChecked = false;
+        PlaybackSlider.Value = 0;
+        CurrentTimeText.Text = "0:00";
+        TotalTimeText.Text = "0:00";
+
+        DetailsName.Text = detailsName;
+        DetailsFacts.Children.Clear();
+        LoopFacts.Children.Clear();
+        LoopSection.Visibility = Visibility.Collapsed;
+        CueFacts.Children.Clear();
+        CueSection.Visibility = Visibility.Collapsed;
+        CreditsFacts.Children.Clear();
+        CreditsSection.Visibility = Visibility.Collapsed;
+        DetailsNote.Text = "";
+        DetailsNote.Visibility = Visibility.Collapsed;
     }
 
     private void Filter_TextChanged(object sender, TextChangedEventArgs e)
@@ -140,20 +209,54 @@ public sealed partial class AudioTab : UserControl, IDisposable
 
         foreach (var row in _all)
         {
-            if (!string.IsNullOrWhiteSpace(filter) &&
-                !row.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(filter))
+            {
+                _visible.Add(row);
+
+                if (row is AudioContainerRow { IsExpanded: true, CachedChildren: { } children })
+                {
+                    foreach (var child in children)
+                    {
+                        _visible.Add(child);
+                    }
+                }
+
+                continue;
+            }
+
+            if (row is not AudioContainerRow container)
+            {
+                if (row.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                {
+                    _visible.Add(row);
+                }
+
+                continue;
+            }
+
+            // A loose install is represented by one top-level row, so filtering only that row's
+            // label would make all 4,298 relative filenames undiscoverable. Live references are
+            // already indexed and cheap to project; cached recoveries join the search after their
+            // container has explicitly been carved.
+            var candidates = container.CachedChildren is { } cached
+                ? cached.OfType<AudioEntryRow>()
+                : container.Source.Live.Select(NewRow);
+            var matches = candidates.Where(child =>
+                    child.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                    child.Reference.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                    child.Reference.RelativePath.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (!row.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase) &&
+                matches.Count == 0)
             {
                 continue;
             }
 
             _visible.Add(row);
-
-            if (row is AudioContainerRow { IsExpanded: true, CachedChildren: { } children })
+            foreach (var child in matches)
             {
-                foreach (var child in children)
-                {
-                    _visible.Add(child);
-                }
+                _visible.Add(child);
             }
         }
     }
@@ -209,15 +312,22 @@ public sealed partial class AudioTab : UserControl, IDisposable
     /// <summary>Splices a container's sounds in below it, or takes them back out.</summary>
     private async Task ToggleContainerAsync(AudioContainerRow container)
     {
+        var filtering = !string.IsNullOrWhiteSpace(FilterBox.Text);
         if (container.IsExpanded)
         {
+            container.IsExpanded = false;
+            if (filtering)
+            {
+                ApplyFilter();
+                return;
+            }
+
             var index = _visible.IndexOf(container);
             while (index >= 0 && index + 1 < _visible.Count && _visible[index + 1] is AudioEntryRow)
             {
                 _visible.RemoveAt(index + 1);
             }
 
-            container.IsExpanded = false;
             return;
         }
 
@@ -230,6 +340,15 @@ public sealed partial class AudioTab : UserControl, IDisposable
             TabChrome.SetStatus($"{source.DisplayName}: {container.CachedChildren.Count} sound(s).");
         }
 
+        container.IsExpanded = true;
+        if (filtering)
+        {
+            // Filtered children are projected by ApplyFilter rather than spliced into the live
+            // collection; inserting here would duplicate the matching rows already on screen.
+            ApplyFilter();
+            return;
+        }
+
         var at = _visible.IndexOf(container);
         if (at < 0)
         {
@@ -240,8 +359,6 @@ public sealed partial class AudioTab : UserControl, IDisposable
         {
             _visible.Insert(at + 1 + i, container.CachedChildren[i]);
         }
-
-        container.IsExpanded = true;
     }
 
     private static List<ListRow> BuildChildren(AudioSource source, bool includeRecovered)
@@ -253,7 +370,7 @@ public sealed partial class AudioTab : UserControl, IDisposable
             rows.Add(NewRow(reference));
         }
 
-        if (!includeRecovered)
+        if (!includeRecovered || source.IsLooseFiles)
         {
             return rows;
         }
@@ -271,7 +388,7 @@ public sealed partial class AudioTab : UserControl, IDisposable
                 }
             }
         }
-        catch (Exception ex) when (ex is InvalidDataException or IOException)
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
             // A container that will not carve still lists its live sounds.
         }
@@ -282,18 +399,38 @@ public sealed partial class AudioTab : UserControl, IDisposable
     private static AudioEntryRow NewRow(AudioRef reference) => new()
     {
         Reference = reference,
-        DisplayName = reference.Name,
+        DisplayName = reference.Origin == AudioOrigin.LooseFile
+            ? reference.RelativePath
+            : reference.Name,
         Summary = AudioEntryRow.Describe(reference),
     };
 
     private async Task SelectAsync(AudioRef reference)
     {
         _selected = reference;
+        ClearSelectedPresentation(reference.Name, reference.Name);
+        NowPlayingFormat.Text = "Reading…";
         SetExportEnabled(true);
+        ExportContainerButton.Content = reference.Origin == AudioOrigin.LooseFile
+            ? "Export loose files…"
+            : "Export this container…";
 
-        await _selectionJob.RunAsync(
-            _ => AudioCatalog.ReadPayload(reference),
-            payload => Present(reference, payload));
+        try
+        {
+            await _selectionJob.RunAsync(
+                _ => AudioCatalog.ReadPayload(reference),
+                payload => Present(reference, payload));
+        }
+        catch (Exception ex) when (
+            ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            if (ReferenceEquals(_selected, reference))
+            {
+                NowPlayingFormat.Text = "";
+                PlayerNote.Text = $"Cannot read this sound: {ex.Message}";
+                PlayerNote.Visibility = Visibility.Visible;
+            }
+        }
     }
 
     private void Present(AudioRef reference, byte[] payload)
@@ -307,6 +444,7 @@ public sealed partial class AudioTab : UserControl, IDisposable
         catch (InvalidDataException ex)
         {
             _selectedWave = null;
+            NowPlayingFormat.Text = "";
             PlayerNote.Text = $"Cannot read this sound: {ex.Message}";
             PlayerNote.Visibility = Visibility.Visible;
             return;

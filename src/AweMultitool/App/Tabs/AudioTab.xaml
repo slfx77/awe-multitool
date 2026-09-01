@@ -212,7 +212,7 @@
                         VerticalScrollBarVisibility="Auto">
             <StackPanel Padding="12,8,12,12" Spacing="8">
               <TextBlock Text="Export sounds" Style="{StaticResource BodyStrongTextBlockStyle}" />
-              <TextBlock Text="Chunks are complete RIFF files, so they are written out unchanged."
+              <TextBlock Text="Sounds are complete RIFF files, so they are written out unchanged."
                          Style="{StaticResource CaptionTextBlockStyle}"
                          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                          TextWrapping="Wrap" />

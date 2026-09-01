@@ -12,12 +12,20 @@ public sealed partial class AudioTab
         DetailsName.Text = reference.Name;
         DetailsFacts.Children.Clear();
 
-        var origin = reference.Origin == AudioOrigin.Recovered
-            ? "recovered from free space"
-            : "live chunk";
+        var origin = reference.Origin switch
+        {
+            AudioOrigin.Recovered => "recovered from free space",
+            AudioOrigin.LooseFile => "loose file",
+            _ => "live chunk",
+        };
 
         TabChrome.AddFact(DetailsFacts, "Source", origin);
-        TabChrome.AddFact(DetailsFacts, "Container", Path.GetFileName(reference.SourcePath));
+        TabChrome.AddFact(
+            DetailsFacts,
+            reference.Origin == AudioOrigin.LooseFile ? "File" : "Container",
+            reference.Origin == AudioOrigin.LooseFile
+                ? reference.RelativePath
+                : Path.GetFileName(reference.SourcePath));
 
         if (reference.ChunkId >= 0)
         {

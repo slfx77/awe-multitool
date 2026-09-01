@@ -1,6 +1,7 @@
 # OMT sound (`Wave`)
 
-**Status:** Solved. All 875 sounds parse, and every one declares its own length exactly.
+**Status:** Solved. All 875 Jimmy container sounds parse and declare their own length exactly; the
+same product path also routes all 4,298 standalone RIFF files in the later games.
 
 ## Summary
 
@@ -34,6 +35,24 @@ what supplies its frame count — a compressed stream cannot be timed from the b
 
 Naming follows content: `soundeffects.omt` (251) and `loadsfx.omt` (103) hold effects, `music*.omt`
 the score, and nine `voice*.omt` containers the dialogue, split by level.
+
+## Standalone RIFF routing
+
+The post-container installs ship complete RIFF files directly: 2,205 `.sbv` plus a root
+`music.wav` in the Movie, 1,844 `.sbv` plus a root `music.wav` in Lights, Camera, Pants!, and 247
+`.wav` in Nighty Nightmare. That is **4,298 standalone sounds** beyond the OMT corpus.
+
+Their extensions are only candidate filters. `AudioFileIndex` enumerates `.omt`, `.sbv`, and `.wav`
+case-insensitively, then `AudioCatalog` identifies RIFF and OMT from their bytes. The GUI exposes the
+standalone set as a `Loose files` source with the same inspect, play, and export actions as a
+container. The CLI accepts one loose file or a whole install tree.
+
+Bulk output is rooted at `loose/` and preserves the source-relative directory tree while normalizing
+the final extension to `.wav`. The relative path is part of the sound's identity: flattening by
+basename would overwrite repeated scene dialogue. If two source extensions map to the same output
+path, the later file retains its source extension as a suffix rather than replacing the first.
+Container output is likewise collision-safe. The `loose/` directory is reserved, and OMT files with
+the same stem receive `-omt` and then numeric suffixes instead of sharing a directory.
 
 ## Chunk layouts
 

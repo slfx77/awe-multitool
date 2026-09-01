@@ -1,6 +1,7 @@
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Omt;
+using Microsoft.Win32.SafeHandles;
 
 namespace AweMultitool.Core.Formats.Audio;
 
@@ -12,6 +13,9 @@ public enum AudioOrigin
 
     /// <summary>Carved out of a container's free space; see <see cref="OmtCarver"/>.</summary>
     Recovered,
+
+    /// <summary>A standalone RIFF WAVE file shipped outside a container.</summary>
+    LooseFile,
 }
 
 /// <summary>One addressable sound. Carries no audio — reading is the caller's choice.</summary>
@@ -22,6 +26,16 @@ public sealed record AudioRef
     public required string SourcePath { get; init; }
 
     public required string Name { get; init; }
+
+    /// <summary>
+    /// Loose only: the source filename relative to the installed-game root, including its original
+    /// extension. Empty for container-backed sounds.
+    /// </summary>
+    /// <remarks>
+    /// The bare <see cref="Name"/> is not an identity in the later games: dialogue names repeat in
+    /// different scene directories, and flattening them on export would silently overwrite files.
+    /// </remarks>
+    public string RelativePath { get; init; } = "";
 
     /// <summary>OMT chunk id, or -1 for a recovered payload the directory does not name.</summary>
     public int ChunkId { get; init; } = -1;
@@ -56,64 +70,88 @@ public sealed record AudioInfo(
     int CueCount,
     bool CanLoopSeamlessly);
 
-/// <summary>One node in a browser's source list: a container holding sounds.</summary>
+/// <summary>One node in a browser's source list: a container, or the loose-file group.</summary>
 public sealed record AudioSource
 {
+    /// <summary>The container's path; empty for the loose-file group.</summary>
     public required string Path { get; init; }
 
     public required string DisplayName { get; init; }
 
-    /// <summary>Sounds the directory lists. Never includes recovered ones.</summary>
+    public required bool IsLooseFiles { get; init; }
+
+    /// <summary>Sounds the container directory lists, or the loose files. Never includes recoveries.</summary>
     public required IReadOnlyList<AudioRef> Live { get; init; }
 
     /// <summary>Total playing time of <see cref="Live"/>.</summary>
     public TimeSpan Duration { get; init; }
 }
 
-/// <summary>Indexes every sound in an installed game, live and recoverable.</summary>
+/// <summary>Indexes every sound in an installed game: container chunks, loose files and recoveries.</summary>
 public static class AudioCatalog
 {
-    /// <summary>Lists every container holding sounds, without reading any audio twice.</summary>
+    /// <summary>Lists every container holding sounds plus the loose files.</summary>
     public static IReadOnlyList<AudioSource> Scan(
         string openedRoot, CancellationToken cancellationToken = default)
     {
         var root = GameTextureLibrary.FindInstalledRoot(openedRoot);
         var sources = new List<AudioSource>();
+        var loose = new List<AudioRef>();
 
-        foreach (var file in Directory.EnumerateFiles(root, "*.omt", SearchOption.AllDirectories))
+        foreach (var file in AudioFileIndex.Enumerate(root, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            IReadOnlyList<AudioRef> live;
             try
             {
                 var data = File.ReadAllBytes(file);
+                if (WaveFile.IsWave(data))
+                {
+                    loose.Add(DescribeLoose(root, file, data));
+                    continue;
+                }
+
                 if (!OmtFile.IsOmt(data))
                 {
                     continue;
                 }
 
-                live = ReadLive(file, data);
+                var live = ReadLive(file, data);
+                if (live.Count > 0)
+                {
+                    sources.Add(new AudioSource
+                    {
+                        Path = file,
+                        DisplayName = System.IO.Path.GetFileName(file),
+                        IsLooseFiles = false,
+                        Live = live,
+                        Duration = Total(live),
+                    });
+                }
             }
-            catch (Exception ex) when (ex is InvalidDataException or IOException)
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
             {
                 continue;
-            }
-
-            if (live.Count > 0)
-            {
-                sources.Add(new AudioSource
-                {
-                    Path = file,
-                    DisplayName = System.IO.Path.GetFileName(file),
-                    Live = live,
-                    Duration = Total(live),
-                });
             }
         }
 
         // By name, matching every other browser in the app.
         sources.Sort((a, b) => string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase));
+
+        // Keep the pseudo-container last: it reads as the files outside the container catalogue.
+        if (loose.Count > 0)
+        {
+            loose.Sort((a, b) => string.Compare(a.RelativePath, b.RelativePath, StringComparison.OrdinalIgnoreCase));
+            sources.Add(new AudioSource
+            {
+                Path = "",
+                DisplayName = "Loose files",
+                IsLooseFiles = true,
+                Live = loose,
+                Duration = Total(loose),
+            });
+        }
+
         return sources;
     }
 
@@ -184,9 +222,21 @@ public static class AudioCatalog
         ArgumentNullException.ThrowIfNull(item);
 
         using var handle = File.OpenHandle(item.SourcePath);
-        var bytes = new byte[item.Length];
-        RandomAccess.Read(handle, bytes, item.Offset);
-        return bytes;
+        return AudioPayloadReader.ReadExactly(handle, item.Offset, item.Length);
+    }
+
+    internal static AudioRef DescribeLoose(string root, string path, ReadOnlySpan<byte> payload)
+    {
+        var relative = System.IO.Path.GetRelativePath(root, path);
+        return new AudioRef
+        {
+            Origin = AudioOrigin.LooseFile,
+            SourcePath = path,
+            RelativePath = relative,
+            Name = System.IO.Path.GetFileNameWithoutExtension(path),
+            Length = payload.Length,
+            Info = Describe(payload),
+        };
     }
 
     private static AudioInfo? Describe(ReadOnlySpan<byte> payload)
@@ -217,5 +267,28 @@ public static class AudioCatalog
         }
 
         return total;
+    }
+}
+
+internal static class AudioPayloadReader
+{
+    public static byte[] ReadExactly(SafeFileHandle handle, long offset, int length)
+    {
+        var bytes = new byte[length];
+        var totalRead = 0;
+        while (totalRead < bytes.Length)
+        {
+            var bytesRead = RandomAccess.Read(
+                handle, bytes.AsSpan(totalRead), checked(offset + totalRead));
+            if (bytesRead == 0)
+            {
+                throw new EndOfStreamException(
+                    $"Expected {bytes.Length} bytes at offset {offset}, but reached the end after {totalRead} bytes.");
+            }
+
+            totalRead += bytesRead;
+        }
+
+        return bytes;
     }
 }

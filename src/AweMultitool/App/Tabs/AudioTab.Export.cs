@@ -6,8 +6,8 @@ using Microsoft.Win32.SafeHandles;
 namespace AweMultitool;
 
 /// <summary>
-/// The export pane. Sounds are written through <see cref="OmtAssetWriter"/>, so the tree matches what
-/// the <c>audio</c> verb produces.
+/// The export pane. Sounds are written through <see cref="OmtAssetWriter"/>, so container and loose
+/// output trees match what the <c>audio</c> verb produces.
 /// </summary>
 public sealed partial class AudioTab
 {
@@ -43,8 +43,10 @@ public sealed partial class AudioTab
                 return;
             }
 
-            var container = _catalogue.FirstOrDefault(source =>
-                string.Equals(source.Path, _selected.SourcePath, StringComparison.OrdinalIgnoreCase));
+            var container = _selected.Origin == AudioOrigin.LooseFile
+                ? _catalogue.FirstOrDefault(source => source.IsLooseFiles)
+                : _catalogue.FirstOrDefault(source => string.Equals(
+                    source.Path, _selected.SourcePath, StringComparison.OrdinalIgnoreCase));
 
             if (container is not null)
             {
@@ -78,46 +80,104 @@ public sealed partial class AudioTab
             return;
         }
 
+        // A folder picker cannot itself be cancelled. Remember which catalogue opened it so an
+        // old-root export cannot begin after a shared-folder change while the picker was visible.
+        var rootGeneration = Volatile.Read(ref _rootGeneration);
         var folder = await TabChrome.PickFolderAsync();
-        if (folder is null)
+        if (folder is null || rootGeneration != Volatile.Read(ref _rootGeneration))
         {
             return;
         }
 
-        // Grouped by container so a run reads each .omt once instead of reopening it per sound, and
-        // so names that repeat across containers cannot overwrite one another.
+        // Grouped by backing file so a run reads each .omt once instead of reopening it per sound.
+        // Loose paths carry their source-tree identity, so repeated dialogue names remain distinct.
         var ordered = items
             .OrderBy(item => item.SourcePath, StringComparer.OrdinalIgnoreCase)
             .ThenBy(item => item.Offset)
             .ToList();
+        var containerNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var takenContainerNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "loose" };
+        foreach (var sourcePath in ordered
+                     .Where(item => item.Origin != AudioOrigin.LooseFile)
+                     .Select(item => item.SourcePath)
+                     .Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            containerNames.Add(
+                sourcePath, AudioExportLayout.ContainerName(sourcePath, takenContainerNames));
+        }
 
         CancelExportButton.Visibility = Visibility.Visible;
         try
         {
             using var reader = new ContainerReader();
-            await _export.RunAsync(ordered, "sound", (item, _) =>
-            {
-                var directory = Path.Combine(
-                    folder, Path.GetFileNameWithoutExtension(item.SourcePath));
-
-                if (item.Origin == AudioOrigin.Recovered)
-                {
-                    directory = Path.Combine(directory, "recovered");
-                }
-
-                var bytes = reader.Read(item.SourcePath, item.Offset, item.Length);
-                OmtAssetWriter.WriteWave(bytes, item.Name, directory);
-                return true;
-            });
+            var looseNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var soundNames = new Dictionary<string, HashSet<string>>(
+                StringComparer.OrdinalIgnoreCase);
+            await _export.RunAsync(
+                ordered,
+                "sound",
+                (item, _) => WriteOne(
+                    reader, folder, item, looseNames, containerNames, soundNames));
         }
         finally
         {
-            CancelExportButton.Visibility = Visibility.Collapsed;
+            if (!_export.IsRunning)
+            {
+                CancelExportButton.Visibility = Visibility.Collapsed;
+            }
+
+            if (rootGeneration != Volatile.Read(ref _rootGeneration))
+            {
+                ExportProgress.Visibility = Visibility.Collapsed;
+                ExportStatus.Text = "";
+            }
         }
     }
 
+    private static bool WriteOne(
+        ContainerReader reader,
+        string folder,
+        AudioRef item,
+        HashSet<string> looseNames,
+        Dictionary<string, string> containerNames,
+        Dictionary<string, HashSet<string>> soundNames)
+    {
+        string directory;
+        string name;
+        if (item.Origin == AudioOrigin.LooseFile)
+        {
+            directory = Path.Combine(folder, "loose");
+            name = AudioExportLayout.LooseName(item, looseNames);
+        }
+        else
+        {
+            directory = Path.Combine(folder, containerNames[item.SourcePath]);
+            if (item.Origin == AudioOrigin.Recovered)
+            {
+                directory = Path.Combine(directory, "recovered");
+            }
+
+            // Live and recovered sounds write to different directories, so each needs its own
+            // collision namespace. Reserve the already-sanitised destination identity before the
+            // writer sees it; distinct metadata such as CON/_CON or bad?/bad* can otherwise map to
+            // the same portable filename and silently overwrite.
+            var scope = $"{item.SourcePath}|{(int)item.Origin}";
+            if (!soundNames.TryGetValue(scope, out var taken))
+            {
+                taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                soundNames.Add(scope, taken);
+            }
+
+            name = AudioExportLayout.SoundName(item.Name, taken);
+        }
+
+        var bytes = reader.Read(item.SourcePath, item.Offset, item.Length);
+        OmtAssetWriter.WriteWave(bytes, name, directory);
+        return true;
+    }
+
     /// <summary>
-    /// Keeps one container open across a run of sounds drawn from it.
+    /// Keeps one backing file open across a run of sounds drawn from it.
     /// </summary>
     /// <remarks>
     /// Exporting all 875 sounds without this reopens containers 875 times; with it, 42 times.
@@ -136,9 +196,7 @@ public sealed partial class AudioTab
                 _path = path;
             }
 
-            var bytes = new byte[length];
-            RandomAccess.Read(_handle!, bytes, offset);
-            return bytes;
+            return AudioPayloadReader.ReadExactly(_handle!, offset, length);
         }
 
         public void Dispose()

@@ -7,7 +7,7 @@ using Spectre.Console;
 namespace AweMultitool.CLI;
 
 /// <summary>
-/// Lists and extracts the <c>Wave</c> chunks of OMT containers, with the authoring metadata the
+/// Lists and extracts OMT <c>Wave</c> chunks and loose RIFF files, with the authoring metadata their
 /// payloads carry.
 /// </summary>
 public static class AudioCommand
@@ -16,7 +16,7 @@ public static class AudioCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "An .omt file, a directory of them, or a .wav file",
+            Description = "An .omt/.wav/.sbv file, or a directory containing them",
         };
         var outputOption = new Option<string>("-o", "--output")
         {
@@ -32,7 +32,7 @@ public static class AudioCommand
             Description = "Show loop points, cue markers and INFO credits",
         };
 
-        var command = new Command("audio", "List or extract OMT sound chunks");
+        var command = new Command("audio", "List or extract game sounds as RIFF WAVE files");
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(listOption);
@@ -54,10 +54,11 @@ public static class AudioCommand
     {
         cancellationToken.ThrowIfCancellationRequested();
 
+        var directoryInput = Directory.Exists(input);
         string[] files;
-        if (Directory.Exists(input))
+        if (directoryInput)
         {
-            files = Directory.GetFiles(input, "*.omt", SearchOption.AllDirectories);
+            files = AudioFileIndex.Enumerate(input, cancellationToken).ToArray();
         }
         else if (File.Exists(input))
         {
@@ -74,23 +75,45 @@ public static class AudioCommand
         var failed = 0;
         var duration = TimeSpan.Zero;
         var looping = 0;
+        var looseNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var containerNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "loose" };
 
         foreach (var file in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var data = File.ReadAllBytes(file);
 
-            // A loose .wav is handled too, so a previously extracted file can be inspected in place.
+            // Extensions select candidates only. A shipped .sbv is an ordinary RIFF WAVE file, and
+            // a direct file with any extension keeps the format-sniffing behavior this verb had.
             if (WaveFile.IsWave(data))
             {
+                var name = Path.GetFileNameWithoutExtension(file);
+                var displayName = name;
+                var looseDestination = output;
+
+                if (directoryInput)
+                {
+                    var reference = AudioCatalog.DescribeLoose(input, file, data);
+                    displayName = reference.RelativePath;
+                    name = AudioExportLayout.LooseName(reference, looseNames);
+                    looseDestination = Path.Combine(output, "loose");
+                }
+
                 failed += Report(
-                    data, Path.GetFileNameWithoutExtension(file), output, list, metadata,
+                    data, displayName, name, looseDestination, list, metadata,
                     ref total, ref duration, ref looping);
                 continue;
             }
 
             if (!OmtFile.IsOmt(data))
             {
+                if (!directoryInput)
+                {
+                    AnsiConsole.MarkupLine(
+                        $"[red]Error:[/] {Markup.Escape(input)} is not a RIFF WAVE or OMT file.");
+                    return 1;
+                }
+
                 continue;
             }
 
@@ -106,13 +129,17 @@ public static class AudioCommand
             AnsiConsole.MarkupLine(
                 $"[green]{Markup.Escape(Path.GetFileName(file))}[/] [grey]{entries.Count} sound(s)[/]");
 
-            var destination = Path.Combine(output, Path.GetFileNameWithoutExtension(file));
+            var destination = Path.Combine(
+                output, AudioExportLayout.ContainerName(file, containerNames));
+            var soundNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in entries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var payload = data.AsSpan((int)entry.Offset, (int)entry.Size).ToArray();
                 failed += Report(
-                    payload, entry.Name, destination, list, metadata,
+                    payload, entry.Name,
+                    AudioExportLayout.SoundName(entry.Name, soundNames),
+                    destination, list, metadata,
                     ref total, ref duration, ref looping);
             }
         }
@@ -128,7 +155,7 @@ public static class AudioCommand
     }
 
     private static int Report(
-        byte[] payload, string name, string output, bool list, bool metadata,
+        byte[] payload, string displayName, string outputName, string output, bool list, bool metadata,
         ref int total, ref TimeSpan duration, ref int looping)
     {
         WaveFile wave;
@@ -138,7 +165,7 @@ public static class AudioCommand
         }
         catch (InvalidDataException ex)
         {
-            AnsiConsole.MarkupLine($"  [red]{Markup.Escape(name)}: {Markup.Escape(ex.Message)}[/]");
+            AnsiConsole.MarkupLine($"  [red]{Markup.Escape(displayName)}: {Markup.Escape(ex.Message)}[/]");
             return 1;
         }
 
@@ -153,7 +180,7 @@ public static class AudioCommand
         // everywhere, so it is worth calling out rather than passing over silently.
         var codec = wave.Format.IsPcm ? "" : $" [yellow]({wave.Format.Tag})[/]";
         AnsiConsole.MarkupLine(
-            $"  {Markup.Escape(name)} [grey]{wave.Format.Describe()}, " +
+            $"  {Markup.Escape(displayName)} [grey]{wave.Format.Describe()}, " +
             $"{wave.Duration.TotalSeconds:F2}s, {payload.Length:N0} bytes[/]{codec}");
 
         if (metadata)
@@ -166,7 +193,7 @@ public static class AudioCommand
             return 0;
         }
 
-        var destination = Core.Formats.Archives.ArchiveExtractionPath.Resolve(output, name + ".wav");
+        var destination = Core.Formats.Archives.ArchiveExtractionPath.Resolve(output, outputName + ".wav");
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         File.WriteAllBytes(destination, payload);
         return 0;

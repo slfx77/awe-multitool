@@ -216,7 +216,7 @@ public sealed class SceneCorpusTests(TestPaths paths)
     /// </remarks>
     [CorpusTheory]
     [InlineData(AweGame.Movie, 165, 158)]
-    [InlineData(AweGame.LightsCameraPants, 278, 158)]
+    [InlineData(AweGame.LightsCameraPants, 278, 157)]
     public void EveryGeneration3SceneReadsItsOwnPathAndCamera(
         AweGame game, int expectedScenes, int atLeastComplete)
     {
@@ -247,12 +247,18 @@ public sealed class SceneCorpusTests(TestPaths paths)
                 record.Offset + record.Length <= recordBoundary,
                 $"{scene.Name}: {record.Code} at {record.Offset} crosses DONE at {recordBoundary}."));
 
-            foreach (var model in scene.Records.Where(
-                static record => record is { Code: "MODL", Version: 2 }))
+            foreach (var model in scene.Records.Where(static record => record.Code == "MODL"))
             {
                 var blocks = BinaryPrimitives.ReadUInt16LittleEndian(
                     data.AsSpan(model.Offset + 10, 2));
-                Assert.Equal(12 + (blocks * 512), model.Length);
+                var fixedPart = model.Version switch
+                {
+                    2 => 12,
+                    3 => 16,
+                    _ => throw new Xunit.Sdk.XunitException(
+                        $"{scene.Name}: unexpected MODL version {model.Version}."),
+                };
+                Assert.Equal(fixedPart + (blocks * 512), model.Length);
                 Assert.Equal(0, model.ExtraBlocks);
             }
 
@@ -268,6 +274,20 @@ public sealed class SceneCorpusTests(TestPaths paths)
         Assert.True(
             complete >= atLeastComplete,
             $"{game}: {complete} scenes consume every byte, down from {atLeastComplete}.");
+    }
+
+    [CorpusFact]
+    public void RmTicketCannotManufactureClosureByIgnoringItsModelBlockCount()
+    {
+        var build = paths.Build(AweGame.LightsCameraPants);
+        Assert.SkipWhen(build is null, "Lights, Camera, Pants! is not staged.");
+        var file = Assert.Single(build!.SceneFiles, static path => string.Equals(
+            Path.GetFileName(path), "RM_ticket.sb5", StringComparison.OrdinalIgnoreCase));
+
+        var scene = SceneFile.Parse(File.ReadAllBytes(file), Path.GetFileName(file));
+
+        Assert.False(scene.IsComplete);
+        Assert.NotEmpty(scene.OfCode("MODL"));
     }
 
     /// <summary>

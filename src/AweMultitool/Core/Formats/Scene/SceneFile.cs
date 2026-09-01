@@ -154,7 +154,7 @@ public sealed class SceneDocument
 /// <para>
 /// Four record shapes have field-backed lengths rather than only tabled ones. <c>GRID</c> states its
 /// raster extent; the camera carries an optional minigame tile map; <c>MUSC</c>'s word is a 512-byte
-/// block count rather than a class version; and <c>MODL</c> v2 carries its count at +10. Other
+/// block count rather than a class version; and <c>MODL</c> carries its count at +10. Other
 /// generation-3 records also grow in whole 512-byte blocks, but their count fields remain unknown.
 /// The reader resolves those by requiring the stream to close on a record boundary — which is a
 /// search, and is why <see cref="SceneRecord.ExtraBlocks"/> is reported rather than hidden.
@@ -177,10 +177,9 @@ public static class SceneFile
     /// <summary>The generation-3 music record, whose word is its block count.</summary>
     private const string MusicCode = "MUSC";
 
-    /// <summary>The generation-3 model record; version 2 carries an explicit block count.</summary>
+    /// <summary>The generation-3 model record, whose versions carry an explicit block count.</summary>
     private const string ModelCode = "MODL";
 
-    private const int CountedModelVersion = 2;
     private const int ModelBlockCountOffset = 10;
 
     /// <summary>The four-byte sentinel that closes every generation-3 record stream.</summary>
@@ -254,7 +253,7 @@ public static class SceneFile
 
     /// <summary>
     /// The known length of one record, or <see langword="null"/> when its class is unknown. Includes
-    /// field-backed variable data such as <c>GRID</c>, <c>CAMR</c>, <c>MUSC</c> and <c>MODL</c> v2,
+    /// field-backed variable data such as <c>GRID</c>, <c>CAMR</c>, <c>MUSC</c> and <c>MODL</c>,
     /// but excludes the fallback-guessed blocks of the still-unresolved growable classes.
     /// </summary>
     internal static int? BaseLength(ReadOnlySpan<byte> data, int offset)
@@ -283,11 +282,11 @@ public static class SceneFile
     /// </summary>
     private static int MusicLength(int blocks) => MinRecordLength + (blocks * BlockSize);
 
-    /// <summary><c>MODL</c> v2 stores its 512-byte block count in the last word of its base.</summary>
+    /// <summary><c>MODL</c> stores its 512-byte block count at +10 in both known versions.</summary>
     private static int? ModelLength(ReadOnlySpan<byte> data, int offset, int version)
     {
         var fixedPart = SceneRecordTable.Default.SizeOf(ModelCode, version);
-        if (version != CountedModelVersion || fixedPart is null)
+        if (fixedPart is null)
         {
             return fixedPart;
         }
@@ -485,11 +484,10 @@ public static class SceneFile
             return 0;
         }
 
-        // MUSC and MODL v2 already state their exact block counts. Letting the fallback add another
+        // MUSC and MODL already state their exact block counts. Letting the fallback add another
         // guessed block would turn a field-backed length back into the ambiguity they remove.
         var code = LittleEndian.TagReversed(data, offset);
-        var word = LittleEndian.U16(data, offset + 4);
-        if (code == MusicCode || (code == ModelCode && word == CountedModelVersion))
+        if (code is MusicCode or ModelCode)
         {
             limit = 1;
         }

@@ -46,11 +46,13 @@ public sealed class SceneFileTests
         Assert.Null(SceneRecordTable.Default.SizeOf("MUSC", 2));
     }
 
-    [Fact]
-    public void ModelVersion2FieldStatesItsExactBlockCount()
+    [Theory]
+    [InlineData(2, 12)]
+    [InlineData(3, 16)]
+    public void ModelFieldStatesItsExactBlockCount(ushort version, int fixedPart)
     {
         var data = BuildGeneration3(
-            new SyntheticRecord("LDOM", 2, 12 + BlockSize),
+            new SyntheticRecord("LDOM", version, fixedPart + BlockSize),
             new SyntheticRecord("KLAW", 0, 6));
         BinaryPrimitives.WriteUInt16LittleEndian(
             data.AsSpan(PreambleLength + CameraLength + 10), 1);
@@ -59,20 +61,22 @@ public sealed class SceneFileTests
 
         Assert.True(scene.IsComplete);
         var model = Assert.Single(scene.Records, static record => record.Code == "MODL");
-        Assert.Equal(12 + BlockSize, model.Length);
+        Assert.Equal(fixedPart + BlockSize, model.Length);
         Assert.Equal(0, model.ExtraBlocks);
     }
 
-    [Fact]
-    public void ModelVersion2CannotGrowPastItsDeclaredBlockCount()
+    [Theory]
+    [InlineData(2, 12)]
+    [InlineData(3, 16)]
+    public void ModelCannotGrowPastItsDeclaredBlockCount(ushort version, int fixedPart)
     {
         var scene = SceneFile.Parse(BuildGeneration3(
-            new SyntheticRecord("LDOM", 2, 12 + BlockSize),
+            new SyntheticRecord("LDOM", version, fixedPart + BlockSize),
             new SyntheticRecord("KLAW", 0, 6)), "model-overrun.sb4");
 
         Assert.False(scene.IsComplete);
         var model = Assert.Single(scene.Records, static record => record.Code == "MODL");
-        Assert.Equal(12, model.Length);
+        Assert.Equal(fixedPart, model.Length);
         Assert.Equal(0, model.ExtraBlocks);
     }
 

@@ -26,7 +26,7 @@ Four record shapes have field-backed lengths, implemented in Core/Formats/Scene/
   GRID  24 + (2 * halfExtent)^2                     the walk raster, which states its own extent
   CAMR  a versioned base, plus u16 w, u16 h and w*h cells when the u16 at +274 reads 1
   MUSC  6 + 512 * u16-at-+4                         its word is a block count, not a version
-  MODL  v2 base 12 + 512 * u16-at-+10               its last base word is the block count
+  MODL  versioned base + 512 * u16-at-+10           both known versions carry the count there
   some other generation-3 records grow in whole 512-byte blocks; IDLE's likely field has one
   corpus exception, and the counts remain unknown for SPOT, NPCX, 2DAN and ITEM, so the reader
   resolves those by requiring the stream to close
@@ -48,7 +48,6 @@ GRID = 'DIRG'
 CAMERA = 'RMAC'
 MUSIC = 'CSUM'
 MODEL = 'LDOM'
-MODEL_VERSION = 2
 MODEL_COUNT_OFFSET = 10
 DONE = b'ENOD'
 GEN3_PREAMBLE = 4 + 256
@@ -138,7 +137,7 @@ def sizer(table, unversioned):
         if tag == MUSIC:
             # The word is a block count, not a class version.
             return 6 + version * BLOCK
-        if tag == MODEL and version == MODEL_VERSION:
+        if tag == MODEL:
             base = table.get((tag, version))
             if base is None or p + MODEL_COUNT_OFFSET + 2 > len(b):
                 return None
@@ -178,10 +177,10 @@ def walk(b, size_of):
         base = size_of(b, p)
         if base is None or base < 6:
             return None
-        # MUSC and MODL v2 already include their field-backed counts; unlike the unresolved
+        # MUSC and MODL already include their field-backed counts; unlike the unresolved
         # growable classes they must not receive another guessed block count on top.
         tag, version = tag_at(b, p)
-        exact_blocks = tag == MUSIC or (tag == MODEL and version == MODEL_VERSION)
+        exact_blocks = tag in (MUSIC, MODEL)
         limit = 1 if exact_blocks else MAX_BLOCKS
         for k in range(limit):
             size = base + k * BLOCK

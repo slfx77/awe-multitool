@@ -130,7 +130,7 @@ is the striking part. The last three are the readers this roadmap has added sinc
 | `3DSh` → glTF | **35** Jimmy vs. Negatron containers exported, 190,971 triangles, with `.gam` entity placement |
 | `.ASE` → glTF | **291 / 291** meshes exported, 186 animated, 60,189 triangles |
 | Script tables | **1,133 / 1,134** tables decode to their exact byte length, 14,419 lines across five games |
-| Scene records | **394 / 394** generation-2 scenes consume every byte; 316 of 443 in generation 3 |
+| Scene records | **394 / 394** generation-2 scenes consume every byte; 315 of 443 in generation 3 |
 | Loose media | 2,170 images in the Movie and 609 in Nighty Nightmare, zero failures |
 | Room compositor | **756 rooms** composited across five games, 2,596 layers drawn |
 
@@ -211,10 +211,10 @@ A record is `code(4) + u16 classVersion + body`, with no length anywhere in the 
 size is a function of `(code, classVersion)` that lives only in the engine's own class layout. It
 was recovered from record-boundary agreement and exact walks, and ships as the embedded table
 `Assets/scene-records.json`. **All 394 generation-2 scenes now consume every byte**. Correct `DONE`
-framing, the explicit `MUSC` block count and corrected terminal rows bring generation 3 to **316 of
-443**. The remainder is held back by classes that grow in 512-byte blocks whose count field has not
-been located; because the fallback can have multiple closing allocations, closure is necessary but
-not proof that its first allocation is unique.
+framing, the explicit `MUSC`/`MODL` block counts and corrected terminal rows bring generation 3 to
+**315 of 443**. The remainder is held back by classes that grow in 512-byte blocks whose count field
+has not been located; because the fallback can have multiple closing allocations, closure is
+necessary but not proof that its first allocation is unique.
 
 **The walkable-area data has been found.** It is the `GRID` record — `DIRG` on disc — and it is a
 plain raster: `f32 halfExtent`, `f32 cellSize`, `f32 origin[3]`, then one byte per cell over a

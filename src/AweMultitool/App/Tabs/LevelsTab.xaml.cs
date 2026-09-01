@@ -185,7 +185,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
                 .OrderBy(x => x.Kind)
                 .ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
                 .ToList();
-        });
+        }, CancellationToken.None);
 
         _levels.Clear();
         foreach (var entry in found)
@@ -312,7 +312,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             // Only a level has a story: a prop kit and a sky have no entity file to gate.
             if (LevelList.SelectedItem is LevelEntry { Kind: ContainerKind.Level } entry)
             {
-                var gates = await Task.Run(() => LevelAssembler.StoryGates(entry.Path));
+                var gates = await Task.Run(
+                    () => LevelAssembler.StoryGates(entry.Path),
+                    CancellationToken.None);
                 foreach (var gate in gates)
                 {
                     StoryCombo.Items.Add($"Story {gate}");

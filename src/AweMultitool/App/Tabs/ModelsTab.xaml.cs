@@ -154,7 +154,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
     {
         MainWindow.Instance?.SetStatus("Scanning for models…");
 
-        var (found, companions) = await Task.Run(() => Scan(root));
+        var (found, companions) = await Task.Run(() => Scan(root), CancellationToken.None);
 
         _all = found;
         _textures = new GameTextureLibrary(root);
@@ -635,7 +635,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
             }
 
             var target = ArchiveExtractionPath.Resolve(folder, _lastStem + ".glb");
-            await File.WriteAllBytesAsync(target, glb);
+            await File.WriteAllBytesAsync(target, glb, CancellationToken.None);
             ExportStatus.Text = $"Wrote {Path.GetFileName(target)}.";
         }
         catch (Exception ex)
@@ -662,7 +662,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
             foreach (var texture in document.Textures)
             {
                 var target = ArchiveExtractionPath.Resolve(folder, texture.Name + ".png");
-                await File.WriteAllBytesAsync(target, texture.PngBytes);
+                await File.WriteAllBytesAsync(target, texture.PngBytes, CancellationToken.None);
             }
 
             ExportStatus.Text = $"Wrote {document.Textures.Count} texture(s).";
@@ -696,11 +696,12 @@ public sealed partial class ModelsTab : UserControl, IDisposable
             foreach (var model in models)
             {
                 var result = await Task.Run(
-                    () => Convert(model, model.Path, includeCollision: false, textures, companions));
+                    () => Convert(model, model.Path, includeCollision: false, textures, companions),
+                    CancellationToken.None);
                 if (result.Glb is not null)
                 {
                     var target = ArchiveExtractionPath.Resolve(folder, model.DisplayName + ".glb");
-                    await File.WriteAllBytesAsync(target, result.Glb);
+                    await File.WriteAllBytesAsync(target, result.Glb, CancellationToken.None);
                     written++;
                 }
 

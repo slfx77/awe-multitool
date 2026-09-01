@@ -296,12 +296,14 @@ already writes the rasters out as PNG.
 Granny is RAD Game Tools' proprietary format: a compressed, self-describing type tree, not a fixed
 layout. It carries **every character mesh, skeleton and animation from 2002 onward** — 4,206 files
 across seven games — so it is simultaneously the highest-value and highest-cost item on this list.
-Granny 1 mesh/skin/animation export is implemented. Granny 2 now has the complete container and both
-managed legacy Oodle decoders, logical relocation, reflected type traversal, canonical multi-mesh
-and material mapping, skeleton/skin export, and managed Raw/S3TC textures. Its proprietary internal
-Granny-Bink pixels remain black-box and are verified only through a developer oracle using a
-user-supplied shipped runtime; that DLL is not a product dependency. [granny2.md](granny2.md) records
-the exact layout, semantic mapping, and corpus gates.
+Granny 1 mesh/skin/animation export is implemented, including its raw and single-frame BIKi `0303`
+textures; [granny1-binki.md](granny1-binki.md) records that managed decoder's deliberately narrow
+profile and LGPL provenance. Granny 2 now has the complete container and both managed legacy Oodle
+decoders, logical relocation, reflected type traversal, canonical multi-mesh and material mapping,
+skeleton/skin export, and managed Raw/S3TC textures. Its distinct, headerless internal Granny-Bink
+pixels remain black-box and are verified only through a developer oracle using a user-supplied
+shipped runtime; that DLL is not a product dependency. [granny2.md](granny2.md) records the exact
+layout, semantic mapping, and corpus gates.
 
 The remaining Granny 2 feature boundary is track-group animation mapping. Bind-pose models and open
 or externally available textures export through the normal `granny` command; internal Granny-Bink

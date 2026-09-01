@@ -48,10 +48,15 @@
     <PackageReference Include="Spectre.Console" Version="0.57.2" />
   </ItemGroup>
 
-  <!-- Keep permissive-code attribution visible beside single-file application publishes. -->
+  <!-- Keep third-party notices and license texts visible beside single-file application publishes. -->
   <ItemGroup>
     <None Include="..\..\THIRD-PARTY-NOTICES.md"
           Link="THIRD-PARTY-NOTICES.md"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
+    <None Include="..\..\LICENSES\LGPL-2.1-or-later.txt"
+          Link="LICENSES\LGPL-2.1-or-later.txt"
           CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest"
           ExcludeFromSingleFile="true" />

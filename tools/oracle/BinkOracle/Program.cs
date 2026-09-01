@@ -1,11 +1,14 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Text;
 
 // BinkOracle — a developer-only oracle that decodes a Bink1 texture (the .grn 0303 payload, magic
-// "BIKi") to a PNG by driving the game's own binkw32.dll. The codec is proprietary RAD Bink and stays
-// black-box: this host only calls the shipped decoder, it does not reimplement or reverse it. The DLL
-// is provided at run time and is never redistributed; decoded output is never committed. See README.md.
+// "BIKi") to a PNG by driving the game's own binkw32.dll. This oracle treats the proprietary RAD
+// runtime as a black box: it only calls the shipped decoder, and does not reimplement or reverse that
+// DLL. AweMultitool's separate in-process decoder is LGPL-attributed and never links to this host or
+// DLL. The DLL is provided at run time and is never redistributed; decoded output is never committed.
+// See README.md.
 //
 // Run 32-bit (binkw32.dll is x86), e.g.:
 //   "C:\Program Files (x86)\dotnet\dotnet.exe" BinkOracle.dll <input.bik> <output.png> --dll <binkw32.dll>
@@ -17,21 +20,22 @@ internal static class Program
     private const uint BinkNoSkip = 0x08000000;  // never drop a frame; always fully decode
     private const uint Surface32 = 3;            // 32-bit BGRA output (Bink1 BINKSURFACE32)
     private const uint CopyAll = 0x80000000;     // copy the whole frame, not a dirty-rect subset
+    private const int BinkHeaderSize = 40;
+    private const int MaximumFramedInput = 64 * 1024 * 1024;
 
     private static int Main(string[] args)
     {
-        if (args.Length < 2)
+        var framed = args.Contains("--framed");
+        if (!framed && args.Length < 2)
         {
-            Console.Error.WriteLine("usage: BinkOracle <input.bik> <output.png> [--dll <binkw32.dll>] [--opaque]");
+            PrintUsage();
             return 2;
         }
 
-        var input = args[0];
-        var output = args[1];
         var forceOpaque = args.Contains("--opaque");
         var surface = Surface32;
         var dll = Environment.GetEnvironmentVariable("BINK_DLL");
-        for (var i = 2; i < args.Length - 1; i++)
+        for (var i = 0; i < args.Length - 1; i++)
         {
             if (args[i] == "--dll")
             {
@@ -53,11 +57,43 @@ internal static class Program
         NativeLibrary.SetDllImportResolver(
             typeof(Program).Assembly, (name, _, _) => name == "binkw32" ? dllHandle : IntPtr.Zero);
 
-        var bink = BinkOpen(input, BinkAlpha | BinkNoSkip);
+        if (framed)
+        {
+            return RunFramed(surface, forceOpaque);
+        }
+
+        var input = args[0];
+        var output = args[1];
+        try
+        {
+            var decoded = Decode(input, surface, forceOpaque);
+            File.WriteAllBytes(output, EncodePng(decoded.Width, decoded.Height, decoded.Rgba));
+            Console.WriteLine($"decoded {decoded.Width}x{decoded.Height} -> {output}");
+            return 0;
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException)
+        {
+            Console.Error.WriteLine($"Bink decode failed: {error.Message}");
+            return 1;
+        }
+    }
+
+    private static void PrintUsage()
+    {
+        Console.Error.WriteLine(
+            "usage: BinkOracle <input.bik> <output.png> [--dll <binkw32.dll>] [--opaque]");
+        Console.Error.WriteLine(
+            "   or: BinkOracle --framed --dll <binkw32.dll> [--opaque]");
+    }
+
+    private static DecodedBink Decode(string input, uint surface, bool forceOpaque)
+    {
+        var header = ReadHeader(input);
+        var bink = BinkOpen(input, (header.HasAlpha ? BinkAlpha : 0) | BinkNoSkip);
         if (bink == IntPtr.Zero)
         {
-            Console.Error.WriteLine("BinkOpen failed: " + (Marshal.PtrToStringAnsi(BinkGetError()) ?? "unknown"));
-            return 1;
+            throw new InvalidDataException(
+                "BinkOpen failed: " + (Marshal.PtrToStringAnsi(BinkGetError()) ?? "unknown"));
         }
 
         try
@@ -65,24 +101,23 @@ internal static class Program
             // The BINK handle points at a struct whose first two u32s are Width and Height.
             var width = Marshal.ReadInt32(bink, 0);
             var height = Marshal.ReadInt32(bink, 4);
-            if (width <= 0 || height <= 0 || width > 8192 || height > 8192)
+            if (width != header.Width || height != header.Height)
             {
-                Console.Error.WriteLine($"implausible dimensions {width}x{height}");
-                return 1;
+                throw new InvalidDataException(
+                    $"decoder reported {width}x{height}, but the BIK header declares " +
+                    $"{header.Width}x{header.Height}.");
             }
 
             BinkDoFrame(bink);   // decode the current (first) frame
 
-            var buffer = Marshal.AllocHGlobal(width * height * 4);
+            var rgba = new byte[checked(width * height * 4)];
+            var buffer = Marshal.AllocHGlobal(rgba.Length);
             try
             {
                 BinkCopyToBuffer(bink, buffer, width * 4, (uint)height, 0, 0, surface | CopyAll);
-                var pixels = new byte[width * height * 4];
-                Marshal.Copy(buffer, pixels, 0, pixels.Length);
-                BgraToRgba(pixels, forceOpaque);
-                File.WriteAllBytes(output, EncodePng(width, height, pixels));
-                Console.WriteLine($"decoded {width}x{height} -> {output}");
-                return 0;
+                Marshal.Copy(buffer, rgba, 0, rgba.Length);
+                BgraToRgba(rgba, forceOpaque || !header.HasAlpha);
+                return new DecodedBink(width, height, rgba);
             }
             finally
             {
@@ -95,17 +130,96 @@ internal static class Program
         }
     }
 
-    /// <summary>BinkCopyToBuffer writes BGRA; glTF/PNG want RGBA. Swap in place, opaque if asked or if the alpha plane is empty.</summary>
+    private static int RunFramed(uint surface, bool forceOpaque)
+    {
+        var input = Console.OpenStandardInput();
+        var output = Console.OpenStandardOutput();
+        var tempPath = Path.Combine(
+            Path.GetTempPath(), $"awe-bink-oracle-{Environment.ProcessId}-{Guid.NewGuid():N}.bik");
+
+        try
+        {
+            while (TryReadFramedPayload(input, out var payload))
+            {
+                try
+                {
+                    File.WriteAllBytes(tempPath, payload);
+                    var decoded = Decode(tempPath, surface, forceOpaque);
+                    WriteFramedResponse(output, 0, decoded.Width, decoded.Height, decoded.Rgba);
+                }
+                catch (Exception error) when (error is IOException or InvalidDataException)
+                {
+                    Console.Error.WriteLine(error.Message);
+                    WriteFramedResponse(output, 1, 0, 0, []);
+                }
+            }
+
+            return 0;
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException)
+        {
+            Console.Error.WriteLine($"framed Bink oracle failed: {error.Message}");
+            return 1;
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                File.Delete(tempPath);
+            }
+        }
+    }
+
+    private static bool TryReadFramedPayload(Stream input, out byte[] payload)
+    {
+        payload = [];
+        Span<byte> lengthBytes = stackalloc byte[4];
+        var first = input.ReadByte();
+        if (first < 0)
+        {
+            return false;
+        }
+
+        lengthBytes[0] = (byte)first;
+        input.ReadExactly(lengthBytes[1..]);
+        var length = BinaryPrimitives.ReadUInt32LittleEndian(lengthBytes);
+        if (length is < BinkHeaderSize or > MaximumFramedInput)
+        {
+            throw new InvalidDataException(
+                $"framed payload length {length} is outside {BinkHeaderSize}..{MaximumFramedInput}.");
+        }
+
+        payload = new byte[length];
+        input.ReadExactly(payload);
+        return true;
+    }
+
+    private static void WriteFramedResponse(
+        Stream output, uint status, int width, int height, ReadOnlySpan<byte> rgba)
+    {
+        Span<byte> response = stackalloc byte[16];
+        BinaryPrimitives.WriteUInt32LittleEndian(response, status);
+        BinaryPrimitives.WriteUInt32LittleEndian(response[4..], checked((uint)width));
+        BinaryPrimitives.WriteUInt32LittleEndian(response[8..], checked((uint)height));
+        BinaryPrimitives.WriteUInt32LittleEndian(response[12..], checked((uint)rgba.Length));
+        output.Write(response);
+        output.Write(rgba);
+        output.Flush();
+    }
+
+    /// <summary>
+    /// BinkCopyToBuffer writes BGRA; glTF/PNG want RGBA. A stream without an alpha plane is made
+    /// opaque. An alpha-bearing stream is never inferred from its pixel values: all-zero alpha is a
+    /// valid fully transparent image and must survive unless <c>--opaque</c> was explicitly passed.
+    /// </summary>
     private static void BgraToRgba(byte[] pixels, bool forceOpaque)
     {
-        var anyAlpha = false;
         for (var i = 0; i < pixels.Length; i += 4)
         {
             (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
-            anyAlpha |= pixels[i + 3] != 0;
         }
 
-        if (forceOpaque || !anyAlpha)
+        if (forceOpaque)
         {
             for (var i = 3; i < pixels.Length; i += 4)
             {
@@ -113,6 +227,52 @@ internal static class Program
             }
         }
     }
+
+    private static BinkHeader ReadHeader(string path)
+    {
+        using var stream = File.OpenRead(path);
+        if (stream.Length < BinkHeaderSize)
+        {
+            throw new InvalidDataException("header is truncated.");
+        }
+
+        Span<byte> header = stackalloc byte[BinkHeaderSize];
+        stream.ReadExactly(header);
+        if (!header[..4].SequenceEqual("BIKi"u8))
+        {
+            throw new InvalidDataException("expected a BIKi stream.");
+        }
+
+        // Bink's file-size word excludes the magic and the size word itself.
+        var declaredLength = checked((long)BinaryPrimitives.ReadUInt32LittleEndian(header[4..]) + 8);
+        if (declaredLength != stream.Length)
+        {
+            throw new InvalidDataException(
+                $"declared length is {declaredLength}, but the input is {stream.Length} bytes.");
+        }
+
+        var frameCount = BinaryPrimitives.ReadUInt32LittleEndian(header[8..]);
+        if (frameCount != 1)
+        {
+            throw new InvalidDataException(
+                $"expected the Granny texture's single frame, but the header declares {frameCount}.");
+        }
+
+        var widthValue = BinaryPrimitives.ReadUInt32LittleEndian(header[20..]);
+        var heightValue = BinaryPrimitives.ReadUInt32LittleEndian(header[24..]);
+        if (widthValue is 0 or > 8192 || heightValue is 0 or > 8192)
+        {
+            throw new InvalidDataException(
+                $"implausible dimensions {widthValue}x{heightValue}.");
+        }
+
+        var hasAlpha = (BinaryPrimitives.ReadUInt32LittleEndian(header[36..]) & BinkAlpha) != 0;
+        return new BinkHeader((int)widthValue, (int)heightValue, hasAlpha);
+    }
+
+    private sealed record BinkHeader(int Width, int Height, bool HasAlpha);
+
+    private sealed record DecodedBink(int Width, int Height, byte[] Rgba);
 
     // --- binkw32.dll (Bink1) entry points, stdcall, name-decorated by argument byte count ---
 

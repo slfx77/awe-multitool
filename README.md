@@ -94,3 +94,15 @@ Add `--dry-run` to see what it would do first; `--restore` puts everything back.
 | `docs/guides/` | The Windows 11 guide |
 | `tools/` | Python probes and the headless Ghidra pipeline used to derive the above |
 | `tests/` | xUnit tests. Corpus-dependent ones skip when the games are absent, so a bare clone runs green |
+
+## License
+
+AweMultitool is MIT-licensed (see [LICENSE](LICENSE)). A few files adapt third-party
+open-source code under their own licenses — most notably the Bink texture decoder in
+`src/AweMultitool/Core/Formats/Bink/`, which adapts FFmpeg's LGPL-2.1-or-later Bink decoder,
+and the Granny 2 Oodle decompressors, which adapt MIT/Boost-licensed implementations. Each
+adapted file carries its provenance in its header; the complete inventory lives in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+No game assets, executables, or DLLs are included or distributed. The format readers exist for
+preservation and interoperability with discs you own.

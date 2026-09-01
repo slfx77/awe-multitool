@@ -1,5 +1,20 @@
 # Third-party notices
 
+## FFmpeg Bink video decoder
+
+The BIKi texture decoder files `BinkBundles.cs`, `BinkDsp.cs`, `BinkDsp.Tables.cs`,
+`BinkHuffmanTables.cs`, `BinkHuffmanTree.cs`, and `BinkPlaneDecoder.cs` in
+`src/AweMultitool/Core/Formats/Bink/` adapt portions of FFmpeg's
+`libavcodec/bink.c`, `libavcodec/binkdata.h`, and `libavcodec/binkdsp.c` at revision
+[`818cecc6e1afab932cf4d40ef0d7b8cd40311a17`](https://github.com/FFmpeg/FFmpeg/tree/818cecc6e1afab932cf4d40ef0d7b8cd40311a17).
+Those portions are licensed under the GNU Lesser General Public License, version 2.1 or (at your
+option) any later version. The adapted source files retain the applicable copyright, provenance,
+license, warranty, and SPDX notices. The complete license is provided in
+`LICENSES/LGPL-2.1-or-later.txt`; the corresponding modified source is included in this repository.
+
+The original FFmpeg Bink decoder is copyright (c) 2009 Konstantin Shishkov. FFmpeg and its
+contributors do not endorse this project.
+
 ## Granny Oodle0 decoder
 
 `src/AweMultitool/Core/Formats/Granny/Gr2Oodle0Decoder.cs` adapts the clean-room implementations in

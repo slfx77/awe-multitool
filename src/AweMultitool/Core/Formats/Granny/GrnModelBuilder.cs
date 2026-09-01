@@ -1,5 +1,6 @@
 using System.Numerics;
 using AweMultitool.Core.BinaryIO;
+using AweMultitool.Core.Formats.Bink;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 
 namespace AweMultitool.Core.Formats.Granny;
@@ -60,10 +61,11 @@ public static class GrnModelBuilder
     /// Builds a skinned document, or returns null when the file carries no mesh.
     /// </summary>
     /// <param name="resolveTexture">
-    /// Given the texture name the model records, returns a decoded texture, or null. Left null,
-    /// externally stored art is not resolved. The two known uncompressed internal textures are still
-    /// decoded; proprietary RAD Bink payloads remain opaque. For a multi-texture model, a resolver's
-    /// differently named fallback is rejected so one material cannot silently receive another's art.
+    /// Given the texture name the model records, returns a decoded texture, or null. A slot's own
+    /// internal pixels — raw RGBA or the observed single-frame Granny 1 BIKi profile — always win;
+    /// the resolver covers only slots whose payload is absent or undecodable. For a multi-texture
+    /// model, a resolver's differently named fallback is rejected so one material cannot silently
+    /// receive another's art.
     /// </param>
     /// <param name="animate">
     /// When set and the file is self-contained — it carries its own animation tracks, one per bone
@@ -392,29 +394,37 @@ public static class GrnModelBuilder
         for (var slot = 0; slot < textures.Count; slot++)
         {
             var source = textures[slot];
-            var texture = source.FileName is { } fileName ? resolveTexture?.Invoke(fileName) : null;
-            if (texture is not null && textures.Count > 1 && source.FileName is { } expectedName &&
-                !string.Equals(
-                    Path.GetFileNameWithoutExtension(expectedName),
-                    Path.GetFileNameWithoutExtension(texture.Name),
-                    StringComparison.OrdinalIgnoreCase))
+            var name = source.FileName is { } embeddedName
+                ? Path.GetFileNameWithoutExtension(embeddedName)
+                : null;
+
+            // The model's own 0303 pixels are authoritative: they are the art the engine ships,
+            // bound by slot, immune to stale or swapped __FileName metadata. san_model.grn records
+            // its two names crosswise, so resolving by name dressed the glass dome in the body
+            // atlas and left the body the dome's flat colour. External art resolves only for a
+            // slot whose payload is absent or undecodable.
+            ModelTexture? texture = null;
+            foreach (var pixels in source.PixelRecords)
             {
-                texture = null;   // a sibling-container fallback selected another material's canvas
-            }
-            if (texture is null)
-            {
-                var name = source.FileName is { } embeddedName
-                    ? Path.GetFileNameWithoutExtension(embeddedName)
-                    : null;
-                foreach (var pixels in source.PixelRecords)
+                texture = DecodeRawTexture(
+                    pixels,
+                    string.IsNullOrEmpty(name) ? $"texture{slot + 1}" : name);
+                if (texture is not null)
                 {
-                    texture = DecodeRawTexture(
-                        pixels,
-                        string.IsNullOrEmpty(name) ? $"texture{slot + 1}" : name);
-                    if (texture is not null)
-                    {
-                        break;
-                    }
+                    break;
+                }
+            }
+
+            if (texture is null && source.FileName is { } fileName)
+            {
+                texture = resolveTexture?.Invoke(fileName);
+                if (texture is not null && textures.Count > 1 &&
+                    !string.Equals(
+                        Path.GetFileNameWithoutExtension(fileName),
+                        Path.GetFileNameWithoutExtension(texture.Name),
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    texture = null;   // a sibling-container fallback selected another material's canvas
                 }
             }
 
@@ -456,19 +466,32 @@ public static class GrnModelBuilder
         }
     }
 
-    /// <summary>Decodes the uncompressed <c>0303 fmt=0</c> variant; Bink formats remain unsupported.</summary>
+    /// <summary>Decodes a Granny <c>0303</c> raw or single-frame BIKi texture.</summary>
     internal static ModelTexture? DecodeRawTexture(GrannyRecord record, string name)
     {
         ArgumentNullException.ThrowIfNull(record);
         ArgumentNullException.ThrowIfNull(name);
         var payload = record.Payload.Span;
-        if (payload.Length < RawTextureHeader || LittleEndian.U32(payload, 8) != 0)
+        if (payload.Length < RawTextureHeader)
         {
             return null;
         }
 
         var width = LittleEndian.U32(payload, 0);
         var height = LittleEndian.U32(payload, 4);
+        var format = LittleEndian.U32(payload, 8);
+        return format switch
+        {
+            0 => DecodeUncompressedTexture(payload, name, width, height),
+            4 => DecodeBinkTexture(record.Payload[RawTextureHeader..], name, width, height, false),
+            5 => DecodeBinkTexture(record.Payload[RawTextureHeader..], name, width, height, true),
+            _ => null,
+        };
+    }
+
+    private static ModelTexture? DecodeUncompressedTexture(
+        ReadOnlySpan<byte> payload, string name, uint width, uint height)
+    {
         var pixelBytes = (long)width * height * 4;
         if (width == 0 || height == 0 || width > int.MaxValue || height > int.MaxValue ||
             pixelBytes > int.MaxValue || payload.Length != RawTextureHeader + pixelBytes)
@@ -476,7 +499,40 @@ public static class GrnModelBuilder
             return null;
         }
 
-        var rgba = payload[RawTextureHeader..].ToArray();
+        return CreateTexture(
+            name,
+            (int)width,
+            (int)height,
+            payload[RawTextureHeader..].ToArray());
+    }
+
+    private static ModelTexture? DecodeBinkTexture(
+        ReadOnlyMemory<byte> payload,
+        string name,
+        uint outerWidth,
+        uint outerHeight,
+        bool expectsAlpha)
+    {
+        try
+        {
+            var image = BinkTextureDecoder.Decode(
+                payload, outerWidth, outerHeight, expectsAlpha);
+            if (image.Width != outerWidth || image.Height != outerHeight ||
+                image.HasAlpha != expectsAlpha)
+            {
+                return null;
+            }
+
+            return CreateTexture(name, image.Width, image.Height, image.Rgba);
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    private static ModelTexture CreateTexture(string name, int width, int height, byte[] rgba)
+    {
         var hasTransparency = false;
         var hasSoftAlpha = false;
         for (var index = 3; index < rgba.Length; index += 4)
@@ -489,9 +545,9 @@ public static class GrnModelBuilder
         return new ModelTexture
         {
             Name = name,
-            PngBytes = ImageWriter.WritePngToMemory((int)width, (int)height, rgba),
-            Width = (int)width,
-            Height = (int)height,
+            PngBytes = ImageWriter.WritePngToMemory(width, height, rgba),
+            Width = width,
+            Height = height,
             HasTransparency = hasTransparency,
             HasSoftAlpha = hasSoftAlpha,
         };

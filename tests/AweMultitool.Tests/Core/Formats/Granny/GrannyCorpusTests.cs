@@ -98,9 +98,11 @@ public sealed class GrannyCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Multi-mesh bindings follow <c>0c03</c>'s geometry permutation, and every material follows its
-    /// own <c>0301</c> metadata reference rather than image-string encounter order. Patalteat also
-    /// carries the only two non-Bink internal images, one alongside each Bink representation.
+    /// Multi-mesh bindings follow <c>0c03</c>'s geometry permutation, and every material takes its
+    /// own <c>0301</c> slot's internal art — the resolver is never consulted for a slot whose
+    /// payload decodes, because <c>__FileName</c> metadata can be recorded crosswise (san_model
+    /// names its dome and body art swapped). Patalteat also carries the only two non-Bink internal
+    /// images, one alongside each Bink representation.
     /// </summary>
     [CorpusFact]
     public void MultiMeshMaterialsResolveTheirOwnGeometryAndTexture()
@@ -126,7 +128,7 @@ public sealed class GrannyCorpusTests(TestPaths paths)
             Assert.NotNull(document);
             Assert.Equal([440, 100, 144], document!.Meshes.Select(Triangles));
             Assert.Equal([0, 1, 2], document.Meshes.Select(MaterialIndex));
-            Assert.Equal(["condoms.bmp", "patty.bmp", "plate.bmp"], requested);
+            Assert.Empty(requested);    // every slot decoded its own internal art; names come from metadata
             Assert.Equal(["condoms", "patty", "plate"], document.Textures.Select(texture => texture.Name));
             Assert.Equal([0, 1, 2], document.Materials.Select(material => material.TextureIndex));
             Assert.Equal(684, document.TriangleCount);
@@ -153,7 +155,7 @@ public sealed class GrannyCorpusTests(TestPaths paths)
             Assert.NotNull(document);
             Assert.Equal([934, 80], document!.Meshes.Select(Triangles));
             Assert.Equal([0, 1], document.Meshes.Select(MaterialIndex));
-            Assert.Equal(["patrickalt.bmp", "hoeggy.bmp"], requested);
+            Assert.Empty(requested);    // both slots decoded their own internal art
             Assert.Equal(["patrickalt", "hoeggy"], document.Textures.Select(texture => texture.Name));
             Assert.Null(library.Resolve(path!, "not-a-patalteat-material.bmp", allowSiblingFallback: false));
 
@@ -224,11 +226,11 @@ public sealed class GrannyCorpusTests(TestPaths paths)
         var dualUvCases = new (
             string File, int Triangles, int Vertices, int Joints, bool Textured, Vector2[] FirstTriangle)[]
         {
-            ("carlbase.grn", 532, 918, 34, false,
+            ("carlbase.grn", 532, 918, 34, true,
                 [new(0.12545691f, 0.01932621f), new(0.01392249f, 0.21434277f), new(0.1747204f, 0.21440417f)]),
             ("cindybase.grn", 502, 644, 32, true,
                 [new(0.9436869f, 0.051472783f), new(0.9923781f, 0.11423212f), new(0.99248457f, 0.1329953f)]),
-            ("momybase.grn", 631, 843, 34, false,
+            ("momybase.grn", 631, 843, 34, true,
                 [new(0.8033332f, 0.8618033f), new(0.8322381f, 0.8326707f), new(0.8047329f, 0.8326707f)]),
             ("sheenbase.grn", 521, 482, 23, true,
                 [new(0.97627974f, 0.79726166f), new(0.97750545f, 0.44393814f), new(0.8653947f, 0.79764307f)]),

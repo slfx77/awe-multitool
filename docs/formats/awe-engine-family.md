@@ -130,7 +130,7 @@ is the striking part. The last three are the readers this roadmap has added sinc
 | `3DSh` → glTF | **35** Jimmy vs. Negatron containers exported, 190,971 triangles, with `.gam` entity placement |
 | `.ASE` → glTF | **291 / 291** meshes exported, 186 animated, 60,189 triangles |
 | Script tables | **1,133 / 1,134** tables decode to their exact byte length, 14,419 lines across five games |
-| Scene records | **394 / 394** generation-2 scenes consume every byte; 320 of 443 in generation 3 |
+| Scene records | **837 / 837** scenes consume every byte: 394 generation 2 and 443 generation 3 |
 | Loose media | 2,170 images in the Movie and 609 in Nighty Nightmare, zero failures |
 | Room compositor | **756 rooms** composited across five games, 2,596 layers drawn |
 
@@ -210,11 +210,11 @@ Items 4 and 5 of the original roadmap were therefore one reader, and it is imple
 A record is `code(4) + u16 classVersion + body`, with no length anywhere in the file, so the body
 size is a function of `(code, classVersion)` that lives only in the engine's own class layout. It
 was recovered from record-boundary agreement and exact walks, and ships as the embedded table
-`Assets/scene-records.json`. **All 394 generation-2 scenes now consume every byte**. Correct `DONE`
-framing, explicit `MUSC`/`MODL` counts, ten engine-derived dynamic-root layouts, Movie's counted
-`IDLE`, and corrected terminal rows bring generation 3 to **320 of 443**. The remainder is held back
-by composite class chains whose exact boundaries are not fully recovered; because the fallback can
-have multiple closing allocations, closure is necessary but not proof that its first allocation is
+`Assets/scene-records.json`. **All 837 scenes now consume every byte**: 394 generation 2 and 443
+generation 3. Correct `DONE` framing, explicit `MUSC`/`MODL` counts, ten engine-derived dynamic-root
+layouts, counted `ANIM`/`WALK`/`IDLE`/`EVNT` chunks, and LCP's exact inherited owner chains complete
+the corpus. The fallback remains for other block-grown leaves and has multiple closing allocations
+in 77 generation-3 scenes, so those individual decompositions are conservative rather than claimed
 unique.
 
 **The walkable-area data has been found.** It is the `GRID` record — `DIRG` on disc — and it is a

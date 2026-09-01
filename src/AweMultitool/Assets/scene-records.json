@@ -36,11 +36,6 @@
    "size": 1416
   },
   {
-   "code": "2DOB",
-   "version": 40,
-   "size": 1420
-  },
-  {
    "code": "PIEC",
    "version": 25,
    "size": 160
@@ -86,44 +81,9 @@
    "size": 266
   },
   {
-   "code": "MOVI",
-   "version": 40,
-   "size": 1420
-  },
-  {
    "code": "SNAK",
    "version": 21,
    "size": 62
-  },
-  {
-   "code": "WALK",
-   "version": 0,
-   "size": 6
-  },
-  {
-   "code": "WALK",
-   "version": 1,
-   "size": 32
-  },
-  {
-   "code": "WALK",
-   "version": 2,
-   "size": 58
-  },
-  {
-   "code": "WALK",
-   "version": 3,
-   "size": 84
-  },
-  {
-   "code": "WALK",
-   "version": 4,
-   "size": 110
-  },
-  {
-   "code": "WALK",
-   "version": 6,
-   "size": 162
   },
   {
    "code": "BINK",
@@ -134,11 +94,6 @@
    "code": "BINK",
    "version": 19,
    "size": 260
-  },
-  {
-   "code": "BINK",
-   "version": 40,
-   "size": 1420
   },
   {
    "code": "MODL",
@@ -166,41 +121,6 @@
    "size": 274
   },
   {
-   "code": "ITEM",
-   "version": 43,
-   "size": 1432
-  },
-  {
-   "code": "ANIM",
-   "version": 8,
-   "size": 32
-  },
-  {
-   "code": "ANIM",
-   "version": 9,
-   "size": 416
-  },
-  {
-   "code": "ANIM",
-   "version": 10,
-   "size": 800
-  },
-  {
-   "code": "ANIM",
-   "version": 11,
-   "size": 1184
-  },
-  {
-   "code": "ANIM",
-   "version": 15,
-   "size": 2720
-  },
-  {
-   "code": "ANIM",
-   "version": 17,
-   "size": 3488
-  },
-  {
    "code": "ANIM",
    "version": 27,
    "size": 276
@@ -224,11 +144,6 @@
    "code": "FORM",
    "version": 13,
    "size": 70
-  },
-  {
-   "code": "2DAN",
-   "version": 40,
-   "size": 1420
   },
   {
    "code": "LABP",
@@ -276,24 +191,9 @@
    "size": 530
   },
   {
-   "code": "DOOR",
-   "version": 43,
-   "size": 1432
-  },
-  {
    "code": "HOTS",
    "version": 4,
    "size": 778
-  },
-  {
-   "code": "EVNT",
-   "version": 1,
-   "size": 518
-  },
-  {
-   "code": "EVNT",
-   "version": 2,
-   "size": 1030
   },
   {
    "code": "BBOT",
@@ -339,11 +239,6 @@
    "code": "SPOT",
    "version": 23,
    "size": 356
-  },
-  {
-   "code": "SPOT",
-   "version": 40,
-   "size": 1420
   },
   {
    "code": "STPT",
@@ -401,11 +296,6 @@
    "size": 234
   },
   {
-   "code": "NPCX",
-   "version": 43,
-   "size": 1432
-  },
-  {
    "code": "SQRX",
    "version": 14,
    "size": 188
@@ -414,11 +304,6 @@
    "code": "PCXX",
    "version": 21,
    "size": 122
-  },
-  {
-   "code": "PCXX",
-   "version": 43,
-   "size": 1432
   },
   {
    "code": "PLAY",
@@ -433,120 +318,8 @@
  ],
  "unversioned": [
   {
-   "code": "PIEC",
-   "size": 160
-  },
-  {
-   "code": "LADD",
-   "size": 154
-  },
-  {
-   "code": "IDLE",
-   "size": 10
-  },
-  {
-   "code": "ROPE",
-   "size": 150
-  },
-  {
-   "code": "GADG",
-   "size": 80
-  },
-  {
-   "code": "TRIG",
-   "size": 394
-  },
-  {
-   "code": "SNAK",
-   "size": 62
-  },
-  {
-   "code": "BBPL",
-   "size": 114
-  },
-  {
-   "code": "DGPL",
-   "size": 114
-  },
-  {
-   "code": "FORM",
-   "size": 70
-  },
-  {
-   "code": "2DAN",
-   "size": 1420
-  },
-  {
-   "code": "LABP",
-   "size": 114
-  },
-  {
-   "code": "KELP",
-   "size": 114
-  },
-  {
-   "code": "PROP",
-   "size": 80
-  },
-  {
-   "code": "PRUP",
-   "size": 80
-  },
-  {
-   "code": "GEAR",
-   "size": 80
-  },
-  {
-   "code": "DOOR",
-   "size": 1432
-  },
-  {
-   "code": "HOTS",
-   "size": 778
-  },
-  {
-   "code": "BBOT",
-   "size": 124
-  },
-  {
-   "code": "CBOT",
-   "size": 124
-  },
-  {
-   "code": "GBOT",
-   "size": 156
-  },
-  {
-   "code": "KBOT",
-   "size": 124
-  },
-  {
-   "code": "LBOT",
-   "size": 156
-  },
-  {
-   "code": "BOOT",
-   "size": 80
-  },
-  {
    "code": "STPT",
    "size": 164
-  },
-  {
-   "code": "CREV",
-   "size": 150
-  },
-  {
-   "code": "SUBX",
-   "size": 62
-  },
-  {
-   "code": "PLAY",
-   "size": 114
-  },
-  {
-   "code": "LKEY",
-   "size": 80
   }
  ],
  "cameraBases": [

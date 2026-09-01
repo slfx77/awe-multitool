@@ -207,28 +207,28 @@ public sealed class SceneCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Generation-3 scenes read their preamble and camera, whatever the rest of the stream does.
+    /// Every generation-3 scene reads its complete record stream.
     /// </summary>
     /// <remarks>
-    /// The record table does not yet cover generation 3 completely. The known dynamic roots are
-    /// exact, but the fallback remains for other classes whose lengths have not been recovered, so
-    /// the count of scenes that consume every byte is a floor rather than an exact figure.
+    /// The remaining growable leaf classes still use the bounded fallback, but the engine-declared
+    /// inherited chains now make every staged scene byte-exact. This is an exact corpus count rather
+    /// than a floor: any regression must identify the file instead of silently lowering coverage.
     /// </remarks>
     [CorpusTheory]
     [InlineData(
         AweGame.Movie,
         165,
-        164,
+        165,
         "2DAN,2DOB,BINK,DOOR,INVI,ITEM,NPCX,PCXX,SPOT")]
     [InlineData(
         AweGame.LightsCameraPants,
         278,
-        156,
+        278,
         "2DAN,2DOB,BINK,INVI,ITEM,MOVI,NPCX,PCXX,SPOT")]
     public void EveryGeneration3SceneReadsItsOwnPathAndCamera(
         AweGame game,
         int expectedScenes,
-        int atLeastComplete,
+        int expectedComplete,
         string expectedDynamicRootCodes)
     {
         var build = paths.Build(game);
@@ -257,7 +257,7 @@ public sealed class SceneCorpusTests(TestPaths paths)
 
             var recordBoundary = data.Length - 4;
             Assert.All(scene.Records, record => Assert.True(
-                record.Offset + record.Length <= recordBoundary,
+                record.Offset + record.Length + record.TrailingLength <= recordBoundary,
                 $"{scene.Name}: {record.Code} at {record.Offset} crosses DONE at {recordBoundary}."));
 
             foreach (var model in scene.Records.Where(static record => record.Code == "MODL"))
@@ -312,7 +312,10 @@ public sealed class SceneCorpusTests(TestPaths paths)
             scenes++;
             if (scene.IsComplete)
             {
-                Assert.Equal(recordBoundary, scene.Records[^1].Offset + scene.Records[^1].Length);
+                Assert.Equal(
+                    recordBoundary,
+                    scene.Records[^1].Offset + scene.Records[^1].Length +
+                        scene.Records[^1].TrailingLength);
                 complete++;
             }
         }
@@ -325,9 +328,166 @@ public sealed class SceneCorpusTests(TestPaths paths)
         {
             Assert.Equal(240, exactMovieIdles);
         }
-        Assert.True(
-            complete >= atLeastComplete,
-            $"{game}: {complete} scenes consume every byte, down from {atLeastComplete}.");
+        Assert.Equal(expectedComplete, complete);
+    }
+
+    [CorpusTheory]
+    [InlineData(AweGame.Movie, 517, 366, 240, 20, 0)]
+    [InlineData(AweGame.LightsCameraPants, 506, 364, 227, 69, 142)]
+    public void EveryGeneration3FieldBackedChunkUsesItsEngineDeclaredLength(
+        AweGame game,
+        int expectedAnimations,
+        int expectedWalks,
+        int expectedIdles,
+        int expectedEvents,
+        int expectedItemTrailers)
+    {
+        var build = paths.Build(game);
+        Assert.SkipWhen(build is null, $"{game} is not staged.");
+
+        var animations = 0;
+        var walks = 0;
+        var idles = 0;
+        var events = 0;
+        var itemTrailers = 0;
+
+        foreach (var file in build!.SceneFiles)
+        {
+            var scene = SceneFile.Parse(File.ReadAllBytes(file), Path.GetFileName(file));
+            Assert.True(scene.IsComplete, scene.Name);
+
+            foreach (var record in scene.Records)
+            {
+                switch (record.Code)
+                {
+                    case "ANIM":
+                        Assert.True(record.Version >= 8, $"{scene.Name}: ANIM {record.Version}.");
+                        Assert.Equal(32 + ((record.Version - 8) * 384), record.Length);
+                        animations++;
+                        break;
+                    case "WALK":
+                        Assert.Equal(6 + (record.Version * 26), record.Length);
+                        walks++;
+                        break;
+                    case "IDLE":
+                        {
+                            var blocks = BinaryPrimitives.ReadUInt16LittleEndian(
+                                record.Data.Span.Slice(8, 2));
+                            var fixedLength = game == AweGame.Movie ? 10 : 34;
+                            if (game == AweGame.LightsCameraPants)
+                            {
+                                Assert.Equal(0, blocks);
+                            }
+
+                            Assert.Equal(fixedLength + (blocks * 512), record.Length);
+                            idles++;
+                            break;
+                        }
+                    case "EVNT":
+                        Assert.Equal(6 + (record.Version * 512), record.Length);
+                        events++;
+                        break;
+                }
+
+                if (record.Code is "ANIM" or "WALK" or "IDLE" or "EVNT")
+                {
+                    Assert.Equal(0, record.ExtraBlocks);
+                }
+
+                if (record.TrailingLength > 0)
+                {
+                    Assert.Equal(AweGame.LightsCameraPants, game);
+                    Assert.Equal("ANIM", record.Code);
+                    Assert.Equal(24, record.TrailingLength);
+                    itemTrailers++;
+                }
+            }
+        }
+
+        Assert.Equal(expectedAnimations, animations);
+        Assert.Equal(expectedWalks, walks);
+        Assert.Equal(expectedIdles, idles);
+        Assert.Equal(expectedEvents, events);
+        Assert.Equal(expectedItemTrailers, itemTrailers);
+    }
+
+    [CorpusFact]
+    public void EveryLcpDerivedChunkBelongsToItsRootSerializerChain()
+    {
+        var build = paths.Build(AweGame.LightsCameraPants);
+        Assert.SkipWhen(build is null, "Lights, Camera, Pants! is not staged.");
+
+        foreach (var file in build!.SceneFiles)
+        {
+            var scene = SceneFile.Parse(File.ReadAllBytes(file), Path.GetFileName(file));
+            var owned = new HashSet<int>();
+
+            for (var index = 0; index < scene.Records.Count; index++)
+            {
+                var record = scene.Records[index];
+                var suffix = record.Code switch
+                {
+                    "NPCX" when record.Version == 43 => new[] { "MODL", "ANIM", "WALK", "IDLE" },
+                    "PCXX" when record.Version == 43 => new[] { "MODL", "ANIM", "WALK" },
+                    "ITEM" or "INVI" when record.Version == 43 => new[] { "MODL", "ANIM" },
+                    "DOOR" when record.Version == 43 => new[] { "MODL", "ANIM" },
+                    _ => [],
+                };
+
+                for (var derived = 0; derived < suffix.Length; derived++)
+                {
+                    var derivedIndex = index + derived + 1;
+                    Assert.True(derivedIndex < scene.Records.Count, scene.Name);
+                    Assert.Equal(suffix[derived], scene.Records[derivedIndex].Code);
+                    owned.Add(derivedIndex);
+                }
+
+                if (record.Code is "ITEM" or "INVI" && record.Version == 43)
+                {
+                    Assert.Equal(24, scene.Records[index + 2].TrailingLength);
+                }
+            }
+
+            for (var index = 0; index < scene.Records.Count; index++)
+            {
+                if (scene.Records[index].Code is "ANIM" or "WALK" or "IDLE")
+                {
+                    Assert.Contains(index, owned);
+                }
+            }
+        }
+    }
+
+    [CorpusTheory]
+    [InlineData("Shady_Couch.sb5", 6566, 6590, "2DOB")]
+    [InlineData("Shady_rec1.sb5", 13673, 13697, "MUSC")]
+    [InlineData("Shady_rec2.sb5", 18278, 18302, "2DOB")]
+    [InlineData("WH_Counter.sb5", 9574, 9598, "LITE")]
+    [InlineData("PH_patarclose.sb5", 5952, 5976, "2DOB")]
+    [InlineData("KF_fall.sb5", 9025, 9049, "2DOB")]
+    [InlineData("ml_manraySHOCK.sb5", 16239, 16263, "MUSC")]
+    [InlineData("PH_start.sb5", 9907, 9931, "SPOT")]
+    [InlineData("PH_swirl.sb5", 6294, 6318, "2DOB")]
+    public void LcpOwnerSuffixBytesCannotMasqueradeAsRecords(
+        string fileName,
+        int deceptiveOffset,
+        int trueOffset,
+        string trueCode)
+    {
+        var build = paths.Build(AweGame.LightsCameraPants);
+        Assert.SkipWhen(build is null, "Lights, Camera, Pants! is not staged.");
+        var file = Assert.Single(build!.SceneFiles, path => string.Equals(
+            Path.GetFileName(path), fileName, StringComparison.OrdinalIgnoreCase));
+
+        var scene = SceneFile.Parse(File.ReadAllBytes(file), fileName);
+
+        Assert.True(scene.IsComplete);
+        Assert.DoesNotContain(scene.Records, record => record.Offset == deceptiveOffset);
+        Assert.Contains(scene.Records,
+            record => record.Offset == trueOffset && record.Code == trueCode);
+        Assert.Contains(scene.Records, record =>
+            record.Offset < deceptiveOffset &&
+            record.Offset + record.Length + record.TrailingLength > deceptiveOffset);
     }
 
     [CorpusTheory]
@@ -474,7 +634,7 @@ public sealed class SceneCorpusTests(TestPaths paths)
     }
 
     [CorpusFact]
-    public void RmTicketCannotManufactureClosureByIgnoringItsModelBlockCount()
+    public void RmTicketClosesThroughTheExactNpcSerializerChain()
     {
         var build = paths.Build(AweGame.LightsCameraPants);
         Assert.SkipWhen(build is null, "Lights, Camera, Pants! is not staged.");
@@ -483,8 +643,10 @@ public sealed class SceneCorpusTests(TestPaths paths)
 
         var scene = SceneFile.Parse(File.ReadAllBytes(file), Path.GetFileName(file));
 
-        Assert.False(scene.IsComplete);
-        Assert.NotEmpty(scene.OfCode("MODL"));
+        Assert.True(scene.IsComplete);
+        Assert.NotEmpty(scene.OfCode("NPCX"));
+        Assert.All(scene.OfCode("MODL"), static model => Assert.Equal(0, model.ExtraBlocks));
+        Assert.Contains(scene.Records, static record => record.Code == "IDLE" && record.Length == 34);
     }
 
     /// <summary>

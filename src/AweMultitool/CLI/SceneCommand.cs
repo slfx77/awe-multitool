@@ -423,9 +423,13 @@ public static class SceneCommand
             foreach (var record in scene.Records)
             {
                 var blocks = record.ExtraBlocks > 0 ? $" +{record.ExtraBlocks} block(s)" : "";
+                var trailing = record.TrailingLength > 0
+                    ? $" +{record.TrailingLength} owner byte(s)"
+                    : "";
                 AnsiConsole.MarkupLine(
                     $"  [grey]{record.Offset,8}[/] {Markup.Escape(record.Code)} " +
-                    $"[grey]v{record.Version} {record.Length}b{blocks}[/] {Markup.Escape(record.Name)}");
+                    $"[grey]v{record.Version} {record.Length}b{trailing}{blocks}[/] " +
+                    Markup.Escape(record.Name));
             }
         }
 
@@ -442,13 +446,14 @@ public static class SceneCommand
                 builder.Append("# ").Append(scene.SelfPath).Append('\n');
             }
 
-            builder.Append("offset\tcode\tversion\tlength\tblocks\tname\n");
+            builder.Append("offset\tcode\tversion\tlength\ttrailing\tblocks\tname\n");
             foreach (var record in scene.Records)
             {
                 builder.Append(record.Offset).Append('\t')
                     .Append(record.Code).Append('\t')
                     .Append(record.Version).Append('\t')
                     .Append(record.Length).Append('\t')
+                    .Append(record.TrailingLength).Append('\t')
                     .Append(record.ExtraBlocks).Append('\t')
                     .Append(record.Name).Append('\n');
             }
@@ -467,6 +472,7 @@ public static class SceneCommand
                     ["code"] = record.Code,
                     ["version"] = record.Version,
                     ["length"] = record.Length,
+                    ["trailingLength"] = record.TrailingLength,
                     ["extraBlocks"] = record.ExtraBlocks,
                     ["name"] = record.Name,
                 };

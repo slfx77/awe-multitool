@@ -274,19 +274,263 @@ public sealed class SceneFileTests
     }
 
     [Fact]
-    public void LcpIdleBytesDoNotAcquireTheMovieExactRule()
+    public void LcpNpcChainUsesItsLongerIdleLayout()
     {
         var data = BuildGeneration3WithSelfPath(
             "Scenes\\Synthetic.sb5",
-            new SyntheticRecord("ELDI", 0, IdleFixedLength + BlockSize),
-            new SyntheticRecord("KLAW", 0, 6));
+            new SyntheticRecord("XCPN", ExtendedRootVersion, ExtendedFixedLength),
+            new SyntheticRecord("LDOM", 3, 16),
+            new SyntheticRecord("MINA", 8, AnimationFixedLength),
+            new SyntheticRecord("KLAW", 0, WalkFixedLength),
+            new SyntheticRecord("ELDI", 0, LcpIdleFixedLength));
 
         var scene = SceneFile.Parse(data, "idle.sb5");
 
         Assert.True(scene.IsComplete);
         var idle = Assert.Single(scene.OfCode("IDLE"));
-        Assert.Equal(IdleFixedLength + BlockSize, idle.Length);
-        Assert.Equal(1, idle.ExtraBlocks);
+        Assert.Equal(LcpIdleFixedLength, idle.Length);
+        Assert.Equal(0, idle.ExtraBlocks);
+    }
+
+    [Theory]
+    [InlineData(8)]
+    [InlineData(9)]
+    [InlineData(13)]
+    [InlineData(17)]
+    public void Generation3AnimationFieldCountStatesItsExactLength(ushort fields)
+    {
+        var length = AnimationFixedLength + ((fields - 8) * AnimationFieldLength);
+        var scene = SceneFile.Parse(BuildGeneration3(
+            new SyntheticRecord("MINA", fields, length),
+            new SyntheticRecord("KLAW", 0, WalkFixedLength)), "animation.sb4");
+
+        Assert.True(scene.IsComplete);
+        var animation = Assert.Single(scene.OfCode("ANIM"));
+        Assert.Equal(length, animation.Length);
+        Assert.Equal(0, animation.ExtraBlocks);
+    }
+
+    [Fact]
+    public void Generation3AnimationRejectsAFieldCountBelowTheWriterDomain()
+    {
+        var data = BuildGeneration3(new SyntheticRecord("MINA", 7, AnimationFixedLength));
+        var recordOffset = PreambleLength + CameraLength;
+
+        Assert.Null(SceneFile.BaseLength(data, recordOffset));
+        Assert.False(SceneFile.Parse(data, "animation-v7.sb4").IsComplete);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(5)]
+    [InlineData(7)]
+    public void Generation3WalkCountStatesItsExactLength(ushort entries)
+    {
+        var length = WalkFixedLength + (entries * WalkEntryLength);
+        var scene = SceneFile.Parse(BuildGeneration3(
+            new SyntheticRecord("KLAW", entries, length)), "walk.sb4");
+
+        Assert.True(scene.IsComplete);
+        var walk = Assert.Single(scene.OfCode("WALK"));
+        Assert.Equal(length, walk.Length);
+        Assert.Equal(0, walk.ExtraBlocks);
+    }
+
+    [Theory]
+    [InlineData("Scenes\\Synthetic.sb4", 1)]
+    [InlineData("Scenes\\Synthetic.sb5", 3)]
+    public void Generation3EventCountStatesItsExactLength(string selfPath, ushort entries)
+    {
+        var length = WalkFixedLength + (entries * BlockSize);
+        var scene = SceneFile.Parse(BuildGeneration3WithSelfPath(
+            selfPath,
+            new SyntheticRecord("TNVE", entries, length)), "event.scene");
+
+        Assert.True(scene.IsComplete);
+        var eventRecord = Assert.Single(scene.OfCode("EVNT"));
+        Assert.Equal(length, eventRecord.Length);
+        Assert.Equal(0, eventRecord.ExtraBlocks);
+    }
+
+    [Theory]
+    [InlineData("MINA", 8, AnimationFixedLength, "ANIM")]
+    [InlineData("KLAW", 0, WalkFixedLength, "WALK")]
+    [InlineData("TNVE", 0, WalkFixedLength, "EVNT")]
+    public void Generation3FieldBackedChunksCannotGrowPastTheirDeclaredCounts(
+        string diskTag,
+        ushort word,
+        int declaredLength,
+        string code)
+    {
+        var scene = SceneFile.Parse(BuildGeneration3(
+            new SyntheticRecord(diskTag, word, declaredLength + BlockSize)),
+            $"{code}-overrun.sb4");
+
+        Assert.False(scene.IsComplete);
+        var record = Assert.Single(scene.OfCode(code));
+        Assert.Equal(declaredLength, record.Length);
+        Assert.Equal(0, record.ExtraBlocks);
+    }
+
+    [Fact]
+    public void LcpIdleCannotGrowPastItsDeclaredCount()
+    {
+        var scene = SceneFile.Parse(BuildGeneration3WithSelfPath(
+            "Scenes\\Synthetic.sb5",
+            new SyntheticRecord("XCPN", ExtendedRootVersion, ExtendedFixedLength),
+            new SyntheticRecord("LDOM", 3, 16),
+            new SyntheticRecord("MINA", 8, AnimationFixedLength),
+            new SyntheticRecord("KLAW", 0, WalkFixedLength),
+            new SyntheticRecord("ELDI", 0, LcpIdleFixedLength + BlockSize)),
+            "idle-overrun.sb5");
+
+        Assert.False(scene.IsComplete);
+        var idle = Assert.Single(scene.OfCode("IDLE"));
+        Assert.Equal(LcpIdleFixedLength, idle.Length);
+        Assert.Equal(0, idle.ExtraBlocks);
+    }
+
+    [Theory]
+    [InlineData("METI", "ITEM")]
+    [InlineData("IVNI", "INVI")]
+    public void LcpItemChainConsumesItsUntaggedOwnerTrailer(string diskTag, string code)
+    {
+        var data = BuildGeneration3WithSelfPath(
+            "Scenes\\Synthetic.sb5",
+            new SyntheticRecord(diskTag, ExtendedRootVersion, ExtendedFixedLength),
+            new SyntheticRecord("LDOM", 3, 16),
+            new SyntheticRecord("MINA", 8, AnimationFixedLength, ItemTrailerLength),
+            new SyntheticRecord("TNVE", 0, WalkFixedLength));
+
+        var scene = SceneFile.Parse(data, "item.sb5");
+
+        Assert.True(scene.IsComplete);
+        Assert.Equal(["CAMR", code, "MODL", "ANIM", "EVNT"],
+            scene.Records.Select(static record => record.Code));
+        var animation = Assert.Single(scene.OfCode("ANIM"));
+        Assert.Equal(AnimationFixedLength, animation.Length);
+        Assert.Equal(ItemTrailerLength, animation.TrailingLength);
+        Assert.Equal(AnimationFixedLength, animation.Data.Length);
+    }
+
+    [Fact]
+    public void LcpItemTrailerCannotMasqueradeAsARecord()
+    {
+        var data = BuildGeneration3WithSelfPath(
+            "Scenes\\Synthetic.sb5",
+            new SyntheticRecord("METI", ExtendedRootVersion, ExtendedFixedLength),
+            new SyntheticRecord("LDOM", 3, 16),
+            new SyntheticRecord("MINA", 8, AnimationFixedLength, ItemTrailerLength),
+            new SyntheticRecord("TNVE", 0, WalkFixedLength));
+        var trailerOffset = PreambleLength + CameraLength + ExtendedFixedLength + 16 +
+            AnimationFixedLength;
+        WriteTag(data, trailerOffset, "BOD2");
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(trailerOffset + 4), 40);
+
+        var scene = SceneFile.Parse(data, "deceptive-item.sb5");
+
+        Assert.True(scene.IsComplete);
+        Assert.Empty(scene.OfCode("2DOB"));
+        Assert.Equal(["CAMR", "ITEM", "MODL", "ANIM", "EVNT"],
+            scene.Records.Select(static record => record.Code));
+        var animation = Assert.Single(scene.OfCode("ANIM"));
+        Assert.True(animation.TrailingData.Span[..4].SequenceEqual("BOD2"u8));
+    }
+
+    [Fact]
+    public void LcpPlayerAndDoorChainsStopAtTheirDeclaredDerivedType()
+    {
+        var scene = SceneFile.Parse(BuildGeneration3WithSelfPath(
+            "Scenes\\Synthetic.sb5",
+            new SyntheticRecord("XXCP", ExtendedRootVersion, ExtendedFixedLength),
+            new SyntheticRecord("LDOM", 3, 16),
+            new SyntheticRecord("MINA", 8, AnimationFixedLength),
+            new SyntheticRecord("KLAW", 2, WalkFixedLength + (2 * WalkEntryLength)),
+            new SyntheticRecord("ROOD", ExtendedRootVersion, ExtendedFixedLength),
+            new SyntheticRecord("LDOM", 3, 16),
+            new SyntheticRecord("MINA", 8, AnimationFixedLength)), "derived.sb5");
+
+        Assert.True(scene.IsComplete);
+        Assert.Equal(
+            ["CAMR", "PCXX", "MODL", "ANIM", "WALK", "DOOR", "MODL", "ANIM"],
+            scene.Records.Select(static record => record.Code));
+    }
+
+    [Fact]
+    public void LcpDerivedChunksRequireTheirOwnersAndExactOrder()
+    {
+        var orphan = SceneFile.Parse(BuildGeneration3WithSelfPath(
+            "Scenes\\Synthetic.sb5",
+            new SyntheticRecord("MINA", 8, AnimationFixedLength)), "orphan.sb5");
+        var wrongOrder = SceneFile.Parse(BuildGeneration3WithSelfPath(
+            "Scenes\\Synthetic.sb5",
+            new SyntheticRecord("XCPN", ExtendedRootVersion, ExtendedFixedLength),
+            new SyntheticRecord("MINA", 8, AnimationFixedLength)), "wrong-order.sb5");
+
+        Assert.False(orphan.IsComplete);
+        Assert.DoesNotContain(orphan.Records, static record => record.Code == "ANIM");
+        Assert.False(wrongOrder.IsComplete);
+        Assert.Equal(["CAMR", "NPCX"], wrongOrder.Records.Select(static record => record.Code));
+    }
+
+    [Fact]
+    public void LcpPartialOwnerChainAtDoneIsPreservedButIncomplete()
+    {
+        var scene = SceneFile.Parse(BuildGeneration3WithSelfPath(
+            "Scenes\\Synthetic.sb5",
+            new SyntheticRecord("XCPN", ExtendedRootVersion, ExtendedFixedLength),
+            new SyntheticRecord("LDOM", 3, 16),
+            new SyntheticRecord("MINA", 8, AnimationFixedLength)),
+            "missing-chain.sb5");
+
+        Assert.False(scene.IsComplete);
+        Assert.Equal(scene.Length - 4, scene.BytesConsumed);
+        Assert.Equal(
+            ["CAMR", "NPCX", "MODL", "ANIM"],
+            scene.Records.Select(static record => record.Code));
+    }
+
+    [Fact]
+    public void CameraCannotGrowToAbsorbAMalformedOwnerChain()
+    {
+        // NPCX plus 104 stray bytes is exactly three 512-byte blocks. Before CAMR was marked exact,
+        // fallback could enlarge the camera by those three blocks and manufacture clean closure.
+        var scene = SceneFile.Parse(BuildGeneration3WithSelfPath(
+            "Scenes\\Synthetic.sb5",
+            new SyntheticRecord(
+                "XCPN",
+                ExtendedRootVersion,
+                ExtendedFixedLength + 104)), "camera-overrun.sb5");
+
+        Assert.False(scene.IsComplete);
+        var camera = Assert.Single(scene.OfCode("CAMR"));
+        Assert.Equal(CameraLength, camera.Length);
+        Assert.Equal(0, camera.ExtraBlocks);
+    }
+
+    [Fact]
+    public void LcpOwnerChainRejectsVersionsItsWriterDoesNotEmit()
+    {
+        var badModel = SceneFile.Parse(BuildGeneration3WithSelfPath(
+            "Scenes\\Synthetic.sb5",
+            new SyntheticRecord("XCPN", ExtendedRootVersion, ExtendedFixedLength),
+            new SyntheticRecord("LDOM", 2, 12)), "model-v2.sb5");
+        var badAnimation = SceneFile.Parse(BuildGeneration3WithSelfPath(
+            "Scenes\\Synthetic.sb5",
+            new SyntheticRecord("XCPN", ExtendedRootVersion, ExtendedFixedLength),
+            new SyntheticRecord("LDOM", 3, 16),
+            new SyntheticRecord("MINA", 7, AnimationFixedLength)), "animation-v7.sb5");
+        var badIdle = SceneFile.Parse(BuildGeneration3WithSelfPath(
+            "Scenes\\Synthetic.sb5",
+            new SyntheticRecord("XCPN", ExtendedRootVersion, ExtendedFixedLength),
+            new SyntheticRecord("LDOM", 3, 16),
+            new SyntheticRecord("MINA", 8, AnimationFixedLength),
+            new SyntheticRecord("KLAW", 0, WalkFixedLength),
+            new SyntheticRecord("ELDI", 1, LcpIdleFixedLength)), "idle-v1.sb5");
+
+        Assert.False(badModel.IsComplete);
+        Assert.False(badAnimation.IsComplete);
+        Assert.False(badIdle.IsComplete);
     }
 
     [Fact]
@@ -330,6 +574,24 @@ public sealed class SceneFileTests
         BinaryPrimitives.WriteUInt16LittleEndian(
             data.AsSpan(PreambleLength + IdleBlockCountOffset), ushort.MaxValue);
         Assert.Null(SceneFile.BaseLength(data, PreambleLength));
+
+        WriteTag(data, PreambleLength, "MINA");
+        BinaryPrimitives.WriteUInt16LittleEndian(
+            data.AsSpan(PreambleLength + 4), ushort.MaxValue);
+        Assert.Null(SceneFile.BaseLength(data, PreambleLength));
+
+        WriteTag(data, PreambleLength, "KLAW");
+        Assert.Null(SceneFile.BaseLength(data, PreambleLength));
+
+        WriteTag(data, PreambleLength, "TNVE");
+        Assert.Null(SceneFile.BaseLength(data, PreambleLength));
+
+        Encoding.ASCII.GetBytes("Scenes\\Synthetic.sb5", data.AsSpan(4));
+        WriteTag(data, PreambleLength, "ELDI");
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(PreambleLength + 4), 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(
+            data.AsSpan(PreambleLength + IdleBlockCountOffset), ushort.MaxValue);
+        Assert.Null(SceneFile.BaseLength(data, PreambleLength));
     }
 
     [Theory]
@@ -350,11 +612,36 @@ public sealed class SceneFileTests
     [InlineData("2DOB", 31, 1134)]
     [InlineData("2DOB", 39, 1416)]
     [InlineData("BINK", 1, 86)]
-    [InlineData("EVNT", 1, 518)]
-    [InlineData("EVNT", 2, 1030)]
     [InlineData("SPRT", 2, 12)]
     public void RegeneratedRecordSizesArePinned(string code, int version, int size) =>
         Assert.Equal(size, SceneRecordTable.Default.SizeOf(code, version));
+
+    [Theory]
+    [InlineData("ANIM", 8)]
+    [InlineData("ANIM", 17)]
+    [InlineData("WALK", 0)]
+    [InlineData("WALK", 6)]
+    [InlineData("EVNT", 1)]
+    [InlineData("EVNT", 2)]
+    [InlineData("IDLE", 0)]
+    [InlineData("2DOB", 40)]
+    [InlineData("2DAN", 40)]
+    [InlineData("MOVI", 40)]
+    [InlineData("BINK", 40)]
+    [InlineData("SPOT", 40)]
+    [InlineData("NPCX", 43)]
+    [InlineData("ITEM", 43)]
+    [InlineData("INVI", 43)]
+    [InlineData("PCXX", 43)]
+    [InlineData("DOOR", 43)]
+    public void FieldBackedGeneration3ShapesStayOutOfTheRecordTable(string code, int version)
+    {
+        Assert.Equal(63, SceneRecordTable.Default.Count);
+        Assert.Equal(1, SceneRecordTable.Default.FallbackCount);
+        Assert.Null(SceneRecordTable.Default.SizeOf(code, version));
+        Assert.Equal(164, SceneRecordTable.Default.SizeOf("STPT", 39062));
+        Assert.Null(SceneRecordTable.Default.SizeOf("PIEC", ushort.MaxValue));
+    }
 
     private static byte[] BuildGeneration3(params SyntheticRecord[] tail)
         => BuildGeneration3WithSelfPath("Scenes\\Synthetic.sb4", tail);
@@ -363,7 +650,8 @@ public sealed class SceneFileTests
         string selfPath,
         params SyntheticRecord[] tail)
     {
-        var length = PreambleLength + CameraLength + tail.Sum(static record => record.Length) + 4;
+        var length = PreambleLength + CameraLength +
+            tail.Sum(static record => record.Length + record.TrailingLength) + 4;
         var data = new byte[length];
 
         WriteTag(data, 0, "NECS");
@@ -379,7 +667,7 @@ public sealed class SceneFileTests
             Assert.True(record.Length >= 6);
             WriteTag(data, offset, record.DiskTag);
             BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset + 4), record.Word);
-            offset += record.Length;
+            offset += record.Length + record.TrailingLength;
         }
 
         WriteTag(data, offset, "ENOD");
@@ -427,7 +715,11 @@ public sealed class SceneFileTests
     private static void WriteTag(Span<byte> destination, int offset, string tag) =>
         Encoding.ASCII.GetBytes(tag, destination[offset..(offset + 4)]);
 
-    private readonly record struct SyntheticRecord(string DiskTag, ushort Word, int Length);
+    private readonly record struct SyntheticRecord(
+        string DiskTag,
+        ushort Word,
+        int Length,
+        int TrailingLength = 0);
 
     private const int PreambleLength = 4 + 256;
     private const int CameraLength = 4170;
@@ -442,6 +734,12 @@ public sealed class SceneFileTests
     private const int ExtendedFixedLength = 1432;
     private const int IdleBlockCountOffset = 8;
     private const int IdleFixedLength = 10;
+    private const int LcpIdleFixedLength = 34;
+    private const int AnimationFixedLength = 32;
+    private const int AnimationFieldLength = 384;
+    private const int WalkFixedLength = 6;
+    private const int WalkEntryLength = 26;
+    private const int ItemTrailerLength = 24;
 
     private const int SpotFirstCountOffset = CompactFirstCountOffset;
     private const int SpotFirstListOffset = CompactFirstListOffset;

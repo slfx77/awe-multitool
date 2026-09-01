@@ -18,16 +18,19 @@ The solve runs in three passes.
      further guesses. When exactly one landing does that, the size is forced. Repeat to a fixed
      point.
 
-  3. Prune. Drop every row no successful walk used, then re-verify that dropping them changed
-     nothing.
+  3. Prune. Drop every versioned row or by-code fallback no successful walk actually selected,
+     then re-verify that dropping them changed nothing.
 
-Fifteen record shapes have field-backed lengths, implemented in Core/Formats/Scene/SceneFile:
+Nineteen record shapes have field-backed lengths, implemented in Core/Formats/Scene/SceneFile:
 
   GRID  24 + (2 * halfExtent)^2                     the walk raster, which states its own extent
   CAMR  a versioned base, plus u16 w, u16 h and w*h cells when the u16 at +274 reads 1
   MUSC  6 + 512 * u16-at-+4                         its word is a block count, not a version
   MODL  versioned base + 512 * u16-at-+10           both known versions carry the count there
-  IDLE  10 + 512 * nonnegative-i16-at-+8            a top-level record only in Movie .sb4 scenes
+  ANIM  32 + 384 * (i16-at-+4 - 8), count >= 8      the generation-3 writer's field schema
+  WALK  6 + 26 * nonnegative-i16-at-+4              an inherited generation-3 walk list
+  IDLE  10/34 + 512 * nonnegative-i16-at-+8         Movie top-level / LCP inherited layouts
+  EVNT  6 + 512 * nonnegative-i16-at-+4             a generation-3 event list
   five compact-v40 and five extended-v43 roots       two inherited layouts, each with two dynamic
                                                      lists of paired 256-byte strings
   other generation-3 records can still grow in whole 512-byte blocks, so the reader resolves
@@ -62,18 +65,39 @@ PLAYER_CHARACTER = 'XXCP'
 INVENTORY = 'IVNI'
 DOOR = 'ROOD'
 IDLE = 'ELDI'
+ANIMATION = 'MINA'
+WALK = 'KLAW'
+EVENT = 'TNVE'
 DONE = b'ENOD'
 GEN3_PREAMBLE = 4 + 256
 TILE_MAP_FLAG = 274
 BLOCK = 512
 MAX_BLOCKS = 40
 IDLE_COUNT_OFFSET = 8
-IDLE_FIXED_LENGTH = 10
+MOVIE_IDLE_FIXED_LENGTH = 10
+LCP_IDLE_FIXED_LENGTH = 34
+ANIMATION_FIXED_FIELDS = 8
+ANIMATION_FIXED_LENGTH = 32
+ANIMATION_FIELD_LENGTH = 384
+WALK_ENTRY_LENGTH = 26
+ITEM_TRAILER_LENGTH = 24
 
-# LCP serializes the same ELDI tag as an embedded derived chunk with the historic ten-byte base;
-# only Movie exposes the counted list as a top-level exact record. Keep the LCP base out of the
-# statistical seed so Movie's field-backed sizes cannot turn payload gaps into a false version row.
-SEEDED_UNVERSIONED = {IDLE: IDLE_FIXED_LENGTH}
+DIALECT_OTHER = 'other'
+DIALECT_MOVIE = 'movie'
+DIALECT_LCP = 'lcp'
+
+COMPOSITE_NONE = 'none'
+COMPOSITE_ITEM_MODEL = 'item-model'
+COMPOSITE_ITEM_ANIMATION = 'item-animation'
+COMPOSITE_NPC_MODEL = 'npc-model'
+COMPOSITE_NPC_ANIMATION = 'npc-animation'
+COMPOSITE_NPC_WALK = 'npc-walk'
+COMPOSITE_NPC_IDLE = 'npc-idle'
+COMPOSITE_PC_MODEL = 'pc-model'
+COMPOSITE_PC_ANIMATION = 'pc-animation'
+COMPOSITE_PC_WALK = 'pc-walk'
+COMPOSITE_DOOR_MODEL = 'door-model'
+COMPOSITE_DOOR_ANIMATION = 'door-animation'
 
 # (first-count offset, first-list offset, fixed length), all relative to the record's tag. The
 # second count immediately follows list one; every entry is two char[256] strings. The version-43
@@ -179,23 +203,140 @@ def dynamic_root_size(b, p, first_count_offset, first_list_offset, fixed_length)
     return length if p + length <= len(b) else None
 
 
-def is_movie_scene(b):
-    return b[:4] == b'NECS' and b[4:GEN3_PREAMBLE].split(b'\0', 1)[0].lower().endswith(b'.sb4')
+def scene_dialect(b):
+    if b[:4] != b'NECS' or len(b) < GEN3_PREAMBLE:
+        return DIALECT_OTHER
+    self_path = b[4:GEN3_PREAMBLE].split(b'\0', 1)[0].lower()
+    if self_path.endswith(b'.sb4'):
+        return DIALECT_MOVIE
+    if self_path.endswith(b'.sb5'):
+        return DIALECT_LCP
+    return DIALECT_OTHER
 
 
-def idle_size(b, p):
-    if p + IDLE_COUNT_OFFSET + 2 > len(b):
+def is_generation3(dialect):
+    return dialect in (DIALECT_MOVIE, DIALECT_LCP)
+
+
+def signed_count_size(b, p, count_offset, fixed_length, entry_length):
+    if p + count_offset + 2 > len(b):
         return None
-    blocks = struct.unpack_from('<h', b, p + IDLE_COUNT_OFFSET)[0]
-    if blocks < 0:
+    count = struct.unpack_from('<h', b, p + count_offset)[0]
+    if count < 0:
         return None
-    length = IDLE_FIXED_LENGTH + blocks * BLOCK
+    length = fixed_length + count * entry_length
     return length if p + length <= len(b) else None
+
+
+def animation_size(b, p, fields):
+    # Both generation-3 writers emit all eight fixed fields. Older loader compatibility branches
+    # are not writer-produced corpus shapes and accepting them would allow malformed short chunks.
+    if fields < ANIMATION_FIXED_FIELDS or fields > 0x7fff:
+        return None
+    length = ANIMATION_FIXED_LENGTH + (fields - ANIMATION_FIXED_FIELDS) * ANIMATION_FIELD_LENGTH
+    return length if p + length <= len(b) else None
+
+
+def walk_size(b, p):
+    return signed_count_size(b, p, 4, 6, WALK_ENTRY_LENGTH)
+
+
+def event_size(b, p):
+    return signed_count_size(b, p, 4, 6, BLOCK)
+
+
+def idle_size(b, p, fixed_length):
+    return signed_count_size(b, p, IDLE_COUNT_OFFSET, fixed_length, BLOCK)
+
+
+def can_read_composite(tag, version, dialect, state):
+    if dialect != DIALECT_LCP:
+        return True
+    expected = {
+        COMPOSITE_ITEM_MODEL: MODEL,
+        COMPOSITE_ITEM_ANIMATION: ANIMATION,
+        COMPOSITE_NPC_MODEL: MODEL,
+        COMPOSITE_NPC_ANIMATION: ANIMATION,
+        COMPOSITE_NPC_WALK: WALK,
+        COMPOSITE_NPC_IDLE: IDLE,
+        COMPOSITE_PC_MODEL: MODEL,
+        COMPOSITE_PC_ANIMATION: ANIMATION,
+        COMPOSITE_PC_WALK: WALK,
+        COMPOSITE_DOOR_MODEL: MODEL,
+        COMPOSITE_DOOR_ANIMATION: ANIMATION,
+    }.get(state)
+    if expected is not None:
+        if tag != expected:
+            return False
+        if state in (COMPOSITE_ITEM_MODEL, COMPOSITE_NPC_MODEL, COMPOSITE_PC_MODEL,
+                     COMPOSITE_DOOR_MODEL):
+            return version == 3
+        if state in (COMPOSITE_ITEM_ANIMATION, COMPOSITE_NPC_ANIMATION,
+                     COMPOSITE_PC_ANIMATION, COMPOSITE_DOOR_ANIMATION):
+            return ANIMATION_FIXED_FIELDS <= version <= 0x7fff
+        if state == COMPOSITE_NPC_IDLE:
+            return version == 0
+        return True
+    # These are inherited suffixes in LCP, never independent scene-level objects.
+    return tag not in (ANIMATION, WALK, IDLE)
+
+
+def composite_trailing_length(dialect, state):
+    return ITEM_TRAILER_LENGTH if dialect == DIALECT_LCP and state == COMPOSITE_ITEM_ANIMATION else 0
+
+
+def next_composite_state(dialect, state, tag, version):
+    if dialect != DIALECT_LCP:
+        return COMPOSITE_NONE
+    transitions = {
+        COMPOSITE_ITEM_MODEL: COMPOSITE_ITEM_ANIMATION,
+        COMPOSITE_ITEM_ANIMATION: COMPOSITE_NONE,
+        COMPOSITE_NPC_MODEL: COMPOSITE_NPC_ANIMATION,
+        COMPOSITE_NPC_ANIMATION: COMPOSITE_NPC_WALK,
+        COMPOSITE_NPC_WALK: COMPOSITE_NPC_IDLE,
+        COMPOSITE_NPC_IDLE: COMPOSITE_NONE,
+        COMPOSITE_PC_MODEL: COMPOSITE_PC_ANIMATION,
+        COMPOSITE_PC_ANIMATION: COMPOSITE_PC_WALK,
+        COMPOSITE_PC_WALK: COMPOSITE_NONE,
+        COMPOSITE_DOOR_MODEL: COMPOSITE_DOOR_ANIMATION,
+        COMPOSITE_DOOR_ANIMATION: COMPOSITE_NONE,
+    }
+    if state in transitions:
+        return transitions[state]
+    if version != 43:
+        return COMPOSITE_NONE
+    return {
+        ITEM: COMPOSITE_ITEM_MODEL,
+        INVENTORY: COMPOSITE_ITEM_MODEL,
+        NPC: COMPOSITE_NPC_MODEL,
+        PLAYER_CHARACTER: COMPOSITE_PC_MODEL,
+        DOOR: COMPOSITE_DOOR_MODEL,
+    }.get(tag, COMPOSITE_NONE)
+
+
+def is_exact_gen3_shape(b, p, tag=None, version=None):
+    if tag is None or version is None:
+        tag, version = tag_at(b, p)
+    dialect = scene_dialect(b)
+    if not is_generation3(dialect):
+        return False
+    if tag in (ANIMATION, WALK, EVENT):
+        return True
+    return ((dialect == DIALECT_MOVIE and tag == IDLE and version in (0, 1)) or
+            (dialect == DIALECT_LCP and tag == IDLE and version == 0))
+
+
+def bypasses_record_table(b, p, tag, version):
+    """Whether size_of resolves this shape without consulting either generated record map."""
+    return (tag in (GRID, CAMERA, MUSIC) or
+            (tag, version) in DYNAMIC_ROOTS or
+            is_exact_gen3_shape(b, p, tag, version))
 
 
 def sizer(table, unversioned):
     def size_of(b, p):
         tag, version = tag_at(b, p)
+        dialect = scene_dialect(b)
         if tag == GRID:
             return grid_size(b, p)
         if tag == CAMERA:
@@ -212,77 +353,108 @@ def sizer(table, unversioned):
         dynamic = DYNAMIC_ROOTS.get((tag, version))
         if dynamic is not None:
             return dynamic_root_size(b, p, *dynamic)
-        if tag == IDLE and version in (0, 1) and is_movie_scene(b):
-            return idle_size(b, p)
+        if tag == ANIMATION and is_generation3(dialect):
+            return animation_size(b, p, version)
+        if tag == WALK and is_generation3(dialect):
+            return walk_size(b, p)
+        if tag == IDLE and dialect == DIALECT_MOVIE and version in (0, 1):
+            return idle_size(b, p, MOVIE_IDLE_FIXED_LENGTH)
+        if tag == IDLE and dialect == DIALECT_LCP and version == 0:
+            return idle_size(b, p, LCP_IDLE_FIXED_LENGTH)
+        if tag == EVENT and is_generation3(dialect):
+            return event_size(b, p)
         hit = table.get((tag, version))
         return hit if hit is not None else unversioned.get(tag)
     return size_of
 
 
-def run(b, size_of, p):
-    """Walk with known sizes only. Returns (end, stopped_at); stopped_at None means it finished."""
+def run(b, size_of, p, state=COMPOSITE_NONE):
+    """Walk with known sizes only. A pending LCP owner stage must also finish."""
     n = end_of(b)
+    dialect = scene_dialect(b)
     while p < n:
         if p + 6 > n:
-            return p, p
+            return p, p, state
+        tag, version = tag_at(b, p)
+        if not can_read_composite(tag, version, dialect, state):
+            return p, p, state
         s = size_of(b, p)
         if s is None or s < 6 or p + s > n:
-            return p, p
-        p += s
-    return p, None
+            return p, p, state
+        trailing = composite_trailing_length(dialect, state)
+        if p + s + trailing > n:
+            return p, p, state
+        state = next_composite_state(dialect, state, tag, version)
+        p += s + trailing
+    return (p, None, state) if state == COMPOSITE_NONE else (p, p, state)
 
 
 def walk(b, size_of):
     """The whole file, letting any record grow by whole blocks. Returns the chain or None."""
     n = end_of(b)
+    dialect = scene_dialect(b)
     memo = {}
 
-    def step(p):
+    def step(p, state):
         if p == n:
-            return []
+            return [] if state == COMPOSITE_NONE else None
         if p + 6 > n:
             return None
-        if p in memo:
-            return memo[p]
-        memo[p] = None
+        memo_key = (p, state)
+        if memo_key in memo:
+            return memo[memo_key]
+        memo[memo_key] = None
+        tag, version = tag_at(b, p)
+        if not can_read_composite(tag, version, dialect, state):
+            return None
         base = size_of(b, p)
         if base is None or base < 6:
             return None
+        trailing = composite_trailing_length(dialect, state)
+        next_state = next_composite_state(dialect, state, tag, version)
         # Field-backed records already include their exact counts; unlike the unresolved growable
         # classes they must not receive another guessed block count on top.
-        tag, version = tag_at(b, p)
-        exact_blocks = (tag in (MUSIC, MODEL) or (tag, version) in DYNAMIC_ROOTS or
-                        (tag == IDLE and version in (0, 1) and is_movie_scene(b)))
+        exact_blocks = (tag in (GRID, CAMERA, MUSIC, MODEL) or
+                        (tag, version) in DYNAMIC_ROOTS or
+                        is_exact_gen3_shape(b, p, tag, version))
         limit = 1 if exact_blocks else MAX_BLOCKS
         for k in range(limit):
             size = base + k * BLOCK
-            if p + size > n:
+            if p + size + trailing > n:
                 break
-            rest = step(p + size)
+            rest = step(p + size + trailing, next_state)
             if rest is not None:
-                memo[p] = [(p, base, k)] + rest
-                return memo[p]
+                memo[memo_key] = [(p, base, k)] + rest
+                return memo[memo_key]
         return None
 
-    return step(start_of(b))
+    return step(start_of(b), COMPOSITE_NONE)
 
 
 def learn_one(b, size_of, cands):
     """One forced observation from this file, or None."""
     n = end_of(b)
-    _end, stop = run(b, size_of, start_of(b))
+    dialect = scene_dialect(b)
+    _end, stop, state = run(b, size_of, start_of(b))
     if stop is None:
         return None
+    if stop + 6 > n:
+        return None
+    tag, version = tag_at(b, stop)
+    if not can_read_composite(tag, version, dialect, state):
+        return None
+    trailing = composite_trailing_length(dialect, state)
+    next_state = next_composite_state(dialect, state, tag, version)
     landings = []
     for q in cands:
-        if q < stop + 6:
+        if q < stop + 6 + trailing:
             continue
-        tail, tail_stop = run(b, size_of, q)
+        tail, tail_stop, _tail_state = run(b, size_of, q, next_state)
         if tail_stop is None and tail == n:
             landings.append(q)
             if len(landings) > 1:
                 return None
-    return (tag_at(b, stop), landings[0] - stop) if len(landings) == 1 else None
+    return ((tag, version), landings[0] - stop - trailing) if len(landings) == 1 else None
 
 
 def seed(blobs):
@@ -290,8 +462,11 @@ def seed(blobs):
     for _game, _path, b, cands in blobs:
         end = end_of(b)
         for i, p in enumerate(cands):
+            tag, version = tag_at(b, p)
+            if is_exact_gen3_shape(b, p, tag, version):
+                continue
             nxt = cands[i + 1] if i + 1 < len(cands) else end
-            gaps[tag_at(b, p)][nxt - p] += 1
+            gaps[(tag, version)][nxt - p] += 1
 
     table = {}
     for key, counts in gaps.items():
@@ -305,13 +480,13 @@ def seed(blobs):
 
 
 def propagate(blobs, table, rounds=25):
-    unversioned = dict(SEEDED_UNVERSIONED)
+    unversioned = {}
     for r in range(rounds):
         size_of = sizer(table, unversioned)
         found = collections.defaultdict(collections.Counter)
         complete = 0
         for _game, _path, b, cands in blobs:
-            end, stop = run(b, size_of, start_of(b))
+            end, stop, _state = run(b, size_of, start_of(b))
             if stop is None and end == end_of(b):
                 complete += 1
                 continue
@@ -324,7 +499,8 @@ def propagate(blobs, table, rounds=25):
             # is not four printable code characters is what keeps that out of the table — and it
             # matters: one such row let the walk skip whole regions it cannot really parse, and
             # inflated the reported coverage by 70 files.
-            if tag not in (GRID, CAMERA, MUSIC, IDLE) and CODE_RE.match(tag):
+            if (tag not in (GRID, CAMERA, MUSIC, IDLE) and CODE_RE.match(tag) and
+                    not (is_generation3(scene_dialect(b)) and tag in (ANIMATION, WALK, EVENT))):
                 found[(tag, version)][size] += 1
 
         new = dict(table)
@@ -342,7 +518,6 @@ def propagate(blobs, table, rounds=25):
         for (tag, _version), size in new.items():
             by_tag[tag].add(size)
         fresh = {t: next(iter(s)) for t, s in by_tag.items() if len(s) == 1}
-        fresh.update(SEEDED_UNVERSIONED)
 
         print(f'round {r}: {complete}/{len(blobs)} complete, {len(new)} rows, {len(fresh)} unversioned')
         if (new, fresh) == (table, unversioned):
@@ -366,9 +541,18 @@ def coverage(blobs, table, unversioned):
         exact[game] += 1
         for p, _base, _k in chain:
             key = tag_at(b, p)
-            used_tags.add(key[0])
-            if key in table:
-                used_keys.add(key)
+            # A formula-backed record never consults the unversioned map. In particular, all
+            # corpus IDLE chunks are Gen3 exact shapes; their mere presence must not preserve the
+            # unsupported historic ten-byte fallback.
+            if not bypasses_record_table(b, p, *key):
+                # Size lookup prefers an exact (code, version) row. Preserve the by-code fallback
+                # only when that row was absent and the successful walk therefore selected it.
+                # Merely seeing a tag is insufficient: otherwise every versioned class whose
+                # observed sizes happen to agree leaves a dead fallback in the generated asset.
+                if key in table:
+                    used_keys.add(key)
+                elif key[0] in unversioned:
+                    used_tags.add(key[0])
     return exact, total, used_keys, used_tags
 
 

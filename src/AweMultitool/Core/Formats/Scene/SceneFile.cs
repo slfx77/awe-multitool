@@ -55,6 +55,16 @@ public sealed class SceneRecord
     public required ReadOnlyMemory<byte> Data { get; init; }
 
     /// <summary>
+    /// Untagged bytes consumed by the most-derived serializer after this tagged chunk. Currently
+    /// only LCP's ITEM/INVI trailer uses it; <see cref="Length"/> and <see cref="Data"/> continue to
+    /// describe the tagged record itself.
+    /// </summary>
+    public ReadOnlyMemory<byte> TrailingData { get; init; }
+
+    /// <summary>The number of bytes in <see cref="TrailingData"/>.</summary>
+    public int TrailingLength => TrailingData.Length;
+
+    /// <summary>
     /// The NUL-terminated string in the slot after the version word, or an empty string when the
     /// slot holds nothing. This is what a <c>2DOB</c> names its art with.
     /// </summary>
@@ -152,13 +162,13 @@ public sealed class SceneDocument
 /// is not proof that the guessed allocation is unique.
 /// </para>
 /// <para>
-/// Fifteen record shapes have field-backed lengths rather than only tabled ones. <c>GRID</c> states its
-/// raster extent; the camera carries an optional minigame tile map; <c>MUSC</c>'s word is a 512-byte
-/// block count rather than a class version; <c>MODL</c> and Movie <c>IDLE</c> carry explicit block
-/// counts; and ten generation-3 root classes carry two dynamically separated list counts in one of
-/// two inherited layouts. Other generation-3 records also grow in whole
-/// 512-byte blocks, but their count fields remain unknown. The reader resolves those by requiring
-/// the stream to close on a record boundary — which is a search, and is why
+/// Nineteen record shapes have field-backed lengths rather than only tabled ones. <c>GRID</c> states
+/// its raster extent; the camera carries an optional minigame tile map; <c>MUSC</c>'s word is a
+/// 512-byte block count rather than a class version; <c>MODL</c>, <c>ANIM</c>, <c>WALK</c>,
+/// <c>IDLE</c>, and <c>EVNT</c> carry explicit counts; and ten generation-3 root classes carry two
+/// dynamically separated list counts in one of two inherited layouts. Other generation-3 records
+/// also grow in whole 512-byte blocks, but their count fields remain unknown. The reader resolves
+/// those by requiring the stream to close on a record boundary — which is a search, and is why
 /// <see cref="SceneRecord.ExtraBlocks"/> is reported rather than hidden.
 /// </para>
 /// </remarks>
@@ -198,6 +208,9 @@ public static class SceneFile
 
     /// <summary>The Movie's separately tagged idle-script list.</summary>
     private const string IdleCode = "IDLE";
+    private const string AnimationCode = "ANIM";
+    private const string WalkCode = "WALK";
+    private const string EventCode = "EVNT";
 
     private const int CompactDynamicRootVersion = 40;
     private const int CompactFirstCountOffset = 866;
@@ -208,7 +221,10 @@ public static class SceneFile
     private const int ExtendedFirstListOffset = 880;
     private const int ExtendedFixedLength = 1432;
     private const int IdleBlockCountOffset = 8;
-    private const int IdleFixedLength = 10;
+    private const int MovieIdleFixedLength = 10;
+    private const int LcpIdleFixedLength = 34;
+    private const int WalkEntryLength = 26;
+    private const int ItemTrailerLength = sizeof(uint) + 20;
 
     /// <summary>The four-byte sentinel that closes every generation-3 record stream.</summary>
     private const string DoneCode = "DONE";
@@ -257,13 +273,15 @@ public static class SceneFile
         var start = generation == SceneGeneration.Generation3 ? Gen3PreambleLength : 0;
         var hasTerminator = generation == SceneGeneration.Generation3 && HasDoneTerminator(data, start);
         var end = hasTerminator ? data.Length - DoneLength : data.Length;
-        var movieScene = generation == SceneGeneration.Generation3 && IsMovieScene(data);
-        var records = Walk(data, start, end, movieScene);
+        var dialect = generation == SceneGeneration.Generation3
+            ? ReadDialect(data)
+            : SceneDialect.Other;
+        var records = Walk(data, start, end, dialect, out var hasCompleteRecordStream);
         var consumed = Consumed(records, start);
 
         // DONE is framing, not a record: it has no version word and must not leak into the object
         // list, but a clean walk that reaches it has consumed the whole file.
-        if (hasTerminator && consumed == end)
+        if (hasTerminator && hasCompleteRecordStream && consumed == end)
         {
             consumed = data.Length;
         }
@@ -282,14 +300,17 @@ public static class SceneFile
 
     /// <summary>
     /// The known length of one record, or <see langword="null"/> when its class is unknown. Includes
-    /// field-backed variable data such as <c>GRID</c>, <c>CAMR</c>, <c>MUSC</c>, <c>MODL</c>, Movie
-    /// <c>IDLE</c>, and the two generation-3 dynamic-root layouts, but excludes the fallback-guessed
-    /// blocks of the still unresolved growable classes.
+    /// field-backed variable data such as <c>GRID</c>, <c>CAMR</c>, <c>MUSC</c>, <c>MODL</c>, the
+    /// generation-3 derived chunks, and the two dynamic-root layouts, but excludes fallback-guessed
+    /// blocks.
     /// </summary>
     internal static int? BaseLength(ReadOnlySpan<byte> data, int offset) =>
-        BaseLength(data, offset, IsMovieScene(data));
+        BaseLength(data, offset, ReadDialect(data));
 
-    private static int? BaseLength(ReadOnlySpan<byte> data, int offset, bool movieScene)
+    private static int? BaseLength(
+        ReadOnlySpan<byte> data,
+        int offset,
+        SceneDialect dialect)
     {
         if (!LittleEndian.IsRangeWithin(offset, MinRecordLength, data.Length))
         {
@@ -321,7 +342,15 @@ public static class SceneFile
                     ExtendedFirstCountOffset,
                     ExtendedFirstListOffset,
                     ExtendedFixedLength),
-            IdleCode when movieScene && version is 0 or 1 => IdleLength(data, offset),
+            AnimationCode when IsGeneration3(dialect) => AnimationLength(data, offset, version),
+            WalkCode when IsGeneration3(dialect) =>
+                SignedCountLength(data, offset, version, MinRecordLength, WalkEntryLength),
+            IdleCode when dialect == SceneDialect.Movie && version is 0 or 1 =>
+                IdleLength(data, offset, MovieIdleFixedLength),
+            IdleCode when dialect == SceneDialect.LightsCameraPants && version == 0 =>
+                IdleLength(data, offset, LcpIdleFixedLength),
+            EventCode when IsGeneration3(dialect) =>
+                SignedCountLength(data, offset, version, MinRecordLength, BlockSize),
             _ => SceneRecordTable.Default.SizeOf(code, version),
         };
     }
@@ -397,11 +426,31 @@ public static class SceneFile
     }
 
     /// <summary>
-    /// The Movie writes <c>IDLE</c> as its tag, a four-byte field, a signed list count, and pairs of
-    /// 256-byte strings. LCP embeds the same tag bytes inside its NPCX chain rather than exposing a
-    /// top-level record, so this rule is deliberately gated by the scene's self-path extension.
+    /// Generation 3 writes <c>ANIM</c>'s schema count in the word after its tag. The first eight
+    /// fields have fixed widths; every later field is a 384-byte string tuple.
     /// </summary>
-    private static int? IdleLength(ReadOnlySpan<byte> data, int offset)
+    private static int? AnimationLength(ReadOnlySpan<byte> data, int offset, int fields)
+    {
+        // Both writers always emit the eight fixed fields. Their loaders have compatibility
+        // branches below eight, but no staged writer-produced chunk uses that malformed domain.
+        if (fields is < 8 or > short.MaxValue)
+        {
+            return null;
+        }
+
+        return SignedCountLength(
+            data,
+            offset,
+            fields - 8,
+            fixedLength: 32,
+            itemLength: 384);
+    }
+
+    /// <summary>
+    /// Movie and LCP both write an <c>IDLE</c> string-pair count at +8. Movie ends after the list;
+    /// LCP appends a <c>u32</c> and 20-byte string, so its fixed length is 24 bytes larger.
+    /// </summary>
+    private static int? IdleLength(ReadOnlySpan<byte> data, int offset, int fixedLength)
     {
         if (!LittleEndian.IsRangeWithin(
                 (long)offset + IdleBlockCountOffset, sizeof(ushort), data.Length))
@@ -415,7 +464,22 @@ public static class SceneFile
             return null;
         }
 
-        var length = (long)IdleFixedLength + ((long)blocks * BlockSize);
+        return SignedCountLength(data, offset, blocks, fixedLength, BlockSize);
+    }
+
+    private static int? SignedCountLength(
+        ReadOnlySpan<byte> data,
+        int offset,
+        int count,
+        int fixedLength,
+        int itemLength)
+    {
+        if (count is < 0 or > short.MaxValue)
+        {
+            return null;
+        }
+
+        var length = (long)fixedLength + ((long)count * itemLength);
         return length <= int.MaxValue &&
             LittleEndian.IsRangeWithin(offset, length, data.Length)
                 ? (int)length
@@ -513,9 +577,116 @@ public static class SceneFile
         return Windows1252.GetString(end < 0 ? slot : slot[..end]);
     }
 
-    private static bool IsMovieScene(ReadOnlySpan<byte> data) =>
-        data.Length >= Gen3PreambleLength && OpensWith(data, 0, SceneCode) &&
-        ReadSelfPath(data).EndsWith(".sb4", StringComparison.OrdinalIgnoreCase);
+    private static SceneDialect ReadDialect(ReadOnlySpan<byte> data)
+    {
+        if (data.Length < Gen3PreambleLength || !OpensWith(data, 0, SceneCode))
+        {
+            return SceneDialect.Other;
+        }
+
+        var selfPath = ReadSelfPath(data);
+        if (selfPath.EndsWith(".sb4", StringComparison.OrdinalIgnoreCase))
+        {
+            return SceneDialect.Movie;
+        }
+
+        return selfPath.EndsWith(".sb5", StringComparison.OrdinalIgnoreCase)
+            ? SceneDialect.LightsCameraPants
+            : SceneDialect.Other;
+    }
+
+    private static bool IsGeneration3(SceneDialect dialect) =>
+        dialect is SceneDialect.Movie or SceneDialect.LightsCameraPants;
+
+    private static bool CanReadComposite(
+        string code,
+        int version,
+        SceneDialect dialect,
+        CompositeStage state)
+    {
+        if (dialect != SceneDialect.LightsCameraPants)
+        {
+            return true;
+        }
+
+        if (state != CompositeStage.None)
+        {
+            if (!string.Equals(code, ExpectedCompositeCode(state), StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            return state switch
+            {
+                CompositeStage.ItemModel or CompositeStage.NpcModel or CompositeStage.PcModel or
+                    CompositeStage.DoorModel => version == 3,
+                CompositeStage.ItemAnimation or CompositeStage.NpcAnimation or
+                    CompositeStage.PcAnimation or CompositeStage.DoorAnimation =>
+                    version is >= 8 and <= short.MaxValue,
+                CompositeStage.NpcIdle => version == 0,
+                _ => true,
+            };
+        }
+
+        // In LCP these tags are derived suffixes, not independent scene-level objects. Requiring
+        // their owner chain prevents a fallback landing inside payload from manufacturing one.
+        return code is not (AnimationCode or WalkCode or IdleCode);
+    }
+
+    private static string ExpectedCompositeCode(CompositeStage state) =>
+        state switch
+        {
+            CompositeStage.ItemModel or CompositeStage.NpcModel or CompositeStage.PcModel or
+                CompositeStage.DoorModel => ModelCode,
+            CompositeStage.ItemAnimation or CompositeStage.NpcAnimation or
+                CompositeStage.PcAnimation or CompositeStage.DoorAnimation => AnimationCode,
+            CompositeStage.NpcWalk or CompositeStage.PcWalk => WalkCode,
+            CompositeStage.NpcIdle => IdleCode,
+            _ => "",
+        };
+
+    private static int CompositeTrailingLength(
+        SceneDialect dialect,
+        CompositeStage state) =>
+        dialect == SceneDialect.LightsCameraPants && state == CompositeStage.ItemAnimation
+            ? ItemTrailerLength
+            : 0;
+
+    private static CompositeStage NextCompositeState(
+        SceneDialect dialect,
+        CompositeStage state,
+        string code,
+        int version)
+    {
+        if (dialect != SceneDialect.LightsCameraPants)
+        {
+            return CompositeStage.None;
+        }
+
+        return state switch
+        {
+            CompositeStage.ItemModel => CompositeStage.ItemAnimation,
+            CompositeStage.ItemAnimation => CompositeStage.None,
+            CompositeStage.NpcModel => CompositeStage.NpcAnimation,
+            CompositeStage.NpcAnimation => CompositeStage.NpcWalk,
+            CompositeStage.NpcWalk => CompositeStage.NpcIdle,
+            CompositeStage.NpcIdle => CompositeStage.None,
+            CompositeStage.PcModel => CompositeStage.PcAnimation,
+            CompositeStage.PcAnimation => CompositeStage.PcWalk,
+            CompositeStage.PcWalk => CompositeStage.None,
+            CompositeStage.DoorModel => CompositeStage.DoorAnimation,
+            CompositeStage.DoorAnimation => CompositeStage.None,
+            _ when version != ExtendedDynamicRootVersion => CompositeStage.None,
+            _ => code switch
+            {
+                ItemCode or InventoryCode => CompositeStage.ItemModel,
+                NpcCode => CompositeStage.NpcModel,
+                PlayerCharacterCode => CompositeStage.PcModel,
+                DoorCode => CompositeStage.DoorModel,
+                _ => CompositeStage.None,
+            },
+        };
+    }
 
     /// <summary>
     /// Walks the record stream, preferring the reading where no record grows.
@@ -530,20 +701,41 @@ public static class SceneFile
         start == Gen3PreambleLength && data.Length >= start + DoneLength &&
         OpensWith(data, data.Length - DoneLength, DoneCode);
 
-    private static List<SceneRecord> Walk(byte[] data, int start, int end, bool movieScene)
+    private static List<SceneRecord> Walk(
+        byte[] data,
+        int start,
+        int end,
+        SceneDialect dialect,
+        out bool isComplete)
     {
-        var straight = Read(data, start, end, resolveBlocks: false, movieScene);
-        if (Consumed(straight, start) == end)
+        var straight = Read(
+            data,
+            start,
+            end,
+            resolveBlocks: false,
+            dialect,
+            out var straightIsComplete);
+        if (straightIsComplete)
         {
+            isComplete = true;
             return straight;
         }
 
-        var resolved = Read(data, start, end, resolveBlocks: true, movieScene);
-        return Consumed(resolved, start) == end ? resolved : straight;
+        var resolved = Read(
+            data,
+            start,
+            end,
+            resolveBlocks: true,
+            dialect,
+            out var resolvedIsComplete);
+        isComplete = resolvedIsComplete;
+        return resolvedIsComplete ? resolved : straight;
     }
 
     private static int Consumed(List<SceneRecord> records, int start) =>
-        records.Count > 0 ? records[^1].Offset + records[^1].Length : start;
+        records.Count > 0
+            ? records[^1].Offset + records[^1].Length + records[^1].TrailingLength
+            : start;
 
     /// <summary>
     /// Reads records from <paramref name="start"/>, backtracking over block counts when asked.
@@ -559,30 +751,59 @@ public static class SceneFile
         int start,
         int end,
         bool resolveBlocks,
-        bool movieScene)
+        SceneDialect dialect,
+        out bool isComplete)
     {
         var records = new List<SceneRecord>();
         var blocks = new List<int>();
-        var exhausted = new bool[end + 1];
+        var beforeStates = new List<CompositeStage>();
+        var exhausted = new HashSet<(int Offset, CompositeStage State)>();
         var limit = resolveBlocks ? MaxBlocks : 1;
         var offset = start;
         var block = 0;
+        var state = CompositeStage.None;
 
-        while (offset < end)
+        // Reaching the physical boundary is success only when an inherited LCP serializer chain is
+        // also finished. A root at EOF has consumed the bytes, but it has not produced a valid
+        // object stream if its mandatory MODL/ANIM/etc. suffix is absent.
+        while (offset < end || state != CompositeStage.None)
         {
-            var length = Extend(data, offset, end, ref block, limit, exhausted, movieScene);
+            var canRead = LittleEndian.IsRangeWithin(offset, MinRecordLength, end);
+            var code = canRead ? LittleEndian.TagReversed(data, offset) : "";
+            var version = canRead ? LittleEndian.U16(data, offset + 4) : 0;
+            canRead = canRead && CanReadComposite(code, version, dialect, state);
+            var trailingLength = canRead
+                ? CompositeTrailingLength(dialect, state)
+                : 0;
+            var nextState = canRead
+                ? NextCompositeState(dialect, state, code, version)
+                : state;
+            var length = canRead
+                ? Extend(
+                    data,
+                    offset,
+                    end,
+                    ref block,
+                    limit,
+                    trailingLength,
+                    nextState,
+                    exhausted,
+                    dialect)
+                : 0;
             if (length > 0)
             {
-                records.Add(Build(data, offset, length, block));
+                records.Add(Build(data, offset, length, trailingLength, block));
                 blocks.Add(block);
-                offset += length;
+                beforeStates.Add(state);
+                state = nextState;
+                offset += length + trailingLength;
                 block = 0;
                 continue;
             }
 
             // Nothing fits here, so this offset can never start a record: say so, then reopen the
             // record before it on its next block count. With no record before it, the walk is over.
-            exhausted[offset] = true;
+            exhausted.Add((offset, state));
             if (!resolveBlocks || records.Count == 0)
             {
                 break;
@@ -590,10 +811,13 @@ public static class SceneFile
 
             offset = records[^1].Offset;
             block = blocks[^1] + 1;
+            state = beforeStates[^1];
             records.RemoveAt(records.Count - 1);
             blocks.RemoveAt(blocks.Count - 1);
+            beforeStates.RemoveAt(beforeStates.Count - 1);
         }
 
+        isComplete = offset == end && state == CompositeStage.None;
         return records;
     }
 
@@ -613,10 +837,12 @@ public static class SceneFile
         int end,
         ref int block,
         int limit,
-        bool[] exhausted,
-        bool movieScene)
+        int trailingLength,
+        CompositeStage nextState,
+        HashSet<(int Offset, CompositeStage State)> exhausted,
+        SceneDialect dialect)
     {
-        if (BaseLength(data, offset, movieScene) is not { } baseLength ||
+        if (BaseLength(data, offset, dialect) is not { } baseLength ||
             baseLength < MinRecordLength)
         {
             return 0;
@@ -627,24 +853,32 @@ public static class SceneFile
         // remove.
         var code = LittleEndian.TagReversed(data, offset);
         var version = LittleEndian.U16(data, offset + 4);
-        if (HasExactBlockCount(code, version, movieScene))
+        if (HasExactBlockCount(code, version, dialect))
         {
             limit = 1;
         }
 
         for (; block < limit; block++)
         {
-            var length = baseLength + (block * BlockSize);
-
-            // Past the end of the record stream, and every longer reading is further past it. The
-            // four-byte DONE sentinel is deliberately outside this bound, so no table row can
-            // absorb it as payload.
-            if (!LittleEndian.IsRangeWithin(offset, length, end))
+            var candidateLength = (long)baseLength + ((long)block * BlockSize);
+            if (candidateLength > int.MaxValue)
             {
                 break;
             }
 
-            if (!exhausted[offset + length])
+            var length = (int)candidateLength;
+            var advance = candidateLength + trailingLength;
+
+            // Past the end of the record stream, and every longer reading is further past it. The
+            // four-byte DONE sentinel is deliberately outside this bound, so no table row can
+            // absorb it as payload.
+            if (!LittleEndian.IsRangeWithin(offset, advance, end))
+            {
+                break;
+            }
+
+            var landing = offset + (int)advance;
+            if (!exhausted.Contains((landing, nextState)))
             {
                 return length;
             }
@@ -653,19 +887,30 @@ public static class SceneFile
         return 0;
     }
 
-    private static bool HasExactBlockCount(string code, int version, bool movieScene) =>
+    private static bool HasExactBlockCount(
+        string code,
+        int version,
+        SceneDialect dialect) =>
         code switch
         {
-            MusicCode or ModelCode => true,
+            GridCode or CameraCode or MusicCode or ModelCode => true,
             SpotCode or Actor2dCode or Object2dCode or MovieCode or BinkCode
                 when version == CompactDynamicRootVersion => true,
             NpcCode or ItemCode or PlayerCharacterCode or InventoryCode or DoorCode
                 when version == ExtendedDynamicRootVersion => true,
-            IdleCode when movieScene && version is 0 or 1 => true,
+            AnimationCode or WalkCode when IsGeneration3(dialect) => true,
+            IdleCode when dialect == SceneDialect.Movie && version is 0 or 1 => true,
+            IdleCode when dialect == SceneDialect.LightsCameraPants && version == 0 => true,
+            EventCode when IsGeneration3(dialect) => true,
             _ => false,
         };
 
-    private static SceneRecord Build(byte[] data, int offset, int length, int blocks) =>
+    private static SceneRecord Build(
+        byte[] data,
+        int offset,
+        int length,
+        int trailingLength,
+        int blocks) =>
         new()
         {
             Code = LittleEndian.TagReversed(data, offset),
@@ -674,5 +919,34 @@ public static class SceneFile
             Length = length,
             ExtraBlocks = blocks,
             Data = data.AsMemory(offset, length),
+            TrailingData = data.AsMemory(offset + length, trailingLength),
         };
+
+    private enum SceneDialect
+    {
+        Other,
+        Movie,
+        LightsCameraPants,
+    }
+
+    /// <summary>
+    /// The next inherited serializer chunk required by an LCP root record. The tag stream is flat,
+    /// but these chunks are not independent objects: each one is emitted by its owner's base-class
+    /// save chain in this exact order.
+    /// </summary>
+    private enum CompositeStage
+    {
+        None,
+        ItemModel,
+        ItemAnimation,
+        NpcModel,
+        NpcAnimation,
+        NpcWalk,
+        NpcIdle,
+        PcModel,
+        PcAnimation,
+        PcWalk,
+        DoorModel,
+        DoorAnimation,
+    }
 }

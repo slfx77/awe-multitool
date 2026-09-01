@@ -152,12 +152,13 @@ public sealed class SceneDocument
 /// is not proof that the guessed allocation is unique.
 /// </para>
 /// <para>
-/// Four record shapes have field-backed lengths rather than only tabled ones. <c>GRID</c> states its
+/// Five record shapes have field-backed lengths rather than only tabled ones. <c>GRID</c> states its
 /// raster extent; the camera carries an optional minigame tile map; <c>MUSC</c>'s word is a 512-byte
-/// block count rather than a class version; and <c>MODL</c> carries its count at +10. Other
-/// generation-3 records also grow in whole 512-byte blocks, but their count fields remain unknown.
-/// The reader resolves those by requiring the stream to close on a record boundary — which is a
-/// search, and is why <see cref="SceneRecord.ExtraBlocks"/> is reported rather than hidden.
+/// block count rather than a class version; <c>MODL</c> carries its count at +10; and generation-3
+/// <c>SPOT</c> version 40 carries two dynamically separated list counts. Other generation-3 records
+/// also grow in whole 512-byte blocks, but their count fields remain unknown. The reader resolves
+/// those by requiring the stream to close on a record boundary — which is a search, and is why
+/// <see cref="SceneRecord.ExtraBlocks"/> is reported rather than hidden.
 /// </para>
 /// </remarks>
 public static class SceneFile
@@ -181,6 +182,14 @@ public static class SceneFile
     private const string ModelCode = "MODL";
 
     private const int ModelBlockCountOffset = 10;
+
+    /// <summary>The generation-3 spotlight record with two variable-length string lists.</summary>
+    private const string SpotCode = "SPOT";
+
+    private const int DynamicSpotVersion = 40;
+    private const int SpotFirstCountOffset = 866;
+    private const int SpotFirstListOffset = 868;
+    private const int SpotFixedLength = 1420;
 
     /// <summary>The four-byte sentinel that closes every generation-3 record stream.</summary>
     private const string DoneCode = "DONE";
@@ -253,8 +262,9 @@ public static class SceneFile
 
     /// <summary>
     /// The known length of one record, or <see langword="null"/> when its class is unknown. Includes
-    /// field-backed variable data such as <c>GRID</c>, <c>CAMR</c>, <c>MUSC</c> and <c>MODL</c>,
-    /// but excludes the fallback-guessed blocks of the still-unresolved growable classes.
+    /// field-backed variable data such as <c>GRID</c>, <c>CAMR</c>, <c>MUSC</c>, <c>MODL</c> and
+    /// generation-3 <c>SPOT</c> version 40, but excludes the fallback-guessed blocks of the still
+    /// unresolved growable classes.
     /// </summary>
     internal static int? BaseLength(ReadOnlySpan<byte> data, int offset)
     {
@@ -272,6 +282,7 @@ public static class SceneFile
             CameraCode => CameraLength(data, offset, version),
             MusicCode => MusicLength(version),
             ModelCode => ModelLength(data, offset, version),
+            SpotCode when version == DynamicSpotVersion => SpotLength(data, offset),
             _ => SceneRecordTable.Default.SizeOf(code, version),
         };
     }
@@ -298,6 +309,37 @@ public static class SceneFile
 
         var blocks = LittleEndian.U16(data, offset + ModelBlockCountOffset);
         return fixedPart.Value + (blocks * BlockSize);
+    }
+
+    /// <summary>
+    /// Generation-3 <c>SPOT</c> version 40 stores two lists of pairs of 256-byte strings. The first
+    /// count is at +866; the second follows the first list, so its own address is data-dependent.
+    /// The 1,420-byte base includes both count words and the 550 fixed bytes after list two.
+    /// </summary>
+    private static int? SpotLength(ReadOnlySpan<byte> data, int offset)
+    {
+        if (!LittleEndian.IsRangeWithin(
+                (long)offset + SpotFirstCountOffset, sizeof(ushort), data.Length))
+        {
+            return null;
+        }
+
+        var firstCount = LittleEndian.U16(data, offset + SpotFirstCountOffset);
+        var secondCountOffset = (long)offset + SpotFirstListOffset +
+            ((long)firstCount * BlockSize);
+        if (secondCountOffset > int.MaxValue ||
+            !LittleEndian.IsRangeWithin(secondCountOffset, sizeof(ushort), data.Length))
+        {
+            return null;
+        }
+
+        var secondCount = LittleEndian.U16(data, (int)secondCountOffset);
+        var length = (long)SpotFixedLength +
+            ((long)(firstCount + secondCount) * BlockSize);
+        return length <= int.MaxValue &&
+            LittleEndian.IsRangeWithin(offset, length, data.Length)
+                ? (int)length
+                : null;
     }
 
     /// <summary>
@@ -484,10 +526,13 @@ public static class SceneFile
             return 0;
         }
 
-        // MUSC and MODL already state their exact block counts. Letting the fallback add another
-        // guessed block would turn a field-backed length back into the ambiguity they remove.
+        // MUSC, MODL, and SPOT v40 already state their exact block counts. Letting the fallback add
+        // another guessed block would turn a field-backed length back into the ambiguity they
+        // remove.
         var code = LittleEndian.TagReversed(data, offset);
-        if (code is MusicCode or ModelCode)
+        var version = LittleEndian.U16(data, offset + 4);
+        if (code is MusicCode or ModelCode ||
+            (code == SpotCode && version == DynamicSpotVersion))
         {
             limit = 1;
         }

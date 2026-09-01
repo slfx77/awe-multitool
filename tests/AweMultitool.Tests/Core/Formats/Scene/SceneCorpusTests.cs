@@ -225,6 +225,7 @@ public sealed class SceneCorpusTests(TestPaths paths)
 
         var scenes = 0;
         var complete = 0;
+        var exactDynamicSpots = 0;
 
         foreach (var file in build!.SceneFiles)
         {
@@ -262,6 +263,28 @@ public sealed class SceneCorpusTests(TestPaths paths)
                 Assert.Equal(0, model.ExtraBlocks);
             }
 
+            foreach (var spot in scene.Records.Where(static record =>
+                         record.Code == "SPOT" && record.Version == 40))
+            {
+                const int firstCountOffset = 866;
+                const int firstListOffset = 868;
+                const int fixedLength = 1420;
+                const int blockSize = 512;
+
+                var bytes = spot.Data.Span;
+                Assert.True(bytes.Length >= firstListOffset + sizeof(ushort));
+                var first = BinaryPrimitives.ReadUInt16LittleEndian(
+                    bytes.Slice(firstCountOffset, sizeof(ushort)));
+                var secondCountOffset = firstListOffset + (first * blockSize);
+                Assert.True(secondCountOffset + sizeof(ushort) <= bytes.Length);
+                var second = BinaryPrimitives.ReadUInt16LittleEndian(
+                    bytes.Slice(secondCountOffset, sizeof(ushort)));
+
+                Assert.Equal(fixedLength + ((first + second) * blockSize), spot.Length);
+                Assert.Equal(0, spot.ExtraBlocks);
+                exactDynamicSpots++;
+            }
+
             scenes++;
             if (scene.IsComplete)
             {
@@ -271,6 +294,7 @@ public sealed class SceneCorpusTests(TestPaths paths)
         }
 
         Assert.Equal(expectedScenes, scenes);
+        Assert.True(exactDynamicSpots > 0, $"{game}: no SPOT v40 records exercised the exact rule.");
         Assert.True(
             complete >= atLeastComplete,
             $"{game}: {complete} scenes consume every byte, down from {atLeastComplete}.");

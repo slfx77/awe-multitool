@@ -178,13 +178,36 @@ now computed and those rows are gone. The same boundary correction changed `BINK
 `EVNT` v1 from 522 to 518, added `EVNT` v2 at 1030, and changed `SPRT` v2 from 16 to 12. Each value is
 the unanimous gap to the next real record or to `DONE` over its corpus occurrences.
 
-### Generation-3 records that grow in blocks — **unfinished**
+### `SPOT` v40 — two dynamically separated string lists
+
+The Movie and Lights, Camera, Pants! loaders independently read the same version-40 layout. Its
+first list count is at +866; each entry is two `char[256]` strings, so the second count moves with
+the first list:
+
+```text
+a = u16(record + 866)
+b = u16(record + 868 + 512*a)
+length = 1420 + 512*(a + b)
+```
+
+There are 550 fixed bytes after list two. The following `SPRT` and optional `HOTS` chunks are
+separate records. Raw corpus validation found 448/448 range-valid Movie candidates and 574/574 LCP
+candidates landing exactly on the following `SPRT`; 235 of those records have at least one list
+entry. Two other literal LCP `TOPS`/v40 byte hits have out-of-range first counts and are false or
+misaligned payload matches. The reader range-checks both dynamic count locations and the calculated
+end, and treats an accepted v40 size as exact. Older SPOT versions retain their table/fallback path.
+
+The reusable Ghidra trace is `tools/ghidra/gen3/scripts/Gen3SpotDump.java`; the local address-level
+evidence is retained in the gitignored `TestOutput/gen3/SPOT-V40.md` working note.
+
+### Other generation-3 records that grow in blocks — **unfinished**
 
 Observed generation-3 codes that take lengths of `base + 512k` include `SPOT`, `NPCX`, `2DAN`,
 `PCXX`, `IDLE`, `ITEM` and `MODL`. The blocks hold script text — a grown `SPOT` reads
 `Look at Gas Pump`, `playa wheela, talk c`, `with Gas Pump` — so they are the room's extra verbs.
 
-The field counting the blocks has been found for two of the codes and not for the rest:
+The field counting the blocks has been found for `MODL` and the two-list layout above solves SPOT;
+the remaining classes are still unresolved:
 
 | code | count field | agreement |
 |---|---|---|
@@ -192,18 +215,19 @@ The field counting the blocks has been found for two of the codes and not for th
 | `MODL` v3 | `u16` at +10 | 506 / 506 |
 | `IDLE` v0 | `u16` at +8 (`base - 2`) | 183 / 184 |
 
-The exact `MODL` rule is implemented for both known versions and removed from fallback search.
+The exact `MODL` and SPOT v40 rules are implemented and removed from fallback search.
 `IDLE` remains there because of its one exception. Neither the +10 offset nor `base - 2` generalises:
-across the whole corpus the latter predicts the block count only 65% of the time, and an exhaustive
-search over every `u8`, `u16` and `u32` offset inside `SPOT`, `NPCX`, `2DAN` and `ITEM` — for the
-count, the count plus one, the byte length, and the population count of each field — finds nothing
-that agrees. Those classes probably carry more than one such list.
+across the whole corpus the latter predicts the block count only 65% of the time, and an earlier
+single-field search over every `u8`, `u16` and `u32` offset inside `SPOT`, `NPCX`, `2DAN` and `ITEM`
+found nothing that agreed. SPOT demonstrates why: its total comes from two counts, and the second
+field's offset depends on the first list. The other unresolved classes may use similar nested lists.
 
 Until that is settled the reader **resolves the count by requiring the stream to close** on a record
 boundary, trying block counts 0 through 39 and reporting the chosen value in
 `SceneRecord.ExtraBlocks` rather than hiding it. When a straight generation-3 walk fails, this
-fallback deliberately permits `base + 512k` on every tabled record except exact `MUSC` and `MODL`,
-not just the classes with observed block payloads above. Corpus-closing paths can therefore grow
+fallback deliberately permits `base + 512k` on every tabled record except exact `MUSC`, `MODL`,
+and SPOT v40, not just the classes with observed block payloads above. Corpus-closing paths can
+therefore grow
 records such as `SPRT`, `2DOB` and `WALK`; that broad search is a recovery heuristic, not a format
 claim. Independent enumeration finds at least two closing allocations in 122 of the 158 complete
 Movie scenes and 10 of the 157 complete LCP scenes; `ms_9` has three. The current walk deliberately

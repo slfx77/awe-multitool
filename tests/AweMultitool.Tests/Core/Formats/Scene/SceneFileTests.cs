@@ -81,6 +81,74 @@ public sealed class SceneFileTests
     }
 
     [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 0)]
+    [InlineData(0, 2)]
+    [InlineData(2, 3)]
+    public void SpotVersion40UsesBothDynamicListCounts(ushort first, ushort second)
+    {
+        var data = BuildSpotVersion40(first, second);
+        var scene = SceneFile.Parse(data, "spot.sb4");
+
+        Assert.True(scene.IsComplete);
+        var spot = Assert.Single(scene.OfCode("SPOT"));
+        Assert.Equal(SpotFixedLength + ((first + second) * BlockSize), spot.Length);
+        Assert.Equal(0, spot.ExtraBlocks);
+    }
+
+    [Fact]
+    public void SpotSecondCountFollowsTheFirstListRatherThanItsBaseSlot()
+    {
+        var data = BuildSpotVersion40(first: 1, second: 2);
+        var spotOffset = PreambleLength + CameraLength;
+
+        // This is list-one payload when the first count is nonzero. Reading it as count two would
+        // either run out of bounds or manufacture a much larger record.
+        BinaryPrimitives.WriteUInt16LittleEndian(
+            data.AsSpan(spotOffset + SpotFirstListOffset), ushort.MaxValue);
+
+        var scene = SceneFile.Parse(data, "spot-dynamic-second.sb4");
+
+        Assert.True(scene.IsComplete);
+        var spot = Assert.Single(scene.OfCode("SPOT"));
+        Assert.Equal(SpotFixedLength + (3 * BlockSize), spot.Length);
+        Assert.Equal(0, spot.ExtraBlocks);
+    }
+
+    [Theory]
+    [InlineData(ushort.MaxValue, 0)]
+    [InlineData(0, 1)]
+    public void SpotVersion40RejectsOutOfRangeCounts(ushort first, ushort second)
+    {
+        var data = BuildGeneration3(
+            new SyntheticRecord("TOPS", SpotVersion, SpotFixedLength),
+            new SyntheticRecord("KLAW", 0, 6));
+        var spotOffset = PreambleLength + CameraLength;
+        BinaryPrimitives.WriteUInt16LittleEndian(
+            data.AsSpan(spotOffset + SpotFirstCountOffset), first);
+        if (first == 0)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(
+                data.AsSpan(spotOffset + SpotFirstListOffset), second);
+        }
+
+        Assert.Null(SceneFile.BaseLength(data, spotOffset));
+        Assert.False(SceneFile.Parse(data, "spot-invalid.sb4").IsComplete);
+    }
+
+    [Fact]
+    public void SpotVersion40CannotGrowPastItsDeclaredLists()
+    {
+        var data = BuildSpotVersion40(first: 0, second: 0, undeclaredBlocks: 1);
+        var scene = SceneFile.Parse(data, "spot-overrun.sb4");
+
+        Assert.False(scene.IsComplete);
+        var spot = Assert.Single(scene.OfCode("SPOT"));
+        Assert.Equal(SpotFixedLength, spot.Length);
+        Assert.Equal(0, spot.ExtraBlocks);
+    }
+
+    [Theory]
     [InlineData(39, true)]
     [InlineData(40, false)]
     public void BlockResolverTriesCountsZeroThroughThirtyNine(int blocks, bool expectedComplete)
@@ -129,6 +197,25 @@ public sealed class SceneFileTests
         return data;
     }
 
+    private static byte[] BuildSpotVersion40(
+        ushort first, ushort second, int undeclaredBlocks = 0)
+    {
+        var declaredLength = SpotFixedLength + ((first + second) * BlockSize);
+        var data = BuildGeneration3(
+            new SyntheticRecord(
+                "TOPS",
+                SpotVersion,
+                declaredLength + (undeclaredBlocks * BlockSize)),
+            new SyntheticRecord("KLAW", 0, 6));
+        var spotOffset = PreambleLength + CameraLength;
+        BinaryPrimitives.WriteUInt16LittleEndian(
+            data.AsSpan(spotOffset + SpotFirstCountOffset), first);
+        var secondCountOffset = spotOffset + SpotFirstListOffset + (first * BlockSize);
+        BinaryPrimitives.WriteUInt16LittleEndian(
+            data.AsSpan(secondCountOffset), second);
+        return data;
+    }
+
     private static void WriteTag(Span<byte> destination, int offset, string tag) =>
         Encoding.ASCII.GetBytes(tag, destination[offset..(offset + 4)]);
 
@@ -137,4 +224,8 @@ public sealed class SceneFileTests
     private const int PreambleLength = 4 + 256;
     private const int CameraLength = 4170;
     private const int BlockSize = 512;
+    private const ushort SpotVersion = 40;
+    private const int SpotFirstCountOffset = 866;
+    private const int SpotFirstListOffset = 868;
+    private const int SpotFixedLength = 1420;
 }

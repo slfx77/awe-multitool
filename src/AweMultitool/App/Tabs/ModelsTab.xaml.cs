@@ -1,8 +1,11 @@
+using System.Buffers.Binary;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using AweMultitool.Core.CommandLine;
 using AweMultitool.Core.Formats.Archives;
+using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
@@ -22,6 +25,15 @@ public enum ModelSource
 
     /// <summary>A 3ds Max ASCII export — the game's characters and animated props.</summary>
     Ase,
+
+    /// <summary>An older, uncompressed Granny 1 model.</summary>
+    Granny1,
+
+    /// <summary>A reflected and Oodle-compressed Granny 2 model.</summary>
+    Granny2,
+
+    /// <summary>An already converted glTF binary, loaded without rebuilding it.</summary>
+    Glb,
 }
 
 /// <summary>One selectable model.</summary>
@@ -39,6 +51,12 @@ public sealed class ModelEntry : ListRow
     /// surface, so they are listed under the character rather than beside it.
     /// </summary>
     public IReadOnlyList<string> AnimationPaths { get; init; } = [];
+
+    /// <summary>Whether this Granny 1 file contains one usable track per anonymous bone.</summary>
+    public bool HasOwnAnimation { get; init; }
+
+    /// <summary>The Granny 2 clip the user explicitly picked; never populated by discovery.</summary>
+    internal string? ExplicitAnimationPath { get; set; }
 
     /// <summary>The engine class that owns this mesh, when one does.</summary>
     public string? EngineClass { get; init; }
@@ -69,13 +87,17 @@ public sealed class ContainerEntry : ContainerRow
 public sealed partial class ModelsTab : UserControl, IDisposable
 {
     private readonly ObservableCollection<ListRow> _visible = [];
+    private readonly LatestOnlyJob _scanJob = new();
     private List<ListRow> _all = [];
     private GameTextureLibrary? _textures;
+    private GrannyTextureLibrary? _grannyTextures;
     private AseCompanionIndex? _companions;
+    private string? _modelRoot;
     private CancellationTokenSource? _previewCts;
     private byte[]? _lastGlb;
     private ModelDocument? _lastDocument;
     private string _lastStem = "model";
+    private string _lastTextureRelativeSource = "model.source";
     private bool _constructed;
     private bool _updatingAnimations;
     private bool _disposed;
@@ -129,8 +151,8 @@ public sealed partial class ModelsTab : UserControl, IDisposable
 
         _disposed = true;
         _folder?.Dispose();
-        _previewCts?.Cancel();
-        _previewCts?.Dispose();
+        _scanJob.Dispose();
+        CancelPreview();
         ModelViewer.Dispose();
     }
 
@@ -150,42 +172,176 @@ public sealed partial class ModelsTab : UserControl, IDisposable
         }
     }
 
-    private async Task LoadModelsAsync(string root)
+    private async void OpenModel_Click(object sender, RoutedEventArgs e)
     {
-        MainWindow.Instance?.SetStatus("Scanning for models…");
+        try
+        {
+            var picker = new FileOpenPicker();
+            picker.FileTypeFilter.Add(".grn");
+            picker.FileTypeFilter.Add(".gr2");
+            picker.FileTypeFilter.Add(".glb");
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(MainWindow.Instance));
+            var file = await picker.PickSingleFileAsync();
+            if (file is null)
+            {
+                return;
+            }
 
-        var (found, companions) = await Task.Run(() => Scan(root), CancellationToken.None);
+            ModelEntry entry;
+            if (Path.GetExtension(file.Path).Equals(".glb", StringComparison.OrdinalIgnoreCase))
+            {
+                entry = new ModelEntry
+                {
+                    Path = file.Path,
+                    DisplayName = Path.GetFileNameWithoutExtension(file.Path),
+                    Source = ModelSource.Glb,
+                    IsChild = false,
+                    Summary = "glTF binary",
+                };
+            }
+            else
+            {
+                var info = GrannyModelLoader.Inspect(file.Path);
+                if (!info.HasModel)
+                {
+                    throw new InvalidDataException($"{file.Name} does not contain a renderable model.");
+                }
 
-        _all = found;
-        _textures = new GameTextureLibrary(root);
-        _companions = companions;
-        ApplyFilter();
+                entry = new ModelEntry
+                {
+                    Path = file.Path,
+                    DisplayName = Path.GetFileNameWithoutExtension(file.Path),
+                    Source = info.IsGranny2 ? ModelSource.Granny2 : ModelSource.Granny1,
+                    HasOwnAnimation = info.HasOwnAnimation,
+                    IsChild = false,
+                    Summary = GrannySummary(info),
+                };
+            }
 
-        MainWindow.Instance?.SetStatus(
-            $"Found {found.OfType<ModelEntry>().Count()} character(s) and " +
-            $"{found.OfType<ContainerEntry>().Count()} container(s).");
+            // A direct file replaces the folder catalogue. Cancel its disk walk before publishing
+            // this row, or a slower folder scan could overwrite the explicitly opened model.
+            _scanJob.Cancel();
+            await ResetCatalogue();
+            _all = [entry];
+            FolderText.Text = file.Path;
+            FilterBox.Text = "";
+            ApplyFilter();
+            ExportAllButton.IsEnabled = true;
+            ModelList.SelectedItem = entry;
+            MainWindow.Instance?.SetStatus($"Opened {file.Name}.");
+        }
+        catch (Exception ex)
+        {
+            Report(ex);
+        }
     }
 
-    private static (List<ListRow> Entries, AseCompanionIndex? Companions) Scan(string openedRoot)
+    private async Task LoadModelsAsync(string root)
+    {
+        // A folder change invalidates all path-backed state before the first await. Apart from
+        // preventing stale exports, this ensures an older scan cannot leave its selected model on
+        // screen while the replacement catalogue is still being built.
+        var clearTask = ResetCatalogue();
+        MainWindow.Instance?.SetStatus("Scanning for models…");
+
+        // Start the latest-only job before yielding to the viewer clear, so two folder changes retain
+        // their invocation order even if one WebView operation completes before the other.
+        var scanTask = _scanJob.RunAsync(
+            token => Scan(root, token),
+            ShowCatalogue);
+        await clearTask;
+        await scanTask;
+    }
+
+    private void ShowCatalogue(ModelScanResult scan)
+    {
+        _all = scan.Entries;
+        _textures = new GameTextureLibrary(scan.Root);
+        _grannyTextures = new GrannyTextureLibrary(scan.Root);
+        _companions = scan.Companions;
+        _modelRoot = scan.Root;
+        ApplyFilter();
+        ExportAllButton.IsEnabled = scan.Entries.OfType<ModelEntry>().Any();
+
+        MainWindow.Instance?.SetStatus(
+            $"Found {scan.Entries.OfType<ModelEntry>().Count()} model(s) and " +
+            $"{scan.Entries.OfType<ContainerEntry>().Count()} container(s).");
+    }
+
+    private Task ResetCatalogue()
+    {
+        CancelPreview();
+        _all = [];
+        _textures = null;
+        _grannyTextures = null;
+        _companions = null;
+        _modelRoot = null;
+        ModelList.SelectedItem = null;
+        _visible.Clear();
+        ExportAllButton.IsEnabled = false;
+        var clearTask = ClearPreviewAndExportAsync();
+
+        DetailsName.Text = "Nothing selected";
+        DetailsFacts.Children.Clear();
+        DetailsNote.Visibility = Visibility.Collapsed;
+        PopulateAnimations();
+        return clearTask;
+    }
+
+    private void CancelPreview()
+    {
+        var previous = Interlocked.Exchange(ref _previewCts, null);
+        previous?.Cancel();
+        previous?.Dispose();
+    }
+
+    /// <summary>
+    /// Invalidates selection-derived output synchronously; only clearing the WebView itself is
+    /// asynchronous. Callers may therefore yield without leaving the previous model exportable.
+    /// </summary>
+    private Task ClearPreviewAndExportAsync()
+    {
+        _lastGlb = null;
+        _lastDocument = null;
+        SetExportEnabled(false);
+        ModelViewer.CaptureSource = null;
+        ModelViewer.CaptureOptions = null;
+        ModelViewer.SetLoading(false);
+        ModelViewer.SetError(null);
+        ModelViewer.SetInfo("");
+        return ModelViewer.ClearAsync();
+    }
+
+    private static ModelScanResult Scan(string openedRoot, CancellationToken cancellationToken)
     {
         // Anchor on the installed game. Opening the disc root would otherwise sweep the installer
         // payload beside it, which is both slow and a source of duplicate containers.
+        cancellationToken.ThrowIfCancellationRequested();
         var root = GameTextureLibrary.FindInstalledRoot(openedRoot);
+        cancellationToken.ThrowIfCancellationRequested();
         var entries = new List<ListRow>();
         AseCompanionIndex? companions = null;
         var table = AseClassTable.Default;
 
         // Characters, not files: bennystop, bennywalk and bennytalk are one character with three
         // animations, and the engine's own class table is what says so.
-        var aseDirectory = Directory.EnumerateFiles(root, "*.ase", SearchOption.AllDirectories)
-            .Select(Path.GetDirectoryName)
-            .FirstOrDefault(d => d is not null);
+        string? aseDirectory = null;
+        foreach (var asePath in Directory.EnumerateFiles(root, "*.ase", SearchOption.AllDirectories))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            aseDirectory = Path.GetDirectoryName(asePath);
+            if (aseDirectory is not null)
+            {
+                break;
+            }
+        }
 
         if (aseDirectory is not null)
         {
             companions = new AseCompanionIndex(aseDirectory, table);
             foreach (var character in companions.GroupCharacters())
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var animations = new List<string> { character.BasePath };
                 animations.AddRange(character.AnimationPaths);
 
@@ -203,13 +359,65 @@ public sealed partial class ModelsTab : UserControl, IDisposable
             }
         }
 
+        // Granny animation files often sit beside their models and share the same extension. Inspect
+        // their structure rather than guessing from names such as *_model or *_idle. Granny 2 clips
+        // are deliberately not attached here: choosing a separate clip remains an explicit action.
+        foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var extension = Path.GetExtension(file);
+            if (extension.Equals(".grn", StringComparison.OrdinalIgnoreCase) ||
+                extension.Equals(".gr2", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    var info = GrannyModelLoader.Inspect(file);
+                    if (!info.HasModel)
+                    {
+                        continue;
+                    }
+
+                    entries.Add(new ModelEntry
+                    {
+                        Path = file,
+                        DisplayName = Path.GetFileNameWithoutExtension(file),
+                        Source = info.IsGranny2 ? ModelSource.Granny2 : ModelSource.Granny1,
+                        HasOwnAnimation = info.HasOwnAnimation,
+                        IsChild = false,
+                        Summary = GrannySummary(info),
+                    });
+                }
+                catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or
+                    IOException or UnauthorizedAccessException)
+                {
+                    // One malformed or unreadable source does not hide the rest of the game.
+                }
+
+                continue;
+            }
+
+            if (extension.Equals(".glb", StringComparison.OrdinalIgnoreCase))
+            {
+                entries.Add(new ModelEntry
+                {
+                    Path = file,
+                    DisplayName = Path.GetFileNameWithoutExtension(file),
+                    Source = ModelSource.Glb,
+                    IsChild = false,
+                    Summary = "glTF binary",
+                });
+            }
+        }
+
         // Containers stay collapsed. A level holds hundreds of shapes, and listing them flat buries
         // the characters under them.
         foreach (var file in Directory.EnumerateFiles(root, "*.omt", SearchOption.AllDirectories))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
                 var data = File.ReadAllBytes(file);
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!OmtFile.IsOmt(data))
                 {
                     continue;
@@ -233,9 +441,28 @@ public sealed partial class ModelsTab : UserControl, IDisposable
             }
         }
 
-        return ([.. entries.OrderBy(Rank).ThenBy(row => row.DisplayName, StringComparer.OrdinalIgnoreCase)], companions);
+        cancellationToken.ThrowIfCancellationRequested();
+        return new ModelScanResult(
+            root,
+            [.. entries.OrderBy(Rank).ThenBy(row => row.DisplayName, StringComparer.OrdinalIgnoreCase)],
+            companions);
 
         static int Rank(ListRow entry) => entry is ModelEntry ? 0 : 1;
+    }
+
+    private sealed record ModelScanResult(
+        string Root,
+        List<ListRow> Entries,
+        AseCompanionIndex? Companions);
+
+    private static string GrannySummary(GrannyModelInfo info)
+    {
+        if (info.IsGranny2)
+        {
+            return "Granny 2";
+        }
+
+        return info.HasOwnAnimation ? "Granny 1 · own animation" : "Granny 1";
     }
 
     private static List<ModelEntry> LoadChildren(ContainerEntry container)
@@ -395,32 +622,47 @@ public sealed partial class ModelsTab : UserControl, IDisposable
         ExportPane.Visibility = details ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>
-    /// Fills the animation selector, labelling each by what the file adds to the character's name —
-    /// <c>bennywalk</c> under "benny" reads as "walk".
-    /// </summary>
-    private void PopulateAnimations()
+    /// <summary>Fills the animation selector without inferring a Granny clip from nearby files.</summary>
+    private void PopulateAnimations(bool selectExplicit = false)
     {
         var entry = ModelList.SelectedItem as ModelEntry;
-        var animations = entry?.AnimationPaths ?? [];
 
         _updatingAnimations = true;
         try
         {
             AnimationCombo.Items.Clear();
-            foreach (var animation in animations)
+            if (entry?.Source == ModelSource.Ase)
             {
-                var name = Path.GetFileNameWithoutExtension(animation);
-                var label = entry is not null && name.Length > entry.DisplayName.Length &&
-                            name.StartsWith(entry.DisplayName, StringComparison.OrdinalIgnoreCase)
-                    ? name[entry.DisplayName.Length..]
-                    : name;
-                AnimationCombo.Items.Add(label);
+                foreach (var animation in entry.AnimationPaths)
+                {
+                    var name = Path.GetFileNameWithoutExtension(animation);
+                    var label = name.Length > entry.DisplayName.Length &&
+                                name.StartsWith(entry.DisplayName, StringComparison.OrdinalIgnoreCase)
+                        ? name[entry.DisplayName.Length..]
+                        : name;
+                    AnimationCombo.Items.Add(label);
+                }
+            }
+            else if (entry?.Source == ModelSource.Granny1)
+            {
+                AnimationCombo.Items.Add("Bind pose");
+                if (entry.HasOwnAnimation)
+                {
+                    AnimationCombo.Items.Add("Own animation");
+                }
+            }
+            else if (entry?.Source == ModelSource.Granny2)
+            {
+                AnimationCombo.Items.Add("Bind pose");
+                if (entry.ExplicitAnimationPath is { } animationPath)
+                {
+                    AnimationCombo.Items.Add($"Clip: {Path.GetFileNameWithoutExtension(animationPath)}");
+                }
             }
 
             if (AnimationCombo.Items.Count > 0)
             {
-                AnimationCombo.SelectedIndex = 0;
+                AnimationCombo.SelectedIndex = selectExplicit && AnimationCombo.Items.Count > 1 ? 1 : 0;
             }
         }
         finally
@@ -428,35 +670,121 @@ public sealed partial class ModelsTab : UserControl, IDisposable
             _updatingAnimations = false;
         }
 
-        AnimationSection.Visibility = animations.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        var showAse = entry?.Source == ModelSource.Ase && entry.AnimationPaths.Count > 1;
+        var showGranny1 = entry is { Source: ModelSource.Granny1, HasOwnAnimation: true };
+        var showGranny2 = entry?.Source == ModelSource.Granny2;
+        AnimationSection.Visibility = showAse || showGranny1 || showGranny2
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        ExplicitAnimationButtons.Visibility = showGranny2
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        ClearAnimationButton.Visibility = showGranny2 && entry?.ExplicitAnimationPath is not null
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        AnimationNote.Text = entry?.Source switch
+        {
+            ModelSource.Granny1 =>
+                "Granny 1 bones are anonymous, so only this file's own animation can be used.",
+            ModelSource.Granny2 =>
+                "Choose the exact Granny 2 clip to apply. Nearby files are never guessed or attached automatically.",
+            _ => "",
+        };
+    }
+
+    private async void ChooseAnimation_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (ModelList.SelectedItem is not ModelEntry { Source: ModelSource.Granny2 } entry)
+            {
+                return;
+            }
+
+            var picker = new FileOpenPicker();
+            picker.FileTypeFilter.Add(".gr2");
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(MainWindow.Instance));
+            var file = await picker.PickSingleFileAsync();
+            if (file is null)
+            {
+                return;
+            }
+
+            if (!GrannyModelLoader.Inspect(file.Path).IsGranny2)
+            {
+                throw new InvalidDataException($"{file.Name} is not a Granny 2 file.");
+            }
+
+            entry.ExplicitAnimationPath = file.Path;
+            PopulateAnimations(selectExplicit: true);
+            await ShowSelectedAsync();
+        }
+        catch (Exception ex)
+        {
+            Report(ex);
+        }
+    }
+
+    private async void ClearAnimation_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (ModelList.SelectedItem is not ModelEntry { Source: ModelSource.Granny2 } entry)
+            {
+                return;
+            }
+
+            entry.ExplicitAnimationPath = null;
+            PopulateAnimations();
+            await ShowSelectedAsync();
+        }
+        catch (Exception ex)
+        {
+            Report(ex);
+        }
     }
 
     private async Task ShowSelectedAsync()
     {
         if (ModelList.SelectedItem is not ModelEntry entry)
         {
-            _lastGlb = null;
-            _lastDocument = null;
-            SetExportEnabled(false);
+            CancelPreview();
             DetailsName.Text = "Nothing selected";
             DetailsFacts.Children.Clear();
             DetailsNote.Visibility = Visibility.Collapsed;
-            await ModelViewer.ClearAsync();
+            await ClearPreviewAndExportAsync();
             return;
         }
 
         // Publish the replacement before cancelling, so a newer selection cannot be overwritten by
         // an older one resuming from its await.
         var cts = new CancellationTokenSource();
+        var token = cts.Token;
         var previous = Interlocked.Exchange(ref _previewCts, cts);
+
+        // Clear every artifact from the prior selection before cancellation or viewer setup can
+        // yield. In particular, an export click during conversion must never receive the old GLB.
+        var clearTask = ClearPreviewAndExportAsync();
+        DetailsName.Text = entry.DisplayName;
+        DetailsFacts.Children.Clear();
+        DetailsNote.Visibility = Visibility.Collapsed;
+        ModelViewer.SetLoading(true);
+        ModelViewer.SetInfo($"Converting {entry.DisplayName}…");
+
         if (previous is not null)
         {
             await previous.CancelAsync();
             previous.Dispose();
         }
 
-        var token = cts.Token;
+        await clearTask;
+        if (token.IsCancellationRequested || !ReferenceEquals(Volatile.Read(ref _previewCts), cts))
+        {
+            return;
+        }
+
         var textures = _textures;
+        var grannyTextures = _grannyTextures;
         var companions = _companions;
         var includeCollision = CollisionCheckBox.IsChecked == true;
 
@@ -468,9 +796,30 @@ public sealed partial class ModelsTab : UserControl, IDisposable
             path = entry.AnimationPaths[AnimationCombo.SelectedIndex];
         }
 
+        var animateOwnAnimation = entry.Source == ModelSource.Granny1 &&
+            AnimationCombo.SelectedIndex == 1;
+        var animationPath = entry.Source == ModelSource.Granny2 &&
+            AnimationCombo.SelectedIndex == 1
+                ? entry.ExplicitAnimationPath
+                : null;
+
         _lastStem = entry.Source == ModelSource.Ase
             ? Path.GetFileNameWithoutExtension(path)
             : entry.DisplayName;
+        var textureSourcePath = entry.Source == ModelSource.Ase ? path : entry.Path;
+        _lastTextureRelativeSource = GrannyExportLayout.RelativeSourcePath(
+            textureSourcePath, _modelRoot);
+        if (entry.Source == ModelSource.Shape)
+        {
+            var parent = Path.GetDirectoryName(_lastTextureRelativeSource);
+            var fileName =
+                $"{Path.GetFileNameWithoutExtension(_lastTextureRelativeSource)}-shape-" +
+                $"{entry.ChunkId.ToString(CultureInfo.InvariantCulture)}" +
+                Path.GetExtension(_lastTextureRelativeSource);
+            _lastTextureRelativeSource = string.IsNullOrEmpty(parent)
+                ? fileName
+                : Path.Combine(parent, fileName);
+        }
 
         await ModelViewer.InitializeAsync();
         if (token.IsCancellationRequested)
@@ -478,15 +827,21 @@ public sealed partial class ModelsTab : UserControl, IDisposable
             return;
         }
 
-        ModelViewer.SetError(null);
-        ModelViewer.SetLoading(true);
-        ModelViewer.SetInfo($"Converting {entry.DisplayName}…");
         await ModelViewer.SetViewerStatusAsync("Converting…");
 
         try
         {
             var result = await Task.Run(
-                () => Convert(entry, path, includeCollision, textures, companions), token);
+                () => Convert(
+                    entry,
+                    path,
+                    includeCollision,
+                    textures,
+                    grannyTextures,
+                    companions,
+                    animateOwnAnimation,
+                    animationPath),
+                token);
 
             if (token.IsCancellationRequested || !ReferenceEquals(Volatile.Read(ref _previewCts), cts))
             {
@@ -509,48 +864,131 @@ public sealed partial class ModelsTab : UserControl, IDisposable
                 return;
             }
 
-            var frames = result.Frames > 1 ? $" · {result.Frames} frames" : "";
-            ModelViewer.SetInfo(
-                $"{result.Triangles:N0} triangles · {result.Document!.Textures.Count} texture(s){frames} · " +
-                $"{result.Glb.Length / 1024:N0} KB");
+            if (result.Document is { } document)
+            {
+                var frames = result.Frames > 1 ? $" · {result.Frames} frames" : "";
+                ModelViewer.SetInfo(
+                    $"{result.Triangles:N0} triangles · {document.Textures.Count} texture(s){frames} · " +
+                    $"{result.Glb.Length / 1024:N0} KB");
+            }
+            else
+            {
+                ModelViewer.SetInfo($"glTF binary · {result.Glb.Length / 1024:N0} KB");
+            }
 
-            ModelViewer.CaptureSource = path;
+            // ASE animation choices are separate source files, unlike Granny 2 where the selected
+            // clip is an explicit option applied to the model. Point P/capture at what was actually
+            // converted so the copied command reproduces the preview.
+            ModelViewer.CaptureSource = entry.Source == ModelSource.Ase ? path : entry.Path;
+            string? captureOptions;
+            if (entry.Source == ModelSource.Shape)
+            {
+                captureOptions = $"--shape-id {entry.ChunkId.ToString(CultureInfo.InvariantCulture)}";
+                if (includeCollision)
+                {
+                    captureOptions += " --collision";
+                }
+            }
+            else if (animationPath is not null)
+            {
+                captureOptions = $"--animation {PowerShellCommandText.QuoteLiteral(animationPath)}";
+            }
+            else if (animateOwnAnimation)
+            {
+                captureOptions = "--animate";
+            }
+            else
+            {
+                captureOptions = null;
+            }
+
+            ModelViewer.CaptureOptions = captureOptions;
             await ModelViewer.LoadGlbAsync(result.Glb, isLevel: false, preserveCamera: false);
-            MainWindow.Instance?.SetStatus($"Loaded {entry.DisplayName}.");
+            if (!token.IsCancellationRequested &&
+                ReferenceEquals(Volatile.Read(ref _previewCts), cts))
+            {
+                MainWindow.Instance?.SetStatus($"Loaded {entry.DisplayName}.");
+            }
         }
         catch (OperationCanceledException)
         {
             // Superseded by a newer selection.
         }
-        catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or IOException)
+        catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or
+            IOException or UnauthorizedAccessException)
         {
+            if (token.IsCancellationRequested ||
+                !ReferenceEquals(Volatile.Read(ref _previewCts), cts))
+            {
+                return;
+            }
+
             ModelViewer.SetLoading(false);
             ModelViewer.SetError($"{entry.DisplayName}: {ex.Message}");
+            ModelViewer.SetInfo("");
+            _lastGlb = null;
+            _lastDocument = null;
+            ModelViewer.CaptureSource = null;
+            ModelViewer.CaptureOptions = null;
+            SetExportEnabled(false);
         }
     }
 
     /// <summary>
     /// Describes what was loaded, including the ways the shipped data falls short — an authoring
-    /// file nothing references, or a pose with no texture coordinates anywhere to borrow.
+    /// file nothing references, or a source for which no texture could be resolved.
     /// </summary>
     private void UpdateDetails(ModelEntry entry, string path, ConversionResult result)
     {
         DetailsName.Text = entry.DisplayName;
         DetailsFacts.Children.Clear();
 
-        if (entry.Source == ModelSource.Ase)
+        switch (entry.Source)
         {
-            Fact("File", Path.GetFileName(path));
-            Fact("Engine class", entry.EngineClass ?? "none — nothing in the game loads this file");
-        }
-        else
-        {
-            Fact("Container", Path.GetFileName(entry.Path));
-            Fact("Chunk", entry.ChunkId.ToString(CultureInfo.InvariantCulture));
+            case ModelSource.Ase:
+                Fact("File", Path.GetFileName(path));
+                Fact("Engine class", entry.EngineClass ?? "none — nothing in the game loads this file");
+                break;
+            case ModelSource.Shape:
+                Fact("Container", Path.GetFileName(entry.Path));
+                Fact("Chunk", entry.ChunkId.ToString(CultureInfo.InvariantCulture));
+                break;
+            case ModelSource.Granny1:
+                Fact("File", Path.GetFileName(entry.Path));
+                Fact("Format", "Granny 1");
+                Fact("Animation", AnimationCombo.SelectedIndex == 1 ? "own file" : "bind pose");
+                break;
+            case ModelSource.Granny2:
+                Fact("File", Path.GetFileName(entry.Path));
+                Fact("Format", "Granny 2");
+                Fact(
+                    "Animation",
+                    AnimationCombo.SelectedIndex == 1 && entry.ExplicitAnimationPath is { } clipPath
+                        ? Path.GetFileName(clipPath)
+                        : "bind pose");
+                break;
+            case ModelSource.Glb:
+                Fact("File", Path.GetFileName(entry.Path));
+                Fact("Format", "glTF binary (loaded directly)");
+                break;
         }
 
         Fact("Triangles", result.Triangles.ToString("N0", CultureInfo.InvariantCulture));
-        Fact("Textures", (result.Document?.Textures.Count ?? 0).ToString(CultureInfo.InvariantCulture));
+        if (result.Document is { } document)
+        {
+            Fact("Textures", document.Textures.Count.ToString(CultureInfo.InvariantCulture));
+            if (entry.Source is ModelSource.Granny1 or ModelSource.Granny2)
+            {
+                Fact(
+                    "Bones",
+                    document.Skins.Sum(skin => skin.JointNodeIndices.Length)
+                        .ToString(CultureInfo.InvariantCulture));
+                Fact(
+                    "Clips",
+                    document.SkeletalAnimations.Count.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+
         if (result.Frames > 1)
         {
             Fact("Frames", result.Frames.ToString(CultureInfo.InvariantCulture));
@@ -564,9 +1002,27 @@ public sealed partial class ModelsTab : UserControl, IDisposable
 
         if (result.Glb is not null && result.Document is { Textures.Count: 0 })
         {
-            notes.Add(
-                "No texture coordinates, and no sibling of matching topology to borrow them from, " +
-                "so this renders untextured — which is all the file contains.");
+            notes.Add(entry.Source switch
+            {
+                ModelSource.Ase =>
+                    "No game texture was resolved for this ASE surface; any authored texture " +
+                    "coordinates are preserved.",
+                ModelSource.Shape =>
+                    "This OMT shape did not yield a decodable texture; any authored texture " +
+                    "coordinates are preserved.",
+                ModelSource.Granny1 =>
+                    "No decodable internal or external texture was resolved for this Granny 1 " +
+                    "model; any authored texture coordinates are preserved.",
+                ModelSource.Granny2 =>
+                    "No decodable internal or external texture was resolved for this Granny 2 " +
+                    "model; any authored texture coordinates are preserved.",
+                _ => "No decoded texture was attached to this model.",
+            });
+        }
+
+        if (entry.Source == ModelSource.Glb)
+        {
+            notes.Add("This existing GLB is passed to the viewer and exported without rebuilding it.");
         }
 
         DetailsNote.Text = string.Join(" ", notes);
@@ -591,32 +1047,76 @@ public sealed partial class ModelsTab : UserControl, IDisposable
 
     private static ConversionResult Convert(
         ModelEntry entry, string path, bool includeCollision,
-        GameTextureLibrary? textures, AseCompanionIndex? companions)
+        GameTextureLibrary? textures,
+        GrannyTextureLibrary? grannyTextures,
+        AseCompanionIndex? companions,
+        bool animateOwnAnimation,
+        string? animationPath)
     {
-        ModelDocument document;
+        ModelDocument? document;
         var frames = 1;
 
-        if (entry.Source == ModelSource.Ase)
+        switch (entry.Source)
         {
-            var scene = AseParser.ParseFile(path);
-            document = AseSceneBuilder.Build(scene, textures, companions?.FindDonor(scene, path));
-            frames = document.Animation?.FrameTimes.Count ?? 1;
-        }
-        else
-        {
-            var data = File.ReadAllBytes(path);
-            var shape = OmtFile.GetFileList(data)
-                .FirstOrDefault(e => e.Directory == OmtFile.ShapeType && e.Id == entry.ChunkId);
-            if (shape is null)
-            {
-                return new ConversionResult(null, 0, 1, null);
-            }
+            case ModelSource.Ase:
+                var scene = AseParser.ParseFile(path);
+                document = AseSceneBuilder.Build(scene, textures, companions?.FindDonor(scene, path));
+                frames = document.Animation?.FrameTimes.Count ?? 1;
+                break;
+            case ModelSource.Shape:
+                var data = File.ReadAllBytes(path);
+                var shape = OmtFile.GetFileList(data)
+                    .FirstOrDefault(e => e.Directory == OmtFile.ShapeType && e.Id == entry.ChunkId);
+                if (shape is null)
+                {
+                    return new ConversionResult(null, 0, 1, null);
+                }
 
-            document = OmSceneBuilder.BuildShape(data, shape, entry.DisplayName, includeCollision);
+                document = OmSceneBuilder.BuildShape(data, shape, entry.DisplayName, includeCollision);
+                break;
+            case ModelSource.Granny1:
+            case ModelSource.Granny2:
+                document = grannyTextures is null
+                    ? GrannyModelLoader.Load(path, animateOwnAnimation, animationPath)
+                    : GrannyModelLoader.Load(
+                        path, grannyTextures, animateOwnAnimation, animationPath);
+                if (document is null)
+                {
+                    return new ConversionResult(null, 0, 1, null);
+                }
+
+                frames = AnimationFrameCount(document);
+                break;
+            case ModelSource.Glb:
+                var sourceGlb = File.ReadAllBytes(path);
+                ValidateGlb(sourceGlb, path);
+                return new ConversionResult(sourceGlb, 0, 1, null);
+            default:
+                throw new InvalidOperationException($"Unsupported model source {entry.Source}.");
         }
 
         var (glb, triangles) = GltfModelExporter.BuildGlbBytes(document);
         return new ConversionResult(glb, triangles, frames, document);
+    }
+
+    private static int AnimationFrameCount(ModelDocument document) =>
+        document.SkeletalAnimations
+            .SelectMany(clip =>
+                clip.Tracks.Select(track => track.Times.Count)
+                    .Concat(clip.MatrixTracks.Select(track => track.Times.Count)))
+            .DefaultIfEmpty(1)
+            .Max();
+
+    private static void ValidateGlb(byte[] data, string path)
+    {
+        const uint Magic = 0x46546c67;
+        if (data.Length < 12 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(data) != Magic ||
+            BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4)) != 2 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(8)) != data.Length)
+        {
+            throw new InvalidDataException($"{Path.GetFileName(path)} is not a valid glTF 2 binary.");
+        }
     }
 
     private async void ExportGlb_Click(object sender, RoutedEventArgs e)
@@ -628,13 +1128,17 @@ public sealed partial class ModelsTab : UserControl, IDisposable
                 return;
             }
 
+            // Keep the bytes and their name from the same selection if a shared-folder or
+            // selection change lands while the folder picker is open.
+            var stem = _lastStem;
+
             var folder = await PickFolderAsync();
             if (folder is null)
             {
                 return;
             }
 
-            var target = ArchiveExtractionPath.Resolve(folder, _lastStem + ".glb");
+            var target = ArchiveExtractionPath.Resolve(folder, stem + ".glb");
             await File.WriteAllBytesAsync(target, glb, CancellationToken.None);
             ExportStatus.Text = $"Wrote {Path.GetFileName(target)}.";
         }
@@ -653,15 +1157,20 @@ public sealed partial class ModelsTab : UserControl, IDisposable
                 return;
             }
 
+            var relativeSource = _lastTextureRelativeSource;
+
             var folder = await PickFolderAsync();
             if (folder is null)
             {
                 return;
             }
 
-            foreach (var texture in document.Textures)
+            for (var index = 0; index < document.Textures.Count; index++)
             {
-                var target = ArchiveExtractionPath.Resolve(folder, texture.Name + ".png");
+                var texture = document.Textures[index];
+                var target = GrannyExportLayout.TexturePath(
+                    folder, relativeSource, index + 1, texture.Name);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 await File.WriteAllBytesAsync(target, texture.PngBytes, CancellationToken.None);
             }
 
@@ -685,7 +1194,15 @@ public sealed partial class ModelsTab : UserControl, IDisposable
 
             var models = _all.OfType<ModelEntry>().ToList();
             var textures = _textures;
+            var grannyTextures = _grannyTextures;
             var companions = _companions;
+            var modelRoot = _modelRoot;
+            var plans = GrannyExportLayout.PlanSources(
+                models.Select(model => model.Path), modelRoot);
+            var relativeSources = plans.ToDictionary(
+                plan => plan.SourcePath,
+                plan => plan.RelativeSourcePath,
+                StringComparer.Ordinal);
 
             ExportProgress.Visibility = Visibility.Visible;
             ExportProgress.Maximum = models.Count;
@@ -693,23 +1210,46 @@ public sealed partial class ModelsTab : UserControl, IDisposable
             ExportStatus.Text = "Exporting…";
 
             var written = 0;
+            var failed = 0;
             foreach (var model in models)
             {
-                var result = await Task.Run(
-                    () => Convert(model, model.Path, includeCollision: false, textures, companions),
-                    CancellationToken.None);
-                if (result.Glb is not null)
+                try
                 {
-                    var target = ArchiveExtractionPath.Resolve(folder, model.DisplayName + ".glb");
-                    await File.WriteAllBytesAsync(target, result.Glb, CancellationToken.None);
-                    written++;
+                    var result = await Task.Run(
+                        () => Convert(
+                            model,
+                            model.Path,
+                            includeCollision: false,
+                            textures,
+                            grannyTextures,
+                            companions,
+                            animateOwnAnimation: false,
+                            animationPath: null),
+                        CancellationToken.None);
+                    if (result.Glb is not null)
+                    {
+                        var target = GrannyExportLayout.ModelPath(
+                            folder, relativeSources[model.Path]);
+                        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                        await File.WriteAllBytesAsync(target, result.Glb, CancellationToken.None);
+                        written++;
+                    }
                 }
-
-                ExportProgress.Value += 1;
+                catch (Exception ex)
+                {
+                    failed++;
+                    Report(ex);
+                }
+                finally
+                {
+                    ExportProgress.Value += 1;
+                }
             }
 
             ExportProgress.Visibility = Visibility.Collapsed;
-            ExportStatus.Text = $"Wrote {written} of {models.Count} model(s).";
+            ExportStatus.Text = failed == 0
+                ? $"Wrote {written} of {models.Count} model(s)."
+                : $"Wrote {written} of {models.Count} model(s); {failed} failed.";
         }
         catch (Exception ex)
         {

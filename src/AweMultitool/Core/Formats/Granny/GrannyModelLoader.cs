@@ -1,0 +1,279 @@
+using AweMultitool.Core.Formats.Mesh.Conversion;
+
+namespace AweMultitool.Core.Formats.Granny;
+
+/// <summary>The Granny generation and inexpensive model facts needed by source browsers.</summary>
+public sealed record GrannyModelInfo(
+    bool IsGranny2,
+    bool HasModel,
+    bool HasOwnAnimation);
+
+/// <summary>
+/// Loads one Granny model into the shared renderer-neutral document, with animation only when the
+/// caller asks for the model's own Granny 1 clip or supplies one exact Granny 2 source file.
+/// </summary>
+public static class GrannyModelLoader
+{
+    private const int GrnBone = 0x0506;
+    private const int GrnGeometry = 0x0601;
+    private const int GrnBinding = 0x0c03;
+    private const int GrnSurface = 0x0e06;
+    private const int GrnTrack = 0x1204;
+
+    /// <summary>
+    /// Loads a model and resolves external art from the installed payload containing it.
+    /// </summary>
+    /// <param name="animateOwnAnimation">
+    /// Plays a Granny 1 file's own self-contained clip. This is invalid for Granny 2, whose
+    /// animation selection is always an explicit file path.
+    /// </param>
+    /// <param name="animationPath">
+    /// An explicitly selected Granny 2 animation file. No sibling is discovered or guessed.
+    /// </param>
+    public static ModelDocument? Load(
+        string modelPath,
+        bool animateOwnAnimation = false,
+        string? animationPath = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
+        var textureLibrary = new GrannyTextureLibrary(FindInstallRoot(modelPath));
+        return Load(modelPath, textureLibrary, animateOwnAnimation, animationPath);
+    }
+
+    /// <summary>
+    /// Loads a model while reusing an installed game's texture index across multiple selections.
+    /// </summary>
+    public static ModelDocument? Load(
+        string modelPath,
+        GrannyTextureLibrary textureLibrary,
+        bool animateOwnAnimation = false,
+        string? animationPath = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
+        ArgumentNullException.ThrowIfNull(textureLibrary);
+        ValidateAnimationSelection(animateOwnAnimation, animationPath);
+
+        var modelData = File.ReadAllBytes(modelPath);
+        var modelName = Path.GetFileNameWithoutExtension(modelPath);
+        if (Gr2Container.IsGranny2(modelData))
+        {
+            if (animateOwnAnimation)
+            {
+                throw new ArgumentException(
+                    "A Granny 2 animation must be selected explicitly with animationPath.",
+                    nameof(animateOwnAnimation));
+            }
+
+            var modelTree = ParseGranny2(modelData, modelPath);
+            var document = animationPath is null
+                ? Gr2ModelBuilder.Build(
+                    modelTree,
+                    modelName,
+                    textureName => textureLibrary.Resolve(
+                        modelPath, textureName, allowSiblingFallback: false))
+                : BuildAnimatedGranny2(
+                    modelTree, modelPath, modelName, animationPath, textureLibrary);
+
+            if (animationPath is not null &&
+                (document is null || !HasAnimationChannels(document)))
+            {
+                throw new InvalidDataException(
+                    $"Animation '{Path.GetFileName(animationPath)}' has no channels matching " +
+                    $"model '{Path.GetFileName(modelPath)}'.");
+            }
+
+            return document;
+        }
+
+        if (!GrannyFile.IsGranny(modelData))
+        {
+            throw new InvalidDataException(
+                $"{Path.GetFileName(modelPath)} is not a Granny 1 or Granny 2 file.");
+        }
+
+        if (animationPath is not null)
+        {
+            throw new ArgumentException(
+                "A separate animation cannot be applied to an anonymous-bone Granny 1 model.",
+                nameof(animationPath));
+        }
+
+        var granny1Document = GrnModelBuilder.Build(
+            GrannyFile.Parse(modelData, Path.GetFileName(modelPath)),
+            modelName,
+            textureName => textureLibrary.Resolve(modelPath, textureName),
+            animateOwnAnimation);
+        if (animateOwnAnimation &&
+            (granny1Document is null || !HasAnimationChannels(granny1Document)))
+        {
+            throw new InvalidDataException(
+                $"{Path.GetFileName(modelPath)} does not contain a usable self-contained animation.");
+        }
+
+        return granny1Document;
+    }
+
+    /// <summary>
+    /// Reads only enough structure to decide whether a source browser should offer the file as a
+    /// model. It does not decode geometry, textures, or animation curves.
+    /// </summary>
+    public static GrannyModelInfo Inspect(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var data = File.ReadAllBytes(path);
+        if (Gr2Container.IsGranny2(data))
+        {
+            var tree = ParseGranny2(data, path);
+            return new GrannyModelInfo(
+                IsGranny2: true,
+                HasModel: HasRenderableGranny2Binding(tree),
+                HasOwnAnimation: false);
+        }
+
+        if (!GrannyFile.IsGranny(data))
+        {
+            throw new InvalidDataException(
+                $"{Path.GetFileName(path)} is not a Granny 1 or Granny 2 file.");
+        }
+
+        var file = GrannyFile.Parse(data, Path.GetFileName(path));
+        var records = file.Body?.Records ?? [];
+        var bones = records.Count(static record => record.Code == GrnBone);
+        var tracks = records.Count(static record => record.Code == GrnTrack);
+        var hasModel = bones > 0 &&
+            records.Any(static record => record.Code == GrnGeometry) &&
+            records.Any(static record => record.Code == GrnBinding) &&
+            records.Any(static record => record.Code == GrnSurface);
+        return new GrannyModelInfo(
+            IsGranny2: false,
+            HasModel: hasModel,
+            HasOwnAnimation: hasModel && tracks == bones);
+    }
+
+    private static ModelDocument? BuildAnimatedGranny2(
+        Gr2TypeTree modelTree,
+        string modelPath,
+        string modelName,
+        string animationPath,
+        GrannyTextureLibrary textureLibrary)
+    {
+        if (!File.Exists(animationPath))
+        {
+            throw new FileNotFoundException(
+                "The selected Granny 2 animation file was not found.", animationPath);
+        }
+
+        var animationData = File.ReadAllBytes(animationPath);
+        if (!Gr2Container.IsGranny2(animationData))
+        {
+            throw new InvalidDataException(
+                $"{Path.GetFileName(animationPath)} is not a Granny 2 file.");
+        }
+
+        var animationTree = ParseGranny2(animationData, animationPath);
+        if (Gr2AnimationReader.Read(animationTree).Count == 0)
+        {
+            throw new InvalidDataException(
+                $"{Path.GetFileName(animationPath)} does not contain any Granny 2 animation clips.");
+        }
+
+        return Gr2ModelBuilder.Build(
+            modelTree,
+            animationTree,
+            modelName,
+            textureName => textureLibrary.Resolve(
+                modelPath, textureName, allowSiblingFallback: false));
+    }
+
+    private static Gr2TypeTree ParseGranny2(byte[] data, string path) =>
+        Gr2TypeTree.Parse(Gr2Container.Parse(data, Path.GetFileName(path)));
+
+    private static void ValidateAnimationSelection(
+        bool animateOwnAnimation,
+        string? animationPath)
+    {
+        if (animationPath is not null)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(animationPath);
+        }
+
+        if (animateOwnAnimation && animationPath is not null)
+        {
+            throw new ArgumentException(
+                "A model cannot use its own Granny 1 animation and a Granny 2 animation file together.");
+        }
+    }
+
+    private static bool HasAnimationChannels(ModelDocument document) =>
+        document.SkeletalAnimations.Any(clip =>
+            clip.Tracks.Any(track =>
+                track.Translations is { Count: > 0 } ||
+                track.Rotations is { Count: > 0 } ||
+                track.Scales is { Count: > 0 }) ||
+            clip.MatrixTracks.Any(track =>
+                track.Times.Count > 0 && track.Matrices.Count > 0));
+
+    private static bool HasRenderableGranny2Binding(Gr2TypeTree tree)
+    {
+        var models = FindMember(tree.RootObject, "Models")?.ReadObjects();
+        if (models is null)
+        {
+            return false;
+        }
+
+        foreach (var model in models)
+        {
+            var bindings = model is null
+                ? null
+                : FindMember(model, "MeshBindings")?.ReadObjects();
+            if (bindings is null)
+            {
+                continue;
+            }
+
+            foreach (var binding in bindings)
+            {
+                var mesh = binding is null ? null : FindMember(binding, "Mesh")?.ReadObject();
+                if (mesh is not null && HasRenderableGranny2Mesh(mesh))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasRenderableGranny2Mesh(Gr2Object mesh)
+    {
+        var materials = FindMember(mesh, "MaterialBindings")?.ReadObjects();
+        var vertexData = FindMember(mesh, "PrimaryVertexData")?.ReadObject();
+        var topology = FindMember(mesh, "PrimaryTopology")?.ReadObject();
+        return materials is { Count: > 0 } &&
+            vertexData is not null &&
+            FindMember(vertexData, "Vertices")?.ReadObjects().Count > 0 &&
+            topology is not null &&
+            FindMember(topology, "Groups")?.ReadObjects().Count > 0;
+    }
+
+    private static Gr2ObjectMember? FindMember(Gr2Object value, string name) =>
+        value.Members.FirstOrDefault(member =>
+            string.Equals(member.Definition.Name, name, StringComparison.Ordinal));
+
+    private static string FindInstallRoot(string modelPath)
+    {
+        var directory = new FileInfo(Path.GetFullPath(modelPath)).Directory;
+        var fallback = directory?.FullName ?? ".";
+        for (var current = directory; current is not null; current = current.Parent)
+        {
+            if (current.Name.Equals("DATA1", StringComparison.OrdinalIgnoreCase) ||
+                Directory.Exists(Path.Combine(current.FullName, "png")) ||
+                Directory.Exists(Path.Combine(current.FullName, "omt")))
+            {
+                return current.FullName;
+            }
+        }
+
+        return fallback;
+    }
+}

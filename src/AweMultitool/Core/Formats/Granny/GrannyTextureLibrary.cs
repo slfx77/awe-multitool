@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
 using AweMultitool.Core.Formats.Mesh.Conversion;
@@ -16,13 +17,13 @@ namespace AweMultitool.Core.Formats.Granny;
 /// </remarks>
 public sealed class GrannyTextureLibrary
 {
-    private readonly Lazy<Dictionary<string, string>> _loose;
+    private readonly Lazy<Dictionary<string, ImmutableArray<string>>> _loose;
 
     public GrannyTextureLibrary(string installRoot)
     {
         ArgumentNullException.ThrowIfNull(installRoot);
-        _loose = new Lazy<Dictionary<string, string>>(() =>
-            Directory.Exists(installRoot) ? LooseImageIndex.ByStem(installRoot) : []);
+        _loose = new Lazy<Dictionary<string, ImmutableArray<string>>>(() =>
+            Directory.Exists(installRoot) ? LooseImageIndex.CandidatesByStem(installRoot) : []);
     }
 
     /// <summary>The texture a model names, resolved to art on disc, or null when it is not found.</summary>
@@ -55,16 +56,24 @@ public sealed class GrannyTextureLibrary
             return fromSibling;
         }
 
-        if (_loose.Value.TryGetValue(stem, out var loosePath))
+        if (_loose.Value.TryGetValue(stem, out var looseCandidates))
         {
-            try
+            foreach (var loosePath in looseCandidates)
             {
-                return CanvasTexture.From(LooseImageFile.Encode(loosePath), stem);
-            }
-            catch (Exception ex) when (LooseImageFile.IsDecodeFailure(ex))
-            {
-                // A corrupt exact loose image does not suppress the legacy sibling-container
-                // fallback below; callers that require exact matches have already disabled it.
+                if (IsUnrelatedActorCutout(modelPath, loosePath))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    return CanvasTexture.From(LooseImageFile.Encode(loosePath), stem);
+                }
+                catch (Exception ex) when (LooseImageFile.IsDecodeFailure(ex))
+                {
+                    // One corrupt exact loose image must not suppress another same-stem candidate
+                    // or the legacy sibling-container fallback below.
+                }
             }
         }
 
@@ -75,6 +84,33 @@ public sealed class GrannyTextureLibrary
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Generation 3 stores transparent dialogue portraits beneath
+    /// <c>Elements/Interface/Actors/Cutouts</c>. Their stems deliberately match character names,
+    /// but they are not the characters' 3D material art: for example, the 256-square proprietary
+    /// Biologist texture otherwise resolves to a 96-by-105 portrait and turns the whole model into
+    /// alpha-blended shards. A same-directory source remains eligible; only a cross-subsystem stem
+    /// collision is rejected.
+    /// </summary>
+    private static bool IsUnrelatedActorCutout(string modelPath, string loosePath)
+    {
+        var looseDirectory = new DirectoryInfo(Path.GetDirectoryName(Path.GetFullPath(loosePath))!);
+        if (!IsNamed(looseDirectory, "Cutouts") ||
+            !IsNamed(looseDirectory.Parent, "Actors") ||
+            !IsNamed(looseDirectory.Parent?.Parent, "Interface") ||
+            !IsNamed(looseDirectory.Parent?.Parent?.Parent, "Elements"))
+        {
+            return false;
+        }
+
+        var modelDirectory = Path.GetDirectoryName(Path.GetFullPath(modelPath));
+        return !string.Equals(
+            modelDirectory, looseDirectory.FullName, StringComparison.OrdinalIgnoreCase);
+
+        static bool IsNamed(DirectoryInfo? directory, string name) =>
+            directory is not null && directory.Name.Equals(name, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

@@ -10,6 +10,11 @@ namespace AweMultitool.Core.Formats.Archives;
 /// </remarks>
 public static class ArchiveExtractionPath
 {
+    // File trees produced on one host are routinely copied to another. Use the Windows superset
+    // everywhere so an export planned on Linux cannot collapse or become illegal when opened on
+    // Windows later.
+    private const string PortableInvalidCharacters = "<>:\"/\\|?*";
+
     private static readonly string[] ReservedDeviceNames =
     [
         "CON", "PRN", "AUX", "NUL",
@@ -23,17 +28,7 @@ public static class ArchiveExtractionPath
         ArgumentNullException.ThrowIfNull(entryName);
 
         var rootFull = Path.GetFullPath(root);
-        var segments = entryName
-            .Replace('\\', '/')
-            .Split('/', StringSplitOptions.RemoveEmptyEntries)
-            .Where(static segment => segment is not ("." or ".."))
-            .Select(SanitiseSegment)
-            .ToArray();
-
-        if (segments.Length == 0)
-        {
-            segments = ["unnamed"];
-        }
+        var segments = CanonicalRelativePath(entryName).Split('/');
 
         var combined = Path.GetFullPath(Path.Combine([rootFull, .. segments]));
 
@@ -54,10 +49,30 @@ public static class ArchiveExtractionPath
         return combined;
     }
 
+    /// <summary>
+    /// Returns the portable, slash-separated relative path that <see cref="Resolve"/> will use.
+    /// Callers that reserve several destinations should compare this value, not the unsanitised
+    /// metadata, because different source names can map to the same safe path.
+    /// </summary>
+    public static string CanonicalRelativePath(string entryName)
+    {
+        ArgumentNullException.ThrowIfNull(entryName);
+
+        var segments = entryName
+            .Replace('\\', '/')
+            .Split('/', StringSplitOptions.RemoveEmptyEntries)
+            .Where(static segment => segment is not ("." or ".."))
+            .Select(SanitiseSegment)
+            .ToArray();
+
+        return segments.Length == 0 ? "unnamed" : string.Join('/', segments);
+    }
+
     private static string SanitiseSegment(string segment)
     {
-        var invalid = Path.GetInvalidFileNameChars();
-        var cleaned = new string(segment.Select(c => Array.IndexOf(invalid, c) >= 0 ? '_' : c).ToArray())
+        var cleaned = new string(segment.Select(static character =>
+                character < ' ' || PortableInvalidCharacters.Contains(character) ? '_' : character)
+            .ToArray())
             .TrimEnd(' ', '.');
 
         if (cleaned.Length == 0)

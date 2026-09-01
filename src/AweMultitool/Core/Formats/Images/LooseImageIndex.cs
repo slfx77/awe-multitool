@@ -87,13 +87,45 @@ public static class LooseImageIndex
     /// <summary>
     /// First file per stem, case-insensitively, in <see cref="Enumerate"/> order.
     /// </summary>
+    /// <remarks>
+    /// This compatibility view is sufficient for callers that deliberately use first-wins
+    /// resolution. Call <see cref="CandidatesByStem"/> when a rejected or unreadable first file
+    /// must not hide a later file with the same stem.
+    /// </remarks>
     public static Dictionary<string, string> ByStem(
         string root, CancellationToken cancellationToken = default)
     {
-        var index = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        return CandidatesByStem(root, cancellationToken).ToDictionary(
+            static pair => pair.Key,
+            static pair => pair.Value[0],
+            StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Every file per stem, case-insensitively, retaining deterministic
+    /// <see cref="Enumerate"/> priority order.
+    /// </summary>
+    public static Dictionary<string, ImmutableArray<string>> CandidatesByStem(
+        string root, CancellationToken cancellationToken = default)
+    {
+        var candidates = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var file in Enumerate(root, cancellationToken))
         {
-            index.TryAdd(Path.GetFileNameWithoutExtension(file), file);
+            var stem = Path.GetFileNameWithoutExtension(file);
+            if (!candidates.TryGetValue(stem, out var paths))
+            {
+                paths = [];
+                candidates.Add(stem, paths);
+            }
+
+            paths.Add(file);
+        }
+
+        var index = new Dictionary<string, ImmutableArray<string>>(
+            candidates.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (var (stem, paths) in candidates)
+        {
+            index.Add(stem, [.. paths]);
         }
 
         return index;

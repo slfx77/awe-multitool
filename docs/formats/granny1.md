@@ -1,0 +1,177 @@
+# Granny 1 (`.grn`)
+
+Status: parsing, multi-mesh geometry, materials, skinning, supported textures, self-contained
+animation, and glTF export are implemented. The reader is independent of the later Granny 2
+container and does not load a RAD runtime.
+
+The staged corpus contains 1,063 files: 389 from *Jimmy Neutron vs. Jimmy Negatron* and 674 from
+*SpongeBob SquarePants: Employee of the Month*. Every file parses. Of those, 215 carry drawable
+models comprising 267 meshes and exactly 100,738 triangles.
+
+## Container and record tree
+
+Granny 1 is an uncompressed, offset-addressed container. Its header begins at file offset `0x40`:
+
+```text
+0x40  u32  0xca5e0000       header magic
+0x44  u32  sectionCount
+0x60  ...  20-byte section descriptors
+```
+
+The file has three section records. The body section is tagged `0xca5e0103`; file metadata and the
+coordinate-system declaration live under `0xca5e0102`. Each section points to a table with this
+shape:
+
+```text
+u32  entryCount
+...  12-byte table entries: tag, payloadOffset, descendantCount
+...  record payload pool
+```
+
+The final table entry is `0xca5effff`. Its offset is the section length; every earlier payload runs
+from its entry's offset to the following entry's offset. Rejecting inverted or out-of-file spans and
+reaching that terminator exactly are the parser's main integrity checks.
+
+A tag has the form `0xca5eGGNN`. Its low 16 bits are the record code and its `GG` byte groups the
+vocabulary into skeleton, mesh, material, and animation subsystems. Records form a preorder tree:
+an entry owns the next `descendantCount` entries. That relationship matters because repeated
+geometry, palette, and material records belong to a particular model binding rather than to a
+global encounter-order slot.
+
+## Geometry, surfaces, and UVs
+
+The model builder joins these record families:
+
+| Code | Meaning |
+|---|---|
+| `0602` / `0601` | geometry list / geometry |
+| `0801` | deformable positions |
+| `0802` | render-vertex normals |
+| `0803` | texture-coordinate stream |
+| `0901` | topology |
+| `0c03` | model-to-geometry binding and its bone palette |
+| `0d01` / `0d00` | material list / material |
+| `0e02` / `0e06` | surface binding / triangle and UV-index stream |
+
+Normals are indexed by render vertex, not by deformable position. A position can be split at a UV
+seam or hard edge, and each resulting render vertex reads its own `0802` normal.
+
+Each traversal-ordered `0c03` is one model slot. Its first word is a one-based index into the direct
+`0602 -> 0601` geometry array, so binding order and geometry order must not be assumed equal. This is
+observable in all 33 multi-mesh files.
+
+`0e02.word0` selects that model slot and `word1 - 1` selects its material. The associated `0e06`
+starts with a triangle count and then uses one of three corpus-exact entries:
+
+| Entry size | Contents | Surfaces |
+|---:|---|---:|
+| 4 bytes | sequence only; no UVs | 32 |
+| 16 bytes | sequence plus one `u32[3]` UV-index set | 231 |
+| 28 bytes | sequence plus two interleaved `u32[3]` UV-index sets | 4 |
+
+The four dual-stream character bases use the second `0803` stream as normalized `TEXCOORD_0`; the
+first contains auxiliary/projected object-scale values. Exported mesh triangle totals are required
+to equal the sum of their surfaces' declared `0e06` counts.
+
+The source uses Z up. Export adds a `yup` root with a -90 degree X rotation rather than baking that
+correction into vertices or losing it when a model is placed in a larger scene.
+
+## Skeletons and skin palettes
+
+`0506` records describe the anonymous bone array. `0702` holds per-position influence slots and
+weights, but its joint values are **not bone indices**. Each `0c03` owns an ordered set of `0c0a`
+records; `0c0a.word0` names the real `0506` bone, while the other fields are that palette entry's
+radius and bone-local bounds. Transforming influenced bind vertices by the selected bone's inverse
+bind reproduces those stored bounds, which independently confirms the indirection.
+
+Export follows these rules:
+
+1. Resolve every `0702` slot through its binding's `0c0a` palette.
+2. Combine slots that resolve to the same bone.
+3. Retain the four strongest positive finite weights and normalize them for glTF.
+4. Bind an empty skin rigidly to its singleton palette bone.
+5. Give an explicitly zero-sum vertex the conservative root-bone fallback.
+
+Static full 3x3 scale/shear is preserved with a split joint: translation and rotation live on an
+animated parent and the scale/shear matrix lives on its child, which is the actual skin joint. The
+one finite bind shear that SharpGLTF cannot serialize (`SBWet_Model.grn`) keeps its diagonal scale
+and drops the off-diagonal metadata. The visible bind-pose mesh is unaffected because the current
+joint and inverse-bind matrices cancel there.
+
+## Self-contained animation
+
+Animation is opt-in with `granny model.grn --animate`. It is accepted only when one file contains a
+mesh, skeleton, and one `1204` track per bone. There are 15 such physical files representing 13
+unique binaries.
+
+Tracks are permuted relative to the anonymous bone array. The correspondence is recovered from each
+track's first orientation and translation as a bind fingerprint. Quaternion comparison is
+sign-agnostic, translation disambiguates identity-rotation helper bones, and a Hungarian assignment
+finds the global one-to-one minimum.
+
+Samples are applied bind-relative so a slightly imperfect first key does not introduce a jump:
+
+```text
+rotationMatrix(t) = bindMatrix * inverse(trackStartMatrix) * trackMatrix(t)
+translation(t)    = bindPosition + trackPosition(t) - trackPosition(0)
+```
+
+No self-contained corpus clip animates scale/shear, so no speculative matrix order is assigned to
+that absent case. The test gate samples all authored keys plus 61 uniform times, measures skinned
+edge deformation per frame, and keeps a dedicated `jimmyscratch` cap so its historical hair-tip
+tear cannot hide in a percentile.
+
+### Why separate Granny 1 clips are not retargeted
+
+Cross-file retargeting is intentionally unsupported. Granny 1 provides no stable bone names or
+track-to-bone identity across files; strings in its hash-ordered metadata do not link to the `0506`
+array. Separate files can also use different arm bind poses. Orientation, hierarchy, subtree, and
+spatial heuristics have all produced mirrored limbs, torn meshes, or discarded real motion. The
+safe contract is therefore self-contained animation only—there is no sibling guessing.
+
+## Materials and textures
+
+Material lookup follows format references rather than the first image-looking string:
+
+```text
+0d03.word1 - 1 -> direct 0304/0301 texture
+0301 / 0f04    -> direct 0f03/0f00 metadata object
+__FileName     -> 0f01/0f02 property -> 0200 string pool
+```
+
+The `0200` pool is a count, byte length, and zero-based sequence of NUL-terminated CP1252 strings.
+External resolution tries the exact sibling OMT canvas and a case-insensitive exact-stem loose image. Multi-texture models
+do not use the legacy largest-canvas fallback, because a missing material must not steal another
+material's art.
+
+Internal `0303` supports two observed families:
+
+- format 0: top-left-origin straight RGBA;
+- formats 4 and 5: a complete, single-frame `BIKi` stream, with the latter carrying alpha.
+
+The managed BIKi decoder covers the bounded profile found here rather than pretending to be a
+general video player. The corpus has two raw records and 233 BIKi records (166 unique streams); see
+[granny1-binki.md](granny1-binki.md) for the exact profile, differential gate, safety limits, and
+LGPL provenance.
+
+## Product paths and verification
+
+The same model loader feeds command-line export, the Models tab, and headless capture:
+
+```text
+AweMultitool granny  model.grn -o glb
+AweMultitool granny  model.grn -a --textures png -o glb
+AweMultitool capture model.grn -a --animation-time 0.5 -o frame.png
+```
+
+The Models tab lists model-bearing `.grn` files, leaves them at bind pose by default, and offers the
+file's own animation only when the structural precondition above holds. GLB export carries meshes,
+materials, textures, skin joints, and the selected clip through the shared `ModelDocument` path.
+`--textures` writes each decoded internal or externally resolved texture beneath the model's
+root-relative identity as `<decoded-document-ordinal>-<source-stem>.png`; artist workstation directories are never
+recreated.
+
+Corpus verification pins all 1,063 parses, all 215 model builds, all 267 meshes, all 33 multi-mesh
+serializations, exactly 100,738 triangles, every supported internal texture, and all 15 physical
+self-contained animations. Proprietary Granny 2 Bink payloads and malformed Granny 2 curves are a
+different format boundary; they are not part of this reader.

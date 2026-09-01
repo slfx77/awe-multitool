@@ -240,6 +240,21 @@ pairs one Granny 2 model with one Granny 2 animation file; it does not guess a s
 directory. Granny 1's boolean `-a`/`--animate` remains the separate self-contained-animation path,
 and the two options are mutually exclusive.
 
+The same loader feeds the Models tab and headless capture. The tab structurally filters out
+animation-only files, defaults Granny 2 to bind pose, and only applies a clip selected through the
+explicit file picker. Capture accepts either source files or an existing GLB and seeks its shared
+animation clock to an absolute time:
+
+```text
+AweMultitool granny  model.gr2 --animation idle.gr2 --textures png -o glb
+AweMultitool capture model.gr2 --animation idle.gr2 --animation-time 0.5 -o frame.png
+```
+
+Directory GLB output preserves the source-relative tree, so duplicate stems in different Granny
+directories do not overwrite. `--textures` writes managed raw/S3TC PNGs under that same model
+identity with a one-based texture ordinal, reports proprietary Bink slots as skipped, and does not
+turn that expected black-box boundary into a command failure.
+
 The semantic corpus gate walks all 3,143 files. It produces 958 model documents containing 1,661
 meshes, 1,902 material primitives, 715,493 mesh vertices, and 695,051 triangles. Files containing
 only animation or non-render helpers correctly produce no document. Seven shipped model files are
@@ -269,8 +284,15 @@ developer-only x86 oracle and a user-supplied shipped runtime; no RAD DLL or cod
 dependency graph. External loose images and exact-name sibling OMT canvases remain another texture
 source when a game shipped them.
 
-Absolute source-workstation texture paths must never be recreated on extraction. Future output names
-must retain a texture ordinal because 17 files contain colliding source basenames.
+Loose stem lookup excludes Generation 3's `Elements/Interface/Actors/Cutouts` portraits when the
+model lives outside that UI directory. Those 15 portrait files collide with 27 reflected 3D texture
+names, and all 27 disagree with the declared dimensions; accepting one made an opaque character use
+the portrait's soft alpha as its material. The rule is provenance-specific rather than a blanket
+dimension check: 56 other external matches also differ in size, but their provenance does not prove
+that they are unrelated art.
+
+Absolute source-workstation texture paths are never recreated on extraction. Output retains only the
+source leaf plus a one-based texture ordinal, because 17 files contain colliding source basenames.
 
 ## Remaining boundary
 

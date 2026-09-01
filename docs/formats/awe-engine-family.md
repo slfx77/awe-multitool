@@ -302,14 +302,21 @@ Granny 1 mesh/skin/animation export is implemented, including its raw and single
 textures; [granny1-binki.md](granny1-binki.md) records that managed decoder's deliberately narrow
 profile and LGPL provenance. Granny 2 now has the complete container and both managed legacy Oodle
 decoders, logical relocation, reflected type traversal, canonical multi-mesh and material mapping,
-skeleton/skin export, and managed Raw/S3TC textures. Its distinct, headerless internal Granny-Bink
-pixels remain black-box and are verified only through a developer oracle using a user-supplied
-shipped runtime; that DLL is not a product dependency. [granny2.md](granny2.md) records the exact
-layout, semantic mapping, and corpus gates.
-
-The remaining Granny 2 feature boundary is track-group animation mapping. Bind-pose models and open
-or externally available textures export through the normal `granny` command; internal Granny-Bink
-textures have a developer-only end-to-end verification path rather than a redistributable decoder.
+skeleton/skin export, explicit exact-name cross-file animation, and managed Raw/S3TC textures.
+Granny 2 clips identify both their target skeleton and bones by name, so the anonymous-bone
+limitation that prevents Granny 1 cross-file retargeting does not apply. The `granny` command accepts
+`--animation <clip.gr2>` for that explicit pairing; Granny 1 keeps its separate boolean
+`-a`/`--animate` switch. The strict animation census reads 3,122 of 3,143 files; the 21 exact
+rejections are Patbowling's null curve-data pointers and 20 LCP Dutchman clips with non-finite first
+controls. The readable files contain 2,198 clips, 2,346 groups, 76,082 tracks, and 228,246 curves.
+The biologist integration gate checks 6,110 unique skinned edges with scale-aware metrics
+(`S99 = 0.675183`, normalized maximum `= 0.862672`, both capped at `1.0`) and is backed by coherent
+first/middle/last-frame Blender renders. The remaining animation boundary is full 3×3 scale/shear,
+which stays at bind until the shared IR can represent it without data loss. Its distinct, headerless
+internal Granny-Bink pixels remain black-box and are verified only through a developer oracle using
+a user-supplied shipped runtime; that DLL is not a product dependency.
+[granny2.md](granny2.md) records the exact layout, semantic mapping, fixture gates, and remaining
+malformed-curve limitation.
 
 ## Copy protection: there is none
 

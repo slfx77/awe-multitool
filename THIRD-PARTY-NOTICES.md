@@ -72,3 +72,13 @@ source-changing revision is `2e11e0d2a765d0e60f974f31846efdd220fd48ef`:
 > NON-INFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE
 > LIABLE FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## Granny animation-curve evaluation
+
+`src/AweMultitool/Core/Formats/Granny/Gr2AnimationCurve.cs` adapts the degree-one and degree-two
+Granny curve evaluation routines from
+[`carbonenginejs/format-gr2`](https://github.com/carbonenginejs/format-gr2),
+`src/core/curves.js`, at revision `c88e9c63016b30cb021e7f204ba7af6f6f58b2d7`. The adapted
+component is copyright (c) 2026 cppctamber / CarbonEngineJS contributors and is licensed under the
+MIT License. The complete CarbonEngineJS MIT permission and warranty notice is reproduced in the
+Granny Oodle1 section above and retained in the adapted source file.

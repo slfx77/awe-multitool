@@ -22,21 +22,29 @@ public static class GrannyCommand
         {
             Description = "Play a self-contained Granny 1 model's own animation",
         };
+        var animationOption = new Option<string?>("--animation")
+        {
+            Description = "Apply this explicit Granny 2 .gr2 animation file to one Granny 2 model",
+        };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
             Description = "List every model rather than a census",
         };
 
-        var command = new Command("granny", "Read Granny 1/2 models and export them as glTF");
+        var command = new Command(
+            "granny",
+            "Read Granny 1/2 models and export them as glTF, with optional explicit animation");
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(animateOption);
+        command.Options.Add(animationOption);
         command.Options.Add(verboseOption);
 
         command.SetAction((parseResult, cancellationToken) => Task.FromResult(Execute(
             parseResult.GetValue(inputArgument)!,
             parseResult.GetValue(outputOption),
             parseResult.GetValue(animateOption),
+            parseResult.GetValue(animationOption),
             parseResult.GetValue(verboseOption),
             cancellationToken)));
 
@@ -44,10 +52,20 @@ public static class GrannyCommand
     }
 
     internal static int Execute(string input, string? output, bool verbose, CancellationToken cancellationToken = default) =>
-        Execute(input, output, animate: false, verbose, cancellationToken);
+        Execute(input, output, animate: false, animationPath: null, verbose, cancellationToken);
 
     internal static int Execute(
-        string input, string? output, bool animate, bool verbose, CancellationToken cancellationToken = default)
+        string input, string? output, bool animate, bool verbose,
+        CancellationToken cancellationToken = default) =>
+        Execute(input, output, animate, animationPath: null, verbose, cancellationToken);
+
+    internal static int Execute(
+        string input,
+        string? output,
+        bool animate,
+        string? animationPath,
+        bool verbose,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -55,6 +73,66 @@ public static class GrannyCommand
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
             return 1;
+        }
+
+        Gr2TypeTree? animationTree = null;
+        if (animationPath is not null)
+        {
+            if (animate)
+            {
+                AnsiConsole.MarkupLine(
+                    "[red]Error:[/] --animate and --animation cannot be used together.");
+                return 1;
+            }
+
+            if (Directory.Exists(input))
+            {
+                AnsiConsole.MarkupLine(
+                    "[red]Error:[/] --animation requires one Granny 2 model file, not a directory.");
+                return 1;
+            }
+
+            if (!Path.GetExtension(input).Equals(".gr2", StringComparison.OrdinalIgnoreCase))
+            {
+                AnsiConsole.MarkupLine(
+                    "[red]Error:[/] --animation can only be applied to a Granny 2 .gr2 model.");
+                return 1;
+            }
+
+            if (!File.Exists(animationPath))
+            {
+                AnsiConsole.MarkupLine(
+                    $"[red]Error:[/] Animation not found: {Markup.Escape(animationPath)}");
+                return 1;
+            }
+
+            if (!Path.GetExtension(animationPath).Equals(".gr2", StringComparison.OrdinalIgnoreCase))
+            {
+                AnsiConsole.MarkupLine(
+                    "[red]Error:[/] --animation must name a Granny 2 .gr2 file.");
+                return 1;
+            }
+
+            try
+            {
+                var animationData = File.ReadAllBytes(animationPath);
+                if (!Gr2Container.IsGranny2(animationData))
+                {
+                    AnsiConsole.MarkupLine(
+                        $"[red]Error:[/] {Markup.Escape(Path.GetFileName(animationPath))} is not a Granny 2 file.");
+                    return 1;
+                }
+
+                animationTree = Gr2TypeTree.Parse(Gr2Container.Parse(
+                    animationData, Path.GetFileName(animationPath)));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                AnsiConsole.MarkupLine(
+                    $"[red]Error:[/] {Markup.Escape(Path.GetFileName(animationPath))}: " +
+                    Markup.Escape(ex.Message));
+                return 1;
+            }
         }
 
         var files = Inputs(input);
@@ -77,16 +155,41 @@ public static class GrannyCommand
             {
                 var data = File.ReadAllBytes(file);
                 var name = Path.GetFileNameWithoutExtension(file);
-                var document = Gr2Container.IsGranny2(data)
-                    ? Gr2ModelBuilder.Build(
-                        Gr2TypeTree.Parse(Gr2Container.Parse(data, Path.GetFileName(file))),
-                        name,
-                        textureName => library.Resolve(file, textureName, allowSiblingFallback: false))
-                    : GrnModelBuilder.Build(
+                if (animationTree is not null && !Gr2Container.IsGranny2(data))
+                {
+                    throw new InvalidDataException(
+                        $"Model '{Path.GetFileName(file)}' is not a Granny 2 file.");
+                }
+
+                ModelDocument? document;
+                if (Gr2Container.IsGranny2(data))
+                {
+                    var modelTree = Gr2TypeTree.Parse(Gr2Container.Parse(
+                        data, Path.GetFileName(file)));
+                    Func<string, ModelTexture?> resolveTexture = textureName =>
+                        library.Resolve(file, textureName, allowSiblingFallback: false);
+                    document = animationTree is null
+                        ? Gr2ModelBuilder.Build(modelTree, name, resolveTexture)
+                        : Gr2ModelBuilder.Build(
+                            modelTree, animationTree, name, resolveTexture, null);
+                }
+                else
+                {
+                    document = GrnModelBuilder.Build(
                         GrannyFile.Parse(data, Path.GetFileName(file)),
                         name,
                         textureName => library.Resolve(file, textureName),
                         animate);
+                }
+
+                if (animationTree is not null &&
+                    (document is null || !HasAnimationChannels(document)))
+                {
+                    throw new InvalidDataException(
+                        $"Animation '{Path.GetFileName(animationPath)}' has no channels matching " +
+                        $"model '{Path.GetFileName(file)}'.");
+                }
+
                 if (document is null)
                 {
                     continue;   // an animation-only file carries no mesh
@@ -128,11 +231,17 @@ public static class GrannyCommand
 
         AnsiConsole.MarkupLine(
             $"[green]{models}[/] model(s), [green]{meshes}[/] mesh(es), [green]{textured}[/] textured" +
-            (animate ? $", [green]{animated}[/] animated" : "") +
+            (animate || animationTree is not null ? $", [green]{animated}[/] animated" : "") +
             $", [green]{triangles}[/] triangle(s)" +
             (output is not null ? $", [green]{exported}[/] exported" : ""));
         return failed > 0 ? 1 : 0;
     }
+
+    private static bool HasAnimationChannels(ModelDocument document) =>
+        document.SkeletalAnimations.Any(clip => clip.Tracks.Any(track =>
+            track.Translations is { Count: > 0 } ||
+            track.Rotations is { Count: > 0 } ||
+            track.Scales is { Count: > 0 }));
 
     /// <summary>
     /// The installed payload root the loose textures are resolved against — the directory holding

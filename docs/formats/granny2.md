@@ -1,9 +1,9 @@
 # Granny 2 (`.gr2`)
 
 Status: the container, both legacy Granny Oodle codecs, logical relocation layer, self-describing
-type tree, canonical model/mesh/material/skeleton mapping, open texture decoding, and glTF export
-are implemented. Proprietary Granny-Bink texture decoding remains isolated in the developer oracle;
-track-group animation mapping is not implemented. Granny 1 (`.grn`) uses a separate older reader.
+type tree, canonical model/mesh/material/skeleton mapping, open texture decoding, explicit
+exact-name animation binding, and glTF export are implemented. Proprietary Granny-Bink texture
+decoding remains isolated in the developer oracle. Granny 1 (`.grn`) uses a separate older reader.
 
 ## File header
 
@@ -131,9 +131,76 @@ exported independently. Within a bound mesh:
   `Diffuse Color` and the Maya-exported `color` usage are explicit aliases; opacity, reflection, UV,
   and other map usages are not mistaken for albedo.
 
+### Animation mapping
+
+Animation is opt-in and may come from the model file itself or a separately parsed Granny 2 file.
+The mapping uses the identities stored by Granny: `TrackGroup.Name` must equal the target skeleton
+name, and each `TransformTrack.Name` must equal one exact, unique bone name. Matching uses ordinal,
+case-sensitive string equality, with no positional, case-folded, or punctuation-insensitive fallback.
+This matters in the Lights, Camera, Pants! biologist model, whose skeleton contains both `Bone_28`
+and `Bone28`; the idle clip names only `Bone_28`, and only that node receives channels.
+
+The three inline transform curves have the strict reflected shape `Degree`, `Knots`, and `Controls`,
+where the referenced arrays contain scalar `Real32` values. Position, orientation, and scale/shear
+controls have dimensions 3, 4, and 9 respectively. Curves are absolute bone-local components, not
+bind-relative deltas. An empty component therefore retains the corresponding bind value. Degrees
+0, 1, and 2 are evaluated with their Granny step, linear, and quadratic-spline semantics and sampled
+dense at the owning animation's `TimeStep`, always including time zero and the exact duration.
+Quaternions are normalized and made hemisphere-continuous before entering the model IR.
+`Oversampling` does not divide that time step, and neither accumulation flags nor the optional
+`PeriodicLoop` record are treated as a generic instruction to wrap every curve.
+
+Translation and rotation address the animated parent of the static skin-joint child. A root bone
+also crosses two authored placement spaces. With row-vector composition its corrected local matrix
+is:
+
+```text
+correctedRoot = rawBoneLocal * trackGroupInitialPlacement * inverse(modelInitialPlacement)
+```
+
+The root is decomposed back to translation and rotation after that correction. Scale/shear animation
+is deliberately not emitted: its controls are full 3×3 matrices, while the current IR and glTF scale
+channel can represent only a three-component diagonal scale. The bind matrix remains on the static
+child rather than silently discarding shear.
+
+Two focused fixtures pin the integration contract:
+
+- Scooby-Doo 2 `Models/Items/snack_model.GR2`, explicitly paired with itself, produces one
+  `ModelBoneTrack`, 101 samples, and one glTF animation channel. The ordinary build remains static.
+- Lights, Camera, Pants! `biologist_model.GR2` paired with `biologist_idle1.GR2` produces 33 skin
+  joints and 28 sparse bone tracks, each with 121 samples. Twenty-seven translation plus 27 rotation
+  components become 54 glTF channels. The cross-file GLB was imported into Blender 5.1 and rendered
+  at its first, middle, and last frames beside a bind-pose export; the character remained coherent,
+  with articulated arms and legs and no visible tearing. Those local preview artifacts are
+  gitignored validation output, not repository fixtures. Snack has structural and glTF-channel
+  coverage but was not manually rendered.
+
+The automated deformation gate evaluates the biologist's 6,110 unique skinned edges with
+scale-aware normalization. Its `S99` metric is the worst-frame 99th percentile absolute edge-length
+change divided by the bind-pose 99th percentile edge length; the measured value is `0.675183`. The
+maximum absolute change divided by the longest bind edge is `0.862672`. Both must remain at or below
+`1.0`. This replaces per-edge relative ratios dominated by tiny bind edges: that older metric
+reported a misleading `13.34×` 99th percentile even though the rendered character remained coherent.
+
+The strict animation-reader census covers all 3,143 Granny 2 files: 3,122 are readable, yielding
+2,198 clips, 2,346 track groups, 76,082 transform tracks, and 228,246 component curves. Curve degrees
+in the readable files are:
+
+| Component | Degree 0 | Degree 1 | Degree 2 |
+|---|---:|---:|---:|
+| Position | 67,345 | 0 | 8,737 |
+| Orientation | 41,845 | 0 | 34,237 |
+| Scale/shear | 74,800 | 1,282 | 0 |
+
+Inclusive raw totals are 2,219 clips, 2,416 groups, and 78,110 tracks. The strict gate separately
+allowlists the exact diagnostics for 21 rejected files: the Patbowling structural defect and 20
+Lights, Camera, Pants! Dutchman clips with non-finite controls described below.
+
 The `granny` command sniffs the file magic, accepts `.grn` and mixed-case `.gr2`, and sends both
-generations through the existing `ModelDocument`/GLB exporter. Granny 2 deliberately does not use
-Granny 1's `--animate` path.
+generations through the existing `ModelDocument`/GLB exporter. `--animation <clip.gr2>` explicitly
+pairs one Granny 2 model with one Granny 2 animation file; it does not guess a sibling or apply to a
+directory. Granny 1's boolean `-a`/`--animate` remains the separate self-contained-animation path,
+and the two options are mutually exclusive.
 
 The semantic corpus gate walks all 3,143 files. It produces 958 model documents containing 1,661
 meshes, 1,902 material primitives, 715,493 mesh vertices, and 695,051 triangles. Files containing
@@ -169,7 +236,16 @@ must retain a texture ordinal because 17 files contain colliding source basename
 
 ## Remaining boundary
 
-Track groups are reflected but are not yet mapped onto `ModelSkeletalAnimation`; Granny 2 exports are
-therefore bind-pose meshes. Shipping a proprietary Granny-Bink decoder is intentionally out of
-scope. The developer oracle remains the differential and end-to-end verification path for those
-textures, while the production command exports managed Raw/S3TC or externally resolved art.
+Animated full-matrix scale/shear remains deliberately static until the renderer-neutral IR can
+preserve a 3×3 matrix without flattening shear into diagonal scale. One shipped Battle for Bikini
+Bottom clip, `Models/People/Patbowling/patbowling_Idlet1.GR2`, has a structural defect. Its first
+failing field is `Dummy03.PositionCurve.Knots`: it advertises 119 values through a null pointer at
+address offset 3816. The same defect affects all 120 curves across its 40 tracks. Twenty Lights,
+Camera, Pants! clips—15 beneath `Models/dutchman` and five beneath `Models/dutchman_show`—instead
+corrupt the same active target: group `Bip01`, exact bone `Bip01 R Calf`, track ordinal 29. Its
+nonempty position, orientation, and scale/shear curves contain only NaN controls. Both corresponding
+model skeletons contain that exact unique bone, so this is not unused padding. The strict reader
+rejects all 21 exact files rather than guessing at absent storage or sanitizing invalid authored
+values. Shipping a proprietary Granny-Bink decoder is also intentionally out of scope. The developer
+oracle remains the differential and end-to-end verification path for those textures, while the
+production command exports managed Raw/S3TC or externally resolved art.

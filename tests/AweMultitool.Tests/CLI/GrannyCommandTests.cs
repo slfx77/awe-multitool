@@ -1,10 +1,35 @@
+using System.CommandLine;
 using AweMultitool.CLI;
 using Xunit;
 
 namespace AweMultitool.Tests.CLI;
 
-public sealed class GrannyCommandTests
+public sealed class GrannyCommandTests(TestPaths paths)
 {
+    [Fact]
+    public void ExplicitAnimationOptionTakesAPathWhileAnimateRemainsABooleanSwitch()
+    {
+        var command = GrannyCommand.Create();
+        var animateOption = command.Options.OfType<Option<bool>>().Single(option =>
+            option.Name == "--animate" ||
+            option.Aliases.Contains("--animate", StringComparer.Ordinal));
+        var animationOption = command.Options.OfType<Option<string?>>().Single(option =>
+            option.Name == "--animation" ||
+            option.Aliases.Contains("--animation", StringComparer.Ordinal));
+
+        var granny2 = command.Parse(["model.GR2", "--animation", "idle.GR2"]);
+        Assert.Empty(granny2.Errors);
+        Assert.Equal("idle.GR2", granny2.GetValue(animationOption));
+        Assert.False(granny2.GetValue(animateOption));
+
+        var granny1 = command.Parse(["model.grn", "-a"]);
+        Assert.Empty(granny1.Errors);
+        Assert.True(granny1.GetValue(animateOption));
+        Assert.Null(granny1.GetValue(animationOption));
+
+        Assert.NotEmpty(command.Parse(["model.GR2", "--animation"]).Errors);
+    }
+
     [Fact]
     public void DirectoryInputFindsBothGrannyGenerationsCaseInsensitively()
     {
@@ -38,5 +63,139 @@ public sealed class GrannyCommandTests
         var input = Path.Combine("somewhere", "model.without-a-standard-extension");
 
         Assert.Equal([input], GrannyCommand.Inputs(input));
+    }
+
+    [Fact]
+    public void ExplicitAnimationRejectsDirectoryAndGranny1InputsBeforeParsing()
+    {
+        var root = TempDirectory();
+        try
+        {
+            var granny1 = Path.Combine(root, "model.grn");
+            var animation = Path.Combine(root, "idle.gr2");
+            File.WriteAllBytes(granny1, []);
+            File.WriteAllBytes(animation, []);
+
+            Assert.Equal(1, GrannyCommand.Execute(
+                root, output: null, animate: false, animationPath: animation, verbose: false,
+                cancellationToken: TestContext.Current.CancellationToken));
+            Assert.Equal(1, GrannyCommand.Execute(
+                granny1, output: null, animate: false, animationPath: animation, verbose: false,
+                cancellationToken: TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ExplicitAnimationRequiresAnExistingGranny2Source()
+    {
+        var root = TempDirectory();
+        try
+        {
+            var model = Path.Combine(root, "model.gr2");
+            var wrongExtension = Path.Combine(root, "idle.grn");
+            var invalidGranny2 = Path.Combine(root, "idle.gr2");
+            File.WriteAllBytes(model, []);
+            File.WriteAllBytes(wrongExtension, []);
+            File.WriteAllBytes(invalidGranny2, []);
+
+            Assert.Equal(1, GrannyCommand.Execute(
+                model, output: null, animate: false,
+                animationPath: Path.Combine(root, "missing.gr2"), verbose: false,
+                cancellationToken: TestContext.Current.CancellationToken));
+            Assert.Equal(1, GrannyCommand.Execute(
+                model, output: null, animate: false, animationPath: wrongExtension, verbose: false,
+                cancellationToken: TestContext.Current.CancellationToken));
+            Assert.Equal(1, GrannyCommand.Execute(
+                model, output: null, animate: false, animationPath: invalidGranny2, verbose: false,
+                cancellationToken: TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Granny1AndGranny2AnimationSwitchesAreMutuallyExclusive()
+    {
+        var root = TempDirectory();
+        try
+        {
+            var model = Path.Combine(root, "model.gr2");
+            File.WriteAllBytes(model, []);
+
+            Assert.Equal(1, GrannyCommand.Execute(
+                model, output: null, animate: true,
+                animationPath: Path.Combine(root, "idle.gr2"), verbose: false,
+                cancellationToken: TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [CorpusFact]
+    public void ExplicitGranny2AnimationExportsTheChosenCrossFileClip()
+    {
+        var build = paths.Build(AweGame.LightsCameraPants);
+        Assert.SkipUnless(build is not null, "Lights Camera Pants is not staged.");
+        var model = build.File("Models/biologist/biologist_model.GR2");
+        var animation = build.File("Models/biologist/biologist_idle1.GR2");
+        Assert.SkipUnless(model is not null && animation is not null,
+            "The biologist model/idle fixtures are not staged.");
+
+        var output = TempDirectory();
+        try
+        {
+            Assert.Equal(0, GrannyCommand.Execute(
+                model, output, animate: false, animationPath: animation, verbose: false,
+                cancellationToken: TestContext.Current.CancellationToken));
+
+            var glbPath = Path.Combine(output, "biologist_model.glb");
+            Assert.True(File.Exists(glbPath));
+            SkinnedGlbAssert.IsSkinned(
+                File.ReadAllBytes(glbPath),
+                "biologist_model",
+                minNodes: 73,
+                expectedJoints: 33,
+                expectAnimation: true);
+        }
+        finally
+        {
+            Directory.Delete(output, recursive: true);
+        }
+    }
+
+    [CorpusFact]
+    public void ExplicitGranny2AnimationWithoutMatchingChannelsFails()
+    {
+        var scooby = paths.Build(AweGame.ScoobyDoo2);
+        var lcp = paths.Build(AweGame.LightsCameraPants);
+        Assert.SkipUnless(scooby is not null && lcp is not null,
+            "Scooby-Doo 2 and Lights Camera Pants are not staged.");
+        var model = scooby.File("Models/Items/snack_model.GR2");
+        var animation = lcp.File("Models/biologist/biologist_idle1.GR2");
+        Assert.SkipUnless(model is not null && animation is not null,
+            "The snack model and biologist idle fixtures are not staged.");
+
+        Assert.Equal(1, GrannyCommand.Execute(
+            model,
+            output: null,
+            animate: false,
+            animationPath: animation,
+            verbose: false,
+            cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    private static string TempDirectory()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"awe-granny-command-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(path);
+        return path;
     }
 }

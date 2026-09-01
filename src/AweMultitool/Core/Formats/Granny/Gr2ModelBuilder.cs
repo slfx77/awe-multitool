@@ -18,7 +18,30 @@ public static class Gr2ModelBuilder
         Gr2TypeTree tree,
         string name,
         Func<string, ModelTexture?>? resolveTexture = null,
+        Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture = null) =>
+        BuildCore(tree, name, resolveTexture, decodeProprietaryTexture, animationSource: null);
+
+    /// <summary>
+    /// Builds the canonical model instances and binds animations from an explicitly supplied
+    /// Granny 2 file by exact track-group/skeleton and transform-track/bone names.
+    /// </summary>
+    public static ModelDocument? Build(
+        Gr2TypeTree modelTree,
+        Gr2TypeTree animationTree,
+        string name,
+        Func<string, ModelTexture?>? resolveTexture = null,
         Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture = null)
+    {
+        ArgumentNullException.ThrowIfNull(animationTree);
+        return BuildCore(modelTree, name, resolveTexture, decodeProprietaryTexture, animationTree);
+    }
+
+    private static ModelDocument? BuildCore(
+        Gr2TypeTree tree,
+        string name,
+        Func<string, ModelTexture?>? resolveTexture,
+        Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture,
+        Gr2TypeTree? animationSource)
     {
         ArgumentNullException.ThrowIfNull(tree);
         ArgumentNullException.ThrowIfNull(name);
@@ -37,7 +60,7 @@ public static class Gr2ModelBuilder
 
         var document = new ModelDocument { Name = name };
         var context = new BuildContext(
-            tree, document, resolveTexture, decodeProprietaryTexture);
+            tree, document, resolveTexture, decodeProprietaryTexture, animationSource);
         var placements = new List<int>();
         for (var modelIndex = 0; modelIndex < models.Count; modelIndex++)
         {
@@ -114,11 +137,16 @@ public static class Gr2ModelBuilder
             return null;
         }
 
+        var placementTransform = FindMember(model, "InitialPlacement") is { } member
+            ? ReadTransform(member).Matrix
+            : Matrix4x4.Identity;
+
         SkeletonNodes? skeletonNodes = null;
         if (skeleton is not null && meshes.Any(static mesh =>
                 mesh.RequiresSkin || mesh.RigidBone is not null))
         {
             skeletonNodes = AppendSkeleton(context, skeleton, modelName);
+            AttachAnimations(context, skeleton, skeletonNodes, placementTransform);
         }
 
         var meshNodes = new List<int>(meshes.Count);
@@ -140,13 +168,15 @@ public static class Gr2ModelBuilder
             var meshNode = context.Document.Nodes.Count - 1;
             if (built.RigidBone is { } bone)
             {
-                if (skeletonNodes is null || (uint)bone >= (uint)skeletonNodes.BoneNodes.Length)
+                if (skeletonNodes is null ||
+                    (uint)bone >= (uint)skeletonNodes.SkinJointNodeIndices.Length)
                 {
                     throw Invalid(context.Tree,
                         $"mesh '{built.Mesh.Name}' has no node for rigid bone {bone}");
                 }
 
-                context.Document.Nodes[skeletonNodes.BoneNodes[bone]].ChildNodeIndices.Add(meshNode);
+                context.Document.Nodes[skeletonNodes.SkinJointNodeIndices[bone]]
+                    .ChildNodeIndices.Add(meshNode);
             }
             else
             {
@@ -154,9 +184,6 @@ public static class Gr2ModelBuilder
             }
         }
 
-        var placementTransform = FindMember(model, "InitialPlacement") is { } member
-            ? ReadTransform(member).Matrix
-            : Matrix4x4.Identity;
         var placement = new ModelNode
         {
             Name = context.NodeName(modelName),
@@ -641,7 +668,252 @@ public static class Gr2ModelBuilder
             InverseBindMatrices = skeleton.Inverse,
             SkeletonRootNodeIndex = roots.Count > 0 ? roots[0] : null,
         });
-        return new SkeletonNodes(skinIndex, roots, joints);
+        return new SkeletonNodes(
+            skinIndex,
+            roots,
+            animated,
+            joints,
+            skeleton.UniqueNames);
+    }
+
+    /// <summary>
+    /// Maps one explicitly supplied animation tree by the identities Granny records: a track-group
+    /// name selects the skeleton, and each transform-track name selects one exact, unique bone.
+    /// Translation and rotation target the animated parent node; the child remains the skin joint
+    /// carrying static scale/shear. Sparse and unmatched tracks are valid and no ordinal fallback is
+    /// attempted.
+    /// </summary>
+    private static void AttachAnimations(
+        BuildContext context,
+        SkeletonData skeleton,
+        SkeletonNodes skeletonNodes,
+        Matrix4x4 modelInitialPlacement)
+    {
+        foreach (var sourceClip in context.SourceAnimations)
+        {
+            foreach (var group in sourceClip.TrackGroups)
+            {
+                if (!string.Equals(group.Name, skeleton.Name, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                foreach (var sourceTrack in group.TransformTracks)
+                {
+                    if (sourceTrack.Name is not { } boneName ||
+                        !skeletonNodes.BoneIndicesByExactName.TryGetValue(boneName, out var bone) ||
+                        (uint)bone >= (uint)skeletonNodes.AnimatedBoneNodeIndices.Length)
+                    {
+                        continue;
+                    }
+
+                    var node = skeletonNodes.AnimatedBoneNodeIndices[bone];
+                    var hasTranslation = !sourceTrack.PositionCurve.IsEmpty;
+                    var hasRotation = !sourceTrack.OrientationCurve.IsEmpty;
+                    var isRoot = skeleton.Bones[bone].Parent < 0;
+                    if (!hasTranslation && !hasRotation && !isRoot)
+                    {
+                        continue;
+                    }
+
+                    var times = context.SampleTimes(sourceClip);
+                    Vector3[]? translations = hasTranslation
+                        ? SampleTranslations(
+                            sourceTrack.PositionCurve, times, sourceClip.Duration)
+                        : null;
+                    Quaternion[]? rotations = hasRotation
+                        ? SampleRotations(
+                            sourceTrack.OrientationCurve, times, sourceClip.Duration)
+                        : null;
+
+                    // Root tracks are authored relative to the track group's placement. The model
+                    // placement is already an outer node in our hierarchy, so move the raw track
+                    // from source-group space into the target model's local space. This is a no-op
+                    // for ordinary self-contained files whose two placements are the same, and it
+                    // avoids applying a cross-file model placement twice.
+                    if (isRoot)
+                    {
+                        var rootTranslations = translations ?? Repeat(
+                            skeleton.Bones[bone].Transform.Translation, times.Length);
+                        var rootRotations = rotations ?? Repeat(
+                            skeleton.Bones[bone].Transform.Rotation, times.Length);
+                        RebaseRootTrack(
+                            context.Tree,
+                            sourceClip,
+                            group.InitialPlacement,
+                            modelInitialPlacement,
+                            rootTranslations,
+                            rootRotations);
+
+                        // A placement correction can make an otherwise empty root component
+                        // semantically necessary. Avoid inventing a redundant channel when the
+                        // correction leaves that component exactly at the target bind value.
+                        hasTranslation = hasTranslation || rootTranslations.Any(value =>
+                            !Approximately(value, skeleton.Bones[bone].Transform.Translation));
+                        hasRotation = hasRotation || rootRotations.Any(value =>
+                            !Approximately(value, skeleton.Bones[bone].Transform.Rotation));
+                        translations = hasTranslation ? rootTranslations : null;
+                        rotations = hasRotation ? rootRotations : null;
+                    }
+
+                    if (!hasTranslation && !hasRotation)
+                    {
+                        continue;
+                    }
+
+                    var animation = context.GetAnimation(sourceClip);
+                    if (hasTranslation)
+                    {
+                        EnsureChannelIsUnique(context.Tree, animation, node, translation: true);
+                    }
+
+                    if (hasRotation)
+                    {
+                        EnsureChannelIsUnique(context.Tree, animation, node, translation: false);
+                    }
+
+                    animation.Tracks.Add(new ModelBoneTrack(
+                        node,
+                        times,
+                        hasTranslation ? translations : null,
+                        hasRotation ? rotations : null,
+                        Scales: null));
+
+                    // ScaleShearCurve is a full 3x3 matrix, while glTF's scale channel is a Vector3.
+                    // The reader validates it, but flattening a future shear into diagonal scale would
+                    // invent motion. Keep the static child matrix until the IR can represent it whole.
+                }
+            }
+        }
+    }
+
+    private static Vector3[] SampleTranslations(
+        Gr2AnimationCurve curve, float[] times, float duration)
+    {
+        var values = new Vector3[times.Length];
+        Span<float> sample = stackalloc float[3];
+        for (var index = 0; index < values.Length; index++)
+        {
+            if (!curve.TryEvaluate(times[index], sample, duration: duration))
+            {
+                throw new InvalidDataException("A non-empty Granny 2 position curve did not evaluate.");
+            }
+
+            values[index] = new Vector3(sample[0], sample[1], sample[2]);
+        }
+
+        return values;
+    }
+
+    private static Quaternion[] SampleRotations(
+        Gr2AnimationCurve curve, float[] times, float duration)
+    {
+        var values = new Quaternion[times.Length];
+        Span<float> sample = stackalloc float[4];
+        for (var index = 0; index < values.Length; index++)
+        {
+            if (!curve.TryEvaluate(times[index], sample, duration: duration))
+            {
+                throw new InvalidDataException(
+                    "A non-empty Granny 2 orientation curve did not evaluate.");
+            }
+
+            var rotation = new Quaternion(sample[0], sample[1], sample[2], sample[3]);
+            var lengthSquared = rotation.LengthSquared();
+            if (!float.IsFinite(lengthSquared) || lengthSquared <= 1e-12f)
+            {
+                throw new InvalidDataException(
+                    "A Granny 2 orientation curve evaluated to a zero or non-finite quaternion.");
+            }
+
+            rotation = Quaternion.Normalize(rotation);
+            if (index > 0 && Quaternion.Dot(values[index - 1], rotation) < 0)
+            {
+                rotation = new Quaternion(-rotation.X, -rotation.Y, -rotation.Z, -rotation.W);
+            }
+
+            values[index] = rotation;
+        }
+
+        return values;
+    }
+
+    private static T[] Repeat<T>(T value, int count)
+    {
+        var values = new T[count];
+        Array.Fill(values, value);
+        return values;
+    }
+
+    private static bool Approximately(Vector3 left, Vector3 right) =>
+        Vector3.DistanceSquared(left, right) <= 1e-10f;
+
+    private static bool Approximately(Quaternion left, Quaternion right) =>
+        1f - MathF.Abs(Quaternion.Dot(left, right)) <= 1e-6f;
+
+    private static void RebaseRootTrack(
+        Gr2TypeTree tree,
+        Gr2AnimationClip clip,
+        Matrix4x4 trackGroupInitialPlacement,
+        Matrix4x4 modelInitialPlacement,
+        Vector3[] translations,
+        Quaternion[] rotations)
+    {
+        if (!Matrix4x4.Invert(modelInitialPlacement, out var inverseModelPlacement))
+        {
+            throw Invalid(
+                tree,
+                $"model placement is not invertible for animation '{clip.Name}'");
+        }
+
+        const float unitScaleTolerance = 5e-3f;
+        for (var index = 0; index < translations.Length; index++)
+        {
+            var raw = Matrix4x4.CreateFromQuaternion(rotations[index]) *
+                Matrix4x4.CreateTranslation(translations[index]);
+            var corrected = raw * trackGroupInitialPlacement * inverseModelPlacement;
+            if (!IsFinite(corrected) ||
+                !Matrix4x4.Decompose(corrected, out var scale, out var rotation, out var translation) ||
+                !IsFinite(scale) || !IsFinite(rotation) || !IsFinite(translation) ||
+                MathF.Abs(scale.X - 1) > unitScaleTolerance ||
+                MathF.Abs(scale.Y - 1) > unitScaleTolerance ||
+                MathF.Abs(scale.Z - 1) > unitScaleTolerance)
+            {
+                throw Invalid(
+                    tree,
+                    $"animation '{clip.Name}' root placement is not a finite rigid transform");
+            }
+
+            var lengthSquared = rotation.LengthSquared();
+            if (lengthSquared <= 1e-12f)
+            {
+                throw Invalid(tree, $"animation '{clip.Name}' root rotation is zero length");
+            }
+
+            rotation = Quaternion.Normalize(rotation);
+            if (index > 0 && Quaternion.Dot(rotations[index - 1], rotation) < 0)
+            {
+                rotation = new Quaternion(-rotation.X, -rotation.Y, -rotation.Z, -rotation.W);
+            }
+
+            translations[index] = translation;
+            rotations[index] = rotation;
+        }
+    }
+
+    private static void EnsureChannelIsUnique(
+        Gr2TypeTree tree, ModelSkeletalAnimation animation, int node, bool translation)
+    {
+        var duplicate = animation.Tracks.Any(track =>
+            track.NodeIndex == node &&
+            (translation ? track.Translations is not null : track.Rotations is not null));
+        if (duplicate)
+        {
+            throw Invalid(
+                tree,
+                $"animation '{animation.Name}' has more than one " +
+                $"{(translation ? "translation" : "rotation")} channel for node {node}");
+        }
     }
 
     private static TransformData ReadTransform(Gr2ObjectMember member)
@@ -863,16 +1135,114 @@ public static class Gr2ModelBuilder
         Gr2TypeTree tree,
         ModelDocument document,
         Func<string, ModelTexture?>? externalTexture,
-        Func<Gr2Object, string, ModelTexture?>? proprietaryTexture)
+        Func<Gr2Object, string, ModelTexture?>? proprietaryTexture,
+        Gr2TypeTree? animationSource)
     {
+        private const int MaximumAnimationIntervals = 1_000_000;
+
+        private readonly Dictionary<Gr2AnimationClip, ModelSkeletalAnimation> animations = [];
+        private readonly Dictionary<Gr2AnimationClip, float[]> animationTimes = [];
         private readonly Dictionary<Gr2Address, int> materials = [];
         private readonly Dictionary<Gr2Address, int?> textures = [];
         private readonly Dictionary<Gr2Address, Gr2Object?> materialTextures = [];
+        private readonly HashSet<string> animationNames = new(StringComparer.Ordinal);
         private readonly HashSet<string> nodeNames = new(StringComparer.Ordinal);
 
         public Gr2TypeTree Tree { get; } = tree;
 
         public ModelDocument Document { get; } = document;
+
+        public IReadOnlyList<Gr2AnimationClip> SourceAnimations { get; } =
+            animationSource is null ? [] : Gr2AnimationReader.Read(animationSource);
+
+        public ModelSkeletalAnimation GetAnimation(Gr2AnimationClip source)
+        {
+            if (animations.TryGetValue(source, out var cached))
+            {
+                return cached;
+            }
+
+            var animation = new ModelSkeletalAnimation
+            {
+                Name = AnimationName(source.Name),
+                Duration = source.Duration,
+            };
+            animations.Add(source, animation);
+            Document.SkeletalAnimations.Add(animation);
+            return animation;
+        }
+
+        public float[] SampleTimes(Gr2AnimationClip source)
+        {
+            if (animationTimes.TryGetValue(source, out var cached))
+            {
+                return cached;
+            }
+
+            if (source.Duration == 0)
+            {
+                cached = [0f];
+            }
+            else
+            {
+                var intervalsDouble = Math.Ceiling((double)source.Duration / source.TimeStep);
+                if (intervalsDouble > MaximumAnimationIntervals)
+                {
+                    throw Invalid(
+                        Tree,
+                        $"animation '{source.Name}' requires {intervalsDouble:N0} samples");
+                }
+
+                var intervals = checked((int)intervalsDouble);
+                var times = new List<float>(intervals + 1) { 0f };
+                for (var index = 1; index < intervals; index++)
+                {
+                    var time = (float)(index * (double)source.TimeStep);
+                    if (time > times[^1] && time < source.Duration)
+                    {
+                        times.Add(time);
+                    }
+                }
+
+                if (source.Duration > times[^1])
+                {
+                    times.Add(source.Duration);
+                }
+
+                cached = [.. times];
+            }
+
+            animationTimes.Add(source, cached);
+            return cached;
+        }
+
+        private string AnimationName(string? requested)
+        {
+            var stem = string.IsNullOrWhiteSpace(requested)
+                ? "animation"
+                : GrannyTextureLibrary.SourceStem(requested);
+            if (string.IsNullOrWhiteSpace(stem))
+            {
+                stem = "animation";
+            }
+
+            if (animationNames.Add(stem))
+            {
+                return stem;
+            }
+
+            for (var suffix = 2; suffix < int.MaxValue; suffix++)
+            {
+                var candidate = $"{stem}_{suffix}";
+                if (animationNames.Add(candidate))
+                {
+                    return candidate;
+                }
+            }
+
+            throw new InvalidOperationException(
+                $"Could not allocate a unique animation name for {stem}.");
+        }
 
         public string NodeName(string requested)
         {
@@ -1027,7 +1397,11 @@ public static class Gr2ModelBuilder
     private sealed record BuiltMesh(ModelMesh Mesh, bool RequiresSkin, int? RigidBone);
 
     private sealed record SkeletonNodes(
-        int SkinIndex, IReadOnlyList<int> RootNodes, int[] BoneNodes);
+        int SkinIndex,
+        IReadOnlyList<int> RootNodes,
+        int[] AnimatedBoneNodeIndices,
+        int[] SkinJointNodeIndices,
+        IReadOnlyDictionary<string, int> BoneIndicesByExactName);
 
     private sealed record SkeletonData(
         string Name,

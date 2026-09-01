@@ -6,6 +6,11 @@ namespace AweMultitool.Tests.Helpers;
 internal readonly record struct EdgeStretchMetrics(
     float Maximum, float WorstFrameP99, int Edges, int WorstFrameOverThree);
 
+internal readonly record struct ScaleAwareEdgeChangeMetrics(
+    float WorstFrameP99OverBindP99,
+    float MaximumOverLongestBind,
+    int Edges);
+
 /// <summary>Evaluates skeletal animation directly from the renderer-neutral model IR.</summary>
 internal static class SkinnedAnimationAssert
 {
@@ -79,6 +84,89 @@ internal static class SkinnedAnimationAssert
         }
 
         return new EdgeStretchMetrics(maximum, worstFrameP99, edgeCount, worstFrameOverThree);
+    }
+
+    /// <summary>
+    /// Measures absolute edge-length change against the model's own edge scale. Unlike a per-edge
+    /// ratio, this cannot turn motion across an almost-zero seam into an arbitrarily large result.
+    /// A broad score of one means the worst frame's 99th-percentile length change equals the bind
+    /// mesh's 99th-percentile edge length; the maximum score uses the longest bind edge.
+    /// </summary>
+    public static ScaleAwareEdgeChangeMetrics MeasureScaleAware(ModelDocument document)
+    {
+        if (document.SkeletalAnimations.Count != 1 || document.Skins.Count != 1)
+        {
+            throw new InvalidOperationException("Expected one skeletal animation and one skin.");
+        }
+
+        var clip = document.SkeletalAnimations[0];
+        var skin = document.Skins[0];
+        var parent = ParentIndices(document);
+        var times = Enumerable.Range(0, 61).Select(i => clip.Duration * i / 60f)
+            .Concat(clip.Tracks.SelectMany(static track => track.Times))
+            .Distinct()
+            .Order()
+            .ToArray();
+        var measured = new List<(ModelPrimitive Primitive, IReadOnlyList<ModelVertexSkin> Bindings,
+            (int A, int B, float BindLength)[] Edges)>();
+        foreach (var primitive in document.Meshes.SelectMany(static mesh => mesh.Primitives))
+        {
+            if (primitive.VertexSkin is not { } bindings)
+            {
+                continue;
+            }
+
+            var edges = Edges(primitive.Indices)
+                .Select(edge => (edge.A, edge.B, BindLength: Vector3.Distance(
+                    primitive.Vertices[edge.A].Position, primitive.Vertices[edge.B].Position)))
+                .ToArray();
+            measured.Add((primitive, bindings, edges));
+        }
+
+        var bindLengths = measured.SelectMany(static item => item.Edges)
+            .Select(static edge => edge.BindLength)
+            .Order()
+            .ToArray();
+        if (bindLengths.Length == 0 || bindLengths[^1] <= 0)
+        {
+            throw new InvalidOperationException("The animated model has no measurable skinned edges.");
+        }
+
+        var bindP99 = bindLengths[(int)MathF.Floor((bindLengths.Length - 1) * 0.99f)];
+        if (bindP99 <= 0)
+        {
+            throw new InvalidOperationException(
+                "The animated model's 99th-percentile bind edge has zero length.");
+        }
+
+        var worstFrameP99Change = 0f;
+        var maximumChange = 0f;
+        foreach (var time in times)
+        {
+            var world = WorldTransforms(document, clip, parent, time);
+            var frameChanges = new List<float>(bindLengths.Length);
+            foreach (var (primitive, bindings, edges) in measured)
+            {
+                var deformed = Deform(primitive, bindings, skin, world);
+                foreach (var edge in edges)
+                {
+                    var animatedLength = Vector3.Distance(deformed[edge.A], deformed[edge.B]);
+                    var change = MathF.Abs(animatedLength - edge.BindLength);
+                    maximumChange = MathF.Max(maximumChange, change);
+                    frameChanges.Add(change);
+                }
+            }
+
+            frameChanges.Sort();
+            worstFrameP99Change = MathF.Max(
+                worstFrameP99Change,
+                frameChanges[(int)MathF.Floor((frameChanges.Count - 1) * 0.99f)]);
+        }
+
+        return new ScaleAwareEdgeChangeMetrics(
+            worstFrameP99Change / bindP99,
+            maximumChange / bindLengths[^1],
+            bindLengths.Length);
     }
 
     private static int[] ParentIndices(ModelDocument document)

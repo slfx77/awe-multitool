@@ -108,17 +108,24 @@ public sealed class SceneDocument
     public required IReadOnlyList<SceneRecord> Records { get; init; }
 
     /// <summary>
-    /// Bytes consumed by the preamble and the records. Equal to the file length for a scene that
-    /// read cleanly, and the format's only integrity check — see the remarks on
-    /// <see cref="SceneFile"/>.
+    /// Whether a generation-3 file carried its mandatory terminal <c>DONE</c>. Generation 2 has no
+    /// terminator and therefore reports <see langword="false"/> here without being incomplete.
+    /// </summary>
+    public required bool HasTerminator { get; init; }
+
+    /// <summary>
+    /// Bytes consumed by the preamble, records and recognized terminal framing. Equal to the file
+    /// length for a scene that read cleanly, and the format's only integrity check — see the remarks
+    /// on <see cref="SceneFile"/>.
     /// </summary>
     public required int BytesConsumed { get; init; }
 
     /// <summary>The file's length, so a caller can weigh <see cref="BytesConsumed"/> against it.</summary>
     public required int Length { get; init; }
 
-    /// <summary>Whether the record stream ran the whole way to the end of the file.</summary>
-    public bool IsComplete => BytesConsumed == Length;
+    /// <summary>Whether the record stream and its generation-specific framing are both complete.</summary>
+    public bool IsComplete => BytesConsumed == Length &&
+        (Generation == SceneGeneration.Generation2 || HasTerminator);
 
     /// <summary>Every record carrying one class code.</summary>
     public IEnumerable<SceneRecord> OfCode(string code) =>
@@ -133,23 +140,24 @@ public sealed class SceneDocument
 /// <para>Specification and evidence trail: <c>docs/formats/awe-scene-files.md</c>.</para>
 /// <para>
 /// A scene is a flat stream of serialised C++ objects. Each is a four-character class code stored
-/// as a little-endian integer, a <c>u16</c> class version, and a fixed body — no length prefix, no
-/// terminator, no directory. Generation 3 adds a <c>SCEN</c> preamble holding the scene's own path
-/// in a 256-byte slot and then writes the same stream.
+/// as a little-endian integer, a <c>u16</c> class version, and a fixed body — no length prefix or
+/// directory. Generation 3 adds a <c>SCEN</c> preamble holding the scene's own path in a 256-byte
+/// slot and closes the stream with the four-byte <c>DONE</c> sentinel.
 /// </para>
 /// <para>
-/// With no length anywhere in the file, <see cref="SceneDocument.BytesConsumed"/> is the whole
-/// proof that the record sizes are right: every byte belongs to exactly one record, so a single
-/// wrong length lands the cursor somewhere other than the end. Landing exactly on it, for all 394
-/// generation-2 scenes, is what the table in <see cref="SceneRecordTable"/> was solved against.
+/// With no length on any record, <see cref="SceneDocument.BytesConsumed"/> is the format's only
+/// integrity signal: every byte before generation 3's <c>DONE</c> sentinel belongs to one record, so
+/// a wrong fixed length misses the boundary. That proves the tabled generation-2 walk. Generation 3's
+/// fallback can have more than one block allocation that closes, so closure there is necessary but
+/// is not proof that the guessed allocation is unique.
 /// </para>
 /// <para>
-/// Two records are variable and computed rather than tabled. <c>GRID</c> is the walk raster and
-/// states its own extent; the camera carries an optional minigame tile map. A third case is
-/// unfinished: some generation-3 records grow in whole 512-byte blocks, and the field counting the
-/// blocks has been found for two classes but not for the rest. Rather than guess it, the reader
-/// resolves the count by requiring the stream to close on a record boundary — which is a search,
-/// and is why <see cref="SceneRecord.ExtraBlocks"/> is reported rather than hidden.
+/// Four record shapes have field-backed lengths rather than only tabled ones. <c>GRID</c> states its
+/// raster extent; the camera carries an optional minigame tile map; <c>MUSC</c>'s word is a 512-byte
+/// block count rather than a class version; and <c>MODL</c> v2 carries its count at +10. Other
+/// generation-3 records also grow in whole 512-byte blocks, but their count fields remain unknown.
+/// The reader resolves those by requiring the stream to close on a record boundary — which is a
+/// search, and is why <see cref="SceneRecord.ExtraBlocks"/> is reported rather than hidden.
 /// </para>
 /// </remarks>
 public static class SceneFile
@@ -166,6 +174,20 @@ public static class SceneFile
     /// <summary>The walk raster, whose length is a function of the extent it declares.</summary>
     private const string GridCode = "GRID";
 
+    /// <summary>The generation-3 music record, whose word is its block count.</summary>
+    private const string MusicCode = "MUSC";
+
+    /// <summary>The generation-3 model record; version 2 carries an explicit block count.</summary>
+    private const string ModelCode = "MODL";
+
+    private const int CountedModelVersion = 2;
+    private const int ModelBlockCountOffset = 10;
+
+    /// <summary>The four-byte sentinel that closes every generation-3 record stream.</summary>
+    private const string DoneCode = "DONE";
+
+    private const int DoneLength = 4;
+
     /// <summary>
     /// Where the camera's tile-map flag sits, whatever the class version. The two
     /// <i>Employee of the Month</i> cameras are 272 and 274 bytes long and so end before it, which
@@ -177,10 +199,11 @@ public static class SceneFile
     private const int BlockSize = 512;
 
     /// <summary>
-    /// The most blocks one record may take. The largest observed is 18, and the cap is what stops
-    /// a malformed file turning the resolver's search into a long walk over nothing.
+    /// The number of block counts the fallback resolver tries: zero through 39. The cap covers the
+    /// staged corpus while stopping a malformed file from turning the search into a long walk over
+    /// nothing.
     /// </summary>
-    private const int MaxBlocks = 32;
+    private const int MaxBlocks = 40;
 
     /// <summary>The shortest possible record: a code and its version word.</summary>
     private const int MinRecordLength = 6;
@@ -205,7 +228,17 @@ public static class SceneFile
 
         var generation = ReadGeneration(data, name);
         var start = generation == SceneGeneration.Generation3 ? Gen3PreambleLength : 0;
-        var records = Walk(data, start);
+        var hasTerminator = generation == SceneGeneration.Generation3 && HasDoneTerminator(data, start);
+        var end = hasTerminator ? data.Length - DoneLength : data.Length;
+        var records = Walk(data, start, end);
+        var consumed = Consumed(records, start);
+
+        // DONE is framing, not a record: it has no version word and must not leak into the object
+        // list, but a clean walk that reaches it has consumed the whole file.
+        if (hasTerminator && consumed == end)
+        {
+            consumed = data.Length;
+        }
 
         return new SceneDocument
         {
@@ -213,14 +246,16 @@ public static class SceneFile
             Generation = generation,
             SelfPath = generation == SceneGeneration.Generation3 ? ReadSelfPath(data) : "",
             Records = records,
-            BytesConsumed = records.Count > 0 ? records[^1].Offset + records[^1].Length : start,
+            HasTerminator = hasTerminator,
+            BytesConsumed = consumed,
             Length = data.Length,
         };
     }
 
     /// <summary>
-    /// The length of one record, or <see langword="null"/> when its class is unknown. Excludes the
-    /// growable blocks, which no field this reader knows about accounts for.
+    /// The known length of one record, or <see langword="null"/> when its class is unknown. Includes
+    /// field-backed variable data such as <c>GRID</c>, <c>CAMR</c>, <c>MUSC</c> and <c>MODL</c> v2,
+    /// but excludes the fallback-guessed blocks of the still-unresolved growable classes.
     /// </summary>
     internal static int? BaseLength(ReadOnlySpan<byte> data, int offset)
     {
@@ -236,8 +271,34 @@ public static class SceneFile
         {
             GridCode => GridLength(data, offset),
             CameraCode => CameraLength(data, offset, version),
+            MusicCode => MusicLength(version),
+            ModelCode => ModelLength(data, offset, version),
             _ => SceneRecordTable.Default.SizeOf(code, version),
         };
+    }
+
+    /// <summary>
+    /// <c>MUSC</c> carries no class version: the word after its tag is the number of 512-byte blocks
+    /// following the six-byte header.
+    /// </summary>
+    private static int MusicLength(int blocks) => MinRecordLength + (blocks * BlockSize);
+
+    /// <summary><c>MODL</c> v2 stores its 512-byte block count in the last word of its base.</summary>
+    private static int? ModelLength(ReadOnlySpan<byte> data, int offset, int version)
+    {
+        var fixedPart = SceneRecordTable.Default.SizeOf(ModelCode, version);
+        if (version != CountedModelVersion || fixedPart is null)
+        {
+            return fixedPart;
+        }
+
+        if (!LittleEndian.IsRangeWithin(offset + ModelBlockCountOffset, 2, data.Length))
+        {
+            return null;
+        }
+
+        var blocks = LittleEndian.U16(data, offset + ModelBlockCountOffset);
+        return fixedPart.Value + (blocks * BlockSize);
     }
 
     /// <summary>
@@ -340,16 +401,20 @@ public static class SceneFile
     /// common path pays nothing for a case it never meets, and a scene that grows is still read
     /// rather than abandoned.
     /// </remarks>
-    private static List<SceneRecord> Walk(byte[] data, int start)
+    private static bool HasDoneTerminator(ReadOnlySpan<byte> data, int start) =>
+        start == Gen3PreambleLength && data.Length >= start + DoneLength &&
+        OpensWith(data, data.Length - DoneLength, DoneCode);
+
+    private static List<SceneRecord> Walk(byte[] data, int start, int end)
     {
-        var straight = Read(data, start, resolveBlocks: false);
-        if (Consumed(straight, start) == data.Length)
+        var straight = Read(data, start, end, resolveBlocks: false);
+        if (Consumed(straight, start) == end)
         {
             return straight;
         }
 
-        var resolved = Read(data, start, resolveBlocks: true);
-        return Consumed(resolved, start) == data.Length ? resolved : straight;
+        var resolved = Read(data, start, end, resolveBlocks: true);
+        return Consumed(resolved, start) == end ? resolved : straight;
     }
 
     private static int Consumed(List<SceneRecord> records, int start) =>
@@ -364,18 +429,18 @@ public static class SceneFile
     /// offsets already proven to lead nowhere, which is what keeps the search linear instead of
     /// exponential.
     /// </remarks>
-    private static List<SceneRecord> Read(byte[] data, int start, bool resolveBlocks)
+    private static List<SceneRecord> Read(byte[] data, int start, int end, bool resolveBlocks)
     {
         var records = new List<SceneRecord>();
         var blocks = new List<int>();
-        var exhausted = new bool[data.Length + 1];
+        var exhausted = new bool[end + 1];
         var limit = resolveBlocks ? MaxBlocks : 1;
         var offset = start;
         var block = 0;
 
-        while (offset < data.Length)
+        while (offset < end)
         {
-            var length = Extend(data, offset, ref block, limit, exhausted);
+            var length = Extend(data, offset, end, ref block, limit, exhausted);
             if (length > 0)
             {
                 records.Add(Build(data, offset, length, block));
@@ -412,19 +477,31 @@ public static class SceneFile
     /// complete: a record whose first block count leads nowhere still has its longer readings tried,
     /// where returning the first fitting length would abandon the whole offset on one bad landing.
     /// </remarks>
-    private static int Extend(byte[] data, int offset, ref int block, int limit, bool[] exhausted)
+    private static int Extend(
+        byte[] data, int offset, int end, ref int block, int limit, bool[] exhausted)
     {
         if (BaseLength(data, offset) is not { } baseLength || baseLength < MinRecordLength)
         {
             return 0;
         }
 
+        // MUSC and MODL v2 already state their exact block counts. Letting the fallback add another
+        // guessed block would turn a field-backed length back into the ambiguity they remove.
+        var code = LittleEndian.TagReversed(data, offset);
+        var word = LittleEndian.U16(data, offset + 4);
+        if (code == MusicCode || (code == ModelCode && word == CountedModelVersion))
+        {
+            limit = 1;
+        }
+
         for (; block < limit; block++)
         {
             var length = baseLength + (block * BlockSize);
 
-            // Past the end of the file, and every longer reading is further past it.
-            if (!LittleEndian.IsRangeWithin(offset, length, data.Length))
+            // Past the end of the record stream, and every longer reading is further past it. The
+            // four-byte DONE sentinel is deliberately outside this bound, so no table row can
+            // absorb it as payload.
+            if (!LittleEndian.IsRangeWithin(offset, length, end))
             {
                 break;
             }

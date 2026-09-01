@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Omt;
 using AweMultitool.Core.Formats.Scene;
@@ -10,10 +11,10 @@ namespace AweMultitool.Tests.Core.Formats.Scene;
 /// Acceptance gates for the scene record stream.
 /// </summary>
 /// <remarks>
-/// A scene file states no lengths anywhere, so exact byte consumption is the whole proof that the
-/// record-size table is right: every byte belongs to exactly one record, and one wrong length lands
-/// the cursor somewhere other than the end. That is why these tests assert consumption per file
-/// rather than merely counting records.
+/// A scene file states no record lengths, so exact closure is its only integrity signal: every byte
+/// belongs to a record or to generation 3's framing, and a wrong fixed length misses the boundary.
+/// Generation 3's fallback can admit multiple block allocations, so closure is necessary rather
+/// than proof of uniqueness. These tests assert it per file rather than merely counting records.
 /// </remarks>
 public sealed class SceneCorpusTests(TestPaths paths)
 {
@@ -214,8 +215,8 @@ public sealed class SceneCorpusTests(TestPaths paths)
     /// point; falling below it is the regression this catches.
     /// </remarks>
     [CorpusTheory]
-    [InlineData(AweGame.Movie, 165, 136)]
-    [InlineData(AweGame.LightsCameraPants, 278, 110)]
+    [InlineData(AweGame.Movie, 165, 158)]
+    [InlineData(AweGame.LightsCameraPants, 278, 158)]
     public void EveryGeneration3SceneReadsItsOwnPathAndCamera(
         AweGame game, int expectedScenes, int atLeastComplete)
     {
@@ -227,7 +228,12 @@ public sealed class SceneCorpusTests(TestPaths paths)
 
         foreach (var file in build!.SceneFiles)
         {
-            var scene = SceneFile.Parse(File.ReadAllBytes(file), Path.GetFileName(file));
+            var data = File.ReadAllBytes(file);
+            Assert.True(
+                data.AsSpan(data.Length - 4).SequenceEqual("ENOD"u8),
+                $"{Path.GetFileName(file)} does not end in the generation-3 DONE sentinel.");
+
+            var scene = SceneFile.Parse(data, Path.GetFileName(file));
 
             Assert.Equal(SceneGeneration.Generation3, scene.Generation);
 
@@ -236,9 +242,24 @@ public sealed class SceneCorpusTests(TestPaths paths)
                 Path.GetFileName(file), scene.SelfPath, StringComparison.OrdinalIgnoreCase);
             Assert.Equal("CAMR", scene.Records[0].Code);
 
+            var recordBoundary = data.Length - 4;
+            Assert.All(scene.Records, record => Assert.True(
+                record.Offset + record.Length <= recordBoundary,
+                $"{scene.Name}: {record.Code} at {record.Offset} crosses DONE at {recordBoundary}."));
+
+            foreach (var model in scene.Records.Where(
+                static record => record is { Code: "MODL", Version: 2 }))
+            {
+                var blocks = BinaryPrimitives.ReadUInt16LittleEndian(
+                    data.AsSpan(model.Offset + 10, 2));
+                Assert.Equal(12 + (blocks * 512), model.Length);
+                Assert.Equal(0, model.ExtraBlocks);
+            }
+
             scenes++;
             if (scene.IsComplete)
             {
+                Assert.Equal(recordBoundary, scene.Records[^1].Offset + scene.Records[^1].Length);
                 complete++;
             }
         }

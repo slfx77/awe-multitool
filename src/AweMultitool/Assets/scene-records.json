@@ -46,21 +46,6 @@
    "size": 160
   },
   {
-   "code": "MUSC",
-   "version": 1,
-   "size": 522
-  },
-  {
-   "code": "MUSC",
-   "version": 2,
-   "size": 1034
-  },
-  {
-   "code": "MUSC",
-   "version": 3,
-   "size": 1546
-  },
-  {
    "code": "LADD",
    "version": 12,
    "size": 154
@@ -148,7 +133,7 @@
   {
    "code": "BINK",
    "version": 1,
-   "size": 90
+   "size": 86
   },
   {
    "code": "BINK",
@@ -308,7 +293,12 @@
   {
    "code": "EVNT",
    "version": 1,
-   "size": 522
+   "size": 518
+  },
+  {
+   "code": "EVNT",
+   "version": 2,
+   "size": 1030
   },
   {
    "code": "BBOT",
@@ -378,7 +368,7 @@
   {
    "code": "SPRT",
    "version": 2,
-   "size": 16
+   "size": 12
   },
   {
    "code": "SPRT",

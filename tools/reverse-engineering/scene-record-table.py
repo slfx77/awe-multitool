@@ -2,9 +2,10 @@
 
 A scene file is a stream of serialised C++ objects: a four-character class code stored as a
 little-endian integer, a u16 class version, and a body whose length lives only in the engine's own
-class layout. Nothing in the file states a length, so the table below is measured, and the measure
-is exact consumption: every byte belongs to one record, so a single wrong length lands the cursor
-somewhere other than the end of the file.
+class layout. Nothing in a record states a length, so the table below is measured, and the measure
+is boundary closure: every byte before generation 3's terminal ENOD belongs to a record, so a wrong
+fixed length misses the stream boundary. The generation-3 block search may have multiple closing
+allocations, making closure necessary there rather than proof that the first solution is unique.
 
 The solve runs in three passes.
 
@@ -20,13 +21,15 @@ The solve runs in three passes.
   3. Prune. Drop every row no successful walk used, then re-verify that dropping them changed
      nothing.
 
-Three lengths are computed rather than tabled, and are implemented in Core/Formats/Scene/SceneFile:
+Four record shapes have field-backed lengths, implemented in Core/Formats/Scene/SceneFile:
 
   GRID  24 + (2 * halfExtent)^2                     the walk raster, which states its own extent
   CAMR  a versioned base, plus u16 w, u16 h and w*h cells when the u16 at +274 reads 1
-  some generation-3 records grow in whole 512-byte blocks; the field counting them has been found
-  for MODL (u16 at +10) and IDLE (u16 at +8), both at base - 2, but not for SPOT, NPCX, 2DAN or
-  ITEM, so the reader resolves the count by requiring the stream to close
+  MUSC  6 + 512 * u16-at-+4                         its word is a block count, not a version
+  MODL  v2 base 12 + 512 * u16-at-+10               its last base word is the block count
+  some other generation-3 records grow in whole 512-byte blocks; IDLE's likely field has one
+  corpus exception, and the counts remain unknown for SPOT, NPCX, 2DAN and ITEM, so the reader
+  resolves those by requiring the stream to close
 
 Usage:  python scene-record-table.py [path-to-Sample/Builds]
 """
@@ -43,10 +46,15 @@ CODE_RE = re.compile(r'^[A-Z0-9]{4}$')
 MAX_VERSION = 64
 GRID = 'DIRG'
 CAMERA = 'RMAC'
+MUSIC = 'CSUM'
+MODEL = 'LDOM'
+MODEL_VERSION = 2
+MODEL_COUNT_OFFSET = 10
+DONE = b'ENOD'
 GEN3_PREAMBLE = 4 + 256
 TILE_MAP_FLAG = 274
 BLOCK = 512
-MAX_BLOCKS = 32
+MAX_BLOCKS = 40
 
 # The camera's fixed part, measured as the distance to the next record in the 826 files that carry
 # no tile map. Seeded rather than solved: the camera is both the first record and a variable one,
@@ -79,6 +87,15 @@ def tag_at(b, p):
 
 def start_of(b):
     return GEN3_PREAMBLE if b[:4] == b'NECS' else 0
+
+
+def end_of(b):
+    """The record-stream end. Gen 3 closes with the unversioned four-byte DONE sentinel."""
+    if start_of(b) != GEN3_PREAMBLE:
+        return len(b)
+    if not b.endswith(DONE):
+        raise ValueError('generation-3 scene is missing its terminal ENOD')
+    return len(b) - len(DONE)
 
 
 def candidates(b):
@@ -118,6 +135,15 @@ def sizer(table, unversioned):
             return grid_size(b, p)
         if tag == CAMERA:
             return camera_size(b, p)
+        if tag == MUSIC:
+            # The word is a block count, not a class version.
+            return 6 + version * BLOCK
+        if tag == MODEL and version == MODEL_VERSION:
+            base = table.get((tag, version))
+            if base is None or p + MODEL_COUNT_OFFSET + 2 > len(b):
+                return None
+            blocks = struct.unpack_from('<H', b, p + MODEL_COUNT_OFFSET)[0]
+            return base + blocks * BLOCK
         hit = table.get((tag, version))
         return hit if hit is not None else unversioned.get(tag)
     return size_of
@@ -125,7 +151,7 @@ def sizer(table, unversioned):
 
 def run(b, size_of, p):
     """Walk with known sizes only. Returns (end, stopped_at); stopped_at None means it finished."""
-    n = len(b)
+    n = end_of(b)
     while p < n:
         if p + 6 > n:
             return p, p
@@ -138,7 +164,7 @@ def run(b, size_of, p):
 
 def walk(b, size_of):
     """The whole file, letting any record grow by whole blocks. Returns the chain or None."""
-    n = len(b)
+    n = end_of(b)
     memo = {}
 
     def step(p):
@@ -152,7 +178,12 @@ def walk(b, size_of):
         base = size_of(b, p)
         if base is None or base < 6:
             return None
-        for k in range(MAX_BLOCKS):
+        # MUSC and MODL v2 already include their field-backed counts; unlike the unresolved
+        # growable classes they must not receive another guessed block count on top.
+        tag, version = tag_at(b, p)
+        exact_blocks = tag == MUSIC or (tag == MODEL and version == MODEL_VERSION)
+        limit = 1 if exact_blocks else MAX_BLOCKS
+        for k in range(limit):
             size = base + k * BLOCK
             if p + size > n:
                 break
@@ -167,7 +198,7 @@ def walk(b, size_of):
 
 def learn_one(b, size_of, cands):
     """One forced observation from this file, or None."""
-    n = len(b)
+    n = end_of(b)
     _end, stop = run(b, size_of, start_of(b))
     if stop is None:
         return None
@@ -186,13 +217,14 @@ def learn_one(b, size_of, cands):
 def seed(blobs):
     gaps = collections.defaultdict(collections.Counter)
     for _game, _path, b, cands in blobs:
+        end = end_of(b)
         for i, p in enumerate(cands):
-            nxt = cands[i + 1] if i + 1 < len(cands) else len(b)
+            nxt = cands[i + 1] if i + 1 < len(cands) else end
             gaps[tag_at(b, p)][nxt - p] += 1
 
     table = {}
     for key, counts in gaps.items():
-        if key[0] in (GRID, CAMERA):
+        if key[0] in (GRID, CAMERA, MUSIC):
             continue
         total = sum(counts.values())
         best, n = counts.most_common(1)[0]
@@ -209,7 +241,7 @@ def propagate(blobs, table, rounds=25):
         complete = 0
         for _game, _path, b, cands in blobs:
             end, stop = run(b, size_of, start_of(b))
-            if stop is None and end == len(b):
+            if stop is None and end == end_of(b):
                 complete += 1
                 continue
             got = learn_one(b, size_of, cands)
@@ -221,7 +253,7 @@ def propagate(blobs, table, rounds=25):
             # is not four printable code characters is what keeps that out of the table — and it
             # matters: one such row let the walk skip whole regions it cannot really parse, and
             # inflated the reported coverage by 70 files.
-            if tag not in (GRID, CAMERA) and CODE_RE.match(tag):
+            if tag not in (GRID, CAMERA, MUSIC) and CODE_RE.match(tag):
                 found[(tag, version)][size] += 1
 
         new = dict(table)

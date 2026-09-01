@@ -5,12 +5,10 @@
 		<IsPackable>false</IsPackable>
 		<IsTestProject>true</IsTestProject>
 		<UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
-		<TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
-		<NoWarn>$(NoWarn);CA1707</NoWarn>
+		<NoWarn>$(NoWarn);CA1707;S8969</NoWarn>
 	</PropertyGroup>
 	<ItemGroup>
-		<PackageReference Include="xunit.v3" Version="3.2.2" />
-		<PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
+		<PackageReference Include="xunit.v3" Version="4.0.0" />
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\..\src\AweMultitool\AweMultitool.csproj" />

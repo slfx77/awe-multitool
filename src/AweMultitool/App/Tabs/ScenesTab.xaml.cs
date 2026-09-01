@@ -19,6 +19,7 @@ namespace AweMultitool;
 public sealed partial class ScenesTab : UserControl, IDisposable
 {
     private readonly ObservableCollection<ListRow> _scenes = [];
+    private readonly ObservableCollection<SceneLayerRow> _layers = [];
     private readonly LatestOnlyJob _scanJob = new();
     private readonly LatestOnlyJob _renderJob = new();
     private readonly ExportRun _export;
@@ -30,6 +31,8 @@ public sealed partial class ScenesTab : UserControl, IDisposable
 
     private SceneEntry? _selected;
     private SceneRender? _current;
+    private SceneEntry? _layerEntry;
+    private bool _refillingLayers;
 
     /// <summary>
     /// False until the constructor finishes, so a control raising its initial-state event during
@@ -43,6 +46,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
     {
         InitializeComponent();
         FileList.ItemsSource = _scenes;
+        LayerList.ItemsSource = _layers;
         _export = new ExportRun(ExportProgress, ExportStatus);
 
         Loaded += OnLoaded;
@@ -118,6 +122,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
         ExportAllButton.IsEnabled = false;
         Preview.Clear();
         ResetDetails();
+        ResetLayers();
         TabChrome.SetStatus("Scanning for scenes…");
 
         return _scanJob.RunAsync(
@@ -176,6 +181,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
                 ExportSelectedButton.IsEnabled = false;
                 Preview.Clear();
                 ResetDetails();
+                ResetLayers();
                 return;
             }
 
@@ -185,6 +191,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
             ExportSelectedButton.IsEnabled = true;
             Preview.Clear();
             ResetDetails();
+            ResetLayers();
             Preview.SetLoading(true);
 
             var entry = requested;
@@ -214,6 +221,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
             _current = null;
             Preview.Clear();
             ResetDetails();
+            ResetLayers();
             TabChrome.Report(nameof(ScenesTab), ex);
         }
     }
@@ -225,6 +233,13 @@ public sealed partial class ScenesTab : UserControl, IDisposable
     /// </summary>
     private static SceneRender Compose(
         SceneEntry entry, string root, CancellationToken cancellationToken = default)
+        => Compose(entry, root, new SceneCompositorOptions(), cancellationToken);
+
+    private static SceneRender Compose(
+        SceneEntry entry,
+        string root,
+        SceneCompositorOptions options,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var bytes = File.ReadAllBytes(entry.Path);
@@ -233,14 +248,19 @@ public sealed partial class ScenesTab : UserControl, IDisposable
         cancellationToken.ThrowIfCancellationRequested();
         var art = SceneArtLibrary.ForScene(entry, root);
         cancellationToken.ThrowIfCancellationRequested();
-        var composite = SceneCompositor.Render(document, art);
+        var composite = SceneCompositor.Render(document, art, options);
         cancellationToken.ThrowIfCancellationRequested();
-        return new SceneRender(entry, document, composite, art.Missing, art.CanvasCount);
+        return new SceneRender(entry, document, composite, art.Missing, art.CanvasCount, options);
     }
 
     private void ShowComposite(SceneRender render)
     {
         _current = render;
+        if (!ReferenceEquals(_layerEntry, render.Entry))
+        {
+            PopulateLayers(render);
+        }
+
         var image = render.Composite.Image;
         Preview.SetSource(BitmapHelper.CreateFromRgba(image.Width, image.Height, image.Rgba));
         ShowDetails(render);
@@ -253,8 +273,14 @@ public sealed partial class ScenesTab : UserControl, IDisposable
             return;
         }
 
-        var showingDetails = ReferenceEquals(sender.SelectedItem, DetailsPanelItem);
-        DetailsPane.Visibility = showingDetails ? Visibility.Visible : Visibility.Collapsed;
-        ExportPane.Visibility = showingDetails ? Visibility.Collapsed : Visibility.Visible;
+        DetailsPane.Visibility = ReferenceEquals(sender.SelectedItem, DetailsPanelItem)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        LayersPane.Visibility = ReferenceEquals(sender.SelectedItem, LayersPanelItem)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        ExportPane.Visibility = ReferenceEquals(sender.SelectedItem, ExportPanelItem)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 }

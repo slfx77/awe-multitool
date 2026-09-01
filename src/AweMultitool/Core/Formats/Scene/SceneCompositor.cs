@@ -18,6 +18,22 @@ public enum SceneDepthOrder
     SmallestInFront = 1,
 }
 
+/// <summary>Which parts of a scene to draw.</summary>
+/// <remarks>
+/// Body selection is keyed by the source record offset rather than by art name: a scene can place
+/// the same named canvas more than once, and each placement is an independent layer. A
+/// <see langword="null"/> <see cref="IncludedBodyOffsets"/> includes every body; an empty set includes
+/// none.
+/// </remarks>
+public sealed record SceneCompositorOptions
+{
+    public SceneDepthOrder DepthOrder { get; init; } = SceneDepthOrder.LargestInFront;
+
+    public bool IncludeBackground { get; init; } = true;
+
+    public IReadOnlySet<int>? IncludedBodyOffsets { get; init; }
+}
+
 /// <summary>How one layer was placed.</summary>
 public sealed record ScenePlacement
 {
@@ -85,15 +101,31 @@ public static class SceneCompositor
         SceneDocument scene,
         SceneArtLibrary art,
         SceneDepthOrder order = SceneDepthOrder.LargestInFront)
+        => Render(scene, art, new SceneCompositorOptions { DepthOrder = order });
+
+    /// <summary>Composites the selected parts of a scene.</summary>
+    /// <remarks>
+    /// The room dimensions always come from the complete body set. Filtering changes what is drawn,
+    /// not the coordinate system it is drawn into; in particular, hiding generation 3's largest
+    /// layer must not resize the preview around whichever smaller layer remains.
+    /// </remarks>
+    public static SceneComposite Render(
+        SceneDocument scene,
+        SceneArtLibrary art,
+        SceneCompositorOptions options)
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(art);
+        ArgumentNullException.ThrowIfNull(options);
 
-        var bodies = SceneBody.InDrawOrder(scene, order);
+        var bodies = SceneBody.InDrawOrder(scene, options.DepthOrder);
         var background = art.Background;
         var canvas = Ground(background, bodies, art);
+        var includedOffsets = options.IncludedBodyOffsets is null
+            ? null
+            : new HashSet<int>(options.IncludedBodyOffsets);
 
-        if (background is not null)
+        if (options.IncludeBackground && background is not null)
         {
             Blit(canvas, background, 0, 0);
         }
@@ -101,6 +133,11 @@ public static class SceneCompositor
         var placements = new List<ScenePlacement>(bodies.Count);
         foreach (var body in bodies)
         {
+            if (includedOffsets is not null && !includedOffsets.Contains(body.Record.Offset))
+            {
+                continue;
+            }
+
             var image = art.Resolve(body.Art);
             var x = (int)MathF.Round(body.X);
             var y = (int)MathF.Round(body.Y);
@@ -125,7 +162,7 @@ public static class SceneCompositor
         {
             Image = canvas,
             Placements = placements,
-            HasBackground = background is not null,
+            HasBackground = options.IncludeBackground && background is not null,
         };
     }
 

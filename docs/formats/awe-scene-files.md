@@ -128,6 +128,13 @@ against `block` and `unblock` suggest — fits what the corpus actually holds. C
 
 Generation 3 drops `GRID` entirely.
 
+`scene --grid` exports each non-default byte raster exactly; the ubiquitous empty 4×4 defaults are
+skipped. Registering it over the composited room remains an
+explicit format boundary: the grid supplies a 3D origin and cell size, but the `CAMR` world-to-image
+projection has not been recovered. Stretching the cells to the backdrop would invent that transform,
+and the once-proposed `bbmga01` visual oracle cannot decide it because both of that room's grids are
+empty 4×4 defaults.
+
 ### `CAMR` — the camera, and the minigame tile map
 
 The camera is always the first record. Its fixed part is versioned:
@@ -358,6 +365,12 @@ and measuring the union stretched an 800-pixel room to 946 with the rest left as
 
 Then each body in depth order, blitted source-over at its top-left anchor and clipped to the room,
 exactly as the game clips art that overhangs an edge.
+
+The WinUI layer pane can hide the background or any individual `2DOB` placement. Selection uses the
+source record offset rather than the art name because one canvas may be placed more than once. Room
+dimensions are still measured from the complete authored scene, so hiding a large layer never makes
+the preview resize. Export Selected writes the current visibility snapshot; Export All ignores the
+interactive filter and writes canonical complete rooms.
 
 `scene --render <dir>` writes the result. Over the staged corpus:
 

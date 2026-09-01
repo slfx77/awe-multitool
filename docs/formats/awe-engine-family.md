@@ -110,9 +110,9 @@ Per-disc counts, taken from the extracted installs:
 | Employee of the Month | 1,339 | 315 | 2,808 | 1,906 | 0 | 674 `.grn` | 123 `.scn` | 220 `.sb2` |
 | Battle for Bikini Bottom | 1,187 | 355 | 4,153 | 1,281 | 0 | 468 `.gr2` | 115 `.scn3` | 160 `.sb3` |
 | Scooby-Doo 2 | 1,665 | 418 | 4,819 | 1,061 | 0 | 571 `.gr2` | 156 `.stoo` | 369 `.sd2` |
-| SpongeBob Movie | 6,089 | 0 | — | 2,205 `.sbv` | 0 | 963 `.gr2` | 165 `.sb4` | 247 `.sbt` |
-| Lights, Camera, Pants! | 4,629 | 0 | — | 1,844 `.sbv` | 0 | 845 `.gr2` | 278 `.sb5` | 138 `.sbt` |
-| Nighty Nightmare | 1,740 | 0 | — | 246 `.wav` | 0 | 296 `.gr2` | 16 levelfile + 269 `.def` | 259 `.txt` |
+| SpongeBob Movie | 6,089 | 0 | — | 2,205 `.sbv` + 1 `.wav` | 0 | 963 `.gr2` | 165 `.sb4` | 247 `.sbt` |
+| Lights, Camera, Pants! | 4,629 | 0 | — | 1,844 `.sbv` + 1 `.wav` | 0 | 845 `.gr2` | 278 `.sb5` | 138 `.sbt` |
+| Nighty Nightmare | 1,740 | 0 | — | 247 `.wav` | 0 | 296 `.gr2` | 16 levelfile + 269 `.def` | 259 `.txt` |
 
 ## What already works
 
@@ -125,7 +125,7 @@ is the striking part. The remaining rows are the readers and viewers this roadma
 | InstallShield cabinets | **9 / 9** cabinets extract across both major versions — 18,653 entries, zero failures |
 | OMT container (`0MF2`) | **1,172 / 1,172** containers parse, directory consumed to the exact byte, every chunk range in range |
 | Canvas (`OmCv`) | **13,996 / 13,996** canvases decode to PNG; spot-checked visually at 640×4800 and 2560×1920 |
-| Wave | **5,281** sounds extracted, 330 minutes total |
+| Wave | **9,579** sounds routed: 5,281 container chunks plus 4,298 loose RIFF files |
 | `.gam` levels | **30 / 30** Jimmy vs. Negatron levels parse exactly — 5,317 objects, 369 property names |
 | `3DSh` → glTF | **35** Jimmy vs. Negatron containers exported, 190,971 triangles, with `.gam` entity placement |
 | `.ASE` → glTF | **291 / 291** meshes exported, 186 animated, 60,189 triangles |
@@ -244,7 +244,9 @@ Full specification and evidence trail: [awe-scene-files.md](awe-scene-files.md).
 ### 5. Loose media of the post-container games — **done**
 
 `.sbv` (4,049 files) is RIFF WAVE, `.sbg` (2,113) is JPEG, `.sba` (1,117) is Targa — verified by magic
-on every file — and Gen 4 adds loose `.tga` (458), `.png` (108), `.jpg` (31) and `.dds` (5).
+on every file — and Gen 4 adds loose `.tga` (458), `.png` (108), `.jpg` (31) and `.dds` (5). The two
+Gen 3 installs also carry one root `music.wav` apiece, bringing standalone audio to 2,206 Movie,
+1,845 LCP, and 247 Nighty files: **4,298 loose RIFF files** in all.
 
 Almost none of it needed a decoder. ImageSharp reads everything in the corpus except DDS, and those
 five files are uncompressed, so `DdsFile` covers them in one generic channel-mask path rather than a
@@ -256,6 +258,12 @@ extension, since `png/yokspy.png` is really a Windows bitmap and Gen 3 renames J
 `.sbg` and `.sba` — and `canvas --loose` defaults on for any tree holding no container. `CanvasInfo`
 was split so a loose file states its real depth instead of faking a container's storage fields as
 zeros.
+
+Audio follows the same rule. `AudioFileIndex` considers `.omt`, `.sbv`, and `.wav` names but trusts
+only their magic; `AudioCatalog` presents standalone sounds as a `Loose files` source in the GUI,
+and the `audio` verb extracts them below `loose/` while preserving their install-relative tree.
+That relative path is the identity—dialogue basenames repeat heavily between scenes—and a source
+extension suffix keeps the rare `.sbv`/`.wav` collapse from overwriting either file.
 
 One correctness bug fell out of it. `HasTransparency` used to imply the OMT colour key, which implies
 alpha testing; a Gen 3 Targa with a soft alpha ramp then got a hard cutoff at 0.5 and every soft edge
@@ -276,21 +284,28 @@ bbmga01.omt   Canv/background   6,075,594 bytes   (640 x 4800)
 ```
 
 The `cut*` canvases are **depth cutouts** — foreground slices the character walks *behind*, which is
-how a pre-rendered scene fakes depth. So the viewer is: draw `background`, draw entities at their
-scene positions, draw the cutouts over them, and optionally overlay the walk grid. That is a
-painter's-algorithm compositor, not a renderer, and it wants its own tab rather than a mode on the
-3D one.
+how a pre-rendered scene fakes depth. The viewer draws `background`, then the authored layers in
+depth order. That is a painter's-algorithm compositor, not a renderer, and it wants its own tab
+rather than a mode on the 3D one.
 
 The compositor and its WinUI Scenes tab are done: `scene --render` and the GUI composite the same
-**756 drawable rooms across all five games**. The tab scans the shared game folder, previews each
-room with missing-art and layer diagnostics, and exports one or every drawable room without writing
-empty placeholder images. `docs/formats/awe-scene-files.md` records the two facts the compositor
+**756 drawable rooms across all five games**. The tab scans the shared game folder and previews each
+room with missing-art and layer diagnostics. Export All writes every drawable room without empty
+placeholders; selected export writes the exact layer snapshot, including an intentionally transparent
+image when every layer is hidden. `docs/formats/awe-scene-files.md` records the two facts the compositor
 turned on — a layer's X and Y anchor its top-left corner with Y running down, and the depth key runs
 ascending, which generation 3's skies prove and generation 2 cannot settle either way.
 
+The layer pane exposes the background and every individual `2DOB` placement, keyed by record offset
+so duplicate art names remain independent. Selected export uses that exact visibility snapshot;
+export-all deliberately stays canonical and writes each complete authored room.
+
 **Gen 1 collision already works** — `mesh --collision` includes the `BLOCKING_*` volumes the engine
-never draws. The Gen 2 equivalent is the `GRID` overlay, which item 4 also supplies; `scene --grid`
-already writes the rasters out as PNG.
+never draws. `scene --grid` exports each non-default Gen 2 `GRID` raster exactly, but a registered room overlay
+does not yet exist: the record supplies a 3D origin and cell size while the `CAMR` projection needed
+to place those cells over a 2D backdrop has not been recovered. Stretching the raw raster to the
+room would invent a transform. The originally proposed `bbmga01` oracle cannot settle it because
+both of that room's grids are empty 4×4 defaults.
 
 **Gen 4 collision now has its own browser.** Every Nighty Nightmare level ends with a fixed 512×512
 byte raster whose values 1–4 are script-addressable collision groups. The **Gen 4 grids** tab lists
@@ -312,8 +327,9 @@ Granny is RAD Game Tools' proprietary format: a compressed, self-describing type
 layout. It carries **every character mesh, skeleton and animation from 2002 onward** — 4,206 files
 across seven games — so it is simultaneously the highest-value and highest-cost item on this list.
 Granny 1 mesh/skin/animation export is implemented, including its raw and single-frame BIKi `0303`
-textures; [granny1-binki.md](granny1-binki.md) records that managed decoder's deliberately narrow
-profile and LGPL provenance. Granny 2 now has the complete container and both managed legacy Oodle
+textures; [granny1.md](granny1.md) specifies the container and semantic mapping, while
+[granny1-binki.md](granny1-binki.md) records that managed decoder's deliberately narrow profile and
+LGPL provenance. Granny 2 now has the complete container and both managed legacy Oodle
 decoders, logical relocation, reflected type traversal, canonical multi-mesh and material mapping,
 skeleton/skin export, explicit exact-name cross-file animation, and managed Raw/S3TC textures.
 Granny 2 clips identify both their target skeleton and bones by name, so the anonymous-bone
@@ -324,10 +340,12 @@ rejections are Patbowling's null curve-data pointers and 20 LCP Dutchman clips w
 controls. The readable files contain 2,198 clips, 2,346 groups, 76,082 tracks, and 228,246 curves.
 The biologist integration gate checks 6,110 unique skinned edges with scale-aware metrics
 (`S99 = 0.675183`, normalized maximum `= 0.862672`, both capped at `1.0`) and is backed by coherent
-first/middle/last-frame Blender renders. The remaining animation boundary is full 3×3 scale/shear,
-which stays at bind until the shared IR can represent it without data loss. Its distinct, headerless
-internal Granny-Bink pixels remain black-box and are verified only through a developer oracle using
-a user-supplied shipped runtime; that DLL is not a product dependency.
+first/middle/last-frame Blender renders. Full 3×3 scale/shear now survives in the shared IR, a
+versioned GLB sidecar, and the bundled viewer on the same animation clock as ordinary glTF channels;
+generic glTF viewers retain the valid bind matrix because core glTF cannot animate an arbitrary
+matrix. Its distinct, headerless internal Granny-Bink pixels remain black-box and are verified only
+through a developer oracle using a user-supplied shipped runtime; that DLL is not a product
+dependency.
 [granny2.md](granny2.md) records the exact layout, semantic mapping, fixture gates, and remaining
 malformed-curve limitation.
 

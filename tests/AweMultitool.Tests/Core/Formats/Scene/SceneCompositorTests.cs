@@ -209,6 +209,139 @@ public sealed class SceneCompositorTests(TestPaths paths)
         Assert.Equal(backdrop.Width * backdrop.Height, opaque);
     }
 
+    /// <summary>The options overload is exactly the canonical compositor until a filter is set.</summary>
+    [CorpusFact]
+    public void DefaultOptionsPreserveTheCanonicalComposite()
+    {
+        var build = paths.Build(AweGame.BattleForBikiniBottom);
+        Assert.SkipWhen(build is null, "Battle for Bikini Bottom is not staged.");
+
+        var (scene, art) = LoadScene(build!, "bbmgc01");
+        var canonical = SceneCompositor.Render(scene, art);
+        var explicitDefaults = SceneCompositor.Render(scene, art, new SceneCompositorOptions());
+
+        Assert.Equal(canonical.Image.Width, explicitDefaults.Image.Width);
+        Assert.Equal(canonical.Image.Height, explicitDefaults.Image.Height);
+        Assert.Equal(canonical.HasBackground, explicitDefaults.HasBackground);
+        Assert.Equal(
+            canonical.Placements.Select(placement => placement.Body.Record.Offset),
+            explicitDefaults.Placements.Select(placement => placement.Body.Record.Offset));
+        Assert.True(canonical.Image.Rgba.AsSpan().SequenceEqual(explicitDefaults.Image.Rgba));
+    }
+
+    /// <summary>
+    /// Selecting one body changes only what is drawn: the backdrop-sized coordinate system remains
+    /// canonical and the requested source record is the sole placement.
+    /// </summary>
+    [CorpusFact]
+    public void BodyFilteringUsesRecordOffsetsWithoutResizingTheRoom()
+    {
+        var build = paths.Build(AweGame.BattleForBikiniBottom);
+        Assert.SkipWhen(build is null, "Battle for Bikini Bottom is not staged.");
+
+        var (scene, art) = LoadScene(build!, "bbmgc01");
+        var bodies = SceneBody.InDrawOrder(scene);
+        var shown = bodies.First(body =>
+            body.Art.Equals("oil01", StringComparison.OrdinalIgnoreCase));
+        var canonical = SceneCompositor.Render(scene, art);
+        var filtered = SceneCompositor.Render(scene, art, new SceneCompositorOptions
+        {
+            IncludeBackground = false,
+            IncludedBodyOffsets = new HashSet<int> { shown.Record.Offset },
+        });
+
+        Assert.Equal((canonical.Image.Width, canonical.Image.Height),
+            (filtered.Image.Width, filtered.Image.Height));
+        Assert.Equal(shown.Record.Offset, Assert.Single(filtered.Placements).Body.Record.Offset);
+        Assert.Equal(1, filtered.Drawn);
+        Assert.True(HasVisiblePixel(filtered.Image));
+    }
+
+    /// <summary>The backdrop is independently selectable and never defines a new canvas size.</summary>
+    [CorpusFact]
+    public void BackgroundCanBeHiddenWithoutResizingTheRoom()
+    {
+        var build = paths.Build(AweGame.BattleForBikiniBottom);
+        Assert.SkipWhen(build is null, "Battle for Bikini Bottom is not staged.");
+
+        var (scene, art) = LoadScene(build!, "bbmgc01");
+        var canonical = SceneCompositor.Render(scene, art);
+        var empty = SceneCompositor.Render(scene, art, new SceneCompositorOptions
+        {
+            IncludeBackground = false,
+            IncludedBodyOffsets = new HashSet<int>(),
+        });
+
+        Assert.True(canonical.HasBackground);
+        Assert.False(empty.HasBackground);
+        Assert.Equal((canonical.Image.Width, canonical.Image.Height),
+            (empty.Image.Width, empty.Image.Height));
+        Assert.Equal(0, empty.Drawn);
+        Assert.Empty(empty.Placements);
+        Assert.True(Array.TrueForAll(empty.Image.Rgba, value => value == 0));
+    }
+
+    /// <summary>
+    /// Duplicate art names are independent placements, so selection cannot be keyed by the name.
+    /// </summary>
+    [CorpusFact]
+    public void DuplicateNamedBodiesCanBeSelectedIndependentlyByRecordOffset()
+    {
+        var build = paths.Build(AweGame.BattleForBikiniBottom);
+        Assert.SkipWhen(build is null, "Battle for Bikini Bottom is not staged.");
+
+        var (scene, art) = LoadScene(build!, "bbmgc01");
+        var duplicates = SceneBody.InDrawOrder(scene)
+            .Where(body => body.Art.Equals("oil01", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        Assert.Equal(2, duplicates.Length);
+
+        var first = SceneCompositor.Render(scene, art, new SceneCompositorOptions
+        {
+            IncludeBackground = false,
+            IncludedBodyOffsets = new HashSet<int> { duplicates[0].Record.Offset },
+        });
+        var second = SceneCompositor.Render(scene, art, new SceneCompositorOptions
+        {
+            IncludeBackground = false,
+            IncludedBodyOffsets = new HashSet<int> { duplicates[1].Record.Offset },
+        });
+
+        Assert.Equal(duplicates[0].Record.Offset, Assert.Single(first.Placements).Body.Record.Offset);
+        Assert.Equal(duplicates[1].Record.Offset, Assert.Single(second.Placements).Body.Record.Offset);
+        Assert.NotEqual(
+            (first.Placements[0].X, first.Placements[0].Y),
+            (second.Placements[0].X, second.Placements[0].Y));
+        Assert.False(first.Image.Rgba.AsSpan().SequenceEqual(second.Image.Rgba));
+    }
+
+    /// <summary>
+    /// An empty selection produces a transparent image, but generation 3 still measures its room
+    /// against the complete body set rather than collapsing to the compositor's 1×1 safety floor.
+    /// </summary>
+    [CorpusFact]
+    public void EmptyGeneration3SelectionKeepsTheCanonicalRoomDimensions()
+    {
+        var build = paths.Build(AweGame.Movie);
+        Assert.SkipWhen(build is null, "The SpongeBob SquarePants Movie is not staged.");
+
+        var (scene, art) = LoadScene(build!, "rockmaze");
+        var canonical = SceneCompositor.Render(scene, art);
+        var empty = SceneCompositor.Render(scene, art, new SceneCompositorOptions
+        {
+            IncludeBackground = false,
+            IncludedBodyOffsets = new HashSet<int>(),
+        });
+
+        Assert.True(canonical.Image.Width > 1 && canonical.Image.Height > 1);
+        Assert.Equal((canonical.Image.Width, canonical.Image.Height),
+            (empty.Image.Width, empty.Image.Height));
+        Assert.False(empty.HasBackground);
+        Assert.Equal(0, empty.Drawn);
+        Assert.Empty(empty.Placements);
+        Assert.True(Array.TrueForAll(empty.Image.Rgba, value => value == 0));
+    }
+
     private const int ExpectedBattleForBikiniBottomRooms = 115;
     private const int ExpectedBattleForBikiniBottomLayers = 522;
 
@@ -227,6 +360,28 @@ public sealed class SceneCompositorTests(TestPaths paths)
 
     private static bool IsUnder(string art, string directory) =>
         art.StartsWith(directory, StringComparison.OrdinalIgnoreCase);
+
+    private static bool HasVisiblePixel(CanvasImage image)
+    {
+        for (var i = 3; i < image.Rgba.Length; i += 4)
+        {
+            if (image.Rgba[i] != 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static (SceneDocument Scene, SceneArtLibrary Art) LoadScene(
+        CorpusBuild build, string stem)
+    {
+        var file = build.SceneFiles.First(path =>
+            Path.GetFileNameWithoutExtension(path).Equals(stem, StringComparison.OrdinalIgnoreCase));
+        var scene = SceneFile.Parse(File.ReadAllBytes(file), Path.GetFileName(file));
+        return (scene, SceneArtLibrary.ForScene(Entry(build, file, scene), build.InstalledDir));
+    }
 
     private static SceneEntry Entry(CorpusBuild build, string file, SceneDocument scene) =>
         new()

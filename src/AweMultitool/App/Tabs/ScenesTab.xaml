@@ -77,6 +77,7 @@
           <SelectorBar x:Name="PanelSelector" Grid.Row="0" Margin="4,4,4,0"
                        SelectionChanged="PanelSelector_SelectionChanged">
             <SelectorBarItem x:Name="DetailsPanelItem" Text="Details" />
+            <SelectorBarItem x:Name="LayersPanelItem" Text="Layers" />
             <SelectorBarItem x:Name="ExportPanelItem" Text="Export" />
           </SelectorBar>
 
@@ -103,6 +104,58 @@
                          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                          TextWrapping="Wrap"
                          Visibility="Collapsed" />
+            </StackPanel>
+          </ScrollViewer>
+
+          <ScrollViewer x:Name="LayersPane" Grid.Row="1" Visibility="Collapsed"
+                        VerticalScrollBarVisibility="Auto">
+            <StackPanel Padding="12,8,12,12" Spacing="10">
+              <TextBlock Text="Scene layers" Style="{StaticResource BodyStrongTextBlockStyle}" />
+              <TextBlock Text="Show or hide each independent placement. The room keeps its original dimensions so layers never shift when another one is hidden."
+                         Style="{StaticResource CaptionTextBlockStyle}"
+                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                         TextWrapping="Wrap" />
+
+              <CheckBox x:Name="BackgroundCheckBox"
+                        Content="Background"
+                        IsChecked="True"
+                        IsEnabled="False"
+                        Checked="Background_Changed"
+                        Unchecked="Background_Changed" />
+
+              <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="LayerSummary"
+                           VerticalAlignment="Center"
+                           Style="{StaticResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Text="Select a scene." />
+                <Button x:Name="ShowAllLayersButton" Grid.Column="1"
+                        Content="Show all" IsEnabled="False" Click="ShowAllLayers_Click" />
+                <Button x:Name="HideAllLayersButton" Grid.Column="2"
+                        Content="Hide all" IsEnabled="False" Click="HideAllLayers_Click" />
+              </Grid>
+
+              <ItemsControl x:Name="LayerList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="local:SceneLayerRow">
+                    <CheckBox IsChecked="{x:Bind IsIncluded, Mode=TwoWay}"
+                              Click="Layer_Changed"
+                              Padding="0,5">
+                      <StackPanel>
+                        <TextBlock Text="{x:Bind DisplayName}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{x:Bind Summary}"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                      </StackPanel>
+                    </CheckBox>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
             </StackPanel>
           </ScrollViewer>
 

@@ -32,25 +32,21 @@ public sealed partial class ScenesTab
                 return;
             }
 
-            // The preview already composited this room; reuse those pixels rather than doing it twice.
+            // The selected export follows the layer pane. Reuse the preview only when its immutable
+            // option snapshot is the one the controls still describe.
+            var options = CurrentLayerOptions();
             var current = _current;
-            var path = await Task.Run<string?>(() =>
+            var path = await Task.Run(() =>
             {
-                var composite = current is not null && ReferenceEquals(current.Entry, entry)
+                var composite = current is not null && ReferenceEquals(current.Entry, entry) &&
+                                SameOptions(current.Options, options)
                     ? current.Composite
-                    : Compose(entry, root).Composite;
-                if (!HasDrawableArt(composite))
-                {
-                    return null;
-                }
-
+                    : Compose(entry, root, options).Composite;
                 return OmtAssetWriter.WriteCanvas(
                     composite.Image, entry.Stem, ExportDirectory(root, folder, entry.Path));
             });
 
-            ExportStatus.Text = path is null
-                ? "No drawable art was found; nothing was written."
-                : $"Wrote {Path.GetFileName(path)}.";
+            ExportStatus.Text = $"Wrote {Path.GetFileName(path)}.";
             TabChrome.SetStatus(ExportStatus.Text);
         }
         catch (Exception ex)
@@ -84,7 +80,10 @@ public sealed partial class ScenesTab
             }
             finally
             {
-                CancelExportButton.Visibility = Visibility.Collapsed;
+                if (!_export.IsRunning)
+                {
+                    CancelExportButton.Visibility = Visibility.Collapsed;
+                }
             }
         }
         catch (Exception ex)

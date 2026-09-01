@@ -12,6 +12,12 @@ runtime; everything here exists so a result in `src/` or `docs/` can be re-deriv
 Everything under `tools/` is tracked except generated output, Ghidra projects, vendored binaries
 and caches; see the `tools/` section of `.gitignore` for the exact rules.
 
+Install the pinned Python dependency before running the executable probes:
+
+```powershell
+python -m pip install -r tools/requirements.txt
+```
+
 The scripts that used to sit at this level — `extract-ase-classes.py`, `extract-gam-classes.py`,
 `fix-class-textures.py`, `pe.py`, `strings.py` — now live in `reverse-engineering/`, which is also
 where their documentation moved. Run them from the repo root with the corpus present at

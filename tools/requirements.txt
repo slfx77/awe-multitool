@@ -1,0 +1,2 @@
+# Python packages used by the reproducible reverse-engineering probes under tools/.
+capstone==5.0.9

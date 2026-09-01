@@ -1,0 +1,271 @@
+using System.Collections.ObjectModel;
+using AweMultitool.Core.Formats.Gen4;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace AweMultitool;
+
+/// <summary>
+/// Browses Nighty Nightmare's generation-4 level files and previews their fixed walk-grid raster.
+/// </summary>
+public sealed partial class Gen4Tab : UserControl, IDisposable
+{
+    private readonly ObservableCollection<ListRow> _rows = [];
+    private readonly LatestOnlyJob _scanJob = new();
+    private readonly LatestOnlyJob _renderJob = new();
+    private readonly ExportRun _export;
+
+    private IReadOnlyList<Gen4LevelEntry> _entries = [];
+    private Gen4LevelEntry? _selected;
+    private string? _root;
+    private bool _constructed;
+    private bool _disposed;
+    private SharedFolderBinding? _folder;
+
+    public Gen4Tab()
+    {
+        InitializeComponent();
+        FileList.ItemsSource = _rows;
+        _export = new ExportRun(ExportProgress, ExportStatus);
+
+        Loaded += OnLoaded;
+        _constructed = true;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _folder?.Dispose();
+        _scanJob.Dispose();
+        _renderJob.Dispose();
+        _export.Dispose();
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        Loaded -= OnLoaded;
+
+        try
+        {
+            PanelSelector.SelectedItem = DetailsPanelItem;
+            _ = new PanelWidthClamp(ContentColumnsGrid, FilesColumn, PreviewColumn, SidePanelColumn);
+            Preview.SetPlaceholder("Select a generation-4 level to preview its walk grid.");
+
+            _folder = new SharedFolderBinding(
+                this, nameof(Gen4Tab), path => FolderText.Text = path, LoadAsync);
+            _folder.Sync();
+        }
+        catch (Exception ex)
+        {
+            TabChrome.Report(nameof(Gen4Tab), ex);
+        }
+    }
+
+    private async void Browse_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (_folder is { } binding)
+            {
+                await binding.PickAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            TabChrome.Report(nameof(Gen4Tab), ex);
+        }
+    }
+
+    private Task LoadAsync(string root)
+    {
+        _renderJob.Cancel();
+        _export.Cancel();
+        _selected = null;
+        _root = null;
+        _entries = [];
+        _rows.Clear();
+        ExportSelectedButton.IsEnabled = false;
+        ExportAllButton.IsEnabled = false;
+        Preview.Clear();
+        Preview.SetPlaceholder("Select a generation-4 level to preview its walk grid.");
+        ResetDetails();
+        TabChrome.SetStatus("Scanning for generation-4 levels…");
+
+        return _scanJob.RunAsync(
+            token => Scan(root, token),
+            entries => ShowCatalog(root, entries));
+    }
+
+    private static List<Gen4LevelEntry> Scan(
+        string root, CancellationToken cancellationToken)
+    {
+        var entries = new List<Gen4LevelEntry>();
+        foreach (var path in Gen4Catalog.Levelfiles(root))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            try
+            {
+                var data = File.ReadAllBytes(path);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!LevelFile.IsLevelFile(data))
+                {
+                    continue;
+                }
+
+                var document = LevelFile.Parse(data, Path.GetFileName(path));
+                var levelDirectory = Path.GetDirectoryName(path)!;
+                var area = Path.GetFileName(Path.GetDirectoryName(levelDirectory));
+                entries.Add(new Gen4LevelEntry
+                {
+                    Path = path,
+                    RelativePath = Path.GetRelativePath(root, path),
+                    DisplayName = string.IsNullOrEmpty(area)
+                        ? document.Name
+                        : $"{area} · {document.Name}",
+                    ObjectCount = document.Objects.Count,
+                    PropertyCount = document.Objects.Sum(entity => entity.Properties.Count),
+                    HasWalkGrid = document.HasWalkGrid,
+                });
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                // One unreadable candidate does not make the rest of the install disappear.
+            }
+        }
+
+        entries.Sort(static (left, right) =>
+            StringComparer.OrdinalIgnoreCase.Compare(left.RelativePath, right.RelativePath));
+        return entries;
+    }
+
+    private void ShowCatalog(string root, List<Gen4LevelEntry> entries)
+    {
+        _root = root;
+        _entries = entries;
+
+        foreach (var entry in entries)
+        {
+            _rows.Add(new Gen4LevelRow
+            {
+                Entry = entry,
+                DisplayName = entry.DisplayName,
+                Summary = $"{entry.ObjectCount:N0} object(s) · " +
+                          (entry.HasWalkGrid ? "marked grid" : "empty grid"),
+            });
+        }
+
+        var marked = entries.Count(entry => entry.HasWalkGrid);
+        ExportAllButton.IsEnabled = marked > 0;
+        TabChrome.SetStatus(
+            $"Found {entries.Count} generation-4 level(s): {marked} marked grid(s), " +
+            $"{entries.Count - marked} empty.");
+    }
+
+    private async void FileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_constructed)
+        {
+            return;
+        }
+
+        await ShowSelectedAsync();
+    }
+
+    private async void ObjectMarkers_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_constructed && FileList.SelectedItem is Gen4LevelRow)
+        {
+            await ShowSelectedAsync();
+        }
+    }
+
+    private async Task ShowSelectedAsync()
+    {
+        Gen4LevelEntry? requested = null;
+        try
+        {
+            if (FileList.SelectedItem is not Gen4LevelRow row)
+            {
+                _renderJob.Cancel();
+                _selected = null;
+                ExportSelectedButton.IsEnabled = false;
+                Preview.Clear();
+                Preview.SetPlaceholder("Select a generation-4 level to preview its walk grid.");
+                ResetDetails();
+                return;
+            }
+
+            requested = row.Entry;
+            _selected = requested;
+            ExportSelectedButton.IsEnabled = requested.HasWalkGrid;
+            Preview.Clear();
+            ResetDetails();
+            Preview.SetLoading(true);
+
+            var includeObjectMarkers = ObjectMarkersCheckBox.IsChecked == true;
+            await _renderJob.RunAsync(
+                token => Render(requested, includeObjectMarkers, token),
+                ShowRender);
+        }
+        catch (Exception ex)
+        {
+            if (requested is null || !ReferenceEquals(_selected, requested))
+            {
+                return;
+            }
+
+            Preview.Clear();
+            ResetDetails();
+            TabChrome.Report(nameof(Gen4Tab), ex);
+        }
+    }
+
+    private static Gen4LevelRender Render(
+        Gen4LevelEntry entry, bool includeObjectMarkers, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var data = File.ReadAllBytes(entry.Path);
+        cancellationToken.ThrowIfCancellationRequested();
+        var document = LevelFile.Parse(data, Path.GetFileName(entry.Path));
+        cancellationToken.ThrowIfCancellationRequested();
+        var grid = Gen4WalkGridRenderer.Render(document, includeObjectMarkers, cancellationToken);
+        var bgra = BitmapHelper.ToPremultipliedBgra(grid.Image.Rgba);
+        cancellationToken.ThrowIfCancellationRequested();
+        return new Gen4LevelRender(entry, document, grid, bgra);
+    }
+
+    private void ShowRender(Gen4LevelRender render)
+    {
+        if (render.Grid.MarkedCells == 0 && render.Grid.ObjectMarkers.Count == 0)
+        {
+            Preview.Clear();
+            Preview.SetPlaceholder("This level writes an empty 512 × 512 walk grid.");
+        }
+        else
+        {
+            Preview.SetSource(BitmapHelper.CreateFromBgra(
+                render.Grid.Image.Width, render.Grid.Image.Height, render.PremultipliedBgra));
+        }
+
+        ShowDetails(render);
+    }
+
+    private void PanelSelector_SelectionChanged(
+        SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (!_constructed)
+        {
+            return;
+        }
+
+        var showingDetails = ReferenceEquals(sender.SelectedItem, DetailsPanelItem);
+        DetailsPane.Visibility = showingDetails ? Visibility.Visible : Visibility.Collapsed;
+        ExportPane.Visibility = showingDetails ? Visibility.Collapsed : Visibility.Visible;
+    }
+}

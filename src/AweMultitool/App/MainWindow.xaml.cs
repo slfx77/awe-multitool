@@ -81,6 +81,7 @@ public sealed partial class MainWindow : Window
 
         LevelsTabContent.Visibility = Visibility.Collapsed;
         ScenesTabContent.Visibility = Visibility.Collapsed;
+        Gen4TabContent.Visibility = Visibility.Collapsed;
         ModelsTabContent.Visibility = Visibility.Collapsed;
         TexturesTabContent.Visibility = Visibility.Collapsed;
         AudioTabContent.Visibility = Visibility.Collapsed;
@@ -90,6 +91,9 @@ public sealed partial class MainWindow : Window
         {
             case "Scenes":
                 ScenesTabContent.Visibility = Visibility.Visible;
+                break;
+            case "Gen4":
+                Gen4TabContent.Visibility = Visibility.Visible;
                 break;
             case "Models":
                 ModelsTabContent.Visibility = Visibility.Visible;
@@ -118,6 +122,7 @@ public sealed partial class MainWindow : Window
     {
         LevelsTabContent.Dispose();
         ScenesTabContent.Dispose();
+        Gen4TabContent.Dispose();
         ModelsTabContent.Dispose();
         TexturesTabContent.Dispose();
         AudioTabContent.Dispose();

@@ -44,6 +44,11 @@
             <FontIcon Glyph="&#xE8B7;" />
           </NavigationViewItem.Icon>
         </NavigationViewItem>
+        <NavigationViewItem Content="Gen 4 grids" Tag="Gen4">
+          <NavigationViewItem.Icon>
+            <FontIcon Glyph="&#xE707;" />
+          </NavigationViewItem.Icon>
+        </NavigationViewItem>
         <NavigationViewItem Content="Models" Tag="Models">
           <NavigationViewItem.Icon>
             <FontIcon Glyph="&#xF158;" />
@@ -71,6 +76,7 @@
       <Grid>
         <tabs:LevelsTab x:Name="LevelsTabContent" Visibility="Visible" />
         <tabs:ScenesTab x:Name="ScenesTabContent" Visibility="Collapsed" />
+        <tabs:Gen4Tab x:Name="Gen4TabContent" Visibility="Collapsed" />
         <tabs:ModelsTab x:Name="ModelsTabContent" Visibility="Collapsed" />
         <tabs:TexturesTab x:Name="TexturesTabContent" Visibility="Collapsed" />
         <tabs:AudioTab x:Name="AudioTabContent" Visibility="Collapsed" />

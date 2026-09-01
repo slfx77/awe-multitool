@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Numerics;
 using AweMultitool.Core.BinaryIO;
 
 namespace AweMultitool.Core.Formats.Gen4;
@@ -47,6 +49,32 @@ public sealed class LevelObject
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Reads the comma-separated <c>POSITION</c> property as the engine's world X/Y/Z vector.
+    /// </summary>
+    public bool TryGetPosition(out Vector3 position)
+    {
+        position = default;
+        var value = Value("POSITION");
+        if (value is null)
+        {
+            return false;
+        }
+
+        var components = value.Split(',', StringSplitOptions.TrimEntries);
+        if (components.Length != 3 ||
+            !float.TryParse(components[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x) ||
+            !float.TryParse(components[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y) ||
+            !float.TryParse(components[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var z) ||
+            !float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z))
+        {
+            return false;
+        }
+
+        position = new Vector3(x, y, z);
+        return true;
     }
 }
 
@@ -247,8 +275,17 @@ public static class LevelFile
                 return (-1, 0);
             }
 
-            var animCount = (int)LittleEndian.U32(data, tailStart + AnimCountOffset);
-            return animCount < 0 ? (-1, 0) : (ObjectTailBase + (AnimStride * animCount), animCount);
+            var storedCount = LittleEndian.U32(data, tailStart + AnimCountOffset);
+            var tailLength = ObjectTailBase + ((long)AnimStride * storedCount);
+            var availableBeforeTrailer = (long)data.Length - TrailerAndGrid - tailStart;
+            if (storedCount > int.MaxValue ||
+                tailLength > int.MaxValue ||
+                tailLength > availableBeforeTrailer)
+            {
+                return (-1, 0);
+            }
+
+            return ((int)tailLength, (int)storedCount);
         }
 
         return (-1, 0);

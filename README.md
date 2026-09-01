@@ -9,7 +9,8 @@ Two things live here:
 - **Asset tooling** — readers for the games' file formats (InstallShield 5 and 7 cabinets, OMT
   containers and canvases, loose JPEG/Targa/DDS, `.gam` levels, `.ASE` meshes, the obfuscated script
   and dialogue tables, and the scene records that describe a pre-rendered room), a CLI, and a WinUI
-  viewer that renders meshes and levels through three.js and composites generation-2/3 rooms.
+  viewer that renders meshes and levels through three.js, composites generation-2/3 rooms, and
+  previews generation-4 collision grids.
 - **Making the games run on a modern machine** — a documented set of fixes, plus `JimmyHook`, a
   small proxy DLL that adds remappable controls, true widescreen, and survives Alt-Tab.
 
@@ -27,7 +28,7 @@ No game files are included or distributed. Everything here works against your ow
 | Scooby-Doo 2: Monsters Unleashed | 2004 | Gen 2 — pre-rendered |
 | The SpongeBob SquarePants Movie | 2004 | Gen 3 — no container |
 | SpongeBob: Lights, Camera, Pants! | 2005 | Gen 3 — no container |
-| SpongeBob: Nighty Nightmare | 2006 | Gen 4 — plain text |
+| SpongeBob: Nighty Nightmare | 2006 | Gen 4 — loose/self-describing |
 
 All nine ship as InstallShield installers — four at cabinet version 5, five at version 7 — and the
 tool reads both through one path.
@@ -55,8 +56,9 @@ AweMultitool audio   extracted -o wav
 
 The later games add three more verbs. `script` decodes the obfuscated tables that carry every line of
 dialogue and every gameplay script, `scene` reads the room descriptions — the layer list, the
-walkable-area grid and the chapter index — and `entity` reads the fourth generation's plain-text
-entities: the level files, the `.def` class descriptions and the `.txt` scripts:
+walkable-area grid and the chapter index — and `entity` reads the fourth generation's entity data:
+binary level files, plain `.def` class descriptions and `.txt` scripts. The GUI's
+**Gen 4 grids** tab previews and exports the level files' 512×512 collision-group rasters:
 
 ```
 AweMultitool script extracted -o txt --tsv dialogue.tsv

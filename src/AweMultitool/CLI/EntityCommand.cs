@@ -292,29 +292,12 @@ public static class EntityCommand
 
         private void WriteGrid(LevelDocument level, string file)
         {
-            var rgba = new byte[LevelDocument.WalkGridBytes * 4];
-            for (var i = 0; i < level.WalkGrid.Length; i++)
-            {
-                var (r, g, b) = Palette(level.WalkGrid[i]);
-                rgba[(i * 4) + 0] = r;
-                rgba[(i * 4) + 1] = g;
-                rgba[(i * 4) + 2] = b;
-                rgba[(i * 4) + 3] = level.WalkGrid[i] == 0 ? (byte)0 : (byte)255;
-            }
+            var image = Gen4WalkGridRenderer.Render(level).Image;
 
             var destination = Destination(file, grid!, ".png");
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            ImageWriter.WritePng(destination, LevelDocument.WalkGridSide, LevelDocument.WalkGridSide, rgba);
+            ImageWriter.WritePng(destination, image.Width, image.Height, image.Rgba);
         }
-
-        private static (byte R, byte G, byte B) Palette(byte cell) => cell switch
-        {
-            1 => (0x4C, 0xAF, 0x50),
-            2 => (0xFF, 0xC1, 0x07),
-            3 => (0xF4, 0x43, 0x36),
-            4 => (0x21, 0x96, 0xF3),
-            _ => (0x00, 0x00, 0x00),
-        };
 
         private static string LevelText(LevelDocument level)
         {

@@ -29,7 +29,7 @@ later games introduced.
 | 6 | Scooby-Doo 2: Monsters Unleashed | 2004 | IS7 | **Gen 2** — pre-rendered |
 | 7 | The SpongeBob SquarePants Movie | 2004 | IS7 | **Gen 3** — no OMT |
 | 8 | SpongeBob: Lights, Camera, Pants! | 2005 | IS7 | **Gen 3** — no OMT |
-| 9 | SpongeBob: Nighty Nightmare | 2006 | IS7 | **Gen 4** — plain text |
+| 9 | SpongeBob: Nighty Nightmare | 2006 | IS7 | **Gen 4** — loose/self-describing |
 
 *Battle for Bikini Bottom* on PC is **not** the Heavy Iron console game of the same name; it is an
 unrelated AWE adventure title that reuses the brand. The same is true of *Scooby-Doo 2*.
@@ -59,11 +59,11 @@ store. Characters move to Granny. The `.gam` entity format is replaced by `RMAC`
 `OMT.dll` is gone from the install and the container with it. Every asset is a loose file in a
 standard format: JPEG backgrounds, Targa sprites, RIFF WAVE audio, Granny 2 meshes.
 
-**Generation 4 — plain text** (Nighty Nightmare). The endpoint of the trajectory. The disc is an
-ordinary InstallShield 7 installer like its three predecessors, but what it installs is almost
-entirely legible: *every* format except Granny is either standard media (TGA, JPEG, PNG, DDS, WAV,
-Bink) or human-readable text. Entities are `.def` files of `key=value` pairs and scripts are plain
-command lines:
+**Generation 4 — loose and self-describing** (Nighty Nightmare). The endpoint of the trajectory. The
+disc is an ordinary InstallShield 7 installer like its three predecessors, but what it installs is
+almost entirely legible: media uses standard formats (TGA, JPEG, PNG, DDS, WAV, Bink), entities are
+`.def` files of `key=value` pairs, scripts are plain command lines, and one compact binary level
+stream ties them together:
 
 ```
 baseid=3dai                                   zoomto .5
@@ -72,18 +72,18 @@ file=models\bargnmart\bargnmart_model.gr2     playsound attack\sounds\chopper.wa
 IS_ENEMY=true                                 spawnatobj plankton spotlight.def 0 800 true
 ```
 
-Note `baseid=3dai`. That is the *same fourCC class scheme* as Jimmy's `.gam` codes (`3AIT` →
-`C3DAITrigger`), still in use five years later — which is as direct a statement of lineage as the
-corpus offers.
+Names such as `baseid=3dai` retain the earlier engine's class vocabulary, but `baseid` is not a
+one-to-one copy of the binary record's fourCC and must not be used to size or classify that record.
 
-The one binary format left is the level itself: 16 extensionless files under `*/levelfile/`, up to
-5.7 MB each, holding the same entity model as a stream of **fixed-width padded key/value records**
-(a 32-byte key slot followed by a 97-byte value slot). Entity types appear as reversed fourCCs
-matching `baseid` — `RPS2` on disc for `2spr` — and the property names used by the `.def` files
-appear verbatim inside them. Reading it needs no type table: the file names its own fields. **This is
-done** — the `entity` verb reads all three formats, every one of the 16 level files consuming to the
-exact byte (5,633 objects, 217,998 properties), the `.def` files last-wins, and the `.txt` scripts
-split from prose. See [awe-gen4-entities.md](awe-gen4-entities.md).
+The one custom binary format left is the level itself: 16 extensionless files under `*/levelfile/`,
+up to 7,184,787 bytes (6.85 MiB) each, holding the same entity model as a stream of **fixed-width
+padded key/value records** (a 32-byte key slot followed by a 97-byte value slot). Entity types appear
+as reversed fourCCs — `RPS2` on disc decodes to `2SPR` — and the property names used by the `.def`
+files appear verbatim inside them. The inline full class name provides the tail family, so reading
+needs no external class registry. **This is done** — the `entity` verb reads all three formats, every
+one of the 16 level files consuming to the exact byte (5,633 objects, 217,998 properties), the `.def`
+files last-wins, and the `.txt` scripts split from prose. See
+[awe-gen4-entities.md](awe-gen4-entities.md).
 
 That the container survived generation 2 unchanged is the reason this tool reaches so far: the
 canvases and sounds inside are bit-identical in kind to Jimmy's.
@@ -95,9 +95,9 @@ canvases and sounds inside are bit-identical in kind to Jimmy's.
 | Container | `.omt` `0MF2` | `.omt` `0MF2` | *(none)* | *(none)* |
 | Textures / backgrounds | `Canv` / `OmCv` | `Canv` / `OmCv` | `.sbg` JPEG, `.sba` Targa | TGA, JPEG, PNG, DDS |
 | Audio | `Wave` (RIFF) | `Wave` (RIFF) | `.sbv` RIFF WAVE | `.wav` |
-| World geometry | `3DSh` + `3DMa` | *(pre-rendered)* | *(pre-rendered)* | *(pre-rendered)* |
+| World geometry | `3DSh` + `3DMa` | *(pre-rendered)* | *(pre-rendered)* | `.gr2` real-time 3D |
 | Character meshes | `.ASE`, `.grn` | `.grn`, `.gr2` | `.gr2` | `.gr2` |
-| Level / entities | `.gam` | scene records (`.scn`, `.scn3`, `.stoo`) | the same, plus `SCEN` preamble (`.sb4`, `.sb5`, `.loc`) | `.def` text |
+| Level / entities | `.gam` | scene records (`.scn`, `.scn3`, `.stoo`) | the same, plus `SCEN` preamble (`.sb4`, `.sb5`, `.loc`) | extensionless binary level + `.def` text |
 | Scripts / dialogue | *(in `.gam`)* | `.sb2`, `.sb3`, `.sd2` | `.sbt` | `.txt` plain text |
 | Video | — | Bink `.bik` | Bink `.bik` | Bink `.bik` |
 | Runtime | `OMT2.dll` | `OMT.dll` + `granny(2).dll` | `granny2.dll` | `granny2.dll` |
@@ -118,7 +118,7 @@ Per-disc counts, taken from the extracted installs:
 
 The first seven rows came from the build as it stood **before** any work on this survey — that is,
 the readers written for Jimmy Neutron alone, pointed at the other games with no source edits, which
-is the striking part. The last three are the readers this roadmap has added since.
+is the striking part. The remaining rows are the readers and viewers this roadmap has added since.
 
 | Reader | Result |
 |---|---|
@@ -133,6 +133,7 @@ is the striking part. The last three are the readers this roadmap has added sinc
 | Scene records | **837 / 837** scenes consume every byte: 394 generation 2 and 443 generation 3 |
 | Loose media | 2,170 images in the Movie and 609 in Nighty Nightmare, zero failures |
 | Room compositor | **756 rooms** composited across five games, 2,596 layers drawn |
+| Gen 4 collision grids | **16 / 16** level files browsed byte-exact; 7 marked 512×512 grids previewed/exported |
 
 The canvas header census is the reason this holds: across all four OMT games every canvas is `OmCv`
 version 1 with an `OmGW` header, at depth 8, 16 or 32 and pack mode 0, 1 or 2 — exactly the cases the
@@ -290,6 +291,15 @@ ascending, which generation 3's skies prove and generation 2 cannot settle eithe
 **Gen 1 collision already works** — `mesh --collision` includes the `BLOCKING_*` volumes the engine
 never draws. The Gen 2 equivalent is the `GRID` overlay, which item 4 also supplies; `scene --grid`
 already writes the rasters out as PNG.
+
+**Gen 4 collision now has its own browser.** Every Nighty Nightmare level ends with a fixed 512×512
+byte raster whose values 1–4 are script-addressable collision groups. The **Gen 4 grids** tab lists
+all 16 level files, previews the seven marked grids, reports their group counts and bounds, optionally
+projects authored 3D-object positions, and exports selected or all marked grids. The CLI and GUI share
+one row-major renderer; `entity --grid` remains the raw, marker-free export. The retail executable
+fixes the transform at 32 world units per cell with world origin at stored cell `(64,64)`; full layout,
+coordinate evidence, corpus counts, and marker caveats are in
+[awe-gen4-entities.md](awe-gen4-entities.md#walk-grids).
 
 ### 7. Granny — *the one genuinely hard problem*
 

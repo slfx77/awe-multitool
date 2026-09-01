@@ -1,6 +1,7 @@
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Gen4;
 using AweMultitool.Tests.Helpers;
+using System.Numerics;
 using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Gen4;
@@ -89,6 +90,140 @@ public sealed class Gen4CorpusTests(TestPaths paths)
     }
 
     [CorpusFact]
+    public void WalkGridRendersMatchTheValueAndBoundsCensus()
+    {
+        var build = paths.Build(AweGame.NightyNightmare);
+        Assert.SkipWhen(build is null, "Nighty Nightmare is not staged.");
+
+        var expectedBounds = new Dictionary<string, Gen4WalkGridBounds>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["attack/plankhappy"] = new(109, 107, 158, 188),
+            ["jelly/sbbad"] = new(111, 101, 271, 406),
+            ["level1/sbhappy"] = new(62, 51, 338, 281),
+            ["star1/patfly"] = new(82, 64, 117, 76),
+            ["star1/pathappy"] = new(129, 110, 134, 190),
+            ["star2/patbad"] = new(96, 101, 363, 252),
+            ["whale/plankbad"] = new(73, 45, 213, 202),
+        };
+        var totals = new int[byte.MaxValue + 1];
+        var markedFiles = 0;
+
+        foreach (var file in build!.Levelfiles)
+        {
+            var level = LevelFile.Parse(File.ReadAllBytes(file), Path.GetFileName(file));
+            var render = Gen4WalkGridRenderer.Render(level, TestContext.Current.CancellationToken);
+            var area = Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(file))!);
+            var key = $"{area}/{Path.GetFileName(file)}";
+
+            for (var value = 0; value < totals.Length; value++)
+            {
+                totals[value] += render.CellCounts[value];
+            }
+
+            if (expectedBounds.TryGetValue(key, out var bounds))
+            {
+                markedFiles++;
+                Assert.Equal(bounds, render.MarkedBounds);
+                Assert.True(level.HasWalkGrid);
+            }
+            else
+            {
+                Assert.Null(render.MarkedBounds);
+                Assert.False(level.HasWalkGrid);
+            }
+
+            Assert.Equal(0, render.UnknownCells);
+            Assert.Equal(LevelDocument.WalkGridBytes * 4, render.Image.Rgba.Length);
+        }
+
+        Assert.Equal(7, markedFiles);
+        Assert.Equal(4_154_835, totals[0]);
+        Assert.Equal(35_508, totals[1]);
+        Assert.Equal(67, totals[2]);
+        Assert.Equal(71, totals[3]);
+        Assert.Equal(3_823, totals[4]);
+        Assert.All(totals.Skip(5), count => Assert.Equal(0, count));
+    }
+
+    [CorpusFact]
+    public void ScriptedBarricadesPinTheWorldTransformAndCollisionGroups()
+    {
+        var build = paths.Build(AweGame.NightyNightmare);
+        Assert.SkipWhen(build is null, "Nighty Nightmare is not staged.");
+
+        var source = build!.File("level1/LEVELFILE/sbhappy");
+        Assert.NotNull(source);
+        var spongebob = LevelFile.Parse(File.ReadAllBytes(source!), "sbhappy");
+        var expected = new Dictionary<string, byte>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["BLOCKADE"] = 2,
+            ["BLOCKADE2"] = 3,
+            ["BLOCKADE3"] = 4,
+        };
+
+        foreach (var (name, group) in expected)
+        {
+            var entity = Assert.Single(spongebob.Objects, item =>
+                string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
+            Assert.True(entity.TryGetPosition(out var world));
+            var cell = Gen4WalkGridRenderer.WorldToCell(new(world.X, world.Y));
+
+            // BLOCKADE2's authored origin sits one cell beside its group-3 raster; the other two
+            // land on their exact group. This is still the asymmetric anchor that proves both axes.
+            var observed = spongebob.WalkGrid[(cell.Row * LevelDocument.WalkGridSide) + cell.Column];
+            if (name == "BLOCKADE2")
+            {
+                Assert.Contains(group, Neighbours(spongebob.WalkGrid, cell));
+            }
+            else
+            {
+                Assert.Equal(group, observed);
+            }
+        }
+    }
+
+    [CorpusFact]
+    public void PatflyCheckpointScalePinsTheTransformInAnotherLevel()
+    {
+        var build = paths.Build(AweGame.NightyNightmare);
+        Assert.SkipWhen(build is null, "Nighty Nightmare is not staged.");
+
+        var source = build!.File("Star1/LevelFILE/patfly");
+        Assert.NotNull(source);
+        var patfly = LevelFile.Parse(File.ReadAllBytes(source!), "patfly");
+        var checkpoint = Assert.Single(patfly.Objects, item =>
+            item.Code == "2CHK" &&
+            string.Equals(item.Value("DEF_FILE"), "CHECKPOINT.DEF", StringComparison.OrdinalIgnoreCase));
+
+        Assert.True(checkpoint.TryGetPosition(out var world));
+        Assert.Equal("250.000000,250.000000,0.000000", checkpoint.Value("SCALE"));
+        var centre = Gen4WalkGridRenderer.WorldToGrid(new(world.X, world.Y));
+        var nearest = default(Gen4GridCell);
+        var nearestDistance = float.MaxValue;
+
+        for (var row = 0; row < LevelDocument.WalkGridSide; row++)
+        {
+            for (var column = 0; column < LevelDocument.WalkGridSide; column++)
+            {
+                if (patfly.WalkGrid[(row * LevelDocument.WalkGridSide) + column] != 1)
+                {
+                    continue;
+                }
+
+                var distance = Vector2.Distance(centre, new Vector2(column, row));
+                if (distance < nearestDistance)
+                {
+                    nearestDistance = distance;
+                    nearest = new Gen4GridCell(column, row);
+                }
+            }
+        }
+
+        Assert.Equal(new Gen4GridCell(89, 83), nearest);
+        Assert.InRange(nearestDistance * Gen4WalkGridRenderer.WorldUnitsPerCell, 249.8f, 250.0f);
+    }
+
+    [CorpusFact]
     public void EachLevelFileHasItsCensusedObjectAndPropertyCounts()
     {
         var build = paths.Build(AweGame.NightyNightmare);
@@ -125,6 +260,21 @@ public sealed class Gen4CorpusTests(TestPaths paths)
             var level = LevelFile.Parse(File.ReadAllBytes(file), Path.GetFileName(file));
             Assert.Equal(want.Objects, level.Objects.Count);
             Assert.Equal(want.Properties, level.Objects.Sum(o => o.Properties.Count));
+        }
+    }
+
+    private static IEnumerable<byte> Neighbours(byte[] grid, Gen4GridCell centre)
+    {
+        for (var row = Math.Max(0, centre.Row - 1);
+             row <= Math.Min(LevelDocument.WalkGridSide - 1, centre.Row + 1);
+             row++)
+        {
+            for (var column = Math.Max(0, centre.Column - 1);
+                 column <= Math.Min(LevelDocument.WalkGridSide - 1, centre.Column + 1);
+                 column++)
+            {
+                yield return grid[(row * LevelDocument.WalkGridSide) + column];
+            }
         }
     }
 

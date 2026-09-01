@@ -21,15 +21,17 @@ The solve runs in three passes.
   3. Prune. Drop every row no successful walk used, then re-verify that dropping them changed
      nothing.
 
-Four record shapes have field-backed lengths, implemented in Core/Formats/Scene/SceneFile:
+Fifteen record shapes have field-backed lengths, implemented in Core/Formats/Scene/SceneFile:
 
   GRID  24 + (2 * halfExtent)^2                     the walk raster, which states its own extent
   CAMR  a versioned base, plus u16 w, u16 h and w*h cells when the u16 at +274 reads 1
   MUSC  6 + 512 * u16-at-+4                         its word is a block count, not a version
   MODL  versioned base + 512 * u16-at-+10           both known versions carry the count there
-  some other generation-3 records grow in whole 512-byte blocks; IDLE's likely field has one
-  corpus exception, and the counts remain unknown for SPOT, NPCX, 2DAN and ITEM, so the reader
-  resolves those by requiring the stream to close
+  IDLE  10 + 512 * nonnegative-i16-at-+8            a top-level record only in Movie .sb4 scenes
+  five compact-v40 and five extended-v43 roots       two inherited layouts, each with two dynamic
+                                                     lists of paired 256-byte strings
+  other generation-3 records can still grow in whole 512-byte blocks, so the reader resolves
+  those by requiring the stream to close
 
 Usage:  python scene-record-table.py [path-to-Sample/Builds]
 """
@@ -49,11 +51,45 @@ CAMERA = 'RMAC'
 MUSIC = 'CSUM'
 MODEL = 'LDOM'
 MODEL_COUNT_OFFSET = 10
+SPOT = 'TOPS'
+ACTOR_2D = 'NAD2'
+OBJECT_2D = 'BOD2'
+MOVIE = 'IVOM'
+BINK = 'KNIB'
+NPC = 'XCPN'
+ITEM = 'METI'
+PLAYER_CHARACTER = 'XXCP'
+INVENTORY = 'IVNI'
+DOOR = 'ROOD'
+IDLE = 'ELDI'
 DONE = b'ENOD'
 GEN3_PREAMBLE = 4 + 256
 TILE_MAP_FLAG = 274
 BLOCK = 512
 MAX_BLOCKS = 40
+IDLE_COUNT_OFFSET = 8
+IDLE_FIXED_LENGTH = 10
+
+# LCP serializes the same ELDI tag as an embedded derived chunk with the historic ten-byte base;
+# only Movie exposes the counted list as a top-level exact record. Keep the LCP base out of the
+# statistical seed so Movie's field-backed sizes cannot turn payload gaps into a false version row.
+SEEDED_UNVERSIONED = {IDLE: IDLE_FIXED_LENGTH}
+
+# (first-count offset, first-list offset, fixed length), all relative to the record's tag. The
+# second count immediately follows list one; every entry is two char[256] strings. The version-43
+# roots enable one additional 12-byte inherited branch, shifting both counts and the fixed length.
+DYNAMIC_ROOTS = {
+    (SPOT, 40): (866, 868, 1420),
+    (ACTOR_2D, 40): (866, 868, 1420),
+    (OBJECT_2D, 40): (866, 868, 1420),
+    (MOVIE, 40): (866, 868, 1420),
+    (BINK, 40): (866, 868, 1420),
+    (NPC, 43): (878, 880, 1432),
+    (ITEM, 43): (878, 880, 1432),
+    (PLAYER_CHARACTER, 43): (878, 880, 1432),
+    (INVENTORY, 43): (878, 880, 1432),
+    (DOOR, 43): (878, 880, 1432),
+}
 
 # The camera's fixed part, measured as the distance to the next record in the 826 files that carry
 # no tile map. Seeded rather than solved: the camera is both the first record and a variable one,
@@ -127,6 +163,36 @@ def camera_size(b, p):
     return base + 4 + w * h
 
 
+def dynamic_root_size(b, p, first_count_offset, first_list_offset, fixed_length):
+    if p + first_count_offset + 2 > len(b):
+        return None
+    first = struct.unpack_from('<h', b, p + first_count_offset)[0]
+    if first < 0:
+        return None
+    second_count_offset = p + first_list_offset + first * BLOCK
+    if second_count_offset + 2 > len(b):
+        return None
+    second = struct.unpack_from('<h', b, second_count_offset)[0]
+    if second < 0:
+        return None
+    length = fixed_length + (first + second) * BLOCK
+    return length if p + length <= len(b) else None
+
+
+def is_movie_scene(b):
+    return b[:4] == b'NECS' and b[4:GEN3_PREAMBLE].split(b'\0', 1)[0].lower().endswith(b'.sb4')
+
+
+def idle_size(b, p):
+    if p + IDLE_COUNT_OFFSET + 2 > len(b):
+        return None
+    blocks = struct.unpack_from('<h', b, p + IDLE_COUNT_OFFSET)[0]
+    if blocks < 0:
+        return None
+    length = IDLE_FIXED_LENGTH + blocks * BLOCK
+    return length if p + length <= len(b) else None
+
+
 def sizer(table, unversioned):
     def size_of(b, p):
         tag, version = tag_at(b, p)
@@ -143,6 +209,11 @@ def sizer(table, unversioned):
                 return None
             blocks = struct.unpack_from('<H', b, p + MODEL_COUNT_OFFSET)[0]
             return base + blocks * BLOCK
+        dynamic = DYNAMIC_ROOTS.get((tag, version))
+        if dynamic is not None:
+            return dynamic_root_size(b, p, *dynamic)
+        if tag == IDLE and version in (0, 1) and is_movie_scene(b):
+            return idle_size(b, p)
         hit = table.get((tag, version))
         return hit if hit is not None else unversioned.get(tag)
     return size_of
@@ -177,10 +248,11 @@ def walk(b, size_of):
         base = size_of(b, p)
         if base is None or base < 6:
             return None
-        # MUSC and MODL already include their field-backed counts; unlike the unresolved
-        # growable classes they must not receive another guessed block count on top.
+        # Field-backed records already include their exact counts; unlike the unresolved growable
+        # classes they must not receive another guessed block count on top.
         tag, version = tag_at(b, p)
-        exact_blocks = tag in (MUSIC, MODEL)
+        exact_blocks = (tag in (MUSIC, MODEL) or (tag, version) in DYNAMIC_ROOTS or
+                        (tag == IDLE and version in (0, 1) and is_movie_scene(b)))
         limit = 1 if exact_blocks else MAX_BLOCKS
         for k in range(limit):
             size = base + k * BLOCK
@@ -223,7 +295,7 @@ def seed(blobs):
 
     table = {}
     for key, counts in gaps.items():
-        if key[0] in (GRID, CAMERA, MUSIC):
+        if key[0] in (GRID, CAMERA, MUSIC, IDLE):
             continue
         total = sum(counts.values())
         best, n = counts.most_common(1)[0]
@@ -233,7 +305,7 @@ def seed(blobs):
 
 
 def propagate(blobs, table, rounds=25):
-    unversioned = {}
+    unversioned = dict(SEEDED_UNVERSIONED)
     for r in range(rounds):
         size_of = sizer(table, unversioned)
         found = collections.defaultdict(collections.Counter)
@@ -252,7 +324,7 @@ def propagate(blobs, table, rounds=25):
             # is not four printable code characters is what keeps that out of the table — and it
             # matters: one such row let the walk skip whole regions it cannot really parse, and
             # inflated the reported coverage by 70 files.
-            if tag not in (GRID, CAMERA, MUSIC) and CODE_RE.match(tag):
+            if tag not in (GRID, CAMERA, MUSIC, IDLE) and CODE_RE.match(tag):
                 found[(tag, version)][size] += 1
 
         new = dict(table)
@@ -270,6 +342,7 @@ def propagate(blobs, table, rounds=25):
         for (tag, _version), size in new.items():
             by_tag[tag].add(size)
         fresh = {t: next(iter(s)) for t, s in by_tag.items() if len(s) == 1}
+        fresh.update(SEEDED_UNVERSIONED)
 
         print(f'round {r}: {complete}/{len(blobs)} complete, {len(new)} rows, {len(fresh)} unversioned')
         if (new, fresh) == (table, unversioned):

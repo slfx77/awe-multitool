@@ -59,7 +59,7 @@ public sealed class SceneRecordEntry
 /// across four years of engine work. Some carry no version word at all — their <c>u16</c> is the
 /// low half of a float, or uninitialised memory that reads differently in every file — and those
 /// have one size whatever it says. The camera is versioned but variable, so its rows record only
-/// the fixed part; see <see cref="SceneFile"/> for the four field-backed lengths.
+/// the fixed part; see <see cref="SceneFile"/> for field-backed lengths.
 /// </para>
 /// </remarks>
 public sealed class SceneRecordTable

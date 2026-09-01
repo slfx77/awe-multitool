@@ -152,12 +152,13 @@ public sealed class SceneDocument
 /// is not proof that the guessed allocation is unique.
 /// </para>
 /// <para>
-/// Five record shapes have field-backed lengths rather than only tabled ones. <c>GRID</c> states its
+/// Fifteen record shapes have field-backed lengths rather than only tabled ones. <c>GRID</c> states its
 /// raster extent; the camera carries an optional minigame tile map; <c>MUSC</c>'s word is a 512-byte
-/// block count rather than a class version; <c>MODL</c> carries its count at +10; and generation-3
-/// <c>SPOT</c> version 40 carries two dynamically separated list counts. Other generation-3 records
-/// also grow in whole 512-byte blocks, but their count fields remain unknown. The reader resolves
-/// those by requiring the stream to close on a record boundary — which is a search, and is why
+/// block count rather than a class version; <c>MODL</c> and Movie <c>IDLE</c> carry explicit block
+/// counts; and ten generation-3 root classes carry two dynamically separated list counts in one of
+/// two inherited layouts. Other generation-3 records also grow in whole
+/// 512-byte blocks, but their count fields remain unknown. The reader resolves those by requiring
+/// the stream to close on a record boundary — which is a search, and is why
 /// <see cref="SceneRecord.ExtraBlocks"/> is reported rather than hidden.
 /// </para>
 /// </remarks>
@@ -183,13 +184,31 @@ public static class SceneFile
 
     private const int ModelBlockCountOffset = 10;
 
-    /// <summary>The generation-3 spotlight record with two variable-length string lists.</summary>
+    /// <summary>Generation-3 root records with two variable-length string lists.</summary>
     private const string SpotCode = "SPOT";
+    private const string Actor2dCode = "2DAN";
+    private const string Object2dCode = "2DOB";
+    private const string MovieCode = "MOVI";
+    private const string BinkCode = "BINK";
+    private const string NpcCode = "NPCX";
+    private const string ItemCode = "ITEM";
+    private const string PlayerCharacterCode = "PCXX";
+    private const string InventoryCode = "INVI";
+    private const string DoorCode = "DOOR";
 
-    private const int DynamicSpotVersion = 40;
-    private const int SpotFirstCountOffset = 866;
-    private const int SpotFirstListOffset = 868;
-    private const int SpotFixedLength = 1420;
+    /// <summary>The Movie's separately tagged idle-script list.</summary>
+    private const string IdleCode = "IDLE";
+
+    private const int CompactDynamicRootVersion = 40;
+    private const int CompactFirstCountOffset = 866;
+    private const int CompactFirstListOffset = 868;
+    private const int CompactFixedLength = 1420;
+    private const int ExtendedDynamicRootVersion = 43;
+    private const int ExtendedFirstCountOffset = 878;
+    private const int ExtendedFirstListOffset = 880;
+    private const int ExtendedFixedLength = 1432;
+    private const int IdleBlockCountOffset = 8;
+    private const int IdleFixedLength = 10;
 
     /// <summary>The four-byte sentinel that closes every generation-3 record stream.</summary>
     private const string DoneCode = "DONE";
@@ -238,7 +257,8 @@ public static class SceneFile
         var start = generation == SceneGeneration.Generation3 ? Gen3PreambleLength : 0;
         var hasTerminator = generation == SceneGeneration.Generation3 && HasDoneTerminator(data, start);
         var end = hasTerminator ? data.Length - DoneLength : data.Length;
-        var records = Walk(data, start, end);
+        var movieScene = generation == SceneGeneration.Generation3 && IsMovieScene(data);
+        var records = Walk(data, start, end, movieScene);
         var consumed = Consumed(records, start);
 
         // DONE is framing, not a record: it has no version word and must not leak into the object
@@ -262,11 +282,14 @@ public static class SceneFile
 
     /// <summary>
     /// The known length of one record, or <see langword="null"/> when its class is unknown. Includes
-    /// field-backed variable data such as <c>GRID</c>, <c>CAMR</c>, <c>MUSC</c>, <c>MODL</c> and
-    /// generation-3 <c>SPOT</c> version 40, but excludes the fallback-guessed blocks of the still
-    /// unresolved growable classes.
+    /// field-backed variable data such as <c>GRID</c>, <c>CAMR</c>, <c>MUSC</c>, <c>MODL</c>, Movie
+    /// <c>IDLE</c>, and the two generation-3 dynamic-root layouts, but excludes the fallback-guessed
+    /// blocks of the still unresolved growable classes.
     /// </summary>
-    internal static int? BaseLength(ReadOnlySpan<byte> data, int offset)
+    internal static int? BaseLength(ReadOnlySpan<byte> data, int offset) =>
+        BaseLength(data, offset, IsMovieScene(data));
+
+    private static int? BaseLength(ReadOnlySpan<byte> data, int offset, bool movieScene)
     {
         if (!LittleEndian.IsRangeWithin(offset, MinRecordLength, data.Length))
         {
@@ -282,7 +305,23 @@ public static class SceneFile
             CameraCode => CameraLength(data, offset, version),
             MusicCode => MusicLength(version),
             ModelCode => ModelLength(data, offset, version),
-            SpotCode when version == DynamicSpotVersion => SpotLength(data, offset),
+            SpotCode or Actor2dCode or Object2dCode or MovieCode or BinkCode
+                when version == CompactDynamicRootVersion =>
+                DynamicRootLength(
+                    data,
+                    offset,
+                    CompactFirstCountOffset,
+                    CompactFirstListOffset,
+                    CompactFixedLength),
+            NpcCode or ItemCode or PlayerCharacterCode or InventoryCode or DoorCode
+                when version == ExtendedDynamicRootVersion =>
+                DynamicRootLength(
+                    data,
+                    offset,
+                    ExtendedFirstCountOffset,
+                    ExtendedFirstListOffset,
+                    ExtendedFixedLength),
+            IdleCode when movieScene && version is 0 or 1 => IdleLength(data, offset),
             _ => SceneRecordTable.Default.SizeOf(code, version),
         };
     }
@@ -312,20 +351,30 @@ public static class SceneFile
     }
 
     /// <summary>
-    /// Generation-3 <c>SPOT</c> version 40 stores two lists of pairs of 256-byte strings. The first
-    /// count is at +866; the second follows the first list, so its own address is data-dependent.
-    /// The 1,420-byte base includes both count words and the 550 fixed bytes after list two.
+    /// Generation-3's dynamic roots store two lists of pairs of 256-byte strings. The second count
+    /// follows the first list, so its own address is data-dependent. The fixed length includes both
+    /// count words and the 550 fixed bytes after list two.
     /// </summary>
-    private static int? SpotLength(ReadOnlySpan<byte> data, int offset)
+    private static int? DynamicRootLength(
+        ReadOnlySpan<byte> data,
+        int offset,
+        int firstCountOffset,
+        int firstListOffset,
+        int fixedLength)
     {
         if (!LittleEndian.IsRangeWithin(
-                (long)offset + SpotFirstCountOffset, sizeof(ushort), data.Length))
+                (long)offset + firstCountOffset, sizeof(ushort), data.Length))
         {
             return null;
         }
 
-        var firstCount = LittleEndian.U16(data, offset + SpotFirstCountOffset);
-        var secondCountOffset = (long)offset + SpotFirstListOffset +
+        var firstCount = LittleEndian.U16(data, offset + firstCountOffset);
+        if (firstCount > short.MaxValue)
+        {
+            return null;
+        }
+
+        var secondCountOffset = (long)offset + firstListOffset +
             ((long)firstCount * BlockSize);
         if (secondCountOffset > int.MaxValue ||
             !LittleEndian.IsRangeWithin(secondCountOffset, sizeof(ushort), data.Length))
@@ -334,8 +383,39 @@ public static class SceneFile
         }
 
         var secondCount = LittleEndian.U16(data, (int)secondCountOffset);
-        var length = (long)SpotFixedLength +
+        if (secondCount > short.MaxValue)
+        {
+            return null;
+        }
+
+        var length = (long)fixedLength +
             ((long)(firstCount + secondCount) * BlockSize);
+        return length <= int.MaxValue &&
+            LittleEndian.IsRangeWithin(offset, length, data.Length)
+                ? (int)length
+                : null;
+    }
+
+    /// <summary>
+    /// The Movie writes <c>IDLE</c> as its tag, a four-byte field, a signed list count, and pairs of
+    /// 256-byte strings. LCP embeds the same tag bytes inside its NPCX chain rather than exposing a
+    /// top-level record, so this rule is deliberately gated by the scene's self-path extension.
+    /// </summary>
+    private static int? IdleLength(ReadOnlySpan<byte> data, int offset)
+    {
+        if (!LittleEndian.IsRangeWithin(
+                (long)offset + IdleBlockCountOffset, sizeof(ushort), data.Length))
+        {
+            return null;
+        }
+
+        var blocks = LittleEndian.U16(data, offset + IdleBlockCountOffset);
+        if (blocks > short.MaxValue)
+        {
+            return null;
+        }
+
+        var length = (long)IdleFixedLength + ((long)blocks * BlockSize);
         return length <= int.MaxValue &&
             LittleEndian.IsRangeWithin(offset, length, data.Length)
                 ? (int)length
@@ -433,6 +513,10 @@ public static class SceneFile
         return Windows1252.GetString(end < 0 ? slot : slot[..end]);
     }
 
+    private static bool IsMovieScene(ReadOnlySpan<byte> data) =>
+        data.Length >= Gen3PreambleLength && OpensWith(data, 0, SceneCode) &&
+        ReadSelfPath(data).EndsWith(".sb4", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// Walks the record stream, preferring the reading where no record grows.
     /// </summary>
@@ -446,15 +530,15 @@ public static class SceneFile
         start == Gen3PreambleLength && data.Length >= start + DoneLength &&
         OpensWith(data, data.Length - DoneLength, DoneCode);
 
-    private static List<SceneRecord> Walk(byte[] data, int start, int end)
+    private static List<SceneRecord> Walk(byte[] data, int start, int end, bool movieScene)
     {
-        var straight = Read(data, start, end, resolveBlocks: false);
+        var straight = Read(data, start, end, resolveBlocks: false, movieScene);
         if (Consumed(straight, start) == end)
         {
             return straight;
         }
 
-        var resolved = Read(data, start, end, resolveBlocks: true);
+        var resolved = Read(data, start, end, resolveBlocks: true, movieScene);
         return Consumed(resolved, start) == end ? resolved : straight;
     }
 
@@ -470,7 +554,12 @@ public static class SceneFile
     /// offsets already proven to lead nowhere, which is what keeps the search linear instead of
     /// exponential.
     /// </remarks>
-    private static List<SceneRecord> Read(byte[] data, int start, int end, bool resolveBlocks)
+    private static List<SceneRecord> Read(
+        byte[] data,
+        int start,
+        int end,
+        bool resolveBlocks,
+        bool movieScene)
     {
         var records = new List<SceneRecord>();
         var blocks = new List<int>();
@@ -481,7 +570,7 @@ public static class SceneFile
 
         while (offset < end)
         {
-            var length = Extend(data, offset, end, ref block, limit, exhausted);
+            var length = Extend(data, offset, end, ref block, limit, exhausted, movieScene);
             if (length > 0)
             {
                 records.Add(Build(data, offset, length, block));
@@ -519,20 +608,26 @@ public static class SceneFile
     /// where returning the first fitting length would abandon the whole offset on one bad landing.
     /// </remarks>
     private static int Extend(
-        byte[] data, int offset, int end, ref int block, int limit, bool[] exhausted)
+        byte[] data,
+        int offset,
+        int end,
+        ref int block,
+        int limit,
+        bool[] exhausted,
+        bool movieScene)
     {
-        if (BaseLength(data, offset) is not { } baseLength || baseLength < MinRecordLength)
+        if (BaseLength(data, offset, movieScene) is not { } baseLength ||
+            baseLength < MinRecordLength)
         {
             return 0;
         }
 
-        // MUSC, MODL, and SPOT v40 already state their exact block counts. Letting the fallback add
+        // Field-backed records already state their exact block counts. Letting the fallback add
         // another guessed block would turn a field-backed length back into the ambiguity they
         // remove.
         var code = LittleEndian.TagReversed(data, offset);
         var version = LittleEndian.U16(data, offset + 4);
-        if (code is MusicCode or ModelCode ||
-            (code == SpotCode && version == DynamicSpotVersion))
+        if (HasExactBlockCount(code, version, movieScene))
         {
             limit = 1;
         }
@@ -557,6 +652,18 @@ public static class SceneFile
 
         return 0;
     }
+
+    private static bool HasExactBlockCount(string code, int version, bool movieScene) =>
+        code switch
+        {
+            MusicCode or ModelCode => true,
+            SpotCode or Actor2dCode or Object2dCode or MovieCode or BinkCode
+                when version == CompactDynamicRootVersion => true,
+            NpcCode or ItemCode or PlayerCharacterCode or InventoryCode or DoorCode
+                when version == ExtendedDynamicRootVersion => true,
+            IdleCode when movieScene && version is 0 or 1 => true,
+            _ => false,
+        };
 
     private static SceneRecord Build(byte[] data, int offset, int length, int blocks) =>
         new()

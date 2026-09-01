@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Omt;
 using AweMultitool.Core.Formats.Scene;
@@ -209,23 +210,34 @@ public sealed class SceneCorpusTests(TestPaths paths)
     /// Generation-3 scenes read their preamble and camera, whatever the rest of the stream does.
     /// </summary>
     /// <remarks>
-    /// The record table does not yet cover generation 3 completely — a handful of its classes grow
-    /// in 512-byte blocks and the field counting the blocks has not been found — so the count of
-    /// scenes that consume every byte is a floor rather than an exact figure. Raising it is the
-    /// point; falling below it is the regression this catches.
+    /// The record table does not yet cover generation 3 completely. The known dynamic roots are
+    /// exact, but the fallback remains for other classes whose lengths have not been recovered, so
+    /// the count of scenes that consume every byte is a floor rather than an exact figure.
     /// </remarks>
     [CorpusTheory]
-    [InlineData(AweGame.Movie, 165, 158)]
-    [InlineData(AweGame.LightsCameraPants, 278, 157)]
+    [InlineData(
+        AweGame.Movie,
+        165,
+        164,
+        "2DAN,2DOB,BINK,DOOR,INVI,ITEM,NPCX,PCXX,SPOT")]
+    [InlineData(
+        AweGame.LightsCameraPants,
+        278,
+        156,
+        "2DAN,2DOB,BINK,INVI,ITEM,MOVI,NPCX,PCXX,SPOT")]
     public void EveryGeneration3SceneReadsItsOwnPathAndCamera(
-        AweGame game, int expectedScenes, int atLeastComplete)
+        AweGame game,
+        int expectedScenes,
+        int atLeastComplete,
+        string expectedDynamicRootCodes)
     {
         var build = paths.Build(game);
         Assert.SkipWhen(build is null, $"{game} is not staged.");
 
         var scenes = 0;
         var complete = 0;
-        var exactDynamicSpots = 0;
+        var exactDynamicRoots = new HashSet<string>(StringComparer.Ordinal);
+        var exactMovieIdles = 0;
 
         foreach (var file in build!.SceneFiles)
         {
@@ -263,26 +275,38 @@ public sealed class SceneCorpusTests(TestPaths paths)
                 Assert.Equal(0, model.ExtraBlocks);
             }
 
-            foreach (var spot in scene.Records.Where(static record =>
-                         record.Code == "SPOT" && record.Version == 40))
+            foreach (var record in scene.Records)
             {
-                const int firstCountOffset = 866;
-                const int firstListOffset = 868;
-                const int fixedLength = 1420;
-                const int blockSize = 512;
+                if (DynamicRootLayoutFor(record.Code, record.Version) is not { } layout)
+                {
+                    continue;
+                }
 
-                var bytes = spot.Data.Span;
-                Assert.True(bytes.Length >= firstListOffset + sizeof(ushort));
+                var bytes = record.Data.Span;
+                Assert.True(bytes.Length >= layout.FirstListOffset + sizeof(ushort));
                 var first = BinaryPrimitives.ReadUInt16LittleEndian(
-                    bytes.Slice(firstCountOffset, sizeof(ushort)));
-                var secondCountOffset = firstListOffset + (first * blockSize);
+                    bytes.Slice(layout.FirstCountOffset, sizeof(ushort)));
+                var secondCountOffset = layout.FirstListOffset + (first * 512);
                 Assert.True(secondCountOffset + sizeof(ushort) <= bytes.Length);
                 var second = BinaryPrimitives.ReadUInt16LittleEndian(
                     bytes.Slice(secondCountOffset, sizeof(ushort)));
 
-                Assert.Equal(fixedLength + ((first + second) * blockSize), spot.Length);
-                Assert.Equal(0, spot.ExtraBlocks);
-                exactDynamicSpots++;
+                Assert.Equal(layout.FixedLength + ((first + second) * 512), record.Length);
+                Assert.Equal(0, record.ExtraBlocks);
+                exactDynamicRoots.Add(record.Code);
+            }
+
+            if (game == AweGame.Movie)
+            {
+                foreach (var idle in scene.OfCode("IDLE"))
+                {
+                    var bytes = idle.Data.Span;
+                    Assert.True(bytes.Length >= 10);
+                    var blocks = BinaryPrimitives.ReadUInt16LittleEndian(bytes.Slice(8, 2));
+                    Assert.Equal(10 + (blocks * 512), idle.Length);
+                    Assert.Equal(0, idle.ExtraBlocks);
+                    exactMovieIdles++;
+                }
             }
 
             scenes++;
@@ -294,10 +318,159 @@ public sealed class SceneCorpusTests(TestPaths paths)
         }
 
         Assert.Equal(expectedScenes, scenes);
-        Assert.True(exactDynamicSpots > 0, $"{game}: no SPOT v40 records exercised the exact rule.");
+        Assert.Equal(
+            expectedDynamicRootCodes.Split(','),
+            exactDynamicRoots.Order(StringComparer.Ordinal));
+        if (game == AweGame.Movie)
+        {
+            Assert.Equal(240, exactMovieIdles);
+        }
         Assert.True(
             complete >= atLeastComplete,
             $"{game}: {complete} scenes consume every byte, down from {atLeastComplete}.");
+    }
+
+    [CorpusTheory]
+    [InlineData(AweGame.Movie, "TOPS", 40, "TRPS", 448)]
+    [InlineData(AweGame.LightsCameraPants, "TOPS", 40, "TRPS", 574)]
+    [InlineData(AweGame.Movie, "NAD2", 40, "TRPS", 341)]
+    [InlineData(AweGame.LightsCameraPants, "NAD2", 40, "TRPS", 54)]
+    [InlineData(AweGame.Movie, "BOD2", 40, "TRPS", 585)]
+    [InlineData(AweGame.LightsCameraPants, "BOD2", 40, "TRPS", 806)]
+    [InlineData(AweGame.LightsCameraPants, "IVOM", 40, "TRPS", 181)]
+    [InlineData(AweGame.Movie, "KNIB", 40, "TRPS", 6)]
+    [InlineData(AweGame.LightsCameraPants, "KNIB", 40, "TRPS", 26)]
+    [InlineData(AweGame.Movie, "XCPN", 43, "LDOM", 240)]
+    [InlineData(AweGame.LightsCameraPants, "XCPN", 43, "LDOM", 227)]
+    [InlineData(AweGame.Movie, "METI", 43, "LDOM", 41)]
+    [InlineData(AweGame.LightsCameraPants, "METI", 43, "LDOM", 99)]
+    [InlineData(AweGame.Movie, "XXCP", 43, "LDOM", 126)]
+    [InlineData(AweGame.LightsCameraPants, "XXCP", 43, "LDOM", 137)]
+    [InlineData(AweGame.Movie, "IVNI", 43, "LDOM", 48)]
+    [InlineData(AweGame.LightsCameraPants, "IVNI", 43, "LDOM", 43)]
+    [InlineData(AweGame.Movie, "ROOD", 43, "LDOM", 62)]
+    public void EveryRawDynamicRootCandidateLandsOnItsEngineDeclaredSuccessor(
+        AweGame game,
+        string diskTag,
+        ushort version,
+        string nextDiskTag,
+        int expectedValid)
+    {
+        var build = paths.Build(game);
+        Assert.SkipWhen(build is null, $"{game} is not staged.");
+
+        var tag = Encoding.ASCII.GetBytes(diskTag);
+        var successor = Encoding.ASCII.GetBytes(nextDiskTag);
+        var valid = 0;
+
+        foreach (var file in build!.SceneFiles)
+        {
+            var data = File.ReadAllBytes(file);
+            var searchFrom = 0;
+            while (searchFrom + tag.Length <= data.Length)
+            {
+                var relative = data.AsSpan(searchFrom).IndexOf(tag);
+                if (relative < 0)
+                {
+                    break;
+                }
+
+                var offset = searchFrom + relative;
+                searchFrom = offset + 1;
+                if (offset + 6 > data.Length ||
+                    BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset + 4, 2)) != version ||
+                    SceneFile.BaseLength(data, offset) is not { } length)
+                {
+                    continue;
+                }
+
+                var next = offset + length;
+                Assert.True(
+                    next + successor.Length <= data.Length,
+                    $"{Path.GetFileName(file)}: {diskTag} at {offset} overruns its successor.");
+                Assert.True(
+                    data.AsSpan(next, successor.Length).SequenceEqual(successor),
+                    $"{Path.GetFileName(file)}: {diskTag} at {offset} lands at {next} on " +
+                    $"'{Encoding.ASCII.GetString(data.AsSpan(next, successor.Length))}', not " +
+                    $"'{nextDiskTag}'.");
+                valid++;
+            }
+        }
+
+        Assert.Equal(expectedValid, valid);
+    }
+
+    [CorpusFact]
+    public void EveryRawMovieIdleUsesItsDeclaredListAndLandsOnTheLoaderSuccessor()
+    {
+        var build = paths.Build(AweGame.Movie);
+        Assert.SkipWhen(build is null, "The SpongeBob SquarePants Movie is not staged.");
+
+        var tag = Encoding.ASCII.GetBytes("ELDI");
+        var versions = new Dictionary<ushort, int>();
+        var successors = new Dictionary<string, int>(StringComparer.Ordinal);
+        var valid = 0;
+        var grown = 0;
+
+        foreach (var file in build!.SceneFiles)
+        {
+            var data = File.ReadAllBytes(file);
+            var searchFrom = 0;
+            while (searchFrom + tag.Length <= data.Length)
+            {
+                var relative = data.AsSpan(searchFrom).IndexOf(tag);
+                if (relative < 0)
+                {
+                    break;
+                }
+
+                var offset = searchFrom + relative;
+                searchFrom = offset + 1;
+                Assert.True(offset + 10 <= data.Length);
+
+                var version = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset + 4, 2));
+                Assert.True(version is 0 or 1, $"{Path.GetFileName(file)}: IDLE v{version}.");
+                versions[version] = versions.GetValueOrDefault(version) + 1;
+
+                var blocks = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset + 8, 2));
+                var length = Assert.IsType<int>(SceneFile.BaseLength(data, offset));
+                Assert.Equal(10 + (blocks * 512), length);
+                grown += blocks > 0 ? 1 : 0;
+
+                var next = offset + length;
+                Assert.True(next + 6 <= data.Length);
+                var nextTag = Encoding.ASCII.GetString(data.AsSpan(next, 4));
+                var nextWord = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(next + 4, 2));
+                var successor = $"{nextTag}:{nextWord}";
+                successors[successor] = successors.GetValueOrDefault(successor) + 1;
+                valid++;
+            }
+        }
+
+        Assert.Equal(240, valid);
+        Assert.Equal(18, grown);
+        Assert.Equal(214, versions[0]);
+        Assert.Equal(26, versions[1]);
+
+        var expectedSuccessors = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["XCPN:43"] = 68,
+            ["BOD2:40"] = 51,
+            ["TOPS:40"] = 39,
+            ["ETIL:24"] = 26,
+            ["NAD2:40"] = 23,
+            ["TRAP:30"] = 11,
+            ["CSUM:1"] = 8,
+            ["ROOD:43"] = 5,
+            ["XXCP:43"] = 5,
+            ["CSUM:2"] = 3,
+            ["METI:43"] = 1,
+        };
+        Assert.Equal(expectedSuccessors.Count, successors.Count);
+        foreach (var (successor, expectedCount) in expectedSuccessors)
+        {
+            Assert.Equal(expectedCount, successors.GetValueOrDefault(successor));
+        }
     }
 
     [CorpusFact]
@@ -510,4 +683,19 @@ public sealed class SceneCorpusTests(TestPaths paths)
             .Select(entry => entry.Name)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
+
+    private static DynamicRootLayout? DynamicRootLayoutFor(string code, int version) =>
+        (code, version) switch
+        {
+            ("SPOT" or "2DAN" or "2DOB" or "MOVI" or "BINK", 40) =>
+                new(866, 868, 1420),
+            ("NPCX" or "ITEM" or "PCXX" or "INVI" or "DOOR", 43) =>
+                new(878, 880, 1432),
+            _ => null,
+        };
+
+    private readonly record struct DynamicRootLayout(
+        int FirstCountOffset,
+        int FirstListOffset,
+        int FixedLength);
 }

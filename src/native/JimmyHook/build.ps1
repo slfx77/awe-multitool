@@ -33,6 +33,9 @@ if (-not (Test-Path $vsRoot)) { throw "Visual Studio with the C++ toolset was no
 
 $msvcRoot = Join-Path $vsRoot 'VC\Tools\MSVC'
 $msvc = Get-ChildItem $msvcRoot | Sort-Object Name -Descending | Select-Object -First 1
+if (-not $msvc -or [version]$msvc.Name -lt [version]'14.50') {
+    throw "JimmyHook requires the Visual Studio 2026 v145 toolset (MSVC 14.50 or newer)."
+}
 $binDir = Join-Path $msvc.FullName 'bin\Hostx64\x86'
 $cl = Join-Path $binDir 'cl.exe'
 $link = Join-Path $binDir 'link.exe'

@@ -1,0 +1,142 @@
+using AweMultitool.Core.Formats.Omt;
+using AweMultitool.Core.Formats.Scene;
+using Microsoft.UI.Xaml;
+
+namespace AweMultitool;
+
+/// <summary>
+/// The export pane. Each room is composited through <see cref="SceneCompositor"/> and written as a
+/// PNG through <see cref="OmtAssetWriter"/>, so what lands on disk is the image the preview shows and
+/// its tree matches every other export in the tool.
+/// </summary>
+public sealed partial class ScenesTab
+{
+    private async void ExportSelected_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (_selected is not { } entry)
+            {
+                return;
+            }
+
+            var root = _root;
+            if (root is null)
+            {
+                return;
+            }
+
+            var folder = await TabChrome.PickFolderAsync();
+            if (folder is null)
+            {
+                return;
+            }
+
+            // The preview already composited this room; reuse those pixels rather than doing it twice.
+            var current = _current;
+            var path = await Task.Run<string?>(() =>
+            {
+                var composite = current is not null && ReferenceEquals(current.Entry, entry)
+                    ? current.Composite
+                    : Compose(entry, root).Composite;
+                if (!HasDrawableArt(composite))
+                {
+                    return null;
+                }
+
+                return OmtAssetWriter.WriteCanvas(
+                    composite.Image, entry.Stem, ExportDirectory(root, folder, entry.Path));
+            });
+
+            ExportStatus.Text = path is null
+                ? "No drawable art was found; nothing was written."
+                : $"Wrote {Path.GetFileName(path)}.";
+            TabChrome.SetStatus(ExportStatus.Text);
+        }
+        catch (Exception ex)
+        {
+            TabChrome.Report(nameof(ScenesTab), ex);
+        }
+    }
+
+    private async void ExportAll_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var entries = _entries;
+            var root = _root;
+            if (entries.Count == 0 || root is null)
+            {
+                return;
+            }
+
+            var folder = await TabChrome.PickFolderAsync();
+            if (folder is null)
+            {
+                return;
+            }
+
+            CancelExportButton.Visibility = Visibility.Visible;
+            try
+            {
+                await _export.RunAsync(
+                    entries, "scene", (entry, token) => WriteScene(root, folder, entry, token));
+            }
+            finally
+            {
+                CancelExportButton.Visibility = Visibility.Collapsed;
+            }
+        }
+        catch (Exception ex)
+        {
+            TabChrome.Report(nameof(ScenesTab), ex);
+        }
+    }
+
+    private void CancelExport_Click(object sender, RoutedEventArgs e) => _export.Cancel();
+
+    /// <summary>
+    /// Composites one room and writes it as a PNG. A scene that will not read or resolve is skipped so
+    /// a whole-install run still completes; the return says whether a file was produced.
+    /// </summary>
+    private static bool WriteScene(
+        string root, string folder, SceneEntry entry, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var composite = Compose(entry, root, cancellationToken).Composite;
+            if (!HasDrawableArt(composite))
+            {
+                return false;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            OmtAssetWriter.WriteCanvas(
+                composite.Image, entry.Stem, ExportDirectory(root, folder, entry.Path));
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static bool HasDrawableArt(SceneComposite composite) =>
+        composite.HasBackground || composite.Drawn > 0;
+
+    /// <summary>
+    /// Where one room's PNG is written: the scene's directory relative to the scanned root, under the
+    /// chosen folder, so rooms that share a stem across installs keep apart. A source that no longer
+    /// sits under the root (a reload raced the scan, another drive) writes at the folder root rather
+    /// than escaping it with a rooted or <c>..</c> path.
+    /// </summary>
+    private static string ExportDirectory(string root, string folder, string scenePath)
+    {
+        var relative = Path.GetDirectoryName(Path.GetRelativePath(root, scenePath)) ?? "";
+        return relative.Length == 0 ||
+               Path.IsPathRooted(relative) ||
+               relative.StartsWith("..", StringComparison.Ordinal)
+            ? folder
+            : Path.Combine(folder, relative);
+    }
+}

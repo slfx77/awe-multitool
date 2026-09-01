@@ -39,6 +39,11 @@
             <FontIcon Glyph="&#xE809;" />
           </NavigationViewItem.Icon>
         </NavigationViewItem>
+        <NavigationViewItem Content="Scenes" Tag="Scenes">
+          <NavigationViewItem.Icon>
+            <FontIcon Glyph="&#xE8B7;" />
+          </NavigationViewItem.Icon>
+        </NavigationViewItem>
         <NavigationViewItem Content="Models" Tag="Models">
           <NavigationViewItem.Icon>
             <FontIcon Glyph="&#xF158;" />
@@ -65,6 +70,7 @@
 
       <Grid>
         <tabs:LevelsTab x:Name="LevelsTabContent" Visibility="Visible" />
+        <tabs:ScenesTab x:Name="ScenesTabContent" Visibility="Collapsed" />
         <tabs:ModelsTab x:Name="ModelsTabContent" Visibility="Collapsed" />
         <tabs:TexturesTab x:Name="TexturesTabContent" Visibility="Collapsed" />
         <tabs:AudioTab x:Name="AudioTabContent" Visibility="Collapsed" />

@@ -80,6 +80,7 @@ public sealed partial class MainWindow : Window
         }
 
         LevelsTabContent.Visibility = Visibility.Collapsed;
+        ScenesTabContent.Visibility = Visibility.Collapsed;
         ModelsTabContent.Visibility = Visibility.Collapsed;
         TexturesTabContent.Visibility = Visibility.Collapsed;
         AudioTabContent.Visibility = Visibility.Collapsed;
@@ -87,6 +88,9 @@ public sealed partial class MainWindow : Window
 
         switch (tag)
         {
+            case "Scenes":
+                ScenesTabContent.Visibility = Visibility.Visible;
+                break;
             case "Models":
                 ModelsTabContent.Visibility = Visibility.Visible;
                 break;
@@ -113,6 +117,7 @@ public sealed partial class MainWindow : Window
     private void OnClosed(object sender, WindowEventArgs args)
     {
         LevelsTabContent.Dispose();
+        ScenesTabContent.Dispose();
         ModelsTabContent.Dispose();
         TexturesTabContent.Dispose();
         AudioTabContent.Dispose();

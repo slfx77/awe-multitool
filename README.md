@@ -9,7 +9,7 @@ Two things live here:
 - **Asset tooling** — readers for the games' file formats (InstallShield 5 and 7 cabinets, OMT
   containers and canvases, loose JPEG/Targa/DDS, `.gam` levels, `.ASE` meshes, the obfuscated script
   and dialogue tables, and the scene records that describe a pre-rendered room), a CLI, and a WinUI
-  viewer that renders meshes and levels through three.js.
+  viewer that renders meshes and levels through three.js and composites generation-2/3 rooms.
 - **Making the games run on a modern machine** — a documented set of fixes, plus `JimmyHook`, a
   small proxy DLL that adds remappable controls, true widescreen, and survives Alt-Tab.
 

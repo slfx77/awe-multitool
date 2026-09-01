@@ -53,6 +53,12 @@ internal sealed class LatestOnlyJob : IDisposable
         {
             // A superseded selection is not an error; anything else reaches the caller's handler.
         }
+        catch (Exception) when (token.IsCancellationRequested ||
+                                !ReferenceEquals(Volatile.Read(ref _current), cts))
+        {
+            // Work that does not observe cancellation can still fail after it has been replaced.
+            // That failure belongs to the superseded request and must not disturb the current UI.
+        }
     }
 
     /// <summary>Cancels whatever is running without starting anything new.</summary>

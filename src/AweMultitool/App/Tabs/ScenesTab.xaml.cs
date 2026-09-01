@@ -1,0 +1,260 @@
+using System.Collections.ObjectModel;
+using AweMultitool.Core.Formats.Scene;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace AweMultitool;
+
+/// <summary>
+/// Browses the pre-rendered rooms of the five games that ship scene files, compositing one on
+/// selection — a backdrop and its <c>2DOB</c> layers, drawn the way the engine draws them — and
+/// showing the result as a single image.
+/// </summary>
+/// <remarks>
+/// A two-content-pane browser rather than the Scripts tab's three: a scene has no navigable sub-item
+/// list the way a script level does, so the room list sits beside the composite it renders, with the
+/// details and export panes stacked in a side panel. The compositing itself is
+/// <see cref="SceneCompositor"/>'s — this tab only drives the scan, the render job, and the preview.
+/// </remarks>
+public sealed partial class ScenesTab : UserControl, IDisposable
+{
+    private readonly ObservableCollection<ListRow> _scenes = [];
+    private readonly LatestOnlyJob _scanJob = new();
+    private readonly LatestOnlyJob _renderJob = new();
+    private readonly ExportRun _export;
+
+    private IReadOnlyList<SceneEntry> _entries = [];
+
+    /// <summary>The install root the art library and the export pane resolve paths against.</summary>
+    private string? _root;
+
+    private SceneEntry? _selected;
+    private SceneRender? _current;
+
+    /// <summary>
+    /// False until the constructor finishes, so a control raising its initial-state event during
+    /// <c>InitializeComponent</c> does not run a handler before the fields it touches exist.
+    /// </summary>
+    private bool _constructed;
+    private bool _disposed;
+    private SharedFolderBinding? _folder;
+
+    public ScenesTab()
+    {
+        InitializeComponent();
+        FileList.ItemsSource = _scenes;
+        _export = new ExportRun(ExportProgress, ExportStatus);
+
+        Loaded += OnLoaded;
+        _constructed = true;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _folder?.Dispose();
+        _scanJob.Dispose();
+        _renderJob.Dispose();
+        _export.Dispose();
+    }
+
+    // Every async void handler below is wrapped: an exception escaping one has no caller to observe
+    // it, so the runtime terminates the application rather than surfacing an error in the UI.
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        Loaded -= OnLoaded;
+
+        try
+        {
+            PanelSelector.SelectedItem = DetailsPanelItem;
+            _ = new PanelWidthClamp(ContentColumnsGrid, FilesColumn, PreviewColumn, SidePanelColumn);
+
+            Preview.SetPlaceholder("Select a scene to composite.");
+
+            _folder = new SharedFolderBinding(
+                this, nameof(ScenesTab), path => FolderText.Text = path, LoadAsync);
+            _folder.Sync();
+        }
+        catch (Exception ex)
+        {
+            TabChrome.Report(nameof(ScenesTab), ex);
+        }
+    }
+
+    private async void Browse_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            // Shared: the pick moves every tab, and this one reloads through the binding.
+            if (_folder is { } binding)
+            {
+                await binding.PickAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            TabChrome.Report(nameof(ScenesTab), ex);
+        }
+    }
+
+    private Task LoadAsync(string root)
+    {
+        // A folder change invalidates every path-backed piece of state immediately. The scan is
+        // latest-only because two folder picks can overlap; only the newest folder may repopulate
+        // the tab even if an older disk walk finishes last.
+        _renderJob.Cancel();
+        _export.Cancel();
+        _selected = null;
+        _current = null;
+        _root = null;
+        _entries = [];
+        _scenes.Clear();
+        ExportSelectedButton.IsEnabled = false;
+        ExportAllButton.IsEnabled = false;
+        Preview.Clear();
+        ResetDetails();
+        TabChrome.SetStatus("Scanning for scenes…");
+
+        return _scanJob.RunAsync(
+            token => SceneCatalog.Scan(root, token),
+            entries => ShowCatalog(root, entries));
+    }
+
+    private void ShowCatalog(string root, IReadOnlyList<SceneEntry> entries)
+    {
+        // Assigned together with the rows it describes, after the await: a second folder pick during
+        // the scan must not leave _root naming a folder the listed rows did not come from — the art
+        // library and the export pane both resolve paths against it.
+        _root = root;
+        _entries = entries;
+
+        foreach (var entry in entries)
+        {
+            // The relative directory keeps same-stemmed rooms apart when the root spans more than one
+            // install, which the eight-game media staging routinely does.
+            var directory = Path.GetDirectoryName(entry.RelativePath);
+            _scenes.Add(new SceneFileRow
+            {
+                Entry = entry,
+                DisplayName = entry.Stem,
+                Summary = $"generation {(int)entry.Generation}" +
+                          (string.IsNullOrEmpty(directory) ? "" : $" · {directory}"),
+            });
+        }
+
+        ExportSelectedButton.IsEnabled = false;
+        ExportAllButton.IsEnabled = _scenes.Count > 0;
+
+        var gen3 = entries.Count(entry => entry.Generation == SceneGeneration.Generation3);
+        var gen2 = entries.Count - gen3;
+        TabChrome.SetStatus($"Found {entries.Count} scene(s): {gen2} generation 2, {gen3} generation 3.");
+    }
+
+    private async void FileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_constructed)
+        {
+            return;
+        }
+
+        SceneEntry? requested = null;
+
+        try
+        {
+            if (FileList.SelectedItem is not SceneFileRow row)
+            {
+                // Ctrl+click clears the selection; the preview and the export button must not keep
+                // offering the room that is no longer selected.
+                _renderJob.Cancel();
+                _selected = null;
+                _current = null;
+                ExportSelectedButton.IsEnabled = false;
+                Preview.Clear();
+                ResetDetails();
+                return;
+            }
+
+            requested = row.Entry;
+            _selected = requested;
+            _current = null;
+            ExportSelectedButton.IsEnabled = true;
+            Preview.Clear();
+            ResetDetails();
+            Preview.SetLoading(true);
+
+            var entry = requested;
+            var root = _root;
+            if (root is null)
+            {
+                Preview.SetLoading(false);
+                return;
+            }
+
+            // Parse, resolve the art, and composite off the UI thread — the compositor returns a plain
+            // CanvasImage and records, no XAML types — then wrap the pixels into a bitmap on the UI
+            // thread in ShowComposite. LatestOnlyJob drops a superseded room's result.
+            await _renderJob.RunAsync(
+                token => Compose(entry, root, token),
+                render => ShowComposite(render));
+        }
+        catch (Exception ex)
+        {
+            // A superseded handler can finish after a newer selection. It owns neither the current
+            // spinner nor its error surface, so only the still-selected request may update them.
+            if (requested is null || !ReferenceEquals(_selected, requested))
+            {
+                return;
+            }
+
+            _current = null;
+            Preview.Clear();
+            ResetDetails();
+            TabChrome.Report(nameof(ScenesTab), ex);
+        }
+    }
+
+    /// <summary>
+    /// Reads and composites one room. Runs on a thread-pool thread, so it touches no field and no XAML
+    /// type; <see cref="SceneArtLibrary.Missing"/> is captured after the render, once every layer and
+    /// the backdrop have been asked for.
+    /// </summary>
+    private static SceneRender Compose(
+        SceneEntry entry, string root, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var bytes = File.ReadAllBytes(entry.Path);
+        cancellationToken.ThrowIfCancellationRequested();
+        var document = SceneFile.Parse(bytes, entry.Stem);
+        cancellationToken.ThrowIfCancellationRequested();
+        var art = SceneArtLibrary.ForScene(entry, root);
+        cancellationToken.ThrowIfCancellationRequested();
+        var composite = SceneCompositor.Render(document, art);
+        cancellationToken.ThrowIfCancellationRequested();
+        return new SceneRender(entry, document, composite, art.Missing, art.CanvasCount);
+    }
+
+    private void ShowComposite(SceneRender render)
+    {
+        _current = render;
+        var image = render.Composite.Image;
+        Preview.SetSource(BitmapHelper.CreateFromRgba(image.Width, image.Height, image.Rgba));
+        ShowDetails(render);
+    }
+
+    private void PanelSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (!_constructed)
+        {
+            return;
+        }
+
+        var showingDetails = ReferenceEquals(sender.SelectedItem, DetailsPanelItem);
+        DetailsPane.Visibility = showingDetails ? Visibility.Visible : Visibility.Collapsed;
+        ExportPane.Visibility = showingDetails ? Visibility.Collapsed : Visibility.Visible;
+    }
+}

@@ -309,12 +309,52 @@ public sealed record ModelBoneTrack(
     IReadOnlyList<Quaternion>? Rotations,
     IReadOnlyList<Vector3>? Scales);
 
+/// <summary>How a matrix animation selects or interpolates its authored controls.</summary>
+public enum ModelKeyframeInterpolation
+{
+    /// <summary>
+    /// Uses the control belonging to the first knot strictly after the sample time, falling back
+    /// to the final control after the final knot. This is Granny's degree-zero convention, not the
+    /// previous-key discrete interpolation used by glTF.
+    /// </summary>
+    StepNext,
+
+    /// <summary>
+    /// Interpolates every matrix element between the controls surrounding Granny's next-knot
+    /// lookup. It holds the first control before the first knot and extrapolates the final pair
+    /// after the final knot, matching a degree-one Granny curve.
+    /// </summary>
+    Linear,
+}
+
+/// <summary>An authored local-matrix animation channel targeting one scene node.</summary>
+/// <remarks>
+/// Matrix channels remain separate from <see cref="ModelBoneTrack.Scales"/> because a full matrix
+/// can contain shear that cannot be represented by a TRS scale vector. The times and matrices are
+/// parallel and retain the source curve's native keys rather than renderer-specific resampling.
+/// </remarks>
+public sealed record ModelMatrixTrack(
+    int NodeIndex,
+    IReadOnlyList<float> Times,
+    IReadOnlyList<Matrix4x4> Matrices,
+    ModelKeyframeInterpolation Interpolation);
+
 /// <summary>A skeletal animation clip — one set of per-bone tracks.</summary>
 public sealed class ModelSkeletalAnimation
 {
     public required string Name { get; init; }
 
     public List<ModelBoneTrack> Tracks { get; } = [];
+
+    /// <summary>
+    /// Full local-matrix channels that cannot be represented by the TRS tracks above.
+    /// </summary>
+    /// <remarks>
+    /// Standard glTF animation has no matrix target. The GLB exporter therefore preserves these
+    /// renderer-neutral channels in versioned application extras backed by binary matrix accessors;
+    /// the bundled viewer consumes that sidecar without reducing shear to diagonal scale.
+    /// </remarks>
+    public List<ModelMatrixTrack> MatrixTracks { get; } = [];
 
     public float Duration { get; set; }
 }

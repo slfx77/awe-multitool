@@ -32,6 +32,7 @@ internal static class SkinnedAnimationAssert
         var parent = ParentIndices(document);
         var times = Enumerable.Range(0, 61).Select(i => clip.Duration * i / 60f)
             .Concat(clip.Tracks.SelectMany(static track => track.Times))
+            .Concat(clip.MatrixTracks.SelectMany(static track => track.Times))
             .Distinct()
             .Order()
             .ToArray();
@@ -104,6 +105,7 @@ internal static class SkinnedAnimationAssert
         var parent = ParentIndices(document);
         var times = Enumerable.Range(0, 61).Select(i => clip.Duration * i / 60f)
             .Concat(clip.Tracks.SelectMany(static track => track.Times))
+            .Concat(clip.MatrixTracks.SelectMany(static track => track.Times))
             .Distinct()
             .Order()
             .ToArray();
@@ -232,6 +234,14 @@ internal static class SkinnedAnimationAssert
             local[track.NodeIndex] = Compose(value);
         }
 
+        foreach (var track in clip.MatrixTracks)
+        {
+            if ((uint)track.NodeIndex < (uint)local.Length)
+            {
+                local[track.NodeIndex] = SampleMatrix(track, time);
+            }
+        }
+
         var world = new Matrix4x4[document.Nodes.Count];
         var complete = new bool[document.Nodes.Count];
         for (var node = 0; node < world.Length; node++)
@@ -299,6 +309,76 @@ internal static class SkinnedAnimationAssert
     {
         var (before, after, amount) = Segment(times, values.Count, time);
         return Vector3.Lerp(values[before], values[after], amount);
+    }
+
+    /// <summary>
+    /// Samples an authored matrix without decomposition. <see cref="ModelKeyframeInterpolation.StepNext"/>
+    /// deliberately follows Granny's degree-zero convention: a time exactly on a knot selects the
+    /// following control, unless it is the final knot.
+    /// </summary>
+    internal static Matrix4x4 SampleMatrix(ModelMatrixTrack track, float time)
+    {
+        if (track.Times.Count == 0 || track.Matrices.Count != track.Times.Count)
+        {
+            throw new InvalidOperationException(
+                "A matrix track must have one matrix for every authored knot.");
+        }
+
+        var after = NextKnot(track.Times, time);
+        if (track.Interpolation == ModelKeyframeInterpolation.StepNext ||
+            track.Matrices.Count == 1)
+        {
+            return track.Matrices[after];
+        }
+
+        if (track.Interpolation != ModelKeyframeInterpolation.Linear)
+        {
+            throw new InvalidOperationException(
+                $"Unsupported matrix interpolation {track.Interpolation}.");
+        }
+
+        var before = after == 0 ? 0 : after - 1;
+        double start = track.Times[before];
+        double end = track.Times[after];
+        var amount = end > start ? (time - start) / (end - start) : 0;
+        return LerpElements(track.Matrices[before], track.Matrices[after], amount);
+    }
+
+    private static int NextKnot(IReadOnlyList<float> times, float time)
+    {
+        var low = 0;
+        var high = times.Count - 1;
+        while (low < high)
+        {
+            var middle = (low + high) >> 1;
+            if (times[middle] > time)
+            {
+                high = middle;
+            }
+            else
+            {
+                low = middle + 1;
+            }
+        }
+
+        return low;
+    }
+
+    private static Matrix4x4 LerpElements(
+        Matrix4x4 before, Matrix4x4 after, double amount)
+    {
+        return new Matrix4x4(
+            Lerp(before.M11, after.M11), Lerp(before.M12, after.M12),
+            Lerp(before.M13, after.M13), Lerp(before.M14, after.M14),
+            Lerp(before.M21, after.M21), Lerp(before.M22, after.M22),
+            Lerp(before.M23, after.M23), Lerp(before.M24, after.M24),
+            Lerp(before.M31, after.M31), Lerp(before.M32, after.M32),
+            Lerp(before.M33, after.M33), Lerp(before.M34, after.M34),
+            Lerp(before.M41, after.M41), Lerp(before.M42, after.M42),
+            Lerp(before.M43, after.M43), Lerp(before.M44, after.M44));
+
+        float Lerp(float left, float right) =>
+            (float)((left * (1 - amount)) + (right * amount));
     }
 
     private static (int Before, int After, float Amount) Segment(

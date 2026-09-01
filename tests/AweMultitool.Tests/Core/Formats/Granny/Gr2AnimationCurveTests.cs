@@ -5,6 +5,11 @@ namespace AweMultitool.Tests.Core.Formats.Granny;
 
 public sealed class Gr2AnimationCurveTests
 {
+    private const string SemanticPath =
+        "clip[2] 'Idle'/group[1] 'Bip01'/track[29] 'Bip01 R Calf'/PositionCurve";
+    private const string ScaleShearSemanticPath =
+        "clip[2] 'Idle'/group[1] 'Bip01'/track[29] 'Bip01 R Calf'/ScaleShearCurve";
+
     private static readonly float[] PreservedValues = [11f, 12f, 13f];
     private static readonly float[] FirstStepValues = [1f, 2f, 3f];
     private static readonly float[] SecondStepValues = [10f, 20f, 30f];
@@ -142,6 +147,7 @@ public sealed class Gr2AnimationCurveTests
         var error = Assert.Throws<InvalidDataException>(() =>
             ReadCurve(1, [0f, float.NaN], new float[6], 3));
         Assert.Contains("non-finite knot", error.Message);
+        Assert.Contains("(NaN)", error.Message);
 
         error = Assert.Throws<InvalidDataException>(() =>
             ReadCurve(1, [1f, 0f], new float[6], 3));
@@ -150,6 +156,27 @@ public sealed class Gr2AnimationCurveTests
         error = Assert.Throws<InvalidDataException>(() =>
             ReadCurve(1, [0f], [1f, float.PositiveInfinity, 3f], 3));
         Assert.Contains("non-finite control", error.Message);
+        Assert.Contains("(+Infinity)", error.Message);
+    }
+
+    [Fact]
+    public void ReaderReportsSemanticPathAndDistinguishesNonFiniteControlKinds()
+    {
+        var cases = new (float Value, string Kind)[]
+        {
+            (float.NaN, "NaN"),
+            (float.PositiveInfinity, "+Infinity"),
+            (float.NegativeInfinity, "-Infinity"),
+        };
+
+        foreach (var (value, kind) in cases)
+        {
+            var error = Assert.Throws<InvalidDataException>(() =>
+                ReadCurve(1, [0f], [value, 2f, 3f], 3, SemanticPath));
+
+            Assert.Contains(SemanticPath, error.Message);
+            Assert.Contains($"non-finite control at index 0 ({kind})", error.Message);
+        }
     }
 
     [Fact]
@@ -181,9 +208,24 @@ public sealed class Gr2AnimationCurveTests
                     0,
                     [0f],
                     [1f, 2f, 3f],
-                    relocateControls: false),
-                3));
+                    relocateKnots: false),
+                3,
+                SemanticPath));
 
+        Assert.Contains($"{SemanticPath}.Knots", error.Message);
+        Assert.Contains("has 1 elements but no data", error.Message);
+
+        error = Assert.Throws<InvalidDataException>(() =>
+            Gr2AnimationCurve.Read(
+                CurveObject(
+                    0,
+                    [0f],
+                    [1f, 2f, 3f],
+                    relocateControls: false),
+                3,
+                SemanticPath));
+
+        Assert.Contains($"{SemanticPath}.Controls", error.Message);
         Assert.Contains("has 3 elements but no data", error.Message);
     }
 
@@ -197,9 +239,44 @@ public sealed class Gr2AnimationCurveTests
         Assert.Throws<ArgumentException>(() => curve.TryEvaluate(0f, new float[2]));
     }
 
+    [Fact]
+    public void MatrixBindingCapabilityErrorRetainsTheAnimationComponentSource()
+    {
+        var curve = ReadCurve(
+            2,
+            [0f],
+            [1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f],
+            9,
+            ScaleShearSemanticPath,
+            "source-animation.gr2");
+        var clip = new Gr2AnimationClip(
+            "source-animation.gr2: clip[2] 'Idle' at section 0, offset 0x100",
+            "Idle",
+            1f,
+            1f / 30f,
+            []);
+
+        var error = Assert.Throws<InvalidDataException>(() =>
+            Gr2ModelBuilder.BuildMatrixTrack(clip, curve, node: 7));
+
+        Assert.StartsWith(
+            $"source-animation.gr2: {ScaleShearSemanticPath}",
+            error.Message,
+            StringComparison.Ordinal);
+        Assert.Contains("non-empty degree-2 scale/shear curve", error.Message);
+    }
+
     private static Gr2AnimationCurve ReadCurve(
-        int degree, float[] knots, float[] controls, int dimension) =>
-        Gr2AnimationCurve.Read(CurveObject(degree, knots, controls), dimension);
+        int degree,
+        float[] knots,
+        float[] controls,
+        int dimension,
+        string? semanticPath = null,
+        string sourceName = "curve.gr2") =>
+        Gr2AnimationCurve.Read(
+            CurveObject(degree, knots, controls, sourceName: sourceName),
+            dimension,
+            semanticPath);
 
     private static Gr2Object CurveObject(
         int degree,
@@ -207,7 +284,9 @@ public sealed class Gr2AnimationCurveTests
         float[] controls,
         string controlsName = "Controls",
         Gr2MemberType arrayElementType = Gr2MemberType.Real32,
-        bool relocateControls = true)
+        bool relocateControls = true,
+        bool relocateKnots = true,
+        string sourceName = "curve.gr2")
     {
         const int curveType = 0;
         const int scalarType = 128;
@@ -228,7 +307,7 @@ public sealed class Gr2AnimationCurveTests
 
         Write(data, rootObject, unchecked((uint)degree));
         Write(data, rootObject + 4, (uint)knots.Length);
-        if (knots.Length > 0)
+        if (knots.Length > 0 && relocateKnots)
         {
             Relocate(rootObject + 8, knotData);
         }
@@ -251,7 +330,7 @@ public sealed class Gr2AnimationCurveTests
 
         var container = new Gr2Container
         {
-            Name = "curve.gr2",
+            Name = sourceName,
             HeaderSize = 0,
             HeaderFormat = 0,
             Version = 6,

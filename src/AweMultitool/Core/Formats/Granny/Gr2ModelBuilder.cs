@@ -19,7 +19,7 @@ public static class Gr2ModelBuilder
         string name,
         Func<string, ModelTexture?>? resolveTexture = null,
         Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture = null) =>
-        BuildCore(tree, name, resolveTexture, decodeProprietaryTexture, animationSource: null);
+        BuildCore(tree, name, resolveTexture, decodeProprietaryTexture, sourceAnimations: null);
 
     /// <summary>
     /// Builds the canonical model instances and binds animations from an explicitly supplied
@@ -33,15 +33,27 @@ public static class Gr2ModelBuilder
         Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture = null)
     {
         ArgumentNullException.ThrowIfNull(animationTree);
-        return BuildCore(modelTree, name, resolveTexture, decodeProprietaryTexture, animationTree);
+        return BuildCore(
+            modelTree,
+            name,
+            resolveTexture,
+            decodeProprietaryTexture,
+            Gr2AnimationReader.Read(animationTree));
     }
+
+    /// <summary>Test seam for already validated semantic animation records.</summary>
+    internal static ModelDocument? Build(
+        Gr2TypeTree modelTree,
+        IReadOnlyList<Gr2AnimationClip> sourceAnimations,
+        string name) =>
+        BuildCore(modelTree, name, null, null, sourceAnimations);
 
     private static ModelDocument? BuildCore(
         Gr2TypeTree tree,
         string name,
         Func<string, ModelTexture?>? resolveTexture,
         Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture,
-        Gr2TypeTree? animationSource)
+        IReadOnlyList<Gr2AnimationClip>? sourceAnimations)
     {
         ArgumentNullException.ThrowIfNull(tree);
         ArgumentNullException.ThrowIfNull(name);
@@ -60,7 +72,7 @@ public static class Gr2ModelBuilder
 
         var document = new ModelDocument { Name = name };
         var context = new BuildContext(
-            tree, document, resolveTexture, decodeProprietaryTexture, animationSource);
+            tree, document, resolveTexture, decodeProprietaryTexture, sourceAnimations);
         var placements = new List<int>();
         for (var modelIndex = 0; modelIndex < models.Count; modelIndex++)
         {
@@ -679,8 +691,8 @@ public static class Gr2ModelBuilder
     /// <summary>
     /// Maps one explicitly supplied animation tree by the identities Granny records: a track-group
     /// name selects the skeleton, and each transform-track name selects one exact, unique bone.
-    /// Translation and rotation target the animated parent node; the child remains the skin joint
-    /// carrying static scale/shear. Sparse and unmatched tracks are valid and no ordinal fallback is
+    /// Translation and rotation target the animated parent node; full scale/shear matrices target
+    /// its skin-joint child. Sparse and unmatched tracks are valid and no ordinal fallback is
     /// attempted.
     /// </summary>
     private static void AttachAnimations(
@@ -708,22 +720,26 @@ public static class Gr2ModelBuilder
                     }
 
                     var node = skeletonNodes.AnimatedBoneNodeIndices[bone];
+                    var matrixNode = skeletonNodes.SkinJointNodeIndices[bone];
                     var hasTranslation = !sourceTrack.PositionCurve.IsEmpty;
                     var hasRotation = !sourceTrack.OrientationCurve.IsEmpty;
+                    var hasScaleShear = !sourceTrack.ScaleShearCurve.IsEmpty;
                     var isRoot = skeleton.Bones[bone].Parent < 0;
-                    if (!hasTranslation && !hasRotation && !isRoot)
+                    if (!hasTranslation && !hasRotation && !hasScaleShear && !isRoot)
                     {
                         continue;
                     }
 
-                    var times = context.SampleTimes(sourceClip);
+                    var times = hasTranslation || hasRotation || isRoot
+                        ? context.SampleTimes(sourceClip)
+                        : null;
                     Vector3[]? translations = hasTranslation
                         ? SampleTranslations(
-                            sourceTrack.PositionCurve, times, sourceClip.Duration)
+                            sourceTrack.PositionCurve, times!, sourceClip.Duration)
                         : null;
                     Quaternion[]? rotations = hasRotation
                         ? SampleRotations(
-                            sourceTrack.OrientationCurve, times, sourceClip.Duration)
+                            sourceTrack.OrientationCurve, times!, sourceClip.Duration)
                         : null;
 
                     // Root tracks are authored relative to the track group's placement. The model
@@ -733,10 +749,11 @@ public static class Gr2ModelBuilder
                     // avoids applying a cross-file model placement twice.
                     if (isRoot)
                     {
+                        var rootTimes = times!;
                         var rootTranslations = translations ?? Repeat(
-                            skeleton.Bones[bone].Transform.Translation, times.Length);
+                            skeleton.Bones[bone].Transform.Translation, rootTimes.Length);
                         var rootRotations = rotations ?? Repeat(
-                            skeleton.Bones[bone].Transform.Rotation, times.Length);
+                            skeleton.Bones[bone].Transform.Rotation, rootTimes.Length);
                         RebaseRootTrack(
                             context.Tree,
                             sourceClip,
@@ -756,7 +773,7 @@ public static class Gr2ModelBuilder
                         rotations = hasRotation ? rootRotations : null;
                     }
 
-                    if (!hasTranslation && !hasRotation)
+                    if (!hasTranslation && !hasRotation && !hasScaleShear)
                     {
                         continue;
                     }
@@ -764,24 +781,35 @@ public static class Gr2ModelBuilder
                     var animation = context.GetAnimation(sourceClip);
                     if (hasTranslation)
                     {
-                        EnsureChannelIsUnique(context.Tree, animation, node, translation: true);
+                        EnsureChannelIsUnique(
+                            sourceTrack.PositionCurve, animation, node, translation: true);
                     }
 
                     if (hasRotation)
                     {
-                        EnsureChannelIsUnique(context.Tree, animation, node, translation: false);
+                        EnsureChannelIsUnique(
+                            sourceTrack.OrientationCurve, animation, node, translation: false);
                     }
 
-                    animation.Tracks.Add(new ModelBoneTrack(
-                        node,
-                        times,
-                        hasTranslation ? translations : null,
-                        hasRotation ? rotations : null,
-                        Scales: null));
+                    if (hasTranslation || hasRotation)
+                    {
+                        animation.Tracks.Add(new ModelBoneTrack(
+                            node,
+                            times!,
+                            hasTranslation ? translations : null,
+                            hasRotation ? rotations : null,
+                            Scales: null));
+                    }
 
-                    // ScaleShearCurve is a full 3x3 matrix, while glTF's scale channel is a Vector3.
-                    // The reader validates it, but flattening a future shear into diagonal scale would
-                    // invent motion. Keep the static child matrix until the IR can represent it whole.
+                    if (hasScaleShear)
+                    {
+                        EnsureMatrixChannelIsUnique(
+                            sourceTrack.ScaleShearCurve, animation, matrixNode);
+                        animation.MatrixTracks.Add(BuildMatrixTrack(
+                            sourceClip,
+                            sourceTrack.ScaleShearCurve,
+                            matrixNode));
+                    }
                 }
             }
         }
@@ -796,7 +824,7 @@ public static class Gr2ModelBuilder
         {
             if (!curve.TryEvaluate(times[index], sample, duration: duration))
             {
-                throw new InvalidDataException("A non-empty Granny 2 position curve did not evaluate.");
+                throw Invalid(curve, "non-empty position curve did not evaluate");
             }
 
             values[index] = new Vector3(sample[0], sample[1], sample[2]);
@@ -814,16 +842,15 @@ public static class Gr2ModelBuilder
         {
             if (!curve.TryEvaluate(times[index], sample, duration: duration))
             {
-                throw new InvalidDataException(
-                    "A non-empty Granny 2 orientation curve did not evaluate.");
+                throw Invalid(curve, "non-empty orientation curve did not evaluate");
             }
 
             var rotation = new Quaternion(sample[0], sample[1], sample[2], sample[3]);
             var lengthSquared = rotation.LengthSquared();
             if (!float.IsFinite(lengthSquared) || lengthSquared <= 1e-12f)
             {
-                throw new InvalidDataException(
-                    "A Granny 2 orientation curve evaluated to a zero or non-finite quaternion.");
+                throw Invalid(
+                    curve, "orientation curve evaluated to a zero or non-finite quaternion");
             }
 
             rotation = Quaternion.Normalize(rotation);
@@ -836,6 +863,44 @@ public static class Gr2ModelBuilder
         }
 
         return values;
+    }
+
+    internal static ModelMatrixTrack BuildMatrixTrack(
+        Gr2AnimationClip clip,
+        Gr2AnimationCurve curve,
+        int node)
+    {
+        var interpolation = curve.Degree switch
+        {
+            0 => ModelKeyframeInterpolation.StepNext,
+            1 => ModelKeyframeInterpolation.Linear,
+            _ => throw Invalid(
+                curve,
+                $"animation '{clip.Name}' has a non-empty degree-{curve.Degree} " +
+                "scale/shear curve that cannot be preserved as matrix keyframes"),
+        };
+
+        if (curve.Dimension != 9 || curve.IsEmpty)
+        {
+            throw Invalid(
+                curve,
+                $"animation '{clip.Name}' has an invalid scale/shear matrix curve");
+        }
+
+        var times = curve.Knots.ToArray();
+        var controls = curve.Controls;
+        var matrices = new Matrix4x4[times.Length];
+        for (var index = 0; index < matrices.Length; index++)
+        {
+            var control = controls.Slice(index * 9, 9);
+            matrices[index] = new Matrix4x4(
+                control[0], control[1], control[2], 0,
+                control[3], control[4], control[5], 0,
+                control[6], control[7], control[8], 0,
+                0, 0, 0, 1);
+        }
+
+        return new ModelMatrixTrack(node, times, matrices, interpolation);
     }
 
     private static T[] Repeat<T>(T value, int count)
@@ -880,14 +945,14 @@ public static class Gr2ModelBuilder
                 MathF.Abs(scale.Z - 1) > unitScaleTolerance)
             {
                 throw Invalid(
-                    tree,
+                    clip,
                     $"animation '{clip.Name}' root placement is not a finite rigid transform");
             }
 
             var lengthSquared = rotation.LengthSquared();
             if (lengthSquared <= 1e-12f)
             {
-                throw Invalid(tree, $"animation '{clip.Name}' root rotation is zero length");
+                throw Invalid(clip, $"animation '{clip.Name}' root rotation is zero length");
             }
 
             rotation = Quaternion.Normalize(rotation);
@@ -902,7 +967,10 @@ public static class Gr2ModelBuilder
     }
 
     private static void EnsureChannelIsUnique(
-        Gr2TypeTree tree, ModelSkeletalAnimation animation, int node, bool translation)
+        Gr2AnimationCurve source,
+        ModelSkeletalAnimation animation,
+        int node,
+        bool translation)
     {
         var duplicate = animation.Tracks.Any(track =>
             track.NodeIndex == node &&
@@ -910,9 +978,20 @@ public static class Gr2ModelBuilder
         if (duplicate)
         {
             throw Invalid(
-                tree,
+                source,
                 $"animation '{animation.Name}' has more than one " +
                 $"{(translation ? "translation" : "rotation")} channel for node {node}");
+        }
+    }
+
+    private static void EnsureMatrixChannelIsUnique(
+        Gr2AnimationCurve source, ModelSkeletalAnimation animation, int node)
+    {
+        if (animation.MatrixTracks.Any(track => track.NodeIndex == node))
+        {
+            throw Invalid(
+                source,
+                $"animation '{animation.Name}' has more than one matrix channel for node {node}");
         }
     }
 
@@ -1131,12 +1210,18 @@ public static class Gr2ModelBuilder
     private static InvalidDataException Invalid(Gr2TypeTree tree, string detail) =>
         new($"{tree.File.Container.Name}: {detail}.");
 
+    private static InvalidDataException Invalid(Gr2AnimationClip source, string detail) =>
+        new($"{source.Source}: {detail}.");
+
+    private static InvalidDataException Invalid(Gr2AnimationCurve source, string detail) =>
+        new($"{source.Source}: {detail}.");
+
     private sealed class BuildContext(
         Gr2TypeTree tree,
         ModelDocument document,
         Func<string, ModelTexture?>? externalTexture,
         Func<Gr2Object, string, ModelTexture?>? proprietaryTexture,
-        Gr2TypeTree? animationSource)
+        IReadOnlyList<Gr2AnimationClip>? sourceAnimations)
     {
         private const int MaximumAnimationIntervals = 1_000_000;
 
@@ -1153,7 +1238,7 @@ public static class Gr2ModelBuilder
         public ModelDocument Document { get; } = document;
 
         public IReadOnlyList<Gr2AnimationClip> SourceAnimations { get; } =
-            animationSource is null ? [] : Gr2AnimationReader.Read(animationSource);
+            sourceAnimations ?? [];
 
         public ModelSkeletalAnimation GetAnimation(Gr2AnimationClip source)
         {
@@ -1189,7 +1274,7 @@ public static class Gr2ModelBuilder
                 if (intervalsDouble > MaximumAnimationIntervals)
                 {
                     throw Invalid(
-                        Tree,
+                        source,
                         $"animation '{source.Name}' requires {intervalsDouble:N0} samples");
                 }
 

@@ -125,12 +125,21 @@ public static class GrannyCommand
 
                 animationTree = Gr2TypeTree.Parse(Gr2Container.Parse(
                     animationData, Path.GetFileName(animationPath)));
+                if (Gr2AnimationReader.Read(animationTree).Count == 0)
+                {
+                    throw new InvalidDataException(
+                        "does not contain any Granny 2 animation clips.");
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                var animationName = Path.GetFileName(animationPath);
+                var diagnostic = ex.Message.StartsWith(
+                    animationName + ":", StringComparison.Ordinal)
+                    ? ex.Message
+                    : $"{animationName}: {ex.Message}";
                 AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] {Markup.Escape(Path.GetFileName(animationPath))}: " +
-                    Markup.Escape(ex.Message));
+                    $"[red]Error:[/] {Markup.Escape(diagnostic)}");
                 return 1;
             }
         }
@@ -223,8 +232,18 @@ public static class GrannyCommand
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                var modelName = Path.GetFileName(file);
+                var animationName = animationPath is null
+                    ? null
+                    : Path.GetFileName(animationPath);
+                var diagnostic = ex.Message.StartsWith(
+                        modelName + ":", StringComparison.Ordinal) ||
+                    (animationName is not null && ex.Message.StartsWith(
+                        animationName + ":", StringComparison.Ordinal))
+                        ? ex.Message
+                        : $"{modelName}: {ex.Message}";
                 AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] {Markup.Escape(Path.GetFileName(file))}: {Markup.Escape(ex.Message)}");
+                    $"[red]Error:[/] {Markup.Escape(diagnostic)}");
                 failed++;
             }
         }
@@ -238,10 +257,13 @@ public static class GrannyCommand
     }
 
     private static bool HasAnimationChannels(ModelDocument document) =>
-        document.SkeletalAnimations.Any(clip => clip.Tracks.Any(track =>
-            track.Translations is { Count: > 0 } ||
-            track.Rotations is { Count: > 0 } ||
-            track.Scales is { Count: > 0 }));
+        document.SkeletalAnimations.Any(clip =>
+            clip.Tracks.Any(track =>
+                track.Translations is { Count: > 0 } ||
+                track.Rotations is { Count: > 0 } ||
+                track.Scales is { Count: > 0 }) ||
+            clip.MatrixTracks.Any(track =>
+                track.Times.Count > 0 && track.Matrices.Count > 0));
 
     /// <summary>
     /// The installed payload root the loose textures are resolved against — the directory holding

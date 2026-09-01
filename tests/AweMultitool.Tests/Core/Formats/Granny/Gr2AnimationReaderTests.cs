@@ -69,6 +69,8 @@ public sealed class Gr2AnimationReaderTests
                 nonFiniteInitialPlacement: true)));
 
         Assert.Contains("InitialPlacement translation is non-finite", error.Message);
+        Assert.Contains("clip[0] 'C:\\art\\character_idle.max'/group[0] 'Skeleton'", error.Message);
+        Assert.Contains("X (NaN)", error.Message);
     }
 
     [Fact]
@@ -89,14 +91,49 @@ public sealed class Gr2AnimationReaderTests
                 transformTracksName: "TransformTrackz")));
 
         Assert.Contains("track group does not have a recognized", error.Message);
+        Assert.Contains("clip[0] 'C:\\art\\character_idle.max'/group[0]", error.Message);
+    }
+
+    [Fact]
+    public void ReaderContextualizesMalformedTrackSchemaAndGroupArrayStorage()
+    {
+        var error = Assert.Throws<InvalidDataException>(() =>
+            Gr2AnimationReader.Read(AnimationTree(
+                oversampling: false,
+                positionCurveName: "PositionCurvez")));
+        Assert.Contains(
+            "clip[0] 'C:\\art\\character_idle.max'/group[0] 'Skeleton'/track[0]",
+            error.Message);
+        Assert.Contains("transform track does not have the exact reflected schema", error.Message);
+
+        error = Assert.Throws<InvalidDataException>(() =>
+            Gr2AnimationReader.Read(AnimationTree(
+                oversampling: false,
+                relocateGroupArray: false)));
+        Assert.Contains(
+            "clip[0] 'C:\\art\\character_idle.max'/TrackGroups",
+            error.Message);
+        Assert.Contains("has 1 elements but no data", error.Message);
+
+        error = Assert.Throws<InvalidDataException>(() =>
+            Gr2AnimationReader.Read(AnimationTree(
+                oversampling: false,
+                relocateGroupEntry: false)));
+        Assert.Contains(
+            "clip[0] 'C:\\art\\character_idle.max'/TrackGroups[0]",
+            error.Message);
+        Assert.Contains("pointer slot", error.Message);
     }
 
     private static Gr2TypeTree AnimationTree(
         bool oversampling,
         float duration = 2f,
         string transformTracksName = "TransformTracks",
+        string positionCurveName = "PositionCurve",
         bool activeInitialPlacement = false,
-        bool nonFiniteInitialPlacement = false)
+        bool nonFiniteInitialPlacement = false,
+        bool relocateGroupArray = true,
+        bool relocateGroupEntry = true)
     {
         const int rootType = 0;
         const int animationType = 64;
@@ -174,7 +211,7 @@ public sealed class Gr2AnimationReaderTests
         EndType(groupTailType + 128);
 
         WriteTypeMember(576, Gr2MemberType.String, "Name");
-        WriteTypeMember(608, Gr2MemberType.Inline, "PositionCurve", curveType);
+        WriteTypeMember(608, Gr2MemberType.Inline, positionCurveName, curveType);
         WriteTypeMember(640, Gr2MemberType.Inline, "OrientationCurve", curveType);
         WriteTypeMember(672, Gr2MemberType.Inline, "ScaleShearCurve", curveType);
         EndType(704);
@@ -202,8 +239,19 @@ public sealed class Gr2AnimationReaderTests
         }
 
         Write(data, animationObject + groupsOffset, 1);
-        Relocate(animationObject + groupsOffset + 4, groupPointers);
-        Relocate(groupPointers, groupObject);
+        if (relocateGroupArray)
+        {
+            Relocate(animationObject + groupsOffset + 4, groupPointers);
+        }
+
+        if (relocateGroupEntry)
+        {
+            Relocate(groupPointers, groupObject);
+        }
+        else
+        {
+            Write(data, groupPointers, 0xbaadf00d);
+        }
 
         Relocate(groupObject, WriteObjectString("Skeleton"));
         Write(data, groupObject + 12, 1);

@@ -125,6 +125,8 @@ const JUMP_PER_EYE = 4;       // launch speed; apex ~= 0.8 eye heights
 let mixer = null;
 let animating = true;
 let clipCount = 0;
+let matrixClipCount = 0;
+let matrixTrackCount = 0;
 
 // ---------------------------------------------------------------- loading
 
@@ -172,6 +174,7 @@ function describeScene(root) {
 
   return {
     meshes, withMap, mapsReady, vertexColors, uvSets, basic,
+    animations: { clips: clipCount, matrixClips: matrixClipCount, matrixTracks: matrixTrackCount },
     types: Array.from(types).join(','),
     renderer: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
                 textures: renderer.info.memory.textures },
@@ -203,6 +206,8 @@ function unloadCurrent() {
   airborne = false;
   if (mixer) { mixer.stopAllAction(); mixer.uncacheRoot(mixer.getRoot()); mixer = null; }
   clipCount = 0;
+  matrixClipCount = 0;
+  matrixTrackCount = 0;
   if (modelRoot) {
     scene.remove(modelRoot);
     disposeModel(modelRoot);
@@ -212,9 +217,167 @@ function unloadCurrent() {
 
 // ------------------------------------------------------------- animation
 
-// The characters animate by morph target: each keyframe is a whole-mesh snapshot rather than a
-// skeleton pose, so playback is just weights over time.
+// Granny's degree-zero curves select the first knot strictly after the sample time. Its linear
+// curves use the same next-knot search, hold before the first key and extrapolate after the last.
+// Neither behavior is Three's built-in STEP/LINEAR boundary policy, so the custom matrix tracks
+// install this interpolant while remaining ordinary AnimationMixer tracks in every other respect.
+class GrannyMatrixInterpolant extends THREE.Interpolant {
+  constructor(times, values, resultBuffer, interpolation) {
+    super(times, values, 16, resultBuffer);
+    this.stepNext = interpolation === 'STEP_NEXT';
+  }
+
+  evaluate(time) {
+    const times = this.parameterPositions;
+    const values = this.sampleValues;
+    const result = this.resultBuffer;
+    const count = times.length;
+
+    let low = 0, high = count - 1;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (times[middle] > time) high = middle;
+      else low = middle + 1;
+    }
+
+    const next = low;
+    if (this.stepNext || count === 1) {
+      const source = next * 16;
+      for (let component = 0; component < 16; component++) {
+        result[component] = values[source + component];
+      }
+      return result;
+    }
+
+    const previous = next === 0 ? 0 : next - 1;
+    const start = times[previous], end = times[next];
+    const amount = end > start ? (time - start) / (end - start) : 0;
+    const first = previous * 16, second = next * 16;
+    for (let component = 0; component < 16; component++) {
+      result[component] = values[first + component] * (1 - amount)
+        + values[second + component] * amount;
+    }
+    return result;
+  }
+}
+
+function matrixAnimationPlugin(parser) {
+  return {
+    name: 'AweMatrixAnimationPlugin',
+    async afterRoot(gltf) {
+      const payload = gltf.userData && gltf.userData.aweMatrixAnimations;
+      if (payload === undefined) return;
+      if (!payload || payload.version !== 1 || !Array.isArray(payload.clips)) {
+        throw new Error('Invalid aweMatrixAnimations v1 metadata.');
+      }
+
+      let loadedTracks = 0;
+      const clipNames = new Set();
+      for (const clipDef of payload.clips) {
+        if (!clipDef || typeof clipDef.name !== 'string' || clipDef.name.length === 0
+            || !Number.isFinite(clipDef.duration) || clipDef.duration < 0
+            || !Array.isArray(clipDef.tracks) || clipDef.tracks.length === 0) {
+          throw new Error('Invalid matrix animation clip metadata.');
+        }
+        if (clipNames.has(clipDef.name)) {
+          throw new Error(`Matrix animation clip '${clipDef.name}' is duplicated.`);
+        }
+        clipNames.add(clipDef.name);
+
+        let clip = null;
+        if (clipDef.animation !== undefined) {
+          if (!Number.isInteger(clipDef.animation) || clipDef.animation < 0
+              || clipDef.animation >= gltf.animations.length) {
+            throw new Error(`Matrix animation '${clipDef.name}' has an invalid standard clip index.`);
+          }
+          clip = gltf.animations[clipDef.animation];
+          if (clip.name !== clipDef.name) {
+            throw new Error(`Matrix animation '${clipDef.name}' does not match its standard clip.`);
+          }
+        } else if (gltf.animations.some(candidate => candidate.name === clipDef.name)) {
+          throw new Error(`Matrix-only animation '${clipDef.name}' collides with a standard clip.`);
+        }
+
+        const targets = new Set();
+        const tracks = await Promise.all(clipDef.tracks.map(async trackDef => {
+          if (!trackDef || !Number.isInteger(trackDef.node) || trackDef.node < 0
+              || !Number.isInteger(trackDef.input) || trackDef.input < 0
+              || !Number.isInteger(trackDef.output) || trackDef.output < 0
+              || (trackDef.interpolation !== 'STEP_NEXT' && trackDef.interpolation !== 'LINEAR')) {
+            throw new Error(`Matrix animation '${clipDef.name}' has invalid track metadata.`);
+          }
+          if (targets.has(trackDef.node)) {
+            throw new Error(`Matrix animation '${clipDef.name}' targets node ${trackDef.node} twice.`);
+          }
+          targets.add(trackDef.node);
+
+          const [node, input, output] = await Promise.all([
+            parser.getDependency('node', trackDef.node),
+            parser.getDependency('accessor', trackDef.input),
+            parser.getDependency('accessor', trackDef.output)
+          ]);
+          if (!node || !node.isObject3D || !input || input.itemSize !== 1
+              || !output || output.itemSize !== 16 || input.count === 0
+              || input.count !== output.count) {
+            throw new Error(`Matrix animation '${clipDef.name}' has incompatible accessors.`);
+          }
+
+          let previousTime = -Infinity;
+          for (let key = 0; key < input.count; key++) {
+            const time = input.array[key];
+            // Sidecar keys are not core glTF sampler inputs. Granny permits equal knots and knots
+            // outside the nominal clip interval; the custom next-knot interpolant defines both.
+            if (!Number.isFinite(time) || time < previousTime) {
+              throw new Error(`Matrix animation '${clipDef.name}' has invalid key times.`);
+            }
+            previousTime = time;
+
+            const offset = key * 16;
+            for (let component = 0; component < 16; component++) {
+              if (!Number.isFinite(output.array[offset + component])) {
+                throw new Error(`Matrix animation '${clipDef.name}' has a non-finite matrix.`);
+              }
+            }
+            const affineTolerance = 1e-6;
+            if (Math.abs(output.array[offset + 3]) > affineTolerance
+                || Math.abs(output.array[offset + 7]) > affineTolerance
+                || Math.abs(output.array[offset + 11]) > affineTolerance
+                || Math.abs(output.array[offset + 15] - 1) > affineTolerance) {
+              throw new Error(`Matrix animation '${clipDef.name}' has a non-affine matrix.`);
+            }
+          }
+
+          node.matrixAutoUpdate = false;
+          const track = new THREE.NumberKeyframeTrack(
+            `${node.uuid}.matrix`, input.array, output.array);
+          track.createInterpolant = resultBuffer => new GrannyMatrixInterpolant(
+            track.times, track.values, resultBuffer, trackDef.interpolation);
+          return track;
+        }));
+
+        if (clip) {
+          clip.tracks.push(...tracks);
+          clip.duration = clipDef.duration;
+        } else {
+          gltf.animations.push(new THREE.AnimationClip(clipDef.name, clipDef.duration, tracks));
+        }
+        loadedTracks += tracks.length;
+      }
+
+      gltf.userData.aweMatrixAnimationStats = {
+        clips: payload.clips.length,
+        tracks: loadedTracks
+      };
+    }
+  };
+}
+
+// Morph targets and standard skeletal channels arrive as glTF clips. Matrix tracks are attached to
+// those same clips by the loader plugin above, so one mixer keeps every component on one clock.
 function startAnimations(gltf) {
+  const matrixStats = gltf.userData && gltf.userData.aweMatrixAnimationStats;
+  matrixClipCount = matrixStats ? matrixStats.clips : 0;
+  matrixTrackCount = matrixStats ? matrixStats.tracks : 0;
   clipCount = gltf.animations ? gltf.animations.length : 0;
   if (clipCount === 0) return;
   mixer = new THREE.AnimationMixer(gltf.scene);
@@ -369,7 +532,9 @@ async function loadModel(url, isLevel, preserveCamera, eyeHeightHint) {
     const buffer = await response.arrayBuffer();
     if (generation !== loadGeneration) return;
 
-    new GLTFLoader().parse(buffer, '', gltf => {
+    const loader = new GLTFLoader();
+    loader.register(matrixAnimationPlugin);
+    loader.parse(buffer, '', gltf => {
       if (generation !== loadGeneration) { disposeModel(gltf.scene); return; }
       modelRoot = gltf.scene;
       billboards = collectBillboards(modelRoot);

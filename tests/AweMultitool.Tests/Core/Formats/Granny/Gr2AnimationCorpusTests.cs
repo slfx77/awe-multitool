@@ -45,6 +45,21 @@ public sealed class Gr2AnimationCorpusTests(TestPaths paths)
         var positionDegrees = new int[3];
         var orientationDegrees = new int[3];
         var scaleShearDegrees = new int[3];
+        var nonemptyScaleShearDegrees = new int[3];
+        var unexpectedScaleShearKeyShapes = 0;
+        var emptyScaleShearCurves = 0;
+        var scaleShearMatrices = 0;
+        var diagonalScaleShearCurves = 0;
+        var offDiagonalScaleShearCurves = 0;
+        var varyingScaleShearCurves = 0;
+        var varyingDiagonalScaleShearCurves = 0;
+        var varyingCurvesContainingOffDiagonalScaleShear = 0;
+        var curvesWithVaryingOffDiagonalEntries = 0;
+        var constantOffDiagonalScaleShearCurves = 0;
+        var filesWithNonemptyScaleShear = 0;
+        var filesWithOffDiagonalScaleShear = 0;
+        var filesWithVaryingScaleShear = 0;
+        var maximumOffDiagonal = 0f;
 
         foreach (var build in paths.Gr2Games)
         {
@@ -76,6 +91,9 @@ public sealed class Gr2AnimationCorpusTests(TestPaths paths)
 
                 readableFiles++;
                 clips += animations.Count;
+                var fileHasNonemptyScaleShear = false;
+                var fileHasOffDiagonalScaleShear = false;
+                var fileHasVaryingScaleShear = false;
                 foreach (var clip in animations)
                 {
                     groups += clip.TrackGroups.Count;
@@ -87,9 +105,81 @@ public sealed class Gr2AnimationCorpusTests(TestPaths paths)
                             positionDegrees[track.PositionCurve.Degree]++;
                             orientationDegrees[track.OrientationCurve.Degree]++;
                             scaleShearDegrees[track.ScaleShearCurve.Degree]++;
+
+                            var curve = track.ScaleShearCurve;
+                            if (curve.IsEmpty)
+                            {
+                                emptyScaleShearCurves++;
+                                continue;
+                            }
+
+                            fileHasNonemptyScaleShear = true;
+                            nonemptyScaleShearDegrees[curve.Degree]++;
+                            if ((curve.Degree == 0 && curve.KnotCount != 1) ||
+                                (curve.Degree == 1 && curve.KnotCount <= 1))
+                            {
+                                unexpectedScaleShearKeyShapes++;
+                            }
+
+                            var controls = curve.Controls;
+                            scaleShearMatrices += controls.Length / 9;
+
+                            var first = controls[..9];
+                            var isDiagonal = true;
+                            var isVarying = false;
+                            var offDiagonalIsVarying = false;
+                            for (var control = 0; control < controls.Length; control += 9)
+                            {
+                                var matrix = controls.Slice(control, 9);
+                                var offDiagonal = MaximumAbsolute(
+                                    matrix[1], matrix[2], matrix[3],
+                                    matrix[5], matrix[6], matrix[7]);
+                                maximumOffDiagonal = MathF.Max(maximumOffDiagonal, offDiagonal);
+                                isDiagonal &= offDiagonal <= 1e-6f;
+                                isVarying |= MaximumDifference(first, matrix) > 1e-6f;
+                                offDiagonalIsVarying |= MaximumAbsolute(
+                                    matrix[1] - first[1], matrix[2] - first[2],
+                                    matrix[3] - first[3], matrix[5] - first[5],
+                                    matrix[6] - first[6], matrix[7] - first[7]) > 1e-6f;
+                            }
+
+                            if (isDiagonal)
+                            {
+                                diagonalScaleShearCurves++;
+                            }
+                            else
+                            {
+                                offDiagonalScaleShearCurves++;
+                                fileHasOffDiagonalScaleShear = true;
+                            }
+
+                            if (isVarying)
+                            {
+                                varyingScaleShearCurves++;
+                                fileHasVaryingScaleShear = true;
+                                if (isDiagonal)
+                                {
+                                    varyingDiagonalScaleShearCurves++;
+                                }
+                                else
+                                {
+                                    varyingCurvesContainingOffDiagonalScaleShear++;
+                                }
+
+                                curvesWithVaryingOffDiagonalEntries +=
+                                    offDiagonalIsVarying ? 1 : 0;
+                            }
+                            else if (!isDiagonal)
+                            {
+                                constantOffDiagonalScaleShearCurves++;
+                            }
                         }
                     }
                 }
+
+                filesWithNonemptyScaleShear += fileHasNonemptyScaleShear ? 1 : 0;
+                filesWithOffDiagonalScaleShear += fileHasOffDiagonalScaleShear ? 1 : 0;
+                filesWithVaryingScaleShear += fileHasVaryingScaleShear ? 1 : 0;
             }
         }
 
@@ -102,5 +192,38 @@ public sealed class Gr2AnimationCorpusTests(TestPaths paths)
         Assert.Equal([67_345, 0, 8_737], positionDegrees);
         Assert.Equal([41_845, 0, 34_237], orientationDegrees);
         Assert.Equal([74_800, 1_282, 0], scaleShearDegrees);
+        Assert.Equal([4_276, 1_282, 0], nonemptyScaleShearDegrees);
+        Assert.Equal(0, unexpectedScaleShearKeyShapes);
+        Assert.Equal(70_524, emptyScaleShearCurves);
+        Assert.Equal(37_932, scaleShearMatrices);
+        Assert.Equal(4_135, diagonalScaleShearCurves);
+        Assert.Equal(1_423, offDiagonalScaleShearCurves);
+        Assert.Equal(664, varyingScaleShearCurves);
+        Assert.Equal(413, varyingDiagonalScaleShearCurves);
+        Assert.Equal(251, varyingCurvesContainingOffDiagonalScaleShear);
+        Assert.Equal(249, curvesWithVaryingOffDiagonalEntries);
+        Assert.Equal(1_172, constantOffDiagonalScaleShearCurves);
+        Assert.Equal(1_120, filesWithNonemptyScaleShear);
+        Assert.Equal(391, filesWithOffDiagonalScaleShear);
+        Assert.Equal(243, filesWithVaryingScaleShear);
+        Assert.InRange(maximumOffDiagonal, 1.6979f, 1.6980f);
     }
+
+    private static float MaximumDifference(
+        ReadOnlySpan<float> left, ReadOnlySpan<float> right)
+    {
+        var maximum = 0f;
+        for (var index = 0; index < left.Length; index++)
+        {
+            maximum = MathF.Max(maximum, MathF.Abs(left[index] - right[index]));
+        }
+
+        return maximum;
+    }
+
+    private static float MaximumAbsolute(
+        float first, float second, float third, float fourth, float fifth, float sixth) =>
+        MathF.Max(
+            MathF.Max(MathF.Max(MathF.Abs(first), MathF.Abs(second)), MathF.Abs(third)),
+            MathF.Max(MathF.Max(MathF.Abs(fourth), MathF.Abs(fifth)), MathF.Abs(sixth)));
 }

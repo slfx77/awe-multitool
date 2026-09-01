@@ -51,8 +51,21 @@ internal sealed class Gr2AnimationCurve
 
     public bool IsEmpty => knots.Length == 0;
 
+    /// <summary>The source file and semantic component path retained for binding diagnostics.</summary>
+    public string Source => source;
+
+    /// <summary>The curve's authored knot times, exposed without mutable array access.</summary>
+    public ReadOnlySpan<float> Knots => knots;
+
+    /// <summary>
+    /// The authored controls flattened as <see cref="KnotCount"/> vectors of
+    /// <see cref="Dimension"/> floats, exposed without mutable array access.
+    /// </summary>
+    public ReadOnlySpan<float> Controls => controls;
+
     /// <summary>Reads the raw-float curve schema used by Granny 2 transform tracks.</summary>
-    public static Gr2AnimationCurve Read(Gr2Object value, int dimension)
+    public static Gr2AnimationCurve Read(
+        Gr2Object value, int dimension, string? semanticPath = null)
     {
         ArgumentNullException.ThrowIfNull(value);
         if (dimension is not (3 or 4 or 9))
@@ -61,27 +74,28 @@ internal sealed class Gr2AnimationCurve
                 nameof(dimension), dimension, "A transform curve dimension must be 3, 4, or 9.");
         }
 
-        RequireCurveSchema(value);
+        RequireCurveSchema(value, semanticPath);
         var degree = value["Degree"].ReadInt32();
         if (degree is < 0 or > 2)
         {
-            throw Invalid(value, $"has unsupported degree {degree}");
+            throw Invalid(value, semanticPath, $"has unsupported degree {degree}");
         }
 
-        var knots = ReadFloatArray(value["Knots"]);
-        var controls = ReadFloatArray(value["Controls"]);
+        var knots = ReadFloatArray(value["Knots"], semanticPath);
+        var controls = ReadFloatArray(value["Controls"], semanticPath);
         if (controls.Length % dimension != 0 || controls.Length / dimension != knots.Length)
         {
             throw Invalid(
                 value,
+                semanticPath,
                 $"has {knots.Length} knots and {controls.Length} controls for dimension " +
                 $"{dimension}");
         }
 
-        ValidateKnots(value, knots);
-        ValidateControls(value, controls);
+        ValidateKnots(value, semanticPath, knots);
+        ValidateControls(value, semanticPath, controls);
         return new Gr2AnimationCurve(
-            $"{value.Tree.File.Container.Name}: animation curve at {value.Address}",
+            $"{value.Tree.File.Container.Name}: {Location(value, semanticPath)}",
             degree,
             dimension,
             knots,
@@ -150,7 +164,7 @@ internal sealed class Gr2AnimationCurve
         return true;
     }
 
-    private static void RequireCurveSchema(Gr2Object value)
+    private static void RequireCurveSchema(Gr2Object value, string? semanticPath)
     {
         var members = value.Type.Members;
         if (value.Type.Size != 20 || members.Count != 3 ||
@@ -160,6 +174,7 @@ internal sealed class Gr2AnimationCurve
         {
             throw Invalid(
                 value,
+                semanticPath,
                 "does not have the exact Degree/Knots/Controls raw-float curve schema");
         }
     }
@@ -177,9 +192,22 @@ internal sealed class Gr2AnimationCurve
         member.ObjectOffset == objectOffset &&
         member.Size == size;
 
-    private static float[] ReadFloatArray(Gr2ObjectMember member)
+    private static float[] ReadFloatArray(Gr2ObjectMember member, string? semanticPath)
     {
-        var values = member.ReadObjects();
+        Gr2ObjectList values;
+        try
+        {
+            values = member.ReadObjects();
+        }
+        catch (InvalidDataException error)
+        {
+            throw InvalidArray(
+                member.Owner,
+                semanticPath,
+                member.Definition.Name ?? "<unnamed>",
+                error);
+        }
+
         var elementType = values.ElementType;
         if (values.IsPointerArray || elementType is null || elementType.Size != sizeof(float) ||
             elementType.Members.Count != 1 ||
@@ -187,6 +215,7 @@ internal sealed class Gr2AnimationCurve
         {
             throw Invalid(
                 member.Owner,
+                semanticPath,
                 $"member '{member.Definition.Name}' is not an array of scalar Real32 values");
         }
 
@@ -208,29 +237,40 @@ internal sealed class Gr2AnimationCurve
         member.ObjectOffset == 0 &&
         member.Size == sizeof(float);
 
-    private static void ValidateKnots(Gr2Object value, ReadOnlySpan<float> values)
+    private static void ValidateKnots(
+        Gr2Object value, string? semanticPath, ReadOnlySpan<float> values)
     {
         for (var index = 0; index < values.Length; index++)
         {
             if (!float.IsFinite(values[index]))
             {
-                throw Invalid(value, $"has a non-finite knot at index {index}");
+                throw Invalid(
+                    value,
+                    semanticPath,
+                    $"has a non-finite knot at index {index} ({NonFiniteKind(values[index])})");
             }
 
             if (index > 0 && values[index] < values[index - 1])
             {
-                throw Invalid(value, $"has descending knots at indices {index - 1} and {index}");
+                throw Invalid(
+                    value,
+                    semanticPath,
+                    $"has descending knots at indices {index - 1} and {index}");
             }
         }
     }
 
-    private static void ValidateControls(Gr2Object value, ReadOnlySpan<float> values)
+    private static void ValidateControls(
+        Gr2Object value, string? semanticPath, ReadOnlySpan<float> values)
     {
         for (var index = 0; index < values.Length; index++)
         {
             if (!float.IsFinite(values[index]))
             {
-                throw Invalid(value, $"has a non-finite control at index {index}");
+                throw Invalid(
+                    value,
+                    semanticPath,
+                    $"has a non-finite control at index {index} ({NonFiniteKind(values[index])})");
             }
         }
     }
@@ -364,12 +404,55 @@ internal sealed class Gr2AnimationCurve
         var single = (float)value;
         if (!float.IsFinite(single))
         {
-            throw new InvalidDataException($"{source} evaluated to a non-finite value.");
+            throw new InvalidDataException(
+                $"{source} evaluated to a non-finite value ({NonFiniteKind(single)}).");
         }
 
         destination[index] = single;
     }
 
-    private static InvalidDataException Invalid(Gr2Object value, string detail) =>
-        value.Tree.Invalid($"animation curve at {value.Address} {detail}");
+    private static string Location(Gr2Object value, string? semanticPath) =>
+        semanticPath is null
+            ? $"animation curve at {value.Address}"
+            : $"{semanticPath} at section {value.Address.Section}, offset 0x{value.Address.Offset:x}";
+
+    private static string NonFiniteKind(float value)
+    {
+        if (float.IsNaN(value))
+        {
+            return "NaN";
+        }
+
+        return float.IsPositiveInfinity(value) ? "+Infinity" : "-Infinity";
+    }
+
+    private static InvalidDataException Invalid(
+        Gr2Object value, string? semanticPath, string detail) =>
+        value.Tree.Invalid($"{Location(value, semanticPath)} {detail}");
+
+    private static InvalidDataException InvalidArray(
+        Gr2Object value,
+        string? semanticPath,
+        string memberName,
+        InvalidDataException error)
+    {
+        var fileName = value.Tree.File.Container.Name;
+        var detail = error.Message;
+        var prefix = fileName + ": ";
+        if (detail.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            detail = detail[prefix.Length..];
+        }
+
+        return new InvalidDataException(
+            $"{fileName}: {MemberLocation(value, semanticPath, memberName)}: {detail}",
+            error);
+    }
+
+    private static string MemberLocation(
+        Gr2Object value, string? semanticPath, string memberName) =>
+        semanticPath is null
+            ? $"animation curve member '{memberName}' at {value.Address}"
+            : $"{semanticPath}.{memberName} at section {value.Address.Section}, " +
+              $"offset 0x{value.Address.Offset:x}";
 }

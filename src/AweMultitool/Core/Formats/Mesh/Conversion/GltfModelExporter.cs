@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Diagnostics;
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Nodes;
@@ -22,6 +24,9 @@ using SkinnedGltfMesh = MeshBuilder<VertexPositionNormal, VertexColor1Texture1, 
 /// </summary>
 public static class GltfModelExporter
 {
+    private const string MatrixAnimationExtrasName = "aweMatrixAnimations";
+    private const string MatrixTargetMarker = "__aweMatrixSourceNode";
+
     /// <summary>
     /// Builds a GLB in memory for this tool's own viewer. Returns <c>(null, 0)</c> when the
     /// document has no geometry.
@@ -69,6 +74,13 @@ public static class GltfModelExporter
         ModelDocument document, bool bakeAdditiveAlpha)
     {
         ArgumentNullException.ThrowIfNull(document);
+
+        if (document.SkeletalAnimations.Any(static clip => clip.MatrixTracks.Count > 0) &&
+            document.Skins.Count == 0)
+        {
+            throw new InvalidDataException(
+                "Matrix animation requires a skinned node hierarchy; the document has no skins.");
+        }
 
         var bakedAlpha = bakeAdditiveAlpha ? new Dictionary<int, byte[]>() : null;
         var scene = new SceneBuilder();
@@ -161,10 +173,18 @@ public static class GltfModelExporter
             return (null, 0);
         }
 
+        var matrixTargets = ValidateMatrixAnimations(document, builders);
+        MarkMatrixTargets(builders, matrixTargets);
         WireSkeletalAnimations(document, builders);
 
         var model = scene.ToGltf2();
         AddMorphAnimation(model, document);
+        if (matrixTargets.Count > 0)
+        {
+            var targetNodes = ExtractMatrixTargets(model, matrixTargets.Count);
+            AddMatrixAnimations(model, document, targetNodes);
+        }
+
         GltfNormalSmoother.SmoothNormals(model);
         return (model, totalTriangles);
     }
@@ -353,6 +373,352 @@ public static class GltfModelExporter
             }
         }
     }
+
+    /// <summary>
+    /// Validates the custom matrix-animation surface before any accessor or metadata is emitted.
+    /// </summary>
+    /// <remarks>
+    /// Matrix tracks deliberately target raw-matrix child nodes, while ordinary glTF translation
+    /// and rotation continue to target their animated parents. Rejecting overlap here prevents a
+    /// viewer from having two different transform representations fight over the same node.
+    /// </remarks>
+    private static HashSet<int> ValidateMatrixAnimations(
+        ModelDocument document, NodeBuilder?[] builders)
+    {
+        var targets = new HashSet<int>();
+        var hasMorphAnimation = document.Meshes
+            .SelectMany(static mesh => mesh.Primitives)
+            .Any(static primitive => primitive.MorphTargets.Count > 0);
+        var morphAnimationName = document.Animation?.Name ?? "idle";
+        foreach (var clip in document.SkeletalAnimations)
+        {
+            if (clip.MatrixTracks.Count == 0)
+            {
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(clip.Name))
+            {
+                throw new InvalidDataException("A matrix animation clip has no name.");
+            }
+
+            if (document.SkeletalAnimations.Count(candidate =>
+                    string.Equals(candidate.Name, clip.Name, StringComparison.Ordinal)) != 1 ||
+                (hasMorphAnimation &&
+                    string.Equals(morphAnimationName, clip.Name, StringComparison.Ordinal)))
+            {
+                throw new InvalidDataException(
+                    $"Matrix animation clip name '{clip.Name}' is ambiguous in the document.");
+            }
+
+            if (!float.IsFinite(clip.Duration) || clip.Duration < 0)
+            {
+                throw new InvalidDataException(
+                    $"Matrix animation '{clip.Name}' has invalid duration {clip.Duration}.");
+            }
+
+            var clipTargets = new HashSet<int>();
+            foreach (var track in clip.MatrixTracks)
+            {
+                var context = $"Matrix animation '{clip.Name}' node {track.NodeIndex}";
+                if ((uint)track.NodeIndex >= (uint)document.Nodes.Count ||
+                    (uint)track.NodeIndex >= (uint)builders.Length ||
+                    builders[track.NodeIndex] is null)
+                {
+                    throw new InvalidDataException($"{context} does not exist in the exported node tree.");
+                }
+
+                if (document.Nodes[track.NodeIndex].LocalTrs is not null)
+                {
+                    throw new InvalidDataException(
+                        $"{context} carries TRS state; a matrix track must target its raw-matrix child.");
+                }
+
+                if (!clipTargets.Add(track.NodeIndex))
+                {
+                    throw new InvalidDataException($"{context} has more than one matrix track.");
+                }
+
+                if (clip.Tracks.Any(candidate => candidate.NodeIndex == track.NodeIndex))
+                {
+                    throw new InvalidDataException(
+                        $"{context} is also targeted by an ordinary TRS track.");
+                }
+
+                if (track.Interpolation is not (
+                    ModelKeyframeInterpolation.StepNext or ModelKeyframeInterpolation.Linear))
+                {
+                    throw new InvalidDataException(
+                        $"{context} has unsupported interpolation value {(int)track.Interpolation}.");
+                }
+
+                if (track.Times is null || track.Matrices is null)
+                {
+                    throw new InvalidDataException($"{context} has null key data.");
+                }
+
+                if (track.Times.Count == 0 || track.Times.Count != track.Matrices.Count)
+                {
+                    throw new InvalidDataException(
+                        $"{context} has {track.Times.Count} times and {track.Matrices.Count} matrices.");
+                }
+
+                for (var key = 0; key < track.Times.Count; key++)
+                {
+                    var time = track.Times[key];
+                    if (!float.IsFinite(time))
+                    {
+                        throw new InvalidDataException(
+                            $"{context} has a non-finite time at key {key}.");
+                    }
+
+                    // These accessors are project-sidecar data, not core glTF animation sampler
+                    // inputs. Preserve equal knots and knots outside the playback interval because
+                    // Granny's next-knot evaluator gives both cases defined behavior.
+                    if (key > 0 && time < track.Times[key - 1])
+                    {
+                        throw new InvalidDataException(
+                            $"{context} has descending times at keys {key - 1} and {key}.");
+                    }
+
+                    var matrix = track.Matrices[key];
+                    if (!IsFinite(matrix))
+                    {
+                        throw new InvalidDataException(
+                            $"{context} has a non-finite matrix at key {key}.");
+                    }
+
+                    const float affineTolerance = 1e-6f;
+                    if (MathF.Abs(matrix.M14) > affineTolerance ||
+                        MathF.Abs(matrix.M24) > affineTolerance ||
+                        MathF.Abs(matrix.M34) > affineTolerance ||
+                        MathF.Abs(matrix.M44 - 1) > affineTolerance)
+                    {
+                        throw new InvalidDataException(
+                            $"{context} has a non-affine matrix at key {key}.");
+                    }
+                }
+
+                targets.Add(track.NodeIndex);
+            }
+        }
+
+        return targets;
+    }
+
+    /// <summary>
+    /// Tags only custom-matrix targets so their source indices survive SceneBuilder conversion.
+    /// The markers are private transport state and are removed from the schema nodes immediately
+    /// after conversion.
+    /// </summary>
+    private static void MarkMatrixTargets(NodeBuilder?[] builders, IReadOnlySet<int> targets)
+    {
+        foreach (var index in targets)
+        {
+            var builder = builders[index]!;
+            if (builder.Extras is not null && builder.Extras is not JsonObject)
+            {
+                throw new InvalidDataException(
+                    $"Matrix target node {index} has non-object extras that cannot carry its export marker.");
+            }
+
+            var extras = builder.Extras as JsonObject ?? new JsonObject();
+            if (extras.ContainsKey(MatrixTargetMarker))
+            {
+                throw new InvalidDataException(
+                    $"Matrix target node {index} already uses the private export marker.");
+            }
+
+            extras[MatrixTargetMarker] = index;
+            builder.Extras = extras;
+        }
+    }
+
+    private static Dictionary<int, int> ExtractMatrixTargets(ModelRoot model, int expectedCount)
+    {
+        var result = new Dictionary<int, int>();
+        for (var nodeIndex = 0; nodeIndex < model.LogicalNodes.Count; nodeIndex++)
+        {
+            var node = model.LogicalNodes[nodeIndex];
+            if (node.Extras is not JsonObject extras ||
+                !extras.TryGetPropertyValue(MatrixTargetMarker, out var marker) ||
+                marker is null)
+            {
+                continue;
+            }
+
+            int sourceIndex;
+            try
+            {
+                sourceIndex = marker.GetValue<int>();
+            }
+            catch (InvalidOperationException error)
+            {
+                throw new InvalidDataException(
+                    $"Exported node {nodeIndex} has an invalid matrix-target marker.", error);
+            }
+
+            if (!result.TryAdd(sourceIndex, nodeIndex))
+            {
+                throw new InvalidDataException(
+                    $"Source matrix target node {sourceIndex} was exported more than once.");
+            }
+
+            extras.Remove(MatrixTargetMarker);
+            node.Extras = extras.Count == 0 ? null : extras;
+        }
+
+        if (result.Count != expectedCount)
+        {
+            throw new InvalidDataException(
+                $"Expected {expectedCount} matrix target nodes after conversion, found {result.Count}.");
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Carries full local matrices in application extras backed by ordinary binary accessors.
+    /// Standard glTF has no matrix animation target, so these tracks never enter its animation
+    /// channels and generic consumers retain the valid bind pose and parent TR animation.
+    /// </summary>
+    private static void AddMatrixAnimations(
+        ModelRoot model, ModelDocument document, Dictionary<int, int> targetNodes)
+    {
+        if (model.Extras is not null && model.Extras is not JsonObject)
+        {
+            throw new InvalidDataException(
+                "The glTF root has non-object extras and cannot carry matrix animation metadata.");
+        }
+
+        var rootExtras = model.Extras as JsonObject ?? new JsonObject();
+        if (rootExtras.ContainsKey(MatrixAnimationExtrasName))
+        {
+            throw new InvalidDataException(
+                $"The glTF root already contains '{MatrixAnimationExtrasName}' extras.");
+        }
+
+        var clips = new JsonArray();
+        foreach (var clip in document.SkeletalAnimations.Where(static item => item.MatrixTracks.Count > 0))
+        {
+            var clipObject = new JsonObject
+            {
+                ["name"] = clip.Name,
+                ["duration"] = clip.Duration,
+            };
+
+            var standardAnimations = model.LogicalAnimations
+                .Select((animation, index) => (animation, index))
+                .Where(item => string.Equals(item.animation.Name, clip.Name, StringComparison.Ordinal))
+                .ToArray();
+            if (standardAnimations.Length > 1)
+            {
+                throw new InvalidDataException(
+                    $"Matrix animation '{clip.Name}' matches more than one standard glTF animation.");
+            }
+
+            if (standardAnimations.Length == 1)
+            {
+                clipObject["animation"] = standardAnimations[0].index;
+            }
+
+            var tracks = new JsonArray();
+            foreach (var track in clip.MatrixTracks)
+            {
+                var input = CreateFloatAccessor(
+                    model,
+                    $"{clip.Name}/node-{track.NodeIndex}/matrix-times",
+                    track.Times,
+                    DimensionType.SCALAR);
+                var output = CreateMatrixAccessor(
+                    model,
+                    $"{clip.Name}/node-{track.NodeIndex}/matrix-values",
+                    track.Matrices);
+
+                tracks.Add(new JsonObject
+                {
+                    ["node"] = targetNodes[track.NodeIndex],
+                    ["input"] = input,
+                    ["output"] = output,
+                    ["interpolation"] = track.Interpolation switch
+                    {
+                        ModelKeyframeInterpolation.StepNext => "STEP_NEXT",
+                        ModelKeyframeInterpolation.Linear => "LINEAR",
+                        _ => throw new UnreachableException(),
+                    },
+                });
+            }
+
+            clipObject["tracks"] = tracks;
+            clips.Add(clipObject);
+        }
+
+        rootExtras[MatrixAnimationExtrasName] = new JsonObject
+        {
+            ["version"] = 1,
+            ["clips"] = clips,
+        };
+        model.Extras = rootExtras;
+    }
+
+    private static int CreateFloatAccessor(
+        ModelRoot model, string name, IReadOnlyList<float> values, DimensionType dimensions)
+    {
+        var bytes = new byte[checked(values.Count * sizeof(float))];
+        for (var index = 0; index < values.Count; index++)
+        {
+            BinaryPrimitives.WriteSingleLittleEndian(
+                bytes.AsSpan(index * sizeof(float), sizeof(float)), values[index]);
+        }
+
+        var view = model.UseBufferView(
+            bytes, byteOffset: 0, byteLength: bytes.Length, byteStride: 0, target: null);
+        var accessorIndex = model.LogicalAccessors.Count;
+        var accessor = model.CreateAccessor(name);
+        accessor.SetData(view, 0, values.Count, new AttributeFormat(dimensions, EncodingType.FLOAT));
+        accessor.UpdateBounds();
+        return accessorIndex;
+    }
+
+    private static int CreateMatrixAccessor(
+        ModelRoot model, string name, IReadOnlyList<Matrix4x4> values)
+    {
+        const int floatsPerMatrix = 16;
+        var bytes = new byte[checked(values.Count * floatsPerMatrix * sizeof(float))];
+        var offset = 0;
+        foreach (var value in values)
+        {
+            Write(value.M11); Write(value.M12); Write(value.M13); Write(value.M14);
+            Write(value.M21); Write(value.M22); Write(value.M23); Write(value.M24);
+            Write(value.M31); Write(value.M32); Write(value.M33); Write(value.M34);
+            Write(value.M41); Write(value.M42); Write(value.M43); Write(value.M44);
+        }
+
+        var view = model.UseBufferView(
+            bytes, byteOffset: 0, byteLength: bytes.Length, byteStride: 0, target: null);
+        var accessorIndex = model.LogicalAccessors.Count;
+        var accessor = model.CreateAccessor(name);
+        accessor.SetData(
+            view, 0, values.Count, new AttributeFormat(DimensionType.MAT4, EncodingType.FLOAT));
+        return accessorIndex;
+
+        void Write(float component)
+        {
+            BinaryPrimitives.WriteSingleLittleEndian(
+                bytes.AsSpan(offset, sizeof(float)), component);
+            offset += sizeof(float);
+        }
+    }
+
+    private static bool IsFinite(Matrix4x4 value) =>
+        float.IsFinite(value.M11) && float.IsFinite(value.M12) &&
+        float.IsFinite(value.M13) && float.IsFinite(value.M14) &&
+        float.IsFinite(value.M21) && float.IsFinite(value.M22) &&
+        float.IsFinite(value.M23) && float.IsFinite(value.M24) &&
+        float.IsFinite(value.M31) && float.IsFinite(value.M32) &&
+        float.IsFinite(value.M33) && float.IsFinite(value.M34) &&
+        float.IsFinite(value.M41) && float.IsFinite(value.M42) &&
+        float.IsFinite(value.M43) && float.IsFinite(value.M44);
 
     /// <summary>
     /// Walks the node tree, accumulating world transforms. The IR hierarchy is flattened: each

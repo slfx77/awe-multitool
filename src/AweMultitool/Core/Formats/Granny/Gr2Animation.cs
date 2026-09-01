@@ -26,28 +26,36 @@ internal static class Gr2AnimationReader
             throw tree.Invalid("root member 'Animations' is not an array of references");
         }
 
-        return ReadObjects(animationsMember, "Animations", ReadClip);
+        return ReadObjects(
+            animationsMember,
+            "Animations",
+            static (value, index) => ReadClip(value, index));
     }
 
-    private static Gr2AnimationClip ReadClip(Gr2Object value)
+    private static Gr2AnimationClip ReadClip(Gr2Object value, int clipIndex)
     {
+        var indexedPath = $"clip[{clipIndex}]";
         var members = value.Type.Members;
         var hasOversampling = IsClipSchema(members, value.Type.Size, oversampling: true);
         if (!hasOversampling && !IsClipSchema(members, value.Type.Size, oversampling: false))
         {
-            throw Invalid(value, "animation does not have a recognized reflected schema");
+            throw Invalid(
+                value,
+                $"{indexedPath}: animation does not have a recognized reflected schema");
         }
 
+        var name = ReadString(value["Name"], indexedPath);
+        var clipPath = PathSegment("clip", clipIndex, name);
         var duration = value["Duration"].ReadSingle();
         var timeStep = value["TimeStep"].ReadSingle();
         if (!float.IsFinite(duration) || duration < 0)
         {
-            throw Invalid(value, $"animation has invalid duration {duration}");
+            throw Invalid(value, $"{clipPath}: animation has invalid duration {duration}");
         }
 
         if (!float.IsFinite(timeStep) || timeStep <= 0)
         {
-            throw Invalid(value, $"animation has invalid time step {timeStep}");
+            throw Invalid(value, $"{clipPath}: animation has invalid time step {timeStep}");
         }
 
         if (hasOversampling)
@@ -55,31 +63,46 @@ internal static class Gr2AnimationReader
             var oversampling = value["Oversampling"].ReadSingle();
             if (!float.IsFinite(oversampling) || oversampling < 0)
             {
-                throw Invalid(value, $"animation has invalid oversampling {oversampling}");
+                throw Invalid(
+                    value,
+                    $"{clipPath}: animation has invalid oversampling {oversampling}");
             }
         }
 
         return new Gr2AnimationClip(
-            value["Name"].ReadString(),
+            SourceLocation(value, clipPath),
+            name,
             duration,
             timeStep,
-            ReadObjects(value["TrackGroups"], "TrackGroups", ReadTrackGroup));
+            ReadObjects(
+                value["TrackGroups"],
+                $"{clipPath}/TrackGroups",
+                (group, index) => ReadTrackGroup(group, index, clipPath)));
     }
 
-    private static Gr2AnimationTrackGroup ReadTrackGroup(Gr2Object value)
+    private static Gr2AnimationTrackGroup ReadTrackGroup(
+        Gr2Object value, int groupIndex, string clipPath)
     {
+        var indexedPath = $"{clipPath}/group[{groupIndex}]";
         if (!IsTrackGroupSchema(value.Type))
         {
-            throw Invalid(value, "track group does not have a recognized reflected schema");
+            throw Invalid(
+                value,
+                $"{indexedPath}: track group does not have a recognized reflected schema");
         }
 
+        var name = ReadString(value["Name"], indexedPath);
+        var groupPath = $"{clipPath}/{PathSegment("group", groupIndex, name)}";
         return new Gr2AnimationTrackGroup(
-            value["Name"].ReadString(),
-            ReadInitialPlacement(value),
-            ReadObjects(value["TransformTracks"], "TransformTracks", ReadTransformTrack));
+            name,
+            ReadInitialPlacement(value, groupPath),
+            ReadObjects(
+                value["TransformTracks"],
+                $"{groupPath}/TransformTracks",
+                (track, index) => ReadTransformTrack(track, index, groupPath)));
     }
 
-    private static Matrix4x4 ReadInitialPlacement(Gr2Object value)
+    private static Matrix4x4 ReadInitialPlacement(Gr2Object value, string groupPath)
     {
         var member = FindMember(value, "InitialPlacement");
         if (member is null || member.Definition.Type != Gr2MemberType.Transform ||
@@ -99,7 +122,10 @@ internal static class Gr2AnimationReader
             translation = new Vector3(F32(bytes, 4), F32(bytes, 8), F32(bytes, 12));
             if (!IsFinite(translation))
             {
-                throw Invalid(value, "InitialPlacement translation is non-finite");
+                throw Invalid(
+                    value,
+                    $"{groupPath}: InitialPlacement translation is non-finite at " +
+                    NonFiniteComponent(translation));
             }
         }
 
@@ -109,7 +135,10 @@ internal static class Gr2AnimationReader
                 F32(bytes, 16), F32(bytes, 20), F32(bytes, 24), F32(bytes, 28));
             if (!IsFinite(raw))
             {
-                throw Invalid(value, "InitialPlacement orientation is non-finite");
+                throw Invalid(
+                    value,
+                    $"{groupPath}: InitialPlacement orientation is non-finite at " +
+                    NonFiniteComponent(raw));
             }
 
             rotation = raw.LengthSquared() > 1e-12f
@@ -126,7 +155,10 @@ internal static class Gr2AnimationReader
                 0, 0, 0, 1);
             if (!IsFinite(scaleShear))
             {
-                throw Invalid(value, "InitialPlacement scale/shear is non-finite");
+                throw Invalid(
+                    value,
+                    $"{groupPath}: InitialPlacement scale/shear is non-finite at " +
+                    NonFiniteComponent(scaleShear));
             }
         }
 
@@ -134,14 +166,19 @@ internal static class Gr2AnimationReader
             Matrix4x4.CreateTranslation(translation);
         if (!IsFinite(result))
         {
-            throw Invalid(value, "InitialPlacement transform is non-finite");
+            throw Invalid(
+                value,
+                $"{groupPath}: InitialPlacement transform is non-finite at " +
+                NonFiniteComponent(result));
         }
 
         return result;
     }
 
-    private static Gr2TransformTrack ReadTransformTrack(Gr2Object value)
+    private static Gr2TransformTrack ReadTransformTrack(
+        Gr2Object value, int trackIndex, string groupPath)
     {
+        var indexedPath = $"{groupPath}/track[{trackIndex}]";
         var members = value.Type.Members;
         if (value.Type.Size != 64 || members.Count != 4 ||
             !IsMember(members[0], "Name", Gr2MemberType.String, 0, 4) ||
@@ -149,14 +186,21 @@ internal static class Gr2AnimationReader
             !IsMember(members[2], "OrientationCurve", Gr2MemberType.Inline, 24, 20) ||
             !IsMember(members[3], "ScaleShearCurve", Gr2MemberType.Inline, 44, 20))
         {
-            throw Invalid(value, "transform track does not have the exact reflected schema");
+            throw Invalid(
+                value,
+                $"{indexedPath}: transform track does not have the exact reflected schema");
         }
 
+        var name = ReadString(value["Name"], indexedPath);
+        var trackPath = $"{groupPath}/{PathSegment("track", trackIndex, name)}";
         return new Gr2TransformTrack(
-            value["Name"].ReadString(),
-            Gr2AnimationCurve.Read(value["PositionCurve"].ReadObject()!, 3),
-            Gr2AnimationCurve.Read(value["OrientationCurve"].ReadObject()!, 4),
-            Gr2AnimationCurve.Read(value["ScaleShearCurve"].ReadObject()!, 9));
+            name,
+            Gr2AnimationCurve.Read(
+                value["PositionCurve"].ReadObject()!, 3, $"{trackPath}/PositionCurve"),
+            Gr2AnimationCurve.Read(
+                value["OrientationCurve"].ReadObject()!, 4, $"{trackPath}/OrientationCurve"),
+            Gr2AnimationCurve.Read(
+                value["ScaleShearCurve"].ReadObject()!, 9, $"{trackPath}/ScaleShearCurve"));
     }
 
     private static bool IsClipSchema(
@@ -266,19 +310,72 @@ internal static class Gr2AnimationReader
     }
 
     private static T[] ReadObjects<T>(
-        Gr2ObjectMember member, string description, Func<Gr2Object, T> read)
+        Gr2ObjectMember member, string description, Func<Gr2Object, int, T> read)
     {
-        var values = member.ReadObjects();
+        Gr2ObjectList values;
+        try
+        {
+            values = member.ReadObjects();
+        }
+        catch (InvalidDataException error)
+        {
+            throw Contextualize(
+                member.Owner.Tree,
+                $"{description} at {member.Address}",
+                error);
+        }
+
         var result = new T[values.Count];
         for (var index = 0; index < result.Length; index++)
         {
-            var value = values[index] ?? throw member.Owner.Tree.Invalid(
-                $"{description} at {member.Address} contains a null entry at index {index}");
-            result[index] = read(value);
+            Gr2Object? value;
+            try
+            {
+                value = values[index];
+            }
+            catch (InvalidDataException error)
+            {
+                throw Contextualize(
+                    member.Owner.Tree,
+                    $"{description}[{index}] at {member.Address}",
+                    error);
+            }
+
+            if (value is null)
+            {
+                throw member.Owner.Tree.Invalid(
+                    $"{description} at {member.Address} contains a null entry at index {index}");
+            }
+
+            result[index] = read(value, index);
         }
 
         return result;
     }
+
+    private static string? ReadString(Gr2ObjectMember member, string semanticPath)
+    {
+        try
+        {
+            return member.ReadString();
+        }
+        catch (InvalidDataException error)
+        {
+            throw Contextualize(
+                member.Owner.Tree,
+                $"{semanticPath}/Name at {member.Address}",
+                error);
+        }
+    }
+
+    private static string PathSegment(string kind, int index, string? name) =>
+        name is null
+            ? $"{kind}[{index}] <unnamed>"
+            : $"{kind}[{index}] '{name.Replace("'", "''")}'";
+
+    private static string SourceLocation(Gr2Object value, string semanticPath) =>
+        $"{value.Tree.File.Container.Name}: {semanticPath} at section " +
+        $"{value.Address.Section}, offset 0x{value.Address.Offset:x}";
 
     private static Gr2ObjectMember? FindMember(Gr2Object value, string name)
     {
@@ -327,12 +424,91 @@ internal static class Gr2AnimationReader
         float.IsFinite(value.M41) && float.IsFinite(value.M42) &&
         float.IsFinite(value.M43) && float.IsFinite(value.M44);
 
+    private static string NonFiniteComponent(Vector3 value)
+    {
+        if (!float.IsFinite(value.X))
+        {
+            return $"X ({NonFiniteKind(value.X)})";
+        }
+
+        if (!float.IsFinite(value.Y))
+        {
+            return $"Y ({NonFiniteKind(value.Y)})";
+        }
+
+        return $"Z ({NonFiniteKind(value.Z)})";
+    }
+
+    private static string NonFiniteComponent(Quaternion value)
+    {
+        if (!float.IsFinite(value.X))
+        {
+            return $"X ({NonFiniteKind(value.X)})";
+        }
+
+        if (!float.IsFinite(value.Y))
+        {
+            return $"Y ({NonFiniteKind(value.Y)})";
+        }
+
+        if (!float.IsFinite(value.Z))
+        {
+            return $"Z ({NonFiniteKind(value.Z)})";
+        }
+
+        return $"W ({NonFiniteKind(value.W)})";
+    }
+
+    private static string NonFiniteComponent(Matrix4x4 value)
+    {
+        var components = new (string Name, float Value)[]
+        {
+            ("M11", value.M11), ("M12", value.M12), ("M13", value.M13), ("M14", value.M14),
+            ("M21", value.M21), ("M22", value.M22), ("M23", value.M23), ("M24", value.M24),
+            ("M31", value.M31), ("M32", value.M32), ("M33", value.M33), ("M34", value.M34),
+            ("M41", value.M41), ("M42", value.M42), ("M43", value.M43), ("M44", value.M44),
+        };
+        var component = components.FirstOrDefault(static component =>
+            !float.IsFinite(component.Value));
+        if (component.Name is not null)
+        {
+            return $"{component.Name} ({NonFiniteKind(component.Value)})";
+        }
+
+        return "an unknown component";
+    }
+
+    private static string NonFiniteKind(float value)
+    {
+        if (float.IsNaN(value))
+        {
+            return "NaN";
+        }
+
+        return float.IsPositiveInfinity(value) ? "+Infinity" : "-Infinity";
+    }
+
+    private static InvalidDataException Contextualize(
+        Gr2TypeTree tree, string semanticPath, InvalidDataException error)
+    {
+        var fileName = tree.File.Container.Name;
+        var detail = error.Message;
+        var prefix = fileName + ": ";
+        if (detail.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            detail = detail[prefix.Length..];
+        }
+
+        return new InvalidDataException($"{fileName}: {semanticPath}: {detail}", error);
+    }
+
     private static InvalidDataException Invalid(Gr2Object value, string detail) =>
         value.Tree.Invalid($"object at {value.Address}: {detail}");
 }
 
 /// <summary>One reflected Granny 2 animation and its transform track groups.</summary>
 internal sealed record Gr2AnimationClip(
+    string Source,
     string? Name,
     float Duration,
     float TimeStep,

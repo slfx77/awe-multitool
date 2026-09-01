@@ -123,8 +123,8 @@ exported independently. Within a bound mesh:
   fallback is used. Positive weight lanes must resolve, are sorted, and are renormalized.
 - Skeleton bind transforms use row-vector `local * parent` composition. A valid stored
   `InverseWorldTransform` is retained; otherwise it is recomputed from the bind hierarchy. Static
-  scale/shear lives on a child joint node so future translation/rotation animation can address the
-  animated parent without losing the bind matrix.
+  scale/shear lives on a child joint node so translation/rotation animation can address the animated
+  parent without losing the bind matrix.
 - A rigid mesh with one bone binding is parented beneath that bone with an inverse-bind local
   transform. This cancels exactly at rest and follows the bone without inventing vertex weights.
 - Materials follow a direct `Texture` reference or a cycle-safe base-colour map chain. Both
@@ -143,27 +143,51 @@ and `Bone28`; the idle clip names only `Bone_28`, and only that node receives ch
 The three inline transform curves have the strict reflected shape `Degree`, `Knots`, and `Controls`,
 where the referenced arrays contain scalar `Real32` values. Position, orientation, and scale/shear
 controls have dimensions 3, 4, and 9 respectively. Curves are absolute bone-local components, not
-bind-relative deltas. An empty component therefore retains the corresponding bind value. Degrees
-0, 1, and 2 are evaluated with their Granny step, linear, and quadratic-spline semantics and sampled
-dense at the owning animation's `TimeStep`, always including time zero and the exact duration.
-Quaternions are normalized and made hemisphere-continuous before entering the model IR.
+bind-relative deltas. An empty component therefore retains the corresponding bind value. Position
+and orientation degrees 0, 1, and 2 are evaluated with their Granny step, linear, and
+quadratic-spline semantics and sampled dense at the owning animation's `TimeStep`, always including
+time zero and the exact duration. Quaternions are normalized and made hemisphere-continuous before
+entering the model IR. Nonempty scale/shear instead retains its native keys as described below.
 `Oversampling` does not divide that time step, and neither accumulation flags nor the optional
 `PeriodicLoop` record are treated as a generic instruction to wrap every curve.
 
-Translation and rotation address the animated parent of the static skin-joint child. A root bone
-also crosses two authored placement spaces. With row-vector composition its corrected local matrix
-is:
+Translation and rotation address the animated parent of the skin-joint child. Full scale/shear
+matrices address that child directly, which preserves the authored `scaleShear * rotation *
+translation` order without forcing a matrix through a `Vector3` scale channel. A root bone also
+crosses two authored placement spaces. With row-vector composition its corrected parent-local
+matrix is:
 
 ```text
 correctedRoot = rawBoneLocal * trackGroupInitialPlacement * inverse(modelInitialPlacement)
 ```
 
-The root is decomposed back to translation and rotation after that correction. Scale/shear animation
-is deliberately not emitted: its controls are full 3×3 matrices, while the current IR and glTF scale
-channel can represent only a three-component diagonal scale. The bind matrix remains on the static
-child rather than silently discarding shear.
+The root is decomposed back to translation and rotation after that correction. Nonempty scale/shear
+curves instead become renderer-neutral `ModelMatrixTrack` channels at their original knots. Degree
+zero retains Granny's first-knot-strictly-after-time (`StepNext`) convention; degree one interpolates
+all matrix elements linearly. The strict reader has no nonempty degree-two scale/shear curve in the
+corpus, and the builder rejects one rather than mislabelling it as linear. Native knots must be
+finite and nondecreasing, but equal knots and knots outside the nominal clip interval remain valid;
+the sidecar preserves them because the next-knot evaluator defines their boundary behavior.
 
-Two focused fixtures pin the integration contract:
+[Core glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) cannot animate a node
+matrix: animation targets are limited to translation, rotation, scale, and morph weights, and an
+animated node cannot retain a matrix transform. The exporter therefore carries each matrix track in
+versioned root extras named `aweMatrixAnimations`, backed by ordinary binary `FLOAT` `SCALAR` time
+accessors and `FLOAT` `MAT4` value accessors. It emits neither a fake glTF animation channel nor a
+custom required extension. A clip may identify the matching standard TR clip or remain matrix-only.
+
+The bundled three.js loader plugin validates that sidecar, resolves the otherwise unreferenced
+accessors, and adds `NumberKeyframeTrack` matrix channels to the same `AnimationMixer` clip. Its
+custom interpolant retains Granny `StepNext`, elementwise linear interpolation, and post-final
+linear extrapolation exactly; only the targeted child has `matrixAutoUpdate` disabled. A generic
+glTF consumer safely ignores the extras and displays the static child bind matrix. Consequently the
+sidecar is exact inside this application but deliberately project-specific: an external optimizer
+that does not preserve unknown root extras and their orphan accessors can discard it.
+`node tools/verification/verify-matrix-viewer.mjs` extracts the production bridge and exercises it
+against the vendored three.js runtime, including clip merging, matrix-only playback, static-parent
+world propagation, native knot boundaries, and duplicate-metadata rejection.
+
+Focused fixtures pin the integration contract:
 
 - Scooby-Doo 2 `Models/Items/snack_model.GR2`, explicitly paired with itself, produces one
   `ModelBoneTrack`, 101 samples, and one glTF animation channel. The ordinary build remains static.
@@ -174,6 +198,11 @@ Two focused fixtures pin the integration contract:
   with articulated arms and legs and no visible tearing. Those local preview artifacts are
   gitignored validation output, not repository fixtures. Snack has structural and glTF-channel
   coverage but was not manually rendered.
+- Scooby-Doo 2 `chipblack_model.GR2`, explicitly paired with itself, contains a scale/shear-only
+  track. It produces a one-key `StepNext` matrix sidecar channel and is accepted by the CLI even
+  though it has no ordinary TR component.
+- Lights, Camera, Pants! `biologist_idlet1.GR2` preserves all 175 native degree-one matrices for
+  `Bone_13`, including varying shear, and exports them through the `MAT4` accessor path.
 
 The automated deformation gate evaluates the biologist's 6,110 unique skinned edges with
 scale-aware normalization. Its `S99` metric is the worst-frame 99th percentile absolute edge-length
@@ -191,6 +220,15 @@ in the readable files are:
 | Position | 67,345 | 0 | 8,737 |
 | Orientation | 41,845 | 0 | 34,237 |
 | Scale/shear | 74,800 | 1,282 | 0 |
+
+Of 76,082 scale/shear curves, 70,524 are empty and 5,558 carry 37,932 authored 3×3 controls. Every
+nonempty degree-zero curve has one key (4,276 curves), while all 1,282 degree-one curves have multiple
+keys. At a `1e-6` classification tolerance, 4,135 curves are entirely diagonal and 1,423 contain an
+off-diagonal term. More importantly, 664 curves genuinely vary: 413 remain diagonal, while 251
+varying matrices also contain shear. Of those 251, 249 vary at least one off-diagonal entry; two vary
+only diagonal scale while retaining constant shear. Those varying curves occur in 243 files; 391
+files contain some off-diagonal data, and the maximum authored off-diagonal magnitude is
+`1.6979111`. This is a pinned format property, not floating-point noise or a theoretical future case.
 
 Inclusive raw totals are 2,219 clips, 2,416 groups, and 78,110 tracks. The strict gate separately
 allowlists the exact diagnostics for 21 rejected files: the Patbowling structural defect and 20
@@ -236,16 +274,21 @@ must retain a texture ordinal because 17 files contain colliding source basename
 
 ## Remaining boundary
 
-Animated full-matrix scale/shear remains deliberately static until the renderer-neutral IR can
-preserve a 3×3 matrix without flattening shear into diagonal scale. One shipped Battle for Bikini
-Bottom clip, `Models/People/Patbowling/patbowling_Idlet1.GR2`, has a structural defect. Its first
-failing field is `Dummy03.PositionCurve.Knots`: it advertises 119 values through a null pointer at
-address offset 3816. The same defect affects all 120 curves across its 40 tracks. Twenty Lights,
-Camera, Pants! clips—15 beneath `Models/dutchman` and five beneath `Models/dutchman_show`—instead
-corrupt the same active target: group `Bip01`, exact bone `Bip01 R Calf`, track ordinal 29. Its
-nonempty position, orientation, and scale/shear curves contain only NaN controls. Both corresponding
-model skeletons contain that exact unique bone, so this is not unused padding. The strict reader
-rejects all 21 exact files rather than guessing at absent storage or sanitizing invalid authored
-values. Shipping a proprietary Granny-Bink decoder is also intentionally out of scope. The developer
-oracle remains the differential and end-to-end verification path for those textures, while the
-production command exports managed Raw/S3TC or externally resolved art.
+Full-matrix scale/shear is lossless through the renderer-neutral IR, GLB sidecar, bundled viewer, and
+deformation verifier. It is not a portable core-glTF animation channel: generic viewers retain the
+bind child, and third-party GLB rewrite tools must preserve the versioned root extras plus their
+otherwise unreferenced accessors. One shipped Battle for Bikini Bottom clip,
+`Models/People/Patbowling/patbowling_Idlet1.GR2`, has a structural defect. Its first failing field is
+`Dummy03.PositionCurve.Knots`: it advertises 119 values through a null pointer at address offset 3816.
+The same defect affects all 120 curves across its 40 tracks. Twenty Lights, Camera, Pants! clips—15
+beneath `Models/dutchman` and five beneath `Models/dutchman_show`—instead corrupt the same active
+target: group `Bip01`, exact bone `Bip01 R Calf`, track ordinal 29. Its nonempty position,
+orientation, and scale/shear curves contain only NaN controls. Both corresponding model skeletons
+contain that exact unique bone, so this is not unused padding. The strict reader rejects all 21 exact
+files rather than guessing at absent storage or sanitizing invalid authored values. Explicit CLI
+pairing preflights the animation source before model construction and reports the precise indexed and
+named clip/group/track/component path, including whether a non-finite value is NaN, +Infinity, or
+-Infinity; a zero-clip source is rejected distinctly. Shipping a proprietary Granny-Bink decoder is
+also intentionally out of scope. The developer oracle remains the differential and end-to-end
+verification path for those textures, while the production command exports managed Raw/S3TC or
+externally resolved art.

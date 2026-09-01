@@ -1,9 +1,21 @@
 using System.CommandLine;
 using AweMultitool.CLI;
+using Spectre.Console;
 using Xunit;
 
 namespace AweMultitool.Tests.CLI;
 
+[CollectionDefinition("Granny command console", DisableParallelization = true)]
+public sealed class GrannyCommandConsoleScope
+{
+    private GrannyCommandConsoleScope()
+    {
+    }
+
+    public const string Name = "Granny command console";
+}
+
+[Collection(GrannyCommandConsoleScope.Name)]
 public sealed class GrannyCommandTests(TestPaths paths)
 {
     [Fact]
@@ -172,6 +184,35 @@ public sealed class GrannyCommandTests(TestPaths paths)
     }
 
     [CorpusFact]
+    public void ExplicitScaleShearOnlyAnimationIsAcceptedAndExported()
+    {
+        var build = paths.Build(AweGame.ScoobyDoo2);
+        Assert.SkipUnless(build is not null, "Scooby-Doo 2 is not staged.");
+        var model = build.File("Models/Items/Panel/chipblack_model.GR2");
+        Assert.SkipUnless(model is not null, "The chipblack model fixture is not staged.");
+
+        var output = TempDirectory();
+        try
+        {
+            var result = CaptureOutput(() => GrannyCommand.Execute(
+                model,
+                output,
+                animate: false,
+                animationPath: model,
+                verbose: false,
+                cancellationToken: TestContext.Current.CancellationToken));
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.DoesNotContain("has no channels matching", result.Output);
+            Assert.True(File.Exists(Path.Combine(output, "chipblack_model.glb")));
+        }
+        finally
+        {
+            Directory.Delete(output, recursive: true);
+        }
+    }
+
+    [CorpusFact]
     public void ExplicitGranny2AnimationWithoutMatchingChannelsFails()
     {
         var scooby = paths.Build(AweGame.ScoobyDoo2);
@@ -192,10 +233,101 @@ public sealed class GrannyCommandTests(TestPaths paths)
             cancellationToken: TestContext.Current.CancellationToken));
     }
 
+    [CorpusFact]
+    public void ExplicitMalformedAnimationFailsInSourcePreflightWithoutWritingOutput()
+    {
+        var build = paths.Build(AweGame.BattleForBikiniBottom);
+        Assert.SkipUnless(build is not null, "Battle for Bikini Bottom is not staged.");
+        var model = build.File("Models/People/Patbowling/patbowling_model.GR2");
+        var animation = build.File("Models/People/Patbowling/patbowling_Idlet1.GR2");
+        Assert.SkipUnless(model is not null && animation is not null,
+            "The Patbowling model and idle fixtures are not staged.");
+
+        var output = TempDirectory();
+        try
+        {
+            var result = CaptureOutput(() => GrannyCommand.Execute(
+                model,
+                output,
+                animate: false,
+                animationPath: animation,
+                verbose: false,
+                cancellationToken: TestContext.Current.CancellationToken));
+
+            Assert.Equal(1, result.ExitCode);
+            Assert.Contains("patbowling_Idlet1.GR2: clip[", result.Output);
+            Assert.Contains("/group[", result.Output);
+            Assert.Contains("/track[", result.Output);
+            Assert.Contains("'Dummy03'", result.Output);
+            Assert.Contains("/PositionCurve.Knots", result.Output);
+            Assert.Contains("has 119 elements but no data", result.Output);
+            Assert.DoesNotContain("patbowling_model.GR2:", result.Output);
+            Assert.DoesNotContain("model(s)", result.Output);
+            Assert.Empty(Directory.EnumerateFileSystemEntries(output));
+        }
+        finally
+        {
+            Directory.Delete(output, recursive: true);
+        }
+    }
+
+    [CorpusFact]
+    public void ExplicitSourceWithoutAnimationClipsFailsDistinctlyWithoutWritingOutput()
+    {
+        var build = paths.Build(AweGame.LightsCameraPants);
+        Assert.SkipUnless(build is not null, "Lights Camera Pants is not staged.");
+        var model = build.File("Models/biologist/biologist_model.GR2");
+        Assert.SkipUnless(model is not null, "The biologist model fixture is not staged.");
+
+        var output = TempDirectory();
+        try
+        {
+            var result = CaptureOutput(() => GrannyCommand.Execute(
+                model,
+                output,
+                animate: false,
+                animationPath: model,
+                verbose: false,
+                cancellationToken: TestContext.Current.CancellationToken));
+
+            Assert.Equal(1, result.ExitCode);
+            Assert.Contains(
+                "biologist_model.GR2: does not contain any Granny 2 animation clips.",
+                result.Output);
+            Assert.DoesNotContain("model(s)", result.Output);
+            Assert.Empty(Directory.EnumerateFileSystemEntries(output));
+        }
+        finally
+        {
+            Directory.Delete(output, recursive: true);
+        }
+    }
+
+    private static CommandResult CaptureOutput(Func<int> execute)
+    {
+        var previous = AnsiConsole.Console;
+        using var writer = new StringWriter();
+        AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings
+        {
+            Out = new AnsiConsoleOutput(writer),
+        });
+
+        try
+        {
+            return new CommandResult(execute(), writer.ToString());
+        }
+        finally
+        {
+            AnsiConsole.Console = previous;
+        }
+    }
+
     private static string TempDirectory()
     {
         var path = Path.Combine(Path.GetTempPath(), $"awe-granny-command-{Guid.NewGuid():N}");
         Directory.CreateDirectory(path);
         return path;
     }
+
+    private sealed record CommandResult(int ExitCode, string Output);
 }

@@ -227,7 +227,7 @@ public sealed partial class ScriptsTab : UserControl, IDisposable
         ItemsTitle.Text = "Objects";
         BackButton.IsEnabled = _back.Count > 0;
 
-        var table = GamClassTable.Default;
+        var table = GamClassTable.ForFile(entry.Path);
         _objectRows = new List<ScriptObjectRow>(entry.Level.Objects.Count);
         for (var i = 0; i < entry.Level.Objects.Count; i++)
         {

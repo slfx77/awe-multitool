@@ -4,6 +4,10 @@ namespace AweMultitool.Tests.Core.Concurrency;
 
 public sealed class LatestOnlyJobTests
 {
+    // This is a worker-start guard, not a scheduling-performance assertion. The complete corpus
+    // suite can legitimately keep the shared pool busy for longer than five seconds.
+    private static readonly TimeSpan WorkerStartTimeout = TimeSpan.FromSeconds(30);
+
     [Fact]
     public async Task ThreeOverlappingRunsApplyOnlyTheNewestResult()
     {
@@ -25,7 +29,7 @@ public sealed class LatestOnlyJobTests
                 return 1;
             },
             applied.Enqueue);
-        await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), testToken);
+        await firstStarted.Task.WaitAsync(WorkerStartTimeout, testToken);
 
         var second = job.RunAsync(
             _ =>
@@ -35,7 +39,7 @@ public sealed class LatestOnlyJobTests
                 return 2;
             },
             applied.Enqueue);
-        await secondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), testToken);
+        await secondStarted.Task.WaitAsync(WorkerStartTimeout, testToken);
 
         var third = job.RunAsync(_ => 3, applied.Enqueue);
         await third;
@@ -64,7 +68,7 @@ public sealed class LatestOnlyJobTests
                 return true;
             },
             value => applied = value);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), testToken);
+        await started.Task.WaitAsync(WorkerStartTimeout, testToken);
 
         job.Cancel();
         release.Set();

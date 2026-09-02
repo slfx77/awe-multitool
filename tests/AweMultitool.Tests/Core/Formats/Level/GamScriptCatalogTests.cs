@@ -117,6 +117,56 @@ public sealed class GamScriptCatalogTests(TestPaths paths)
     }
 
     /// <summary>
+    /// The sequel's wiring, under the same rules. Its vocabulary is twelve names larger — the
+    /// catalogue carries the union — and without them a fifth of its scripting is invisible: the
+    /// twelve carry 426 of these links, <c>SendGoddardTo</c> and <c>DestObj</c> foremost.
+    /// </summary>
+    [CorpusFact]
+    public void TheSequelWiringResolvesToItsOwnKnownCounts()
+    {
+        var negatron = paths.Build(AweGame.JimmyVsNegatron);
+        Assert.SkipWhen(negatron is null, "Jimmy vs. Negatron is not staged.");
+
+        var catalog = GamScriptCatalog.Load(negatron!.Dir("gam")!);
+
+        Assert.Equal(30, catalog.Levels.Count);
+        Assert.Empty(catalog.Failures);
+        Assert.Equal(4618, catalog.Links.Count);
+        Assert.Equal(4368, catalog.Links.Count(link => link.IsResolved));
+
+        // The sequel keeps its levels far more self-contained than the first game did: 17 links
+        // cross a level boundary against the original's 70.
+        Assert.Equal(17, catalog.Links.Count(link => link.IsCrossLevel));
+
+        // Goddard is code-spawned in both games, and the sequel leans on him twice as hard.
+        Assert.Equal(84, catalog.Links.Count(link => link.Kind == GamScriptTargetKind.CodeSpawned));
+
+        // 127 patrol keywords, 120 of them a lower-case 'wait'.
+        Assert.Equal(127, catalog.Links.Count(link => link.Kind == GamScriptTargetKind.Keyword));
+        Assert.Equal(39, catalog.Links.Count(link => link.Kind == GamScriptTargetKind.Dangling));
+    }
+
+    /// <summary>
+    /// The first game's counts do not move when the sequel's vocabulary is added. The two name sets
+    /// barely overlap, which is what lets one catalogue serve both.
+    /// </summary>
+    [CorpusFact]
+    public void TheSequelVocabularyDoesNotDisturbTheFirstGame()
+    {
+        Assert.SkipUnless(paths.HasCorpus, "Sample corpus not present.");
+
+        foreach (var added in (ReadOnlySpan<string>)[
+            "DestObj", "StartObj", "SendGoddardTo", "AttachTo", "ResetTrigger", "LinkedTag"])
+        {
+            Assert.True(GamScriptCatalog.IsReferenceProperty(added), added);
+        }
+
+        var catalog = GamScriptCatalog.Load(paths.GamDir!);
+        Assert.Equal(ExpectedLinks, catalog.Links.Count);
+        Assert.Equal(ExpectedKeywords, catalog.Links.Count(link => link.Kind == GamScriptTargetKind.Keyword));
+    }
+
+    /// <summary>
     /// <c>none</c> and <c>NULL</c> are designer defaults, not references; a catalogue that lists
     /// them buries every real link under hundreds of placeholders.
     /// </summary>

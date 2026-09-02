@@ -106,11 +106,16 @@ public sealed record GamScriptLink
 public sealed class GamScriptCatalog
 {
     /// <summary>
-    /// The text properties whose values name entity tags, established by a corpus census: across all
-    /// 35 files these carry the values that match tags (2,000+ resolved), while the look-alikes they
-    /// exclude — <c>TargetAnim0</c>–<c>7</c>, <c>WaitAnim</c>, <c>RequiredTask</c> — carry animation
-    /// clip or task names instead.
+    /// The text properties whose values name entity tags, established by a corpus census over both
+    /// generation-one games: these carry the values that match tags, while the look-alikes they
+    /// exclude — <c>TargetAnim0</c>–<c>7</c>, <c>WaitAnim</c>, <c>RequiredTask</c>, <c>SoundName</c>,
+    /// the sequel's <c>…Animation</c> family — carry animation clip, sound or task names instead.
     /// </summary>
+    /// <remarks>
+    /// One vocabulary serves both games. The sets barely overlap in practice — the sequel never uses
+    /// <c>NextButton</c> or <c>SwitchObject</c>, and the first game has none of the twelve names the
+    /// sequel added — so a union costs nothing and keeps one rule to reason about.
+    /// </remarks>
     private static readonly HashSet<string> ReferenceProperties = new(StringComparer.OrdinalIgnoreCase)
     {
         // Trigger and activation chains.
@@ -128,6 +133,13 @@ public sealed class GamScriptCatalog
         // AI movement and attention.
         "AINewPos", "AIPatrol", "AITarget", "FaceObject", "IsA", "NextPatrolPoint",
         "PatrolPoint", "PlayerControlled", "StartPoint", "TargetName",
+
+        // Added by Jimmy Neutron vs. Jimmy Negatron. Every one resolves at 80% or better against
+        // its own level's tags, which is what separates them from the sequel's many name-valued
+        // properties that resolve at nothing: SoundName (1%), AIAnim (0.6%), FogSound (0%).
+        "ActivateWhenShot", "AIAttachObj", "AIDetachObj", "AttachObj", "AttachTo",
+        "DefaultTo", "DestObj", "DisableHelp", "LinkedTag", "ResetTrigger",
+        "SendGoddardTo", "StartObj",
     };
 
     /// <summary>
@@ -390,18 +402,33 @@ public sealed class GamScriptCatalog
     }
 
     /// <summary>
-    /// Property/value pairs that look like engine keywords where a tag would go: patrol scripts
-    /// use <c>SCAN</c> and <c>WAIT</c> as a <c>NextPatrolPoint</c>, and one <c>AIPatrol</c>
-    /// carries <c>turn</c>. Suspected, not proven — no level holds these as tags, they read as
-    /// verbs, and they sit in the same family as <c>default</c>, but the engine's patrol lookup
-    /// has not been disassembled to confirm them.
+    /// Property/value pairs that look like engine keywords where a tag would go: patrol scripts use
+    /// <c>SCAN</c>, <c>WAIT</c> and <c>FREEZE</c> as a <c>NextPatrolPoint</c>, one <c>AIPatrol</c>
+    /// carries <c>turn</c>, and the sequel orders Goddard about with <c>wait</c> and <c>follow</c>.
+    /// Suspected, not proven — no level holds these as tags, they read as verbs, and they sit in the
+    /// same family as <c>default</c>, but the engine's patrol lookup has not been disassembled to
+    /// confirm them. The sequel writes 120 of its 127 as a lower-case <c>wait</c>.
     /// </summary>
     private static bool IsSuspectedKeyword(string property, string value) =>
         (property.Equals("NextPatrolPoint", StringComparison.OrdinalIgnoreCase) &&
-            (value.Equals("SCAN", StringComparison.OrdinalIgnoreCase) ||
-             value.Equals("WAIT", StringComparison.OrdinalIgnoreCase))) ||
+            IsOneOf(value, "SCAN", "WAIT", "FREEZE")) ||
+        (property.Equals("SendGoddardTo", StringComparison.OrdinalIgnoreCase) &&
+            IsOneOf(value, "wait", "follow")) ||
         (property.Equals("AIPatrol", StringComparison.OrdinalIgnoreCase) &&
-            value.Equals("turn", StringComparison.OrdinalIgnoreCase));
+            IsOneOf(value, "turn"));
+
+    private static bool IsOneOf(string value, params ReadOnlySpan<string> candidates)
+    {
+        foreach (var candidate in candidates)
+        {
+            if (value.Equals(candidate, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>The first other level holding the tag, in the catalogue's total order.</summary>
     private (int Level, int Index)? FindTagLevel(

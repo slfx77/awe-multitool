@@ -87,7 +87,7 @@ public sealed partial class ScriptsTab
         var entity = row.Entity;
         DetailsName.Text = entity.Tag;
         SetCaption(
-            $"{entity.ClassCode} · {GamClassTable.Default.Find(entity.ClassCode)?.Class ?? "unregistered"}" +
+            $"{entity.ClassCode} · {GamClassTable.ForFile(level.Path).Find(entity.ClassCode)?.Class ?? "unregistered"}" +
             $" · object #{row.Index} · {level.FileName}");
 
         AddLevelLink(catalog, entity);

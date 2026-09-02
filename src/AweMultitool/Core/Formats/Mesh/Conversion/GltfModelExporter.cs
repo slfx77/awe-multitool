@@ -132,14 +132,17 @@ public static class GltfModelExporter
         ModelDocument document, SceneBuilder scene, IReadOnlyList<MaterialBuilder> materials)
     {
         var builders = new NodeBuilder?[document.Nodes.Count];
+        var effectiveSky = new bool[document.Nodes.Count];
         var visited = new HashSet<int>();
         foreach (var root in SkinnedRoots(document))
         {
-            BuildNodeTree(document, root, null, builders, visited);
+            BuildNodeTree(
+                document, root, null, builders, effectiveSky, visited, inheritedSky: false);
         }
 
         var totalTriangles = 0;
         var meshCache = new Dictionary<int, GltfMesh?>();
+        var skinnedMeshCache = new Dictionary<(int MeshIndex, int JointCount), (SkinnedGltfMesh Mesh, int Triangles)>();
 
         for (var i = 0; i < document.Nodes.Count; i++)
         {
@@ -154,7 +157,8 @@ public static class GltfModelExporter
             if (node.SkinIndex is { } skinIndex && (uint)skinIndex < (uint)document.Skins.Count)
             {
                 totalTriangles += AddSkinnedMesh(
-                    document, scene, materials, meshIndex, document.Skins[skinIndex], builders);
+                    document, scene, materials, meshIndex, document.Skins[skinIndex], builders,
+                    skinnedMeshCache, node, effectiveSky[i]);
             }
             else
             {
@@ -211,7 +215,8 @@ public static class GltfModelExporter
 
     /// <summary>Reproduces one node and its descendants as a <see cref="NodeBuilder"/> subtree.</summary>
     private static void BuildNodeTree(
-        ModelDocument document, int index, NodeBuilder? parent, NodeBuilder?[] builders, HashSet<int> visited)
+        ModelDocument document, int index, NodeBuilder? parent, NodeBuilder?[] builders,
+        bool[] effectiveSky, HashSet<int> visited, bool inheritedSky)
     {
         if ((uint)index >= (uint)document.Nodes.Count || !visited.Add(index))
         {
@@ -220,6 +225,8 @@ public static class GltfModelExporter
 
         var node = document.Nodes[index];
         var nb = parent is null ? new NodeBuilder(node.Name) : parent.CreateNode(node.Name);
+        var sky = inheritedSky || node.Sky;
+        effectiveSky[index] = sky;
         if (node.LocalTrs is { } trs)
         {
             nb.WithLocalScale(trs.Scale).WithLocalRotation(trs.Rotation).WithLocalTranslation(trs.Translation);
@@ -229,17 +236,24 @@ public static class GltfModelExporter
             nb.LocalMatrix = node.Transform;
         }
 
+        if (BuildExtras(node, sky) is { } extras)
+        {
+            nb.Extras = extras;
+        }
+
         builders[index] = nb;
         foreach (var child in node.ChildNodeIndices)
         {
-            BuildNodeTree(document, child, nb, builders, visited);
+            BuildNodeTree(document, child, nb, builders, effectiveSky, visited, sky);
         }
     }
 
     /// <summary>Builds a skinned mesh and binds it to its skin's joints, with the IR's bind matrices.</summary>
     private static int AddSkinnedMesh(
         ModelDocument document, SceneBuilder scene, IReadOnlyList<MaterialBuilder> materials,
-        int meshIndex, ModelSkin skin, NodeBuilder?[] builders)
+        int meshIndex, ModelSkin skin, NodeBuilder?[] builders,
+        Dictionary<(int MeshIndex, int JointCount), (SkinnedGltfMesh Mesh, int Triangles)> meshCache,
+        ModelNode node, bool sky)
     {
         var bindings = new (NodeBuilder Joint, Matrix4x4 InverseBindMatrix)[skin.JointNodeIndices.Length];
         for (var j = 0; j < bindings.Length; j++)
@@ -253,22 +267,34 @@ public static class GltfModelExporter
             bindings[j] = (joint, skin.InverseBindMatrices[j]);
         }
 
-        var modelMesh = document.Meshes[meshIndex];
-        var mesh = new SkinnedGltfMesh(modelMesh.Name);
-        var triangles = 0;
-        foreach (var primitive in modelMesh.Primitives)
+        var cacheKey = (meshIndex, bindings.Length);
+        if (!meshCache.TryGetValue(cacheKey, out var cached))
         {
-            var builder = mesh.UsePrimitive(ResolveMaterial(primitive, materials));
-            triangles += AddSkinnedTriangles(builder, primitive, bindings.Length);
+            var modelMesh = document.Meshes[meshIndex];
+            var mesh = new SkinnedGltfMesh(modelMesh.Name);
+            var triangles = 0;
+            foreach (var primitive in modelMesh.Primitives)
+            {
+                var builder = mesh.UsePrimitive(ResolveMaterial(primitive, materials));
+                triangles += AddSkinnedTriangles(builder, primitive, bindings.Length);
+            }
+
+            cached = (mesh, triangles);
+            meshCache.Add(cacheKey, cached);
         }
 
-        if (triangles == 0)
+        if (cached.Triangles == 0)
         {
             return 0;
         }
 
-        scene.AddSkinnedMesh(mesh, bindings);
-        return triangles;
+        var instance = scene.AddSkinnedMesh(cached.Mesh, bindings).WithName(node.Name);
+        if (BuildExtras(node, sky) is { } extras)
+        {
+            instance.WithExtras(extras);
+        }
+
+        return cached.Triangles;
     }
 
     private static int AddSkinnedTriangles(

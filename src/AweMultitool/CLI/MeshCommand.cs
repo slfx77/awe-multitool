@@ -32,11 +32,15 @@ public static class MeshCommand
         };
         var noEntitiesOption = new Option<bool>("--no-entities")
         {
-            Description = "Skip the sprite billboards placed by the level's .gam file",
+            Description = "Skip the sprite billboards and 3D bodies placed by the level's .gam file",
         };
         var iconsOption = new Option<bool>("--icons")
         {
             Description = "Also place editor icons for logic objects (cameras, patrol points, triggers)",
+        };
+        var scenarioOption = new Option<string?>("--scenario")
+        {
+            Description = "Use this .gam entity-file stem when a single OMT has multiple scenarios",
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
@@ -50,6 +54,7 @@ public static class MeshCommand
         command.Options.Add(collisionOption);
         command.Options.Add(noEntitiesOption);
         command.Options.Add(iconsOption);
+        command.Options.Add(scenarioOption);
         command.Options.Add(verboseOption);
 
         command.SetAction((parseResult, cancellationToken) => Task.FromResult(Execute(
@@ -59,6 +64,7 @@ public static class MeshCommand
             parseResult.GetValue(collisionOption),
             !parseResult.GetValue(noEntitiesOption),
             parseResult.GetValue(iconsOption),
+            parseResult.GetValue(scenarioOption),
             parseResult.GetValue(verboseOption),
             cancellationToken)));
 
@@ -67,14 +73,21 @@ public static class MeshCommand
 
     internal static int Execute(
         string input, string output, bool split, bool includeCollision,
-        bool includeSprites, bool includeEditorIcons, bool verbose,
+        bool includeSprites, bool includeEditorIcons, string? scenarioName, bool verbose,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         string[] files;
-        if (Directory.Exists(input))
+        var directoryInput = Directory.Exists(input);
+        if (directoryInput)
         {
+            if (scenarioName is not null)
+            {
+                AnsiConsole.MarkupLine("[red]Error:[/] --scenario can only be used with one OMT file; directory export expands every scenario.");
+                return 1;
+            }
+
             files = Directory.GetFiles(input, "*.omt", SearchOption.AllDirectories);
         }
         else if (File.Exists(input))
@@ -84,6 +97,12 @@ public static class MeshCommand
         else
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
+            return 1;
+        }
+
+        if (split && scenarioName is not null)
+        {
+            AnsiConsole.MarkupLine("[red]Error:[/] --scenario applies to assembled levels, not --split shape export.");
             return 1;
         }
 
@@ -125,38 +144,74 @@ public static class MeshCommand
                 }
                 else
                 {
-                    var assembly = LevelAssembler.Build(file, new LevelAssemblyOptions
+                    var levelOptions = new LevelAssemblyOptions
                     {
                         IncludeCollision = includeCollision,
                         IncludeSprites = includeSprites,
                         IncludeEntityMeshes = includeSprites,
                         IncludeEditorIcons = includeEditorIcons,
-                    });
+                    };
 
-                    var document = assembly.Document;
-                    var entities = assembly.SpriteCount + assembly.MeshCount > 0
-                        ? $", {assembly.SpriteCount} sprite(s) + {assembly.MeshCount} mesh(es) " +
-                          $"of {assembly.EntityCount} entit(ies)"
-                        : "";
-                    if (assembly.SkyContainer is { } skyName)
+                    var available = LevelAssembler.Scenarios(file);
+                    IReadOnlyList<LevelScenario?> selections;
+                    if (scenarioName is not null)
                     {
-                        entities += $", sky {skyName}";
+                        if (LevelAssembler.FindScenario(file, scenarioName) is not { } selected)
+                        {
+                            var names = available.Count == 0
+                                ? "none"
+                                : string.Join(", ", available.Select(static item => item.EntityStem));
+                            throw new InvalidOperationException(
+                                $"Unknown scenario '{scenarioName}' for {Path.GetFileName(file)}; available: {names}.");
+                        }
+
+                        selections = [selected];
+                    }
+                    else if (directoryInput && available.Count > 0)
+                    {
+                        selections = [.. available.Cast<LevelScenario?>()];
+                    }
+                    else
+                    {
+                        selections = [null];
                     }
 
-                    AnsiConsole.MarkupLine(
-                        $"[green]{Markup.Escape(stem)}[/] {shapes.Length} shape(s), " +
-                        $"{document.Materials.Count} material(s), {document.Textures.Count} texture(s), " +
-                        $"{document.TriangleCount:N0} triangles{entities}");
-
-                    foreach (var warning in assembly.Warnings)
+                    foreach (var selected in selections)
                     {
-                        AnsiConsole.MarkupLine($"  [yellow]{Markup.Escape(warning)}[/]");
-                    }
+                        var assembly = selected is null
+                            ? LevelAssembler.Build(file, levelOptions)
+                            : LevelAssembler.Build(selected, levelOptions);
+                        var document = assembly.Document;
+                        var entities = assembly.SpriteCount + assembly.MeshCount > 0
+                            ? $", {assembly.SpriteCount} sprite(s) + {assembly.MeshCount} mesh(es) " +
+                              $"of {assembly.EntityCount} entit(ies)"
+                            : "";
+                        if (assembly.SkyContainer is { } skyName)
+                        {
+                            entities += $", sky {skyName}";
+                        }
 
-                    totalTriangles += Write(document, output, stem, verbose, ref exported);
+                        var outputStem = selected is not null && selections.Count > 1 &&
+                                         !string.Equals(selected.EntityStem, stem, StringComparison.OrdinalIgnoreCase)
+                            ? $"{stem}--{selected.EntityStem}"
+                            : stem;
+                        var label = selected is null ? stem : $"{stem} [{selected.EntityStem}]";
+                        AnsiConsole.MarkupLine(
+                            $"[green]{Markup.Escape(label)}[/] {shapes.Length} shape(s), " +
+                            $"{document.Materials.Count} material(s), {document.Textures.Count} texture(s), " +
+                            $"{document.TriangleCount:N0} triangles{entities}");
+
+                        foreach (var warning in assembly.Warnings)
+                        {
+                            AnsiConsole.MarkupLine($"  [yellow]{Markup.Escape(warning)}[/]");
+                        }
+
+                        totalTriangles += Write(document, output, outputStem, verbose, ref exported);
+                    }
                 }
             }
-            catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or IOException)
+            catch (Exception ex) when (
+                ex is InvalidDataException or InvalidOperationException or NotSupportedException or IOException)
             {
                 failed++;
                 AnsiConsole.MarkupLine($"[red]{Markup.Escape(stem)}: {Markup.Escape(ex.Message)}[/]");

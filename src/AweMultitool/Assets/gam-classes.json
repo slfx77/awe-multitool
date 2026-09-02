@@ -1,4 +1,7 @@
 {
+ "game": "jn1",
+ "title": "Jimmy Neutron: Boy Genius",
+ "executable": "Neutron.exe",
  "classes": [
   {
    "code": "3ABD",
@@ -14,17 +17,21 @@
   {
    "code": "3AIT",
    "class": "C3DAITrigger",
-   "ctor": "0x40ba70"
+   "ctor": "0x40ba70",
+   "editorOnly": true
   },
   {
    "code": "3ANI",
    "class": "C3DAnimatedSprite",
-   "ctor": "0x40e880"
+   "ctor": "0x40e880",
+   "spriteGate": "InitallyVisible"
   },
   {
    "code": "3ARR",
    "class": "C3DArrow",
-   "ctor": "0x40f2d0"
+   "ctor": "0x40f2d0",
+   "editorOnly": true,
+   "selfShows": "storyGate"
   },
   {
    "code": "3BAL",
@@ -77,7 +84,8 @@
   {
    "code": "3CAM",
    "class": "C3DCutSceneCamera",
-   "ctor": "0x415abd"
+   "ctor": "0x415abd",
+   "editorOnly": true
   },
   {
    "code": "3CAR",
@@ -92,7 +100,9 @@
   {
    "code": "3CHK",
    "class": "C3DCheckPoint",
-   "ctor": "0x414247"
+   "ctor": "0x414247",
+   "editorOnly": true,
+   "selfShows": "activation"
   },
   {
    "code": "3CIN",
@@ -294,7 +304,8 @@
   {
    "code": "3LEA",
    "class": "C3DLeaves",
-   "ctor": "0x42c6f0"
+   "ctor": "0x42c6f0",
+   "ignoresGamSprite": true
   },
   {
    "code": "3LIB",
@@ -315,7 +326,8 @@
   {
    "code": "3MCA",
    "class": "C3DMultiCutScene",
-   "ctor": "0x4308d0"
+   "ctor": "0x4308d0",
+   "editorOnly": true
   },
   {
    "code": "3MEP",
@@ -351,7 +363,8 @@
   {
    "code": "3MUS",
    "class": "C3DMusicTrigger",
-   "ctor": "0x431a20"
+   "ctor": "0x431a20",
+   "editorOnly": true
   },
   {
    "code": "3MUT",
@@ -374,7 +387,8 @@
   {
    "code": "3NEU",
    "class": "C3DNeutron",
-   "ctor": "0x4329a0"
+   "ctor": "0x4329a0",
+   "ignoresGamSprite": true
   },
   {
    "code": "3NIC",
@@ -401,7 +415,8 @@
   {
    "code": "3PAT",
    "class": "C3DPatrolPoint",
-   "ctor": "0x434b30"
+   "ctor": "0x434b30",
+   "editorOnly": true
   },
   {
    "code": "3PEN",
@@ -419,7 +434,9 @@
   {
    "code": "3PIC",
    "class": "C3DPickupItem",
-   "ctor": "0x4358b0"
+   "ctor": "0x4358b0",
+   "editorOnly": true,
+   "spriteGate": "InitallyActive"
   },
   {
    "code": "3PIR",
@@ -450,7 +467,8 @@
   {
    "code": "3RED",
    "class": "C3DRedNeutron",
-   "ctor": "0x43c370"
+   "ctor": "0x43c370",
+   "ignoresGamSprite": true
   },
   {
    "code": "3ROC",
@@ -520,7 +538,8 @@
   {
    "code": "3SOU",
    "class": "C3DSoundEffect",
-   "ctor": "0x440e20"
+   "ctor": "0x440e20",
+   "editorOnly": true
   },
   {
    "code": "3SPA",
@@ -634,7 +653,8 @@
   {
    "code": "3TRI",
    "class": "C3DTrigger",
-   "ctor": "0x446f07"
+   "ctor": "0x446f07",
+   "editorOnly": true
   },
   {
    "code": "3TRO",
@@ -684,12 +704,14 @@
   {
    "code": "LOAD",
    "class": "C3DLoadLevel",
-   "ctor": "0x457b10"
+   "ctor": "0x457b10",
+   "editorOnly": true
   },
   {
    "code": "STRT",
    "class": "C3DStartPoint",
-   "ctor": "0x442398"
+   "ctor": "0x442398",
+   "editorOnly": true
   }
  ],
  "levelSkies": {

@@ -1,0 +1,1582 @@
+{
+ "game": "jn2",
+ "title": "Jimmy Neutron vs. Jimmy Negatron",
+ "executable": "Neutron2.exe",
+ "classes": [
+  {
+   "code": "3AIJ",
+   "class": "C3DAIJimmy",
+   "ctor": "0x416af0",
+   "grn": "jimmybase.grn",
+   "grnFiles": [
+    "jimmyAhhrrgg.grn",
+    "jimmyawn.grn",
+    "jimmybase.grn",
+    "jimmybuttons.grn",
+    "jimmyExcited.grn",
+    "jimmyfullstop.grn",
+    "jimmyfulltalk.grn",
+    "jimmyidle.grn",
+    "jimmylever.grn",
+    "jimmyorderpizza.grn",
+    "jimmyproud.grn",
+    "jimmyscared.grn",
+    "jimmyscaredtalk.grn",
+    "jimmysit.grn",
+    "jimmyspork.grn",
+    "jimmytalkbody.grn",
+    "jimmytalkexcited.grn",
+    "jimmytalkherman.grn",
+    "jimmytime.grn",
+    "jimmytimetravel.grn",
+    "jimmywalk.grn"
+   ]
+  },
+  {
+   "code": "3AIO",
+   "class": "C3DAIOmtObj",
+   "ctor": "0x4171a0"
+  },
+  {
+   "code": "3AIT",
+   "class": "C3DAITrigger",
+   "ctor": "0x418000",
+   "sprite": "icons.omt",
+   "spriteIndex": 9,
+   "editorOnly": true
+  },
+  {
+   "code": "3ANI",
+   "class": "C3DAnimatedSprite",
+   "ctor": "0x41f910",
+   "sprite": "sprites.omt",
+   "spriteIndex": 36,
+   "spriteGate": "InitallyVisible"
+  },
+  {
+   "code": "3ARR",
+   "class": "C3DArrow",
+   "ctor": "0x420350",
+   "sprite": "sprites.omt",
+   "spriteIndex": 33,
+   "editorOnly": true,
+   "selfShows": "storyGate"
+  },
+  {
+   "code": "3ASE",
+   "class": "C3DASEObj",
+   "ctor": "0x4207e0",
+   "ase": "flamestop.ase",
+   "aseFiles": [
+    "flamemove.ase",
+    "flamestop.ase"
+   ]
+  },
+  {
+   "code": "3BAL",
+   "class": "C3DBalloon",
+   "ctor": "0x421300",
+   "sprite": "sprites.omt",
+   "spriteIndex": 298
+  },
+  {
+   "code": "3BAS",
+   "class": "C3DBaseball",
+   "ctor": "0x421850"
+  },
+  {
+   "code": "3BEN",
+   "class": "C3DBenny",
+   "ctor": "0x421be0",
+   "ase": "bennystop.ase",
+   "aseFiles": [
+    "bennystop.ase",
+    "bennywipe.ase"
+   ]
+  },
+  {
+   "code": "3BON",
+   "class": "C3DBone",
+   "ctor": "0x421f70"
+  },
+  {
+   "code": "3BOT",
+   "class": "C3DBot",
+   "ctor": "0x422250",
+   "ase": "goofbotstop.ase",
+   "aseFiles": [
+    "goofbootfly.ase",
+    "goofbotshoot.ase",
+    "goofbotstop.ase"
+   ]
+  },
+  {
+   "code": "3BUB",
+   "class": "C3DBubble",
+   "ctor": "0x423130"
+  },
+  {
+   "code": "3BUG",
+   "class": "C3DFlyingBug",
+   "ctor": "0x433340",
+   "ase": "bugstop.ase",
+   "aseFiles": [
+    "bugfly.ase",
+    "bugstop.ase"
+   ]
+  },
+  {
+   "code": "3BUT",
+   "class": "C3DButton",
+   "ctor": "0x4238e0",
+   "ase": "Up.ase",
+   "aseFiles": [
+    "buttondown.ase",
+    "buttondownship.ase",
+    "buttonup.ase",
+    "buttonupship.ase",
+    "Down.ase",
+    "Up.ase"
+   ]
+  },
+  {
+   "code": "3BUU",
+   "class": "C3DBub",
+   "ctor": "0x422cf0",
+   "sprite": "sprites.omt",
+   "spriteIndex": 26
+  },
+  {
+   "code": "3CAM",
+   "class": "C3DCutSceneCamera",
+   "ctor": "0x429f30",
+   "editorOnly": true
+  },
+  {
+   "code": "3CAR",
+   "class": "C3DCarl",
+   "ctor": "0x425840",
+   "ase": "carlstop.ase",
+   "aseFiles": [
+    "carldrink.ase",
+    "carlgrow.ase",
+    "carlrun.ase",
+    "carlstop.ase",
+    "carlstopsmall.ase",
+    "carltalk.ase",
+    "carlwalk.ase",
+    "cranecable.ase",
+    "giantcarleat.ase",
+    "giantcarlkong.ase",
+    "giantcarlshrink.ase",
+    "giantcarlstop.ase",
+    "giantcarltalk.ase",
+    "giantcarlwalk.ase"
+   ]
+  },
+  {
+   "code": "3CHK",
+   "class": "C3DCheckPoint",
+   "ctor": "0x426d50",
+   "sprite": "sprites.omt",
+   "spriteIndex": 206,
+   "editorOnly": true
+  },
+  {
+   "code": "3CIN",
+   "class": "C3DCindy",
+   "ctor": "0x427600",
+   "grn": "cindybase.grn",
+   "grnFiles": [
+    "cindybase.grn",
+    "cindydrinkflurp.grn",
+    "cindyholdflurp.grn",
+    "cindyidle.grn",
+    "cindyinlove.grn",
+    "cindyloveidle.grn",
+    "cindylovetalk.grn",
+    "cindystop.grn",
+    "cindytalk.grn",
+    "cindytalkdis.grn",
+    "cindytalkflurp.grn",
+    "cindywalk.grn"
+   ]
+  },
+  {
+   "code": "3CON",
+   "class": "C3DCone",
+   "ctor": "0x427b60",
+   "sprite": "sprites.omt",
+   "spriteIndex": 41
+  },
+  {
+   "code": "3COR",
+   "class": "C3DCorona",
+   "ctor": "0x428150",
+   "sprite": "sprites.omt",
+   "spriteIndex": 36
+  },
+  {
+   "code": "3COV",
+   "class": "C3DConveyor",
+   "ctor": "0x427d80",
+   "omt": "objects.omt",
+   "omtIndex": 33
+  },
+  {
+   "code": "3CRA",
+   "class": "C3DCrane",
+   "ctor": "0x4285b0"
+  },
+  {
+   "code": "3CRB",
+   "class": "C3DCraneBoom",
+   "ctor": "0x428940",
+   "omt": "objects.omt",
+   "omtIndex": 6,
+   "ase": "3darrow.ase",
+   "aseFiles": [
+    "3darrow.ase",
+    "craneclawclosed.ase",
+    "craneclawopen.ase"
+   ]
+  },
+  {
+   "code": "3CUB",
+   "class": "C3DCube",
+   "ctor": "0x499650"
+  },
+  {
+   "code": "3DAI",
+   "class": "C3DAI",
+   "ctor": "0x410b30"
+  },
+  {
+   "code": "3DIN",
+   "class": "C3DDino",
+   "ctor": "0x42b7a0",
+   "ase": "dinoshockstop.ase",
+   "aseFiles": [
+    "dinoshock.ase",
+    "dinoshockstop.ase",
+    "raptorshock.ase"
+   ],
+   "grn": "trexbase.grn",
+   "grnFiles": [
+    "raptorattack.grn",
+    "raptorbase.grn",
+    "raptordeath.grn",
+    "raptorrun.grn",
+    "raptorshadowbase.grn",
+    "raptorshadowmove.grn",
+    "raptorshadowstop.grn",
+    "raptorsize.grn",
+    "raptorstop.grn",
+    "trexbase.grn",
+    "trexfall.grn",
+    "trexpickup.grn",
+    "trexplay.grn",
+    "trexshadowbase.grn",
+    "trexshadowmove.grn",
+    "trexshadowstop.grn",
+    "trexsize.grn",
+    "trexstop.grn",
+    "trextalk.grn",
+    "trexwalk.grn"
+   ]
+  },
+  {
+   "code": "3DOR",
+   "class": "C3DYokDoor",
+   "ctor": "0x47f800"
+  },
+  {
+   "code": "3DUD",
+   "class": "C3DDoorUpDown",
+   "ctor": "0x42d660",
+   "ase": "doorfowl.ase",
+   "aseFiles": [
+    "doorfowl.ase"
+   ]
+  },
+  {
+   "code": "3ELE",
+   "class": "C3DElectron",
+   "ctor": "0x42df20",
+   "sprite": "sprites.omt",
+   "spriteIndex": 219
+  },
+  {
+   "code": "3ENE",
+   "class": "C3DEnemy",
+   "ctor": "0x42e610",
+   "grn": "ghostbase.grn",
+   "grnFiles": [
+    "ghostbase.grn",
+    "ghostfall.grn",
+    "ghostnummeybase.grn",
+    "ghostnummeyfall.grn",
+    "ghostnummeyrun.grn",
+    "ghostnummeytrip.grn",
+    "ghoststop.grn",
+    "ghostwalk.grn",
+    "mummybase.grn",
+    "mummydead.grn",
+    "mummyfall.grn",
+    "mummyhit.grn",
+    "mummyrest.grn",
+    "mummyrun.grn",
+    "mummyswing.grn",
+    "mummywalk.grn",
+    "nummeybase.grn",
+    "nummeyfly.grn",
+    "nummeyflyerbase.grn",
+    "nummeyflytalk.grn",
+    "nummeylaugh.grn",
+    "nummeypushbuttons.grn",
+    "nummeyscooter.grn",
+    "nummeyscooterbase.grn",
+    "nummeyscootertalk.grn",
+    "nummeystop.grn",
+    "nummeytalk.grn",
+    "nummeywalk.grn"
+   ]
+  },
+  {
+   "code": "3EPR",
+   "class": "C3DEnergyProjectile",
+   "ctor": "0x430640",
+   "sprite": "retainedsprites.omt",
+   "spriteIndex": 20
+  },
+  {
+   "code": "3FAD",
+   "class": "C3DFadeObject",
+   "ctor": "0x431180",
+   "sprite": "icons.omt",
+   "spriteIndex": 9,
+   "editorOnly": true
+  },
+  {
+   "code": "3FAN",
+   "class": "C3DFan",
+   "ctor": "0x4314d0",
+   "ase": "fan.ase",
+   "aseFiles": [
+    "fan.ase",
+    "firestrato.ase",
+    "firestrato2.ase"
+   ]
+  },
+  {
+   "code": "3FIS",
+   "class": "C3DFish",
+   "ctor": "0x431df0",
+   "ase": "dolphinstop.ase",
+   "aseFiles": [
+    "dolphinstop.ase",
+    "dolphinswim.ase"
+   ]
+  },
+  {
+   "code": "3FLY",
+   "class": "C3DFlyingCamera",
+   "ctor": "0x433720"
+  },
+  {
+   "code": "3FOG",
+   "class": "C3DFogTrigger",
+   "ctor": "0x435fd0",
+   "sprite": "icons.omt",
+   "spriteIndex": 12,
+   "editorOnly": true
+  },
+  {
+   "code": "3FOW",
+   "class": "C3DFowl",
+   "ctor": "0x436540",
+   "grn": "fowlbase.grn",
+   "grnFiles": [
+    "fowlbase.grn",
+    "fowldino.grn",
+    "fowlidle.grn",
+    "fowlstop.grn",
+    "fowltalk.grn",
+    "fowltalknorm.grn"
+   ]
+  },
+  {
+   "code": "3GEM",
+   "class": "C3DGem",
+   "ctor": "0x436fe0",
+   "grn": "gembase.grn",
+   "grnFiles": [
+    "gembase.grn"
+   ]
+  },
+  {
+   "code": "3GOD",
+   "class": "C3DGoddard",
+   "ctor": "0x4383d0",
+   "grn": "goddbase.grn",
+   "grnFiles": [
+    "goddafterburn.grn",
+    "goddbase.grn",
+    "goddcatchwingrocket.grn",
+    "goddchase.grn",
+    "godddish.grn",
+    "goddfixrocket.grn",
+    "goddfly.grn",
+    "goddjump.grn",
+    "goddplay.grn",
+    "goddpoint.grn",
+    "goddrocket.grn",
+    "goddshadow.grn",
+    "goddsit.grn",
+    "goddsniff.grn",
+    "goddstop.grn",
+    "goddstopshort.grn",
+    "goddwalk.grn",
+    "goddwave.grn",
+    "headspinbase.grn"
+   ]
+  },
+  {
+   "code": "3GRN",
+   "class": "C3DAIGranny",
+   "ctor": "0x415e00",
+   "grn": "nummeybase.grn",
+   "grnFiles": [
+    "nummeybase.grn",
+    "nummeystop.grn",
+    "nummeytalk.grn",
+    "nummeywalk.grn"
+   ]
+  },
+  {
+   "code": "3GRO",
+   "class": "C3DGrannyObj",
+   "ctor": "0x43b5f0",
+   "ase": "rope01.ase",
+   "aseFiles": [
+    "rope01.ase"
+   ],
+   "grn": "newgunbase.grn",
+   "grnFiles": [
+    "newgunbase.grn"
+   ]
+  },
+  {
+   "code": "3GRT",
+   "class": "C3DGreenThingie",
+   "ctor": "0x43d0f0",
+   "sprite": "sprites.omt",
+   "spriteIndex": 295
+  },
+  {
+   "code": "3GWA",
+   "class": "C3DGiantWasp",
+   "ctor": "0x437ad0",
+   "ase": "waspstop.ase",
+   "aseFiles": [
+    "waspmove.ase",
+    "waspstop.ase"
+   ]
+  },
+  {
+   "code": "3HEL",
+   "class": "C3DHelpSound",
+   "ctor": "0x43d720",
+   "sprite": "sprites.omt",
+   "spriteIndex": 303
+  },
+  {
+   "code": "3HER",
+   "class": "C3DHerman",
+   "ctor": "0x43e2a0",
+   "grn": "hermanbase.grn",
+   "grnFiles": [
+    "hermananalyze.grn",
+    "hermanattack1.grn",
+    "hermanattack2.grn",
+    "hermanattack3.grn",
+    "hermanbase.grn",
+    "hermanbeforerun.grn",
+    "hermandies.grn",
+    "hermanhalt.grn",
+    "hermanhit.grn",
+    "hermanlaugh.grn",
+    "hermanlook.grn",
+    "hermanmail.grn",
+    "hermanneedsaholiday.grn",
+    "hermanrun.grn",
+    "hermanspinin.grn",
+    "hermanspinout.grn",
+    "hermanstop.grn",
+    "hermantalk.grn",
+    "hermanthinksmove.grn",
+    "hermanthinksstop.grn",
+    "hermanturngrab.grn",
+    "hermanturnspeak.grn",
+    "hermanwalk.grn"
+   ]
+  },
+  {
+   "code": "3HOO",
+   "class": "C3DHook",
+   "ctor": "0x43f010",
+   "ase": "hook.ase",
+   "aseFiles": [
+    "hook.ase"
+   ]
+  },
+  {
+   "code": "3HOV",
+   "class": "C3DHoverCycle",
+   "ctor": "0x43f750",
+   "ase": "godflycycle.ase",
+   "aseFiles": [
+    "godflycycle.ase"
+   ]
+  },
+  {
+   "code": "3HUG",
+   "class": "C3DHugh",
+   "ctor": "0x4419f0",
+   "ase": "hughstop.ase",
+   "aseFiles": [
+    "hughstop.ase",
+    "hughtalk.ase",
+    "hughwalk.ase"
+   ]
+  },
+  {
+   "code": "3HUM",
+   "class": "C3DHumphrey",
+   "ctor": "0x441cf0",
+   "ase": "humpstop.ase",
+   "aseFiles": [
+    "humprun.ase",
+    "humpsleep.ase",
+    "humpstop.ase",
+    "humpwalk.ase"
+   ]
+  },
+  {
+   "code": "3JEE",
+   "class": "C3DJeep",
+   "ctor": "0x4420d0"
+  },
+  {
+   "code": "3JFI",
+   "class": "C3DJetpackFire",
+   "ctor": "0x443500",
+   "ase": "jetpack01.ase",
+   "aseFiles": [
+    "jetpack01.ase",
+    "jetpackexpand.ase",
+    "jetpacksmallflame.ase"
+   ]
+  },
+  {
+   "code": "3JIM",
+   "class": "C3DJimmy",
+   "ctor": "0x443830",
+   "ase": "energybubble.ase",
+   "aseFiles": [
+    "energybubble.ase",
+    "stratobubble.ase",
+    "vrtankbubble.ase"
+   ],
+   "grn": "jimmybase.grn",
+   "grnFiles": [
+    "jimmyafterburn.grn",
+    "jimmyAhhrrgg.grn",
+    "jimmyawn.grn",
+    "jimmybase.grn",
+    "jimmybuttons.grn",
+    "jimmyclimbrope.grn",
+    "jimmyExcited.grn",
+    "jimmyfacestop.grn",
+    "jimmyfall.grn",
+    "jimmyfence.grn",
+    "jimmyfloat.grn",
+    "jimmyfly.grn",
+    "jimmyfullbackpedal.grn",
+    "jimmyfullburpgunstop.grn",
+    "jimmyfullgunpoint.grn",
+    "jimmyfullgunshoot.grn",
+    "jimmyfullleft.grn",
+    "jimmyfullleftburpgun.grn",
+    "jimmyfulllefthold.grn",
+    "jimmyfullleftholdgun.grn",
+    "jimmyfullright.grn",
+    "jimmyfullrightburpgun.grn",
+    "jimmyfullrighthold.grn",
+    "jimmyfullrightholdgun.grn",
+    "jimmyfullrun.grn",
+    "jimmyfullrunburpgun.grn",
+    "jimmyfullrungun.grn",
+    "jimmyfullrunhold.grn",
+    "jimmyfullstop.grn",
+    "jimmyfullstophold.grn",
+    "jimmyfulltalk.grn",
+    "jimmygetfrombackpack.grn",
+    "jimmygetpda.grn",
+    "jimmygiveflurp.grn",
+    "jimmyhit.grn",
+    "jimmyidle.grn",
+    "jimmyinvent.grn",
+    "jimmyjump.grn",
+    "jimmyjumpgun.grn",
+    "jimmyjumpjoy.grn",
+    "jimmyladder.grn",
+    "jimmylever.grn",
+    "jimmylookpda.grn",
+    "jimmylowerbackpedal.grn",
+    "jimmylowerleft.grn",
+    "jimmylowerright.grn",
+    "jimmylowerrun.grn",
+    "jimmylowerstop.grn",
+    "jimmylowerwalk.grn",
+    "jimmyno.grn",
+    "jimmyorderpizza.grn",
+    "jimmypickup.grn",
+    "jimmypickup2.grn",
+    "jimmypickupfloor.grn",
+    "jimmypickupglasses.grn",
+    "jimmyproud.grn",
+    "jimmyputinbackpack.grn",
+    "jimmyscared.grn",
+    "jimmyscaredtalk.grn",
+    "jimmyscooter.grn",
+    "jimmyscooterstop.grn",
+    "jimmyshock.grn",
+    "jimmyshootgun.grn",
+    "jimmysit.grn",
+    "jimmysitpanic.grn",
+    "jimmysitwave.grn",
+    "jimmyslide.grn",
+    "jimmyspork.grn",
+    "jimmyswim.grn",
+    "jimmyswing.grn",
+    "jimmytalkbody.grn",
+    "jimmytalkexcited.grn",
+    "jimmytalkherman.grn",
+    "jimmytalkpda.grn",
+    "jimmyupperbazooka.grn",
+    "jimmyupperpointgun.grn",
+    "jimmyupperrun.grn",
+    "jimmyupperrungun.grn",
+    "jimmyupperrunhold.grn",
+    "jimmyupperstop.grn",
+    "jimmyupperstopgun.grn",
+    "jimmyupperstophold.grn",
+    "jimmyupperwalk.grn",
+    "megaburpgun.grn",
+    "newgunbase.grn",
+    "PDA.grn",
+    "Shades.grn"
+   ]
+  },
+  {
+   "code": "3LCO",
+   "class": "C3DLightCone",
+   "ctor": "0x44fbb0",
+   "ase": "lightcone.ase",
+   "aseFiles": [
+    "lightcone.ase"
+   ]
+  },
+  {
+   "code": "3LEA",
+   "class": "C3DLeaves",
+   "ctor": "0x44f0b0",
+   "sprite": "sprites.omt",
+   "spriteIndex": 49,
+   "ignoresGamSprite": true
+  },
+  {
+   "code": "3LIB",
+   "class": "C3DLibby",
+   "ctor": "0x44f720",
+   "ase": "libystop.ase",
+   "aseFiles": [
+    "libbyvox.ase",
+    "libyrun.ase",
+    "libystop.ase",
+    "libytalk.ase",
+    "libyvoxstop.ase",
+    "libywalk.ase"
+   ]
+  },
+  {
+   "code": "3LIG",
+   "class": "C3DLight",
+   "ctor": "0x49a280"
+  },
+  {
+   "code": "3LIO",
+   "class": "C3DLightObj",
+   "ctor": "0x450330",
+   "sprite": "sprites.omt",
+   "spriteIndex": 36,
+   "spriteGate": "Activated"
+  },
+  {
+   "code": "3LUN",
+   "class": "C3DLunarLander",
+   "ctor": "0x4509a0",
+   "ase": "lunerlanderstop.ase",
+   "aseFiles": [
+    "lunerlander.ase",
+    "lunerlandercrash.ase",
+    "lunerlanderhover.ase",
+    "lunerlanderland.ase",
+    "lunerlanderstop.ase",
+    "lunerlanderthrust.ase"
+   ]
+  },
+  {
+   "code": "3MCA",
+   "class": "C3DMultiCutSceneCamera",
+   "ctor": "0x456de0",
+   "sprite": "icons.omt",
+   "spriteIndex": 7,
+   "editorOnly": true
+  },
+  {
+   "code": "3MEO",
+   "class": "C3DMenuObject",
+   "ctor": "0x451b10",
+   "omt": "objects.omt",
+   "omtIndex": 16
+  },
+  {
+   "code": "3MIN",
+   "class": "C3DMine",
+   "ctor": "0x451e70",
+   "sprite": "sprites.omt",
+   "spriteIndex": 44
+  },
+  {
+   "code": "3MOB",
+   "class": "C3DMovingBlocks",
+   "ctor": "0x4551d0",
+   "omt": "objects.omt",
+   "omtIndex": 32
+  },
+  {
+   "code": "3MOM",
+   "class": "C3DJudy",
+   "ctor": "0x44e8f0",
+   "ase": "judystop.ase",
+   "aseFiles": [
+    "judystop.ase",
+    "judytalk.ase",
+    "judywalk.ase"
+   ]
+  },
+  {
+   "code": "3MOP",
+   "class": "C3DMovingPlatform",
+   "ctor": "0x455810"
+  },
+  {
+   "code": "3MOR",
+   "class": "C3DMovableRock",
+   "ctor": "0x454cf0",
+   "omt": "objects.omt",
+   "omtIndex": 27
+  },
+  {
+   "code": "3MUS",
+   "class": "C3DMusicTrigger",
+   "ctor": "0x458d60",
+   "sprite": "icons.omt",
+   "spriteIndex": 11,
+   "editorOnly": true
+  },
+  {
+   "code": "3NC2",
+   "class": "C3DNeuCar2",
+   "ctor": "0x4594f0",
+   "ase": "car.ase",
+   "aseFiles": [
+    "car.ase"
+   ]
+  },
+  {
+   "code": "3NCA",
+   "class": "C3DNeuCar",
+   "ctor": "0x459210",
+   "ase": "car.ase",
+   "aseFiles": [
+    "car.ase"
+   ]
+  },
+  {
+   "code": "3NEU",
+   "class": "C3DNeutron",
+   "ctor": "0x4597d0",
+   "ignoresGamSprite": true
+  },
+  {
+   "code": "3NIC",
+   "class": "C3DNick",
+   "ctor": "0x45a350",
+   "ase": "nickstop.ase",
+   "aseFiles": [
+    "board.ase",
+    "nickcoin.ase",
+    "nickstop.ase",
+    "nickwalk.ase"
+   ]
+  },
+  {
+   "code": "3NUM",
+   "class": "C3DNumey",
+   "ctor": "0x45ab70",
+   "grn": "nummeybase.grn",
+   "grnFiles": [
+    "numflyair.grn",
+    "nummeybase.grn",
+    "nummeydoom.grn",
+    "nummeyflipsinair.grn",
+    "nummeylaugh.grn",
+    "nummeypushbuttons.grn",
+    "nummeystop.grn",
+    "nummeytalk.grn",
+    "nummeywalk.grn",
+    "nummyarogant.grn",
+    "nummyaroganttalk.grn",
+    "NummyFlail.grn",
+    "nummygiveflurp.grn",
+    "nummylaughfowl.grn",
+    "nummymadidle.grn",
+    "nummyreallymad.grn",
+    "nummytalkmad.grn"
+   ]
+  },
+  {
+   "code": "3OMT",
+   "class": "C3DOmtObj",
+   "ctor": "0x45b270"
+  },
+  {
+   "code": "3PAT",
+   "class": "C3DPatrolPoint",
+   "ctor": "0x45c4c0",
+   "sprite": "icons.omt",
+   "spriteIndex": 6,
+   "editorOnly": true
+  },
+  {
+   "code": "3PEN",
+   "class": "C3DPendulum",
+   "ctor": "0x45cc60",
+   "ase": "pendulum.ase",
+   "aseFiles": [
+    "pendulum.ase",
+    "swinghood.ase"
+   ]
+  },
+  {
+   "code": "3PHO",
+   "class": "C3DPhoneBooth",
+   "ctor": "0x45d8a0",
+   "omt": "phone.omt",
+   "omtIndex": 0
+  },
+  {
+   "code": "3PIC",
+   "class": "C3DPickupItem",
+   "ctor": "0x45dc00",
+   "editorOnly": true,
+   "spriteGate": "InitallyActive"
+  },
+  {
+   "code": "3PLA",
+   "class": "C3DPlanet",
+   "ctor": "0x45fa90",
+   "ase": "pointarrow.ase",
+   "aseFiles": [
+    "pointarrow.ase"
+   ],
+   "sprite": "sprites.omt",
+   "spriteIndex": 200
+  },
+  {
+   "code": "3POL",
+   "class": "C3DPolygon",
+   "ctor": "0x49b340"
+  },
+  {
+   "code": "3PRO",
+   "class": "C3DProjectile",
+   "ctor": "0x466d00"
+  },
+  {
+   "code": "3PTE",
+   "class": "C3DPtero",
+   "ctor": "0x4671b0",
+   "ase": "PTerostop.ase",
+   "aseFiles": [
+    "dinoshockstop.ase",
+    "PTerofall.ase",
+    "PTerofly.ase",
+    "pteroshock.ase",
+    "PTerostop.ase",
+    "PTerotalk.ase"
+   ]
+  },
+  {
+   "code": "3RAD",
+   "class": "C3DRadar",
+   "ctor": "0x468180",
+   "sprite": "retainedsprites.omt",
+   "spriteIndex": 27
+  },
+  {
+   "code": "3RCK",
+   "class": "C3DRocket",
+   "ctor": "0x469df0",
+   "omt": "objects.omt",
+   "omtIndex": 15
+  },
+  {
+   "code": "3RED",
+   "class": "C3DRedNeutron",
+   "ctor": "0x469040",
+   "ignoresGamSprite": true
+  },
+  {
+   "code": "3ROC",
+   "class": "C3DRocketShip",
+   "ctor": "0x46a290",
+   "ase": "Strato.ase",
+   "aseFiles": [
+    "Strato.ase",
+    "Stratoleft.ase",
+    "Stratolosewing.ase",
+    "Stratoright.ase"
+   ],
+   "grn": "chutebase.grn",
+   "grnFiles": [
+    "chutebase.grn",
+    "chutedrop.grn",
+    "chutemove.grn",
+    "chutestop.grn"
+   ]
+  },
+  {
+   "code": "3ROK",
+   "class": "C3DRock",
+   "ctor": "0x4699b0",
+   "omt": "objects.omt",
+   "omtIndex": 27
+  },
+  {
+   "code": "3ROP",
+   "class": "C3DRope",
+   "ctor": "0x46cd90",
+   "ase": "rope01.ase",
+   "aseFiles": [
+    "hookslide.ase",
+    "rope01.ase"
+   ]
+  },
+  {
+   "code": "3SAI",
+   "class": "C3DSailBoat",
+   "ctor": "0x46e040",
+   "omt": "objects.omt",
+   "omtIndex": 13
+  },
+  {
+   "code": "3SBB",
+   "class": "C3DSubBubble",
+   "ctor": "0x4747f0",
+   "ase": "subsphere.ase",
+   "aseFiles": [
+    "subsphere.ase"
+   ]
+  },
+  {
+   "code": "3SBU",
+   "class": "C3DBus",
+   "ctor": "0x4235f0",
+   "ase": "bus.ase",
+   "aseFiles": [
+    "bus.ase"
+   ]
+  },
+  {
+   "code": "3SCD",
+   "class": "C3DSchoolDoor",
+   "ctor": "0x46e420",
+   "ase": "doorfowl.ase",
+   "aseFiles": [
+    "doorfowl.ase"
+   ]
+  },
+  {
+   "code": "3SCR",
+   "class": "C3DLabScreen",
+   "ctor": "0x44ec70",
+   "ase": "screen.ase",
+   "aseFiles": [
+    "screen.ase"
+   ]
+  },
+  {
+   "code": "3SHA",
+   "class": "C3DShadow",
+   "ctor": "0x46e9f0"
+  },
+  {
+   "code": "3SHE",
+   "class": "C3DSheen",
+   "ctor": "0x46ecd0",
+   "grn": "sheenbase.grn",
+   "grnFiles": [
+    "sheenbase.grn",
+    "sheenidle.grn"
+   ]
+  },
+  {
+   "code": "3SHO",
+   "class": "C3DShock",
+   "ctor": "0x46f120"
+  },
+  {
+   "code": "3SHR",
+   "class": "C3DShrinkRay",
+   "ctor": "0x46f800",
+   "ase": "ray.ase",
+   "aseFiles": [
+    "ray.ase"
+   ]
+  },
+  {
+   "code": "3SHU",
+   "class": "C3DShrubbery",
+   "ctor": "0x46fc60",
+   "sprite": "sprites.omt",
+   "spriteIndex": 65
+  },
+  {
+   "code": "3SKY",
+   "class": "C3DSky",
+   "ctor": "0x49b8a0"
+  },
+  {
+   "code": "3SM1",
+   "class": "C3DSmoke",
+   "ctor": "0x470250",
+   "sprite": "sprites.omt",
+   "spriteIndex": 37
+  },
+  {
+   "code": "3SMO",
+   "class": "C3DSmokePuff",
+   "ctor": "0x4706a0",
+   "sprite": "sprites.omt",
+   "spriteIndex": 37
+  },
+  {
+   "code": "3SOU",
+   "class": "C3DSoundEffect",
+   "ctor": "0x470b50",
+   "sprite": "icons.omt",
+   "spriteIndex": 8,
+   "editorOnly": true
+  },
+  {
+   "code": "3SPA",
+   "class": "C3DSparkWire",
+   "ctor": "0x471300",
+   "ase": "powerlinestop.ase",
+   "aseFiles": [
+    "powerline.ase",
+    "powerlinestop.ase"
+   ]
+  },
+  {
+   "code": "3SPH",
+   "class": "C3DSphere",
+   "ctor": "0x49c0b0"
+  },
+  {
+   "code": "3SPK",
+   "class": "C3DSporky",
+   "ctor": "0x4719e0",
+   "ase": "sporkystop.ase",
+   "aseFiles": [
+    "sporkybagin.ase",
+    "sporkybagleave.ase",
+    "sporkybagout.ase",
+    "sporkyrun.ase",
+    "sporkystop.ase",
+    "sporkytalk.ase"
+   ]
+  },
+  {
+   "code": "3SPO",
+   "class": "C3DSpotLight",
+   "ctor": "0x4721f0",
+   "ase": "subspotlight.ase",
+   "aseFiles": [
+    "subspotlight.ase"
+   ]
+  },
+  {
+   "code": "3SPR",
+   "class": "C3DSphere",
+   "ctor": "0x49c0b0"
+  },
+  {
+   "code": "3SPW",
+   "class": "C3DSparrow",
+   "ctor": "0x471610",
+   "ase": "batstop.ase",
+   "aseFiles": [
+    "batsfly.ase",
+    "batstop.ase",
+    "sparrow.ase",
+    "sparrow2.ase",
+    "vulture01.ase",
+    "vulture02.ase"
+   ]
+  },
+  {
+   "code": "3SRO",
+   "class": "C3DSpriteObject",
+   "ctor": "0x472870",
+   "sprite": "sprites.omt",
+   "spriteIndex": 50,
+   "editorOnly": true,
+   "spriteGate": "InitiallyVisible"
+  },
+  {
+   "code": "3STE",
+   "class": "C3DSteamVent",
+   "ctor": "0x473db0",
+   "ase": "buttonup.ase",
+   "aseFiles": [
+    "buttondown.ase",
+    "buttonup.ase"
+   ]
+  },
+  {
+   "code": "3SUB",
+   "class": "C3DMiniSub",
+   "ctor": "0x4523e0",
+   "ase": "SUBstop.ase",
+   "aseFiles": [
+    "SUBclawpropeler.ase",
+    "SUBMOVE.ase",
+    "SUBstop.ase"
+   ]
+  },
+  {
+   "code": "3SWI",
+   "class": "C3DSwitch",
+   "ctor": "0x475360",
+   "ase": "switch.ase",
+   "aseFiles": [
+    "switch.ase"
+   ]
+  },
+  {
+   "code": "3SWN",
+   "class": "C3DSwingDoor",
+   "ctor": "0x474da0",
+   "ase": "doorcloset.ase",
+   "aseFiles": [
+    "doorcloset.ase"
+   ]
+  },
+  {
+   "code": "3TAR",
+   "class": "C3DMovingTarget",
+   "ctor": "0x456320"
+  },
+  {
+   "code": "3TEL",
+   "class": "C3DTeleportFX",
+   "ctor": "0x475d60",
+   "ase": "sfxteleport.ase",
+   "aseFiles": [
+    "sfxteleport.ase"
+   ]
+  },
+  {
+   "code": "3TER",
+   "class": "C3DTerrain",
+   "ctor": "0x49d0e0"
+  },
+  {
+   "code": "3TES",
+   "class": "C3DTesla",
+   "ctor": "0x475ff0",
+   "ase": "tesla.ase",
+   "aseFiles": [
+    "tesla.ase"
+   ]
+  },
+  {
+   "code": "3TEX",
+   "class": "C3DTextTrigger",
+   "ctor": "0x4767d0",
+   "sprite": "icons.omt",
+   "spriteIndex": 9,
+   "editorOnly": true
+  },
+  {
+   "code": "3TRA",
+   "class": "C3DTrampoline",
+   "ctor": "0x476cc0",
+   "ase": "trampoline.ase",
+   "aseFiles": [
+    "trampoline.ase",
+    "trampoline2.ase"
+   ]
+  },
+  {
+   "code": "3TRE",
+   "class": "C3DTree",
+   "ctor": "0x477fc0",
+   "sprite": "sprites.omt",
+   "spriteIndex": 16
+  },
+  {
+   "code": "3TRI",
+   "class": "C3DTrigger",
+   "ctor": "0x4781b0",
+   "editorOnly": true
+  },
+  {
+   "code": "3TRO",
+   "class": "C3DVRTrophy",
+   "ctor": "0x47c3c0",
+   "ase": "trophy.ase",
+   "aseFiles": [
+    "trophy.ase"
+   ]
+  },
+  {
+   "code": "3TRS",
+   "class": "C3DTrashCan",
+   "ctor": "0x477d80",
+   "omt": "objects.omt",
+   "omtIndex": 4
+  },
+  {
+   "code": "3TSP",
+   "class": "C3DTransportEffect",
+   "ctor": "0x477450",
+   "sprite": "sprites.omt",
+   "spriteIndex": 194,
+   "editorOnly": true,
+   "spriteGate": "InitiallyVisible"
+  },
+  {
+   "code": "3TSU",
+   "class": "C3DTsunami",
+   "ctor": "0x479a10",
+   "ase": "boulderStop.ase",
+   "aseFiles": [
+    "boulder.ase",
+    "boulderStop.ase",
+    "tsunami.ase"
+   ]
+  },
+  {
+   "code": "3ULT",
+   "class": "C3DUltraLord",
+   "ctor": "0x47a330",
+   "ase": "ultrastop.ase",
+   "aseFiles": [
+    "ultraflex.ase",
+    "ultraflex2.ase",
+    "ultraflex3.ase",
+    "ultragive.ase",
+    "ultrastop.ase",
+    "ultratalk.ase",
+    "ultrawalk.ase",
+    "ultrawhisper.ase"
+   ]
+  },
+  {
+   "code": "3VEH",
+   "class": "C3DVehicle",
+   "ctor": "0x49d370"
+  },
+  {
+   "code": "3VOR",
+   "class": "C3DVortex",
+   "ctor": "0x47a6f0",
+   "sprite": "icons.omt",
+   "spriteIndex": 1,
+   "editorOnly": true
+  },
+  {
+   "code": "3VRT",
+   "class": "C3DVRTank",
+   "ctor": "0x47aaf0",
+   "ase": "tankstop.ase",
+   "aseFiles": [
+    "tankfly.ase",
+    "tankstop.ase"
+   ]
+  },
+  {
+   "code": "3WAB",
+   "class": "C3DWaterButton",
+   "ctor": "0x47d3e0",
+   "ase": "Up.ase",
+   "aseFiles": [
+    "arrowbutton.ase",
+    "arrowbuttonin.ase",
+    "Down.ase",
+    "Up.ase"
+   ]
+  },
+  {
+   "code": "3WAT",
+   "class": "C3DWaterPlane",
+   "ctor": "0x47e420",
+   "ase": "cavewater.ase",
+   "aseFiles": [
+    "cavewater.ase",
+    "watertest.ase"
+   ]
+  },
+  {
+   "code": "3WBL",
+   "class": "C3DWaterBalloon",
+   "ctor": "0x47c780",
+   "sprite": "retainedsprites.omt",
+   "spriteIndex": 20
+  },
+  {
+   "code": "3WGU",
+   "class": "C3DWaterGun",
+   "ctor": "0x47e050",
+   "grn": "gun.grn",
+   "grnFiles": [
+    "gun.grn",
+    "jimmyjumpgun.grn",
+    "jimmyupperpointgun.grn",
+    "jimmyupperrungun.grn",
+    "jimmyupperstopgun.grn"
+   ]
+  },
+  {
+   "code": "3WHE",
+   "class": "C3DWheel",
+   "ctor": "0x4a0920"
+  },
+  {
+   "code": "L1_A",
+   "class": "CLevel01_AGame",
+   "ctor": "0x486580"
+  },
+  {
+   "code": "L1_B",
+   "class": "CLevel01_BGame",
+   "ctor": "0x486990"
+  },
+  {
+   "code": "L1_C",
+   "class": "CLevel01_CGame",
+   "ctor": "0x486d90"
+  },
+  {
+   "code": "L5B1",
+   "class": "CLevel05B1Game",
+   "ctor": "0x48c0a0"
+  },
+  {
+   "code": "LEV1",
+   "class": "CLevel01Game",
+   "ctor": "0x488560"
+  },
+  {
+   "code": "LEV6",
+   "class": "CLevel06Game",
+   "ctor": "0x48d250"
+  },
+  {
+   "code": "LEV7",
+   "class": "CLevel07Game",
+   "ctor": "0x48d610"
+  },
+  {
+   "code": "LOAD",
+   "class": "CLoadLevel",
+   "ctor": "0x48e370",
+   "sprite": "icons.omt",
+   "spriteIndex": 2,
+   "editorOnly": true
+  },
+  {
+   "code": "LPRO",
+   "class": "CLevelPromotion",
+   "ctor": "0x48da20"
+  },
+  {
+   "code": "LV1A",
+   "class": "CLevel01AGame",
+   "ctor": "0x4871b0"
+  },
+  {
+   "code": "LV1B",
+   "class": "CLevel01BGame",
+   "ctor": "0x4874f0"
+  },
+  {
+   "code": "LV1C",
+   "class": "CLevel01CGame",
+   "ctor": "0x487830"
+  },
+  {
+   "code": "LV2B",
+   "class": "CLevel02BGame",
+   "ctor": "0x488c70"
+  },
+  {
+   "code": "LV4A",
+   "class": "CLevel04AGame",
+   "ctor": "0x48a840"
+  },
+  {
+   "code": "LV4B",
+   "class": "CLevel04BGame",
+   "ctor": "0x48ac00"
+  },
+  {
+   "code": "LV4C",
+   "class": "CLevel04CGame",
+   "ctor": "0x48afe0"
+  },
+  {
+   "code": "LV4D",
+   "class": "CLevel04DGame",
+   "ctor": "0x48b490"
+  },
+  {
+   "code": "LV5A",
+   "class": "CLevel05AGame",
+   "ctor": "0x48bd60"
+  },
+  {
+   "code": "LV5B",
+   "class": "CLevel05BGame",
+   "ctor": "0x48c390"
+  },
+  {
+   "code": "LV5C",
+   "class": "CLevel05CGame",
+   "ctor": "0x48c680"
+  },
+  {
+   "code": "LV5F",
+   "class": "CLevel05FGame",
+   "ctor": "0x48c9b0"
+  },
+  {
+   "code": "LV6A",
+   "class": "CLevel06AGame",
+   "ctor": "0x48ce90"
+  },
+  {
+   "code": "MELE",
+   "class": "CMENUELEMENT",
+   "ctor": "0x4aa960"
+  },
+  {
+   "code": "STRT",
+   "class": "C3DStartPoint",
+   "ctor": "0x473750",
+   "sprite": "icons.omt",
+   "spriteIndex": 5,
+   "editorOnly": true
+  },
+  {
+   "code": "TRIG",
+   "class": "CTrigger",
+   "ctor": "0x4b8ea0"
+  },
+  {
+   "code": "TRIT",
+   "class": "CTriggerTimer",
+   "ctor": "0x4b9280"
+  },
+  {
+   "code": "VR01",
+   "class": "CLevelVR01",
+   "ctor": "0x48dcc0"
+  },
+  {
+   "code": "VR02",
+   "class": "CLevelVR02",
+   "ctor": "0x48dff0"
+  },
+  {
+   "code": "WAYP",
+   "class": "CWayPoint",
+   "ctor": "0x4b99d0"
+  }
+ ],
+ "levelSkies": {
+  "level1": "wintersky.omt",
+  "level1_a": "wintersky.omt",
+  "level1_b": "dusksky.omt",
+  "level1_c": "nightsky.omt",
+  "level1d": "skylevel1d.omt",
+  "level2": "bluesky3.omt",
+  "level3a": "bluesky3.omt",
+  "level3c": "skylevel5.omt",
+  "level4": "bluesky3.omt",
+  "level4a": "nightsky.omt",
+  "level4c": "bluesky3.omt",
+  "level5c": "skydowntown.omt",
+  "level5f": "skydowntown.omt",
+  "template": "bluesky3.omt",
+  "vr01": "skyvr01.omt"
+ },
+ "levelContainers": {
+  "level1": "level1.omt",
+  "level1_a": "level1_A.omt",
+  "level1_b": "level1_B.omt",
+  "level1_c": "level1_C.omt",
+  "level1b": "level1b.omt",
+  "level1c": "level1c.omt",
+  "level1d": "level1d.omt",
+  "level2": "level2.omt",
+  "level3": "level3.omt",
+  "level3a": "level3A.omt",
+  "level3b": "level3B.omt",
+  "level3c": "level3c.omt",
+  "level3d": "level3D.omt",
+  "level3e": "level3.omt",
+  "level4": "level4.omt",
+  "level4a": "level4a.omt",
+  "level4b": "level4b.omt",
+  "level4c": "level4c.omt",
+  "level5": "level5.omt",
+  "level5a": "level5a.omt",
+  "level5b": "level5b.omt",
+  "level5b1": "level5b1.omt",
+  "level5c": "level5c.omt",
+  "level5d": "level5.omt",
+  "level5e": "level5.omt",
+  "level5f": "level5c.omt",
+  "promotion": "Bonus01.omt",
+  "template": "level2.omt",
+  "vr01": "vr01.omt",
+  "vr02": "vr02.omt"
+ }
+}

@@ -82,6 +82,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Assets\ase-classes.json" />
     <EmbeddedResource Include="Assets\gam-classes.json" />
+    <EmbeddedResource Include="Assets\gam-classes-jn2.json" />
   </ItemGroup>
 
   <!-- How long each kind of scene record is. A scene file carries no lengths at all, so without

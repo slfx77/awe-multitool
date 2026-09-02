@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using AweMultitool.Core.Formats.Archives;
+using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
@@ -50,10 +51,28 @@ public sealed record LevelAssemblyOptions
     public int? StoryProgress { get; init; }
 }
 
+/// <summary>
+/// One playable level scenario: the geometry container and the entity file a loader pairs with it.
+/// </summary>
+/// <remarks>
+/// Most first-game scenarios share a stem, but Jimmy vs. Negatron reuses containers across several
+/// entity files. Keeping both paths makes those variants first-class instead of silently selecting
+/// whichever <c>.gam</c> happens to resemble the container name.
+/// </remarks>
+public sealed record LevelScenario(string ContainerPath, string EntityFilePath)
+{
+    public string ContainerStem => Path.GetFileNameWithoutExtension(ContainerPath);
+
+    public string EntityStem => Path.GetFileNameWithoutExtension(EntityFilePath);
+}
+
 /// <summary>Outcome of assembling one level, including what could not be resolved.</summary>
 public sealed class LevelAssemblyResult
 {
     public required ModelDocument Document { get; init; }
+
+    /// <summary>The explicit scenario that supplied the entity population, when any.</summary>
+    public LevelScenario? Scenario { get; init; }
 
     /// <summary>The entity file that was found, or <see langword="null"/> if the level has none.</summary>
     public string? EntityFilePath { get; init; }
@@ -88,8 +107,8 @@ public sealed class LevelAssemblyResult
 /// billboards while the containers hold nothing but bare trunks.
 /// </para>
 /// <para>
-/// Mapping the other ~90 entity classes to meshes needs the class table inside <c>Neutron.exe</c> and
-/// is deliberately out of scope here.
+/// Mapping the other entity classes to meshes uses the game-specific class tables recovered from
+/// <c>Neutron.exe</c> and <c>Neutron2.exe</c>; the two games share bytes but not class meaning.
 /// </para>
 /// </remarks>
 public static class LevelAssembler
@@ -100,9 +119,66 @@ public static class LevelAssembler
     /// </summary>
     private static readonly string[] EditorIconDatabases = ["icons.omt", "permanenticons.omt"];
 
+    /// <summary>Every shipped entity-file scenario whose loader opens this container.</summary>
+    public static IReadOnlyList<LevelScenario> Scenarios(string omtPath)
+    {
+        ArgumentNullException.ThrowIfNull(omtPath);
+
+        var containerPath = Path.GetFullPath(omtPath);
+        var containerStem = Path.GetFileNameWithoutExtension(containerPath);
+        var table = GamClassTable.ForFile(containerPath);
+        var mappedStems = table.EntityStemsFor(containerStem);
+
+        if (mappedStems.Count > 0)
+        {
+            return mappedStems
+                .Select(stem => FindSibling(containerPath, stem + ".gam"))
+                .Where(static path => path is not null)
+                .Select(path => new LevelScenario(containerPath, path!))
+                .DistinctBy(static scenario => scenario.EntityFilePath, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        // The sequel's recovered loader table is authoritative. A same-stem file that is absent
+        // from it is not a level pairing: promotion.omt is unrelated to Promotion.gam, whose loader
+        // opens Bonus01.omt. The first game has no mapping table and uses the same-stem convention.
+        if (table.Game == GamGame.JimmyNegatron ||
+            FindSibling(containerPath, containerStem + ".gam") is not { } entityPath)
+        {
+            return [];
+        }
+
+        return [new LevelScenario(containerPath, entityPath)];
+    }
+
+    /// <summary>
+    /// Finds one scenario by entity-file stem. With no requested stem, returns the sole scenario or
+    /// throws when selecting implicitly would discard another valid population.
+    /// </summary>
+    public static LevelScenario? FindScenario(string omtPath, string? entityStem = null)
+    {
+        var scenarios = Scenarios(omtPath);
+        if (entityStem is not null)
+        {
+            var requested = Path.GetFileNameWithoutExtension(entityStem);
+            return scenarios.FirstOrDefault(scenario =>
+                string.Equals(scenario.EntityStem, requested, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return scenarios.Count switch
+        {
+            0 => null,
+            1 => scenarios[0],
+            _ => throw new InvalidOperationException(
+                $"{Path.GetFileName(omtPath)} has {scenarios.Count} entity scenarios " +
+                $"({string.Join(", ", scenarios.Select(static scenario => scenario.EntityStem))}); " +
+                "select one explicitly."),
+        };
+    }
+
     /// <summary>
     /// The story-progress values at which this level's population changes: every gate an entity in
-    /// the sibling <c>.gam</c> declares. Empty when the level has no entity file.
+    /// its selected <c>.gam</c> declares. Empty when the level has no entity file.
     /// </summary>
     /// <remarks>
     /// Offered so a viewer can present a scenario picker whose every step changes something,
@@ -112,15 +188,17 @@ public static class LevelAssembler
     public static IReadOnlyList<int> StoryGates(string omtPath)
     {
         ArgumentNullException.ThrowIfNull(omtPath);
+        return FindScenario(omtPath) is { } scenario ? StoryGates(scenario) : [];
+    }
 
-        var name = Path.GetFileNameWithoutExtension(omtPath);
-        var entityPath = FindSibling(omtPath, name + ".gam");
-        if (entityPath is null)
-        {
-            return [];
-        }
+    /// <summary>The story-progress values at which this explicit scenario's population changes.</summary>
+    public static IReadOnlyList<int> StoryGates(LevelScenario scenario)
+    {
+        ArgumentNullException.ThrowIfNull(scenario);
+        scenario = ValidateScenario(scenario);
 
-        var level = GamFile.Parse(File.ReadAllBytes(entityPath), Path.GetFileName(entityPath));
+        var level = GamFile.Parse(
+            File.ReadAllBytes(scenario.EntityFilePath), Path.GetFileName(scenario.EntityFilePath));
         var gates = new SortedSet<int>();
         foreach (var entity in level.Objects)
         {
@@ -144,6 +222,39 @@ public static class LevelAssembler
     public static LevelAssemblyResult Build(string omtPath, LevelAssemblyOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(omtPath);
+        return BuildCore(omtPath, FindScenario(omtPath), options);
+    }
+
+    /// <summary>Assembles one explicitly selected container/entity scenario.</summary>
+    public static LevelAssemblyResult Build(LevelScenario scenario, LevelAssemblyOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(scenario);
+        scenario = ValidateScenario(scenario);
+        return BuildCore(scenario.ContainerPath, scenario, options);
+    }
+
+    private static LevelScenario ValidateScenario(LevelScenario scenario)
+    {
+        var resolved = FindScenario(scenario.ContainerPath, scenario.EntityStem);
+        var comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        if (resolved is null || !string.Equals(
+                Path.GetFullPath(resolved.EntityFilePath),
+                Path.GetFullPath(scenario.EntityFilePath),
+                comparison))
+        {
+            throw new ArgumentException(
+                $"{Path.GetFileName(scenario.EntityFilePath)} is not a registered entity scenario " +
+                $"for {Path.GetFileName(scenario.ContainerPath)}.", nameof(scenario));
+        }
+
+        return resolved;
+    }
+
+    private static LevelAssemblyResult BuildCore(
+        string omtPath, LevelScenario? scenario, LevelAssemblyOptions? options)
+    {
         options ??= new LevelAssemblyOptions();
 
         var name = Path.GetFileNameWithoutExtension(omtPath);
@@ -154,10 +265,10 @@ public static class LevelAssembler
         string? sky = null;
         if (options.IncludeSky)
         {
-            sky = AddSky(omtPath, name, document, warnings);
+            sky = AddSky(omtPath, scenario?.EntityStem ?? name, document, warnings);
         }
 
-        var entityPath = FindSibling(omtPath, name + ".gam");
+        var entityPath = scenario?.EntityFilePath;
         var wantsEntities = options.IncludeSprites || options.IncludeEditorIcons || options.IncludeEntityMeshes;
         if (entityPath is null || !wantsEntities)
         {
@@ -165,6 +276,7 @@ public static class LevelAssembler
             return new LevelAssemblyResult
             {
                 Document = document,
+                Scenario = scenario,
                 EntityFilePath = entityPath,
                 SkyContainer = sky,
                 Warnings = warnings,
@@ -184,6 +296,7 @@ public static class LevelAssembler
         return new LevelAssemblyResult
         {
             Document = document,
+            Scenario = scenario,
             EntityFilePath = entityPath,
             EntityCount = level.Objects.Count,
             SpriteCount = placer.PlacedSprites,
@@ -205,7 +318,7 @@ public static class LevelAssembler
     private static string? AddSky(
         string omtPath, string levelStem, ModelDocument document, List<string> warnings)
     {
-        var skyName = GamClassTable.Default.SkyFor(levelStem);
+        var skyName = GamClassTable.ForFile(omtPath).SkyFor(levelStem);
         if (skyName is null)
         {
             return null;
@@ -233,7 +346,7 @@ public static class LevelAssembler
         var parentIndex = document.Nodes.Count;
         document.Nodes.Add(new ModelNode { Name = "sky", Sky = true });
         document.Scenes[0].RootNodeIndices.Add(parentIndex);
-        foreach (var child in template)
+        foreach (var child in template.RigidNodes)
         {
             var childIndex = document.Nodes.Count;
             document.Nodes.Add(new ModelNode
@@ -252,27 +365,69 @@ public static class LevelAssembler
     private readonly record struct TemplateNode(string Name, int MeshIndex, Matrix4x4 Transform);
 
     /// <summary>
+    /// Geometry resources merged once, plus either flattened rigid nodes or the complete skinned
+    /// source graph that must be cloned for each placement.
+    /// </summary>
+    private sealed class MeshTemplate(
+        IReadOnlyList<TemplateNode> rigidNodes, ModelDocument? skinnedSource, int meshOffset)
+    {
+        public IReadOnlyList<TemplateNode> RigidNodes { get; } = rigidNodes;
+
+        public ModelDocument? SkinnedSource { get; } = skinnedSource;
+
+        public int MeshOffset { get; } = meshOffset;
+
+        public int Count => SkinnedSource is { } source
+            ? source.Nodes.Count(static node => node.MeshIndex is not null)
+            : RigidNodes.Count;
+
+        public IEnumerable<int> MeshIndices => SkinnedSource is { } source
+            ? source.Nodes
+                .Where(static node => node.MeshIndex is not null)
+                .Select(node => node.MeshIndex!.Value + MeshOffset)
+            : RigidNodes.Select(static node => node.MeshIndex);
+    }
+
+    /// <summary>
     /// Appends another document's meshes, materials and textures to <paramref name="target"/>,
     /// returning its root nodes as instancing templates.
     /// </summary>
     /// <remarks>
-    /// Every index is rebased. The source is consumed: its material objects are reused with their
-    /// texture indices rewritten, so a source must not be merged twice.
+    /// Every index is rebased. Materials and mesh records are cloned so the source remains a stable
+    /// template that can be instantiated repeatedly without mutation.
     /// </remarks>
-    private static List<TemplateNode> MergeDocument(ModelDocument target, ModelDocument source)
+    private static MeshTemplate MergeDocument(ModelDocument target, ModelDocument source)
     {
+        if (source.Skins.Count > 0)
+        {
+            ValidateSkinnedSource(source);
+            if (source.SkeletalAnimations.Count > 0)
+            {
+                throw new NotSupportedException(
+                    $"Skinned level template '{source.Name}' carries animation clips; " +
+                    "per-placement clip aggregation is not implemented.");
+            }
+        }
+
         var textureOffset = target.Textures.Count;
         target.Textures.AddRange(source.Textures);
 
         var materialOffset = target.Materials.Count;
         foreach (var material in source.Materials)
         {
-            if (material.TextureIndex is { } textureIndex)
+            target.Materials.Add(new RenderMaterial
             {
-                material.TextureIndex = textureIndex + textureOffset;
-            }
-
-            target.Materials.Add(material);
+                Name = material.Name,
+                BaseColor = material.BaseColor,
+                TextureIndex = material.TextureIndex is { } textureIndex
+                    ? textureIndex + textureOffset
+                    : null,
+                AlphaMode = material.AlphaMode,
+                AlphaCutoff = material.AlphaCutoff,
+                DoubleSided = material.DoubleSided,
+                RepeatTexture = material.RepeatTexture,
+                Unlit = material.Unlit,
+            });
         }
 
         var meshOffset = target.Meshes.Count;
@@ -295,6 +450,7 @@ public static class LevelAssembler
                         : -1,
                     Vertices = primitive.Vertices,
                     Indices = primitive.Indices,
+                    VertexSkin = primitive.VertexSkin,
                     MorphTargets = primitive.MorphTargets,
                 });
             }
@@ -302,17 +458,114 @@ public static class LevelAssembler
             target.Meshes.Add(rebased);
         }
 
-        var template = new List<TemplateNode>();
+        if (source.Skins.Count > 0)
+        {
+            // Mesh/material resources are shared, but a skin names concrete joint nodes. Each
+            // entity placement therefore instantiates this graph and gets freshly rebased skins.
+            return new MeshTemplate([], source, meshOffset);
+        }
+
+        var rigidNodes = new List<TemplateNode>();
         foreach (var rootIndex in source.Scenes.SelectMany(static s => s.RootNodeIndices))
         {
-            var node = source.Nodes[rootIndex];
-            if (node.MeshIndex is { } meshIndex)
+            Flatten(source, rootIndex, Matrix4x4.Identity, meshOffset, rigidNodes);
+        }
+
+        return new MeshTemplate(rigidNodes, null, meshOffset);
+    }
+
+    /// <summary>Preflights graph/index invariants before a target document is mutated.</summary>
+    private static void ValidateSkinnedSource(ModelDocument source)
+    {
+        for (var nodeIndex = 0; nodeIndex < source.Nodes.Count; nodeIndex++)
+        {
+            var node = source.Nodes[nodeIndex];
+            if (node.MeshIndex is { } meshIndex && (uint)meshIndex >= (uint)source.Meshes.Count)
             {
-                template.Add(new TemplateNode(node.Name, meshIndex + meshOffset, node.Transform));
+                throw new InvalidDataException($"Node {nodeIndex} references missing mesh {meshIndex}.");
+            }
+
+            if (node.SkinIndex is { } skinIndex)
+            {
+                if ((uint)skinIndex >= (uint)source.Skins.Count)
+                {
+                    throw new InvalidDataException($"Node {nodeIndex} references missing skin {skinIndex}.");
+                }
+
+                if (node.Transform != Matrix4x4.Identity)
+                {
+                    throw new InvalidDataException(
+                        $"Skinned mesh node {nodeIndex} has a non-identity transform whose bind semantics are undefined.");
+                }
+            }
+
+            foreach (var child in node.ChildNodeIndices)
+            {
+                if ((uint)child >= (uint)source.Nodes.Count)
+                {
+                    throw new InvalidDataException($"Node {nodeIndex} references missing child {child}.");
+                }
             }
         }
 
-        return template;
+        foreach (var skin in source.Skins)
+        {
+            if (skin.JointNodeIndices.Length != skin.InverseBindMatrices.Length)
+            {
+                throw new InvalidDataException($"Skin '{skin.Name}' has mismatched joint and bind counts.");
+            }
+
+            if (skin.JointNodeIndices.Any(index => (uint)index >= (uint)source.Nodes.Count) ||
+                skin.SkeletonRootNodeIndex is { } root && (uint)root >= (uint)source.Nodes.Count)
+            {
+                throw new InvalidDataException($"Skin '{skin.Name}' references a missing node.");
+            }
+        }
+
+        foreach (var root in SourceRoots(source))
+        {
+            if ((uint)root >= (uint)source.Nodes.Count)
+            {
+                throw new InvalidDataException($"Scene references missing root node {root}.");
+            }
+        }
+    }
+
+    private static List<int> SourceRoots(ModelDocument source)
+    {
+        if (source.Scenes.Count > 0)
+        {
+            return source.Scenes.SelectMany(static scene => scene.RootNodeIndices).Distinct().ToList();
+        }
+
+        var children = source.Nodes.SelectMany(static node => node.ChildNodeIndices).ToHashSet();
+        return Enumerable.Range(0, source.Nodes.Count).Where(index => !children.Contains(index)).ToList();
+    }
+
+    /// <summary>
+    /// Collects every mesh in a source document as one flat template, each node carrying the
+    /// transform its whole ancestry gives it.
+    /// </summary>
+    /// <remarks>
+    /// A level places rigid props by transform, so their reusable template is flat even when the
+    /// source groups meshes beneath transform-only nodes. Skinned documents bypass this method and
+    /// retain their complete graph.
+    /// </remarks>
+    private static void Flatten(
+        ModelDocument source, int nodeIndex, Matrix4x4 inherited, int meshOffset, List<TemplateNode> template)
+    {
+        var node = source.Nodes[nodeIndex];
+        var transform = node.Transform * inherited;
+
+        if (node.MeshIndex is { } meshIndex)
+        {
+            template.Add(new TemplateNode(node.Name, meshIndex + meshOffset, transform));
+        }
+
+        foreach (var childIndex in node.ChildNodeIndices)
+        {
+            Flatten(source, childIndex, transform, meshOffset, template);
+        }
     }
 
     /// <summary>
@@ -368,12 +621,17 @@ public static class LevelAssembler
 
         private readonly Dictionary<string, byte[]?> _databases = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, SpriteQuad> _quads = new(StringComparer.Ordinal);
-        private readonly Dictionary<string, List<TemplateNode>?> _meshTemplates = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, MeshTemplate?> _meshTemplates = new(StringComparer.OrdinalIgnoreCase);
         private readonly List<string> _warnings = [];
         private readonly HashSet<string> _reported = new(StringComparer.Ordinal);
-        private readonly Dictionary<List<TemplateNode>, float> _templateBottoms =
+        private readonly Dictionary<MeshTemplate, float> _templateBottoms =
             new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>The class table of the game this level belongs to, not whichever shipped first.</summary>
+        private readonly GamClassTable _classes = GamClassTable.ForFile(omtPath);
+
         private GameTextureLibrary? _textures;
+        private GrannyTextureLibrary? _grannyTextures;
         private AseCompanionIndex? _companions;
         private List<(Vector3 A, Vector3 B, Vector3 C)>? _floorTriangles;
         private int _atomGroups;
@@ -663,6 +921,42 @@ public static class LevelAssembler
                 Math.Clamp(entity.GetReal("Alpha") ?? 1f, 0f, 1f));
         }
 
+        /// <summary>
+        /// Whether the sprite belongs in the editor layer rather than the world.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The engine decides this per class, not per container. <c>CEditor::ResetLevel</c>
+        /// (<c>0x46e570</c> in the first game, <c>0x4a8ad0</c> in the sequel) hides every object
+        /// whose constructor raised the byte at <c>object+0xd0</c>, and the editor branch that would
+        /// spare them is dead code in both shipped executables. A class that re-shows itself in its
+        /// own <c>CreateSprite</c> is exempt — that is what <c>spriteGate</c> records, and the
+        /// property it names is then checked by the ordinary spawn rules.
+        /// </para>
+        /// <para>
+        /// Raising the byte is a starting state, not a verdict: a class that shows itself again
+        /// afterwards is world art. <c>C3DPickupItem</c> does it in <c>CreateSprite</c> — that is
+        /// what <c>spriteGate</c> records — while arrows do it from their story gate and the first
+        /// game's checkpoints do it by chaining, which is what <c>selfShows</c> records. Arrows mark
+        /// the doors the player can enter; checkpoint flags stand one at a time.
+        /// </para>
+        /// <para>
+        /// The container name is kept as a second test because it is how the first game's markers
+        /// were found originally, and because it still catches a row that names an icon database
+        /// while its class does not raise the byte.
+        /// </para>
+        /// </remarks>
+        private bool IsEditorMarker(GamObject entity, string database)
+        {
+            if (_classes.Find(entity.ClassCode) is
+                { EditorOnly: true, SpriteGate: null, SelfShows: null })
+            {
+                return true;
+            }
+
+            return EditorIconDatabases.Contains(database, StringComparer.OrdinalIgnoreCase);
+        }
+
         private bool TryPlaceSprite(GamObject entity)
         {
             var database = entity.GetText("SpriteDatabase");
@@ -671,7 +965,14 @@ public static class LevelAssembler
                 return false;
             }
 
-            var isEditorIcon = EditorIconDatabases.Contains(database, StringComparer.OrdinalIgnoreCase);
+            if (_classes.Find(entity.ClassCode)?.IgnoresGamSprite == true)
+            {
+                // The class installs its own canvas and never reads the row: the row's value is a
+                // stale editor marker. Not a sprite, and not a reason to look for a mesh either.
+                return true;
+            }
+
+            var isEditorIcon = IsEditorMarker(entity, database);
             if (isEditorIcon ? !options.IncludeEditorIcons : !options.IncludeSprites)
             {
                 // The object's art is a sprite; that the layer is hidden does not make it a mesh.
@@ -756,19 +1057,80 @@ public static class LevelAssembler
             });
             document.Scenes[0].RootNodeIndices.Add(parentIndex);
 
-            foreach (var child in template)
-            {
-                var childIndex = document.Nodes.Count;
-                document.Nodes.Add(new ModelNode
-                {
-                    Name = child.Name,
-                    MeshIndex = child.MeshIndex,
-                    Transform = child.Transform,
-                });
-                document.Nodes[parentIndex].ChildNodeIndices.Add(childIndex);
-            }
+            InstantiateTemplate(template, parentIndex);
 
             PlacedMeshes++;
+        }
+
+        /// <summary>Instantiates either flattened rigid nodes or one fresh copy of a skinned graph.</summary>
+        private void InstantiateTemplate(MeshTemplate template, int parentIndex)
+        {
+            if (template.SkinnedSource is not { } source)
+            {
+                foreach (var child in template.RigidNodes)
+                {
+                    var childIndex = document.Nodes.Count;
+                    document.Nodes.Add(new ModelNode
+                    {
+                        Name = child.Name,
+                        MeshIndex = child.MeshIndex,
+                        Transform = child.Transform,
+                    });
+                    document.Nodes[parentIndex].ChildNodeIndices.Add(childIndex);
+                }
+
+                return;
+            }
+
+            var nodeOffset = document.Nodes.Count;
+            var skinOffset = document.Skins.Count;
+
+            // All source nodes are cloned in source order, so the map is a checked constant offset.
+            for (var sourceIndex = 0; sourceIndex < source.Nodes.Count; sourceIndex++)
+            {
+                var node = source.Nodes[sourceIndex];
+                document.Nodes.Add(new ModelNode
+                {
+                    Name = node.Name,
+                    MeshIndex = node.MeshIndex is { } meshIndex
+                        ? meshIndex + template.MeshOffset
+                        : null,
+                    SkinIndex = node.SkinIndex is { } skinIndex
+                        ? skinIndex + skinOffset
+                        : null,
+                    Transform = node.Transform,
+                    LocalTrs = node.LocalTrs,
+                    Billboard = node.Billboard,
+                    Sky = node.Sky,
+                    Flipbook = node.Flipbook,
+                });
+            }
+
+            for (var sourceIndex = 0; sourceIndex < source.Nodes.Count; sourceIndex++)
+            {
+                foreach (var child in source.Nodes[sourceIndex].ChildNodeIndices)
+                {
+                    document.Nodes[nodeOffset + sourceIndex].ChildNodeIndices.Add(nodeOffset + child);
+                }
+            }
+
+            foreach (var skin in source.Skins)
+            {
+                document.Skins.Add(new ModelSkin
+                {
+                    Name = skin.Name,
+                    JointNodeIndices = skin.JointNodeIndices.Select(index => nodeOffset + index).ToArray(),
+                    InverseBindMatrices = [.. skin.InverseBindMatrices],
+                    SkeletonRootNodeIndex = skin.SkeletonRootNodeIndex is { } root
+                        ? nodeOffset + root
+                        : null,
+                });
+            }
+
+            foreach (var root in SourceRoots(source))
+            {
+                document.Nodes[parentIndex].ChildNodeIndices.Add(nodeOffset + root);
+            }
         }
 
         /// <summary>
@@ -783,7 +1145,7 @@ public static class LevelAssembler
         /// tick. Raising is the only correction made: an entity spawned in mid-air is left there
         /// rather than dropped, since a wrong drop is far more visible than a wrong hover.
         /// </remarks>
-        private float GroundLift(List<TemplateNode> template, Vector3 position)
+        private float GroundLift(MeshTemplate template, Vector3 position)
         {
             if (FloorBelow(position) is not { } floor)
             {
@@ -887,7 +1249,7 @@ public static class LevelAssembler
         /// Computed before the entity's rotation, which is overwhelmingly about Y alone and leaves
         /// the height of the lowest point unchanged.
         /// </remarks>
-        private float TemplateBottom(List<TemplateNode> template)
+        private float TemplateBottom(MeshTemplate template)
         {
             if (_templateBottoms.TryGetValue(template, out var cached))
             {
@@ -895,14 +1257,48 @@ public static class LevelAssembler
             }
 
             var bottom = 0f;
-            foreach (var child in template)
+            if (template.SkinnedSource is not { } source)
             {
-                foreach (var primitive in document.Meshes[child.MeshIndex].Primitives)
+                foreach (var child in template.RigidNodes)
                 {
-                    foreach (var vertex in primitive.Vertices)
+                    foreach (var primitive in document.Meshes[child.MeshIndex].Primitives)
                     {
-                        bottom = MathF.Min(
-                            bottom, Vector3.Transform(vertex.Position, child.Transform).Y);
+                        foreach (var vertex in primitive.Vertices)
+                        {
+                            bottom = MathF.Min(
+                                bottom, Vector3.Transform(vertex.Position, child.Transform).Y);
+                        }
+                    }
+                }
+            }
+            else
+            {
+                var world = SourceWorldTransforms(source);
+                for (var nodeIndex = 0; nodeIndex < source.Nodes.Count; nodeIndex++)
+                {
+                    var node = source.Nodes[nodeIndex];
+                    if (node.MeshIndex is not { } sourceMeshIndex)
+                    {
+                        continue;
+                    }
+
+                    var mesh = document.Meshes[template.MeshOffset + sourceMeshIndex];
+                    var skin = node.SkinIndex is { } skinIndex ? source.Skins[skinIndex] : null;
+                    foreach (var primitive in mesh.Primitives)
+                    {
+                        for (var vertexIndex = 0; vertexIndex < primitive.Vertices.Length; vertexIndex++)
+                        {
+                            var position = skin is not null &&
+                                           primitive.VertexSkin is { } bindings &&
+                                           vertexIndex < bindings.Count
+                                ? BindPosition(
+                                    primitive.Vertices[vertexIndex].Position,
+                                    bindings[vertexIndex], skin, world)
+                                : Vector3.Transform(
+                                    primitive.Vertices[vertexIndex].Position,
+                                    world[nodeIndex]);
+                            bottom = MathF.Min(bottom, position.Y);
+                        }
                     }
                 }
             }
@@ -911,7 +1307,79 @@ public static class LevelAssembler
             return bottom;
         }
 
-        private List<TemplateNode>? ResolveMeshTemplate(GamObject entity)
+        private static Matrix4x4[] SourceWorldTransforms(ModelDocument source)
+        {
+            var world = new Matrix4x4[source.Nodes.Count];
+            var state = new byte[source.Nodes.Count];
+
+            void Visit(int index, Matrix4x4 inherited)
+            {
+                if (state[index] == 2)
+                {
+                    return;
+                }
+
+                if (state[index] == 1)
+                {
+                    throw new InvalidDataException($"Node graph for '{source.Name}' contains a cycle.");
+                }
+
+                state[index] = 1;
+                world[index] = source.Nodes[index].Transform * inherited;
+                foreach (var child in source.Nodes[index].ChildNodeIndices)
+                {
+                    Visit(child, world[index]);
+                }
+
+                state[index] = 2;
+            }
+
+            foreach (var root in SourceRoots(source))
+            {
+                Visit(root, Matrix4x4.Identity);
+            }
+
+            for (var index = 0; index < source.Nodes.Count; index++)
+            {
+                if (state[index] == 0)
+                {
+                    Visit(index, Matrix4x4.Identity);
+                }
+            }
+
+            return world;
+        }
+
+        private static Vector3 BindPosition(
+            Vector3 position, ModelVertexSkin binding, ModelSkin skin, Matrix4x4[] world)
+        {
+            var result = Vector3.Zero;
+            for (var influence = 0; influence < 4; influence++)
+            {
+                var weight = Component(binding.Weights, influence);
+                var joint = (int)Component(binding.Joints, influence);
+                if (weight <= 0f || (uint)joint >= (uint)skin.JointNodeIndices.Length)
+                {
+                    continue;
+                }
+
+                var jointNode = skin.JointNodeIndices[joint];
+                var bind = skin.InverseBindMatrices[joint] * world[jointNode];
+                result += Vector3.Transform(position, bind) * weight;
+            }
+
+            return result;
+        }
+
+        private static float Component(Vector4 value, int index) => index switch
+        {
+            0 => value.X,
+            1 => value.Y,
+            2 => value.Z,
+            _ => value.W,
+        };
+
+        private MeshTemplate? ResolveMeshTemplate(GamObject entity)
         {
             var database = entity.GetText("OmtDatabase");
             if (!string.IsNullOrEmpty(database))
@@ -925,10 +1393,17 @@ public static class LevelAssembler
                 return AseTemplate(aseFile, entity.GetText("PNGFile"));
             }
 
-            var entry = GamClassTable.Default.Find(entity.ClassCode);
+            var entry = _classes.Find(entity.ClassCode);
             if (entry is null)
             {
                 return null;
+            }
+
+            // Granny first: the sequel moved its characters there, and those classes keep an .ASE
+            // for a prop — Jimmy's stratosphere bubble — which is not the body.
+            if (entry.Grn is not null && GrannyTemplate(entry.Grn) is { Count: > 0 } granny)
+            {
+                return granny;
             }
 
             if (entry.Omt is not null)
@@ -939,6 +1414,51 @@ public static class LevelAssembler
             return AseTemplateForClass(entry);
         }
 
+        /// <summary>Returns the shared template for a Granny mesh, merging it on first use.</summary>
+        private MeshTemplate? GrannyTemplate(string fileName)
+        {
+            var key = $"grn:{fileName}";
+            if (_meshTemplates.TryGetValue(key, out var cached))
+            {
+                return cached;
+            }
+
+            var template = BuildGrannyTemplate(fileName);
+            _meshTemplates[key] = template;
+
+            return template;
+        }
+
+        private MeshTemplate? BuildGrannyTemplate(string fileName)
+        {
+            var path = FindSibling(omtPath, fileName);
+            if (path is null)
+            {
+                Warn($"Granny mesh '{fileName}' was not found beside the level.");
+                return null;
+            }
+
+            try
+            {
+                var grn = GrannyFile.Parse(File.ReadAllBytes(path), Path.GetFileName(path));
+                _grannyTextures ??= new GrannyTextureLibrary(GameTextureLibrary.FindInstalledRoot(
+                    Path.GetDirectoryName(Path.GetDirectoryName(Path.GetFullPath(path))) ?? "."));
+
+                var built = GrnModelBuilder.Build(
+                    grn,
+                    Path.GetFileNameWithoutExtension(fileName),
+                    name => _grannyTextures.Resolve(path, name));
+
+                // Animation-only files carry no mesh; a class bound to one has no body to place.
+                return built is null ? null : MergeDocument(document, built);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException)
+            {
+                Warn($"Granny mesh '{fileName}' could not be read: {ex.Message}");
+                return null;
+            }
+        }
+
         /// <summary>Returns the shared template for a class's <c>.ASE</c> body.</summary>
         /// <remarks>
         /// The class table lists every mesh a class registers, but only one of them carries the
@@ -947,7 +1467,7 @@ public static class LevelAssembler
         /// <em>a</em> stop file placed Jimmy as <c>jimscooterstop</c> — a pose stream with no
         /// surface at all — instead of <c>jimstop</c>.
         /// </remarks>
-        private List<TemplateNode>? AseTemplateForClass(GamClassEntry entry)
+        private MeshTemplate? AseTemplateForClass(GamClassEntry entry)
         {
             var key = $"class:{entry.Code}";
             if (_meshTemplates.TryGetValue(key, out var cached))
@@ -960,7 +1480,7 @@ public static class LevelAssembler
             return template;
         }
 
-        private List<TemplateNode>? BuildClassAseTemplate(GamClassEntry entry)
+        private MeshTemplate? BuildClassAseTemplate(GamClassEntry entry)
         {
             foreach (var candidate in CandidateMeshesFor(entry))
             {
@@ -1001,7 +1521,7 @@ public static class LevelAssembler
         /// Switches a class's freshly merged materials to additive, matching the blend its
         /// constructor sets at runtime. See <see cref="AdditiveEffects"/>.
         /// </summary>
-        private void ApplyAdditiveBlend(GamClassEntry entry, List<TemplateNode>? template)
+        private void ApplyAdditiveBlend(GamClassEntry entry, MeshTemplate? template)
         {
             if (template is null || AdditiveEffects.StrengthFor(entry.Class) is not { } alpha)
             {
@@ -1010,8 +1530,8 @@ public static class LevelAssembler
 
             // Scoped to this class's own meshes, so ordinary geometry sharing the document is
             // untouched.
-            var materials = template
-                .SelectMany(node => document.Meshes[node.MeshIndex].Primitives)
+            var materials = template.MeshIndices
+                .SelectMany(meshIndex => document.Meshes[meshIndex].Primitives)
                 .Select(primitive => primitive.MaterialIndex)
                 .Where(index => index >= 0)
                 .Distinct()
@@ -1021,25 +1541,37 @@ public static class LevelAssembler
         }
 
         /// <summary>A class's meshes, most-likely rest pose first.</summary>
+        /// <remarks>
+        /// The ASE class table covers the first game only. The sequel's classes carry their own
+        /// list, recovered the same way from its own executable, and it is ordered by the same rule:
+        /// a <c>…stop</c> pose before an animation, and the shortest name before a longer one.
+        /// </remarks>
         private static IEnumerable<string> CandidateMeshesFor(GamClassEntry entry)
         {
             if (AseClassTable.Default.ByClass.TryGetValue(entry.Class, out var rows) && rows.Count > 0)
             {
-                return rows
-                    .Select(static row => row.Ase)
-                    .OrderBy(static ase =>
-                        Path.GetFileNameWithoutExtension(ase)
-                            .EndsWith("stop", StringComparison.OrdinalIgnoreCase)
-                            ? 0
-                            : 1)
-                    .ThenBy(static ase => ase.Length);
+                return RestPoseFirst(rows.Select(static row => row.Ase));
+            }
+
+            if (entry.AseFiles is { Count: > 0 } own)
+            {
+                return RestPoseFirst(own);
             }
 
             return entry.Ase is null ? [] : [entry.Ase];
         }
 
+        private static IEnumerable<string> RestPoseFirst(IEnumerable<string> meshes) =>
+            meshes
+                .OrderBy(static ase =>
+                    Path.GetFileNameWithoutExtension(ase)
+                        .EndsWith("stop", StringComparison.OrdinalIgnoreCase)
+                        ? 0
+                        : 1)
+                .ThenBy(static ase => ase.Length);
+
         /// <summary>Returns the shared template for a container shape, merging it on first use.</summary>
-        private List<TemplateNode>? ShapeTemplate(string database, int chunkId)
+        private MeshTemplate? ShapeTemplate(string database, int chunkId)
         {
             var key = $"omt:{database}#{chunkId}";
             if (_meshTemplates.TryGetValue(key, out var cached))
@@ -1052,7 +1584,7 @@ public static class LevelAssembler
             return template;
         }
 
-        private List<TemplateNode>? BuildShapeTemplate(string database, int chunkId)
+        private MeshTemplate? BuildShapeTemplate(string database, int chunkId)
         {
             var container = LoadDatabase(database);
             if (container is null)
@@ -1092,7 +1624,7 @@ public static class LevelAssembler
         }
 
         /// <summary>Returns the shared template for an <c>.ASE</c> mesh, merging it on first use.</summary>
-        private List<TemplateNode>? AseTemplate(string fileName, string? pngFile)
+        private MeshTemplate? AseTemplate(string fileName, string? pngFile)
         {
             var key = $"ase:{fileName}";
             if (_meshTemplates.TryGetValue(key, out var cached))
@@ -1105,7 +1637,7 @@ public static class LevelAssembler
             return template;
         }
 
-        private List<TemplateNode>? BuildAseTemplate(string fileName, string? pngFile)
+        private MeshTemplate? BuildAseTemplate(string fileName, string? pngFile)
         {
             var path = FindSibling(omtPath, fileName);
             if (path is null)

@@ -39,6 +39,27 @@ public sealed class SkinnedExportTests
     }
 
     [Fact]
+    public void SkinnedMeshInheritsSkyIntentFromItsAncestor()
+    {
+        var document = BuildTwoBoneDocument();
+        var meshNodeIndex = document.Nodes.FindIndex(static node => node.MeshIndex is not null);
+        var skyNodeIndex = document.Nodes.Count;
+        document.Nodes.Add(new ModelNode { Name = "sky-parent", Sky = true });
+        document.Nodes[skyNodeIndex].ChildNodeIndices.Add(meshNodeIndex);
+        document.Scenes[0].RootNodeIndices.Remove(meshNodeIndex);
+        document.Scenes[0].RootNodeIndices.Add(skyNodeIndex);
+
+        var (glb, _) = GltfModelExporter.BuildGlbBytes(document);
+
+        var root = ReadJsonChunk(Assert.IsType<byte[]>(glb));
+        var meshNode = Assert.Single(root.GetProperty("nodes").EnumerateArray(), node =>
+            node.TryGetProperty("mesh", out _) &&
+            node.TryGetProperty("name", out var name) &&
+            name.GetString() == "mesh");
+        Assert.True(meshNode.GetProperty("extras").GetProperty("sky").GetBoolean());
+    }
+
+    [Fact]
     public void TheBindPoseReconstructsToTheRestVertices()
     {
         var document = BuildTwoBoneDocument();

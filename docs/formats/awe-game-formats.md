@@ -674,6 +674,96 @@ is worth parsing as a consistency check.
 
 ---
 
+## The sequel reads the same bytes and means something else
+
+*Jimmy Neutron vs. Jimmy Negatron* (2002) ships the same `.gam` format down to the byte: its 30
+files and 5,317 objects parse under this document's rules with every additive checksum verifying,
+and the property-name vocabulary overlaps heavily. What does **not** carry over is everything the
+format leaves to the executable, and that is most of what a viewer needs.
+
+**The class table is a different table.** Of the 87 classes the sequel places, 53 share a fourCC with
+the first game and 34 are new — `3GRT` (`C3DGreenThingie`, 545 rows, the sequel's most-placed
+object), `3ELE`, `3GRO` (`C3DGrannyObj`), `3FOG`, `3BUG`. Reading its levels with the first game's
+table leaves a third of them unidentified and risks the wrong art for the rest, so the tool carries
+one table per game and picks by install — see `tools/reverse-engineering/jn2/README.md` for how the
+sequel's is recovered, which is not how the first game's is.
+
+**Its characters are Granny.** The first game's people are `.ASE` meshes; the sequel binds `.grn`
+models in its constructors — `jimmybase.grn` for `C3DJimmy`, `nummeybase.grn` for `C3DAIGranny` —
+and ships 389 of them. A class's `.ASE`, where it still has one, is usually a prop: Jimmy's remaining
+three are his stratosphere bubble and two more like it. Level assembly shares each imported mesh,
+material and texture, but clones its full node graph and skin for every placed entity: joint indices
+name concrete nodes and cannot be shared beneath two placement parents. The Granny Y-up correction
+stays above the cloned skeleton, so bind deformation—not rigid vertex baking—keeps characters upright.
+
+**Its loaders are per level, not per container.** `Bonus01.omt` is populated by `Promotion.gam`,
+`level5.omt` serves `Level5`, `Level5d` and `Level5e`, and `Level5f.gam` draws on `level5c.omt`
+through a class that inherits its parent's `InitGame`. The `<stem>.omt` beside `<stem>.gam` pairing
+that always holds in the first game is not enough here. The shipped corpus has 26 valid
+entity/container scenarios over 22 distinct containers. Four of the 30 entity files map to an absent
+base container: `Level2`, `Level3b`, `Level4c`, and `Template`. The tool therefore carries both paths
+as an explicit scenario; an ambiguous container cannot silently discard another population, and the
+unrelated shipped `promotion.omt` is never paired with `Promotion.gam`.
+
+**Time of day survives, but mostly as authored variants.** The three-way selector is the same
+function shape at `0x483bf0`, reading the same `SCENE` counter at the same 250 and 320 thresholds,
+and four level classes still call it. The rest hard-code one sky — and where the first game switched
+`level1` between three skies at runtime, the sequel ships `level1_a`, `level1_b` and `level1_c` as
+three separate classes with `wintersky`, `dusksky` and `nightsky` baked in.
+
+### The engine hides markers by class, not by container
+
+This is the one that changes what both games look like. A `.gam` object's sprite is drawn only if
+its class did **not** raise the editor-only byte at `object+0xd0` in its constructor:
+`CEditor::ResetLevel` (`0x46e570` in the first game, `0x4a8ad0` in the sequel) walks every object the
+level created and hides the flagged ones. The branch that would spare them tests `CEditor+0x8c`,
+which is written exactly once in either executable — to 0 — so in the shipped games they are hidden
+unconditionally.
+
+The first game let this be mistaken for a container rule, because its marker classes all keep their
+art in `icons.omt` and `permanenticons.omt`. The sequel does not: `C3DCheckPoint` draws
+`sprites.omt` canvas 206, named `Checkpoint`, out of the same world database that holds the tree
+canopies. Filtering by container name draws all 296 of its checkpoint flags.
+
+Twelve classes are flagged in the first game and eighteen in the sequel.
+
+**Raising the byte is a starting state, not a verdict.** A class that shows itself again afterwards
+is world art, and three mechanisms do exactly that.
+
+The first is `CreateSprite`, which is why pickups are drawn in both games despite raising the same
+byte: `C3DPickupItem` re-shows unless `InitallyActive` is 0 or its canvas is the `hidden`
+placeholder, and `C3DSpriteObject` and `C3DTransportEffect` re-show on `InitiallyVisible`.
+
+The second is the story gate, and `C3DArrow` is its one user. The class overrides a slot of its own
+vtable — `0x40f620`, slot `0x424` of vtable `0x490950`, whose RTTI is `.?AVC3DArrow@@`; `0x420710`,
+slot `0x42c` of `0x4ce0c8` in the sequel — with a routine that reads the counter its `RequiredTask`
+names, then forces its hide counter to zero when `ExactLevel` matches or `RequiredLevel` is reached,
+and raises it again when neither holds. Those are precisely the three properties its `InitObject`
+registers. `SetTaskLevel` (`0x45f990`) broadcasts the hook to every object whose `TaskName` matches
+the task being set, from 71 call sites, so an arrow re-evaluates as the story moves. Slot `0x3c4`
+(`0x40f560`) bobs it and paints it at half alpha. Arrows are the markers over doors the player can
+enter: semi-transparent, animated, and appearing when the story says so. Of the first game's 47
+rows, 28 are drawn from level entry and most of the rest as `SCENE` crosses their threshold; three
+are dead from a designer typo that left `RequiredTask` at `none` beside a `RequiredLevel` of 115 or
+140.
+
+The third mechanism is activation, and it is why `C3DCheckPoint` differs between the two games. In
+the first, slot `0x40` (`0x4144c0`) hides the checkpoint the player just passed, resolves the object
+its `+0x520` names through `FindObjectByName` (`0x474070`), checks `IsA("C3DCHECKPOINT")` and shows
+*that* one (`0x414a83`): the flags are real, and exactly one stands lit at a time. The sequel dropped
+the chain. Its checkpoints are silent autosave volumes — `0x426fb0` logs `Point checked for number
+%d` and writes `autosave.tsk` — and no slot of its vtable reaches `ShowSprite`, which leaves the
+`sprites.omt` canvas its rows name as a leftover editor icon. So the first game's 22 flags are world
+art and the sequel's 296 are not, from the same class code and the same container.
+
+Three further classes ignore the row's sprite entirely and install their own canvas: the two atom
+pickups and `C3DLeaves`.
+
+The practical consequence for a viewer is narrower than the flag alone suggests. Reading the byte as
+a verdict hides content the player met; reading the container name gets the first game right by luck
+and the sequel wrong. What the flag actually needs is the answer to "and does anything show it
+again" — one of `CreateSprite`, the story gate, or another object — recorded per class.
+
 ## Open questions
 
 The six questions this section used to hold are answered in their sections above (the `mCTy`
@@ -691,6 +781,11 @@ selector, and the `3RCK`/`C3DYOKIANSHIP` label). What remains:
 - Whether the `3RCK` `IsA("C3DYOKIAN")` false positive is reachable: `level1e.gam`'s rocket row
   carries `InitiallyVisible` −1, and `C3DRocket`'s constructor visibility default at `0x43d090`
   has not been read.
+- What `C3DSphere` (`3SPH`, two rows in the sequel) draws. Its constructor reaches no art binding
+  any scan can see, and it shares a creation tail with `C3DSprite`.
+- Whether the patrol keywords are keywords. `NextPatrolPoint` takes `SCAN`, `WAIT` and `FREEZE`,
+  `SendGoddardTo` takes `wait` and `follow`, and no level holds any of them as a tag — but the
+  patrol lookup has not been disassembled to find the `strcmp` that would prove it.
 
 ## Evidence trail
 

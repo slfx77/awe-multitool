@@ -107,6 +107,43 @@ daytime default because its content is gated to scene 460–480, where only the 
 selector at `0x44df50` can run. Evidence: the time-of-day section of
 `docs/formats/awe-game-formats.md`.
 
+**`gam-classes.json` is written in two passes.** Run `mark-editor-classes.py` after this script or
+the table ships without the flags the viewer depends on.
+
+### `mark-editor-classes.py`
+
+Second pass over `gam-classes.json`, in the manner of `fix-class-textures.py`: the table must exist
+first. Adds the game identity (`game`, `title`, `executable`) that tells an install of this game from
+an install of its sequel, and three per-class facts the first pass does not look for:
+
+- `editorOnly` — the class raises the byte at `object+0xd0` in its constructor, so `CEditor::ResetLevel`
+  (`0x46e570`) hides every instance at load. Twelve classes do. The container name is *not* what the
+  engine tests, which matters because `C3DArrow` and `C3DCheckPoint` keep their art in `sprites.omt`
+  beside real world sprites.
+- `selfShows` — how the class shows itself again after the loader hides it, so the flag above
+  describes how it starts rather than whether the player sees it. `storyGate` for `C3DArrow`, which
+  un-hides when the counter its `RequiredTask` names reaches `RequiredLevel` — that is how door
+  markers appear at the right moment. `activation` for `C3DCheckPoint`, whose flags chain: each
+  hides itself when passed and un-hides the next, so one stands lit at a time.
+- `ignoresGamSprite` — the class installs its own canvas and never reads the row's `SpriteDatabase`,
+  so the row's value is a stale editor marker. The atoms and the leaves.
+- `spriteGate` — a property the class's own `CreateSprite` tests, which exempts it from the flag
+  above. `C3DPickupItem` raises the byte and then re-shows itself unless `InitallyActive` is 0.
+
+Reads the pristine `Sample/Backups/Neutron.exe.orig`. Both encodings of the store are matched: the
+immediate form, and the `mov [reg+0xd0], al` that `C3DPickupItem` uses with `al` set far above.
+
+---
+
+## The sequel
+
+[`jn2/`](jn2/README.md) recovers the same tables from `Neutron2.exe` for *Jimmy Neutron vs. Jimmy
+Negatron*, writing `src/AweMultitool/Assets/gam-classes-jn2.json`. It is a separate chain rather than
+a `--build` switch on `extract-gam-classes.py` because the sequel's factory has a different shape:
+there is no class registry to read, the compare tree is partly lowered to jump tables, and the
+container-fetch helpers are typed by chunk kind. See that README for the details and for the
+corrections applied on top of the extraction.
+
 ---
 
 ## Compatibility work

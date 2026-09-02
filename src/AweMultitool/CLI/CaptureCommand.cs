@@ -54,7 +54,15 @@ public static class CaptureCommand
         var storyOption = new Option<int?>("--story")
         {
             Description = "Show the level at this story progress (the scene task's counter, " +
-                          "1-550); omit to place every gated variant at once",
+                          "0-550); omit to place every gated variant at once",
+        };
+        var iconsOption = new Option<bool>("--icons")
+        {
+            Description = "Also place editor icons for logic objects",
+        };
+        var scenarioOption = new Option<string?>("--scenario")
+        {
+            Description = "Use this .gam entity-file stem when an OMT has multiple scenarios",
         };
         var shapeIdOption = new Option<int?>("--shape-id")
         {
@@ -93,6 +101,8 @@ public static class CaptureCommand
         command.Options.Add(collisionOption);
         command.Options.Add(noEntitiesOption);
         command.Options.Add(storyOption);
+        command.Options.Add(iconsOption);
+        command.Options.Add(scenarioOption);
         command.Options.Add(shapeIdOption);
         command.Options.Add(animateOption);
         command.Options.Add(animationOption);
@@ -117,7 +127,9 @@ public static class CaptureCommand
                     parseResult.GetValue(collisionOption),
                     parseResult.GetValue(noEntitiesOption),
                     parseResult.GetValue(storyOption),
-                    parseResult.GetValue(shapeIdOption)),
+                    parseResult.GetValue(shapeIdOption),
+                    parseResult.GetValue(iconsOption),
+                    parseResult.GetValue(scenarioOption)),
                 new CaptureAnimation(
                     parseResult.GetValue(animateOption),
                     parseResult.GetValue(animationOption),
@@ -130,7 +142,8 @@ public static class CaptureCommand
 
     /// <summary>Which layers of a level the capture includes.</summary>
     internal readonly record struct CaptureLayers(
-        bool IncludeCollision, bool NoEntities, int? StoryProgress, int? ShapeId);
+        bool IncludeCollision, bool NoEntities, int? StoryProgress, int? ShapeId,
+        bool IncludeEditorIcons = false, string? Scenario = null);
 
     /// <summary>How a model's animation is selected and sampled for a deterministic capture.</summary>
     internal readonly record struct CaptureAnimation(
@@ -182,7 +195,8 @@ public static class CaptureCommand
             (glb, isLevel, detail) = BuildGlb(input, layers, animation);
         }
         catch (Exception ex) when (
-            ex is InvalidDataException or NotSupportedException or IOException or ArgumentException)
+            ex is InvalidDataException or InvalidOperationException or NotSupportedException or
+            IOException or ArgumentException)
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
             return 1;
@@ -244,9 +258,9 @@ public static class CaptureCommand
             return $"--width and --height must be positive, at most {maximumDimension}, and total at most {maximumPixels:N0} pixels.";
         }
 
-        if (layers.StoryProgress is < 1 or > 550)
+        if (layers.StoryProgress is < 0 or > 550)
         {
-            return "--story must be between 1 and 550.";
+            return "--story must be between 0 and 550.";
         }
 
         if (layers.ShapeId is < 0)
@@ -274,17 +288,24 @@ public static class CaptureCommand
         var isOmt = extension.Equals(".omt", StringComparison.OrdinalIgnoreCase);
         var isGrn = extension.Equals(".grn", StringComparison.OrdinalIgnoreCase);
         var isGr2 = extension.Equals(".gr2", StringComparison.OrdinalIgnoreCase);
-        var hasLevelOptions = layers.IncludeCollision || layers.NoEntities ||
-                              layers.StoryProgress is not null || layers.ShapeId is not null;
+        var hasLevelOptions = layers.IncludeCollision || layers.NoEntities || layers.IncludeEditorIcons ||
+                               layers.StoryProgress is not null || layers.ShapeId is not null ||
+                               layers.Scenario is not null;
         if (!isOmt && hasLevelOptions)
         {
-            return "--collision, --no-entities, --story, and --shape-id can only be used with an OMT container.";
+            return "--collision, --no-entities, --icons, --story, --shape-id, and --scenario can only be used with an OMT container.";
         }
 
         if (isOmt && layers.ShapeId is not null &&
-            (layers.NoEntities || layers.StoryProgress is not null))
+            (layers.NoEntities || layers.IncludeEditorIcons || layers.StoryProgress is not null ||
+             layers.Scenario is not null))
         {
-            return "--no-entities and --story apply to assembled levels, not an OMT --shape-id.";
+            return "--no-entities, --icons, --story, and --scenario apply to assembled levels, not an OMT --shape-id.";
+        }
+
+        if (layers.Scenario is not null && string.IsNullOrWhiteSpace(layers.Scenario))
+        {
+            return "--scenario must name an entity-file stem.";
         }
 
         if (animation.AnimateOwn && !isGrn)
@@ -424,13 +445,31 @@ public static class CaptureCommand
             return BuildModelGlb(input, document);
         }
 
-        var assembly = LevelAssembler.Build(input, new LevelAssemblyOptions
+        LevelScenario? scenario = null;
+        if (layers.Scenario is { } requestedScenario)
+        {
+            scenario = LevelAssembler.FindScenario(input, requestedScenario);
+            if (scenario is null)
+            {
+                var available = LevelAssembler.Scenarios(input);
+                var suffix = available.Count == 0
+                    ? "this container has no entity scenarios"
+                    : $"available: {string.Join(", ", available.Select(static item => item.EntityStem))}";
+                return (null, true, $"Unknown scenario '{requestedScenario}' for {Path.GetFileName(input)}; {suffix}.");
+            }
+        }
+
+        var levelOptions = new LevelAssemblyOptions
         {
             IncludeCollision = layers.IncludeCollision,
             IncludeSprites = !layers.NoEntities,
             IncludeEntityMeshes = !layers.NoEntities,
+            IncludeEditorIcons = layers.IncludeEditorIcons,
             StoryProgress = layers.StoryProgress,
-        });
+        };
+        var assembly = scenario is null
+            ? LevelAssembler.Build(input, levelOptions)
+            : LevelAssembler.Build(scenario, levelOptions);
         var (levelGlb, levelTriangles) = GltfModelExporter.BuildGlbBytes(assembly.Document);
         if (levelGlb is null)
         {
@@ -439,7 +478,9 @@ public static class CaptureCommand
 
         var sky = assembly.SkyContainer is { } skyName ? $", sky {skyName}" : "";
         return (levelGlb, true,
-            $"{Path.GetFileName(input)}: {levelTriangles:N0} triangles, " +
+            $"{Path.GetFileName(input)}" +
+            (assembly.Scenario is { } selected ? $" [{selected.EntityStem}]" : "") +
+            $": {levelTriangles:N0} triangles, " +
             $"{assembly.SpriteCount} sprite(s), {assembly.MeshCount} entity mesh(es){sky}");
     }
 

@@ -47,6 +47,21 @@ public sealed class CaptureCommandTests
     }
 
     [Fact]
+    public void OmtScenarioAndEditorLayersAreExplicit()
+    {
+        var command = CaptureCommand.Create();
+        var scenario = Option<string?>(command, "--scenario");
+        var icons = Option<bool>(command, "--icons");
+
+        var parsed = command.Parse(["level5.omt", "--scenario", "Level5d.gam", "--icons"]);
+
+        Assert.Empty(parsed.Errors);
+        Assert.Equal("Level5d.gam", parsed.GetValue(scenario));
+        Assert.True(parsed.GetValue(icons));
+        Assert.NotEmpty(command.Parse(["level5.omt", "--scenario"]).Errors);
+    }
+
+    [Fact]
     public void GlbHeaderValidationPinsMagicVersionAndDeclaredLength()
     {
         Span<byte> header = stackalloc byte[12];
@@ -80,6 +95,12 @@ public sealed class CaptureCommandTests
         Assert.Contains("--story", Validate(
             input: "level.omt",
             layers: new CaptureCommand.CaptureLayers(false, false, 551, null)));
+        Assert.Contains("--story", Validate(
+            input: "level.omt",
+            layers: new CaptureCommand.CaptureLayers(false, false, -1, null)));
+        Assert.Null(Validate(
+            input: "level.omt",
+            layers: new CaptureCommand.CaptureLayers(false, false, 0, null)));
         Assert.Contains("--animation-time", Validate(
             animation: new CaptureCommand.CaptureAnimation(false, null, -0.1)));
     }
@@ -93,6 +114,18 @@ public sealed class CaptureCommandTests
         Assert.Contains("assembled levels", Validate(
             input: "props.omt",
             layers: new CaptureCommand.CaptureLayers(false, true, null, 4)));
+        Assert.Contains("OMT", Validate(
+            input: "model.glb",
+            layers: new CaptureCommand.CaptureLayers(false, false, null, null, Scenario: "Level5d")));
+        Assert.Contains("assembled levels", Validate(
+            input: "props.omt",
+            layers: new CaptureCommand.CaptureLayers(false, false, null, 4, Scenario: "Level5d")));
+        Assert.Null(Validate(
+            input: "level.omt",
+            layers: new CaptureCommand.CaptureLayers(false, true, null, null, IncludeEditorIcons: true)));
+        Assert.Contains("entity-file stem", Validate(
+            input: "level.omt",
+            layers: new CaptureCommand.CaptureLayers(false, false, null, null, Scenario: " ")));
         Assert.Contains("mutually exclusive", Validate(
             input: "model.grn",
             animation: new CaptureCommand.CaptureAnimation(true, "idle.gr2", 0)));

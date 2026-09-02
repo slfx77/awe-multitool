@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
+using AweMultitool.Core.CommandLine;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Mesh.Ase;
@@ -41,6 +43,9 @@ public sealed class LevelEntry
     public int ShapeCount { get; init; }
 
     public ContainerKind Kind { get; init; }
+
+    /// <summary>The explicit entity population for a level entry; null for props and skies.</summary>
+    public LevelScenario? Scenario { get; init; }
 
     /// <summary>The chunk id of the one shape to draw, or −1 for the whole container.</summary>
     public int ShapeId { get; init; } = -1;
@@ -212,22 +217,23 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         var stem = Path.GetFileNameWithoutExtension(file);
         var textures = chunks.Count(c => c.Directory == OmtFile.CanvasType);
 
-        if (LevelAssembler.FindSibling(file, stem + ".gam") is not null)
+        var scenarios = LevelAssembler.Scenarios(file);
+        if (scenarios.Count > 0)
         {
-            return
-            [
-                new LevelEntry
-                {
-                    Path = file,
-                    DisplayName = stem,
-                    ShapeCount = shapeChunks.Count,
-                    Kind = ContainerKind.Level,
-                    Summary = $"{shapeChunks.Count} shape(s), {textures} texture(s)",
-                },
-            ];
+            return scenarios.Select(scenario => new LevelEntry
+            {
+                Path = file,
+                Scenario = scenario,
+                DisplayName = scenario.EntityStem,
+                ShapeCount = shapeChunks.Count,
+                Kind = ContainerKind.Level,
+                Summary = string.Equals(scenario.EntityStem, stem, StringComparison.OrdinalIgnoreCase)
+                    ? $"{shapeChunks.Count} shape(s), {textures} texture(s)"
+                    : $"scenario on {stem}.omt · {shapeChunks.Count} shape(s), {textures} texture(s)",
+            });
         }
 
-        if (GamClassTable.Default.IsSkyContainer(stem))
+        if (GamClassTable.ForFile(file).IsSkyContainer(stem))
         {
             return
             [
@@ -310,10 +316,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             StoryCombo.Items.Add("Whole story");
 
             // Only a level has a story: a prop kit and a sky have no entity file to gate.
-            if (LevelList.SelectedItem is LevelEntry { Kind: ContainerKind.Level } entry)
+            if (LevelList.SelectedItem is LevelEntry
+                { Kind: ContainerKind.Level, Scenario: { } scenario })
             {
                 var gates = await Task.Run(
-                    () => LevelAssembler.StoryGates(entry.Path),
+                    () => LevelAssembler.StoryGates(scenario),
                     CancellationToken.None);
                 foreach (var gate in gates)
                 {
@@ -342,6 +349,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     {
         if (LevelList.SelectedItem is not LevelEntry entry)
         {
+            ModelViewer.CaptureSource = null;
+            ModelViewer.CaptureOptions = null;
             await ModelViewer.ClearAsync();
             return;
         }
@@ -401,7 +410,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable
                         Warnings: (IReadOnlyList<string>)[]);
                 }
 
-                var assembly = LevelAssembler.Build(entry.Path, options);
+                var assembly = entry.Scenario is { } scenario
+                    ? LevelAssembler.Build(scenario, options)
+                    : LevelAssembler.Build(entry.Path, options);
                 var (glb, triangles) = GltfModelExporter.BuildGlbBytes(assembly.Document);
                 return (
                     Glb: glb,
@@ -436,6 +447,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
                 $"{result.Textures} texture(s){sprites} · {result.Glb.Length / 1024:N0} KB");
 
             ModelViewer.CaptureSource = entry.Path;
+            ModelViewer.CaptureOptions = CaptureOptionsFor(entry, options);
             await ModelViewer.LoadGlbAsync(result.Glb, isLevel: true, preserveCamera, WalkEyeHeight);
 
             MainWindow.Instance?.SetStatus(result.Warnings.Count > 0
@@ -451,5 +463,41 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             ModelViewer.SetLoading(false);
             ModelViewer.SetError($"{entry.DisplayName}: {ex.Message}");
         }
+    }
+
+    /// <summary>Source-selection switches that make a copied headless capture reproduce this view.</summary>
+    private static string? CaptureOptionsFor(LevelEntry entry, LevelAssemblyOptions options)
+    {
+        var switches = new List<string>();
+        if (entry.Kind == ContainerKind.Prop)
+        {
+            switches.Add($"--shape-id {entry.ShapeId.ToString(CultureInfo.InvariantCulture)}");
+        }
+        else if (entry.Scenario is { } scenario)
+        {
+            switches.Add($"--scenario {PowerShellCommandText.QuoteLiteral(scenario.EntityStem)}");
+        }
+
+        if (options.IncludeCollision)
+        {
+            switches.Add("--collision");
+        }
+
+        if (!options.IncludeSprites && entry.Kind == ContainerKind.Level)
+        {
+            switches.Add("--no-entities");
+        }
+
+        if (options.IncludeEditorIcons && entry.Kind == ContainerKind.Level)
+        {
+            switches.Add("--icons");
+        }
+
+        if (options.StoryProgress is { } story && entry.Kind == ContainerKind.Level)
+        {
+            switches.Add($"--story {story.ToString(CultureInfo.InvariantCulture)}");
+        }
+
+        return switches.Count == 0 ? null : string.Join(' ', switches);
     }
 }

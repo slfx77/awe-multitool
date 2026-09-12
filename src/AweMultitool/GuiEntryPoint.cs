@@ -11,10 +11,11 @@ namespace AweMultitool;
 /// </summary>
 internal static class GuiEntryPoint
 {
-    internal static int Run(string[] args)
+    internal static int Run(string[] args, Core.CommandLine.ViewerParityOptions? parity = null)
     {
         // A bare folder or archive path becomes the Explore source at startup.
-        App.StartupSource = Array.Find(args, static a => Directory.Exists(a) || File.Exists(a));
+        App.ViewerParity = parity;
+        App.StartupSource = parity is null ? Array.Find(args, static a => Directory.Exists(a) || File.Exists(a)) : null;
 
         AppDomain.CurrentDomain.UnhandledException += static (_, e) =>
             Console.WriteLine($"[AweMultitool] Fatal: {e.ExceptionObject}");

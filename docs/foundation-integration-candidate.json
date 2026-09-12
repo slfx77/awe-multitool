@@ -1,0 +1,241 @@
+{
+  "schema": "awt-foundation-integration-candidate-v1",
+  "status": "UNVALIDATED combined application source; no SDK/build/native execution or adoption",
+  "baseCommit": "504e29e657f552e44b20d23d471aecdac70a4a84",
+  "nativeImplementationCommit": "15bc3145d87a8ac4a3a5d8be46551dc507847a4c",
+  "sharedCommit": "a2b5c8d9552985397eced1790f589ea55c0db43e",
+  "branch": "migration/foundation-integration-v1",
+  "historicalReceipts": {
+    "docs/browser-modes-candidate.json": "504e29e657f552e44b20d23d471aecdac70a4a84",
+    "docs/browser-modes-candidate.md": "504e29e657f552e44b20d23d471aecdac70a4a84",
+    "docs/omt-thumbnail-cache-candidate.json": "803942d14d505f12b664bec5d027758bacae425e",
+    "docs/omt-thumbnail-cache-adoption.md": "803942d14d505f12b664bec5d027758bacae425e",
+    "docs/native-models-parity-candidate.json": "15bc3145d87a8ac4a3a5d8be46551dc507847a4c",
+    "docs/native-models-parity-candidate.md": "15bc3145d87a8ac4a3a5d8be46551dc507847a4c"
+  },
+  "resolvedConflicts": {
+    "shared/Multitool.Shared": "combined exact pin",
+    "src/AweMultitool/App/MainWindow.xaml.cs": "await both Models and Textures; native graphics after successful Models retirement and before workspace teardown; retain shared thumbnail cache owner"
+  },
+  "checks": {
+    "historicalReceiptBlobsUnchanged": 6,
+    "sourceCSharpSyntaxFiles": 23,
+    "explicitSyntaxErrors": 0,
+    "sdkExecuted": false,
+    "testsExecuted": false,
+    "nativeExecuted": false,
+    "lockUpdates": "pending successful coordinated restore"
+  },
+  "hashRepresentation": "gitBlob is Git-normalized object identity; workingTreeSha256 records physical reviewed bytes. Prior candidate manifests remain historical.",
+  "files": [
+    {
+      "path": "AweMultitool.slnx",
+      "gitBlob": "97ebf7f8cd47112a639d5ef384ce2991a0f1ccbd",
+      "workingTreeSha256": "96e9a48bef8d3103116abc13833930808864dcb3bb5e038c40801b7d8e9e6d9b"
+    },
+    {
+      "path": "docs/browser-modes-candidate.json",
+      "gitBlob": "6705395b4d54665ad4f82d35b9020a3c4dd20024",
+      "workingTreeSha256": "344007a5b96c9c712d4a57f48395a2b32923b9b697fd5e654d4eef2e3cd62b73"
+    },
+    {
+      "path": "docs/browser-modes-candidate.md",
+      "gitBlob": "393eb3b2487ab2ec1f2c2f6658633f5e242db9ea",
+      "workingTreeSha256": "e27158c13e56f70c6836255da3354c2c704abce10f3c42fd9a94a234917a8ff1"
+    },
+    {
+      "path": "docs/foundation-integration-candidate.md",
+      "gitBlob": "f3ecb49c4507cce4c992d00415e1bda0babbfc51",
+      "workingTreeSha256": "877d79b87ec735531206bd71968411dde45f0109dcce6b0829b914b267eea9b4"
+    },
+    {
+      "path": "docs/native-models-parity-candidate.json",
+      "gitBlob": "97ef87c3c3b0f44102da58d1ec4cd3346b507621",
+      "workingTreeSha256": "03e50ad77aaa8f509e5bbe8d42f98ec5975c7e7ae957743fd677cbef5886b5e9"
+    },
+    {
+      "path": "docs/native-models-parity-candidate.md",
+      "gitBlob": "16e89c970655ba4f4c00dd7186d87156aeca2e9e",
+      "workingTreeSha256": "11a4efe478548719934105a887ab2351c525745c8133d5520a313bb660c81bb3"
+    },
+    {
+      "path": "docs/omt-thumbnail-cache-adoption.md",
+      "gitBlob": "a0e715cfea1304ccd4bfc1e8a47f21cbb8ead902",
+      "workingTreeSha256": "cb76f52eb5252fe53983792d07973df2ee0bd370b6cbb8977018f431f319dd3a"
+    },
+    {
+      "path": "docs/omt-thumbnail-cache-candidate.json",
+      "gitBlob": "78a906770d757afb380b19e702d50f1b72f90ae8",
+      "workingTreeSha256": "027eb5038b08206b4d1d66c8d1b7f760c68e358ca2e456b62d7ecf21c2e417e8"
+    },
+    {
+      "path": "src/AweMultitool/App.xaml.cs",
+      "gitBlob": "7fc1d828b400b1ebea06900d76765d0dd54ef80e",
+      "workingTreeSha256": "b2644768f27a9b45925e7d1b2fcf3dbd1385e562e4080d23e4b4812d57cecb27"
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/AseNativeModelPresenter.cs",
+      "gitBlob": "0b829e147e513315a1a55b3a77fee00491634338",
+      "workingTreeSha256": "1af7a6c06841dd24f9fd2bd04212c2a1ee2fd8169afc89232bd75a5826093ae8"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "gitBlob": "30e8da3e85802e18f7ffa7af95735706178a89dd",
+      "workingTreeSha256": "9f7d56ba01f7f6867461c8d156a3bae4f4a567d1e893b73adee577a2d71d711b"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml",
+      "workingTreeSha256": "fa29878d74ff136d189bae05a4ca14249c3cb0a4e062057cb20c58a36f3e6078",
+      "gitBlob": "8877d297fa3773aec3f781d841c1d763656da2b3"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "workingTreeSha256": "83b62206b8d841fce0c7ee57d91305f54274028bedaf68d53ea6b502fd1353d9",
+      "gitBlob": "cdf9cd4a1e91f204a0120a5f565abb42771e6458"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/CanvasGalleryItem.cs",
+      "gitBlob": "cd850d25cbdce4389d688ac3413b7db8e10c654a",
+      "workingTreeSha256": "91aec4374f9988509f3727bfd29759d839293eb062fcf0d0591ec49fbbd2bff8"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml",
+      "gitBlob": "2d3c8f45b0611aeb39f91b57eb7f39485bf00e2a",
+      "workingTreeSha256": "b581de9e7a7d438ff7c4705dcbddb3001a93c946a2aa5239818142e615e7bc39"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "gitBlob": "0ec749e37c0bfb2cf7b719004d62cee91507ac6b",
+      "workingTreeSha256": "a65e7a637923fb6fc827582d533b427d7d0959375c8e14bde680a098522bf33b"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml",
+      "gitBlob": "2009d1a5e876f6040348ac8281b1440716e7b3c6",
+      "workingTreeSha256": "2d410d661eaa73dee4a4e1a720aa43e33ff7670cca282f21e1ec164bc335a6d9"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "gitBlob": "4dc2bdb3b12a3dbe77174b04fcc9501b9dd93a4c",
+      "workingTreeSha256": "1fe8cdc2450db966e34677782233fde64bd678ee8c10d117151cf1b5e7189b43"
+    },
+    {
+      "path": "src/AweMultitool/AweMultitool.csproj",
+      "gitBlob": "6def068053c1df565c4db08fd5742d208c58c1dc",
+      "workingTreeSha256": "ad1dd2c5c2502b91ae06cce673671331cca3fa9266f639402efed9b5097dc026"
+    },
+    {
+      "path": "src/AweMultitool/Core/Browsing/ObservedNativeSourceLease.cs",
+      "gitBlob": "ce2129c083b32ed3366844466ee8407eb39f76b1",
+      "workingTreeSha256": "16035caa7762600ae9a1f2d5a9e60d6f3c0df8777c503e5aef6c7277161cd194"
+    },
+    {
+      "path": "src/AweMultitool/Core/CommandLine/ViewerParityOptions.cs",
+      "gitBlob": "a875889ba0ae037237bcd4129f12fd47077ad0f8",
+      "workingTreeSha256": "3611ccc29cd27c92395867933e6e65df9b826ab510a0e714c5799a670626904e"
+    },
+    {
+      "path": "src/AweMultitool/Core/Diagnostics/ViewerParityTrace.cs",
+      "gitBlob": "8a169ac0f6bf0efb563233954b888e0ff2bd88d9",
+      "workingTreeSha256": "a292e33dcdc34ae92c283a4b64fed2ed78627c647269d677c0f91fcd709a6c86"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WavePcmSourceAdapter.cs",
+      "workingTreeSha256": "134849979d30bf01160714d14aaadf861c733902dbb07f1945b448b683580289",
+      "gitBlob": "36dd83356bc9c783e9d5dd08dd5b1507863c303e"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Canvas/OmtThumbnailProducer.cs",
+      "gitBlob": "ad297b26b0f41d4e80a957cfabb753db57f05cc1",
+      "workingTreeSha256": "c6bd9c95bc510ed1d22252f28158f53dd460f4f08fa41315d5691e331b2a91db"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Conversion/AseNativePreviewAdmission.cs",
+      "gitBlob": "933a4d4ef4763eedd8765ee78c7e2268561acb40",
+      "workingTreeSha256": "ca7fb1ee1283e6a3fd081d6e2021828d6f3c583ea748d2e222516de171519205"
+    },
+    {
+      "path": "src/AweMultitool/GuiEntryPoint.cs",
+      "gitBlob": "02c3559ddb12cbe51dc9c5e05a19866f3cc69772",
+      "workingTreeSha256": "8bba8538fce5072b9170cb3207c64801fd2eab8b2108aeea433871c2a2fe2abb"
+    },
+    {
+      "path": "src/AweMultitool/Program.cs",
+      "gitBlob": "698ef336a9311be12d2af95cc2510c404f9d7c6f",
+      "workingTreeSha256": "31ccd4791932050ed813c9bf77f53b58c122a18fa5a33a59e0bef7048eeededf"
+    },
+    {
+      "path": "src/AweMultitool/Resources/en-US.json",
+      "gitBlob": "4006d821d389cacc4e7b22adb7428defd4d4ece2",
+      "workingTreeSha256": "ba261a52c998ab74f4a9b18813494fb1187584b91231945b280771c278b092cc"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/AweMultitool.Tests.csproj",
+      "gitBlob": "ab54abc96383be3d0e4c93af2e8784bd68724e27",
+      "workingTreeSha256": "f69495024e8d4bd3811abf35b5191fa7d55a3296037fd343675568a4425a9f67"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Browsing/ObservedNativeSourceLeaseTests.cs",
+      "gitBlob": "f4e16797802529db39c561867c0c2573bfba4541",
+      "workingTreeSha256": "6f939805a8cd5a27b43186d671c221decfd6029f3cf6cdc66351087d5e25271b"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/CommandLine/ViewerParityOptionsTests.cs",
+      "gitBlob": "ced7f68eeab1fe0a0073f75009b6701c0b198cb4",
+      "workingTreeSha256": "7f12ecf6c8e5866d7492da81150c4462be529bafe60da21c6352a0908e1069da"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Diagnostics/ViewerParityTraceTests.cs",
+      "gitBlob": "c32a9e4f134ccaa437fe41486bc5c5dd34122d2e",
+      "workingTreeSha256": "c543f49e00a87cdcdd2ec681bf5d2160965e2336476f99d2faba577da8b8beaf"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Audio/WavePcmFixture.cs",
+      "workingTreeSha256": "1d917f4b7cceb502c33e1c42bd3b4010b773650778293f4a70fdadc960d05cce",
+      "gitBlob": "76fde8916ed3a99003ca89bca25771bdc7497607"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Audio/WavePcmSourceAdapterTests.cs",
+      "workingTreeSha256": "05d5ddffaa5821d3def43a663e5d2beb987ce97375a07c67d7fd72dcc7dc2f32",
+      "gitBlob": "127b57c87d683d9660afe2676af159f374e9c231"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmtThumbnailFixture.cs",
+      "gitBlob": "4fbf5e877e417f062d99b71d192a2d27aadf04f5",
+      "workingTreeSha256": "e5641509944dbeda92b779b8f64650cc656f7cd349b331354ff5eea58e95a463"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmtThumbnailProducerTests.cs",
+      "gitBlob": "ce21a0569897abb960d60d1841d5c2331239c13f",
+      "workingTreeSha256": "131acc68db1b9d8e49167a41be735defbd3e32ae8e549210db7cb2ae049ba41c"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/AseNativePreviewAdmissionTests.cs",
+      "gitBlob": "7dc5385c7234e6db841c05a49cb16d7b26d36d1f",
+      "workingTreeSha256": "317f4e26c83663b55a5d010582a2e63bf11c04a78dc5aa4953c5fcd80b83cab4"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Fixtures/native-unlit-placements.ase",
+      "gitBlob": "fc41ca7c61f67a6b9493fa1b2d28d3ea572ea595",
+      "workingTreeSha256": "35a4b4ef301730a1afc0a3e6aa43ead16a64453405f5f60ec6db5052992485d1"
+    }
+  ],
+  "reviewFixes": {
+    "startupOwnership": "Guarded Loaded initialization after lifetime registration; partial native view is drained even without a completed presenter.",
+    "texturePublication": "Reject disposed/canceled load entry and disposed/replaced-token publication after scan.",
+    "nativeRetirement": "Explicit native retirement state separates graphics prerequisites from conversion/browser/settings/trace failures.",
+    "closeAdmission": "Wired WindowLifetime fifth callback: Models native retirement succeeded and graphics owner is null. Native failure defers destruction; settings/trace-only failures do not."
+  },
+  "audioWaveform": {
+    "status": "authored, unvalidated; required PCM/native-waveform APIs present in exact integrated Shared pin",
+    "adapterCasesAuthored": 21,
+    "adapterCasesExecuted": 0,
+    "source": "exact final immutable bytes passed to FromWaveAsync, including expanded loops",
+    "storage": "independent read-only MemoryStream segments; no extra whole-payload copy",
+    "unsupported": "no waveform factory; existing native playback preparation unchanged"
+  },
+  "cacheConcurrencyValidation": {
+    "status": "unresolved actual process failure",
+    "observedCommit": "2715d86",
+    "result": "Access denied in concurrent writers; investigation pending, not accepted"
+  }
+}

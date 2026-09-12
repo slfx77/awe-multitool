@@ -564,9 +564,19 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
                             WaveLoopRenderer.RepeatsFor(wave, LoopPreviewLength)), token)
                         : payload;
                     token.ThrowIfCancellationRequested();
+                    var waveformSource = await Task.Run(() => WavePcmSourceAdapter.TryCreateFactory(bytes, token), token);
                     var prepared = await PreparedMediaInput.FromWaveAsync(bytes, token, lease);
                     lease = null;
-                    return prepared;
+                    try
+                    {
+                        if (waveformSource is not null) prepared.WithWaveformSource(waveformSource);
+                        return prepared;
+                    }
+                    catch
+                    {
+                        await prepared.DisposeAsync();
+                        throw;
+                    }
                 }
                 finally
                 {

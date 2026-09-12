@@ -108,7 +108,7 @@
                         </StackPanel>
 
                         <playback:NativeMediaPreview x:Name="AudioPlayback" IsAudioOnly="True"
-                                                     Height="72" Volume="0.8"
+                                                     ShowAudioWaveform="True" Volume="0.8"
                                                      AutomationProperties.AutomationId="Audio.Playback" />
 
                         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">

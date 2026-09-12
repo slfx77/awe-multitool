@@ -39,6 +39,25 @@ public static class Program
     public static int Main(string[] args)
     {
         ArgumentNullException.ThrowIfNull(args);
+        if (args.Length > 0 && args[0] == "--viewer-parity")
+        {
+            try
+            {
+#if WINDOWS_GUI
+                var options = Core.CommandLine.ViewerParityOptions.Parse(args);
+                return GuiEntryPoint.Run(args, options);
+#else
+                _ = Core.CommandLine.ViewerParityOptions.Parse(args);
+                Console.Error.WriteLine("--viewer-parity requires the Windows GUI build and a native Direct3D12 viewport.");
+                return 1;
+#endif
+            }
+            catch (ArgumentException exception)
+            {
+                Console.Error.WriteLine(exception.Message);
+                return 1;
+            }
+        }
 #if WINDOWS_GUI
         if (!IsCliMode(args))
         {

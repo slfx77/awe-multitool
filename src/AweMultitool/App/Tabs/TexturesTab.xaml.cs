@@ -182,6 +182,8 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
 
     private async Task LoadAsync(string root, CancellationToken cancellationToken)
     {
+        if (_disposed) return;
+        cancellationToken.ThrowIfCancellationRequested();
         _sourceCancellation = cancellationToken;
         _containerJob.Cancel();
         _previewJob.Cancel();
@@ -201,6 +203,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
 
         var catalogue = await Task.Run(() => CanvasCatalog.Scan(root, cancellationToken), cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
+        if (_disposed || cancellationToken != _sourceCancellation) return;
         _catalogue = catalogue;
 
         _sources.Clear();

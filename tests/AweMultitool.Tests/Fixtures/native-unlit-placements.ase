@@ -1,0 +1,42 @@
+*3DSMAX_ASCIIEXPORT 200
+*MATERIAL_LIST {
+    *MATERIAL_COUNT 1
+    *MATERIAL 0 {
+        *MATERIAL_NAME "opaque-unlit"
+        *MATERIAL_DIFFUSE 0.8 0.4 0.2
+    }
+}
+*GEOMOBJECT {
+    *NODE_NAME "duplicate"
+    *MATERIAL_REF 0
+    *MESH {
+        *TIMEVALUE 0
+        *MESH_NUMVERTEX 3
+        *MESH_NUMFACES 1
+        *MESH_VERTEX_LIST {
+            *MESH_VERTEX 0 -3 0 -1
+            *MESH_VERTEX 1 -1 0 -1
+            *MESH_VERTEX 2 -2 0 1
+        }
+        *MESH_FACE_LIST {
+            *MESH_FACE 0: A: 0 B: 1 C: 2 AB: 1 BC: 1 CA: 1
+        }
+    }
+}
+*GEOMOBJECT {
+    *NODE_NAME "duplicate"
+    *MATERIAL_REF 0
+    *MESH {
+        *TIMEVALUE 0
+        *MESH_NUMVERTEX 3
+        *MESH_NUMFACES 1
+        *MESH_VERTEX_LIST {
+            *MESH_VERTEX 0 1 0 -1
+            *MESH_VERTEX 1 3 0 -1
+            *MESH_VERTEX 2 2 0 1
+        }
+        *MESH_FACE_LIST {
+            *MESH_FACE 0: A: 0 B: 1 C: 2 AB: 1 BC: 1 CA: 1
+        }
+    }
+}

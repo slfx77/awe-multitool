@@ -1,0 +1,184 @@
+using System.Security.Cryptography;
+using System.Text;
+using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Media;
+
+namespace AweMultitool.Core.Formats.Canvas;
+
+/// <summary>Produces OMT gallery artwork from the exact leaf bytes used by its persistent identity.</summary>
+/// <remarks>The source is borrowed and remains captured by the gallery worker. This producer never
+/// rereads its file, copies the whole container, or owns its lifetime. OmCv palettes and transparency
+/// are inside the leaf; this recipe has no external companions. Limits govern cache eligibility;
+/// other images retain the existing uncached decoder and fitting behavior.</remarks>
+public sealed class OmtThumbnailProducer
+{
+    /// <summary>The decoder and CanvasThumbnailer recipe; change it whenever produced pixels change.</summary>
+    public const string RecipeVersion = "awt-omcv-canvas-fit-v1";
+    /// <summary>The largest leaf copied for persistent identity and decoding.</summary>
+    public const int MaximumCachedPayloadBytes = 16 * 1024 * 1024;
+    /// <summary>The largest eligible decoded source edge; larger inputs use the existing uncached path.</summary>
+    public const int MaximumCachedSourceEdge = 8192;
+    /// <summary>The combined raw surface and RGBA payload admitted for cached decoding.</summary>
+    public const long MaximumCachedDecodeBytes = 64L * 1024 * 1024;
+    /// <summary>The largest cached thumbnail edge, fitting the shared cache's 16 MiB pixel bound.</summary>
+    public const int MaximumCachedCellPixels = 2048;
+
+    private static readonly UTF8Encoding IdentityEncoding = new(false, true);
+    private readonly OmtTextureSource _source;
+    private readonly ApplicationThumbnailCache? _cache;
+    private readonly string _recipe;
+    private readonly Func<ReadOnlyMemory<byte>, string, CanvasImage> _decode;
+
+    /// <summary>Retains the opened source and an optional window-owned persistent cache.</summary>
+    /// <param name="source">The actual opened source; its leaf bytes remain the decoding authority.</param>
+    /// <param name="cache">The cache opened lazily by the gallery worker, or null for uncached generation.</param>
+    public OmtThumbnailProducer(OmtTextureSource source, ApplicationThumbnailCache? cache)
+        : this(source, cache, RecipeVersion, DecodeOwned) { }
+
+    /// <summary>Retains a versioned decoder boundary for portable hit, ownership and cancellation checks.</summary>
+    /// <param name="source">The opened source retained by the worker.</param>
+    /// <param name="cache">Optional persistent storage owner.</param>
+    /// <param name="recipe">The exact decoding and fitting recipe identity.</param>
+    /// <param name="decode">Decodes only the privately copied leaf passed to it.</param>
+    internal OmtThumbnailProducer(OmtTextureSource source, ApplicationThumbnailCache? cache, string recipe,
+        Func<ReadOnlyMemory<byte>, string, CanvasImage> decode)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentException.ThrowIfNullOrWhiteSpace(recipe);
+        ArgumentNullException.ThrowIfNull(decode);
+        _source = source;
+        _cache = cache;
+        _recipe = recipe;
+        _decode = decode;
+    }
+
+    /// <summary>Returns existing artwork or decodes and fits one image without changing source ownership.</summary>
+    /// <param name="reference">The exact source occurrence, including its offset, length and origin.</param>
+    /// <param name="cellPixels">The requested device-pixel cell edge used by CanvasThumbnailer.</param>
+    /// <param name="cancellationToken">Cancels before work, between stages and before cache or UI publication.</param>
+    /// <returns>Owned straight-alpha RGBA pixels, independent of the source container.</returns>
+    /// <exception cref="ArgumentException">The reference belongs to another source or the cell is invalid.</exception>
+    /// <exception cref="InvalidDataException">The leaf range or existing decoder input is malformed.</exception>
+    /// <exception cref="OperationCanceledException">The source or request has been canceled.</exception>
+    /// <remarks>The unchanged decoder and fitter do not observe cancellation internally. Checks surround
+    /// them; the shared thumbnail loader additionally rejects obsolete generations and recycled tiles.</remarks>
+    public DecodedImage Produce(CanvasRef reference, int cellPixels, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cellPixels);
+        cancellationToken.ThrowIfCancellationRequested();
+        ValidateReference(reference);
+        if (_cache is null || !Eligible(_source.Container.Slice(reference.Offset, reference.Length), cellPixels))
+            return FitUncached(reference, cellPixels, cancellationToken);
+
+        // The sole leaf snapshot is both the content fingerprint and the decoder input. Never hash
+        // borrowed bytes and then call source.Decode, which could observe a different backing array.
+        var payload = _source.Container.Slice(reference.Offset, reference.Length).ToArray();
+        cancellationToken.ThrowIfCancellationRequested();
+        var key = Eligible(payload, cellPixels) ? CreateKey(reference, cellPixels, payload) : null;
+        var cache = key is null ? null : _cache.TryOpen();
+        cancellationToken.ThrowIfCancellationRequested();
+        if (cache?.TryRead(key!, cancellationToken) is { } hit)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return hit;
+        }
+        var decoded = _decode(payload, reference.Name);
+        cancellationToken.ThrowIfCancellationRequested();
+        var fitted = Fit(decoded, cellPixels);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (key is not null) cache?.TryStore(key, fitted, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return fitted;
+    }
+
+    /// <summary>Rejects malformed ranges and unrelated occurrences before borrowing any payload span.</summary>
+    /// <param name="reference">The proposed occurrence.</param>
+    /// <exception cref="ArgumentException">The occurrence is not owned by this source.</exception>
+    /// <exception cref="InvalidDataException">The payload range exceeds the opened container.</exception>
+    private void ValidateReference(CanvasRef reference)
+    {
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (reference.Origin is not (CanvasOrigin.LiveChunk or CanvasOrigin.Recovered) ||
+            !string.Equals(reference.SourcePath, _source.Path, comparison))
+            throw new ArgumentException("The thumbnail occurrence does not belong to the opened OMT source.", nameof(reference));
+        if (reference.Offset < 0 || reference.Length <= 0 ||
+            reference.Offset > _source.Container.Length - (long)reference.Length)
+            throw new InvalidDataException("The thumbnail occurrence exceeds the opened OMT container.");
+    }
+
+    /// <summary>Checks persistence limits using the actual payload header instead of stale catalog metadata.</summary>
+    /// <param name="payload">Borrowed or owned leaf bytes, never the entire container.</param>
+    /// <param name="cellPixels">The requested thumbnail edge.</param>
+    /// <returns>Whether the additional cache snapshot, decode and output allocations fit this pilot.</returns>
+    private static bool Eligible(ReadOnlySpan<byte> payload, int cellPixels)
+    {
+        if (payload.Length > MaximumCachedPayloadBytes || cellPixels > MaximumCachedCellPixels ||
+            !OmCvDecoder.TryReadInfo(payload, out var info) || info.Omt is null) return false;
+        return info.Width <= MaximumCachedSourceEdge && info.Height <= MaximumCachedSourceEdge &&
+               (long)info.Width * info.Height * 4 + (long)info.Omt.RowBytes * info.Height <= MaximumCachedDecodeBytes;
+    }
+
+    /// <summary>Encodes complete versioned occurrence fields and the same-read leaf fingerprint without ambiguous joins.</summary>
+    /// <param name="reference">The exact directory or recovered occurrence.</param>
+    /// <param name="cellPixels">The requested device-pixel size.</param>
+    /// <param name="payload">The owned bytes subsequently passed to the decoder.</param>
+    /// <returns>A bounded identity, or null when path/text identity cannot be represented safely.</returns>
+    private ThumbnailCacheKey? CreateKey(CanvasRef reference, int cellPixels, ReadOnlySpan<byte> payload)
+    {
+        string[] fields;
+        try { fields = ["awt-omt-thumbnail-key-v1", _recipe, Path.GetFullPath(_source.Path),
+            reference.SourcePath, reference.Name, reference.RelativeDirectory, "companions:none"]; }
+        catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+        try
+        {
+            long length = 64;
+            foreach (var field in fields) length += 5L + IdentityEncoding.GetByteCount(field);
+            if (length > ThumbnailCacheKey.MaximumIdentityBytes) return null;
+            using var bytes = new MemoryStream((int)length);
+            using (var writer = new BinaryWriter(bytes, IdentityEncoding, leaveOpen: true))
+            {
+                foreach (var field in fields) writer.Write(field);
+                writer.Write((int)reference.Origin);
+                writer.Write(reference.ChunkId);
+                writer.Write(reference.Offset);
+                writer.Write(reference.Length);
+                writer.Write(cellPixels);
+                writer.Write(SHA256.HashData(payload));
+            }
+            return new ThumbnailCacheKey(bytes.GetBuffer().AsSpan(0, (int)bytes.Length));
+        }
+        catch (EncoderFallbackException) { return null; }
+    }
+
+    /// <summary>Preserves the existing source decoder when persistence is unavailable or ineligible.</summary>
+    /// <param name="reference">An already range-checked source occurrence.</param>
+    /// <param name="cellPixels">The requested edge, retaining all existing fitting behavior.</param>
+    /// <param name="cancellationToken">Cancellation surrounding the existing noncancelable stages.</param>
+    /// <returns>Owned fitted pixels without opening persistent storage.</returns>
+    private DecodedImage FitUncached(CanvasRef reference, int cellPixels, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var image = _source.Decode(reference);
+        cancellationToken.ThrowIfCancellationRequested();
+        var fitted = Fit(image, cellPixels);
+        cancellationToken.ThrowIfCancellationRequested();
+        return fitted;
+    }
+
+    /// <summary>Uses the existing OmCv decoder directly on the owned payload.</summary>
+    /// <param name="payload">The exact bytes included in persistent identity.</param>
+    /// <param name="name">The source label retained for existing decoder diagnostics.</param>
+    /// <returns>The unchanged decoded canvas.</returns>
+    private static CanvasImage DecodeOwned(ReadOnlyMemory<byte> payload, string name) => OmCvDecoder.Decode(payload.Span, name);
+
+    /// <summary>Preserves the existing integer upscale and alpha-weighted downscale implementation.</summary>
+    /// <param name="image">A fully decoded canvas.</param>
+    /// <param name="cellPixels">The requested thumbnail edge.</param>
+    /// <returns>The same fitted RGBA representation consumed by the shared thumbnail loader.</returns>
+    private static DecodedImage Fit(CanvasImage image, int cellPixels)
+    {
+        var fitted = CanvasThumbnailer.Fit(image, cellPixels);
+        return new DecodedImage(fitted.Width, fitted.Height, fitted.Rgba);
+    }
+}

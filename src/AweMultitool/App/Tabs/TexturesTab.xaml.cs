@@ -2,6 +2,7 @@ using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Images;
 using System.Collections.ObjectModel;
+using Slfx77.Multitool.Core.Caching;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
 using Microsoft.UI.Xaml;
@@ -27,6 +28,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable
     private readonly ExportRun _export;
     private readonly ObservableCollection<CanvasGalleryItem> _gallery = [];
     private readonly LatestOnlyJob _previewJob = new();
+    private readonly LatestOnlyJob _cacheClearJob = new();
 
     private readonly ObservableCollection<ListRow> _sources = [];
 
@@ -47,6 +49,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable
     private ITextureSource? _source;
     private CancellationToken _sourceCancellation;
     private ThumbnailLoader<CanvasRef>? _thumbnails;
+    private ApplicationThumbnailCache? _thumbnailCache;
 
     public TexturesTab()
     {
@@ -75,9 +78,36 @@ public sealed partial class TexturesTab : UserControl, IDisposable
         _folder?.Dispose();
         _containerJob.Dispose();
         _previewJob.Dispose();
+        _cacheClearJob.Dispose();
         _export.Dispose();
         _thumbnails?.Dispose();
         TextureGallery.Dispose();
+    }
+
+    /// <summary>Uses the window's artwork cache without touching storage or replacing any source.</summary>
+    /// <param name="cache">The application cache also available to future media and actor producers.</param>
+    public void ConfigureThumbnailCache(ApplicationThumbnailCache cache)
+    {
+        ArgumentNullException.ThrowIfNull(cache);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _thumbnailCache = cache;
+        ClearThumbnailCacheButton.IsEnabled = true;
+    }
+
+    /// <summary>Clears persistent artwork off the UI thread while retaining current preview and selection.</summary>
+    /// <param name="sender">The contextual clear-cache button.</param>
+    /// <param name="e">The activation event.</param>
+    private async void ClearThumbnailCache_Click(object sender, RoutedEventArgs e)
+    {
+        if (_disposed || _thumbnailCache is not { } cache) return;
+        ClearThumbnailCacheButton.IsEnabled = false;
+        try
+        {
+            await _cacheClearJob.RunAsync(token => cache.Clear(token),
+                cleared => TabChrome.SetStatusResource(cleared ? "ThumbnailCache.Cleared" : "ThumbnailCache.ClearFailed"));
+        }
+        catch (Exception error) { TabChrome.Report(nameof(TexturesTab), error); }
+        finally { if (!_disposed) ClearThumbnailCacheButton.IsEnabled = true; }
     }
 
     // Every async void handler below is wrapped: an exception escaping one has no caller to observe
@@ -265,11 +295,14 @@ public sealed partial class TexturesTab : UserControl, IDisposable
 
         // The session must exist before any tile is realized, or the first screenful never decodes.
         var thumbnailSource = result.Source;
+        var omtThumbnails = thumbnailSource is OmtTextureSource omt
+            ? new OmtThumbnailProducer(omt, _thumbnailCache) : null;
         _thumbnails?.BeginSession((reference, cellPixels, token) =>
         {
             token.ThrowIfCancellationRequested();
             try
             {
+                if (omtThumbnails is not null) return omtThumbnails.Produce(reference, cellPixels, token);
                 var image = CanvasThumbnailer.Fit(thumbnailSource.Decode(reference), cellPixels);
                 return new Slfx77.Multitool.Core.Media.DecodedImage(image.Width, image.Height, image.Rgba);
             }

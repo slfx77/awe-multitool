@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Controls;
 using Windows.Graphics;
 using System.Globalization;
 using AweMultitool.Core.Browsing;
+using Slfx77.Multitool.Core.Caching;
 using AweMultitool.Core.Localization;
 using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Controls;
@@ -46,6 +47,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <summary>The source session owned by this application window.</summary>
     public ExploreWorkspace Workspace { get; } = new();
 
+    /// <summary>The window-owned application artwork cache, opened only by background workers.</summary>
+    public ApplicationThumbnailCache ThumbnailCache { get; } = new("AweMultitool");
+
     /// <summary>Creates one persistent Explore workspace and the native application navigation.</summary>
     /// <summary>The display language owned by this window.</summary>
     public DisplayLanguage DisplayLanguage { get; } = new(AweMultitool.Core.Localization.AppStrings.Create);
@@ -57,6 +61,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Instance = this;
         Localization = new LocalizationController(DisplayLanguage);
         InitializeComponent();
+        TexturesTabContent.ConfigureThumbnailCache(ThumbnailCache);
         ApplicationFrame.BindLocalization(Localization);
         AppNavigation.SelectionChanged += OnNavigationSelectionChanged;
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext((FrameworkElement)Content, Localization);

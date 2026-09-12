@@ -1,0 +1,271 @@
+using AweMultitool.Core.Formats.Canvas;
+using Slfx77.Multitool.Core.Caching;
+
+namespace AweMultitool.Tests.Core.Formats.Canvas;
+
+/// <summary>Verifies the actual OMT producer's persistent hits, pixel parity, identity and source ownership.</summary>
+public sealed class OmtThumbnailProducerTests
+{
+    /// <summary>Reopening storage returns exact existing artwork and never invokes the decoder on a hit.</summary>
+    /// <param name="cellPixels">A downscale or integer-upscale request.</param>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(96)]
+    public void ReopenedHitSkipsDecodeAndPreservesCanvasThumbnailerPixels(int cellPixels)
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var expected = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference), cellPixels);
+        var producer = new OmtThumbnailProducer(fixture.Source, new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory));
+        var first = producer.Produce(fixture.Reference, cellPixels, TestContext.Current.CancellationToken);
+        var reopened = new OmtThumbnailProducer(fixture.Source, new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory),
+            OmtThumbnailProducer.RecipeVersion, (_, _) => throw new InvalidOperationException("A cache hit decoded its source."));
+        var hit = reopened.Produce(fixture.Reference, cellPixels, TestContext.Current.CancellationToken);
+        Assert.Equal((expected.Width, expected.Height), (hit.Width, hit.Height));
+        Assert.Equal(expected.Rgba, first.Pixels.ToArray());
+        Assert.Equal(expected.Rgba, hit.Pixels.ToArray());
+    }
+
+    /// <summary>A backing-buffer change after fingerprinting cannot change the decoder input for that key.</summary>
+    [Fact]
+    public void HashAndDecodeUseOneOwnedSnapshot()
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var cache = new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory);
+        byte[]? observed = null;
+        var producer = new OmtThumbnailProducer(fixture.Source, cache, OmtThumbnailProducer.RecipeVersion,
+            (payload, name) =>
+            {
+                if (observed is null) fixture.Container[fixture.Reference.Offset + fixture.Payload.Length - 1] ^= 255;
+                observed = payload.ToArray();
+                return OmCvDecoder.Decode(payload.Span, name);
+            });
+        var first = producer.Produce(fixture.Reference, 3, TestContext.Current.CancellationToken);
+        Assert.Equal(fixture.Payload, observed);
+        Assert.NotEqual(fixture.Payload[^1], fixture.Container[fixture.Reference.Offset + fixture.Payload.Length - 1]);
+
+        var changed = producer.Produce(fixture.Reference, 3, TestContext.Current.CancellationToken);
+        Assert.NotEqual(first.Pixels.ToArray(), changed.Pixels.ToArray());
+        Assert.Equal(fixture.Container.AsSpan(fixture.Reference.Offset, fixture.Reference.Length).ToArray(), observed);
+        Assert.Equal(2, Directory.EnumerateFiles(fixture.CacheDirectory, "*.thumb", SearchOption.AllDirectories).Count());
+    }
+
+    /// <summary>Fingerprinting and decoding use the already opened container even after its file is removed.</summary>
+    [Fact]
+    public void OpenedSourceNeverRereadsTheContainerFile()
+    {
+        using var fixture = new OmtThumbnailFixture();
+        File.WriteAllBytes(fixture.Source.Path, fixture.Container);
+        var source = OmtTextureSource.Open(fixture.Source.Path);
+        File.Delete(fixture.Source.Path);
+        var original = source.Container.ToArray();
+        var producer = new OmtThumbnailProducer(source, new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory));
+        Assert.NotNull(producer.Produce(fixture.Reference, 96, TestContext.Current.CancellationToken));
+        Assert.Equal(original, source.Container.ToArray());
+        Assert.Equal(fixture.Source.Decode(fixture.Reference).Rgba, source.Decode(fixture.Reference).Rgba);
+    }
+
+    /// <summary>Changes in occurrence, source, requested size or recipe cannot reuse another result.</summary>
+    /// <param name="field">The independently changed input that must invalidate persistence.</param>
+    [Theory]
+    [InlineData("path")]
+    [InlineData("origin")]
+    [InlineData("chunk")]
+    [InlineData("offset")]
+    [InlineData("length")]
+    [InlineData("name")]
+    [InlineData("size")]
+    [InlineData("recipe")]
+    public void CompleteIdentitySeparatesEveryOccurrenceAndRecipe(string field)
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var cache = new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory);
+        var first = new OmtThumbnailProducer(fixture.Source, cache);
+        first.Produce(fixture.Reference, 96, TestContext.Current.CancellationToken);
+        var source = fixture.Source;
+        var reference = fixture.Reference;
+        var size = 96;
+        var recipe = OmtThumbnailProducer.RecipeVersion;
+        switch (field)
+        {
+            case "path":
+                source = new OmtTextureSource(Path.Combine(fixture.Root, "another.omt"), fixture.Container);
+                reference = reference with { SourcePath = source.Path };
+                break;
+            case "origin": reference = reference with { Origin = CanvasOrigin.Recovered }; break;
+            case "chunk": reference = reference with { ChunkId = 43 }; break;
+            case "offset":
+                var relocated = new byte[fixture.Container.Length + 1];
+                fixture.Payload.CopyTo(relocated, reference.Offset + 1);
+                source = new OmtTextureSource(source.Path, relocated);
+                reference = reference with { Offset = reference.Offset + 1 };
+                break;
+            case "name": reference = reference with { Name = "another" }; break;
+            case "length": reference = reference with { Length = reference.Length + 1 }; break;
+            case "size": size = 48; break;
+            case "recipe": recipe += "-next"; break;
+        }
+        var decodes = 0;
+        var changed = new OmtThumbnailProducer(source, cache, recipe,
+            (payload, name) => { decodes++; return OmCvDecoder.Decode(payload.Span, name); });
+        changed.Produce(reference, size, TestContext.Current.CancellationToken);
+        Assert.Equal(1, decodes);
+    }
+
+    /// <summary>Literal delimiters cannot alias different partitions of occurrence labels and directories.</summary>
+    [Fact]
+    public void IdentityFieldsAreLengthPrefixed()
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var cache = new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory);
+        var first = fixture.Reference with { Name = "a|b", RelativeDirectory = "c" };
+        new OmtThumbnailProducer(fixture.Source, cache).Produce(first, 96, TestContext.Current.CancellationToken);
+        var decodes = 0;
+        var second = new OmtThumbnailProducer(fixture.Source, cache, OmtThumbnailProducer.RecipeVersion,
+            (payload, name) => { decodes++; return OmCvDecoder.Decode(payload.Span, name); });
+        second.Produce(first with { Name = "a", RelativeDirectory = "b|c" }, 96, TestContext.Current.CancellationToken);
+        Assert.Equal(1, decodes);
+    }
+
+    /// <summary>Pre-cancellation cannot initialize cache storage, and cancellation after decoding cannot publish.</summary>
+    [Fact]
+    public void CancellationPreventsPersistentPublication()
+    {
+        using var fixture = new OmtThumbnailFixture();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var cache = new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory);
+        var producer = new OmtThumbnailProducer(fixture.Source, cache);
+        Assert.Throws<OperationCanceledException>(() => producer.Produce(fixture.Reference, 96, cancellation.Token));
+        Assert.False(Directory.Exists(fixture.CacheDirectory));
+
+        using var duringDecode = new CancellationTokenSource();
+        var interrupted = new OmtThumbnailProducer(fixture.Source, cache, OmtThumbnailProducer.RecipeVersion,
+            (payload, name) => { var image = OmCvDecoder.Decode(payload.Span, name); duringDecode.Cancel(); return image; });
+        Assert.Throws<OperationCanceledException>(() => interrupted.Produce(fixture.Reference, 96, duringDecode.Token));
+        Assert.Empty(Directory.EnumerateFiles(fixture.CacheDirectory, "*.thumb", SearchOption.AllDirectories));
+        Assert.NotNull(producer.Produce(fixture.Reference, 96, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Unavailable optional storage preserves exact preview pixels and never changes the source.</summary>
+    [Fact]
+    public void CacheInitializationFailureFallsBackToTheRealDecoder()
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var blocked = Path.Combine(fixture.Root, "blocked");
+        File.WriteAllText(blocked, "not a directory");
+        var cache = new ApplicationThumbnailCache("AweMultitool", Path.Combine(blocked, "cache"));
+        var actual = new OmtThumbnailProducer(fixture.Source, cache)
+            .Produce(fixture.Reference, 96, TestContext.Current.CancellationToken);
+        var expected = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference), 96);
+        Assert.Equal(expected.Rgba, actual.Pixels.ToArray());
+        Assert.NotNull(cache.LastError);
+        Assert.Equal("not a directory", File.ReadAllText(blocked));
+    }
+
+    /// <summary>Oversized cache requests keep the old producer without opening the cache or invoking its decoder seam.</summary>
+    [Fact]
+    public void IneligibleCellPreservesExistingUncachedOutput()
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var cache = new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory);
+        var producer = new OmtThumbnailProducer(fixture.Source, cache, OmtThumbnailProducer.RecipeVersion,
+            (_, _) => throw new InvalidOperationException("Ineligible artwork entered cached decoding."));
+        var cell = OmtThumbnailProducer.MaximumCachedCellPixels + 1;
+        var actual = producer.Produce(fixture.Reference, cell, TestContext.Current.CancellationToken);
+        var expected = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference), cell);
+        Assert.Equal((expected.Width, expected.Height), (actual.Width, actual.Height));
+        Assert.Equal(expected.Rgba, actual.Pixels.ToArray());
+        Assert.False(Directory.Exists(fixture.CacheDirectory));
+    }
+
+    /// <summary>A large leaf with an otherwise valid small canvas keeps its former uncached preview behavior.</summary>
+    [Fact]
+    public void IneligiblePayloadPreservesExistingUncachedOutput()
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var container = new byte[OmtThumbnailProducer.MaximumCachedPayloadBytes + 18];
+        fixture.Payload.CopyTo(container, 17);
+        var source = new OmtTextureSource(fixture.Source.Path, container);
+        var reference = fixture.Reference with { Length = OmtThumbnailProducer.MaximumCachedPayloadBytes + 1 };
+        var cache = new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory);
+        var actual = new OmtThumbnailProducer(source, cache).Produce(reference, 96, TestContext.Current.CancellationToken);
+        var expected = CanvasThumbnailer.Fit(source.Decode(reference), 96);
+        Assert.Equal(expected.Rgba, actual.Pixels.ToArray());
+        Assert.False(Directory.Exists(fixture.CacheDirectory));
+    }
+
+    /// <summary>A corrupt cached result is discarded and regenerated by the same real OMT decoding path.</summary>
+    [Fact]
+    public void CorruptPersistenceRegeneratesSuccessfulArtwork()
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var cache = new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory);
+        var producer = new OmtThumbnailProducer(fixture.Source, cache);
+        var original = producer.Produce(fixture.Reference, 96, TestContext.Current.CancellationToken);
+        var entry = Directory.EnumerateFiles(fixture.CacheDirectory, "*.thumb", SearchOption.AllDirectories).Single();
+        File.WriteAllBytes(entry, [1, 2, 3]);
+        var decodes = 0;
+        var retry = new OmtThumbnailProducer(fixture.Source, cache, OmtThumbnailProducer.RecipeVersion,
+            (payload, name) => { decodes++; return OmCvDecoder.Decode(payload.Span, name); });
+        var regenerated = retry.Produce(fixture.Reference, 96, TestContext.Current.CancellationToken);
+        Assert.Equal(1, decodes);
+        Assert.Equal(original.Pixels.ToArray(), regenerated.Pixels.ToArray());
+    }
+
+    /// <summary>Clearing the shared application cache retains decoded artwork and borrowed source data.</summary>
+    [Fact]
+    public void ClearRetainsExistingImageAndSourceOwnership()
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var cache = new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory);
+        var artwork = new OmtThumbnailProducer(fixture.Source, cache)
+            .Produce(fixture.Reference, 96, TestContext.Current.CancellationToken);
+        var pixels = artwork.Pixels.ToArray();
+        Assert.True(cache.Clear(TestContext.Current.CancellationToken));
+        Assert.Empty(Directory.EnumerateFiles(fixture.CacheDirectory, "*.thumb", SearchOption.AllDirectories));
+        Assert.Equal(pixels, artwork.Pixels.ToArray());
+        Assert.Equal(fixture.Payload, fixture.Source.Container.Slice(17, fixture.Payload.Length).ToArray());
+    }
+
+    /// <summary>Malformed offsets and lengths fail before cache access or decoder execution.</summary>
+    /// <param name="offset">The invalid source offset.</param>
+    /// <param name="length">The invalid source length.</param>
+    [Theory]
+    [InlineData(-1, 64)]
+    [InlineData(17, -1)]
+    [InlineData(int.MaxValue, 64)]
+    [InlineData(17, int.MaxValue)]
+    public void InvalidRangesAreRejectedBeforeStorage(int offset, int length)
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var producer = new OmtThumbnailProducer(fixture.Source, new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory));
+        Assert.Throws<InvalidDataException>(() => producer.Produce(fixture.Reference with { Offset = offset, Length = length },
+            96, TestContext.Current.CancellationToken));
+        Assert.False(Directory.Exists(fixture.CacheDirectory));
+    }
+
+    /// <summary>A foreign source or loose-file occurrence cannot address the opened container's payload.</summary>
+    [Fact]
+    public void ForeignOccurrencesAreRejectedWithoutChangingSourceOwnership()
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var producer = new OmtThumbnailProducer(fixture.Source, new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory));
+        Assert.Throws<ArgumentException>(() => producer.Produce(fixture.Reference with { SourcePath = "another.omt" }, 96));
+        Assert.Throws<ArgumentException>(() => producer.Produce(fixture.Reference with { Origin = CanvasOrigin.LooseFile }, 96));
+        Assert.Equal(fixture.Payload, fixture.Source.Container.Slice(17, fixture.Payload.Length).ToArray());
+    }
+
+    /// <summary>Failed decoding is never persisted as a negative cache entry.</summary>
+    [Fact]
+    public void DecodeFailureCanRetryWithoutPoisoningTheCache()
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var cache = new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory);
+        var failure = new OmtThumbnailProducer(fixture.Source, cache, OmtThumbnailProducer.RecipeVersion,
+            (_, _) => throw new InvalidDataException("Synthetic decode failure."));
+        Assert.Throws<InvalidDataException>(() => failure.Produce(fixture.Reference, 96, TestContext.Current.CancellationToken));
+        Assert.Empty(Directory.EnumerateFiles(fixture.CacheDirectory, "*.thumb", SearchOption.AllDirectories));
+        Assert.NotNull(new OmtThumbnailProducer(fixture.Source, cache).Produce(fixture.Reference, 96,
+            TestContext.Current.CancellationToken));
+    }
+}

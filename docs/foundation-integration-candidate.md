@@ -1,6 +1,6 @@
 # AWT combined foundation candidate
 
-This isolated application worktree combines the existing browser/cache candidate `504e29e657f552e44b20d23d471aecdac70a4a84` with the native Models implementation from `15bc3145d87a8ac4a3a5d8be46551dc507847a4c`. It is rooted in the browser/cache candidate, and uses Shared integration commit `a2b5c8d9552985397eced1790f589ea55c0db43e`.
+This isolated application worktree combines the existing browser/cache candidate `504e29e657f552e44b20d23d471aecdac70a4a84` with the native Models implementation from `15bc3145d87a8ac4a3a5d8be46551dc507847a4c`. It is rooted in the browser/cache candidate, and uses Shared integration commit `3566d8857a0809bc6e34c937dd502a365b4fa8da`.
 
 Status: source integration prepared; **no application restore, build, test, native run, or adoption into the original application workspace has been performed for this combined tree**. Exact dependency lock updates require a successful coordinated restore. Earlier candidate validation and portable runner receipts remain evidence only for their recorded source and binaries; they do not establish the combined application's readiness.
 
@@ -33,3 +33,5 @@ The existing files below are preserved byte-for-byte in their Git representation
 Their recorded MainWindow/resource hashes or Shared pins must not be interpreted as the current integration state. `foundation-integration-candidate.json` records the current union of component source files and the combined pin separately. It also identifies prior receipt commits and conflict resolutions without rewriting the earlier evidence.
 
 Next, perform the coordinated application restore and lock update, full portable suite, clean Windows build/publish, and actual native/browser interaction checks. In particular, test closing with both texture work and native preparation active; source replacement during decode/preparation; pane/settings return and camera retention; live localization; list/thumbnail selection and tooltips; and the native fixture's acknowledged frames, geometric inspection and final source/graphics release. The native readback, rendered comparison, richer materials/animation, and all wider program acceptance gaps remain outstanding as documented in the existing migration plan.
+
+The current Shared pin includes independent waveform path geometry after its first native pane run failed. That source correction and this application pin still require compilation and native interaction checks; the earlier failed run is not accepted by updating the pin.

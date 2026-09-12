@@ -3,7 +3,7 @@
   "status": "UNVALIDATED combined application source; no SDK/build/native execution or adoption",
   "baseCommit": "504e29e657f552e44b20d23d471aecdac70a4a84",
   "nativeImplementationCommit": "15bc3145d87a8ac4a3a5d8be46551dc507847a4c",
-  "sharedCommit": "a2b5c8d9552985397eced1790f589ea55c0db43e",
+  "sharedCommit": "3566d8857a0809bc6e34c937dd502a365b4fa8da",
   "branch": "migration/foundation-integration-v1",
   "historicalReceipts": {
     "docs/browser-modes-candidate.json": "504e29e657f552e44b20d23d471aecdac70a4a84",
@@ -45,8 +45,8 @@
     },
     {
       "path": "docs/foundation-integration-candidate.md",
-      "gitBlob": "f3ecb49c4507cce4c992d00415e1bda0babbfc51",
-      "workingTreeSha256": "877d79b87ec735531206bd71968411dde45f0109dcce6b0829b914b267eea9b4"
+      "gitBlob": "bada95999cc6f7cb4cd6b9d37a4454fc91d1283b",
+      "workingTreeSha256": "a250a1feb297253a08d7b5f075508c67b1f75b5342b5a0fb05de187a431dd07d"
     },
     {
       "path": "docs/native-models-parity-candidate.json",
@@ -80,8 +80,8 @@
     },
     {
       "path": "src/AweMultitool/App/MainWindow.xaml.cs",
-      "gitBlob": "30e8da3e85802e18f7ffa7af95735706178a89dd",
-      "workingTreeSha256": "9f7d56ba01f7f6867461c8d156a3bae4f4a567d1e893b73adee577a2d71d711b"
+      "gitBlob": "7936c9c4a17660714de7aa0f1db9f9a83d72b9ac",
+      "workingTreeSha256": "60fca616a1bd01806b716cd5d1b63a71fe7fd9031298bf1b2657c675b21eec52"
     },
     {
       "path": "src/AweMultitool/App/Tabs/AudioTab.xaml",
@@ -231,7 +231,8 @@
     "adapterCasesExecuted": 0,
     "source": "exact final immutable bytes passed to FromWaveAsync, including expanded loops",
     "storage": "independent read-only MemoryStream segments; no extra whole-payload copy",
-    "unsupported": "no waveform factory; existing native playback preparation unchanged"
+    "unsupported": "no waveform factory; existing native playback preparation unchanged",
+    "nativeGate": "Shared 29fe native pane failed; independent geometry ownership corrected in current pin, awaiting rebuild and unchanged interaction rerun"
   },
   "cacheConcurrencyValidation": {
     "status": "unresolved actual process failure",

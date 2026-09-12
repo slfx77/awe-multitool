@@ -1,0 +1,103 @@
+{
+  "status": "UNVALIDATED consumer integration",
+  "baseline": "803942d14d505f12b664bec5d027758bacae425e",
+  "implementationCommit": "138b8b1fc1688f7b7be25ca9fae93e076864ff5a",
+  "sharedCommit": "8a1b6087bcbc2cc7dc493c8737acffb0936e573e",
+  "explicitSyntaxNodesXmlJsonChecked": true,
+  "compilerExecuted": false,
+  "guiExecuted": false,
+  "files": [
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "gitBlob": "4aaf5996c49d537a5793942f7048250d71dde75a",
+      "sha256": "753ade9575cea3a119cb3b959f9336b5a79b44da08a66ef12f7c446e4851a042",
+      "workingTreeSha256": "b8977e7f2dd492cca8e9758dd0446f857b2bd874aa55842f89340d2dee1490de",
+      "syntax": {
+        "explicitErrorOrMissingNodes": [],
+        "parserFlags": [
+          {
+            "kind": "identifier",
+            "line": 372,
+            "column": 37,
+            "length": 0
+          },
+          {
+            "kind": "identifier",
+            "line": 40,
+            "column": 95,
+            "length": 0
+          }
+        ],
+        "limitation": "The installed parser flags zero-length identifiers for valid empty C# collection expressions; this is not a compiler check."
+      }
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/CanvasGalleryItem.cs",
+      "gitBlob": "cd850d25cbdce4389d688ac3413b7db8e10c654a",
+      "sha256": "0fc9f45da6da59c41fe5849e93b0014c5c65d5283c651143a606c15873845b6f",
+      "workingTreeSha256": "0fc9f45da6da59c41fe5849e93b0014c5c65d5283c651143a606c15873845b6f",
+      "syntax": {
+        "explicitErrorOrMissingNodes": [],
+        "parserFlags": [],
+        "limitation": "The installed parser flags zero-length identifiers for valid empty C# collection expressions; this is not a compiler check."
+      }
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml",
+      "gitBlob": "2009d1a5e876f6040348ac8281b1440716e7b3c6",
+      "sha256": "a6d9c227eaffb052c706ff1bfa4a5e1009ba2dfcc75b0a6a55b35323f60a202d",
+      "workingTreeSha256": "2d410d661eaa73dee4a4e1a720aa43e33ff7670cca282f21e1ec164bc335a6d9",
+      "syntax": null
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "gitBlob": "8f2c8373e7812ba8d0bf20c8427ecc1cc73be62d",
+      "sha256": "6a16ef74d9b19e4ed226db99ab5a85ca13d748c2092c4383ab588fad96bee3c7",
+      "workingTreeSha256": "ce9f419b9ba383bc8c7877e5a0bf75366e9f164fd356906c6918c7e828d6f481",
+      "syntax": {
+        "explicitErrorOrMissingNodes": [],
+        "parserFlags": [
+          {
+            "kind": "identifier",
+            "line": 191,
+            "column": 23,
+            "length": 0
+          },
+          {
+            "kind": "identifier",
+            "line": 42,
+            "column": 47,
+            "length": 0
+          },
+          {
+            "kind": "identifier",
+            "line": 31,
+            "column": 55,
+            "length": 0
+          },
+          {
+            "kind": "identifier",
+            "line": 29,
+            "column": 64,
+            "length": 0
+          },
+          {
+            "kind": "identifier",
+            "line": 25,
+            "column": 74,
+            "length": 0
+          }
+        ],
+        "limitation": "The installed parser flags zero-length identifiers for valid empty C# collection expressions; this is not a compiler check."
+      }
+    },
+    {
+      "path": "src/AweMultitool/Resources/en-US.json",
+      "gitBlob": "1b358507157a4a341d69e06cf58f78b7c3a4b3cd",
+      "sha256": "186a831b4b34e2ac7a1e8423bd550634c73069009933079837e8781e25e2d8d0",
+      "workingTreeSha256": "186a831b4b34e2ac7a1e8423bd550634c73069009933079837e8781e25e2d8d0",
+      "syntax": null
+    }
+  ],
+  "manifestScope": "Application source and resource blobs plus exact Shared pin; explanatory documentation is not an implementation input."
+}

@@ -23,6 +23,8 @@ still separate open work.
 
 Source review, C# syntax parsing and XAML/JSON parsing passed. There has been no
 AWT compilation, publish, native launch or interaction check for this candidate.
+The source receipt records the parser's empty-collection-expression flags
+separately; absence of explicit syntax error nodes is not a compiler result.
 Shared's Core/Media test build at its earlier `3785479` source passed 411 tests
 with five link-privilege skips; that is portable component evidence, not AWT
 consumer acceptance. Shared's later cache-test cancellation edits require rerun.

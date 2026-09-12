@@ -80,10 +80,12 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBox x:Name="FilterBox" MinWidth="0"
                                  TextChanged="Filter_TextChanged" loc:UiText.Resources="PlaceholderText=Gui.TexturesTab.FilterBox.PlaceholderText" />
-                        <DropDownButton x:Name="FiltersButton" Grid.Column="1"
+                        <browsing:BrowserViewSelector x:Name="ViewModeSelector" Grid.Column="1" />
+                        <DropDownButton x:Name="FiltersButton" Grid.Column="2"
                                         loc:UiText.Resources="Content=Gui.TexturesTab.Filters.Content">
                             <DropDownButton.Flyout>
                                 <Flyout x:Name="FiltersFlyout" Placement="BottomEdgeAlignedRight">

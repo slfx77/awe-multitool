@@ -376,7 +376,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Release(ScenesTabContent, failures);
         Release(Gen4TabContent, failures);
         Release(ModelsTabContent, failures);
-        Release(TexturesTabContent, failures);
+        await ReleaseAsync(TexturesTabContent, failures);
         await ReleaseAsync(ScriptsTabContent, failures);
         await ReleaseAsync(Workspace, failures);
         await ReleaseAsync(_sharedSettings, failures);

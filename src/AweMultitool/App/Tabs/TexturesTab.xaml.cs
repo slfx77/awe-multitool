@@ -3,6 +3,7 @@ using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Images;
 using System.Collections.ObjectModel;
 using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Settings;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
 using Microsoft.UI.Xaml;
@@ -11,15 +12,10 @@ using Microsoft.UI.Xaml.Controls;
 namespace AweMultitool;
 
 /// <summary>
-///     Browses the game's images as a gallery: every <c>Canv</c> chunk, the loose files beside the
+///     Browses the game's images as rows or thumbnails: every <c>Canv</c> chunk, the loose files beside the
 ///     containers, and what is still readable in container free space.
 /// </summary>
-/// <remarks>
-///     A gallery rather than a list because the names carry almost nothing — <c>16a</c>, <c>800</c> and
-///     <c>canvas_0001a2f0</c> say nothing about what they draw, and most of the art is a sprite frame or a
-///     font glyph that is recognisable at a glance and by no other means.
-/// </remarks>
-public sealed partial class TexturesTab : UserControl, IDisposable
+public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDisposable
 {
     /// <summary>The shared native view retaining source binding and preview selection.</summary>
     private GridView Gallery => TextureGallery.ItemsView;
@@ -50,6 +46,9 @@ public sealed partial class TexturesTab : UserControl, IDisposable
     private CancellationToken _sourceCancellation;
     private ThumbnailLoader<CanvasRef>? _thumbnails;
     private ApplicationThumbnailCache? _thumbnailCache;
+    private bool _updatingFilter;
+    private CanvasGalleryItem? _previewItem;
+    private Task? _viewModeDisposal;
 
     public TexturesTab()
     {
@@ -58,6 +57,8 @@ public sealed partial class TexturesTab : UserControl, IDisposable
         Gallery.ItemsSource = _gallery;
         Gallery.SelectionChanged += Gallery_SelectionChanged;
         TextureGallery.ThumbnailRequested += OnThumbnailRequested;
+        ViewModeSelector.SettingsFailed += OnViewSettingsFailed;
+        UiText.Language.Changed += OnDisplayLanguageChanged;
         _export = new ExportRun(ExportProgress, ExportStatus);
 
         Loaded += OnLoaded;
@@ -72,9 +73,11 @@ public sealed partial class TexturesTab : UserControl, IDisposable
         }
 
         _disposed = true;
+        _viewModeDisposal = ViewModeSelector.DisposeAsync().AsTask();
         Loaded -= OnLoaded;
         Gallery.SelectionChanged -= Gallery_SelectionChanged;
         TextureGallery.ThumbnailRequested -= OnThumbnailRequested;
+        UiText.Language.Changed -= OnDisplayLanguageChanged;
         _folder?.Dispose();
         _containerJob.Dispose();
         _previewJob.Dispose();
@@ -82,6 +85,23 @@ public sealed partial class TexturesTab : UserControl, IDisposable
         _export.Dispose();
         _thumbnails?.Dispose();
         TextureGallery.Dispose();
+    }
+
+    /// <summary>Drains layout preference writes before the window's display services are released.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        Dispose();
+        await _viewModeDisposal!;
+        ViewModeSelector.SettingsFailed -= OnViewSettingsFailed;
+    }
+
+    /// <summary>Reports a storage failure while preserving the browser's chosen layout.</summary>
+    private void OnViewSettingsFailed(object? sender, Exception error) => TabChrome.Report(nameof(TexturesTab), error);
+
+    /// <summary>Refreshes retained tile labels and tooltips without decoding or replacing source items.</summary>
+    private void OnDisplayLanguageChanged(object? sender, EventArgs args)
+    {
+        foreach (var item in _items) item.SetDisplayCatalog(UiText.Language.Catalog);
     }
 
     /// <summary>Uses the window's artwork cache without touching storage or replacing any source.</summary>
@@ -120,6 +140,10 @@ public sealed partial class TexturesTab : UserControl, IDisposable
         try
         {
             PanelSelector.SelectedItem = DetailsPanelItem;
+            var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("AweMultitool"))!, "workflow.json");
+            await ViewModeSelector.InitializeAsync(TextureGallery, MainWindow.Instance!.Localization,
+                new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Textures"));
+            if (_disposed) return;
             _ = new PanelWidthClamp(ContentColumnsGrid, ListColumn, GalleryColumn, SidePanelColumn);
 
             // Generated at device resolution so a 150% display gets a sharp tile rather than one
@@ -166,6 +190,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable
         _sources.Clear();
         _catalogue = [];
         _selected = null;
+        _previewItem = null;
         _selectedImage = null;
         _items.Clear();
         _gallery.Clear();
@@ -284,12 +309,22 @@ public sealed partial class TexturesTab : UserControl, IDisposable
         CanvasSource source, (ITextureSource Source, IReadOnlyList<CanvasRef> Items) result)
     {
         _source = result.Source;
+        _previewItem = null;
+        _selected = null;
+        _selectedImage = null;
+        _previewJob.Cancel();
+        Preview.Clear();
+        DetailsFacts.Children.Clear();
+        DetailsNote.Visibility = Visibility.Collapsed;
+        UiText.Bind(DetailsName, TextBlock.TextProperty, "Common.NothingSelected");
+        ExportSelectedButton.IsEnabled = false;
         _items =
         [
             .. result.Items.Select(item => new CanvasGalleryItem
             {
                 Reference = item,
-                DisplayName = item.Name
+                DisplayName = item.Origin == CanvasOrigin.LooseFile ? Path.GetFileName(item.SourcePath) : item.Name,
+                DisplayCatalog = UiText.Language.Catalog
             })
         ];
 
@@ -334,20 +369,30 @@ public sealed partial class TexturesTab : UserControl, IDisposable
         var size = SizeFilter.SelectedIndex;
         var transparentOnly = TransparentOnly.IsChecked == true;
 
-        _gallery.Clear();
-        foreach (var item in _items.Where(item => MatchesName(item, name) &&
+        _updatingFilter = true;
+        try
+        {
+            _gallery.Clear();
+            foreach (var item in _items.Where(item => MatchesName(item, name) &&
                      MatchesDepth(item, depth) && MatchesSize(item, size) &&
                      MatchesTransparency(item, transparentOnly)))
-        {
-            _gallery.Add(item);
+            {
+                _gallery.Add(item);
+            }
+            if (_previewItem is { } selected && _gallery.Contains(selected)) Gallery.SelectedItem = selected;
         }
+        finally { _updatingFilter = false; }
 
         ExportContainerButton.IsEnabled = _gallery.Count > 0;
     }
 
     private static bool MatchesName(CanvasGalleryItem item, string filter) =>
         string.IsNullOrWhiteSpace(filter) ||
-        item.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase);
+        item.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+        item.Reference.SourcePath.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+        item.Reference.RelativeDirectory.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+        item.Reference.ChunkId.ToString(System.Globalization.CultureInfo.InvariantCulture).Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+        $"0x{item.Reference.Offset:X}".Contains(filter, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     ///     Depth filter. 24-bit is here because the later games' loose JPEGs and Targas are almost all
@@ -398,13 +443,15 @@ public sealed partial class TexturesTab : UserControl, IDisposable
     /// <summary>Retires prior preview pixels and work before adopting a new focus or clearing selection.</summary>
     private async void Gallery_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!_constructed || _disposed)
+        if (!_constructed || _disposed || _updatingFilter ||
+            Gallery.SelectedItem is not CanvasGalleryItem focused || ReferenceEquals(focused, _previewItem))
         {
             return;
         }
 
         try
         {
+            _previewItem = focused;
             _previewJob.Cancel();
             _selectedImage = null;
             Preview.Clear();

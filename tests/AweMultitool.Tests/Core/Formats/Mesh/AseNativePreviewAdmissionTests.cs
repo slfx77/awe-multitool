@@ -1,0 +1,120 @@
+using System.Numerics;
+using AweMultitool.Core.Formats.Mesh.Ase;
+using AweMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
+
+namespace AweMultitool.Tests.Core.Formats.Mesh;
+
+/// <summary>Tests the actual ASE parser/builder/adapter boundary, without asserting native visual parity.</summary>
+public sealed class AseNativePreviewAdmissionTests
+{
+    /// <summary>The committed fixture retains duplicate placement names and exact Y-up geometry without GLB serialization.</summary>
+    [Fact]
+    public void RealAseFixtureRetainsGeometryAndDistinctPlacements()
+    {
+        var document = Fixture();
+        Assert.True(AseNativePreviewAdmission.TryAdapt(document, out var scene, out var reason, TestContext.Current.CancellationToken), reason);
+        Assert.Equal(2, scene.Nodes.Count);
+        Assert.Equal(scene.Nodes[0].Name, scene.Nodes[1].Name);
+        Assert.Equal(2, scene.Scenes[0].RootNodeIndices.Count);
+        Assert.NotEqual(scene.Nodes[0].MeshIndex, scene.Nodes[1].MeshIndex);
+        Assert.All(scene.Materials, static material => Assert.True(material.Unlit));
+        Assert.All(scene.Materials, static material => Assert.Equal(SceneAlphaMode.Opaque, material.AlphaMode));
+        Assert.Empty(scene.Animations);
+        Assert.Equal(document.SourceIdentity, scene.SourceIdentity);
+        var bounds = AseNativePreviewAdmission.Measure(scene, TestContext.Current.CancellationToken);
+        Assert.Equal(new Vector3(-3, -1, 0), bounds.Minimum);
+        Assert.Equal(new Vector3(3, 1, 0), bounds.Maximum);
+    }
+
+    /// <summary>Policies requiring additional renderer or application parity remain explicit fallback decisions.</summary>
+    [Theory]
+    [InlineData("lit")]
+    [InlineData("mask")]
+    [InlineData("blend")]
+    [InlineData("additive")]
+    [InlineData("animation")]
+    [InlineData("morph")]
+    [InlineData("multiple-scenes")]
+    [InlineData("missing-material")]
+    [InlineData("missing-image")]
+    [InlineData("sky")]
+    public void UnsupportedContentIsNotSilentlySimplified(string capability)
+    {
+        var document = Fixture();
+        switch (capability)
+        {
+            case "lit": document.Materials[0].Unlit = false; break;
+            case "mask": document.Materials[0].AlphaMode = ModelAlphaMode.Mask; break;
+            case "blend": document.Materials[0].AlphaMode = ModelAlphaMode.Blend; break;
+            case "additive": document.Materials[0].AlphaMode = ModelAlphaMode.Add; break;
+            case "animation": document.Animation = new ModelMorphAnimation("clip", [0, 1]); break;
+            case "morph":
+                var primitive = document.Meshes[0].Primitives[0];
+                document.Meshes[0].Primitives[0] = new ModelPrimitive
+                {
+                    Name = primitive.Name, MaterialIndex = primitive.MaterialIndex, Vertices = primitive.Vertices,
+                    Indices = primitive.Indices, MorphTargets = [new Vector3[primitive.Vertices.Length]]
+                };
+                break;
+            case "multiple-scenes": document.Scenes.Add(new ModelScene { Name = "other" }); break;
+            case "missing-material": document.Materials.Clear(); break;
+            case "missing-image": document.Materials[0].TextureIndex = 12; break;
+            case "sky": document.Nodes.Add(new ModelNode { Name = "extension", Sky = true }); break;
+        }
+        Assert.False(AseNativePreviewAdmission.TryAdapt(document, out var scene, out var reason, TestContext.Current.CancellationToken));
+        Assert.Null(scene);
+        Assert.False(string.IsNullOrWhiteSpace(reason));
+    }
+
+    /// <summary>Even unsupported data observes cancellation before producing an admission result.</summary>
+    [Fact]
+    public void CanceledAdmissionDoesNotPublishAReplacement()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        Assert.Throws<OperationCanceledException>(() => AseNativePreviewAdmission.TryAdapt(
+            new ModelDocument { Name = "other-format" }, out _, out _, cancellation.Token));
+    }
+
+    /// <summary>The native input owns its position arrays after the game-side result changes.</summary>
+    [Fact]
+    public void AdaptedGeometryDoesNotBorrowMutableBuilderBuffers()
+    {
+        var document = Fixture();
+        Assert.True(AseNativePreviewAdmission.TryAdapt(document, out var scene, out _, TestContext.Current.CancellationToken));
+        var original = scene.Meshes[0].Primitives[0].Vertices[0].Position;
+        document.Meshes[0].Primitives[0].Vertices[0] = new ModelVertex(new Vector3(999), Vector3.UnitZ, Vector4.One, Vector2.Zero);
+        Assert.Equal(original, scene.Meshes[0].Primitives[0].Vertices[0].Position);
+    }
+
+    /// <summary>Initial framing contains every indexed fixture vertex at actual wide, square, and narrow aspects.</summary>
+    [Theory]
+    [InlineData(0.35f)]
+    [InlineData(1f)]
+    [InlineData(2.5f)]
+    public void SharedFramingContainsTheActualFixture(float aspect)
+    {
+        Assert.True(AseNativePreviewAdmission.TryAdapt(Fixture(), out var scene, out _, TestContext.Current.CancellationToken));
+        var bounds = AseNativePreviewAdmission.Measure(scene, TestContext.Current.CancellationToken);
+        var camera = AseNativePreviewAdmission.Frame(bounds, aspect);
+        var frame = camera.CreateFrame(aspect, 1);
+        foreach (var vertex in scene.Meshes.SelectMany(static mesh => mesh.Primitives).SelectMany(static primitive => primitive.Vertices))
+        {
+            var clip = Vector4.Transform(new Vector4(vertex.Position, 1), frame.ViewProjection);
+            Assert.True(clip.W > 0);
+            Assert.InRange(clip.X / clip.W, -1f, 1f);
+            Assert.InRange(clip.Y / clip.W, -1f, 1f);
+            Assert.InRange(clip.Z / clip.W, 0f, 1f);
+        }
+        var moved = CameraNavigation.Dolly(camera, 0.8);
+        Assert.Same(camera.Lens, moved.Lens);
+        Assert.Equal(camera.Pivot, moved.Pivot);
+        Assert.True(moved.Distance < camera.Distance);
+    }
+
+    /// <summary>Reads the same committed file accepted by the interactive --viewer-parity route.</summary>
+    private static ModelDocument Fixture() => AseSceneBuilder.Build(AseParser.ParseFile(
+        Path.Combine(AppContext.BaseDirectory, "Fixtures", "native-unlit-placements.ase")));
+}

@@ -41,7 +41,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private readonly Dictionary<string, string> _selectedPanes = new(StringComparer.Ordinal)
         { ["data"] = "Scripts", ["maps"] = "Levels", ["assets"] = "Textures" };
     private bool _closed;
-    private Task? _disposeTask;
+    private readonly Slfx77.Multitool.WinUI.Shell.WindowLifetime _lifetime;
+    private readonly Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics? _nativeGraphics;
+    private readonly Core.Diagnostics.ViewerParityTrace? _parityTrace;
 
     /// <summary>The source session owned by this application window.</summary>
     public ExploreWorkspace Workspace { get; } = new();
@@ -71,7 +73,22 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         UiText.Language.Changed += OnDisplayLanguageChanged;
         RefreshDisplayLanguage();
 
-        Closed += OnClosed;
+        if (App.ViewerParity is { } parity)
+        {
+            _parityTrace = new Core.Diagnostics.ViewerParityTrace(parity.ReportPath);
+            _parityTrace.Record("route-opened", new
+            {
+                schema = "awt-viewer-parity-v1", parity.SourcePath,
+                sharedCommit = "8215fc9b5102417b956f321f34967c82940618f9",
+                admissionProfile = Core.Formats.Mesh.Conversion.AseNativePreviewAdmission.Profile,
+                nativeRendering = "interactive-candidate", visualParity = "not-assessed",
+                nativeReadback = "not-integrated", captureBackend = "existing-WebView2-command-preserved"
+            });
+            _nativeGraphics = new Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics();
+            ModelsTabContent.EnableNativePreview(_nativeGraphics, _parityTrace);
+        }
+        _lifetime = new Slfx77.Multitool.WinUI.Shell.WindowLifetime(this, ApplicationFrame,
+            DisposeCoreAsync, static exception => System.Diagnostics.Trace.TraceError("Window cleanup failed: {0}", exception));
         WindowRoot.Loaded += OnLoaded;
     }
 
@@ -127,9 +144,23 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             if (_closed) return;
             RefreshDisplayLanguage();
             Workspace.Changed += OnSourceChanged;
-            if (App.StartupSource is { } source) await Workspace.OpenSourceAsync(source);
+            if (App.ViewerParity is { } parity)
+            {
+                await Workspace.OpenFolderAsync(Path.GetDirectoryName(parity.SourcePath)!);
+                if (_closed) return;
+                _selectedPanes["assets"] = "Models";
+                _shell!.SelectedView = "assets";
+                SelectView("assets");
+                SynchronizeExploreNavigation();
+                await ModelsTabContent.OpenParitySourceAsync(parity.SourcePath);
+            }
+            else if (App.StartupSource is { } source) await Workspace.OpenSourceAsync(source);
         }
-        catch (Exception ex) { TabChrome.Report(nameof(MainWindow), ex); }
+        catch (Exception ex)
+        {
+            _parityTrace?.Record("startup-failure", new { failure = ex.ToString() });
+            TabChrome.Report(nameof(MainWindow), ex);
+        }
     }
 
     /// <summary>Mounts shared Explore destinations once in native left navigation and retains every preview control.</summary>
@@ -183,6 +214,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         if (_shell is null || _synchronizingNavigation) return;
         if (ReferenceEquals(args.SelectedItem, ApplicationFrame.SettingsNavigationItem))
         {
+            ModelsTabContent.SetPresentationActive(false);
             ShellHost.Visibility = Visibility.Collapsed;
             SettingsHost.Visibility = Visibility.Visible;
             return;
@@ -214,6 +246,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         SettingsHost.Visibility = Visibility.Collapsed;
         ShellHost.Visibility = Visibility.Visible;
+        ModelsTabContent.SetPresentationActive(Workspace.Archive is null &&
+            _selectedPanes[_shell!.SelectedView] == "Models");
     }
 
     /// <summary>Updates native pane visibility and synchronizes selection only while Explore is active.</summary>
@@ -302,9 +336,10 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         SynchronizeExploreNavigation();
     }
 
-    /// <summary>Switches only visibility so WebView2, audio state, and gallery controls remain alive.</summary>
+    /// <summary>Retains persistent panes while stopping native playback when its workflow is left.</summary>
     private void SelectView(string view)
     {
+        ModelsTabContent.SetPresentationActive(Workspace.Archive is null && _selectedPanes[view] == "Models");
         LevelsTabContent.Visibility = Visibility.Collapsed;
         ScenesTabContent.Visibility = Visibility.Collapsed;
         Gen4TabContent.Visibility = Visibility.Collapsed;
@@ -346,15 +381,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         }
     }
 
-    /// <summary>Drains pending settings writes and disposes the window's session when native closing completes.</summary>
-    private async void OnClosed(object sender, WindowEventArgs args)
-    {
-        try { await DisposeAsync(); }
-        catch (Exception ex) { System.Diagnostics.Trace.TraceError("Window cleanup failed: {0}", ex); }
-    }
-
     /// <summary>Cancels the window source and releases preview controls and pending settings writes.</summary>
-    public ValueTask DisposeAsync() => new(_disposeTask ??= DisposeCoreAsync());
+    public ValueTask DisposeAsync() => _lifetime.DisposeAsync();
 
     /// <summary>Releases each persistent preview once after detaching source and navigation callbacks.</summary>
     private async Task DisposeCoreAsync()
@@ -370,7 +398,14 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Release(LevelsTabContent, failures);
         Release(ScenesTabContent, failures);
         Release(Gen4TabContent, failures);
-        Release(ModelsTabContent, failures);
+        try
+        {
+            await ModelsTabContent.DisposeAsync();
+            // Failed native cleanup retains its prerequisites; never dispose graphics after that failure.
+            _nativeGraphics?.Dispose();
+            _parityTrace?.Record("native-graphics-released", new { remainingLeases = _nativeGraphics?.LeaseCount ?? 0 });
+        }
+        catch (Exception exception) { failures.Add(exception); }
         Release(TexturesTabContent, failures);
         await ReleaseAsync(ScriptsTabContent, failures);
         await ReleaseAsync(Workspace, failures);
@@ -378,6 +413,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Release(_windowChrome, failures);
         Release(Localization, failures);
         Instance = null;
+        _parityTrace?.Record("window-owners-released", new { failures = failures.Select(static exception => exception.ToString()).ToArray() });
+        await ReleaseAsync(_parityTrace, failures);
         if (failures.Count > 0) throw new AggregateException("Window resource cleanup failed.", failures);
     }
 

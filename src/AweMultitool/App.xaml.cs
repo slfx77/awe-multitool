@@ -28,6 +28,9 @@ public sealed partial class App : Application
     /// </summary>
     public static string? StartupSource { get; set; }
 
+    /// <summary>The explicitly requested interactive native Models evidence route, or null for ordinary application behavior.</summary>
+    internal static Core.CommandLine.ViewerParityOptions? ViewerParity { get; set; }
+
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         MainWindow = new MainWindow();

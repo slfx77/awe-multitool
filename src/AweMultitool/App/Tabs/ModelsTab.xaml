@@ -6,6 +6,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:loc="using:AweMultitool"
     xmlns:local="using:AweMultitool"
+    xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
     <Grid Padding="16">
@@ -81,7 +82,18 @@
                                    ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" />
 
             <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
-                <local:ModelViewerControl x:Name="ModelViewer" />
+                <Grid>
+                    <local:ModelViewerControl x:Name="ModelViewer" />
+                    <Grid x:Name="NativeModelHost" Visibility="Collapsed" RowSpacing="8" Margin="8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <native:NativeSceneView x:Name="NativeModelView" AutomationProperties.AutomationId="Models.Native.Viewport" />
+                        <TextBlock x:Name="NativeInspectionText" Grid.Row="1" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="Models.Native.Inspection" />
+                    </Grid>
+                </Grid>
             </Border>
 
             <controls:GridSplitter Grid.Column="3" Width="8"

@@ -85,7 +85,7 @@ public sealed class ContainerEntry : ContainerRow
 /// <summary>
 ///     Browses individual models: the animated <c>.ASE</c> characters and every <c>3DSh</c> prop.
 /// </summary>
-public sealed partial class ModelsTab : UserControl, IDisposable
+public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 {
     private readonly LatestOnlyJob _scanJob = new();
     private readonly ObservableCollection<ListRow> _visible = [];
@@ -103,6 +103,12 @@ public sealed partial class ModelsTab : UserControl, IDisposable
     private CancellationTokenSource? _previewCts;
     private GameTextureLibrary? _textures;
     private bool _updatingAnimations;
+    private readonly HashSet<Task> _pendingPreviews = [];
+    private CancellationToken _modelSourceCancellation;
+    private AseNativeModelPresenter? _nativePresenter;
+    private Core.Diagnostics.ViewerParityTrace? _parityTrace;
+    private bool _selectingParitySource;
+    private Task? _disposeTask;
 
     public ModelsTab()
     {
@@ -127,13 +133,8 @@ public sealed partial class ModelsTab : UserControl, IDisposable
             PanelSelector.SelectedItem = DetailsPanelItem;
             _ = new PanelWidthClamp(ContentColumnsGrid, ListColumn, ViewerColumn, SidePanelColumn);
 
-            _folder = new SharedFolderBinding(
-                this, nameof(ModelsTab), path =>
-                {
-                    FolderText.Text = path;
-                    FolderText.Visibility = Visibility.Collapsed;
-                }, LoadModelsAsync);
-            _folder.Sync();
+            EnsureFolderBinding();
+            _folder!.Sync();
         }
         catch (Exception ex)
         {
@@ -147,18 +148,67 @@ public sealed partial class ModelsTab : UserControl, IDisposable
         MainWindow.Instance?.SetStatusResource("Status.ModelsTabxaml.1", ex.Message);
     }
 
-    public void Dispose()
+    /// <summary>Retains the existing source binding for ordinary browsing and the opt-in native route.</summary>
+    private void EnsureFolderBinding()
     {
-        if (_disposed)
+        _folder ??= new SharedFolderBinding(this, nameof(ModelsTab), path =>
         {
-            return;
-        }
+            FolderText.Text = path;
+            FolderText.Visibility = Visibility.Collapsed;
+        }, LoadModelsAsync);
+    }
 
+    /// <summary>Injects window-owned services into the actual Models presenter; ordinary launches retain their existing renderer.</summary>
+    internal void EnableNativePreview(Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics graphics,
+        Core.Diagnostics.ViewerParityTrace trace)
+    {
+        if (_nativePresenter is not null) throw new InvalidOperationException("Native Models was already configured.");
+        _parityTrace = trace;
+        _nativePresenter = new AseNativeModelPresenter(NativeModelView, NativeInspectionText, graphics, trace);
+    }
+
+    /// <summary>Uses the existing folder scan, companion resolution, selection conversion, and native presenter for one explicit fixture.</summary>
+    internal async Task OpenParitySourceAsync(string path)
+    {
+        EnsureFolderBinding();
+        await using var lease = _folder!.AcquireCurrent() ?? throw new InvalidOperationException("Open the parity source's folder first.");
+        await LoadModelsAsync(Path.GetDirectoryName(path)!, lease.Snapshot.CancellationToken);
+        lease.Snapshot.CancellationToken.ThrowIfCancellationRequested();
+        if (_disposed || !_folder.IsCurrent(lease.Snapshot)) return;
+        var entry = new ModelEntry
+        {
+            Path = path, Source = ModelSource.Ase, DisplayName = Path.GetFileNameWithoutExtension(path), IsChild = false
+        };
+        _all.Add(entry);
+        FilterBox.Text = "";
+        ApplyFilter();
+        _selectingParitySource = true;
+        try { ModelList.SelectedItem = entry; PopulateAnimations(); }
+        finally { _selectingParitySource = false; }
+        await ShowSelectedAsync();
+    }
+
+    /// <summary>Stops shared native playback when another pane is selected without recreating the source or camera.</summary>
+    internal void SetPresentationActive(bool active) => _nativePresenter?.SetPresentationActive(active);
+
+    /// <summary>Drains conversion and native retirement while the containing window is still mounted.</summary>
+    public ValueTask DisposeAsync() => new(_disposeTask ??= DisposeCoreAsync());
+
+    /// <summary>Cancels pending work, awaits its source leases, and then releases renderer owners in dependency order.</summary>
+    private async Task DisposeCoreAsync()
+    {
         _disposed = true;
         _folder?.Dispose();
         _scanJob.Dispose();
         CancelPreview();
-        ModelViewer.Dispose();
+        List<Exception> failures = [];
+        try { await Task.WhenAll(_pendingPreviews.ToArray()); }
+        catch (Exception exception) { failures.Add(exception); }
+        try { if (_nativePresenter is not null) await _nativePresenter.DisposeAsync(); }
+        catch (Exception exception) { failures.Add(exception); }
+        try { ModelViewer.Dispose(); }
+        catch (Exception exception) { failures.Add(exception); }
+        if (failures.Count != 0) throw new AggregateException("Models preview cleanup failed.", failures);
     }
 
     private async void Browse_Click(object sender, RoutedEventArgs e)
@@ -244,6 +294,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
 
     private async Task LoadModelsAsync(string root, CancellationToken cancellationToken)
     {
+        _modelSourceCancellation = cancellationToken;
         // A folder change invalidates all path-backed state before the first await. Apart from
         // preventing stale exports, this ensures an older scan cannot leave its selected model on
         // screen while the replacement catalogue is still being built.
@@ -313,7 +364,9 @@ public sealed partial class ModelsTab : UserControl, IDisposable
         ModelViewer.SetLoading(false);
         ModelViewer.SetError(null);
         ModelViewer.SetInfo("");
-        return ModelViewer.ClearAsync();
+        NativeModelHost.Visibility = Visibility.Collapsed;
+        ModelViewer.Visibility = Visibility.Visible;
+        return Task.WhenAll(ModelViewer.ClearAsync(), _nativePresenter?.ClearAsync() ?? Task.CompletedTask);
     }
 
     private static ModelScanResult Scan(string openedRoot, CancellationToken cancellationToken)
@@ -560,6 +613,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
 
     private async void ModelList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_selectingParitySource || _disposed) return;
         try
         {
             if (ModelList.SelectedItem is ContainerEntry container)
@@ -583,7 +637,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
     {
         try
         {
-            if (!_updatingAnimations)
+            if (!_updatingAnimations && !_selectingParitySource && !_disposed)
             {
                 await ShowSelectedAsync();
             }
@@ -743,8 +797,25 @@ public sealed partial class ModelsTab : UserControl, IDisposable
         }
     }
 
-    private async Task ShowSelectedAsync()
+    /// <summary>Tracks actual conversion tasks so native window shutdown can drain their source leases.</summary>
+    private Task ShowSelectedAsync()
     {
+        var task = ShowSelectedCoreAsync();
+        _pendingPreviews.Add(task);
+        return ObservePreviewAsync(task);
+    }
+
+    /// <summary>Removes completed preview work while preserving failures for the existing event-handler diagnostic boundary.</summary>
+    private async Task ObservePreviewAsync(Task task)
+    {
+        try { await task; }
+        finally { _pendingPreviews.Remove(task); }
+    }
+
+    /// <summary>Converts one current selection, retaining its exact Explore snapshot through preparation or fallback.</summary>
+    private async Task ShowSelectedCoreAsync()
+    {
+        if (_disposed) return;
         if (ModelList.SelectedItem is not ModelEntry entry)
         {
             CancelPreview();
@@ -757,7 +828,11 @@ public sealed partial class ModelsTab : UserControl, IDisposable
 
         // Publish the replacement before cancelling, so a newer selection cannot be overwritten by
         // an older one resuming from its await.
-        var cts = new CancellationTokenSource();
+        await using var sourceLease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
+        if (_modelRoot is not null && (sourceLease is null ||
+            sourceLease.Snapshot.CancellationToken != _modelSourceCancellation)) return;
+        var cts = sourceLease is null ? new CancellationTokenSource() :
+            CancellationTokenSource.CreateLinkedTokenSource(sourceLease.Snapshot.CancellationToken);
         var token = cts.Token;
         var previous = Interlocked.Exchange(ref _previewCts, cts);
 
@@ -819,14 +894,6 @@ public sealed partial class ModelsTab : UserControl, IDisposable
                 ? fileName
                 : Path.Combine(parent, fileName);
         }
-
-        await ModelViewer.InitializeAsync();
-        if (token.IsCancellationRequested)
-        {
-            return;
-        }
-
-        await ModelViewer.SetViewerStatusAsync("Viewer.Converting");
 
         try
         {
@@ -902,6 +969,34 @@ public sealed partial class ModelsTab : UserControl, IDisposable
             }
 
             ModelViewer.CaptureOptions = captureOptions;
+            if (_nativePresenter is not null && result.Document is { } nativeDocument && sourceLease is not null)
+            {
+                NativeModelHost.Visibility = Visibility.Visible;
+                ModelViewer.Visibility = Visibility.Collapsed;
+                try
+                {
+                    if (await _nativePresenter.TryShowAsync(nativeDocument, sourceLease.Snapshot, token))
+                    {
+                        _nativePresenter.SetPresentationActive(Visibility == Visibility.Visible);
+                        MainWindow.Instance?.SetStatusResource("NativeModels.Loaded", entry.DisplayName);
+                        return;
+                    }
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception exception) when (!token.IsCancellationRequested &&
+                                                  ReferenceEquals(Volatile.Read(ref _previewCts), cts))
+                {
+                    _parityTrace?.Record("native-fallback", new { failure = exception.ToString() });
+                    // Cleanup failure is observable and must not be hidden by starting another backend.
+                    await _nativePresenter.ClearAsync();
+                }
+                token.ThrowIfCancellationRequested();
+                NativeModelHost.Visibility = Visibility.Collapsed;
+                ModelViewer.Visibility = Visibility.Visible;
+            }
+            _parityTrace?.Record("browser-fallback", new { source = entry.Source.ToString(), path });
+            await ModelViewer.InitializeAsync();
+            token.ThrowIfCancellationRequested();
             await ModelViewer.LoadGlbAsync(result.Glb, isLevel: false, preserveCamera: false);
             if (!token.IsCancellationRequested &&
                 ReferenceEquals(Volatile.Read(ref _previewCts), cts))

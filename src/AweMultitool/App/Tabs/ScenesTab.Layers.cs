@@ -18,7 +18,7 @@ public sealed partial class ScenesTab
             BackgroundCheckBox.IsEnabled = false;
             ShowAllLayersButton.IsEnabled = false;
             HideAllLayersButton.IsEnabled = false;
-            LayerSummary.Text = "Select a scene.";
+            UiText.Bind(LayerSummary, TextBlock.TextProperty, "Scene.Select");
         }
         finally
         {
@@ -40,7 +40,7 @@ public sealed partial class ScenesTab
                     Body = body,
                     DisplayName = body.Art.Length == 0 ? "(unnamed layer)" : body.Art,
                     Summary = $"depth {body.Depth:G9} · record 0x{body.Record.Offset:X}",
-                    IsIncluded = included is null || included.Contains(body.Record.Offset),
+                    IsIncluded = included is null || included.Contains(body.Record.Offset)
                 });
             }
 
@@ -71,7 +71,7 @@ public sealed partial class ScenesTab
         return new SceneCompositorOptions
         {
             IncludeBackground = BackgroundCheckBox.IsChecked == true,
-            IncludedBodyOffsets = included.Count == _layers.Count ? null : included,
+            IncludedBodyOffsets = included.Count == _layers.Count ? null : included
         };
     }
 
@@ -169,7 +169,7 @@ public sealed partial class ScenesTab
     private void UpdateLayerSummary()
     {
         var included = _layers.Count(layer => layer.IsIncluded);
-        var noun = _layers.Count == 1 ? "layer" : "layers";
-        LayerSummary.Text = $"{included} of {_layers.Count} {noun} shown";
+        UiText.Bind(LayerSummary, TextBlock.TextProperty,
+            _layers.Count == 1 ? "Scene.LayerCount" : "Scene.LayersCount", included, _layers.Count);
     }
 }

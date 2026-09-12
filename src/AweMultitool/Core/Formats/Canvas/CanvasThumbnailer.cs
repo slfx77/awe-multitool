@@ -1,18 +1,18 @@
 namespace AweMultitool.Core.Formats.Canvas;
 
 /// <summary>
-/// Scales a decoded canvas to fit a square cell, for a gallery of many images.
+///     Scales a decoded canvas to fit a square cell, for a gallery of many images.
 /// </summary>
 /// <remarks>
-/// Two rules, each chosen for what this game actually ships. Small images scale up by a whole number
-/// only, because 63 canvases are 8x8 and every glyph of the bitmap font is 8, 16 or 32 pixels square —
-/// pixel art that any fractional or filtered scale turns to mush. Large images average down with the
-/// alpha as a weight, because <see cref="OmCvDecoder"/> leaves the key colour in RGB where it zeroes
-/// alpha, so an unweighted average drags that colour into the visible edge and haloes every sprite.
+///     Two rules, each chosen for what this game actually ships. Small images scale up by a whole number
+///     only, because 63 canvases are 8x8 and every glyph of the bitmap font is 8, 16 or 32 pixels square —
+///     pixel art that any fractional or filtered scale turns to mush. Large images average down with the
+///     alpha as a weight, because <see cref="OmCvDecoder" /> leaves the key colour in RGB where it zeroes
+///     alpha, so an unweighted average drags that colour into the visible edge and haloes every sprite.
 /// </remarks>
 public static class CanvasThumbnailer
 {
-    /// <summary>Scales <paramref name="image"/> to fit a <paramref name="cellPixels"/> square.</summary>
+    /// <summary>Scales <paramref name="image" /> to fit a <paramref name="cellPixels" /> square.</summary>
     public static CanvasImage Fit(CanvasImage image, int cellPixels)
     {
         ArgumentNullException.ThrowIfNull(image);
@@ -36,7 +36,7 @@ public static class CanvasThumbnailer
         return DownscaleBox(image, width, height);
     }
 
-    /// <summary>Replicates each pixel <paramref name="factor"/> times in both directions.</summary>
+    /// <summary>Replicates each pixel <paramref name="factor" /> times in both directions.</summary>
     private static CanvasImage UpscaleNearest(CanvasImage image, int factor)
     {
         var width = image.Width * factor;
@@ -45,13 +45,13 @@ public static class CanvasThumbnailer
 
         for (var y = 0; y < height; y++)
         {
-            var sourceRow = (y / factor) * image.Width * 4;
+            var sourceRow = y / factor * image.Width * 4;
             var targetRow = y * width * 4;
 
             for (var x = 0; x < width; x++)
             {
-                var source = sourceRow + ((x / factor) * 4);
-                var target = targetRow + (x * 4);
+                var source = sourceRow + x / factor * 4;
+                var target = targetRow + x * 4;
                 output[target] = image.Rgba[source];
                 output[target + 1] = image.Rgba[source + 1];
                 output[target + 2] = image.Rgba[source + 2];
@@ -81,7 +81,7 @@ public static class CanvasThumbnailer
                     image, sourceLeft, sourceTop, sourceRight, sourceBottom,
                     out var red, out var green, out var blue, out var alpha, out var count);
 
-                var target = ((y * width) + x) * 4;
+                var target = (y * width + x) * 4;
 
                 // Dividing colour by the alpha total rather than the pixel count is what keeps a
                 // fully transparent neighbour from voting for its key colour.
@@ -107,7 +107,7 @@ public static class CanvasThumbnailer
             var row = y * image.Width * 4;
             for (var x = left; x < right; x++)
             {
-                var source = row + (x * 4);
+                var source = row + x * 4;
                 var a = image.Rgba[source + 3];
 
                 red += image.Rgba[source] * a;

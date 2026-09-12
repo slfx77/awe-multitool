@@ -4,8 +4,8 @@ using Microsoft.UI.Xaml;
 namespace AweMultitool;
 
 /// <summary>
-/// The export pane. Levels are written through <see cref="GamJsonWriter"/>, so the tree matches what
-/// the <c>gam --json</c> verb produces; tables are written as the decoded plain text.
+///     The export pane. Levels are written through <see cref="GamJsonWriter" />, so the tree matches what
+///     the <c>gam --json</c> verb produces; tables are written as the decoded plain text.
 /// </summary>
 public sealed partial class ScriptsTab
 {
@@ -52,13 +52,14 @@ public sealed partial class ScriptsTab
             return;
         }
 
+        // The selected objects/tables are already parsed; preserve their root across the output picker.
+        var root = _root;
         var folder = await TabChrome.PickFolderAsync();
         if (folder is null)
         {
             return;
         }
 
-        var root = _root;
         await Task.Run(() =>
         {
             foreach (var entry in levels)
@@ -75,15 +76,15 @@ public sealed partial class ScriptsTab
             {
                 WriteTable(table, root, folder);
             }
-        });
+        }, CancellationToken.None); // Export owns captured data independently of the browsing source.
 
         ExportStatus.Text = $"Wrote {levels.Count} level(s) and {tables.Count} table(s) to {folder}.";
         TabChrome.SetStatus(ExportStatus.Text);
     }
 
     /// <summary>
-    /// Writes one table under the chosen folder, keeping the install's directory shape: table names
-    /// repeat between a game's subfolders, so flattening them would overwrite silently.
+    ///     Writes one table under the chosen folder, keeping the install's directory shape: table names
+    ///     repeat between a game's subfolders, so flattening them would overwrite silently.
     /// </summary>
     private static void WriteTable(ScriptTableRow table, string? root, string folder)
     {
@@ -94,9 +95,9 @@ public sealed partial class ScriptsTab
     }
 
     /// <summary>
-    /// The source's path relative to the scanned root, refusing to leave the export folder: a root
-    /// that no longer contains the source (a reload raced the scan, another drive) yields a rooted
-    /// or <c>..</c> path, and combining that would write into the game install instead.
+    ///     The source's path relative to the scanned root, refusing to leave the export folder: a root
+    ///     that no longer contains the source (a reload raced the scan, another drive) yields a rooted
+    ///     or <c>..</c> path, and combining that would write into the game install instead.
     /// </summary>
     private static string ExportRelative(string? root, string sourcePath)
     {

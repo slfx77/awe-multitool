@@ -18,8 +18,9 @@
 import json, os, re, struct, bisect
 import pe
 from strings import strings
+from _paths import DATA1
 
-ROOT = r'c:\Users\mmc99\source\repos\AweMultitool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
+ROOT = DATA1
 EXE = os.path.join(ROOT, 'Neutron.exe')
 TABLE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                      '..', '..', 'src', 'AweMultitool', 'Assets', 'ase-classes.json')

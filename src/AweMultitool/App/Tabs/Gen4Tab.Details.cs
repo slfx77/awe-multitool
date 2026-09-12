@@ -1,3 +1,4 @@
+using Microsoft.UI.Xaml.Controls;
 using System.Globalization;
 using Microsoft.UI.Xaml;
 
@@ -7,7 +8,7 @@ public sealed partial class Gen4Tab
 {
     private void ResetDetails()
     {
-        DetailsName.Text = "Nothing selected";
+        UiText.Bind(DetailsName, TextBlock.TextProperty, "Common.NothingSelected");
         DetailsCaption.Visibility = Visibility.Collapsed;
         DetailsFacts.Children.Clear();
         DetailsNote.Visibility = Visibility.Collapsed;
@@ -19,29 +20,23 @@ public sealed partial class Gen4Tab
 
         var document = render.Document;
         var grid = render.Grid;
-        DetailsName.Text = render.Entry.DisplayName;
+        UiText.SetValue(DetailsName, TextBlock.TextProperty, render.Entry.DisplayName);
         DetailsCaption.Text = render.Entry.RelativePath;
         DetailsCaption.Visibility = Visibility.Visible;
 
-        TabChrome.AddFact(DetailsFacts, "Generation", "4");
-        TabChrome.AddFact(
-            DetailsFacts, "Objects", document.Objects.Count.ToString("N0", CultureInfo.CurrentCulture));
-        TabChrome.AddFact(
-            DetailsFacts,
-            "Properties",
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Generation", "4");
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Objects", document.Objects.Count.ToString("N0", CultureInfo.CurrentCulture));
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Properties",
             document.Objects.Sum(entity => entity.Properties.Count)
                 .ToString("N0", CultureInfo.CurrentCulture));
-        TabChrome.AddFact(DetailsFacts, "File", document.IsComplete ? "byte-exact" :
-            $"{document.BytesConsumed:N0} of {document.Length:N0} bytes");
-        TabChrome.AddFact(DetailsFacts, "Grid", "512 × 512");
-        TabChrome.AddFact(
-            DetailsFacts, "Marked", grid.MarkedCells.ToString("N0", CultureInfo.CurrentCulture));
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.File",
+            document.IsComplete ? "byte-exact" : $"{document.BytesConsumed:N0} of {document.Length:N0} bytes");
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Grid", "512 × 512");
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Marked", grid.MarkedCells.ToString("N0", CultureInfo.CurrentCulture));
 
         if (grid.ObjectMarkers.Count > 0)
         {
-            TabChrome.AddFact(
-                DetailsFacts,
-                "3D object markers",
+            TabChrome.AddLocalizedFact(DetailsFacts, "Fact.3Dobjectmarkers",
                 grid.ObjectMarkers.Count.ToString("N0", CultureInfo.CurrentCulture));
         }
 
@@ -55,17 +50,13 @@ public sealed partial class Gen4Tab
 
         if (grid.UnknownCells > 0)
         {
-            TabChrome.AddFact(
-                DetailsFacts,
-                "Unknown values",
+            TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Unknownvalues",
                 grid.UnknownCells.ToString("N0", CultureInfo.CurrentCulture));
         }
 
         if (grid.MarkedBounds is { } bounds)
         {
-            TabChrome.AddFact(
-                DetailsFacts,
-                "Marked bounds",
+            TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Markedbounds",
                 $"({bounds.X}, {bounds.Y})–({bounds.Right}, {bounds.Bottom}) · " +
                 $"{bounds.Width} × {bounds.Height}");
             var markerNote = grid.ObjectMarkers.Count == 0

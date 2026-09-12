@@ -6,14 +6,14 @@ using AweMultitool.Core.Formats.Mesh.Conversion;
 namespace AweMultitool.Core.Formats.Granny;
 
 /// <summary>
-/// Resolves the texture a Granny model names — a <c>.bmp</c> path in its string pool — to a decoded
-/// <see cref="ModelTexture"/>.
+///     Resolves the texture a Granny model names — a <c>.bmp</c> path in its string pool — to a decoded
+///     <see cref="ModelTexture" />.
 /// </summary>
 /// <remarks>
-/// Internal textures are handled by the generation-specific model builders. The games often also
-/// ship source art: Employee of the Month in a sibling <c>&lt;model&gt;.omt</c> container, Jimmy vs
-/// Negatron and later games as loose images. Those external sources are read through the same
-/// texture-source seam every other mesh path uses.
+///     Internal textures are handled by the generation-specific model builders. The games often also
+///     ship source art: Employee of the Month in a sibling <c>&lt;model&gt;.omt</c> container, Jimmy vs
+///     Negatron and later games as loose images. Those external sources are read through the same
+///     texture-source seam every other mesh path uses.
 /// </remarks>
 public sealed class GrannyTextureLibrary
 {
@@ -27,14 +27,16 @@ public sealed class GrannyTextureLibrary
     }
 
     /// <summary>The texture a model names, resolved to art on disc, or null when it is not found.</summary>
-    public ModelTexture? Resolve(string modelPath, string textureName) =>
-        Resolve(modelPath, textureName, allowSiblingFallback: true);
+    public ModelTexture? Resolve(string modelPath, string textureName)
+    {
+        return Resolve(modelPath, textureName, true);
+    }
 
     /// <summary>The texture a model names, resolved to art on disc, or null when it is not found.</summary>
     /// <param name="allowSiblingFallback">
-    /// Whether a sibling OMT without an exact canvas-name match may supply its largest canvas. This
-    /// preserves legacy single-texture files whose source name went stale, but must be false for a
-    /// multi-texture model or one missing stem could silently receive another material's image.
+    ///     Whether a sibling OMT without an exact canvas-name match may supply its largest canvas. This
+    ///     preserves legacy single-texture files whose source name went stale, but must be false for a
+    ///     multi-texture model or one missing stem could silently receive another material's image.
     /// </param>
     public ModelTexture? Resolve(string modelPath, string textureName, bool allowSiblingFallback)
     {
@@ -51,7 +53,7 @@ public sealed class GrannyTextureLibrary
         // fallback for stale source names; multi-texture consumers disable it or reject a returned
         // canvas whose name differs (GrnModelBuilder does the latter for its legacy resolver seam).
         var sibling = SiblingOmt(modelPath);
-        if (sibling is not null && FromContainer(sibling, stem, allowFallback: false) is { } fromSibling)
+        if (sibling is not null && FromContainer(sibling, stem, false) is { } fromSibling)
         {
             return fromSibling;
         }
@@ -78,7 +80,7 @@ public sealed class GrannyTextureLibrary
         }
 
         if (allowSiblingFallback && sibling is not null &&
-            FromContainer(sibling, stem, allowFallback: true) is { } fromSiblingFallback)
+            FromContainer(sibling, stem, true) is { } fromSiblingFallback)
         {
             return fromSiblingFallback;
         }
@@ -87,12 +89,12 @@ public sealed class GrannyTextureLibrary
     }
 
     /// <summary>
-    /// Generation 3 stores transparent dialogue portraits beneath
-    /// <c>Elements/Interface/Actors/Cutouts</c>. Their stems deliberately match character names,
-    /// but they are not the characters' 3D material art: for example, the 256-square proprietary
-    /// Biologist texture otherwise resolves to a 96-by-105 portrait and turns the whole model into
-    /// alpha-blended shards. A same-directory source remains eligible; only a cross-subsystem stem
-    /// collision is rejected.
+    ///     Generation 3 stores transparent dialogue portraits beneath
+    ///     <c>Elements/Interface/Actors/Cutouts</c>. Their stems deliberately match character names,
+    ///     but they are not the characters' 3D material art: for example, the 256-square proprietary
+    ///     Biologist texture otherwise resolves to a 96-by-105 portrait and turns the whole model into
+    ///     alpha-blended shards. A same-directory source remains eligible; only a cross-subsystem stem
+    ///     collision is rejected.
     /// </summary>
     private static bool IsUnrelatedActorCutout(string modelPath, string loosePath)
     {
@@ -109,13 +111,15 @@ public sealed class GrannyTextureLibrary
         return !string.Equals(
             modelDirectory, looseDirectory.FullName, StringComparison.OrdinalIgnoreCase);
 
-        static bool IsNamed(DirectoryInfo? directory, string name) =>
-            directory is not null && directory.Name.Equals(name, StringComparison.OrdinalIgnoreCase);
+        static bool IsNamed(DirectoryInfo? directory, string name)
+        {
+            return directory is not null && directory.Name.Equals(name, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     /// <summary>
-    /// Returns the source-art stem from either Windows or Unix notation. Granny files preserve the
-    /// artists' Windows paths even when the command-line tool is running on Linux or macOS.
+    ///     Returns the source-art stem from either Windows or Unix notation. Granny files preserve the
+    ///     artists' Windows paths even when the command-line tool is running on Linux or macOS.
     /// </summary>
     internal static string SourceStem(string path)
     {

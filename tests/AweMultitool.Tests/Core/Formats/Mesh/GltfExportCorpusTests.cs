@@ -1,22 +1,22 @@
+using System.Numerics;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Omt;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
 /// <summary>
-/// End-to-end gates for the geometry pipeline: OMT container to glTF binary.
+///     End-to-end gates for the geometry pipeline: OMT container to glTF binary.
 /// </summary>
 public sealed class GltfExportCorpusTests(TestPaths paths)
 {
     private const int ExpectedGeometryContainers = 49;
+
     /// <summary>
-    /// Drawn triangles only. Polygons with a null material are collision volumes the engine never
-    /// renders, and polygons whose material link dangles are the same invisible layer; both are
-    /// excluded by default. Including everything yields 66,731, and keeping only the dangling
-    /// 1,059 yields the 60,675 this gate pinned before they were recognised.
+    ///     Drawn triangles only. Polygons with a null material are collision volumes the engine never
+    ///     renders, and polygons whose material link dangles are the same invisible layer; both are
+    ///     excluded by default. Including everything yields 66,731, and keeping only the dangling
+    ///     1,059 yields the 60,675 this gate pinned before they were recognised.
     /// </summary>
     private const int ExpectedTriangles = 59_616;
 
@@ -59,8 +59,8 @@ public sealed class GltfExportCorpusTests(TestPaths paths)
     {
         Assert.SkipUnless(paths.HasCorpus, "Sample corpus not present.");
 
-        var level = paths.OmtFiles.FirstOrDefault(
-            f => string.Equals(Path.GetFileName(f), "level1.omt", StringComparison.OrdinalIgnoreCase));
+        var level = paths.OmtFiles.FirstOrDefault(f =>
+            string.Equals(Path.GetFileName(f), "level1.omt", StringComparison.OrdinalIgnoreCase));
         Assert.SkipWhen(level is null, "level1.omt not present.");
 
         var document = OmSceneBuilder.BuildScene(File.ReadAllBytes(level!), "level1");
@@ -78,7 +78,7 @@ public sealed class GltfExportCorpusTests(TestPaths paths)
         // Level geometry carries UVs; that is what separates it from the ASE character meshes.
         var uvBearing = document.Meshes
             .SelectMany(m => m.Primitives)
-            .Count(p => p.Vertices.Any(v => v.TexCoord != System.Numerics.Vector2.Zero));
+            .Count(p => p.Vertices.Any(v => v.TexCoord != Vector2.Zero));
         Assert.True(uvBearing > 0, "No level primitive carried texture coordinates.");
 
         // Materials must reference textures that exist.
@@ -90,5 +90,4 @@ public sealed class GltfExportCorpusTests(TestPaths paths)
             }
         }
     }
-
 }

@@ -3,25 +3,30 @@ using AweMultitool.Core.Formats.Mesh.Conversion;
 
 namespace AweMultitool.Core.Formats.Mesh.Ase;
 
-/// <summary>Turns a parsed <c>.ASE</c> scene into a <see cref="ModelDocument"/>.</summary>
+/// <summary>Turns a parsed <c>.ASE</c> scene into a <see cref="ModelDocument" />.</summary>
 /// <remarks>
-/// Each geometry object becomes one mesh built from its first frame. Later frames share the
-/// topology and differ only in vertex positions, so they are carried as morph targets rather than
-/// as separate meshes.
+///     Each geometry object becomes one mesh built from its first frame. Later frames share the
+///     topology and differ only in vertex positions, so they are carried as morph targets rather than
+///     as separate meshes.
 /// </remarks>
 public static class AseSceneBuilder
 {
     /// <summary>Builds a document from a scene, optionally borrowing a sibling file's surface.</summary>
     /// <param name="donor">
-    /// A textured file of the same topology to borrow texture coordinates and materials from. The
-    /// game's animation files carry neither; see <see cref="AseCompanionIndex"/>.
+    ///     A textured file of the same topology to borrow texture coordinates and materials from. The
+    ///     game's animation files carry neither; see <see cref="AseCompanionIndex" />.
     /// </param>
     public static ModelDocument Build(
         AseScene scene, GameTextureLibrary? textures = null, AseScene? donor = null)
     {
         ArgumentNullException.ThrowIfNull(scene);
 
-        var document = new ModelDocument { Name = scene.Name };
+        var document = new ModelDocument
+        {
+            Name = scene.Name,
+            SourceKind = ModelSourceKind.Ase,
+            SourceIdentity = scene.SourceIdentity
+        };
         var modelScene = new ModelScene { Name = scene.Name };
         document.Scenes.Add(modelScene);
 
@@ -59,23 +64,23 @@ public static class AseSceneBuilder
     }
 
     /// <summary>
-    /// Pulls together boundary vertices that nearly touch, closing the hairline gaps between a
-    /// model's parts.
+    ///     Pulls together boundary vertices that nearly touch, closing the hairline gaps between a
+    ///     model's parts.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// The characters were not stitched watertight: Fowl's single mesh has 39 boundary edges whose
-    /// rings sit 0.2–2.8 units apart — under two centimetres at this game's scale, and no two of
-    /// her 222 vertices share a position. On the game's unantialiased 640×480 output a gap that
-    /// thin never lands on a pixel centre and simply does not exist; a multisampled renderer
-    /// integrates the sliver of background instead and draws a dark seam that grows with distance.
-    /// Closing the gap reproduces what the game showed rather than what the data says.
-    /// </para>
-    /// <para>
-    /// Only vertices on an open edge participate, the tolerance is 1.5% of the object's radius,
-    /// and each cluster moves to its own average — a nudge of at most half the tolerance. The same
-    /// clusters are applied to every animation frame, so the parts stay joined mid-gesture.
-    /// </para>
+    ///     <para>
+    ///         The characters were not stitched watertight: Fowl's single mesh has 39 boundary edges whose
+    ///         rings sit 0.2–2.8 units apart — under two centimetres at this game's scale, and no two of
+    ///         her 222 vertices share a position. On the game's unantialiased 640×480 output a gap that
+    ///         thin never lands on a pixel centre and simply does not exist; a multisampled renderer
+    ///         integrates the sliver of background instead and draws a dark seam that grows with distance.
+    ///         Closing the gap reproduces what the game showed rather than what the data says.
+    ///     </para>
+    ///     <para>
+    ///         Only vertices on an open edge participate, the tolerance is 1.5% of the object's radius,
+    ///         and each cluster moves to its own average — a nudge of at most half the tolerance. The same
+    ///         clusters are applied to every animation frame, so the parts stay joined mid-gesture.
+    ///     </para>
     /// </remarks>
     private static void WeldOpenBoundaries(AseGeometryObject obj)
     {
@@ -152,7 +157,7 @@ public static class AseSceneBuilder
         return radius;
     }
 
-    /// <summary>Greedy clusters of vertices within <paramref name="tolerance"/> of a seed.</summary>
+    /// <summary>Greedy clusters of vertices within <paramref name="tolerance" /> of a seed.</summary>
     private static List<List<int>> ClusterByDistance(
         List<int> candidates, Vector3[] positions, float tolerance)
     {
@@ -184,26 +189,28 @@ public static class AseSceneBuilder
     }
 
     /// <summary>
-    /// Whether an object is part of 3ds Max's Biped rig rather than the model.
+    ///     Whether an object is part of 3ds Max's Biped rig rather than the model.
     /// </summary>
     /// <remarks>
-    /// Two files — <c>jimpickup</c> and <c>darwinshrink</c> — export the skeleton as solid geometry
-    /// alongside the character, 27 and 23 bone meshes standing in the same space as the body. Drawn
-    /// untextured they read as a second, cruder figure sharing the model. No file in the corpus
-    /// uses these prefixes for real geometry.
+    ///     Two files — <c>jimpickup</c> and <c>darwinshrink</c> — export the skeleton as solid geometry
+    ///     alongside the character, 27 and 23 bone meshes standing in the same space as the body. Drawn
+    ///     untextured they read as a second, cruder figure sharing the model. No file in the corpus
+    ///     uses these prefixes for real geometry.
     /// </remarks>
-    private static bool IsRigNode(string name) =>
-        name.StartsWith("Bip01", StringComparison.OrdinalIgnoreCase) ||
-        name.StartsWith("biphair", StringComparison.OrdinalIgnoreCase);
+    private static bool IsRigNode(string name)
+    {
+        return name.StartsWith("Bip01", StringComparison.OrdinalIgnoreCase) ||
+               name.StartsWith("biphair", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>
-    /// Derives the keyframe times shared by the scene's animated objects.
+    ///     Derives the keyframe times shared by the scene's animated objects.
     /// </summary>
     /// <remarks>
-    /// Every animated object in a file keys on the same times — verified across all 171 animated
-    /// files in the corpus — so one track drives the whole document. Max counts in ticks at a fixed
-    /// 4,800 to the second; the per-scene <c>FRAMESPEED</c> and <c>TICKSPERFRAME</c> always multiply
-    /// out to exactly that, so the rate never has to be inferred.
+    ///     Every animated object in a file keys on the same times — verified across all 171 animated
+    ///     files in the corpus — so one track drives the whole document. Max counts in ticks at a fixed
+    ///     4,800 to the second; the per-scene <c>FRAMESPEED</c> and <c>TICKSPERFRAME</c> always multiply
+    ///     out to exactly that, so the rate never has to be inferred.
     /// </remarks>
     private static ModelMorphAnimation? BuildAnimation(AseScene scene)
     {
@@ -225,22 +232,25 @@ public static class AseSceneBuilder
     }
 
     /// <summary>
-    /// Converts a 3ds Max vector to glTF space.
+    ///     Converts a 3ds Max vector to glTF space.
     /// </summary>
     /// <remarks>
-    /// Max is right-handed Z-up and glTF is right-handed Y-up, so the conversion is a rotation about
-    /// X: <c>(x, y, z) -&gt; (x, z, -y)</c>. Its determinant is +1, so unlike the OMT path this one
-    /// preserves handedness and the triangle winding is left alone.
+    ///     Max is right-handed Z-up and glTF is right-handed Y-up, so the conversion is a rotation about
+    ///     X: <c>(x, y, z) -&gt; (x, z, -y)</c>. Its determinant is +1, so unlike the OMT path this one
+    ///     preserves handedness and the triangle winding is left alone.
     /// </remarks>
-    internal static Vector3 ToGltf(Vector3 value) => new(value.X, value.Z, -value.Y);
+    internal static Vector3 ToGltf(Vector3 value)
+    {
+        return new Vector3(value.X, value.Z, -value.Y);
+    }
 
     /// <summary>
-    /// The object in the donor scene that supplies this object's texture coordinates and material.
+    ///     The object in the donor scene that supplies this object's texture coordinates and material.
     /// </summary>
     /// <remarks>
-    /// Objects are paired by position among the mesh-bearing nodes, and only accepted when the
-    /// topology agrees exactly — the coordinates are indexed per face, so a mismatch would map
-    /// texture to the wrong geometry rather than merely looking off.
+    ///     Objects are paired by position among the mesh-bearing nodes, and only accepted when the
+    ///     topology agrees exactly — the coordinates are indexed per face, so a mismatch would map
+    ///     texture to the wrong geometry rather than merely looking off.
     /// </remarks>
     private static (AseScene Scene, AseGeometryObject Object)? FindSurface(
         AseScene? donor, AseGeometryObject obj, int index)
@@ -266,16 +276,16 @@ public static class AseSceneBuilder
     }
 
     /// <summary>
-    /// Whether a clip may be drawn with its donor's triangles rather than its own.
+    ///     Whether a clip may be drawn with its donor's triangles rather than its own.
     /// </summary>
     /// <remarks>
-    /// Adopting is right when the clip is a pure vertex-position stream over the donor's mesh, which
-    /// is what the engine assumes of every animation. It is wrong when the clip numbers its vertices
-    /// differently: <c>commandershrink</c> matches its donor's vertex count but not its ordering, and
-    /// the donor's triangles laid over those vertices span three times the surface area, stretched
-    /// right across the model. Comparing the two areas separates the cases by a wide margin — the
-    /// clips that should adopt land within a fraction of a percent of their own area, the one that
-    /// should not lands past three times it.
+    ///     Adopting is right when the clip is a pure vertex-position stream over the donor's mesh, which
+    ///     is what the engine assumes of every animation. It is wrong when the clip numbers its vertices
+    ///     differently: <c>commandershrink</c> matches its donor's vertex count but not its ordering, and
+    ///     the donor's triangles laid over those vertices span three times the surface area, stretched
+    ///     right across the model. Comparing the two areas separates the cases by a wide margin — the
+    ///     clips that should adopt land within a fraction of a percent of their own area, the one that
+    ///     should not lands past three times it.
     /// </remarks>
     private static bool CanAdoptTopology(AseMeshFrame clip, AseMeshFrame donor)
     {
@@ -296,8 +306,8 @@ public static class AseSceneBuilder
     }
 
     /// <summary>
-    /// Total area of <paramref name="faces"/> measured over <paramref name="frame"/>'s vertices, or
-    /// zero if any face indexes past them.
+    ///     Total area of <paramref name="faces" /> measured over <paramref name="frame" />'s vertices, or
+    ///     zero if any face indexes past them.
     /// </summary>
     private static float TriangleArea(AseMeshFrame frame, AseFace[] faces)
     {
@@ -326,7 +336,13 @@ public static class AseSceneBuilder
         GameTextureLibrary? textures,
         Dictionary<string, int> materialCache)
     {
-        var mesh = new ModelMesh { Name = obj.Name };
+        var mesh = new ModelMesh
+        {
+            Name = obj.Name,
+            FrameTimes = obj.Frames.Count > 1
+                ? obj.Frames.Select(static frame => (float)frame.TimeValue / AseParser.TicksPerSecond).ToArray()
+                : null
+        };
         var rest = obj.Frames[0];
 
         // The surface — texture coordinates and material — may come from a sibling file.
@@ -352,14 +368,14 @@ public static class AseSceneBuilder
 
         // One primitive per sub-material, matching how the faces select them.
         foreach (var group in topology
-            .Select((face, index) => (
-                Face: face,
-                Index: index,
-                // Sub-material selection lives on the surface's faces, not the animation's.
-                MaterialId: (uint)index < (uint)surfaceFrame.Faces.Length
-                    ? surfaceFrame.Faces[index].MaterialId
-                    : face.MaterialId))
-            .GroupBy(item => item.MaterialId))
+                     .Select((face, index) => (
+                         Face: face,
+                         Index: index,
+                         // Sub-material selection lives on the surface's faces, not the animation's.
+                         MaterialId: (uint)index < (uint)surfaceFrame.Faces.Length
+                             ? surfaceFrame.Faces[index].MaterialId
+                             : face.MaterialId))
+                     .GroupBy(item => item.MaterialId))
         {
             var resolved = material?.Resolve(group.Key);
             var materialIndex = ResolveMaterial(
@@ -399,7 +415,7 @@ public static class AseSceneBuilder
                 MaterialIndex = materialIndex,
                 Vertices = [.. vertices],
                 Indices = [.. indices],
-                MorphTargets = targets is null ? [] : [.. targets.Select(t => t.ToArray())],
+                MorphTargets = targets is null ? [] : [.. targets.Select(t => t.ToArray())]
             });
         }
 
@@ -407,13 +423,13 @@ public static class AseSceneBuilder
     }
 
     /// <summary>
-    /// Whether the object is made two-sided by duplicating faces with reversed winding.
+    ///     Whether the object is made two-sided by duplicating faces with reversed winding.
     /// </summary>
     /// <remarks>
-    /// 82 of the 254 meshes do this, and the two halves usually carry different texture coordinates
-    /// — <c>smallcagedoor</c>'s twelve pairs all do, which is how its label ends up on one face and
-    /// plain metal on the other. Drawn double-sided both halves land on the same plane and fight for
-    /// the depth test; drawn single-sided, each is culled from the side the other faces.
+    ///     82 of the 254 meshes do this, and the two halves usually carry different texture coordinates
+    ///     — <c>smallcagedoor</c>'s twelve pairs all do, which is how its label ends up on one face and
+    ///     plain metal on the other. Drawn double-sided both halves land on the same plane and fight for
+    ///     the depth test; drawn single-sided, each is culled from the side the other faces.
     /// </remarks>
     private static bool HasReversedDuplicateFaces(AseMeshFrame frame)
     {
@@ -432,27 +448,27 @@ public static class AseSceneBuilder
     }
 
     /// <summary>
-    /// Whether a substantial share of edges are walked in both directions by faces whose normals
-    /// oppose.
+    ///     Whether a substantial share of edges are walked in both directions by faces whose normals
+    ///     oppose.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// A surface doubled by hand is not always the same triangles twice. The FerChair's panels are
-    /// each one rectangle built once wound each way but split along <em>different</em> diagonals,
-    /// so no triangle repeats and the duplicate check above stays quiet — while both copies draw at
-    /// identical depth and fight. What does repeat is the rectangle's outline: each boundary edge
-    /// is walked once per winding, and the two owning faces face away from each other. A closed
-    /// solid also walks its edges in both directions, but never like this — its coplanar
-    /// neighbours are wound consistently, so their normals agree, and everything else meets at an
-    /// angle.
-    /// </para>
-    /// <para>
-    /// The share matters as much as the sign. The chair carries 7 opposed edges across 10 faces;
-    /// the characters carry a scattered handful across hundreds — Fowl 3 in 399, Jimmy 5 in 814 —
-    /// where a hair tuft or skirt pleat folds two faces flat against each other. Those meshes are
-    /// genuinely open and must stay double-sided: culling them turns every gap between body parts
-    /// into a hole. One face in ten opposed separates the two populations cleanly.
-    /// </para>
+    ///     <para>
+    ///         A surface doubled by hand is not always the same triangles twice. The FerChair's panels are
+    ///         each one rectangle built once wound each way but split along <em>different</em> diagonals,
+    ///         so no triangle repeats and the duplicate check above stays quiet — while both copies draw at
+    ///         identical depth and fight. What does repeat is the rectangle's outline: each boundary edge
+    ///         is walked once per winding, and the two owning faces face away from each other. A closed
+    ///         solid also walks its edges in both directions, but never like this — its coplanar
+    ///         neighbours are wound consistently, so their normals agree, and everything else meets at an
+    ///         angle.
+    ///     </para>
+    ///     <para>
+    ///         The share matters as much as the sign. The chair carries 7 opposed edges across 10 faces;
+    ///         the characters carry a scattered handful across hundreds — Fowl 3 in 399, Jimmy 5 in 814 —
+    ///         where a hair tuft or skirt pleat folds two faces flat against each other. Those meshes are
+    ///         genuinely open and must stay double-sided: culling them turns every gap between body parts
+    ///         into a hole. One face in ten opposed separates the two populations cleanly.
+    ///     </para>
     /// </remarks>
     private static bool HasOpposedCoplanarNeighbours(AseMeshFrame frame)
     {
@@ -482,8 +498,8 @@ public static class AseSceneBuilder
     }
 
     /// <summary>
-    /// The normal for one corner: the recomputed face normal when the donor's triangles are in use,
-    /// otherwise the stored per-corner normal, which is indexed in the clip's own face order.
+    ///     The normal for one corner: the recomputed face normal when the donor's triangles are in use,
+    ///     otherwise the stored per-corner normal, which is indexed in the clip's own face order.
     /// </summary>
     private static Vector3 CornerNormal(
         AseMeshFrame rest, Vector3? geometricNormal, int faceIndex, int corner)
@@ -493,7 +509,7 @@ public static class AseSceneBuilder
             return ToGltf(computed);
         }
 
-        var normalIndex = (faceIndex * 3) + corner;
+        var normalIndex = faceIndex * 3 + corner;
         if ((uint)normalIndex >= (uint)rest.CornerNormals.Length)
         {
             return Vector3.UnitY;
@@ -522,11 +538,11 @@ public static class AseSceneBuilder
     }
 
     /// <summary>
-    /// Emits one triangle, duplicating its corners.
+    ///     Emits one triangle, duplicating its corners.
     /// </summary>
     /// <remarks>
-    /// Corners cannot be shared: Max stores normals per face-corner and texture coordinates in their
-    /// own index space, so two faces meeting at a vertex rarely agree on either.
+    ///     Corners cannot be shared: Max stores normals per face-corner and texture coordinates in their
+    ///     own index space, so two faces meeting at a vertex rarely agree on either.
     /// </remarks>
     private static void AppendFace(
         AseGeometryObject obj,
@@ -589,13 +605,6 @@ public static class AseSceneBuilder
         indices.Add(baseIndex + 2);
     }
 
-    /// <summary>Which files a primitive's skin may be looked up under.</summary>
-    /// <param name="MeshFile">The file being drawn.</param>
-    /// <param name="SurfaceFile">
-    /// The sibling its texture coordinates came from, or the same file when it has its own.
-    /// </param>
-    private readonly record struct SurfaceOrigin(string MeshFile, string SurfaceFile);
-
     private static int ResolveMaterial(
         SurfaceOrigin origin,
         AseMaterial? material,
@@ -648,7 +657,7 @@ public static class AseSceneBuilder
             // they never had: even at roughness 1 the dielectric Fresnel term climbs towards white
             // at grazing angles, so a character seen from below washes out as though fogged.
             Unlit = true,
-            AlphaMode = ResolveAlphaMode(alpha, textureIndex >= 0 ? document.Textures[textureIndex] : null),
+            AlphaMode = ResolveAlphaMode(alpha, textureIndex >= 0 ? document.Textures[textureIndex] : null)
         });
 
         cache[key] = index;
@@ -656,21 +665,28 @@ public static class AseSceneBuilder
     }
 
     /// <summary>
-    /// Picks how a material's transparency is drawn.
+    ///     Picks how a material's transparency is drawn.
     /// </summary>
     /// <remarks>
-    /// A colour key alpha-tests, which keeps depth writes on. A real alpha ramp cannot: alpha
-    /// testing has no partial coverage, so a feathered edge gets a hard cutoff at half opacity and
-    /// turns jagged. The first two generations only ever have the key; the later ones ship Targas
-    /// with genuine ramps.
+    ///     A colour key alpha-tests, which keeps depth writes on. A real alpha ramp cannot: alpha
+    ///     testing has no partial coverage, so a feathered edge gets a hard cutoff at half opacity and
+    ///     turns jagged. The first two generations only ever have the key; the later ones ship Targas
+    ///     with genuine ramps.
     /// </remarks>
     private static ModelAlphaMode ResolveAlphaMode(float alpha, ModelTexture? texture)
     {
-        if (alpha < 1f - (1f / 255f) || texture?.HasSoftAlpha == true)
+        if (alpha < 1f - 1f / 255f || texture?.HasSoftAlpha == true)
         {
             return ModelAlphaMode.Blend;
         }
 
         return texture?.HasTransparency == true ? ModelAlphaMode.Mask : ModelAlphaMode.Opaque;
     }
+
+    /// <summary>Which files a primitive's skin may be looked up under.</summary>
+    /// <param name="MeshFile">The file being drawn.</param>
+    /// <param name="SurfaceFile">
+    ///     The sibling its texture coordinates came from, or the same file when it has its own.
+    /// </param>
+    private readonly record struct SurfaceOrigin(string MeshFile, string SurfaceFile);
 }

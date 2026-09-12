@@ -5,12 +5,12 @@ using SharpGLTF.Schema2;
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-/// Averages normals across vertices that share a position.
+///     Averages normals across vertices that share a position.
 /// </summary>
 /// <remarks>
-/// Retro exporters split vertices per face because each corner carries its own UV and colour, so
-/// SharpGLTF cannot weld them and every surface renders faceted. Averaging after the fact restores
-/// smooth shading without disturbing the UV or colour splits.
+///     Retro exporters split vertices per face because each corner carries its own UV and colour, so
+///     SharpGLTF cannot weld them and every surface renders faceted. Averaging after the fact restores
+///     smooth shading without disturbing the UV or colour splits.
 /// </remarks>
 internal static class GltfNormalSmoother
 {

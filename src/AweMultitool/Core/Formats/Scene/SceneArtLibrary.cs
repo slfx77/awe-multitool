@@ -1,34 +1,37 @@
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
-using AweMultitool.Core.Formats.Omt;
 
 namespace AweMultitool.Core.Formats.Scene;
 
 /// <summary>
-/// Resolves the art a scene's records name, whichever way that generation names it.
+///     Resolves the art a scene's records name, whichever way that generation names it.
 /// </summary>
 /// <remarks>
-/// <para>
-/// This is the one place the two generations' naming differs. A generation-2 body carries a bare
-/// canvas name resolved inside the <c>Sceneart</c> container beside its scene; a generation-3 body
-/// carries a path below the install, e.g. <c>Scenes\SBHouse\Backgrounds\Hlane01.tga</c>. Both come
-/// out of <see cref="Resolve"/> as pixels, and nothing downstream has to know which it asked for.
-/// </para>
-/// <para>
-/// Decoded images are cached, because a room draws the same cutout more than once — <i>Battle for
-/// Bikini Bottom</i>'s <c>dgmgc01</c> places ten copies of one 64-pixel coin — and decoding a
-/// 640-by-4800 backdrop twice is the expensive kind of waste.
-/// </para>
+///     <para>
+///         This is the one place the two generations' naming differs. A generation-2 body carries a bare
+///         canvas name resolved inside the <c>Sceneart</c> container beside its scene; a generation-3 body
+///         carries a path below the install, e.g. <c>Scenes\SBHouse\Backgrounds\Hlane01.tga</c>. Both come
+///         out of <see cref="Resolve" /> as pixels, and nothing downstream has to know which it asked for.
+///     </para>
+///     <para>
+///         Decoded images are cached, because a room draws the same cutout more than once —
+///         <i>
+///             Battle for
+///             Bikini Bottom
+///         </i>
+///         's <c>dgmgc01</c> places ten copies of one 64-pixel coin — and decoding a
+///         640-by-4800 backdrop twice is the expensive kind of waste.
+///     </para>
 /// </remarks>
 public sealed class SceneArtLibrary
 {
     /// <summary>
-    /// The canvas every generation-2 scene calls its backdrop.
+    ///     The canvas every generation-2 scene calls its backdrop.
     /// </summary>
     /// <remarks>
-    /// Not a guess: all 116 <i>Battle for Bikini Bottom</i> containers hold a canvas under this
-    /// name, and in all 116 it is the largest one there. No <c>2DOB</c> record names it, so the
-    /// engine draws it as the room itself rather than as a layer, and so does the compositor.
+    ///     Not a guess: all 116 <i>Battle for Bikini Bottom</i> containers hold a canvas under this
+    ///     name, and in all 116 it is the largest one there. No <c>2DOB</c> record names it, so the
+    ///     engine draws it as the room itself rather than as a layer, and so does the compositor.
     /// </remarks>
     public const string BackgroundName = "background";
 
@@ -39,8 +42,8 @@ public sealed class SceneArtLibrary
         new(StringComparer.OrdinalIgnoreCase);
 
     private readonly OmtTextureSource? _container;
-    private readonly string? _root;
     private readonly List<string> _missing = [];
+    private readonly string? _root;
 
     private SceneArtLibrary(OmtTextureSource? container, string? root)
     {
@@ -70,7 +73,7 @@ public sealed class SceneArtLibrary
     /// <summary>Opens the art store for one scene.</summary>
     /// <param name="entry">The scene, as the catalogue found it.</param>
     /// <param name="installRoot">
-    /// The installed payload root, which is what a generation-3 body's path is relative to.
+    ///     The installed payload root, which is what a generation-3 body's path is relative to.
     /// </param>
     public static SceneArtLibrary ForScene(SceneEntry entry, string installRoot)
     {
@@ -86,12 +89,12 @@ public sealed class SceneArtLibrary
     }
 
     /// <summary>
-    /// Decodes one piece of art, or returns null when it cannot be found or read.
+    ///     Decodes one piece of art, or returns null when it cannot be found or read.
     /// </summary>
     /// <remarks>
-    /// A miss is recorded rather than thrown, because a scene naming art its container does not hold
-    /// is a real and uninteresting condition — <i>Scooby-Doo 2</i>'s dress-up rooms name frames that
-    /// were never shipped — and one of them must not take the whole room down with it.
+    ///     A miss is recorded rather than thrown, because a scene naming art its container does not hold
+    ///     is a real and uninteresting condition — <i>Scooby-Doo 2</i>'s dress-up rooms name frames that
+    ///     were never shipped — and one of them must not take the whole room down with it.
     /// </remarks>
     public CanvasImage? Resolve(string art)
     {
@@ -139,13 +142,13 @@ public sealed class SceneArtLibrary
     }
 
     /// <summary>
-    /// Turns a body's stored path into a file on disk, or null when nothing answers to it.
+    ///     Turns a body's stored path into a file on disk, or null when nothing answers to it.
     /// </summary>
     /// <remarks>
-    /// The separator is normalised because the games are Windows-only and write backslashes, which
-    /// are an ordinary filename character everywhere else. The extension is retried because the
-    /// records name what the artist exported — <c>.tga</c> — while the disc ships the renamed
-    /// <c>.sba</c> and <c>.sbg</c> the installer produced.
+    ///     The separator is normalised because the games are Windows-only and write backslashes, which
+    ///     are an ordinary filename character everywhere else. The extension is retried because the
+    ///     records name what the artist exported — <c>.tga</c> — while the disc ships the renamed
+    ///     <c>.sba</c> and <c>.sbg</c> the installer produced.
     /// </remarks>
     private static string? ResolvePath(string root, string art)
     {

@@ -1,59 +1,79 @@
+using Slfx77.Multitool.WinUI.Layout;
 using System.Collections.ObjectModel;
 using AweMultitool.Core.Formats.Audio;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
+using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.WinUI.Playback;
 
 namespace AweMultitool;
 
 /// <summary>
-/// Browses and plays the game's sounds: container <c>Wave</c> chunks, standalone RIFF files and what
-/// is still readable in container free space.
+///     Browses and plays the game's sounds: container <c>Wave</c> chunks, standalone RIFF files and what
+///     is still readable in container free space.
 /// </summary>
-public sealed partial class AudioTab : UserControl, IDisposable
+public sealed partial class AudioTab : UserControl, IAsyncDisposable
 {
     /// <summary>How much audio a looping preview should be able to play before it runs out.</summary>
     private static readonly TimeSpan LoopPreviewLength = TimeSpan.FromMinutes(5);
 
-    private readonly ObservableCollection<ListRow> _visible = [];
+    private readonly ExportRun _export;
+    private readonly NativeMediaSession _media;
+    private readonly List<Task> _pending = [];
     private readonly LatestOnlyJob _scanJob = new();
     private readonly LatestOnlyJob _selectionJob = new();
-    private readonly AudioPlayer _player;
-    private readonly ExportRun _export;
+
+    private readonly ObservableCollection<ListRow> _visible = [];
 
     private List<ListRow> _all = [];
     private IReadOnlyList<AudioSource> _catalogue = [];
-    private AudioRef? _selected;
-    private WaveFile? _selectedWave;
-    private byte[]? _selectedPayload;
-    private long _rootGeneration;
-    private bool _updatingSlider;
 
     /// <summary>
-    /// False until the constructor finishes. A control declaring an initial state — the Recovered box
-    /// is checked, the volume slider starts at 80 — raises its change event during
-    /// <c>InitializeComponent</c>, when the fields those handlers touch are still null.
+    ///     False until initialization finishes, so initial checkbox/selector events do not access unassigned fields.
     /// </summary>
     private bool _constructed;
+
     private bool _disposed;
     private SharedFolderBinding? _folder;
+    private long _rootGeneration;
+    private AudioRef? _selected;
+    private byte[]? _selectedPayload;
+    private WaveFile? _selectedWave;
+    private BrowserSnapshot? _selectedSnapshot;
+    private int _playbackVersion;
+    private Task? _disposeTask;
 
+    /// <summary>Creates the retained sound catalog, domain details and shared native player owner.</summary>
     public AudioTab()
     {
         InitializeComponent();
         SoundList.ItemsSource = _visible;
 
-        _player = new AudioPlayer(DispatcherQueue);
-        _player.Progressed += OnPlayerProgressed;
-        _player.Failed += OnPlayerFailed;
-        _player.Volume = VolumeSlider.Value / 100.0;
+        _media = new NativeMediaSession(AudioPlayback);
+        _media.Failed += OnPlayerFailed;
         _export = new ExportRun(ExportProgress, ExportStatus);
 
         Loaded += OnLoaded;
         _constructed = true;
     }
 
-    public void Dispose()
+    /// <summary>Retires decoded and prepared audio when the window replaces its source, retaining native volume.</summary>
+    internal void StopPlayback()
+    {
+        _selectionJob.Cancel();
+        _selectedSnapshot = null;
+        _selectedPayload = null;
+        _selectedWave = null;
+        _playbackVersion++;
+        Track(RetirePlaybackAsync());
+    }
+
+    /// <summary>Cancels selection work and drains prepared source ownership before the window source is retired.</summary>
+    /// <returns>The shared asynchronous teardown, reused for repeated disposal requests.</returns>
+    public ValueTask DisposeAsync() => new(_disposeTask ??= DisposeCoreAsync());
+
+    /// <summary>Releases domain jobs and the shared player owner before disposing the native view.</summary>
+    private async Task DisposeCoreAsync()
     {
         if (_disposed)
         {
@@ -61,13 +81,43 @@ public sealed partial class AudioTab : UserControl, IDisposable
         }
 
         _disposed = true;
-        _folder?.Dispose();
-        _scanJob.Dispose();
-        _selectionJob.Dispose();
-        _export.Dispose();
-        _player.Progressed -= OnPlayerProgressed;
-        _player.Failed -= OnPlayerFailed;
-        _player.Dispose();
+        Loaded -= OnLoaded;
+        _media.Failed -= OnPlayerFailed;
+        var mediaDisposal = _media.DisposeAsync();
+        try
+        {
+            try
+            {
+                _folder?.Dispose();
+                _scanJob.Dispose();
+                _selectionJob.Dispose();
+                _export.Dispose();
+            }
+            finally { await Task.WhenAll(_pending); }
+        }
+        finally
+        {
+            try { await mediaDisposal; }
+            finally { AudioPlayback.Dispose(); }
+        }
+    }
+
+    /// <summary>Retains asynchronous read, preparation and cleanup work until window teardown drains it.</summary>
+    /// <param name="task">A task whose caller or body observes its operational failures.</param>
+    private void Track(Task task)
+    {
+        _pending.RemoveAll(item => item.IsCompleted);
+        _pending.Add(task);
+    }
+
+    /// <summary>Detaches the native player immediately and observes cleanup without changing a later selection's status.</summary>
+    private async Task RetirePlaybackAsync()
+    {
+        try { await _media.ClearAsync(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException or System.Runtime.InteropServices.COMException)
+        {
+            System.Diagnostics.Trace.TraceWarning("Audio preview cleanup failed: {0}", ex.Message);
+        }
     }
 
     // Every async void handler below is wrapped: an exception escaping one has no caller to observe
@@ -107,35 +157,37 @@ public sealed partial class AudioTab : UserControl, IDisposable
         }
     }
 
-    private Task LoadAsync(string root)
+    private Task LoadAsync(string root, CancellationToken cancellationToken)
     {
         // A root change invalidates everything backed by the old paths before scanning can yield.
         // The scan itself is latest-only, so a slow first folder can never overwrite a newer pick.
         ResetForRootChange();
-        TabChrome.SetStatus("Scanning for sounds…");
+        TabChrome.SetStatusResource("Status.AudioTabxaml.1");
 
         return _scanJob.RunAsync(
             token => AudioCatalog.Scan(root, token),
-            ShowCatalogue);
+            ShowCatalogue, cancellationToken);
     }
 
     private void ShowCatalogue(IReadOnlyList<AudioSource> catalogue)
     {
         _catalogue = catalogue;
-        _all = [.. catalogue.Select(source => (ListRow)new AudioContainerRow
-        {
-            Source = source,
-            DisplayName = source.DisplayName,
-            Summary = $"{source.Live.Count} sound(s), {source.Duration.TotalSeconds:F0}s",
-        })];
+        _all =
+        [
+            .. catalogue.Select(source => (ListRow)new AudioContainerRow
+            {
+                Source = source,
+                DisplayName = source.DisplayName,
+                Summary = $"{source.Live.Count} sound(s), {source.Duration.TotalSeconds:F0}s"
+            })
+        ];
 
         ApplyFilter();
 
         var total = catalogue.Sum(source => source.Live.Count);
         ExportAllButton.IsEnabled = total > 0;
         var minutes = catalogue.Aggregate(TimeSpan.Zero, (sum, source) => sum + source.Duration);
-        TabChrome.SetStatus(
-            $"Found {total} sound(s) in {catalogue.Count} source(s), {minutes.TotalMinutes:F1} min.");
+        TabChrome.SetStatusResource("Status.AudioTabxaml.2", total, catalogue.Count, minutes.TotalMinutes);
     }
 
     private void ResetForRootChange()
@@ -152,37 +204,36 @@ public sealed partial class AudioTab : UserControl, IDisposable
 
         SetExportEnabled(false);
         ExportAllButton.IsEnabled = false;
-        ExportContainerButton.Content = "Export this container…";
+        UiText.Bind(ExportContainerButton, ContentControl.ContentProperty, "Audio.ExportContainer");
         CancelExportButton.Visibility = Visibility.Collapsed;
         ExportProgress.Visibility = Visibility.Collapsed;
         ExportStatus.Text = "";
 
-        ClearSelectedPresentation("Select a sound to play.", "Nothing selected");
+        ClearSelectedPresentation(null);
     }
 
     /// <summary>
-    /// Clears every byte- and parser-derived control synchronously before a new selection reads.
-    /// This prevents play/loop actions from pairing the previous payload with the new row's key.
+    ///     Clears every byte- and parser-derived control synchronously before a new selection reads.
+    ///     This prevents play/loop actions from pairing the previous payload with the new row's key.
     /// </summary>
-    private void ClearSelectedPresentation(string playerName, string detailsName)
+    private void ClearSelectedPresentation(string? selectedName)
     {
-        _player.Stop();
+        _playbackVersion++;
+        Track(RetirePlaybackAsync());
         _selectedWave = null;
         _selectedPayload = null;
+        _selectedSnapshot = null;
 
-        NowPlayingName.Text = playerName;
+        if (selectedName is null) UiText.Bind(NowPlayingName, TextBlock.TextProperty, "Audio.Idle");
+        else UiText.SetValue(NowPlayingName, TextBlock.TextProperty, selectedName);
         NowPlayingFormat.Text = "";
         PlayerNote.Text = "";
         PlayerNote.Visibility = Visibility.Collapsed;
-        PlayPauseButton.IsEnabled = false;
-        StopButton.IsEnabled = false;
         LoopButton.IsEnabled = false;
         LoopButton.IsChecked = false;
-        PlaybackSlider.Value = 0;
-        CurrentTimeText.Text = "0:00";
-        TotalTimeText.Text = "0:00";
 
-        DetailsName.Text = detailsName;
+        if (selectedName is null) UiText.Bind(DetailsName, TextBlock.TextProperty, "Common.NothingSelected");
+        else UiText.SetValue(DetailsName, TextBlock.TextProperty, selectedName);
         DetailsFacts.Children.Clear();
         LoopFacts.Children.Clear();
         LoopSection.Visibility = Visibility.Collapsed;
@@ -300,7 +351,9 @@ public sealed partial class AudioTab : UserControl, IDisposable
 
             if (SoundList.SelectedItem is AudioEntryRow entry)
             {
-                await SelectAsync(entry.Reference);
+                var selection = SelectAsync(entry.Reference);
+                Track(selection);
+                await selection;
             }
         }
         catch (Exception ex)
@@ -335,9 +388,10 @@ public sealed partial class AudioTab : UserControl, IDisposable
         {
             var includeRecovered = RecoveredCheckBox.IsChecked == true;
             var source = container.Source;
-            TabChrome.SetStatus($"Reading {source.DisplayName}…");
-            container.CachedChildren = await Task.Run(() => BuildChildren(source, includeRecovered));
-            TabChrome.SetStatus($"{source.DisplayName}: {container.CachedChildren.Count} sound(s).");
+            TabChrome.SetStatusResource("Status.AudioTabxaml.3", source.DisplayName);
+            // Container expansion precedes sound selection and does not share that selection's cancellation.
+            container.CachedChildren = await Task.Run(() => BuildChildren(source, includeRecovered), CancellationToken.None);
+            TabChrome.SetStatusResource("Status.AudioTabxaml.4", source.DisplayName, container.CachedChildren.Count);
         }
 
         container.IsExpanded = true;
@@ -402,29 +456,42 @@ public sealed partial class AudioTab : UserControl, IDisposable
         DisplayName = reference.Origin == AudioOrigin.LooseFile
             ? reference.RelativePath
             : reference.Name,
-        Summary = AudioEntryRow.Describe(reference),
+        Summary = AudioEntryRow.Describe(reference)
     };
 
+    /// <summary>Reads the selected WAVE while retaining its source snapshot and the original autoplay eligibility.</summary>
+    /// <param name="reference">The selected row's source identity and payload extent.</param>
     private async Task SelectAsync(AudioRef reference)
     {
         _selected = reference;
-        ClearSelectedPresentation(reference.Name, reference.Name);
+        ClearSelectedPresentation(reference.Name);
         NowPlayingFormat.Text = "Reading…";
         SetExportEnabled(true);
-        ExportContainerButton.Content = reference.Origin == AudioOrigin.LooseFile
-            ? "Export loose files…"
-            : "Export this container…";
+        UiText.Bind(ExportContainerButton, ContentControl.ContentProperty, reference.Origin == AudioOrigin.LooseFile
+            ? "Audio.ExportLoose" : "Audio.ExportContainer");
 
         try
         {
+            await using var lease = _folder?.AcquireCurrent();
+            if (lease is null) return;
+            var snapshot = lease.Snapshot;
+            _selectedSnapshot = snapshot;
+            var presentationVersion = AudioPlayback.PresentationVersion;
+            var autoPlay = AudioPlayback.IsPresentationActive;
             await _selectionJob.RunAsync(
                 _ => AudioCatalog.ReadPayload(reference),
-                payload => Present(reference, payload));
+                payload =>
+                {
+                    if (!_disposed && _folder?.IsCurrent(snapshot) == true && ReferenceEquals(_selected, reference))
+                        Present(reference, payload, autoPlay && AudioPlayback.IsPresentationActive &&
+                            presentationVersion == AudioPlayback.PresentationVersion);
+                }, snapshot.CancellationToken);
         }
         catch (Exception ex) when (
             ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {
-            if (ReferenceEquals(_selected, reference))
+            if (!_disposed && ReferenceEquals(_selected, reference) &&
+                _selectedSnapshot is { } current && _folder?.IsCurrent(current) == true)
             {
                 NowPlayingFormat.Text = "";
                 PlayerNote.Text = $"Cannot read this sound: {ex.Message}";
@@ -433,7 +500,11 @@ public sealed partial class AudioTab : UserControl, IDisposable
         }
     }
 
-    private void Present(AudioRef reference, byte[] payload)
+    /// <summary>Retains decoded selection details and enables explicit replay, starting only while the audio pane is active.</summary>
+    /// <param name="reference">The still-current sound identity associated with these bytes.</param>
+    /// <param name="payload">The complete WAVE payload returned by the current selection job.</param>
+    /// <param name="autoPlay">Whether the initial read completed without leaving its original active presentation.</param>
+    private void Present(AudioRef reference, byte[] payload, bool autoPlay)
     {
         _selectedPayload = payload;
 
@@ -450,7 +521,7 @@ public sealed partial class AudioTab : UserControl, IDisposable
             return;
         }
 
-        NowPlayingName.Text = reference.Name;
+        UiText.SetValue(NowPlayingName, TextBlock.TextProperty, reference.Name);
         NowPlayingFormat.Text = _selectedWave.Format.Describe();
         PlayerNote.Visibility = Visibility.Collapsed;
 
@@ -462,93 +533,81 @@ public sealed partial class AudioTab : UserControl, IDisposable
         }
 
         UpdateDetails(reference, _selectedWave);
-        StartPlayback();
+        Track(PreparePlaybackAsync(autoPlay));
     }
 
-    private void StartPlayback()
+    /// <summary>Prepares the current WAVE or its authored finite loop using shared native source ownership.</summary>
+    /// <param name="autoPlay">Whether the unchanged active presentation may start after preparation.</param>
+    private async Task PreparePlaybackAsync(bool autoPlay)
     {
-        if (_selectedWave is null || _selectedPayload is null || _selected is null)
+        if (_disposed || _selectedWave is not { } wave || _selectedPayload is not { } payload ||
+            _selectedSnapshot is not { } snapshot || _selected is not { } reference)
         {
             return;
         }
 
-        var looping = LoopButton.IsChecked == true && WaveLoopRenderer.CanRender(_selectedWave);
-        var bytes = _selectedPayload;
-        var key = _selected.Key;
-
-        if (looping)
+        var version = ++_playbackVersion;
+        var looping = LoopButton.IsChecked == true && WaveLoopRenderer.CanRender(wave);
+        try
         {
-            var repeats = WaveLoopRenderer.RepeatsFor(_selectedWave, LoopPreviewLength);
-            bytes = WaveLoopRenderer.Render(_selectedWave, _selectedPayload, repeats);
-            key += "|loop";
+            await _media.ReplaceAsync(async token =>
+            {
+                token.ThrowIfCancellationRequested();
+                var lease = _folder?.AcquireCurrent();
+                if (lease is null) throw new OperationCanceledException(token);
+                try
+                {
+                    if (!ReferenceEquals(lease.Snapshot, snapshot) || _folder?.IsCurrent(snapshot) != true)
+                        throw new OperationCanceledException(token);
+                    var bytes = looping
+                        ? await Task.Run(() => WaveLoopRenderer.Render(wave, payload,
+                            WaveLoopRenderer.RepeatsFor(wave, LoopPreviewLength)), token)
+                        : payload;
+                    token.ThrowIfCancellationRequested();
+                    var prepared = await PreparedMediaInput.FromWaveAsync(bytes, token, lease);
+                    lease = null;
+                    return prepared;
+                }
+                finally
+                {
+                    if (lease is not null) await lease.DisposeAsync();
+                }
+            }, autoPlay, snapshot.CancellationToken);
         }
-
-        _player.Play(bytes, key);
-        PlayPauseButton.IsEnabled = true;
-        StopButton.IsEnabled = true;
-    }
-
-    private void PlayPause_Click(object sender, RoutedEventArgs e)
-    {
-        if (_player.HasSound)
+        catch (OperationCanceledException) { /* A replaced source or preview has no current error to display. */ }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
+                                      ArgumentException or System.Runtime.InteropServices.COMException)
         {
-            _player.TogglePause();
-            return;
-        }
-
-        StartPlayback();
-    }
-
-    private void Stop_Click(object sender, RoutedEventArgs e) => _player.Rewind();
-
-    private void Loop_Click(object sender, RoutedEventArgs e)
-    {
-        // The loop is spliced into the bytes rather than seeked, so switching it re-renders.
-        StartPlayback();
-    }
-
-    private void Volume_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
-    {
-        if (_constructed)
-        {
-            _player.Volume = e.NewValue / 100.0;
+            if (!_disposed && version == _playbackVersion && ReferenceEquals(_selected, reference) &&
+                _folder?.IsCurrent(snapshot) == true)
+            {
+                OnPlayerFailed(this, ex.Message);
+            }
         }
     }
 
-    private void PlaybackSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
+    /// <summary>Rebuilds the authored PCM loop variant while retaining the selected source and shared controls.</summary>
+    /// <param name="sender">The existing workflow-specific loop toggle.</param>
+    /// <param name="e">The native click notification.</param>
+    private async void Loop_Click(object sender, RoutedEventArgs e)
     {
-        if (!_constructed || _updatingSlider)
+        try
         {
-            return;
+            var preparation = PreparePlaybackAsync(AudioPlayback.IsPresentationActive);
+            Track(preparation);
+            await preparation;
         }
-
-        _player.Seek(e.NewValue / PlaybackSlider.Maximum);
+        catch (Exception ex) { TabChrome.Report(nameof(AudioTab), ex); }
     }
 
-    private void OnPlayerProgressed(object? sender, EventArgs e)
-    {
-        var duration = _player.Duration;
-        var position = _player.Position;
-
-        _updatingSlider = true;
-        PlaybackSlider.Value = duration > TimeSpan.Zero
-            ? Math.Clamp(position / duration * PlaybackSlider.Maximum, 0, PlaybackSlider.Maximum)
-            : 0;
-        _updatingSlider = false;
-
-        CurrentTimeText.Text = Format(position);
-        TotalTimeText.Text = Format(duration);
-        PlayPauseIcon.Glyph = _player.IsPlaying ? "" : "";
-    }
-
+    /// <summary>Displays only the shared owner's current native playback failure.</summary>
+    /// <param name="sender">The retained shared media owner.</param>
+    /// <param name="message">The current source's failure description.</param>
     private void OnPlayerFailed(object? sender, string message)
     {
         PlayerNote.Text = $"Playback failed: {message}";
         PlayerNote.Visibility = Visibility.Visible;
     }
-
-    private static string Format(TimeSpan value) =>
-        $"{(int)value.TotalMinutes}:{value.Seconds:00}";
 
     private void PanelSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {

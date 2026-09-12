@@ -2,18 +2,16 @@ using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Audio;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Omt;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Archives;
 
 /// <summary>
-/// Acceptance gates for recovering superseded assets from OMT free space.
+///     Acceptance gates for recovering superseded assets from OMT free space.
 /// </summary>
 /// <remarks>
-/// The load-bearing test here is <see cref="NoRecoveredAssetOverlapsALiveChunk"/>. Everything else the
-/// carver reports is only meaningful if its notion of "unreferenced" is right; were the range maths
-/// wrong it would happily re-report live chunks as recovered finds.
+///     The load-bearing test here is <see cref="NoRecoveredAssetOverlapsALiveChunk" />. Everything else the
+///     carver reports is only meaningful if its notion of "unreferenced" is right; were the range maths
+///     wrong it would happily re-report live chunks as recovered finds.
 /// </remarks>
 public sealed class OmtCarverTests(TestPaths paths)
 {
@@ -47,8 +45,8 @@ public sealed class OmtCarverTests(TestPaths paths)
     }
 
     /// <summary>
-    /// A recovered asset must come from space the directory does not reference. An overlap would mean
-    /// the carver is re-reporting live data as a find.
+    ///     A recovered asset must come from space the directory does not reference. An overlap would mean
+    ///     the carver is re-reporting live data as a find.
     /// </summary>
     [CorpusFact]
     public void NoRecoveredAssetOverlapsALiveChunk()
@@ -81,8 +79,8 @@ public sealed class OmtCarverTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Every find must decode again from the exact bytes the carver reports, using the same reader that
-    /// handles a live chunk. This is what separates a recovered payload from a lucky magic match.
+    ///     Every find must decode again from the exact bytes the carver reports, using the same reader that
+    ///     handles a live chunk. This is what separates a recovered payload from a lucky magic match.
     /// </summary>
     [CorpusFact]
     public void EveryRecoveredAssetRedecodesFromItsReportedBytes()
@@ -134,9 +132,9 @@ public sealed class OmtCarverTests(TestPaths paths)
     }
 
     /// <summary>
-    /// A find flagged as a duplicate must genuinely match a live chunk byte for byte, and a find not so
-    /// flagged must not. Duplicates dominate this corpus — 590 of 651 — so getting the flag wrong in
-    /// either direction badly misstates what carving actually recovers.
+    ///     A find flagged as a duplicate must genuinely match a live chunk byte for byte, and a find not so
+    ///     flagged must not. Duplicates dominate this corpus — 590 of 651 — so getting the flag wrong in
+    ///     either direction badly misstates what carving actually recovers.
     /// </summary>
     [CorpusFact]
     public void DuplicateFlagsMatchLiveChunkContentExactly()
@@ -179,8 +177,8 @@ public sealed class OmtCarverTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Silence detection must be doing real work: the editor left runs of empty buffers behind, and
-    /// they would otherwise dominate a recovery run.
+    ///     Silence detection must be doing real work: the editor left runs of empty buffers behind, and
+    ///     they would otherwise dominate a recovery run.
     /// </summary>
     [CorpusFact]
     public void SilentBuffersAreFlaggedSeparatelyFromRecoveredAudio()

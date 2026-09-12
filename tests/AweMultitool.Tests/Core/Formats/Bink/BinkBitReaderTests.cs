@@ -1,5 +1,4 @@
 using AweMultitool.Core.Formats.Bink;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Bink;
 
@@ -53,7 +52,7 @@ public sealed class BinkBitReaderTests
         var reader = new BinkBitReader(new byte[]
         {
             0x1F, 0x11, 0x22, 0x33,
-            0xA5, 0x55, 0x66, 0x77,
+            0xA5, 0x55, 0x66, 0x77
         });
 
         Assert.Equal(0x1Fu, reader.GetBits(5));

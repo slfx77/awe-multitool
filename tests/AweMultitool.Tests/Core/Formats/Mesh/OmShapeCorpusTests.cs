@@ -1,13 +1,11 @@
 using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Omt;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
 /// <summary>
-/// Acceptance gates for the level-geometry formats. Exact counts are asserted so a partial parse
-/// fails loudly rather than quietly reading fewer shapes.
+///     Acceptance gates for the level-geometry formats. Exact counts are asserted so a partial parse
+///     fails loudly rather than quietly reading fewer shapes.
 /// </summary>
 public sealed class OmShapeCorpusTests(TestPaths paths)
 {
@@ -121,16 +119,16 @@ public sealed class OmShapeCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Polygons whose material link points at a chunk their container no longer holds never draw,
-    /// exactly like polygons with no material at all.
+    ///     Polygons whose material link points at a chunk their container no longer holds never draw,
+    ///     exactly like polygons with no material at all.
     /// </summary>
     /// <remarks>
-    /// The deletion is deliberate: `level5b.omt` carries an embedded phone-booth shape whose
-    /// material was removed because the `C3DPhoneBooth` entity draws the booth instead, and the
-    /// levels' `blockcrate`/`blockworld` hulls lost their shared placeholder material the same way.
-    /// A renderer that keeps these polygons puts white shells in four levels — the cacti of
-    /// `level5.omt` among them. The count is pinned so the invisible layer stays a decision rather
-    /// than drifting silently with parser changes.
+    ///     The deletion is deliberate: `level5b.omt` carries an embedded phone-booth shape whose
+    ///     material was removed because the `C3DPhoneBooth` entity draws the booth instead, and the
+    ///     levels' `blockcrate`/`blockworld` hulls lost their shared placeholder material the same way.
+    ///     A renderer that keeps these polygons puts white shells in four levels — the cacti of
+    ///     `level5.omt` among them. The count is pinned so the invisible layer stays a decision rather
+    ///     than drifting silently with parser changes.
     /// </remarks>
     [CorpusFact]
     public void PolygonsWithAnUnresolvableMaterialAreTheInvisibleLayer()
@@ -171,9 +169,9 @@ public sealed class OmShapeCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// The format allows convex n-gons, but this game's authoring pipeline emitted triangles only.
-    /// Pinning that makes fan triangulation trivially safe here, and turns any future n-gon into a
-    /// visible test failure rather than a silently folded face.
+    ///     The format allows convex n-gons, but this game's authoring pipeline emitted triangles only.
+    ///     Pinning that makes fan triangulation trivially safe here, and turns any future n-gon into a
+    ///     visible test failure rather than a silently folded face.
     /// </summary>
     [CorpusFact]
     public void EveryPolygonIsATriangle()

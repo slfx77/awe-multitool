@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Xunit;
 
 namespace AweMultitool.Tests.Helpers;
 
@@ -7,9 +6,9 @@ namespace AweMultitool.Tests.Helpers;
 public static class SkinnedGlbAssert
 {
     /// <summary>
-    /// Asserts the export is a well-formed skinned glTF: it carries a <c>skins</c> array — which the
-    /// flattening path never produces — with the expected joints, keeps at least its source node
-    /// tree, and gives its geometry <c>JOINTS_0</c>/<c>WEIGHTS_0</c>.
+    ///     Asserts the export is a well-formed skinned glTF: it carries a <c>skins</c> array — which the
+    ///     flattening path never produces — with the expected joints, keeps at least its source node
+    ///     tree, and gives its geometry <c>JOINTS_0</c>/<c>WEIGHTS_0</c>.
     /// </summary>
     public static void IsSkinned(byte[] glb, string name, int minNodes, int expectedJoints, bool expectAnimation)
     {

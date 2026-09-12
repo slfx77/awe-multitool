@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using AweMultitool.Core.Formats.Granny;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
@@ -30,9 +29,9 @@ public sealed class GrnAnimationTests
                 new GrannySection
                 {
                     Tag = GrannyFile.BodySectionTag,
-                    Records = [track],
-                },
-            ],
+                    Records = [track]
+                }
+            ]
         };
 
         Assert.Null(GrnAnimation.Decode(file, "bad-counts"));

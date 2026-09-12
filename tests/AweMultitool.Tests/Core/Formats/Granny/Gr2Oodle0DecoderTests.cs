@@ -1,7 +1,5 @@
 using System.Security.Cryptography;
 using AweMultitool.Core.Formats.Granny;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
@@ -38,8 +36,8 @@ public sealed class Gr2Oodle0DecoderTests(TestPaths paths)
             foreach (var path in build.Gr2Files)
             {
                 var container = Gr2Container.Parse(File.ReadAllBytes(path), Path.GetFileName(path));
-                foreach (var section in container.Sections.Where(
-                             section => section.Compression == Gr2Compression.Oodle0))
+                foreach (var section in
+                         container.Sections.Where(section => section.Compression == Gr2Compression.Oodle0))
                 {
                     var expanded = Gr2Oodle0Decoder.Decode(section);
                     Assert.Equal(section.ExpandedDataSize, expanded.Length);
@@ -68,7 +66,7 @@ public sealed class Gr2Oodle0DecoderTests(TestPaths paths)
             ("Models/People/sandy/Sandy_Model.GR2", 8_632, 27_600,
                 "bbfbe6029985dc7d06550e45351c5382fefb88414aad1bb77651817d4a4e2677"),
             ("Models/People/sb/SB_Model.GR2", 10_344, 31_244,
-                "f31dbdb809334eeff0fba30667fc0401edfccd9544679e94bf94f231364e0fb3"),
+                "f31dbdb809334eeff0fba30667fc0401edfccd9544679e94bf94f231364e0fb3")
         ];
 
         foreach (var vector in vectors)
@@ -100,7 +98,7 @@ public sealed class Gr2Oodle0DecoderTests(TestPaths paths)
             Path.Combine(paths.RepoRoot, "tools", "oracle", "Granny2Oracle", "bin", "Debug",
                 "net10.0", "Granny2Oracle.dll"),
             Path.Combine(paths.RepoRoot, "tools", "oracle", "Granny2Oracle", "bin", "Release",
-                "net10.0", "Granny2Oracle.dll"),
+                "net10.0", "Granny2Oracle.dll")
         }.FirstOrDefault(File.Exists);
         var oldDll = paths.Build(AweGame.BattleForBikiniBottom)?.File("granny2.dll");
         var newDll = paths.Build(AweGame.Movie)?.File("granny2.dll");
@@ -118,8 +116,8 @@ public sealed class Gr2Oodle0DecoderTests(TestPaths paths)
             foreach (var path in build.Gr2Files.Order(StringComparer.OrdinalIgnoreCase))
             {
                 var container = Gr2Container.Parse(File.ReadAllBytes(path), Path.GetFileName(path));
-                foreach (var section in container.Sections.Where(
-                             section => section.Compression == Gr2Compression.Oodle0))
+                foreach (var section in
+                         container.Sections.Where(section => section.Compression == Gr2Compression.Oodle0))
                 {
                     var managed = Gr2Oodle0Decoder.Decode(section);
                     sections++;
@@ -144,8 +142,9 @@ public sealed class Gr2Oodle0DecoderTests(TestPaths paths)
         Assert.Equal(3_734, runtimeSections);
     }
 
-    private static Gr2Section Section(Gr2Compression compression, int storedSize, int expandedSize) =>
-        new()
+    private static Gr2Section Section(Gr2Compression compression, int storedSize, int expandedSize)
+    {
+        return new Gr2Section
         {
             Index = 2,
             Compression = compression,
@@ -159,7 +158,7 @@ public sealed class Gr2Oodle0DecoderTests(TestPaths paths)
             Relocations = [],
             MarshallingOffset = 0,
             Marshalling = [],
-            Data = new byte[storedSize],
+            Data = new byte[storedSize]
         };
-
+    }
 }

@@ -1,21 +1,19 @@
 using AweMultitool.Core.Formats.Audio;
 using AweMultitool.Core.Formats.Omt;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Audio;
 
 /// <summary>
-/// Gates for the loop splicer. The reason it exists rather than seeking is in
-/// <c>docs/formats/omt-wave.md</c>; what these tests protect is that the splice is exact.
+///     Gates for the loop splicer. The reason it exists rather than seeking is in
+///     <c>docs/formats/omt-wave.md</c>; what these tests protect is that the splice is exact.
 /// </summary>
 public sealed class WaveLoopRendererTests(TestPaths paths)
 {
     private const int ExpectedLoopedSounds = 50;
 
     /// <summary>
-    /// Every sound in the game that declares a loop must be splice-able. If one were not — a
-    /// compressed payload carrying <c>smpl</c>, say — the tab would silently fall back to a seam.
+    ///     Every sound in the game that declares a loop must be splice-able. If one were not — a
+    ///     compressed payload carrying <c>smpl</c>, say — the tab would silently fall back to a seam.
     /// </summary>
     [CorpusFact]
     public void EverySoundThatDeclaresALoopCanBeRendered()
@@ -48,9 +46,9 @@ public sealed class WaveLoopRendererTests(TestPaths paths)
     }
 
     /// <summary>
-    /// A rendered loop must be exactly the lead-in plus the requested passes, and must still be a
-    /// readable RIFF. Its own <c>smpl</c> is deliberately dropped: the frame numbers addressed the
-    /// original, so a player acting on them would loop the wrong region of a file that already repeats.
+    ///     A rendered loop must be exactly the lead-in plus the requested passes, and must still be a
+    ///     readable RIFF. Its own <c>smpl</c> is deliberately dropped: the frame numbers addressed the
+    ///     original, so a player acting on them would loop the wrong region of a file that already repeats.
     /// </summary>
     [CorpusFact]
     public void RenderingProducesTheExactSplicedLengthAndReparses()
@@ -73,8 +71,8 @@ public sealed class WaveLoopRendererTests(TestPaths paths)
             var output = WaveLoopRenderer.Render(wave, payload, repeats);
 
             var loopEnd = Math.Min((loop.End + 1) * align, wave.DataLength);
-            var body = loopEnd - (loop.Start * align);
-            var expected = loopEnd + (repeats * body);
+            var body = loopEnd - loop.Start * align;
+            var expected = loopEnd + repeats * body;
 
             var reread = WaveFile.Read(output);
             Assert.Equal(expected, reread.DataLength);
@@ -122,16 +120,16 @@ public sealed class WaveLoopRendererTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Checks the bytes either side of the join match the original's, which is what "no seam" means
-    /// concretely: the repeat begins on exactly the frame the loop start names.
+    ///     Checks the bytes either side of the join match the original's, which is what "no seam" means
+    ///     concretely: the repeat begins on exactly the frame the loop start names.
     /// </summary>
     private static void AssertJoinIsContinuous(
         ReadOnlySpan<byte> payload, WaveFile wave, byte[] output, WaveFile reread, int loopEnd, string name)
     {
         var align = wave.Format.BlockAlign;
-        var compare = Math.Min(align * 16, loopEnd - (wave.Loops[0].Start * align));
+        var compare = Math.Min(align * 16, loopEnd - wave.Loops[0].Start * align);
 
-        var original = payload.Slice(wave.DataOffset + (wave.Loops[0].Start * align), compare);
+        var original = payload.Slice(wave.DataOffset + wave.Loops[0].Start * align, compare);
         var spliced = output.AsSpan(reread.DataOffset + loopEnd, compare);
 
         Assert.True(

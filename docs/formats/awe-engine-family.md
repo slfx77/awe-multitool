@@ -363,16 +363,18 @@ check Jimmy 1 has, documented in [../re/cd-check.md](../re/cd-check.md).
 
 ## Building the Sample corpus
 
-The existing `Sample/Builds/` tree already follows the Neversoft `SampleGenerator` convention —
-`Name (YYYY-M-D, PLATFORM - Final)/`, dated from the disc's primary volume descriptor. These slot
+The existing `Sample/Builds/` tree already follows the corpus convention shared with NeversoftMultitool
+and BethesdaMultitool (since 2026-09-09 all three are built by the sibling CorpusTool repo from each
+repo's `tools/corpus/corpus.json`) — `Name (YYYY-M-D, PLATFORM - Final)/`, dated from the disc's primary
+volume descriptor in UTC. These slot
 straight in beside *Jimmy Neutron*:
 
 ```
 SpongeBob SquarePants Operation Krabby Patty (2003-3-11, PC - Final)
 The Adventures of Jimmy Neutron vs Jimmy Negatron (2002-8-28, PC - Final)
-SpongeBob SquarePants Employee of the Month (2002-9-3, PC - Final)
-SpongeBob SquarePants Battle for Bikini Bottom (2003-9-16, PC - Final)
-Scooby-Doo 2 Monsters Unleashed (2004-2-23, PC - Final)
+SpongeBob SquarePants Employee of the Month (2002-9-4, PC - Final)
+SpongeBob SquarePants Battle for Bikini Bottom (2003-9-17, PC - Final)
+Scooby-Doo 2 Monsters Unleashed (2004-2-24, PC - Final)
 SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)
 The SpongeBob SquarePants Movie (2006-5-24, PC - Final)
 SpongeBob SquarePants Nighty Nightmare (2006-7-13, PC - Final)
@@ -388,7 +390,9 @@ It turned out faithful (byte-identical game data, nothing missing) but it drops 
 files, so the corpus would silently lose the installer layer that every other build in the tree
 keeps. It is not a substitute for the disc.
 
-What is worth taking from `SampleGenerator` and what is not:
+What is worth taking from `SampleGenerator` and what is not (resolved 2026-09-09: CorpusTool took the
+root split and the path-safety rules, and disc reading goes through each repo's own CLI declared as an
+extractor — this list is the reasoning that led there):
 
 - **Worth porting: the media-root / research-cache / sample-root split**, and the path-safety rules
   around it (`SampleGeneratorPathSafety` — every destination canonicalised and required to be a

@@ -1,0 +1,154 @@
+using System.Security.Cryptography;
+using AweMultitool.Core.Formats.Audio;
+
+namespace AweMultitool.Core.Formats.Script;
+
+/// <summary>Resolves the scene-scoped SBT/VO layout observed in Lights, Camera, Pants! PC.</summary>
+/// <remarks>Evidence and deliberately unsupported naming schemes: docs/formats/dialogue-audio-binding.md.</remarks>
+public static class DialogueAudioResolver
+{
+    public const string Profile = "lcp-pc-scene-vo-v1";
+
+    /// <summary>Reads one table and only its scene's original SBV candidates, with cancellation between files.</summary>
+    public static DialogueAudioReport Load(string tablePath, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var full = Path.GetFullPath(tablePath);
+        var parent = Path.GetDirectoryName(full)!;
+        var root = Path.GetDirectoryName(parent) ?? parent;
+        var bytes = File.ReadAllBytes(full);
+        var table = ScriptTableFile.Parse(bytes, Path.GetFileName(full));
+        var candidates = new List<DialogueAudioCandidate>();
+        if (SupportsPath(full) && table.Kind == ScriptTableKind.Dialogue)
+        {
+            var scene = Path.GetFileNameWithoutExtension(full);
+            foreach (var voiceRoot in ChildDirectories(root, "VO"))
+            {
+                foreach (var sceneRoot in ChildDirectories(voiceRoot, scene))
+                {
+                    foreach (var file in Directory.EnumerateFiles(sceneRoot).Order(StringComparer.Ordinal))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        if (!string.Equals(Path.GetExtension(file), ".sbv", StringComparison.OrdinalIgnoreCase) ||
+                            (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) continue;
+                        var audioBytes = File.ReadAllBytes(file);
+                        if (!WaveFile.IsWave(audioBytes)) continue;
+                        var audio = AudioCatalog.DescribeLoose(root, file, audioBytes);
+                        if (audio.Info is null) continue;
+                        candidates.Add(new DialogueAudioCandidate(audio, Hash(audioBytes)));
+                    }
+                }
+            }
+        }
+        return Resolve(root, full, Hash(bytes), table, candidates, cancellationToken);
+    }
+
+    /// <summary>Matches exact scene-relative paths; duplicate row keys or candidate identities remain ambiguous.</summary>
+    public static DialogueAudioReport Resolve(string sourceRoot, string tablePath, string tableSha256,
+        ScriptTable table, IReadOnlyList<DialogueAudioCandidate> candidates,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var root = Path.GetFullPath(sourceRoot);
+        var full = Path.GetFullPath(tablePath);
+        var relative = Normalize(Path.GetRelativePath(root, full));
+        if (relative == ".." || relative.StartsWith("../", StringComparison.Ordinal) || Path.IsPathRooted(relative))
+            throw new ArgumentException("The dialogue table must belong to its source root.", nameof(tablePath));
+
+        var supported = SupportsPath(full) && table.Kind == ScriptTableKind.Dialogue &&
+                        string.Equals(Path.GetDirectoryName(Path.GetDirectoryName(full)), root,
+                            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        var dialogue = table.Kind == ScriptTableKind.Dialogue ? DialogueTable.FromScript(table) : null;
+        var sceneStem = Path.GetFileNameWithoutExtension(full);
+        var byPath = candidates.Where(candidate => candidate.Audio.Origin == AudioOrigin.LooseFile)
+            .Where(candidate => BelongsToRoot(root, candidate.Audio))
+            .GroupBy(candidate => Normalize(candidate.Audio.RelativePath), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.OrderBy(item => item.Audio.SourcePath, StringComparer.Ordinal).ToArray(),
+                StringComparer.OrdinalIgnoreCase);
+        var rows = new List<DialogueAudioBinding>();
+        foreach (var line in table.Lines.Skip(dialogue is null ? 0 : 1))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string Field(string name)
+            {
+                var index = dialogue?.IndexOf(name) ?? -1;
+                return index >= 0 && index < line.Fields.Count ? line.Fields[index] : "";
+            }
+            var scene = Field("Scene");
+            var conversation = Field("Conver.");
+            var thread = Field("Thread");
+            var nest = Field("Nest");
+            var eligible = supported && string.Equals(scene, sceneStem, StringComparison.OrdinalIgnoreCase) &&
+                           IsIdentifier(conversation) && IsIdentifier(thread) && IsIdentifier(nest);
+            var expected = eligible ? $"VO/{scene}/{scene}{conversation}{thread}{nest}.sbv" : null;
+            var matches = expected is null ? [] : byPath.GetValueOrDefault(expected, []);
+            var status = !eligible ? DialogueAudioStatus.Unsupported : matches.Length switch
+            {
+                0 => DialogueAudioStatus.Missing,
+                1 => DialogueAudioStatus.Matched,
+                _ => DialogueAudioStatus.Ambiguous
+            };
+            var reason = status switch
+            {
+                DialogueAudioStatus.Unsupported => "Requires Dialogue/<scene>.sbt, the same Scene, and single a-z Conver./Thread/Nest fields; other layouts are unverified.",
+                DialogueAudioStatus.Missing => "No valid original SBV exists at the exact scene-relative path.",
+                DialogueAudioStatus.Ambiguous => "Multiple original files have the same case-insensitive scene-relative identity.",
+                _ => "Exact scene-relative identity from the LCP PC corpus layout."
+            };
+            rows.Add(new DialogueAudioBinding(line.Index, $"{relative}#line={line.Index}", scene, conversation,
+                thread, nest, Field("Speaker"), Field("Line"), expected, status, reason, matches));
+        }
+
+        var duplicateKeys = rows.Where(row => row.ExpectedPath is not null)
+            .GroupBy(row => row.ExpectedPath!, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        for (var index = 0; index < rows.Count; index++)
+        {
+            if (rows[index].ExpectedPath is { } expected && duplicateKeys.Contains(expected))
+                rows[index] = rows[index] with { Status = DialogueAudioStatus.Ambiguous,
+                    Reason = "Multiple source rows declare the same scene/conversation/thread/nest identity." };
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return new DialogueAudioReport(Profile, root, relative, tableSha256, rows);
+    }
+
+    /// <summary>Refuses changed content, so an old report cannot play or export a different file.</summary>
+    public static byte[] ReadAudio(DialogueAudioCandidate candidate, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (new FileInfo(candidate.Audio.SourcePath).Length != candidate.Audio.Length)
+            throw new IOException("The audio file changed after resolution. Refresh the source.");
+        var bytes = AudioCatalog.ReadPayload(candidate.Audio);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!string.Equals(Hash(bytes), candidate.Sha256, StringComparison.Ordinal))
+            throw new IOException("The audio file changed after resolution. Refresh the source.");
+        return bytes;
+    }
+
+    /// <summary>Accepts only the original directory/extension layout covered by the LCP corpus.</summary>
+    private static bool SupportsPath(string path) =>
+        string.Equals(Path.GetExtension(path), ".sbt", StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "Dialogue", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Leaves numeric, blank and multicharacter naming schemes unsupported.</summary>
+    private static bool IsIdentifier(string text) => text.Length == 1 && text[0] is >= 'a' and <= 'z';
+    /// <summary>Uses one separator for portable source-relative identity matching.</summary>
+    private static string Normalize(string value) => value.Replace('\\', '/');
+    /// <summary>Fingerprints the exact original bytes rather than the filename.</summary>
+    private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    /// <summary>Excludes foreign-source references and relative paths that misrepresent their original file.</summary>
+    private static bool BelongsToRoot(string root, AudioRef audio)
+    {
+        var relative = Normalize(Path.GetRelativePath(root, audio.SourcePath));
+        return relative != ".." && !relative.StartsWith("../", StringComparison.Ordinal) && !Path.IsPathRooted(relative) &&
+               string.Equals(relative, Normalize(audio.RelativePath), OperatingSystem.IsWindows()
+                   ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    }
+
+    /// <summary>Finds all matching directory spellings without traversing links or choosing a collision winner.</summary>
+    private static IEnumerable<string> ChildDirectories(string parent, string name) =>
+        Directory.EnumerateDirectories(parent).Where(path =>
+            string.Equals(Path.GetFileName(path), name, StringComparison.OrdinalIgnoreCase) &&
+            (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0).Order(StringComparer.Ordinal);
+}

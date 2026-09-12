@@ -1,14 +1,12 @@
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Omt;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Omt;
 
 /// <summary>
-/// Whole-corpus invariants. These are the acceptance gates for the container and canvas formats:
-/// they assert exact counts recovered from the retail disc, so a regression in either reader shows up
-/// as a count mismatch rather than a silent partial parse.
+///     Whole-corpus invariants. These are the acceptance gates for the container and canvas formats:
+///     they assert exact counts recovered from the retail disc, so a regression in either reader shows up
+///     as a count mismatch rather than a silent partial parse.
 /// </summary>
 public sealed class OmtCorpusTests(TestPaths paths)
 {
@@ -89,7 +87,7 @@ public sealed class OmtCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// The canvas acceptance gate: every bitmap must decode to exactly its declared pixel count.
+    ///     The canvas acceptance gate: every bitmap must decode to exactly its declared pixel count.
     /// </summary>
     [CorpusFact]
     public void EveryCanvasDecodesToItsDeclaredPixelCount()

@@ -1,7 +1,6 @@
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
@@ -17,14 +16,14 @@ public sealed class GrannyTextureExporterTests
             Name = @"D:\artist\surface.bmp",
             Width = 1,
             Height = 1,
-            PngBytes = png,
+            PngBytes = png
         });
         document.Textures.Add(new ModelTexture
         {
             Name = "surface.bmp",
             Width = 1,
             Height = 1,
-            PngBytes = png,
+            PngBytes = png
         });
 
         var items = GrannyTextureExporter.FromDocument(document);
@@ -43,7 +42,7 @@ public sealed class GrannyTextureExporterTests
             Assert.Equal(
                 [
                     Path.Combine(outputRoot, "Models", "person", "1-surface.png"),
-                    Path.Combine(outputRoot, "Models", "person", "2-surface.png"),
+                    Path.Combine(outputRoot, "Models", "person", "2-surface.png")
                 ],
                 outputs);
             Assert.All(outputs, path => Assert.True(ImageWriter.IsPng(File.ReadAllBytes(path))));
@@ -52,7 +51,7 @@ public sealed class GrannyTextureExporterTests
         {
             if (Directory.Exists(outputRoot))
             {
-                Directory.Delete(outputRoot, recursive: true);
+                Directory.Delete(outputRoot, true);
             }
         }
     }
@@ -61,11 +60,11 @@ public sealed class GrannyTextureExporterTests
     public void WriterRejectsSkippedTextureSlots()
     {
         var item = new GrannyTextureExportItem(
-            Ordinal: 1,
-            SourceName: @"D:\artist\surface.bmp",
-            Encoding: 3,
-            Kind: GrannyTextureExportKind.ProprietaryBink,
-            Texture: null);
+            1,
+            @"D:\artist\surface.bmp",
+            3,
+            GrannyTextureExportKind.ProprietaryBink,
+            null);
 
         Assert.Throws<ArgumentException>(() => GrannyTextureExporter.Write(
             item, Path.GetTempPath(), "model.gr2"));

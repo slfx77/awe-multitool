@@ -5,8 +5,6 @@ using System.Text;
 using AweMultitool.Core.Formats.Bink;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Images;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Bink;
 
@@ -14,8 +12,10 @@ public sealed class BinkTextureCorpusTests(TestPaths paths)
 {
     private const string CorpusPayloadFingerprint =
         "5af1c0a9af7a246730944ddd5546c15fc7759a6dcdf06550b17fa08b18da515c";
+
     private const string AlphaPayloadSha256 =
         "bf2e4779ce9c171a60e9b4a8b800a1a00181fa82e23f383448c46e3715bd901e";
+
     private const string AlphaOracleRgbaSha256 =
         "8a39d2abd3999ab73c34db2476849cddf303ce389b35826850f9a700589b4a90";
 
@@ -33,7 +33,7 @@ public sealed class BinkTextureCorpusTests(TestPaths paths)
             Path.Combine(paths.RepoRoot!, "tools", "oracle", "BinkOracle", "bin", "Release",
                 "net10.0", "BinkOracle.dll"),
             Path.Combine(paths.RepoRoot!, "tools", "oracle", "BinkOracle", "bin", "Debug",
-                "net10.0", "BinkOracle.dll"),
+                "net10.0", "BinkOracle.dll")
         }.FirstOrDefault(File.Exists);
         var runtime = employee.File("binkw32.dll");
         Assert.True(File.Exists(x86Dotnet), $"The x86 .NET host is missing: {x86Dotnet}");
@@ -55,7 +55,7 @@ public sealed class BinkTextureCorpusTests(TestPaths paths)
                 ((64, 64), 7),
                 ((128, 128), 34),
                 ((256, 256), 121),
-                ((512, 512), 3),
+                ((512, 512), 3)
             },
             census.Unique.Values
                 .GroupBy(vector => (vector.Width, vector.Height))
@@ -127,7 +127,7 @@ public sealed class BinkTextureCorpusTests(TestPaths paths)
                 Assert.Equal(AlphaPayloadSha256, vector.PayloadSha256);
                 Assert.Equal(AlphaOracleRgbaSha256, Sha256(expected.Rgba));
                 Assert.All(Enumerable.Range(0, expected.Rgba.Length / 4),
-                    pixel => Assert.Equal(0, expected.Rgba[(pixel * 4) + 3]));
+                    pixel => Assert.Equal(0, expected.Rgba[pixel * 4 + 3]));
             }
 
             if ((!vector.HasAlpha && !verifiedOpaqueIntegration) ||
@@ -177,7 +177,7 @@ public sealed class BinkTextureCorpusTests(TestPaths paths)
             "sanjelly_model.grn",
             "ray_model.grn",
             "dude1_model.grn",
-            "carbase.grn",
+            "carbase.grn"
         };
         var vectors = wantedNames.Select(name => census.Unique.Values.First(vector =>
                 vector.Source.EndsWith(name, StringComparison.OrdinalIgnoreCase)))
@@ -332,7 +332,7 @@ public sealed class BinkTextureCorpusTests(TestPaths paths)
             redBlueSwapError += Math.Abs(actual[offset + 1] - expected[offset + 1]);
             redBlueSwapError += Math.Abs(actual[offset + 2] - expected[offset]);
 
-            var flippedOffset = (((height - 1 - (pixel / width)) * width) + (pixel % width)) * 4;
+            var flippedOffset = ((height - 1 - pixel / width) * width + pixel % width) * 4;
             for (var channel = 0; channel < 3; channel++)
             {
                 verticalFlipError +=
@@ -374,7 +374,7 @@ public sealed class BinkTextureCorpusTests(TestPaths paths)
         {
             Tag = 0xca5e0303,
             Payload = payload,
-            DescendantCount = 0,
+            DescendantCount = 0
         };
 
         var texture = GrnModelBuilder.DecodeRawTexture(record, "bink-integration");
@@ -395,7 +395,7 @@ public sealed class BinkTextureCorpusTests(TestPaths paths)
     {
         var executable = OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";
         foreach (var directory in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
-                     .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+                 .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
             var candidate = Path.Combine(directory.Trim('"'), executable);
             if (File.Exists(candidate))
@@ -420,7 +420,7 @@ public sealed class BinkTextureCorpusTests(TestPaths paths)
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
-                RedirectStandardError = true,
+                RedirectStandardError = true
             };
             start.ArgumentList.Add("-hide_banner");
             start.ArgumentList.Add("-loglevel");
@@ -436,7 +436,7 @@ public sealed class BinkTextureCorpusTests(TestPaths paths)
             start.ArgumentList.Add("pipe:1");
 
             using var process = Process.Start(start) ??
-                throw new InvalidOperationException("Could not start ffmpeg.");
+                                throw new InvalidOperationException("Could not start ffmpeg.");
             using var output = new MemoryStream();
             var stdout = process.StandardOutput.BaseStream.CopyToAsync(output);
             var stderr = process.StandardError.ReadToEndAsync();
@@ -448,7 +448,7 @@ public sealed class BinkTextureCorpusTests(TestPaths paths)
             var bytes = output.ToArray();
             var lumaSize = checked(vector.Width * vector.Height);
             var chromaSize = lumaSize / 4;
-            var expectedSize = lumaSize + (2 * chromaSize) + (vector.HasAlpha ? lumaSize : 0);
+            var expectedSize = lumaSize + 2 * chromaSize + (vector.HasAlpha ? lumaSize : 0);
             Assert.Equal(expectedSize, bytes.Length);
             var offset = 0;
             var luma = bytes.AsSpan(offset, lumaSize).ToArray();
@@ -535,8 +535,10 @@ public sealed class BinkTextureCorpusTests(TestPaths paths)
         return plane;
     }
 
-    private static string Sha256(ReadOnlySpan<byte> bytes) =>
-        Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+    private static string Sha256(ReadOnlySpan<byte> bytes)
+    {
+        return Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+    }
 
     private sealed record BinkVector(
         string Source,

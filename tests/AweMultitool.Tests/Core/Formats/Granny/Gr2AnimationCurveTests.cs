@@ -7,6 +7,7 @@ public sealed class Gr2AnimationCurveTests
 {
     private const string SemanticPath =
         "clip[2] 'Idle'/group[1] 'Bip01'/track[29] 'Bip01 R Calf'/PositionCurve";
+
     private const string ScaleShearSemanticPath =
         "clip[2] 'Idle'/group[1] 'Bip01'/track[29] 'Bip01 R Calf'/ScaleShearCurve";
 
@@ -87,7 +88,7 @@ public sealed class Gr2AnimationCurveTests
             3);
         var output = new float[3];
 
-        Assert.True(curve.TryEvaluate(0f, output, cycle: true, duration: 4f));
+        Assert.True(curve.TryEvaluate(0f, output, true, 4f));
         Assert.Equal(CycledValues, output);
     }
 
@@ -166,7 +167,7 @@ public sealed class Gr2AnimationCurveTests
         {
             (float.NaN, "NaN"),
             (float.PositiveInfinity, "+Infinity"),
-            (float.NegativeInfinity, "-Infinity"),
+            (float.NegativeInfinity, "-Infinity")
         };
 
         foreach (var (value, kind) in cases)
@@ -184,7 +185,7 @@ public sealed class Gr2AnimationCurveTests
     {
         var error = Assert.Throws<InvalidDataException>(() =>
             Gr2AnimationCurve.Read(
-                CurveObject(0, [], [], controlsName: "Controlz"),
+                CurveObject(0, [], [], "Controlz"),
                 3));
         Assert.Contains("exact Degree/Knots/Controls", error.Message);
 
@@ -257,7 +258,7 @@ public sealed class Gr2AnimationCurveTests
             []);
 
         var error = Assert.Throws<InvalidDataException>(() =>
-            Gr2ModelBuilder.BuildMatrixTrack(clip, curve, node: 7));
+            Gr2ModelBuilder.BuildMatrixTrack(clip, curve, 7));
 
         Assert.StartsWith(
             $"source-animation.gr2: {ScaleShearSemanticPath}",
@@ -272,11 +273,13 @@ public sealed class Gr2AnimationCurveTests
         float[] controls,
         int dimension,
         string? semanticPath = null,
-        string sourceName = "curve.gr2") =>
-        Gr2AnimationCurve.Read(
+        string sourceName = "curve.gr2")
+    {
+        return Gr2AnimationCurve.Read(
             CurveObject(degree, knots, controls, sourceName: sourceName),
             dimension,
             semanticPath);
+    }
 
     private static Gr2Object CurveObject(
         int degree,
@@ -320,12 +323,12 @@ public sealed class Gr2AnimationCurveTests
 
         for (var index = 0; index < knots.Length; index++)
         {
-            WriteSingle(data, knotData + (index * sizeof(float)), knots[index]);
+            WriteSingle(data, knotData + index * sizeof(float), knots[index]);
         }
 
         for (var index = 0; index < controls.Length; index++)
         {
-            WriteSingle(data, controlData + (index * sizeof(float)), controls[index]);
+            WriteSingle(data, controlData + index * sizeof(float), controls[index]);
         }
 
         var container = new Gr2Container
@@ -357,9 +360,9 @@ public sealed class Gr2AnimationCurveTests
                     Relocations = relocations,
                     MarshallingOffset = 0,
                     Marshalling = [],
-                    Data = data,
-                },
-            ],
+                    Data = data
+                }
+            ]
         };
         return Gr2TypeTree.Parse(container).RootObject;
 
@@ -401,9 +404,13 @@ public sealed class Gr2AnimationCurveTests
         return text.Length + 1;
     }
 
-    private static void WriteSingle(byte[] data, int offset, float value) =>
+    private static void WriteSingle(byte[] data, int offset, float value)
+    {
         Write(data, offset, BitConverter.SingleToUInt32Bits(value));
+    }
 
-    private static void Write(byte[] data, int offset, uint value) =>
+    private static void Write(byte[] data, int offset, uint value)
+    {
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
+    }
 }

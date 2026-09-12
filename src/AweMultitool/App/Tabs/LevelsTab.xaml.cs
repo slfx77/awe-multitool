@@ -21,14 +21,14 @@ public enum ContainerKind
     Level,
 
     /// <summary>
-    /// One prop out of an art kit. A container without a <c>.gam</c> is not a scene: each of its
-    /// shapes is modelled about its own origin and placed independently by whichever entity uses
-    /// it, so drawing them together stacks unrelated props on top of each other.
+    ///     One prop out of an art kit. A container without a <c>.gam</c> is not a scene: each of its
+    ///     shapes is modelled about its own origin and placed independently by whichever entity uses
+    ///     it, so drawing them together stacks unrelated props on top of each other.
     /// </summary>
     Prop,
 
     /// <summary>A sky container, drawn around the camera rather than standing in the world.</summary>
-    Sky,
+    Sky
 }
 
 /// <summary>One entry in the container list: a whole level or sky, or a single prop out of a kit.</summary>
@@ -55,32 +55,32 @@ public sealed class LevelEntry
     {
         ContainerKind.Prop => "Props",
         ContainerKind.Sky => "Skies",
-        _ => "Levels",
+        _ => "Levels"
     };
 }
 
 /// <summary>
-/// Lists the game's level containers and previews the selected one in the 3D viewer.
+///     Lists the game's level containers and previews the selected one in the 3D viewer.
 /// </summary>
 public sealed partial class LevelsTab : UserControl, IDisposable
 {
     /// <summary>
-    /// Jimmy's eye height in world units. Calibrated against the shipped art: a car measures 248
-    /// units tall and a house 1200, putting the scale near 165 units per metre.
+    ///     Jimmy's eye height in world units. Calibrated against the shipped art: a car measures 248
+    ///     units tall and a house 1200, putting the scale near 165 units per metre.
     /// </summary>
     private const double WalkEyeHeight = 200;
 
     private readonly ObservableCollection<LevelEntry> _levels = [];
-    private CancellationTokenSource? _previewCts;
     private bool _constructed;
     private bool _disposed;
+    private SharedFolderBinding? _folder;
+    private CancellationTokenSource? _previewCts;
 
     /// <summary>
-    /// Raised while the story picker is being refilled for a new level, whose selection events
-    /// must not rebuild the scene the refill was triggered by.
+    ///     Raised while the story picker is being refilled for a new level, whose selection events
+    ///     must not rebuild the scene the refill was triggered by.
     /// </summary>
     private bool _refillingStory;
-    private SharedFolderBinding? _folder;
 
     public LevelsTab()
     {
@@ -92,6 +92,14 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         // built, so its handler runs before the rest of this control's fields exist.
         _constructed = true;
     }
+
+    /// <summary>The picked story progress, or <see langword="null" /> for the whole story.</summary>
+    private int? SelectedStoryProgress =>
+        StoryCombo.SelectedItem is string text &&
+        text.StartsWith("Story ", StringComparison.Ordinal) &&
+        int.TryParse(text.AsSpan("Story ".Length), out var value)
+            ? value
+            : null;
 
     // Every async void handler below is wrapped: an exception escaping one has no caller to observe
     // it, so the runtime terminates the application rather than surfacing an error in the UI.
@@ -114,7 +122,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private static void Report(Exception ex)
     {
         Console.WriteLine($"[AweMultitool] LevelsTab: {ex}");
-        MainWindow.Instance?.SetStatus($"Error: {ex.Message}");
+        MainWindow.Instance?.SetStatusResource("Status.LevelsTabxaml.1", ex.Message);
     }
 
     public void Dispose()
@@ -147,9 +155,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         }
     }
 
-    private async Task LoadLevelsAsync(string openedRoot)
+    private async Task LoadLevelsAsync(string openedRoot, CancellationToken cancellationToken)
     {
-        MainWindow.Instance?.SetStatus("Scanning for level geometry…");
+        MainWindow.Instance?.SetStatusResource("Status.LevelsTabxaml.2");
 
         // Anchor on the installed game: the disc root also holds the installer payload, and
         // scanning it turns up duplicate containers as well as taking far longer.
@@ -160,6 +168,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             var entries = new List<LevelEntry>();
             foreach (var file in Directory.EnumerateFiles(root, "*.omt", SearchOption.AllDirectories))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
                     var data = File.ReadAllBytes(file);
@@ -190,7 +199,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable
                 .OrderBy(x => x.Kind)
                 .ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
                 .ToList();
-        }, CancellationToken.None);
+        }, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
 
         _levels.Clear();
         foreach (var entry in found)
@@ -198,18 +208,18 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             _levels.Add(entry);
         }
 
-        MainWindow.Instance?.SetStatus($"Found {found.Count} container(s) with geometry.");
+        MainWindow.Instance?.SetStatusResource("Status.LevelsTabxaml.3", found.Count);
     }
 
     /// <summary>
-    /// Works out what a geometry container is, and turns a prop kit into one entry per prop.
+    ///     Works out what a geometry container is, and turns a prop kit into one entry per prop.
     /// </summary>
     /// <remarks>
-    /// A container with a sibling <c>.gam</c> is a level: the entity file places its shapes in a
-    /// world. Without one there is no scene to assemble — each shape is modelled about its own
-    /// origin and positioned by whichever entity loads it — so listing the container as a level and
-    /// drawing all of it at once stacks unrelated props inside each other. <c>jeep.omt</c> is the
-    /// clearest case: its lawnmower sits entirely within the truck's bounds.
+    ///     A container with a sibling <c>.gam</c> is a level: the entity file places its shapes in a
+    ///     world. Without one there is no scene to assemble — each shape is modelled about its own
+    ///     origin and positioned by whichever entity loads it — so listing the container as a level and
+    ///     drawing all of it at once stacks unrelated props inside each other. <c>jeep.omt</c> is the
+    ///     clearest case: its lawnmower sits entirely within the truck's bounds.
     /// </remarks>
     private static IEnumerable<LevelEntry> Classify(
         string file, IReadOnlyList<ArchiveEntry> chunks, List<ArchiveEntry> shapeChunks)
@@ -229,7 +239,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
                 Kind = ContainerKind.Level,
                 Summary = string.Equals(scenario.EntityStem, stem, StringComparison.OrdinalIgnoreCase)
                     ? $"{shapeChunks.Count} shape(s), {textures} texture(s)"
-                    : $"scenario on {stem}.omt · {shapeChunks.Count} shape(s), {textures} texture(s)",
+                    : $"scenario on {stem}.omt · {shapeChunks.Count} shape(s), {textures} texture(s)"
             });
         }
 
@@ -243,8 +253,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable
                     DisplayName = stem,
                     ShapeCount = shapeChunks.Count,
                     Kind = ContainerKind.Sky,
-                    Summary = $"sky · {textures} texture(s)",
-                },
+                    Summary = $"sky · {textures} texture(s)"
+                }
             ];
         }
 
@@ -255,7 +265,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             ShapeCount = 1,
             Kind = ContainerKind.Prop,
             ShapeId = shape.Id,
-            Summary = $"prop from {stem}.omt",
+            Summary = $"prop from {stem}.omt"
         });
     }
 
@@ -305,7 +315,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     }
 
     /// <summary>
-    /// Fills the story picker with the values at which the selected level's population changes.
+    ///     Fills the story picker with the values at which the selected level's population changes.
     /// </summary>
     private async Task RefillStoryPickerAsync()
     {
@@ -317,7 +327,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
             // Only a level has a story: a prop kit and a sky have no entity file to gate.
             if (LevelList.SelectedItem is LevelEntry
-                { Kind: ContainerKind.Level, Scenario: { } scenario })
+                {
+                    Kind: ContainerKind.Level, Scenario: { } scenario
+                })
             {
                 var gates = await Task.Run(
                     () => LevelAssembler.StoryGates(scenario),
@@ -336,14 +348,6 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             _refillingStory = false;
         }
     }
-
-    /// <summary>The picked story progress, or <see langword="null"/> for the whole story.</summary>
-    private int? SelectedStoryProgress =>
-        StoryCombo.SelectedItem is string text &&
-        text.StartsWith("Story ", StringComparison.Ordinal) &&
-        int.TryParse(text.AsSpan("Story ".Length), out var value)
-            ? value
-            : null;
 
     private async Task ShowSelectedAsync(bool preserveCamera)
     {
@@ -379,13 +383,13 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             IncludeSprites = SpritesCheckBox.IsChecked == true,
             IncludeEntityMeshes = SpritesCheckBox.IsChecked == true,
             IncludeEditorIcons = IconsCheckBox.IsChecked == true,
-            StoryProgress = SelectedStoryProgress,
+            StoryProgress = SelectedStoryProgress
         };
 
         ModelViewer.SetError(null);
         ModelViewer.SetLoading(true);
-        ModelViewer.SetInfo($"Converting {entry.DisplayName}…");
-        await ModelViewer.SetViewerStatusAsync("Converting…");
+        ModelViewer.SetInfoResource("Viewer.ConvertingModel", entry.DisplayName);
+        await ModelViewer.SetViewerStatusAsync("Viewer.Converting");
 
         try
         {
@@ -439,12 +443,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
                 return;
             }
 
-            var sprites = result.Sprites + result.Meshes > 0
-                ? $" · {result.Sprites} sprite(s) · {result.Meshes} entity mesh(es)"
-                : "";
-            ModelViewer.SetInfo(
-                $"{entry.ShapeCount} shape(s) · {result.Triangles:N0} triangles · " +
-                $"{result.Textures} texture(s){sprites} · {result.Glb.Length / 1024:N0} KB");
+            if (result.Sprites + result.Meshes > 0)
+                ModelViewer.SetInfoResource("Viewer.LevelEntityInfo", entry.ShapeCount, result.Triangles, result.Textures, result.Sprites, result.Meshes, result.Glb.Length / 1024);
+            else
+                ModelViewer.SetInfoResource("Viewer.LevelInfo", entry.ShapeCount, result.Triangles, result.Textures, result.Glb.Length / 1024);
 
             ModelViewer.CaptureSource = entry.Path;
             ModelViewer.CaptureOptions = CaptureOptionsFor(entry, options);

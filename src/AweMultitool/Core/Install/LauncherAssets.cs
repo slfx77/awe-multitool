@@ -4,13 +4,13 @@ using System.Reflection;
 namespace AweMultitool.Core.Install;
 
 /// <summary>
-/// Writes the support files a modern install needs beside the game: the wrapper's configuration,
-/// the launcher, and the control/widescreen settings.
+///     Writes the support files a modern install needs beside the game: the wrapper's configuration,
+///     the launcher, and the control/widescreen settings.
 /// </summary>
 /// <remarks>
-/// The three text files are embedded rather than generated so that what ships is exactly the
-/// configuration that was measured working, comments and all. Each one is only ever created, never
-/// overwritten, unless the caller forces it — a player's edited copy is worth more than the default.
+///     The three text files are embedded rather than generated so that what ships is exactly the
+///     configuration that was measured working, comments and all. Each one is only ever created, never
+///     overwritten, unless the caller forces it — a player's edited copy is worth more than the default.
 /// </remarks>
 public static class LauncherAssets
 {
@@ -27,9 +27,9 @@ public static class LauncherAssets
     public const string WrapperFileName = "ddraw.dll";
 
     /// <summary>
-    /// The JimmyHook proxy, built from <c>src/native/JimmyHook</c>. Named for the DLL it stands in
-    /// for: OMT2.dll imports <c>DirectInput8Create</c>, so the loader resolves this copy from the
-    /// game directory before anything the game does.
+    ///     The JimmyHook proxy, built from <c>src/native/JimmyHook</c>. Named for the DLL it stands in
+    ///     for: OMT2.dll imports <c>DirectInput8Create</c>, so the loader resolves this copy from the
+    ///     game directory before anything the game does.
     /// </summary>
     public const string HookFileName = "dinput8.dll";
 
@@ -40,10 +40,10 @@ public static class LauncherAssets
     [
         ("PlayJimmyNeutron.bat", LauncherFileName),
         ("DDrawCompat.ini", WrapperConfigFileName),
-        ("controls.ini", ControlsFileName),
+        ("controls.ini", ControlsFileName)
     ];
 
-    /// <summary>Writes every support file that is missing from <paramref name="gameDirectory"/>.</summary>
+    /// <summary>Writes every support file that is missing from <paramref name="gameDirectory" />.</summary>
     /// <param name="gameDirectory">The folder holding Neutron.exe.</param>
     /// <param name="force">Overwrite files that already exist.</param>
     /// <param name="dryRun">Decide and report, but write nothing.</param>
@@ -74,7 +74,7 @@ public static class LauncherAssets
         return results;
     }
 
-    /// <summary>Removes the files <see cref="WriteAll"/> writes, plus both DLLs.</summary>
+    /// <summary>Removes the files <see cref="WriteAll" /> writes, plus both DLLs.</summary>
     public static IReadOnlyList<(string FileName, InstallResult Result)> RemoveAll(
         string gameDirectory, bool dryRun = false)
     {
@@ -102,40 +102,44 @@ public static class LauncherAssets
     }
 
     /// <summary>
-    /// Copies DDrawCompat's <c>ddraw.dll</c> into the game directory, from either the release zip or
-    /// a loose DLL.
+    ///     Copies DDrawCompat's <c>ddraw.dll</c> into the game directory, from either the release zip or
+    ///     a loose DLL.
     /// </summary>
     /// <remarks>
-    /// DDrawCompat is third-party and is never redistributed with this tool; the caller supplies a
-    /// copy they downloaded. Only <c>ddraw.dll</c> is taken out of a zip — nothing else in the
-    /// archive belongs next to the game.
+    ///     DDrawCompat is third-party and is never redistributed with this tool; the caller supplies a
+    ///     copy they downloaded. Only <c>ddraw.dll</c> is taken out of a zip — nothing else in the
+    ///     archive belongs next to the game.
     /// </remarks>
-    /// <exception cref="FileNotFoundException"><paramref name="source"/> does not exist.</exception>
+    /// <exception cref="FileNotFoundException"><paramref name="source" /> does not exist.</exception>
     /// <exception cref="InvalidDataException">A zip was given that holds no <c>ddraw.dll</c>.</exception>
     public static InstallResult DeployWrapper(
-        string gameDirectory, string source, bool force = false, bool dryRun = false) =>
-        DeployDll(gameDirectory, source, WrapperFileName, "a DDrawCompat release zip", force, dryRun);
+        string gameDirectory, string source, bool force = false, bool dryRun = false)
+    {
+        return DeployDll(gameDirectory, source, WrapperFileName, "a DDrawCompat release zip", force, dryRun);
+    }
 
     /// <summary>
-    /// Copies the JimmyHook proxy into the game directory. Built by
-    /// <c>src/native/JimmyHook/build.ps1</c>; not shipped inside this tool, which is x64 and so
-    /// cannot even load it.
+    ///     Copies the JimmyHook proxy into the game directory. Built by
+    ///     <c>src/native/JimmyHook/build.ps1</c>; not shipped inside this tool, which is x64 and so
+    ///     cannot even load it.
     /// </summary>
     public static InstallResult DeployHook(
-        string gameDirectory, string source, bool force = false, bool dryRun = false) =>
-        DeployDll(gameDirectory, source, HookFileName, "a JimmyHook build", force, dryRun);
+        string gameDirectory, string source, bool force = false, bool dryRun = false)
+    {
+        return DeployDll(gameDirectory, source, HookFileName, "a JimmyHook build", force, dryRun);
+    }
 
     /// <summary>
-    /// Installs one 32-bit DLL beside the game, from either a loose file or a release zip.
+    ///     Installs one 32-bit DLL beside the game, from either a loose file or a release zip.
     /// </summary>
     /// <remarks>
-    /// The bytes are read and checked before anything is written. Copying an x64 build of either
-    /// DLL is an easy mistake and a silent one — the game simply ignores a DLL it cannot load, so
-    /// the symptom is "the fix did nothing" rather than an error. Refusing it here turns that into
-    /// a sentence.
+    ///     The bytes are read and checked before anything is written. Copying an x64 build of either
+    ///     DLL is an easy mistake and a silent one — the game simply ignores a DLL it cannot load, so
+    ///     the symptom is "the fix did nothing" rather than an error. Refusing it here turns that into
+    ///     a sentence.
     /// </remarks>
     private static InstallResult DeployDll(string gameDirectory, string source, string fileName,
-                                           string expected, bool force, bool dryRun)
+        string expected, bool force, bool dryRun)
     {
         if (!File.Exists(source))
         {
@@ -155,9 +159,9 @@ public static class LauncherAssets
         {
             using var archive = ZipFile.OpenRead(source);
             var entry = archive.Entries.FirstOrDefault(e =>
-                string.Equals(e.Name, fileName, StringComparison.OrdinalIgnoreCase))
-                ?? throw new InvalidDataException(
-                    $"'{source}' contains no {fileName}. Expected {expected}.");
+                            string.Equals(e.Name, fileName, StringComparison.OrdinalIgnoreCase))
+                        ?? throw new InvalidDataException(
+                            $"'{source}' contains no {fileName}. Expected {expected}.");
 
             using var stream = entry.Open();
             using var buffer = new MemoryStream();
@@ -182,7 +186,7 @@ public static class LauncherAssets
     }
 
     /// <summary>
-    /// Throws unless <paramref name="bytes"/> is a 32-bit x86 PE image.
+    ///     Throws unless <paramref name="bytes" /> is a 32-bit x86 PE image.
     /// </summary>
     /// <exception cref="InvalidDataException">Not a PE file, or built for the wrong architecture.</exception>
     private static void RequireX86(byte[] bytes, string source, string fileName)
@@ -213,21 +217,24 @@ public static class LauncherAssets
         }
     }
 
-    private static string DescribeMachine(ushort machine) => machine switch
+    private static string DescribeMachine(ushort machine)
     {
-        0x8664 => "64-bit x64",
-        0xAA64 => "64-bit ARM64",
-        0x01C4 => "32-bit ARM",
-        _ => $"0x{machine:X4}",
-    };
+        return machine switch
+        {
+            0x8664 => "64-bit x64",
+            0xAA64 => "64-bit ARM64",
+            0x01C4 => "32-bit ARM",
+            _ => $"0x{machine:X4}"
+        };
+    }
 
     private static string ReadResource(string name)
     {
         var assembly = Assembly.GetExecutingAssembly();
         var resourceName = Array.Find(
-            assembly.GetManifestResourceNames(),
-            n => n.EndsWith("." + name, StringComparison.Ordinal))
-            ?? throw new InvalidOperationException($"Embedded resource '{name}' is missing.");
+                               assembly.GetManifestResourceNames(),
+                               n => n.EndsWith("." + name, StringComparison.Ordinal))
+                           ?? throw new InvalidOperationException($"Embedded resource '{name}' is missing.");
 
         using var stream = assembly.GetManifestResourceStream(resourceName)!;
         using var reader = new StreamReader(stream);

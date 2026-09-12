@@ -1,6 +1,5 @@
 using System.Numerics;
 using AweMultitool.Core.Formats.Gen4;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Gen4;
 
@@ -79,18 +78,18 @@ public sealed class Gen4WalkGridRendererTests
             [
                 Object("3d", "CGAMEOBJECT_C3DOBJECT_C3DAI", "32,-64,500"),
                 Object("2d", "CGAMEOBJECT_C2DSPRITE", "32,-64,500"),
-                Object("invalid", "CGAMEOBJECT_C3DOBJECT", "not-a-vector"),
+                Object("invalid", "CGAMEOBJECT_C3DOBJECT", "not-a-vector")
             ],
             WalkGrid = new byte[LevelDocument.WalkGridBytes],
             Length = LevelDocument.WalkGridBytes,
-            BytesConsumed = LevelDocument.WalkGridBytes,
+            BytesConsumed = LevelDocument.WalkGridBytes
         };
 
         var raw = Gen4WalkGridRenderer.Render(level, TestContext.Current.CancellationToken);
         Assert.Empty(raw.ObjectMarkers);
 
         var render = Gen4WalkGridRenderer.Render(
-            level, includeObjectMarkers: true, TestContext.Current.CancellationToken);
+            level, true, TestContext.Current.CancellationToken);
 
         var marker = Assert.Single(render.ObjectMarkers);
         Assert.Equal("3d", marker.Entity.Name);
@@ -112,23 +111,28 @@ public sealed class Gen4WalkGridRendererTests
         Assert.Equal("cells", error.ParamName);
     }
 
-    private static void Set(byte[] cells, int x, int y, byte value) =>
-        cells[(y * LevelDocument.WalkGridSide) + x] = value;
-
-    private static LevelObject Object(string name, string className, string position) => new()
+    private static void Set(byte[] cells, int x, int y, byte value)
     {
-        Code = "TEST",
-        ClassName = className,
-        Name = name,
-        Offset = 0,
-        TailLength = 0,
-        Properties = [new Gen4Property("POSITION", position)],
-    };
+        cells[y * LevelDocument.WalkGridSide + x] = value;
+    }
+
+    private static LevelObject Object(string name, string className, string position)
+    {
+        return new LevelObject
+        {
+            Code = "TEST",
+            ClassName = className,
+            Name = name,
+            Offset = 0,
+            TailLength = 0,
+            Properties = [new Gen4Property("POSITION", position)]
+        };
+    }
 
     private static void AssertPixel(
         byte[] rgba, int x, int y, (byte R, byte G, byte B, byte A) expected)
     {
-        var offset = ((y * LevelDocument.WalkGridSide) + x) * 4;
+        var offset = (y * LevelDocument.WalkGridSide + x) * 4;
         Assert.Equal(expected.R, rgba[offset]);
         Assert.Equal(expected.G, rgba[offset + 1]);
         Assert.Equal(expected.B, rgba[offset + 2]);

@@ -5,57 +5,66 @@ using AweMultitool.Core.Formats.Archives;
 namespace AweMultitool.Core.Formats.Omt;
 
 /// <summary>
-/// Reader for Open Media Toolkit "formatted streams" — the <c>.omt</c> object databases that hold
-/// this game's bitmaps, sounds, meshes and materials.
+///     Reader for Open Media Toolkit "formatted streams" — the <c>.omt</c> object databases that hold
+///     this game's bitmaps, sounds, meshes and materials.
 /// </summary>
 /// <remarks>
-/// Big-endian throughout, a consequence of the format's Macintosh origin. Specification:
-/// <c>docs/formats/omt-container.md</c>.
+///     Big-endian throughout, a consequence of the format's Macintosh origin. Specification:
+///     <c>docs/formats/omt-container.md</c>.
 /// </remarks>
 public static class OmtFile
 {
     /// <summary>Directory chunk type codes seen in this game.</summary>
     public const string CanvasType = "Canv";
+
     public const string WaveType = "Wave";
     public const string ShapeType = "3DSh";
     public const string MaterialType = "3DMa";
     public const string HeaderType = "0HDR";
 
-    public static bool IsOmt(ReadOnlySpan<byte> header) =>
-        header.Length >= 8 &&
-        (BigEndian.TagEquals(header, 0, "0MFS") ||
-         BigEndian.TagEquals(header, 0, "0MF2") ||
-         BigEndian.TagEquals(header, 0, "0MF3"));
+    public static bool IsOmt(ReadOnlySpan<byte> header)
+    {
+        return header.Length >= 8 &&
+               (BigEndian.TagEquals(header, 0, "0MFS") ||
+                BigEndian.TagEquals(header, 0, "0MF2") ||
+                BigEndian.TagEquals(header, 0, "0MF3"));
+    }
 
     public static bool IsOmt(string path)
     {
         Span<byte> header = stackalloc byte[8];
         using var stream = File.OpenRead(path);
-        return stream.ReadAtLeast(header, 8, throwOnEndOfStream: false) == 8 && IsOmt(header);
+        return stream.ReadAtLeast(header, 8, false) == 8 && IsOmt(header);
     }
 
     /// <summary>Format version: 1 for <c>0MFS</c>, 2 for <c>0MF2</c>, 3 for <c>0MF3</c>.</summary>
-    public static int GetVersion(ReadOnlySpan<byte> data) => BigEndian.Tag(data, 0) switch
+    public static int GetVersion(ReadOnlySpan<byte> data)
     {
-        "0MFS" => 1,
-        "0MF2" => 2,
-        "0MF3" => 3,
-        var other => throw new InvalidDataException($"Not an OMT formatted stream: magic '{other}'."),
-    };
+        return BigEndian.Tag(data, 0) switch
+        {
+            "0MFS" => 1,
+            "0MF2" => 2,
+            "0MF3" => 3,
+            var other => throw new InvalidDataException($"Not an OMT formatted stream: magic '{other}'.")
+        };
+    }
 
     /// <summary>
-    /// Parses the trailing directory. Entry <see cref="ArchiveEntry.Directory"/> carries the chunk
-    /// type code, so <see cref="ArchiveEntry.FullName"/> reads as <c>Canv/triger</c>.
+    ///     Parses the trailing directory. Entry <see cref="ArchiveEntry.Directory" /> carries the chunk
+    ///     type code, so <see cref="ArchiveEntry.FullName" /> reads as <c>Canv/triger</c>.
     /// </summary>
-    public static IReadOnlyList<ArchiveEntry> GetFileList(ReadOnlySpan<byte> data) => Read(data).Entries;
+    public static IReadOnlyList<ArchiveEntry> GetFileList(ReadOnlySpan<byte> data)
+    {
+        return Read(data).Entries;
+    }
 
     /// <summary>
-    /// Parses the directory in full, keeping the free-block list and the directory's own extent.
+    ///     Parses the directory in full, keeping the free-block list and the directory's own extent.
     /// </summary>
     /// <remarks>
-    /// Free blocks are ranges the editor released when a chunk was deleted or rewritten longer. The
-    /// bytes are left in place, so they still hold the superseded payload — see
-    /// <see cref="Archives.OmtCarver"/>.
+    ///     Free blocks are ranges the editor released when a chunk was deleted or rewritten longer. The
+    ///     bytes are left in place, so they still hold the superseded payload — see
+    ///     <see cref="Archives.OmtCarver" />.
     /// </remarks>
     public static OmtDirectory Read(ReadOnlySpan<byte> data)
     {
@@ -119,7 +128,7 @@ public static class OmtFile
                     Directory = type,
                     Offset = offset,
                     Size = size,
-                    Id = id,
+                    Id = id
                 });
             }
         }
@@ -162,12 +171,12 @@ public static class OmtFile
             Entries = entries,
             FreeBlocks = freeBlocks,
             DirectoryOffset = directoryOffset,
-            DirectoryEnd = position,
+            DirectoryEnd = position
         };
     }
 
     /// <summary>
-    /// Rewrites duplicate names within a chunk type so every entry maps to a distinct output path.
+    ///     Rewrites duplicate names within a chunk type so every entry maps to a distinct output path.
     /// </summary>
     private static void DisambiguateNames(List<ArchiveEntry> entries)
     {
@@ -196,14 +205,14 @@ public static class OmtFile
                 Directory = entry.Directory,
                 Offset = entry.Offset,
                 Size = entry.Size,
-                Id = entry.Id,
+                Id = entry.Id
             };
         }
     }
 
     /// <summary>
-    /// Reads an OMT string: a two-byte <c>FF FF</c> sentinel introduces a 32-bit length, otherwise the
-    /// first byte is the total length and the second is already the first character.
+    ///     Reads an OMT string: a two-byte <c>FF FF</c> sentinel introduces a 32-bit length, otherwise the
+    ///     first byte is the total length and the second is already the first character.
     /// </summary>
     internal static string ReadOmString(ReadOnlySpan<byte> data, ref int position)
     {

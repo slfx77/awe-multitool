@@ -2,8 +2,6 @@ using System.Security.Cryptography;
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
@@ -23,7 +21,7 @@ public sealed class Gr2BinkOracleTests(TestPaths paths)
             Path.Combine(paths.RepoRoot, "tools", "oracle", "Granny2Oracle", "bin", "Release",
                 "net10.0", "Granny2Oracle.dll"),
             Path.Combine(paths.RepoRoot, "tools", "oracle", "Granny2Oracle", "bin", "Debug",
-                "net10.0", "Granny2Oracle.dll"),
+                "net10.0", "Granny2Oracle.dll")
         }.FirstOrDefault(File.Exists);
         var runtime = bfbb.File("granny2.dll");
         var modelPath = bfbb.File("Models/People/sb/SB_Model.GR2");
@@ -53,10 +51,10 @@ public sealed class Gr2BinkOracleTests(TestPaths paths)
         Assert.NotNull(glb);
         Assert.Equal(1_264, triangles);
         Assert.True(glb.AsSpan().IndexOf(
-            new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a }) >= 0,
+                new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a }) >= 0,
             "The exported GLB did not embed the oracle-decoded PNG.");
         SkinnedGlbAssert.IsSkinned(
-            glb, "SB_Model.GR2", minNodes: 120, expectedJoints: 59, expectAnimation: false);
+            glb, "SB_Model.GR2", 120, 59, false);
     }
 
     [CorpusFact]
@@ -76,7 +74,7 @@ public sealed class Gr2BinkOracleTests(TestPaths paths)
             Path.Combine(paths.RepoRoot, "tools", "oracle", "Granny2Oracle", "bin", "Release",
                 "net10.0", "Granny2Oracle.dll"),
             Path.Combine(paths.RepoRoot, "tools", "oracle", "Granny2Oracle", "bin", "Debug",
-                "net10.0", "Granny2Oracle.dll"),
+                "net10.0", "Granny2Oracle.dll")
         }.FirstOrDefault(File.Exists);
         var oldRuntime = bfbb.File("granny2.dll");
         var newRuntime = lcp.File("granny2.dll");
@@ -86,20 +84,18 @@ public sealed class Gr2BinkOracleTests(TestPaths paths)
 
         var opaque = ReadMip(
             bfbb.File("Models/Items/Booty/booty01_model.GR2")!,
-            expectedWidth: 256,
-            expectedHeight: 256,
-            expectedSubFormat: 0,
-            expectedPayloadSize: 13_124,
-            expectedPayloadSha256:
-                "1282771cf59961963a0add26d497253bc76ac8a918af5e95df6d256bd50d70ad");
+            256,
+            256,
+            0,
+            13_124,
+            "1282771cf59961963a0add26d497253bc76ac8a918af5e95df6d256bd50d70ad");
         var alpha = ReadMip(
             lcp.File("Items/Inventory/jellyicecream_model.GR2")!,
-            expectedWidth: 256,
-            expectedHeight: 256,
-            expectedSubFormat: 5,
-            expectedPayloadSize: 18_328,
-            expectedPayloadSha256:
-                "65fa14ba8b53d303e6002704afa73ba262b176064301449fe7f6a5b7ab880429");
+            256,
+            256,
+            5,
+            18_328,
+            "65fa14ba8b53d303e6002704afa73ba262b176064301449fe7f6a5b7ab880429");
 
         using var oldSession = new Gr2BinkOracleSession(x86Dotnet, oracle, oldRuntime);
         using var newSession = new Gr2BinkOracleSession(x86Dotnet, oracle, newRuntime);
@@ -115,7 +111,7 @@ public sealed class Gr2BinkOracleTests(TestPaths paths)
             "0b7bafc9b72084288a8b8b77effa38b923974ddcfaf16f53a877a594b364236e",
             Sha256(opaqueOld));
         Assert.All(Enumerable.Range(0, opaqueOld.Length / 4),
-            index => Assert.Equal(0xFF, opaqueOld[(index * 4) + 3]));
+            index => Assert.Equal(0xFF, opaqueOld[index * 4 + 3]));
 
         Assert.Throws<InvalidDataException>(() => oldSession.Decode(
             alpha.Width, alpha.Height, alpha.SubFormat, alpha.Payload));
@@ -127,7 +123,7 @@ public sealed class Gr2BinkOracleTests(TestPaths paths)
             "ee9579b00905b51197033e46ad14f6ab45d736ec6ead233df84914ce55874c9a",
             Sha256(alphaRgba));
         Assert.Contains(Enumerable.Range(0, alphaRgba.Length / 4),
-            index => alphaRgba[(index * 4) + 3] is > 0 and < 255);
+            index => alphaRgba[index * 4 + 3] is > 0 and < 255);
     }
 
     private static MipVector ReadMip(
@@ -155,8 +151,10 @@ public sealed class Gr2BinkOracleTests(TestPaths paths)
         return new MipVector(expectedWidth, expectedHeight, expectedSubFormat, pixels);
     }
 
-    private static string Sha256(ReadOnlySpan<byte> bytes) =>
-        Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+    private static string Sha256(ReadOnlySpan<byte> bytes)
+    {
+        return Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+    }
 
     private static ModelTexture? DecodeBinkTexture(
         Gr2BinkOracleSession session, Gr2Object texture, string name)
@@ -177,7 +175,7 @@ public sealed class Gr2BinkOracleTests(TestPaths paths)
         var rgba = session.Decode(
             width, height, subFormat, mip[pixelMember].ReadObjects().ReadRaw().ToArray());
         var alpha = Enumerable.Range(0, rgba.Length / 4)
-            .Select(index => rgba[(index * 4) + 3])
+            .Select(index => rgba[index * 4 + 3])
             .ToArray();
         return new ModelTexture
         {
@@ -186,7 +184,7 @@ public sealed class Gr2BinkOracleTests(TestPaths paths)
             Width = width,
             Height = height,
             HasTransparency = alpha.Any(value => value < byte.MaxValue),
-            HasSoftAlpha = alpha.Any(value => value is > 0 and < byte.MaxValue),
+            HasSoftAlpha = alpha.Any(value => value is > 0 and < byte.MaxValue)
         };
     }
 

@@ -16,6 +16,8 @@ internal sealed class ScriptTableRow : ListRow
 
     public required ScriptTable Table { get; init; }
 
+    public required string Sha256 { get; init; }
+
     public override string Badge => Table.Kind == ScriptTableKind.Dialogue ? "dialogue" : "";
 }
 
@@ -28,8 +30,8 @@ internal sealed class ScriptObjectRow : ListRow
     public required GamObject Entity { get; init; }
 
     /// <summary>
-    /// Whether the row survives a filter. Property names and values are searched as well as the tag
-    /// and class, so typing <c>ToggleObject</c> or a target's tag finds every entity that wires it.
+    ///     Whether the row survives a filter. Property names and values are searched as well as the tag
+    ///     and class, so typing <c>ToggleObject</c> or a target's tag finds every entity that wires it.
     /// </summary>
     public bool Matches(string filter) =>
         DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase) ||

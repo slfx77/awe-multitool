@@ -1,5 +1,4 @@
 using AweMultitool.Core.Formats.Archives;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Archives;
 

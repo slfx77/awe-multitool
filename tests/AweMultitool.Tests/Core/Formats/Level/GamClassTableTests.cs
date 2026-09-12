@@ -1,12 +1,10 @@
 using AweMultitool.Core.Formats.Level;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Level;
 
 /// <summary>
-/// Gates for the entity class tables recovered from the two generation-one executables — the
-/// mapping that gives <c>.gam</c> objects their 3D bodies and levels their skies.
+///     Gates for the entity class tables recovered from the two generation-one executables — the
+///     mapping that gives <c>.gam</c> objects their 3D bodies and levels their skies.
 /// </summary>
 public sealed class GamClassTableTests(TestPaths paths)
 {
@@ -66,9 +64,9 @@ public sealed class GamClassTableTests(TestPaths paths)
     }
 
     /// <summary>
-    /// The two games get their own tables. Reading the sequel's levels with the first game's table
-    /// is what made almost every one of its objects report as unregistered: of the 87 classes it
-    /// places, only 53 share a code with the original.
+    ///     The two games get their own tables. Reading the sequel's levels with the first game's table
+    ///     is what made almost every one of its objects report as unregistered: of the 87 classes it
+    ///     places, only 53 share a code with the original.
     /// </summary>
     [CorpusFact]
     public void TheSequelIsDetectedFromItsOwnInstall()
@@ -95,9 +93,9 @@ public sealed class GamClassTableTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Every class the sequel actually places is in its table. This is the gate that would have
-    /// caught the original problem, which was not a parse failure — the entity files read fine —
-    /// but a table that knew nothing about what it had read.
+    ///     Every class the sequel actually places is in its table. This is the gate that would have
+    ///     caught the original problem, which was not a parse failure — the entity files read fine —
+    ///     but a table that knew nothing about what it had read.
     /// </summary>
     [CorpusFact]
     public void EverySequelClassThePlacementDataUsesIsRegistered()
@@ -128,9 +126,9 @@ public sealed class GamClassTableTests(TestPaths paths)
     }
 
     /// <summary>
-    /// The editor-only set is what the level loader hides, and it is per game. Pinning both sets
-    /// keeps a regenerated table from quietly dropping the flag: without it every trigger, patrol
-    /// point and checkpoint marker floods back into the world layer.
+    ///     The editor-only set is what the level loader hides, and it is per game. Pinning both sets
+    ///     keeps a regenerated table from quietly dropping the flag: without it every trigger, patrol
+    ///     point and checkpoint marker floods back into the world layer.
     /// </summary>
     [CorpusFact]
     public void TheEditorOnlyClassesAreTheOnesTheLoaderHides()
@@ -138,8 +136,10 @@ public sealed class GamClassTableTests(TestPaths paths)
         var negatron = paths.Build(AweGame.JimmyVsNegatron);
         Assert.SkipWhen(negatron is null, "Jimmy vs. Negatron is not staged.");
 
-        static string[] EditorOnly(GamClassTable table) =>
-            [.. table.Entries.Where(e => e.EditorOnly).Select(e => e.Code).Order(StringComparer.Ordinal)];
+        static string[] EditorOnly(GamClassTable table)
+        {
+            return [.. table.Entries.Where(e => e.EditorOnly).Select(e => e.Code).Order(StringComparer.Ordinal)];
+        }
 
         Assert.Equal(
             ["3AIT", "3ARR", "3CAM", "3CHK", "3MCA", "3MUS", "3PAT", "3PIC", "3SOU", "3TRI", "LOAD", "STRT"],
@@ -148,8 +148,10 @@ public sealed class GamClassTableTests(TestPaths paths)
         // The sequel adds six: fades, fog triggers, text triggers, sprite objects, transport
         // effects and vortices are all markers there.
         Assert.Equal(
-            ["3AIT", "3ARR", "3CAM", "3CHK", "3FAD", "3FOG", "3MCA", "3MUS", "3PAT", "3PIC",
-             "3SOU", "3SRO", "3TEX", "3TRI", "3TSP", "3VOR", "LOAD", "STRT"],
+            [
+                "3AIT", "3ARR", "3CAM", "3CHK", "3FAD", "3FOG", "3MCA", "3MUS", "3PAT", "3PIC",
+                "3SOU", "3SRO", "3TEX", "3TRI", "3TSP", "3VOR", "LOAD", "STRT"
+            ],
             EditorOnly(GamClassTable.ForFile(negatron!.File("gam/Level1.gam")!)));
 
         // Pickups raise the same byte but re-show themselves, so they are drawn in both games and
@@ -158,8 +160,8 @@ public sealed class GamClassTableTests(TestPaths paths)
     }
 
     /// <summary>
-    /// The sequel's loaders are per level rather than per container, so a container and its entity
-    /// file need not share a name. Without the mapping <c>Bonus01.omt</c> assembles empty.
+    ///     The sequel's loaders are per level rather than per container, so a container and its entity
+    ///     file need not share a name. Without the mapping <c>Bonus01.omt</c> assembles empty.
     /// </summary>
     [CorpusFact]
     public void TheSequelPairsContainersWithTheEntityFilesThatFillThem()

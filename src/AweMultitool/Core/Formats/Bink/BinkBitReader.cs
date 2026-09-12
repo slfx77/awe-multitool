@@ -1,15 +1,14 @@
 namespace AweMultitool.Core.Formats.Bink;
 
 /// <summary>
-/// A little-endian bit reader over a Bink1 video packet. Bink packs its bitstream least-significant
-/// bit first within a little-endian byte order: bit 0 of the first byte is read first, then bit 1, and
-/// so on. A read of <c>n</c> bits assembles them with the earliest bit in the least-significant
-/// position of the result. This is the same convention as a generic little-endian VLC reader.
+///     A little-endian bit reader over a Bink1 video packet. Bink packs its bitstream least-significant
+///     bit first within a little-endian byte order: bit 0 of the first byte is read first, then bit 1, and
+///     so on. A read of <c>n</c> bits assembles them with the earliest bit in the least-significant
+///     position of the result. This is the same convention as a generic little-endian VLC reader.
 /// </summary>
 internal sealed class BinkBitReader
 {
     private readonly ReadOnlyMemory<byte> _data;
-    private long _bitPosition;
 
     public BinkBitReader(ReadOnlyMemory<byte> data)
     {
@@ -17,29 +16,29 @@ internal sealed class BinkBitReader
     }
 
     /// <summary>The number of bits consumed so far.</summary>
-    public long BitPosition => _bitPosition;
+    public long BitPosition { get; private set; }
 
     /// <summary>The total number of bits available.</summary>
     public long BitLength => (long)_data.Length * 8;
 
     /// <summary>The number of unread bits.</summary>
-    public long BitsRemaining => BitLength - _bitPosition;
+    public long BitsRemaining => BitLength - BitPosition;
 
     /// <summary>Reads a single bit.</summary>
     public int GetBit()
     {
-        if (_bitPosition >= BitLength)
+        if (BitPosition >= BitLength)
         {
             throw Truncated(1);
         }
 
-        var position = _bitPosition;
+        var position = BitPosition;
         var bit = ReadBitUnchecked(ref position);
-        _bitPosition = position;
+        BitPosition = position;
         return bit;
     }
 
-    /// <summary>Reads <paramref name="count"/> bits (0..32), earliest bit in the least-significant position.</summary>
+    /// <summary>Reads <paramref name="count" /> bits (0..32), earliest bit in the least-significant position.</summary>
     public uint GetBits(int count)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
@@ -53,13 +52,13 @@ internal sealed class BinkBitReader
             throw Truncated(count);
         }
 
-        var position = _bitPosition;
+        var position = BitPosition;
         var result = ReadBitsUnchecked(ref position, count);
-        _bitPosition = position;
+        BitPosition = position;
         return result;
     }
 
-    /// <summary>Reads a signed value: <paramref name="count"/> magnitude bits followed by a sign bit when non-zero.</summary>
+    /// <summary>Reads a signed value: <paramref name="count" /> magnitude bits followed by a sign bit when non-zero.</summary>
     public int GetSignedMarker(int count)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
@@ -77,7 +76,7 @@ internal sealed class BinkBitReader
         }
 
         // Work against a local cursor so a missing conditional sign bit leaves this reader unchanged.
-        var position = _bitPosition;
+        var position = BitPosition;
         var magnitude = (int)ReadBitsUnchecked(ref position, count);
         if (magnitude != 0)
         {
@@ -92,21 +91,21 @@ internal sealed class BinkBitReader
             }
         }
 
-        _bitPosition = position;
+        BitPosition = position;
         return magnitude;
     }
 
     /// <summary>Advances the cursor to the next 32-bit word boundary; Bink realigns after some fields.</summary>
     public void AlignTo32()
     {
-        var aligned = (_bitPosition + 31) & ~31L;
+        var aligned = (BitPosition + 31) & ~31L;
         if (aligned > BitLength)
         {
             throw new InvalidDataException(
                 $"The Bink bitstream ends at bit {BitLength}, before the next 32-bit boundary at bit {aligned}.");
         }
 
-        _bitPosition = aligned;
+        BitPosition = aligned;
     }
 
     private int ReadBitUnchecked(ref long position)
@@ -137,8 +136,10 @@ internal sealed class BinkBitReader
         return result;
     }
 
-    private InvalidDataException Truncated(int requestedBits) =>
-        new(
-            $"The Bink bitstream has {BitsRemaining} bits left at bit {_bitPosition}, " +
+    private InvalidDataException Truncated(int requestedBits)
+    {
+        return new InvalidDataException(
+            $"The Bink bitstream has {BitsRemaining} bits left at bit {BitPosition}, " +
             $"but the next value requires {requestedBits} bits.");
+    }
 }

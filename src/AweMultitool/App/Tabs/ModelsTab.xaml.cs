@@ -1,3 +1,4 @@
+using Slfx77.Multitool.WinUI.Layout;
 using System.Buffers.Binary;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -33,7 +34,7 @@ public enum ModelSource
     Granny2,
 
     /// <summary>An already converted glTF binary, loaded without rebuilding it.</summary>
-    Glb,
+    Glb
 }
 
 /// <summary>One selectable model.</summary>
@@ -43,12 +44,12 @@ public sealed class ModelEntry : ListRow
 
     public required ModelSource Source { get; init; }
 
-    /// <summary>Chunk id of the shape, for <see cref="ModelSource.Shape"/> entries.</summary>
+    /// <summary>Chunk id of the shape, for <see cref="ModelSource.Shape" /> entries.</summary>
     public int ChunkId { get; init; } = -1;
 
     /// <summary>
-    /// The character's animations, base mesh first. Each is a separate file that borrows this one's
-    /// surface, so they are listed under the character rather than beside it.
+    ///     The character's animations, base mesh first. Each is a separate file that borrows this one's
+    ///     surface, so they are listed under the character rather than beside it.
     /// </summary>
     public IReadOnlyList<string> AnimationPaths { get; init; } = [];
 
@@ -82,32 +83,32 @@ public sealed class ContainerEntry : ContainerRow
 }
 
 /// <summary>
-/// Browses individual models: the animated <c>.ASE</c> characters and every <c>3DSh</c> prop.
+///     Browses individual models: the animated <c>.ASE</c> characters and every <c>3DSh</c> prop.
 /// </summary>
 public sealed partial class ModelsTab : UserControl, IDisposable
 {
-    private readonly ObservableCollection<ListRow> _visible = [];
     private readonly LatestOnlyJob _scanJob = new();
+    private readonly ObservableCollection<ListRow> _visible = [];
     private List<ListRow> _all = [];
-    private GameTextureLibrary? _textures;
-    private GrannyTextureLibrary? _grannyTextures;
     private AseCompanionIndex? _companions;
-    private string? _modelRoot;
-    private CancellationTokenSource? _previewCts;
-    private byte[]? _lastGlb;
-    private ModelDocument? _lastDocument;
-    private string _lastStem = "model";
-    private string _lastTextureRelativeSource = "model.source";
     private bool _constructed;
-    private bool _updatingAnimations;
     private bool _disposed;
     private SharedFolderBinding? _folder;
+    private GrannyTextureLibrary? _grannyTextures;
+    private ModelDocument? _lastDocument;
+    private byte[]? _lastGlb;
+    private string _lastStem = "model";
+    private string _lastTextureRelativeSource = "model.source";
+    private string? _modelRoot;
+    private CancellationTokenSource? _previewCts;
+    private GameTextureLibrary? _textures;
+    private bool _updatingAnimations;
 
     public ModelsTab()
     {
         InitializeComponent();
         ModelList.ItemsSource = _visible;
-        ModelViewer.SetIdlePrompt("Select a model to preview.");
+        ModelViewer.SetIdlePromptKey("Viewer.IdleModel");
 
         Loaded += OnLoaded;
         _constructed = true;
@@ -127,7 +128,11 @@ public sealed partial class ModelsTab : UserControl, IDisposable
             _ = new PanelWidthClamp(ContentColumnsGrid, ListColumn, ViewerColumn, SidePanelColumn);
 
             _folder = new SharedFolderBinding(
-                this, nameof(ModelsTab), path => FolderText.Text = path, LoadModelsAsync);
+                this, nameof(ModelsTab), path =>
+                {
+                    FolderText.Text = path;
+                    FolderText.Visibility = Visibility.Collapsed;
+                }, LoadModelsAsync);
             _folder.Sync();
         }
         catch (Exception ex)
@@ -139,7 +144,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
     private static void Report(Exception ex)
     {
         Console.WriteLine($"[AweMultitool] ModelsTab: {ex}");
-        MainWindow.Instance?.SetStatus($"Error: {ex.Message}");
+        MainWindow.Instance?.SetStatusResource("Status.ModelsTabxaml.1", ex.Message);
     }
 
     public void Dispose()
@@ -196,7 +201,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
                     DisplayName = Path.GetFileNameWithoutExtension(file.Path),
                     Source = ModelSource.Glb,
                     IsChild = false,
-                    Summary = "glTF binary",
+                    Summary = "glTF binary"
                 };
             }
             else
@@ -214,7 +219,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
                     Source = info.IsGranny2 ? ModelSource.Granny2 : ModelSource.Granny1,
                     HasOwnAnimation = info.HasOwnAnimation,
                     IsChild = false,
-                    Summary = GrannySummary(info),
+                    Summary = GrannySummary(info)
                 };
             }
 
@@ -224,11 +229,12 @@ public sealed partial class ModelsTab : UserControl, IDisposable
             await ResetCatalogue();
             _all = [entry];
             FolderText.Text = file.Path;
+            FolderText.Visibility = Visibility.Visible;
             FilterBox.Text = "";
             ApplyFilter();
             ExportAllButton.IsEnabled = true;
             ModelList.SelectedItem = entry;
-            MainWindow.Instance?.SetStatus($"Opened {file.Name}.");
+            MainWindow.Instance?.SetStatusResource("Status.ModelsTabxaml.2", file.Name);
         }
         catch (Exception ex)
         {
@@ -236,19 +242,19 @@ public sealed partial class ModelsTab : UserControl, IDisposable
         }
     }
 
-    private async Task LoadModelsAsync(string root)
+    private async Task LoadModelsAsync(string root, CancellationToken cancellationToken)
     {
         // A folder change invalidates all path-backed state before the first await. Apart from
         // preventing stale exports, this ensures an older scan cannot leave its selected model on
         // screen while the replacement catalogue is still being built.
         var clearTask = ResetCatalogue();
-        MainWindow.Instance?.SetStatus("Scanning for models…");
+        MainWindow.Instance?.SetStatusResource("Status.ModelsTabxaml.3");
 
         // Start the latest-only job before yielding to the viewer clear, so two folder changes retain
         // their invocation order even if one WebView operation completes before the other.
         var scanTask = _scanJob.RunAsync(
             token => Scan(root, token),
-            ShowCatalogue);
+            ShowCatalogue, cancellationToken);
         await clearTask;
         await scanTask;
     }
@@ -263,9 +269,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
         ApplyFilter();
         ExportAllButton.IsEnabled = scan.Entries.OfType<ModelEntry>().Any();
 
-        MainWindow.Instance?.SetStatus(
-            $"Found {scan.Entries.OfType<ModelEntry>().Count()} model(s) and " +
-            $"{scan.Entries.OfType<ContainerEntry>().Count()} container(s).");
+        MainWindow.Instance?.SetStatusResource("Status.ModelsTabxaml.4", scan.Entries.OfType<ModelEntry>().Count(), scan.Entries.OfType<ContainerEntry>().Count());
     }
 
     private Task ResetCatalogue()
@@ -281,7 +285,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
         ExportAllButton.IsEnabled = false;
         var clearTask = ClearPreviewAndExportAsync();
 
-        DetailsName.Text = "Nothing selected";
+        UiText.Bind(DetailsName, TextBlock.TextProperty, "Common.NothingSelected");
         DetailsFacts.Children.Clear();
         DetailsNote.Visibility = Visibility.Collapsed;
         PopulateAnimations();
@@ -296,8 +300,8 @@ public sealed partial class ModelsTab : UserControl, IDisposable
     }
 
     /// <summary>
-    /// Invalidates selection-derived output synchronously; only clearing the WebView itself is
-    /// asynchronous. Callers may therefore yield without leaving the previous model exportable.
+    ///     Invalidates selection-derived output synchronously; only clearing the WebView itself is
+    ///     asynchronous. Callers may therefore yield without leaving the previous model exportable.
     /// </summary>
     private Task ClearPreviewAndExportAsync()
     {
@@ -354,7 +358,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
                     EngineClass = table.ClassFor(character.BasePath),
                     IsChild = false,
                     // A model with a single file has nothing worth saying underneath its name.
-                    Summary = animations.Count > 1 ? $"{animations.Count} animations" : "",
+                    Summary = animations.Count > 1 ? $"{animations.Count} animations" : ""
                 });
             }
         }
@@ -384,11 +388,11 @@ public sealed partial class ModelsTab : UserControl, IDisposable
                         Source = info.IsGranny2 ? ModelSource.Granny2 : ModelSource.Granny1,
                         HasOwnAnimation = info.HasOwnAnimation,
                         IsChild = false,
-                        Summary = GrannySummary(info),
+                        Summary = GrannySummary(info)
                     });
                 }
                 catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or
-                    IOException or UnauthorizedAccessException)
+                                               IOException or UnauthorizedAccessException)
                 {
                     // One malformed or unreadable source does not hide the rest of the game.
                 }
@@ -404,7 +408,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
                     DisplayName = Path.GetFileNameWithoutExtension(file),
                     Source = ModelSource.Glb,
                     IsChild = false,
-                    Summary = "glTF binary",
+                    Summary = "glTF binary"
                 });
             }
         }
@@ -431,7 +435,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
                         Path = file,
                         DisplayName = Path.GetFileNameWithoutExtension(file),
                         ShapeCount = shapes,
-                        Summary = $"{shapes} shape(s)",
+                        Summary = $"{shapes} shape(s)"
                     });
                 }
             }
@@ -449,11 +453,6 @@ public sealed partial class ModelsTab : UserControl, IDisposable
 
         static int Rank(ListRow entry) => entry is ModelEntry ? 0 : 1;
     }
-
-    private sealed record ModelScanResult(
-        string Root,
-        List<ListRow> Entries,
-        AseCompanionIndex? Companions);
 
     private static string GrannySummary(GrannyModelInfo info)
     {
@@ -486,7 +485,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
                     Source = ModelSource.Shape,
                     ChunkId = shape.Id,
                     IsChild = true,
-                    Summary = "",
+                    Summary = ""
                 }));
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException)
@@ -688,7 +687,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
                 "Granny 1 bones are anonymous, so only this file's own animation can be used.",
             ModelSource.Granny2 =>
                 "Choose the exact Granny 2 clip to apply. Nearby files are never guessed or attached automatically.",
-            _ => "",
+            _ => ""
         };
     }
 
@@ -749,7 +748,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
         if (ModelList.SelectedItem is not ModelEntry entry)
         {
             CancelPreview();
-            DetailsName.Text = "Nothing selected";
+            UiText.Bind(DetailsName, TextBlock.TextProperty, "Common.NothingSelected");
             DetailsFacts.Children.Clear();
             DetailsNote.Visibility = Visibility.Collapsed;
             await ClearPreviewAndExportAsync();
@@ -765,11 +764,11 @@ public sealed partial class ModelsTab : UserControl, IDisposable
         // Clear every artifact from the prior selection before cancellation or viewer setup can
         // yield. In particular, an export click during conversion must never receive the old GLB.
         var clearTask = ClearPreviewAndExportAsync();
-        DetailsName.Text = entry.DisplayName;
+        UiText.SetValue(DetailsName, TextBlock.TextProperty, entry.DisplayName);
         DetailsFacts.Children.Clear();
         DetailsNote.Visibility = Visibility.Collapsed;
         ModelViewer.SetLoading(true);
-        ModelViewer.SetInfo($"Converting {entry.DisplayName}…");
+        ModelViewer.SetInfoResource("Viewer.ConvertingModel", entry.DisplayName);
 
         if (previous is not null)
         {
@@ -797,11 +796,11 @@ public sealed partial class ModelsTab : UserControl, IDisposable
         }
 
         var animateOwnAnimation = entry.Source == ModelSource.Granny1 &&
-            AnimationCombo.SelectedIndex == 1;
+                                  AnimationCombo.SelectedIndex == 1;
         var animationPath = entry.Source == ModelSource.Granny2 &&
-            AnimationCombo.SelectedIndex == 1
-                ? entry.ExplicitAnimationPath
-                : null;
+                            AnimationCombo.SelectedIndex == 1
+            ? entry.ExplicitAnimationPath
+            : null;
 
         _lastStem = entry.Source == ModelSource.Ase
             ? Path.GetFileNameWithoutExtension(path)
@@ -827,7 +826,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
             return;
         }
 
-        await ModelViewer.SetViewerStatusAsync("Converting…");
+        await ModelViewer.SetViewerStatusAsync("Viewer.Converting");
 
         try
         {
@@ -866,14 +865,14 @@ public sealed partial class ModelsTab : UserControl, IDisposable
 
             if (result.Document is { } document)
             {
-                var frames = result.Frames > 1 ? $" · {result.Frames} frames" : "";
-                ModelViewer.SetInfo(
-                    $"{result.Triangles:N0} triangles · {document.Textures.Count} texture(s){frames} · " +
-                    $"{result.Glb.Length / 1024:N0} KB");
+                if (result.Frames > 1)
+                    ModelViewer.SetInfoResource("Viewer.AnimatedModelInfo", result.Triangles, document.Textures.Count, result.Frames, result.Glb.Length / 1024);
+                else
+                    ModelViewer.SetInfoResource("Viewer.ModelInfo", result.Triangles, document.Textures.Count, result.Glb.Length / 1024);
             }
             else
             {
-                ModelViewer.SetInfo($"glTF binary · {result.Glb.Length / 1024:N0} KB");
+                ModelViewer.SetInfoResource("Viewer.GlbInfo", result.Glb.Length / 1024);
             }
 
             // ASE animation choices are separate source files, unlike Granny 2 where the selected
@@ -907,7 +906,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
             if (!token.IsCancellationRequested &&
                 ReferenceEquals(Volatile.Read(ref _previewCts), cts))
             {
-                MainWindow.Instance?.SetStatus($"Loaded {entry.DisplayName}.");
+                MainWindow.Instance?.SetStatusResource("Status.ModelsTabxaml.5", entry.DisplayName);
             }
         }
         catch (OperationCanceledException)
@@ -915,7 +914,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
             // Superseded by a newer selection.
         }
         catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or
-            IOException or UnauthorizedAccessException)
+                                       IOException or UnauthorizedAccessException)
         {
             if (token.IsCancellationRequested ||
                 !ReferenceEquals(Volatile.Read(ref _previewCts), cts))
@@ -935,63 +934,63 @@ public sealed partial class ModelsTab : UserControl, IDisposable
     }
 
     /// <summary>
-    /// Describes what was loaded, including the ways the shipped data falls short — an authoring
-    /// file nothing references, or a source for which no texture could be resolved.
+    ///     Describes what was loaded, including the ways the shipped data falls short — an authoring
+    ///     file nothing references, or a source for which no texture could be resolved.
     /// </summary>
     private void UpdateDetails(ModelEntry entry, string path, ConversionResult result)
     {
-        DetailsName.Text = entry.DisplayName;
+        UiText.SetValue(DetailsName, TextBlock.TextProperty, entry.DisplayName);
         DetailsFacts.Children.Clear();
 
         switch (entry.Source)
         {
             case ModelSource.Ase:
-                Fact("File", Path.GetFileName(path));
-                Fact("Engine class", entry.EngineClass ?? "none — nothing in the game loads this file");
+                Fact("ModelFact.File", Path.GetFileName(path));
+                Fact("ModelFact.Engineclass", entry.EngineClass ?? "none — nothing in the game loads this file");
                 break;
             case ModelSource.Shape:
-                Fact("Container", Path.GetFileName(entry.Path));
-                Fact("Chunk", entry.ChunkId.ToString(CultureInfo.InvariantCulture));
+                Fact("ModelFact.Container", Path.GetFileName(entry.Path));
+                Fact("ModelFact.Chunk", entry.ChunkId.ToString(CultureInfo.InvariantCulture));
                 break;
             case ModelSource.Granny1:
-                Fact("File", Path.GetFileName(entry.Path));
-                Fact("Format", "Granny 1");
-                Fact("Animation", AnimationCombo.SelectedIndex == 1 ? "own file" : "bind pose");
+                Fact("ModelFact.File", Path.GetFileName(entry.Path));
+                Fact("ModelFact.Format", "Granny 1");
+                Fact("ModelFact.Animation", AnimationCombo.SelectedIndex == 1 ? "own file" : "bind pose");
                 break;
             case ModelSource.Granny2:
-                Fact("File", Path.GetFileName(entry.Path));
-                Fact("Format", "Granny 2");
+                Fact("ModelFact.File", Path.GetFileName(entry.Path));
+                Fact("ModelFact.Format", "Granny 2");
                 Fact(
-                    "Animation",
+                    "ModelFact.Animation",
                     AnimationCombo.SelectedIndex == 1 && entry.ExplicitAnimationPath is { } clipPath
                         ? Path.GetFileName(clipPath)
                         : "bind pose");
                 break;
             case ModelSource.Glb:
-                Fact("File", Path.GetFileName(entry.Path));
-                Fact("Format", "glTF binary (loaded directly)");
+                Fact("ModelFact.File", Path.GetFileName(entry.Path));
+                Fact("ModelFact.Format", "glTF binary (loaded directly)");
                 break;
         }
 
-        Fact("Triangles", result.Triangles.ToString("N0", CultureInfo.InvariantCulture));
+        Fact("ModelFact.Triangles", result.Triangles.ToString("N0", CultureInfo.InvariantCulture));
         if (result.Document is { } document)
         {
-            Fact("Textures", document.Textures.Count.ToString(CultureInfo.InvariantCulture));
+            Fact("ModelFact.Textures", document.Textures.Count.ToString(CultureInfo.InvariantCulture));
             if (entry.Source is ModelSource.Granny1 or ModelSource.Granny2)
             {
                 Fact(
-                    "Bones",
+                    "ModelFact.Bones",
                     document.Skins.Sum(skin => skin.JointNodeIndices.Length)
                         .ToString(CultureInfo.InvariantCulture));
                 Fact(
-                    "Clips",
+                    "ModelFact.Clips",
                     document.SkeletalAnimations.Count.ToString(CultureInfo.InvariantCulture));
             }
         }
 
         if (result.Frames > 1)
         {
-            Fact("Frames", result.Frames.ToString(CultureInfo.InvariantCulture));
+            Fact("ModelFact.Frames", result.Frames.ToString(CultureInfo.InvariantCulture));
         }
 
         var notes = new List<string>();
@@ -1016,7 +1015,7 @@ public sealed partial class ModelsTab : UserControl, IDisposable
                 ModelSource.Granny2 =>
                     "No decodable internal or external texture was resolved for this Granny 2 " +
                     "model; any authored texture coordinates are preserved.",
-                _ => "No decoded texture was attached to this model.",
+                _ => "No decoded texture was attached to this model."
             });
         }
 
@@ -1029,12 +1028,17 @@ public sealed partial class ModelsTab : UserControl, IDisposable
         DetailsNote.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         return;
 
-        void Fact(string label, string value) => DetailsFacts.Children.Add(new TextBlock
+        // The label key is authored UI text; the value retains its source identity.
+        void Fact(string labelKey, string value)
         {
-            Text = $"{label}: {value}",
-            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
-            TextWrapping = TextWrapping.Wrap,
-        });
+            var text = new TextBlock
+            {
+                Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                TextWrapping = TextWrapping.Wrap
+            };
+            UiText.Bind(text, TextBlock.TextProperty, labelKey, value);
+            DetailsFacts.Children.Add(text);
+        }
     }
 
     private void SetExportEnabled(bool enabled)
@@ -1042,8 +1046,6 @@ public sealed partial class ModelsTab : UserControl, IDisposable
         ExportGlbButton.IsEnabled = enabled;
         ExportTexturesButton.IsEnabled = enabled && _lastDocument is { Textures.Count: > 0 };
     }
-
-    private sealed record ConversionResult(byte[]? Glb, int Triangles, int Frames, ModelDocument? Document);
 
     private static ConversionResult Convert(
         ModelEntry entry, string path, bool includeCollision,
@@ -1267,4 +1269,11 @@ public sealed partial class ModelsTab : UserControl, IDisposable
         var folder = await picker.PickSingleFolderAsync();
         return folder?.Path;
     }
+
+    private sealed record ModelScanResult(
+        string Root,
+        List<ListRow> Entries,
+        AseCompanionIndex? Companions);
+
+    private sealed record ConversionResult(byte[]? Glb, int Triangles, int Frames, ModelDocument? Document);
 }

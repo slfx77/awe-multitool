@@ -1,15 +1,13 @@
 using System.Numerics;
 using System.Text.Json;
 using AweMultitool.Core.Formats.Mesh.Conversion;
-using AweMultitool.Tests.Helpers;
 using SharpGLTF.Schema2;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
 /// <summary>
-/// Proves the exporter's skinned path before any real Granny model exists to drive it: a hand-built
-/// two-bone document must export to a valid skinned glTF, and its bind pose must reconstruct.
+///     Proves the exporter's skinned path before any real Granny model exists to drive it: a hand-built
+///     two-bone document must export to a valid skinned glTF, and its bind pose must reconstruct.
 /// </summary>
 public sealed class SkinnedExportTests
 {
@@ -35,7 +33,7 @@ public sealed class SkinnedExportTests
         Assert.NotNull(glb);
         Assert.Equal(2, triangles);
         GlbAssert.IsValid(glb!, "two-bone");
-        SkinnedGlbAssert.IsSkinned(glb!, "two-bone", minNodes: 3, expectedJoints: 2, expectAnimation: true);
+        SkinnedGlbAssert.IsSkinned(glb!, "two-bone", 3, 2, true);
     }
 
     [Fact]
@@ -101,7 +99,7 @@ public sealed class SkinnedExportTests
     [Fact]
     public void MatrixTracksUseVersionedBinaryExtrasWithoutInventingGltfChannels()
     {
-        var document = BuildTwoBoneDocument(includeMatrixAnimations: true);
+        var document = BuildTwoBoneDocument(true);
 
         var (glb, triangles) = GltfModelExporter.BuildGlbBytes(document);
 
@@ -156,7 +154,7 @@ public sealed class SkinnedExportTests
         Assert.All(standard.GetProperty("channels").EnumerateArray(), channel =>
             Assert.Equal("rotation", channel.GetProperty("target").GetProperty("path").GetString()));
 
-        using var stream = new MemoryStream(glb!, writable: false);
+        using var stream = new MemoryStream(glb!, false);
         var parsed = ModelRoot.ReadGLB(stream);
         Assert.Equal([0f, 1f], parsed.LogicalAccessors[inputIndex].AsScalarArray().ToArray());
         Assert.Equal(
@@ -172,8 +170,8 @@ public sealed class SkinnedExportTests
         Assert.NotNull(glb);
         var root = ReadJsonChunk(glb!);
         Assert.False(root.TryGetProperty("extras", out var extras) &&
-            extras.TryGetProperty("aweMatrixAnimations", out _));
-        using var stream = new MemoryStream(glb!, writable: false);
+                     extras.TryGetProperty("aweMatrixAnimations", out _));
+        using var stream = new MemoryStream(glb!, false);
         var parsed = ModelRoot.ReadGLB(stream);
         Assert.DoesNotContain(parsed.LogicalAccessors,
             accessor => accessor.Name?.Contains("/matrix-", StringComparison.Ordinal) == true);
@@ -182,7 +180,7 @@ public sealed class SkinnedExportTests
     [Fact]
     public void MatrixTracksPreserveAcceptedNativeKnotsOutsideThePlaybackInterval()
     {
-        var document = BuildTwoBoneDocument(includeMatrixAnimations: true);
+        var document = BuildTwoBoneDocument(true);
         var clip = document.SkeletalAnimations[0];
         clip.MatrixTracks[0] = clip.MatrixTracks[0] with
         {
@@ -192,8 +190,8 @@ public sealed class SkinnedExportTests
                 FirstScaleShear,
                 SecondScaleShear,
                 FirstScaleShear,
-                SecondScaleShear,
-            ],
+                SecondScaleShear
+            ]
         };
 
         var (glb, _) = GltfModelExporter.BuildGlbBytes(document);
@@ -206,7 +204,7 @@ public sealed class SkinnedExportTests
             .GetProperty("tracks")[0]
             .GetProperty("input")
             .GetInt32();
-        using var stream = new MemoryStream(glb!, writable: false);
+        using var stream = new MemoryStream(glb!, false);
         var parsed = ModelRoot.ReadGLB(stream);
         Assert.Equal(
             [-1f, 0f, 0f, 2f],
@@ -245,14 +243,14 @@ public sealed class SkinnedExportTests
             var collidingTrsClip = new ModelSkeletalAnimation
             {
                 Name = "step",
-                Duration = 1f,
+                Duration = 1f
             };
             collidingTrsClip.Tracks.Add(new ModelBoneTrack(
-                NodeIndex: 1,
-                Times: [0f, 1f],
-                Translations: null,
-                Rotations: [Quaternion.Identity, Quaternion.Identity],
-                Scales: null));
+                1,
+                [0f, 1f],
+                null,
+                [Quaternion.Identity, Quaternion.Identity],
+                null));
             document.SkeletalAnimations.Add(collidingTrsClip);
         }, "ambiguous in the document");
 
@@ -263,7 +261,7 @@ public sealed class SkinnedExportTests
             var clip = document.SkeletalAnimations[0];
             clip.MatrixTracks[0] = clip.MatrixTracks[0] with
             {
-                Matrices = [FirstScaleShear, invalid],
+                Matrices = [FirstScaleShear, invalid]
             };
         }, "non-finite matrix");
 
@@ -274,7 +272,7 @@ public sealed class SkinnedExportTests
             var clip = document.SkeletalAnimations[0];
             clip.MatrixTracks[0] = clip.MatrixTracks[0] with
             {
-                Matrices = [FirstScaleShear, invalid],
+                Matrices = [FirstScaleShear, invalid]
             };
         }, "non-affine matrix");
 
@@ -283,7 +281,7 @@ public sealed class SkinnedExportTests
             var clip = document.SkeletalAnimations[0];
             clip.MatrixTracks[0] = clip.MatrixTracks[0] with
             {
-                Interpolation = (ModelKeyframeInterpolation)99,
+                Interpolation = (ModelKeyframeInterpolation)99
             };
         }, "unsupported interpolation");
 
@@ -291,16 +289,16 @@ public sealed class SkinnedExportTests
         {
             var clip = document.SkeletalAnimations[0];
             clip.Tracks.Add(new ModelBoneTrack(
-                NodeIndex: 2,
-                Times: [0f],
-                Translations: [Vector3.Zero],
-                Rotations: null,
-                Scales: null));
+                2,
+                [0f],
+                [Vector3.Zero],
+                null,
+                null));
         }, "also targeted by an ordinary TRS track");
 
         static void AssertInvalid(Action<ModelDocument> mutate, string expected)
         {
-            var document = BuildTwoBoneDocument(includeMatrixAnimations: true);
+            var document = BuildTwoBoneDocument(true);
             mutate(document);
             var error = Assert.Throws<InvalidDataException>(() =>
                 GltfModelExporter.BuildGlbBytes(document));
@@ -316,14 +314,14 @@ public sealed class SkinnedExportTests
         document.Nodes.Add(new ModelNode
         {
             Name = "root",
-            LocalTrs = new ModelTrs(Vector3.Zero, Quaternion.Identity, Vector3.One),
+            LocalTrs = new ModelTrs(Vector3.Zero, Quaternion.Identity, Vector3.One)
         });
         document.Nodes[0].ChildNodeIndices.Add(1);
         document.Nodes.Add(new ModelNode
         {
             Name = "bone1",
             Transform = Matrix4x4.CreateTranslation(0, 1, 0),
-            LocalTrs = new ModelTrs(new Vector3(0, 1, 0), Quaternion.Identity, Vector3.One),
+            LocalTrs = new ModelTrs(new Vector3(0, 1, 0), Quaternion.Identity, Vector3.One)
         });
         if (includeMatrixAnimations)
         {
@@ -331,7 +329,7 @@ public sealed class SkinnedExportTests
             document.Nodes.Add(new ModelNode
             {
                 Name = "bone1_scaleShear",
-                Transform = Matrix4x4.Identity,
+                Transform = Matrix4x4.Identity
             });
         }
 
@@ -348,12 +346,14 @@ public sealed class SkinnedExportTests
             Name = "armature",
             JointNodeIndices = [0, includeMatrixAnimations ? 2 : 1],
             InverseBindMatrices = [Matrix4x4.Identity, Matrix4x4.CreateTranslation(0, -1, 0)],
-            SkeletonRootNodeIndex = 0,
+            SkeletonRootNodeIndex = 0
         });
 
         // A quad: the lower edge rides joint 0, the upper edge joint 1.
-        ModelVertex Vertex(float x, float y) =>
-            new(new Vector3(x, y, 0), Vector3.UnitZ, Vector4.One, new Vector2(x, y));
+        ModelVertex Vertex(float x, float y)
+        {
+            return new ModelVertex(new Vector3(x, y, 0), Vector3.UnitZ, Vector4.One, new Vector2(x, y));
+        }
 
         var mesh = new ModelMesh { Name = "quad" };
         mesh.Primitives.Add(new ModelPrimitive
@@ -366,37 +366,38 @@ public sealed class SkinnedExportTests
                 new ModelVertexSkin(new Vector4(0, 0, 0, 0), new Vector4(1, 0, 0, 0)),
                 new ModelVertexSkin(new Vector4(0, 0, 0, 0), new Vector4(1, 0, 0, 0)),
                 new ModelVertexSkin(new Vector4(1, 0, 0, 0), new Vector4(1, 0, 0, 0)),
-                new ModelVertexSkin(new Vector4(1, 0, 0, 0), new Vector4(1, 0, 0, 0)),
-            ],
+                new ModelVertexSkin(new Vector4(1, 0, 0, 0), new Vector4(1, 0, 0, 0))
+            ]
         });
         document.Meshes.Add(mesh);
 
         // A clip that swings the upper bone.
         var clip = new ModelSkeletalAnimation { Name = "wave", Duration = 1f };
         clip.Tracks.Add(new ModelBoneTrack(
-            NodeIndex: 1,
-            Times: [0f, 1f],
-            Translations: null,
-            Rotations: [Quaternion.Identity, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2)],
-            Scales: null));
+            1,
+            [0f, 1f],
+            null,
+            [Quaternion.Identity, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2)],
+            null));
         if (includeMatrixAnimations)
         {
             clip.MatrixTracks.Add(new ModelMatrixTrack(
-                NodeIndex: 2,
-                Times: [0f, 1f],
-                Matrices: [FirstScaleShear, SecondScaleShear],
-                Interpolation: ModelKeyframeInterpolation.Linear));
+                2,
+                [0f, 1f],
+                [FirstScaleShear, SecondScaleShear],
+                ModelKeyframeInterpolation.Linear));
         }
+
         document.SkeletalAnimations.Add(clip);
 
         if (includeMatrixAnimations)
         {
             var step = new ModelSkeletalAnimation { Name = "step", Duration = 1f };
             step.MatrixTracks.Add(new ModelMatrixTrack(
-                NodeIndex: 2,
-                Times: [0f, 1f],
-                Matrices: [SecondScaleShear, FirstScaleShear],
-                Interpolation: ModelKeyframeInterpolation.StepNext));
+                2,
+                [0f, 1f],
+                [SecondScaleShear, FirstScaleShear],
+                ModelKeyframeInterpolation.StepNext));
             document.SkeletalAnimations.Add(step);
         }
 

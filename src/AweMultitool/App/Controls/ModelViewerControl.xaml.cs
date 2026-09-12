@@ -8,19 +8,19 @@ using Microsoft.Web.WebView2.Core;
 namespace AweMultitool;
 
 /// <summary>
-/// Hosts the three.js model viewer in a WebView2 and drives it from C#.
+///     Hosts the three.js model viewer in a WebView2 and drives it from C#.
 /// </summary>
 /// <remarks>
-/// <para>
-/// The page is served through a virtual host rather than <c>file://</c>: it is an ES module with an
-/// import map, which an opaque origin blocks, and the virtual origin is also what makes
-/// <c>window.chrome.webview</c> available.
-/// </para>
-/// <para>
-/// GLB bytes are handed over by writing them into the virtual-host folder and having the page
-/// <c>fetch()</c> them. Passing multi-megabyte levels as base64 inside a script string would inflate
-/// them by a third and push the whole payload through the scripting channel.
-/// </para>
+///     <para>
+///         The page is served through a virtual host rather than <c>file://</c>: it is an ES module with an
+///         import map, which an opaque origin blocks, and the virtual origin is also what makes
+///         <c>window.chrome.webview</c> available.
+///     </para>
+///     <para>
+///         GLB bytes are handed over by writing them into the virtual-host folder and having the page
+///         <c>fetch()</c> them. Passing multi-megabyte levels as base64 inside a script string would inflate
+///         them by a third and push the whole payload through the scripting channel.
+///     </para>
 /// </remarks>
 public sealed partial class ModelViewerControl : UserControl, IDisposable
 {
@@ -28,50 +28,59 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     private const string PayloadHost = "model-viewer-payload";
     private const string PayloadPrefix = "payload-";
 
+    /// <summary>
+    ///     Brings the viewer back after the browser or GPU process dies, reloading the model that was on
+    ///     screen. Bounded, so a model that reliably kills the renderer cannot loop forever.
+    /// </summary>
+    private const int MaxRecoveryAttempts = 2;
+
     private readonly string _assetsDirectory =
         Path.Combine(AppContext.BaseDirectory, "Assets");
 
-    private TaskCompletionSource<bool>? _pageReady;
-    private Task? _initializationTask;
-    private bool _webViewInitialized;
-    private bool _messageHooked;
-    private bool _processHooked;
-    private bool _hostMapped;
-    private bool _disposed;
-    private long _loadGeneration;
     private string _controlMode = "orbit";
+    private bool _disposed;
+    private bool _hostMapped;
+    private string _idlePromptKey = "Viewer.IdleLevel";
+    private Task? _initializationTask;
+    private double _lastEyeHeight;
 
     // Kept so the viewer can restore itself after a renderer crash without the host re-converting.
     private byte[]? _lastGlb;
     private bool _lastWasLevel;
-    private double _lastEyeHeight;
+    private long _loadGeneration;
+    private bool _messageHooked;
+
+    private TaskCompletionSource<bool>? _pageReady;
+    private bool _processHooked;
     private int _recoveryAttempts;
-    private string _idlePrompt = "Select a level to preview.";
+    private bool _webViewInitialized;
 
     public ModelViewerControl()
     {
         InitializeComponent();
+        UiText.Bind(PlaceholderText, TextBlock.TextProperty, _idlePromptKey);
+        UiText.Language.Changed += OnDisplayLanguageChanged;
         UpdateModeUi(_controlMode);
         Unloaded += OnUnloaded;
     }
 
-    /// <summary>Raised once the page reports a model has finished loading.</summary>
-    public event EventHandler? ModelLoaded;
-
     /// <summary>
-    /// The input path a copied camera pose should name, set by whichever tab loaded the model.
-    /// Pressing P in the viewer copies ready-to-run <c>capture</c> arguments built around it.
+    ///     The input path a copied camera pose should name, set by whichever tab loaded the model.
+    ///     Pressing P in the viewer copies ready-to-run <c>capture</c> arguments built around it.
     /// </summary>
     public string? CaptureSource { get; set; }
 
     /// <summary>
-    /// Source-selection switches that must accompany <see cref="CaptureSource"/>, such as an
-    /// explicit Granny clip. The viewer adds the current absolute animation time itself.
+    ///     Source-selection switches that must accompany <see cref="CaptureSource" />, such as an
+    ///     explicit Granny clip. The viewer adds the current absolute animation time itself.
     /// </summary>
     public string? CaptureOptions { get; set; }
 
     /// <summary>What the page reported about the last loaded scene, for troubleshooting.</summary>
     public string? Diagnostics { get; private set; }
+
+    /// <summary>Raised once the page reports a model has finished loading.</summary>
+    public event EventHandler? ModelLoaded;
 
     public async Task InitializeAsync()
     {
@@ -90,10 +99,10 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         }
     }
 
-    /// <summary>Loads a GLB. <paramref name="isLevel"/> starts the camera in fly mode.</summary>
+    /// <summary>Loads a GLB. <paramref name="isLevel" /> starts the camera in fly mode.</summary>
     /// <param name="walkEyeHeight">
-    /// Eye height in world units for walk mode. Deriving it from the scene bounds puts the camera
-    /// several storeys up in a level this size, so levels pass a real body height instead.
+    ///     Eye height in world units for walk mode. Deriving it from the scene bounds puts the camera
+    ///     several storeys up in a level this size, so levels pass a real body height instead.
     /// </param>
     public async Task LoadGlbAsync(
         byte[] glbBytes, bool isLevel = false, bool preserveCamera = false, double walkEyeHeight = 0)
@@ -175,12 +184,12 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     }
 
     /// <summary>
-    /// Empties the viewport, optionally explaining why rather than falling back to the idle prompt.
+    ///     Empties the viewport, optionally explaining why rather than falling back to the idle prompt.
     /// </summary>
     /// <remarks>
-    /// A model with nothing to draw — a <c>BLOCKING_*</c> collision volume, say — is not the same as
-    /// no selection, and showing "select something" over a deliberate selection reads as a failure
-    /// of the tool rather than a fact about the asset.
+    ///     A model with nothing to draw — a <c>BLOCKING_*</c> collision volume, say — is not the same as
+    ///     no selection, and showing "select something" over a deliberate selection reads as a failure
+    ///     of the tool rather than a fact about the asset.
     /// </remarks>
     public Task ClearAsync(string? reason = null)
     {
@@ -189,21 +198,39 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
             $"clearModel({JsonSerializer.Serialize(reason ?? string.Empty)})");
     }
 
-    public Task SetViewerStatusAsync(string text) =>
-        ExecuteScriptSafeAsync($"setStatus({JsonSerializer.Serialize(text)})");
+    /// <summary>Sets an application-owned viewer status whose resource can refresh in place.</summary>
+    public Task SetViewerStatusAsync(string resourceKey) =>
+        ExecuteScriptSafeAsync($"setStatusKey({JsonSerializer.Serialize(resourceKey)})");
 
-    public void SetInfo(string text) => InfoText.Text = text;
+    /// <summary>Shows caller data and removes any previous localized summary binding.</summary>
+    public void SetInfo(string text) => UiText.SetValue(InfoText, TextBlock.TextProperty, text);
+
+    /// <summary>Retains one localized model summary without reloading the displayed model.</summary>
+    public void SetInfoResource(string key, params object?[] arguments) =>
+        UiText.Bind(InfoText, TextBlock.TextProperty, key, arguments);
 
     /// <summary>The prompt shown before anything is selected. Levels and models word it differently.</summary>
     /// <remarks>
-    /// Remembered as well as sent: tabs set this in their constructor, long before the page exists,
-    /// and a fresh page after a renderer crash starts from the HTML literal again.
+    ///     Remembered as well as sent: tabs set this in their constructor, long before the page exists,
+    ///     and a fresh page after a renderer crash starts from the HTML literal again.
     /// </remarks>
-    public void SetIdlePrompt(string text)
+    public void SetIdlePromptKey(string resourceKey)
     {
-        _idlePrompt = text;
-        PlaceholderText.Text = text;
-        _ = ExecuteScriptSafeAsync($"setIdlePrompt({JsonSerializer.Serialize(text)})");
+        _idlePromptKey = resourceKey;
+        UiText.Bind(PlaceholderText, TextBlock.TextProperty, resourceKey);
+        _ = RefreshDisplayStringsAsync();
+    }
+
+    /// <summary>Sends display text only; the page keeps its model, camera, animation clock and selection.</summary>
+    private void OnDisplayLanguageChanged(object? sender, EventArgs args) => _ = RefreshDisplayStringsAsync();
+
+    /// <summary>Updates the embedded page from the current catalog, including an already-visible status.</summary>
+    private Task RefreshDisplayStringsAsync()
+    {
+        var keys = new[] { "Viewer.Title", "Viewer.Loading", "Viewer.Failed", "Viewer.ContextLost", "Viewer.Converting", "Viewer.HintLevel", "Viewer.HintModel" };
+        var pairs = keys.Select(key => JsonSerializer.Serialize(key) + ":" + JsonSerializer.Serialize(UiText.Language.GetString(key)));
+        var payload = "{" + string.Join(",", pairs) + ",\"idle\":" + JsonSerializer.Serialize(UiText.Language.GetString(_idlePromptKey)) + "}";
+        return ExecuteScriptSafeAsync($"setDisplayStrings({payload})");
     }
 
     public void SetError(string? message)
@@ -227,6 +254,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
         _disposed = true;
         Unloaded -= OnUnloaded;
+        UiText.Language.Changed -= OnDisplayLanguageChanged;
 
         // The original this is modelled on never tears the WebView down, which leaks the browser
         // process and keeps the message handler alive past the control.
@@ -314,7 +342,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
             await _pageReady.Task.WaitAsync(TimeSpan.FromSeconds(15));
 
             _webViewInitialized = true;
-            await ExecuteScriptSafeAsync($"setIdlePrompt({JsonSerializer.Serialize(_idlePrompt)})");
+            await RefreshDisplayStringsAsync();
             PlaceholderText.Visibility = Visibility.Collapsed;
         }
         catch (Exception ex)
@@ -325,12 +353,6 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
             SetError($"3D viewer failed to start: {ex.Message}");
         }
     }
-
-    /// <summary>
-    /// Brings the viewer back after the browser or GPU process dies, reloading the model that was on
-    /// screen. Bounded, so a model that reliably kills the renderer cannot loop forever.
-    /// </summary>
-    private const int MaxRecoveryAttempts = 2;
 
     private async void OnProcessFailed(CoreWebView2 sender, CoreWebView2ProcessFailedEventArgs args)
     {
@@ -463,12 +485,12 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     }
 
     /// <summary>
-    /// Formats the camera pose the page reported as ready-to-run <c>capture</c> arguments and puts
-    /// them on the clipboard — the bridge from "I can see it here" to a headless reproduction.
+    ///     Formats the camera pose the page reported as ready-to-run <c>capture</c> arguments and puts
+    ///     them on the clipboard — the bridge from "I can see it here" to a headless reproduction.
     /// </summary>
     /// <remarks>
-    /// FOV and the viewport size are not part of the camera's position, but omitting them replays
-    /// the same look direction at a different zoom and aspect, which reads as a different angle.
+    ///     FOV and the viewport size are not part of the camera's position, but omitting them replays
+    ///     the same look direction at a different zoom and aspect, which reads as a different angle.
     /// </remarks>
     private void CopyPoseToClipboard(JsonElement pose)
     {
@@ -493,7 +515,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
         package.SetText(text);
         Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
-        MainWindow.Instance?.SetStatus($"Camera pose copied: {text}");
+        MainWindow.Instance?.SetStatusResource("Status.ModelViewerControlxaml.1", text);
     }
 
     private void UpdateModeUi(string mode)

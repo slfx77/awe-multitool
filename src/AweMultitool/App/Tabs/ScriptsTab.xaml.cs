@@ -1,4 +1,6 @@
+using Slfx77.Multitool.WinUI.Layout;
 using System.Collections.ObjectModel;
+using System.Security.Cryptography;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Script;
 using Microsoft.UI.Xaml;
@@ -7,33 +9,37 @@ using Microsoft.UI.Xaml.Controls;
 namespace AweMultitool;
 
 /// <summary>
-/// Browses the game's scripting layer. For the <c>.gam</c> games that is every placed entity with
-/// the properties that wire them together — trigger chains, patrol routes, camera sequences —
-/// navigable by following links. For the later games it is the decoded script and dialogue tables.
+///     Browses the game's scripting layer. For the <c>.gam</c> games that is every placed entity with
+///     the properties that wire them together — trigger chains, patrol routes, camera sequences —
+///     navigable by following links. For the later games it is the decoded script and dialogue tables.
 /// </summary>
-public sealed partial class ScriptsTab : UserControl, IDisposable
+public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
 {
     private static readonly string[] TablePatterns = ["*.sb2", "*.sb3", "*.sd2", "*.sbt"];
-
-    private readonly ObservableCollection<ListRow> _files = [];
-    private readonly ObservableCollection<ListRow> _items = [];
 
     /// <summary>Where each followed link came from, so Back can retrace a chain.</summary>
     private readonly Stack<(GamScriptLevel Level, int Index)> _back = new();
 
+    private readonly ObservableCollection<ListRow> _files = [];
+    private readonly ObservableCollection<ListRow> _items = [];
+    private readonly CancellationTokenSource _scriptsLifetime = new();
+
     private GamScriptCatalog? _catalog;
-    private string? _root;
-    private List<ScriptObjectRow> _objectRows = [];
-    private List<ScriptLineRow> _lineRows = [];
+    private bool _constructed;
     private GamScriptLevel? _currentLevel;
     private ScriptTableRow? _currentTable;
-    private bool _constructed;
     private bool _disposed;
     private SharedFolderBinding? _folder;
+    private List<ScriptLineRow> _lineRows = [];
+    private List<ScriptObjectRow> _objectRows = [];
+    private string? _root;
 
+    /// <summary>Creates retained script details and the shared owner for verified dialogue audio.</summary>
     public ScriptsTab()
     {
         InitializeComponent();
+        _dialogueMedia = new Slfx77.Multitool.WinUI.Playback.NativeMediaSession(DialoguePlayback);
+        _dialogueMedia.Failed += DialogueFailed;
         FileList.ItemsSource = _files;
         ItemList.ItemsSource = _items;
 
@@ -41,16 +47,9 @@ public sealed partial class ScriptsTab : UserControl, IDisposable
         _constructed = true;
     }
 
-    public void Dispose()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
-        _folder?.Dispose();
-    }
+    /// <summary>Drains dialogue reads and native ownership before the window retires its source.</summary>
+    /// <returns>The same asynchronous teardown for repeated disposal requests.</returns>
+    public ValueTask DisposeAsync() => new(_dialogueDisposal ??= DisposeDialogueAudioAsync());
 
     // Every async void handler below is wrapped: an exception escaping one has no caller to observe
     // it, so the runtime terminates the application rather than surfacing an error in the UI.
@@ -89,17 +88,40 @@ public sealed partial class ScriptsTab : UserControl, IDisposable
         }
     }
 
-    private async Task LoadAsync(string root)
+    /// <summary>Tracks a source scan so window teardown can cancel and drain its lease.</summary>
+    /// <param name="root">The source folder requested by the window binding.</param>
+    /// <param name="cancellationToken">The corresponding source snapshot lifetime.</param>
+    /// <returns>The scan observed by the folder binding and retained for shutdown.</returns>
+    private Task LoadAsync(string root, CancellationToken cancellationToken)
     {
-        TabChrome.SetStatus("Scanning for scripts…");
+        var task = LoadCoreAsync(root, cancellationToken);
+        TrackDialogue(task);
+        return task;
+    }
 
-        var (catalog, tables) = await Task.Run(() => Scan(root));
+    /// <summary>Publishes script rows only while their exact source and pane owner remain current.</summary>
+    /// <param name="root">The source folder to scan.</param>
+    /// <param name="cancellationToken">The snapshot lifetime, independent of the temporary scan token.</param>
+    private async Task LoadCoreAsync(string root, CancellationToken cancellationToken)
+    {
+        if (_disposed) return;
+        await using var lease = _folder?.AcquireCurrent();
+        if (lease is null || lease.Snapshot.CancellationToken != cancellationToken) return;
+        using var scan = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _scriptsLifetime.Token);
+        var token = scan.Token;
+        BeginDialogueSource(cancellationToken);
+        TabChrome.SetStatusResource("Status.ScriptsTabxaml.1");
+
+        var (catalog, tables) = await Task.Run(() => Scan(root, token), token);
+        token.ThrowIfCancellationRequested();
+        if (_disposed || _folder?.IsCurrent(lease.Snapshot) != true) return;
 
         // Assigned together with the rows it describes, after the await: a second folder pick
         // during the scan must not leave _root naming a folder the listed rows did not come from —
         // the export pane computes paths relative to it.
         _root = root;
         _catalog = catalog;
+        _dialogueRowsSnapshot = lease.Snapshot;
 
         _back.Clear();
         BackButton.IsEnabled = false;
@@ -126,7 +148,7 @@ public sealed partial class ScriptsTab : UserControl, IDisposable
                 DisplayName = entry.Stem,
                 Summary = $"id '{entry.Level.LevelId}' · {entry.Level.Objects.Count} object(s), " +
                           $"{linkCounts.GetValueOrDefault(entry)} link(s)" +
-                          (string.IsNullOrEmpty(directory) ? "" : $" · {directory}"),
+                          (string.IsNullOrEmpty(directory) ? "" : $" · {directory}")
             });
         }
 
@@ -139,14 +161,12 @@ public sealed partial class ScriptsTab : UserControl, IDisposable
         ExportAllButton.IsEnabled = _files.Count > 0;
 
         var failures = catalog.Failures.Count > 0 ? $", {catalog.Failures.Count} unreadable" : "";
-        TabChrome.SetStatus(
-            $"Found {catalog.Levels.Count} level(s) and {tables.Count} table(s), " +
-            $"{catalog.Links.Count} link(s){failures}.");
+        TabChrome.SetStatusResource("Status.ScriptsTabxaml.2", catalog.Levels.Count, tables.Count, catalog.Links.Count, failures);
     }
 
-    private static (GamScriptCatalog Catalog, List<ScriptTableRow> Tables) Scan(string root)
+    private static (GamScriptCatalog Catalog, List<ScriptTableRow> Tables) Scan(string root, CancellationToken cancellationToken)
     {
-        var catalog = GamScriptCatalog.Load(root);
+        var catalog = GamScriptCatalog.Load(root, cancellationToken);
         var tables = new List<ScriptTableRow>();
 
         // IgnoreInaccessible: one permission-denied subdirectory must not empty the whole tab.
@@ -154,13 +174,14 @@ public sealed partial class ScriptsTab : UserControl, IDisposable
         {
             RecurseSubdirectories = true,
             IgnoreInaccessible = true,
-            MatchCasing = MatchCasing.CaseInsensitive,
+            MatchCasing = MatchCasing.CaseInsensitive
         };
 
         foreach (var file in TablePatterns
                      .SelectMany(pattern => Directory.GetFiles(root, pattern, enumeration))
                      .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
                 var data = File.ReadAllBytes(file);
@@ -178,9 +199,10 @@ public sealed partial class ScriptsTab : UserControl, IDisposable
                 {
                     Path = file,
                     Table = table,
+                    Sha256 = Convert.ToHexStringLower(SHA256.HashData(data)),
                     DisplayName = Path.GetFileNameWithoutExtension(file),
                     Summary = $"{table.Lines.Count} line(s)" +
-                              (string.IsNullOrEmpty(directory) ? "" : $" · {directory}"),
+                              (string.IsNullOrEmpty(directory) ? "" : $" · {directory}")
                 });
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
@@ -224,7 +246,7 @@ public sealed partial class ScriptsTab : UserControl, IDisposable
         _currentLevel = entry;
         _currentTable = null;
         _lineRows = [];
-        ItemsTitle.Text = "Objects";
+        UiText.Bind(ItemsTitle, TextBlock.TextProperty, "Scripts.Objects");
         BackButton.IsEnabled = _back.Count > 0;
 
         var table = GamClassTable.ForFile(entry.Path);
@@ -237,7 +259,7 @@ public sealed partial class ScriptsTab : UserControl, IDisposable
                 Index = i,
                 Entity = entity,
                 DisplayName = entity.Tag,
-                Summary = $"#{i} · {entity.ClassCode} · {table.Find(entity.ClassCode)?.Class ?? "unregistered"}",
+                Summary = $"#{i} · {entity.ClassCode} · {table.Find(entity.ClassCode)?.Class ?? "unregistered"}"
             });
         }
 
@@ -250,7 +272,7 @@ public sealed partial class ScriptsTab : UserControl, IDisposable
         _currentLevel = null;
         _currentTable = row;
         _objectRows = [];
-        ItemsTitle.Text = "Lines";
+        UiText.Bind(ItemsTitle, TextBlock.TextProperty, "Scripts.Lines");
 
         // Back retraces entity chains; pressing it while reading a table would silently discard
         // the table for a .gam level. The stack survives — returning to a level re-enables it.
@@ -263,7 +285,7 @@ public sealed partial class ScriptsTab : UserControl, IDisposable
             {
                 Line = line,
                 DisplayName = line.Text.Length == 0 ? "(empty)" : line.Text,
-                Summary = $"line {line.Index}",
+                Summary = $"line {line.Index}"
             });
         }
 
@@ -347,8 +369,8 @@ public sealed partial class ScriptsTab : UserControl, IDisposable
     }
 
     /// <summary>
-    /// Moves the selection to an entity, switching level if the link crosses files. With
-    /// <paramref name="push"/>, the place the user left is recorded for Back first.
+    ///     Moves the selection to an entity, switching level if the link crosses files. With
+    ///     <paramref name="push" />, the place the user left is recorded for Back first.
     /// </summary>
     private void JumpTo(GamScriptLevel level, int index, bool push)
     {

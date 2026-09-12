@@ -1,3 +1,4 @@
+using Microsoft.UI.Xaml.Controls;
 using System.Globalization;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
@@ -7,24 +8,24 @@ using Microsoft.UI.Xaml;
 namespace AweMultitool;
 
 /// <summary>
-/// The details pane and the export pane. Images are written through <see cref="OmtAssetWriter"/>, so
-/// the tree matches what the <c>canvas</c> verb produces.
+///     The details pane and the export pane. Images are written through <see cref="OmtAssetWriter" />, so
+///     the tree matches what the <c>canvas</c> verb produces.
 /// </summary>
 public sealed partial class TexturesTab
 {
     private void UpdateDetails(CanvasRef reference, CanvasImage image)
     {
-        DetailsName.Text = reference.Name;
+        UiText.SetValue(DetailsName, TextBlock.TextProperty, reference.Name);
         DetailsFacts.Children.Clear();
 
         var origin = reference.Origin switch
         {
             CanvasOrigin.Recovered => "recovered from free space",
             CanvasOrigin.LooseFile => "loose file",
-            _ => "live chunk",
+            _ => "live chunk"
         };
 
-        TabChrome.AddFact(DetailsFacts, "Source", origin);
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Source", origin);
         TabChrome.AddFact(
             DetailsFacts,
             reference.Origin == CanvasOrigin.LooseFile ? "File" : "Container",
@@ -32,10 +33,10 @@ public sealed partial class TexturesTab
 
         if (reference.ChunkId >= 0)
         {
-            TabChrome.AddFact(DetailsFacts, "Chunk id", reference.ChunkId.ToString(CultureInfo.CurrentCulture));
+            TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Chunkid", reference.ChunkId.ToString(CultureInfo.CurrentCulture));
         }
 
-        TabChrome.AddFact(DetailsFacts, "Dimensions", $"{image.Width} × {image.Height}");
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Dimensions", $"{image.Width} × {image.Height}");
 
         if (reference.Info is { } info)
         {
@@ -44,10 +45,11 @@ public sealed partial class TexturesTab
 
         if (reference.Length > 0)
         {
-            TabChrome.AddFact(DetailsFacts, "Stored bytes", reference.Length.ToString("N0", CultureInfo.CurrentCulture));
+            TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Storedbytes",
+                reference.Length.ToString("N0", CultureInfo.CurrentCulture));
         }
 
-        TabChrome.AddFact(DetailsFacts, "Decoded bytes", image.Rgba.Length.ToString("N0", CultureInfo.CurrentCulture));
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Decodedbytes", image.Rgba.Length.ToString("N0", CultureInfo.CurrentCulture));
 
         DetailsNote.Text = reference.Origin == CanvasOrigin.Recovered
             ? "This image is not in the container's directory. It survives in space the editor " +
@@ -57,17 +59,17 @@ public sealed partial class TexturesTab
     }
 
     /// <summary>
-    /// The facts an image declares. Depth and transparency come from any store; the rest describe
-    /// how a container packed its pixels and are absent for a loose file rather than faked as zero.
+    ///     The facts an image declares. Depth and transparency come from any store; the rest describe
+    ///     how a container packed its pixels and are absent for a loose file rather than faked as zero.
     /// </summary>
     private void AddFormatFacts(CanvasInfo info)
     {
-        TabChrome.AddFact(DetailsFacts, "Depth", $"{info.Depth}-bit");
-        TabChrome.AddFact(DetailsFacts, "Transparency", info.Transparency switch
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Depth", $"{info.Depth}-bit");
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Transparency", info.Transparency switch
         {
             TransparencyKind.ColorKey => "keyed",
             TransparencyKind.AlphaChannel => "alpha channel",
-            _ => "none",
+            _ => "none"
         });
 
         if (info.Omt is not { } omt)
@@ -75,14 +77,13 @@ public sealed partial class TexturesTab
             return;
         }
 
-        TabChrome.AddFact(DetailsFacts, "Pack unit", $"{omt.PackUnitSize} byte(s)");
-        TabChrome.AddFact(DetailsFacts, "Row bytes", omt.RowBytes.ToString("N0", CultureInfo.CurrentCulture));
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Packunit", $"{omt.PackUnitSize} byte(s)");
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Rowbytes", omt.RowBytes.ToString("N0", CultureInfo.CurrentCulture));
 
         // 1602 of 1614 canvases carry no palette, so the row is noise unless there is one.
         if (omt.PaletteKind != "none")
         {
-            TabChrome.AddFact(
-                DetailsFacts, "Palette", $"{omt.PaletteKind}, {omt.PaletteEntries} entries");
+            TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Palette", $"{omt.PaletteKind}, {omt.PaletteEntries} entries");
         }
     }
 
@@ -90,7 +91,8 @@ public sealed partial class TexturesTab
     {
         try
         {
-            if (_selected is null)
+            var selected = _selected;
+            if (selected is null)
             {
                 return;
             }
@@ -104,13 +106,14 @@ public sealed partial class TexturesTab
                     return;
                 }
 
-                var path = await Task.Run(
-                    () => OmtAssetWriter.WriteCanvas(image, _selected.Name, DirectoryFor(folder, _selected)));
+                // These captured pixels belong to the explicit export even if the browser changes source.
+                var path = await Task.Run(() =>
+                    OmtAssetWriter.WriteCanvas(image, selected.Name, DirectoryFor(folder, selected)), CancellationToken.None);
                 ExportStatus.Text = $"Wrote {Path.GetFileName(path)}.";
                 return;
             }
 
-            await ExportAsync([_selected]);
+            await ExportAsync([selected]);
         }
         catch (Exception ex)
         {
@@ -180,13 +183,13 @@ public sealed partial class TexturesTab
     }
 
     /// <summary>
-    /// Where one image is written. Always a subfolder per container: canvas names repeat both across
-    /// containers and within one, so a flat export would silently overwrite.
+    ///     Where one image is written. Always a subfolder per container: canvas names repeat both across
+    ///     containers and within one, so a flat export would silently overwrite.
     /// </summary>
     /// <remarks>
-    /// A loose file mirrors its own directory below <c>loose/</c> for the same reason. The first two
-    /// generations keep their handful of images in one place, but a generation-3 tree holds the same
-    /// stem under many directories, and flattening those would lose all but the last.
+    ///     A loose file mirrors its own directory below <c>loose/</c> for the same reason. The first two
+    ///     generations keep their handful of images in one place, but a generation-3 tree holds the same
+    ///     stem under many directories, and flattening those would lose all but the last.
     /// </remarks>
     private static string DirectoryFor(string folder, CanvasRef item)
     {

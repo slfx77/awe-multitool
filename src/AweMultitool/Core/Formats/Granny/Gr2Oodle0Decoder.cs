@@ -4,31 +4,26 @@ namespace AweMultitool.Core.Formats.Granny;
 
 /// <summary>Expands the original, 2002-era Oodle0 streams embedded in Granny 2 files.</summary>
 /// <remarks>
-/// This is a managed port of the clean-room MIT implementations in
-/// <c>Rasetsuu/blendergranny</c> and <c>Stitchuuuu/granny-ro-js</c>. It is not modern Oodle and does
-/// not use or redistribute RAD code. The source implementations were retrieved at commits
-/// <c>aec91bbd8e244d82277d1f5435dc20feff3086f9</c> and
-/// <c>955189e060bf38270cbc3ea8cba610e98c7f62dc</c>, respectively.
-///
-/// MIT License
-///
-/// Copyright (c) 2026 ciupix and contributors
-/// Copyright (c) 2026 Stitchuuuu &lt;stitchuuuu@icloud.com&gt;
-///
-/// Permission is hereby granted, free of charge, to any person obtaining a copy of this software
-/// and associated documentation files (the "Software"), to deal in the Software without
-/// restriction, including without limitation the rights to use, copy, modify, merge, publish,
-/// distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
-/// Software is furnished to do so, subject to the following conditions:
-///
-/// The above copyright notice and this permission notice shall be included in all copies or
-/// substantial portions of the Software.
-///
-/// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
-/// BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-/// NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
-/// DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-/// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+///     This is a managed port of the clean-room MIT implementations in
+///     <c>Rasetsuu/blendergranny</c> and <c>Stitchuuuu/granny-ro-js</c>. It is not modern Oodle and does
+///     not use or redistribute RAD code. The source implementations were retrieved at commits
+///     <c>aec91bbd8e244d82277d1f5435dc20feff3086f9</c> and
+///     <c>955189e060bf38270cbc3ea8cba610e98c7f62dc</c>, respectively.
+///     MIT License
+///     Copyright (c) 2026 ciupix and contributors
+///     Copyright (c) 2026 Stitchuuuu &lt;stitchuuuu@icloud.com&gt;
+///     Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+///     and associated documentation files (the "Software"), to deal in the Software without
+///     restriction, including without limitation the rights to use, copy, modify, merge, publish,
+///     distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+///     Software is furnished to do so, subject to the following conditions:
+///     The above copyright notice and this permission notice shall be included in all copies or
+///     substantial portions of the Software.
+///     THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+///     BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+///     NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+///     DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+///     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /// </remarks>
 public static class Gr2Oodle0Decoder
 {
@@ -45,7 +40,7 @@ public static class Gr2Oodle0Decoder
 
     private static ReadOnlySpan<int> LongLengths => [128, 192, 256, 512];
 
-    /// <summary>Expands one section whose compression value is <see cref="Gr2Compression.Oodle0"/>.</summary>
+    /// <summary>Expands one section whose compression value is <see cref="Gr2Compression.Oodle0" />.</summary>
     public static byte[] Decode(Gr2Section section)
     {
         ArgumentNullException.ThrowIfNull(section);
@@ -218,8 +213,10 @@ public static class Gr2Oodle0Decoder
         return escaped;
     }
 
-    private static InvalidDataException Invalid(Gr2Section section, string reason) =>
-        new($"Granny 2 section {section.Index}: invalid Oodle0 stream: {reason}.");
+    private static InvalidDataException Invalid(Gr2Section section, string reason)
+    {
+        return new InvalidDataException($"Granny 2 section {section.Index}: invalid Oodle0 stream: {reason}.");
+    }
 
     private readonly record struct LzHeader(
         uint MaximumOffsetAndByte,
@@ -281,9 +278,9 @@ public static class Gr2Oodle0Decoder
     private sealed class VariableBits(ReadOnlyMemory<byte> data, int offset)
     {
         private readonly ReadOnlyMemory<byte> data = data;
-        private int cursor = offset;
-        private uint bits;
         private int bitLength;
+        private uint bits;
+        private int cursor = offset;
 
         public uint Get(int count)
         {
@@ -353,9 +350,9 @@ public static class Gr2Oodle0Decoder
     private sealed class ArithmeticBits
     {
         private readonly VariableBits variableBits;
+        private uint code;
         private uint high = Mask31;
         private uint low;
-        private uint code;
 
         public ArithmeticBits(ReadOnlyMemory<byte> data, int offset)
         {
@@ -370,7 +367,7 @@ public static class Gr2Oodle0Decoder
                 return 0;
             }
 
-            var numerator = (((ulong)(code - low) + 1) * (uint)scale) - 1;
+            var numerator = ((ulong)(code - low) + 1) * (uint)scale - 1;
             var denominator = (ulong)(high - low) + 1;
             return (int)(numerator / denominator);
         }
@@ -390,8 +387,8 @@ public static class Gr2Oodle0Decoder
             }
 
             var width = (ulong)(high - low) + 1;
-            high = unchecked((uint)(low + ((width * (uint)(start + count)) / (uint)scale) - 1));
-            low = unchecked((uint)(low + ((width * (uint)start) / (uint)scale)));
+            high = unchecked((uint)(low + width * (uint)(start + count) / (uint)scale - 1));
+            low = unchecked((uint)(low + width * (uint)start / (uint)scale));
 
             if (((high ^ low) & 0x4000_0000) == 0)
             {
@@ -448,13 +445,13 @@ public static class Gr2Oodle0Decoder
     private sealed class ArithmeticModel
     {
         private const int RescaleThreshold = 16_384;
-        private readonly int uniqueValues;
-        private readonly ushort[] totals = new ushort[16];
         private readonly ushort[] counts;
+        private readonly ushort[] totals = new ushort[16];
+        private readonly int uniqueValues;
         private readonly ushort[] values;
-        private int number;
         private int binShift;
         private int lastBinStart;
+        private int number;
 
         public ArithmeticModel(Gr2Section section, int uniqueValues)
         {
@@ -506,8 +503,10 @@ public static class Gr2Oodle0Decoder
             return new DecodedSymbol(true, number);
         }
 
-        public void SetEscaped(int position, int value) =>
+        public void SetEscaped(int position, int value)
+        {
             values[position] = unchecked((ushort)value);
+        }
 
         private (int Position, int Start) FindPosition(Gr2Section section, int count)
         {
@@ -678,7 +677,7 @@ public static class Gr2Oodle0Decoder
             {
                 var size = 1 << index;
                 var binCount = Math.Min((value + size - 1) / size, 16);
-                var last = value - (size * (binCount - 1));
+                var last = value - size * (binCount - 1);
                 if (last < size)
                 {
                     last = size;

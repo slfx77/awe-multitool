@@ -3,19 +3,16 @@ using AweMultitool.Core.BinaryIO;
 
 namespace AweMultitool.Core.Formats.Gen4;
 
-/// <summary>One line of a generation-4 script.</summary>
-public sealed record Gen4ScriptLine(string Raw, string? Verb, IReadOnlyList<string> Tokens, bool IsLabel);
-
 /// <summary>
-/// A generation-4 <c>.txt</c> script — a different language from the generation 2/3 tables, so it
-/// keeps its own reader.
+///     A generation-4 <c>.txt</c> script — a different language from the generation 2/3 tables, so it
+///     keeps its own reader.
 /// </summary>
 /// <remarks>
-/// Lines are whitespace-separated, one command each, with a verb as the head token; a <c>*</c>-prefixed
-/// line is a label. The corpus's 260 <c>.txt</c> split 250 scripts / 7 prose / 3 empty, and the split
-/// hinges on the verb vocabulary: the well-known handful (<c>if</c>, <c>set</c>, <c>loadlevel</c>…) are
-/// only examples, and pinning just those demotes real scripts full of one-off commands like
-/// <c>setmission</c> or <c>fireprojectile</c> to prose. The full set of 73 is <see cref="Verbs"/>.
+///     Lines are whitespace-separated, one command each, with a verb as the head token; a <c>*</c>-prefixed
+///     line is a label. The corpus's 260 <c>.txt</c> split 250 scripts / 7 prose / 3 empty, and the split
+///     hinges on the verb vocabulary: the well-known handful (<c>if</c>, <c>set</c>, <c>loadlevel</c>…) are
+///     only examples, and pinning just those demotes real scripts full of one-off commands like
+///     <c>setmission</c> or <c>fireprojectile</c> to prose. The full set of 73 is <see cref="Verbs" />.
 /// </remarks>
 public sealed class Gen4ScriptFile
 {
@@ -32,7 +29,7 @@ public sealed class Gen4ScriptFile
         "setcollisiongrid", "setgpl", "setloadscreen", "setmeter", "setmission", "setobjvar",
         "setopl", "setpermanent", "setposition", "setpositionobj", "setui", "show", "showstats",
         "spawnatobj", "stopallsounds", "stopplayer", "stoptalk", "tag", "talk", "talkcolor", "timer",
-        "translucent", "unequip", "unpauseallsounds", "var", "wait", "watch", "zoomto",
+        "translucent", "unequip", "unpauseallsounds", "var", "wait", "watch", "zoomto"
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     private static readonly char[] Whitespace = [' ', '\t'];
@@ -82,8 +79,8 @@ public sealed class Gen4ScriptFile
     }
 
     /// <summary>
-    /// Whether decoded text is a script rather than prose: every non-blank line is a label or leads
-    /// with a known verb. Prose (readme, legal, config, dialogue tables) fails on its first sentence.
+    ///     Whether decoded text is a script rather than prose: every non-blank line is a label or leads
+    ///     with a known verb. Prose (readme, legal, config, dialogue tables) fails on its first sentence.
     /// </summary>
     public static bool IsScript(string text)
     {

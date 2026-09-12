@@ -1,6 +1,5 @@
 using System.CommandLine;
 using AweMultitool.CLI;
-using Xunit;
 
 namespace AweMultitool.Tests.CLI;
 
@@ -30,23 +29,25 @@ public sealed class MeshCommandTests
             File.WriteAllBytes(input, []);
 
             Assert.Equal(1, MeshCommand.Execute(
-                input, root, split: true, includeCollision: false,
-                includeSprites: true, includeEditorIcons: false,
-                scenarioName: "Level5d", verbose: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                input, root, true, false,
+                true, false,
+                "Level5d", false,
+                TestContext.Current.CancellationToken));
             Assert.Equal(1, MeshCommand.Execute(
-                root, root, split: false, includeCollision: false,
-                includeSprites: true, includeEditorIcons: false,
-                scenarioName: "Level5d", verbose: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                root, root, false, false,
+                true, false,
+                "Level5d", false,
+                TestContext.Current.CancellationToken));
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
-    private static Option<T> Option<T>(Command command, string name) =>
-        command.Options.OfType<Option<T>>().Single(option =>
+    private static Option<T> Option<T>(Command command, string name)
+    {
+        return command.Options.OfType<Option<T>>().Single(option =>
             option.Name == name || option.Aliases.Contains(name, StringComparer.Ordinal));
+    }
 }

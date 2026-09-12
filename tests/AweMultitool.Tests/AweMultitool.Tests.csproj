@@ -5,10 +5,11 @@
 		<IsPackable>false</IsPackable>
 		<IsTestProject>true</IsTestProject>
 		<UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+		<GenerateTestingPlatformEntryPoint>false</GenerateTestingPlatformEntryPoint>
 		<NoWarn>$(NoWarn);CA1707;S8969</NoWarn>
 	</PropertyGroup>
 	<ItemGroup>
-		<PackageReference Include="xunit.v3" Version="4.0.0" />
+		<PackageReference Include="xunit.v3" />
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\..\src\AweMultitool\AweMultitool.csproj" />

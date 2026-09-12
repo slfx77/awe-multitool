@@ -1,12 +1,10 @@
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Omt;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Canvas;
 
 /// <summary>
-/// Acceptance gates for the catalogue that both the CLI and the Textures tab list from.
+///     Acceptance gates for the catalogue that both the CLI and the Textures tab list from.
 /// </summary>
 public sealed class CanvasCatalogTests(TestPaths paths)
 {
@@ -16,9 +14,9 @@ public sealed class CanvasCatalogTests(TestPaths paths)
     private const int ExpectedLooseFiles = 128;
 
     /// <summary>
-    /// The scan must cover the whole install, not just <c>omt/</c>. An earlier census of this corpus
-    /// reported 1483 canvases in 57 files by missing <c>alpha.omt</c> in the payload root — which is
-    /// the entire bitmap font.
+    ///     The scan must cover the whole install, not just <c>omt/</c>. An earlier census of this corpus
+    ///     reported 1483 canvases in 57 files by missing <c>alpha.omt</c> in the payload root — which is
+    ///     the entire bitmap font.
     /// </summary>
     [CorpusFact]
     public void ScanFindsEveryCanvasIncludingTheFontOutsideTheOmtDirectory()
@@ -42,8 +40,8 @@ public sealed class CanvasCatalogTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Header facts must be readable for every canvas without decoding, and must agree with what a
-    /// full decode reports. This is what lets a gallery caption and filter 1614 images cheaply.
+    ///     Header facts must be readable for every canvas without decoding, and must agree with what a
+    ///     full decode reports. This is what lets a gallery caption and filter 1614 images cheaply.
     /// </summary>
     [CorpusFact]
     public void HeaderFactsAgreeWithAFullDecode()
@@ -76,8 +74,8 @@ public sealed class CanvasCatalogTests(TestPaths paths)
     }
 
     /// <summary>
-    /// The palette kind must be recorded rather than discarded — it is the one detail a browser can
-    /// show about the 12 indexed canvases, and it distinguishes them from the 1602 that have none.
+    ///     The palette kind must be recorded rather than discarded — it is the one detail a browser can
+    ///     show about the 12 indexed canvases, and it distinguishes them from the 1602 that have none.
     /// </summary>
     [CorpusFact]
     public void OnlyTheIndexedCanvasesCarryAPalette()
@@ -135,12 +133,12 @@ public sealed class CanvasCatalogTests(TestPaths paths)
     }
 
     /// <summary>
-    /// A loose file reports the depth it really has, rather than the zero it used to fake.
+    ///     A loose file reports the depth it really has, rather than the zero it used to fake.
     /// </summary>
     /// <remarks>
-    /// Faking the container's storage fields as zeros is what made the gallery's depth filter lie:
-    /// there was no way to tell a declared zero from an absent one, so every loose file matched only
-    /// "any depth".
+    ///     Faking the container's storage fields as zeros is what made the gallery's depth filter lie:
+    ///     there was no way to tell a declared zero from an absent one, so every loose file matched only
+    ///     "any depth".
     /// </remarks>
     [CorpusFact]
     public void EveryLooseFileReportsItsOwnDepthAndNoContainerFacts()
@@ -159,11 +157,11 @@ public sealed class CanvasCatalogTests(TestPaths paths)
     }
 
     /// <summary>
-    /// A loose PNG reaches the model pipeline as its own bytes, with no decode and re-encode.
+    ///     A loose PNG reaches the model pipeline as its own bytes, with no decode and re-encode.
     /// </summary>
     /// <remarks>
-    /// The exception is <c>yokspy.png</c>, a Windows bitmap under a <c>.png</c> name, which has to be
-    /// re-encoded — and is the reason the format is sniffed rather than taken from the extension.
+    ///     The exception is <c>yokspy.png</c>, a Windows bitmap under a <c>.png</c> name, which has to be
+    ///     re-encoded — and is the reason the format is sniffed rather than taken from the extension.
     /// </remarks>
     [CorpusFact]
     public void LoosePngsReachTheModelPipelineWithoutBeingReencoded()

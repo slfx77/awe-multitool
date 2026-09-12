@@ -1,7 +1,5 @@
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Granny;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
@@ -114,7 +112,7 @@ public sealed class Gr2TextureCorpusTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(outputRoot, recursive: true);
+            Directory.Delete(outputRoot, true);
         }
     }
 }

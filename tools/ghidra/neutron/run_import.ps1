@@ -13,7 +13,7 @@ if ($ExeOnly -and $DllOnly) {
     throw "Use only one of -ExeOnly or -DllOnly."
 }
 
-$build = "Jimmy Neutron Boy Genius (2001-10-1, PC - Final)"
+$build = "Jimmy Neutron Boy Genius (2001-10-2, PC - Final)"
 
 $targets = @()
 if (-not $DllOnly) { $targets += "Neutron.exe", "NeutronSW.exe" }

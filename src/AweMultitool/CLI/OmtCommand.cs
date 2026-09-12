@@ -11,11 +11,11 @@ public static class OmtCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "An .omt file, or a directory of them",
+            Description = "An .omt file, or a directory of them"
         };
         var listOption = new Option<bool>("-l", "--list")
         {
-            Description = "List every chunk rather than just the type census",
+            Description = "List every chunk rather than just the type census"
         };
 
         var command = new Command("omt", "Inspect OMT container structure");

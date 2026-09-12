@@ -142,15 +142,15 @@ public sealed class Gr2AnimationIntegrationTests(TestPaths paths)
         Assert.True(sourceRoot.OrientationCurve.TryEvaluate(
             0, sourceRotation, duration: sourceClip.Duration));
         var rawRoot = Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(new Quaternion(
-                sourceRotation[0], sourceRotation[1], sourceRotation[2], sourceRotation[3]))) *
-            Matrix4x4.CreateTranslation(new Vector3(
-                sourceTranslation[0], sourceTranslation[1], sourceTranslation[2]));
+                          sourceRotation[0], sourceRotation[1], sourceRotation[2], sourceRotation[3]))) *
+                      Matrix4x4.CreateTranslation(new Vector3(
+                          sourceTranslation[0], sourceTranslation[1], sourceTranslation[2]));
 
         var emittedRoot = Assert.Single(clip.Tracks,
             track => track.NodeIndex == Assert.Single(indexedNodes,
                 static item => item.node.Name == "Bone_00").index);
         var emittedLocal = Matrix4x4.CreateFromQuaternion(emittedRoot.Rotations![0]) *
-            Matrix4x4.CreateTranslation(emittedRoot.Translations![0]);
+                           Matrix4x4.CreateTranslation(emittedRoot.Translations![0]);
         var parentNode = Assert.Single(document.Nodes,
             node => node.ChildNodeIndices.Contains(emittedRoot.NodeIndex));
         AssertMatrixNear(
@@ -263,7 +263,7 @@ public sealed class Gr2AnimationIntegrationTests(TestPaths paths)
         var tinyStepClip = sourceClip with
         {
             TimeStep = 1e-9f,
-            TrackGroups = [scaleOnlyGroup],
+            TrackGroups = [scaleOnlyGroup]
         };
 
         var document = Gr2ModelBuilder.Build(modelTree, [tinyStepClip], "biologist_model");
@@ -312,11 +312,13 @@ public sealed class Gr2AnimationIntegrationTests(TestPaths paths)
             : 0;
     }
 
-    private static bool IsFinite(Quaternion value) =>
-        float.IsFinite(value.X) &&
-        float.IsFinite(value.Y) &&
-        float.IsFinite(value.Z) &&
-        float.IsFinite(value.W);
+    private static bool IsFinite(Quaternion value)
+    {
+        return float.IsFinite(value.X) &&
+               float.IsFinite(value.Y) &&
+               float.IsFinite(value.Z) &&
+               float.IsFinite(value.W);
+    }
 
     private static bool IsVaryingShear(Matrix4x4 first, Matrix4x4 value)
     {
@@ -334,13 +336,13 @@ public sealed class Gr2AnimationIntegrationTests(TestPaths paths)
         [
             first.M11, first.M12, first.M13,
             first.M21, first.M22, first.M23,
-            first.M31, first.M32, first.M33,
+            first.M31, first.M32, first.M33
         ];
         ReadOnlySpan<float> right =
         [
             value.M11, value.M12, value.M13,
             value.M21, value.M22, value.M23,
-            value.M31, value.M32, value.M33,
+            value.M31, value.M32, value.M33
         ];
         for (var index = 0; index < left.Length; index++)
         {
@@ -360,14 +362,14 @@ public sealed class Gr2AnimationIntegrationTests(TestPaths paths)
             expected.M11, expected.M12, expected.M13, expected.M14,
             expected.M21, expected.M22, expected.M23, expected.M24,
             expected.M31, expected.M32, expected.M33, expected.M34,
-            expected.M41, expected.M42, expected.M43, expected.M44,
+            expected.M41, expected.M42, expected.M43, expected.M44
         ];
         ReadOnlySpan<float> right =
         [
             actual.M11, actual.M12, actual.M13, actual.M14,
             actual.M21, actual.M22, actual.M23, actual.M24,
             actual.M31, actual.M32, actual.M33, actual.M34,
-            actual.M41, actual.M42, actual.M43, actual.M44,
+            actual.M41, actual.M42, actual.M43, actual.M44
         ];
         for (var index = 0; index < left.Length; index++)
         {

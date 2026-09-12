@@ -1,6 +1,4 @@
 using AweMultitool.CLI;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.CLI;
 
@@ -28,8 +26,8 @@ public sealed class AudioCommandTests
             Write(input, Path.Combine("voices", "hidden.bin"), WaveTestData.Create(0x55));
 
             Assert.Equal(0, AudioCommand.Execute(
-                input, output, list: false, metadata: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                input, output, false, false,
+                TestContext.Current.CancellationToken));
 
             Assert.Equal(first, File.ReadAllBytes(Path.Combine(
                 output, "loose", "voices", "scene-a", "line.wav")));
@@ -44,7 +42,7 @@ public sealed class AudioCommandTests
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -59,15 +57,15 @@ public sealed class AudioCommandTests
             var input = Write(root, "tone.sound", bytes);
 
             Assert.Equal(0, AudioCommand.Execute(
-                input, output, list: false, metadata: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                input, output, false, false,
+                TestContext.Current.CancellationToken));
 
             Assert.Equal(bytes, File.ReadAllBytes(Path.Combine(output, "tone.wav")));
             Assert.False(Directory.Exists(Path.Combine(output, "loose")));
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -81,14 +79,14 @@ public sealed class AudioCommandTests
             var input = Write(root, "not-a-sound.bin", "not RIFF or OMT"u8.ToArray());
 
             Assert.Equal(1, AudioCommand.Execute(
-                input, output, list: false, metadata: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                input, output, false, false,
+                TestContext.Current.CancellationToken));
 
             Assert.False(Directory.Exists(output));
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 

@@ -1,23 +1,22 @@
 using AweMultitool.Core.Formats.Canvas;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Canvas;
 
 /// <summary>
-/// Gates for gallery scaling. These run without the corpus: the behaviour under test is arithmetic,
-/// and the cases that matter are easier to state as fixtures than to find in the game.
+///     Gates for gallery scaling. These run without the corpus: the behaviour under test is arithmetic,
+///     and the cases that matter are easier to state as fixtures than to find in the game.
 /// </summary>
 public sealed class CanvasThumbnailerTests
 {
     /// <summary>
-    /// A tiny canvas must scale by a whole number. Every glyph of the bitmap font is 8, 16 or 32
-    /// pixels square, and a fractional scale is what turns them into mush.
+    ///     A tiny canvas must scale by a whole number. Every glyph of the bitmap font is 8, 16 or 32
+    ///     pixels square, and a fractional scale is what turns them into mush.
     /// </summary>
     [Theory]
     [InlineData(8, 96, 96)]
     [InlineData(16, 96, 96)]
     [InlineData(32, 96, 96)]
-    [InlineData(64, 96, 64)]  // 96/64 is 1 after integer division, so it is left alone
+    [InlineData(64, 96, 64)] // 96/64 is 1 after integer division, so it is left alone
     public void SmallSquaresScaleByAWholeNumber(int size, int cell, int expected)
     {
         var image = Solid(size, size, 10, 20, 30, 255);
@@ -47,9 +46,9 @@ public sealed class CanvasThumbnailerTests
     }
 
     /// <summary>
-    /// The decoder leaves the key colour in RGB where it zeroes alpha, so an unweighted average would
-    /// pull that colour into the visible edge. Here the transparent half is bright magenta and the
-    /// opaque half is black: every surviving pixel must stay black.
+    ///     The decoder leaves the key colour in RGB where it zeroes alpha, so an unweighted average would
+    ///     pull that colour into the visible edge. Here the transparent half is bright magenta and the
+    ///     opaque half is black: every surviving pixel must stay black.
     /// </summary>
     [Fact]
     public void TransparentKeyColourDoesNotBleedIntoVisiblePixels()
@@ -61,10 +60,10 @@ public sealed class CanvasThumbnailerTests
         {
             for (var x = 0; x < size; x++)
             {
-                var i = ((y * size) + x) * 4;
+                var i = (y * size + x) * 4;
                 var transparent = x < size / 2;
 
-                rgba[i] = transparent ? (byte)0xFF : (byte)0x00;      // magenta key vs black
+                rgba[i] = transparent ? (byte)0xFF : (byte)0x00; // magenta key vs black
                 rgba[i + 1] = 0x00;
                 rgba[i + 2] = transparent ? (byte)0xFF : (byte)0x00;
                 rgba[i + 3] = transparent ? (byte)0x00 : (byte)0xFF;

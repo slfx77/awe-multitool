@@ -39,12 +39,12 @@ public static class ImageWriter
     }
 
     /// <summary>
-    /// Returns an encoded image as PNG bytes, re-encoding it if it is in some other format.
+    ///     Returns an encoded image as PNG bytes, re-encoding it if it is in some other format.
     /// </summary>
     /// <remarks>
-    /// The game ships one texture, <c>png/yokspy.png</c>, that is a Windows bitmap under a <c>.png</c>
-    /// name. glTF accepts only a handful of formats, so trusting the extension produces a file that
-    /// fails to load rather than one that looks wrong.
+    ///     The game ships one texture, <c>png/yokspy.png</c>, that is a Windows bitmap under a <c>.png</c>
+    ///     name. glTF accepts only a handful of formats, so trusting the extension produces a file that
+    ///     fails to load rather than one that looks wrong.
     /// </remarks>
     public static byte[] EnsurePng(byte[] encoded)
     {
@@ -62,22 +62,22 @@ public static class ImageWriter
     }
 
     /// <summary>
-    /// Re-encodes an image with its alpha replaced by its own brightness, so a black background
-    /// becomes transparent.
+    ///     Re-encodes an image with its alpha replaced by its own brightness, so a black background
+    ///     becomes transparent.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// The game blends its effect art additively, where a black texel adds nothing and so
-    /// disappears. glTF has no additive mode, so a file exported for other tools has to carry that
-    /// transparency in the image instead. Alpha is taken as the largest of the three channels
-    /// rather than a luminance average, which keeps saturated colours at full strength — a pure
-    /// green texel is fully lit, not 59% of one.
-    /// </para>
-    /// <para>
-    /// The result is exact where the art is black and an approximation where it is bright, since
-    /// blending mixes with the background where the game would add to it. Only the exported file
-    /// uses this; the tool's own viewer blends additively and matches the game exactly.
-    /// </para>
+    ///     <para>
+    ///         The game blends its effect art additively, where a black texel adds nothing and so
+    ///         disappears. glTF has no additive mode, so a file exported for other tools has to carry that
+    ///         transparency in the image instead. Alpha is taken as the largest of the three channels
+    ///         rather than a luminance average, which keeps saturated colours at full strength — a pure
+    ///         green texel is fully lit, not 59% of one.
+    ///     </para>
+    ///     <para>
+    ///         The result is exact where the art is black and an approximation where it is bright, since
+    ///         blending mixes with the background where the game would add to it. Only the exported file
+    ///         uses this; the tool's own viewer blends additively and matches the game exactly.
+    ///     </para>
     /// </remarks>
     public static byte[] BakeBrightnessIntoAlpha(byte[] encoded)
     {
@@ -110,15 +110,15 @@ public static class ImageWriter
     }
 
     /// <summary>
-    /// Whether a PNG's header allows for a pixel that is not fully opaque: colour type 4 or 6, or a
-    /// <c>tRNS</c> chunk on a type 0, 2 or 3 image.
+    ///     Whether a PNG's header allows for a pixel that is not fully opaque: colour type 4 or 6, or a
+    ///     <c>tRNS</c> chunk on a type 0, 2 or 3 image.
     /// </summary>
     /// <remarks>
-    /// Conservative in the safe direction — false means definitively opaque, true means "decode to
-    /// find out". This is what lets a loose PNG reach the model pipeline without being decoded at
-    /// all: all 128 in the first game are opaque truecolour, so all 128 take the false branch.
-    /// Anything that is not a well-formed PNG is reported as possibly transparent, so the caller
-    /// falls through to a real decode rather than trusting a header this could not read.
+    ///     Conservative in the safe direction — false means definitively opaque, true means "decode to
+    ///     find out". This is what lets a loose PNG reach the model pipeline without being decoded at
+    ///     all: all 128 in the first game are opaque truecolour, so all 128 take the false branch.
+    ///     Anything that is not a well-formed PNG is reported as possibly transparent, so the caller
+    ///     falls through to a real decode rather than trusting a header this could not read.
     /// </remarks>
     public static bool PngDeclaresAlpha(ReadOnlySpan<byte> png)
     {
@@ -164,12 +164,12 @@ public static class ImageWriter
     }
 
     /// <summary>
-    /// Whether an encoded image contains a pixel that is not fully opaque.
+    ///     Whether an encoded image contains a pixel that is not fully opaque.
     /// </summary>
     /// <remarks>
-    /// This decides whether a material needs alpha testing. Assuming transparency instead is not a
-    /// safe default: alpha testing cannot anti-alias, so an opaque texture drawn through it gains
-    /// jagged edges everywhere the mesh crosses itself.
+    ///     This decides whether a material needs alpha testing. Assuming transparency instead is not a
+    ///     safe default: alpha testing cannot anti-alias, so an opaque texture drawn through it gains
+    ///     jagged edges everywhere the mesh crosses itself.
     /// </remarks>
     public static bool HasTransparentPixel(byte[] encoded)
     {

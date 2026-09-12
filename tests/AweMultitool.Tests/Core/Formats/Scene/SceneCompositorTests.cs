@@ -1,30 +1,30 @@
 using AweMultitool.Core.Formats.Canvas;
-using AweMultitool.Core.Formats.Omt;
 using AweMultitool.Core.Formats.Scene;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Scene;
 
 /// <summary>
-/// Acceptance gates for the room compositor.
+///     Acceptance gates for the room compositor.
 /// </summary>
 /// <remarks>
-/// Two of the three facts a composite depends on cannot be read off the format and were measured
-/// instead — where a layer's X and Y anchor it, and which way the depth key runs. Both are pinned
-/// here, because both had a plausible wrong answer that a static picture does not obviously betray.
+///     Two of the three facts a composite depends on cannot be read off the format and were measured
+///     instead — where a layer's X and Y anchor it, and which way the depth key runs. Both are pinned
+///     here, because both had a plausible wrong answer that a static picture does not obviously betray.
 /// </remarks>
 public sealed class SceneCompositorTests(TestPaths paths)
 {
+    private const int ExpectedBattleForBikiniBottomRooms = 115;
+    private const int ExpectedBattleForBikiniBottomLayers = 522;
+
     /// <summary>
-    /// The depth key runs ascending: a larger value is nearer the camera.
+    ///     The depth key runs ascending: a larger value is nearer the camera.
     /// </summary>
     /// <remarks>
-    /// This is the test that settles it, and it settles it physically rather than by inference. The
-    /// generation-3 rooms stack a sky out of <c>Elements\Skies\Backgrounds</c> behind the scene's
-    /// own backdrop, and a sky cannot be anything but the backmost thing in a room. So wherever a
-    /// scene holds both, the sky must come first in draw order — which it only does when the key is
-    /// read ascending. Composited the other way the sky is drawn last and buries the whole room.
+    ///     This is the test that settles it, and it settles it physically rather than by inference. The
+    ///     generation-3 rooms stack a sky out of <c>Elements\Skies\Backgrounds</c> behind the scene's
+    ///     own backdrop, and a sky cannot be anything but the backmost thing in a room. So wherever a
+    ///     scene holds both, the sky must come first in draw order — which it only does when the key is
+    ///     read ascending. Composited the other way the sky is drawn last and buries the whole room.
     /// </remarks>
     [CorpusFact]
     public void TheSkyIsAlwaysDrawnBehindTheSceneItBelongsTo()
@@ -41,7 +41,8 @@ public sealed class SceneCompositorTests(TestPaths paths)
 
             var sky = FirstIndex(order, body => IsUnder(body.Art, @"Elements\Skies\Backgrounds"));
             var backdrop = FirstIndex(order, body =>
-                IsUnder(body.Art, @"Scenes\") && body.Art.Contains(@"\Backgrounds\", StringComparison.OrdinalIgnoreCase));
+                IsUnder(body.Art, @"Scenes\") &&
+                body.Art.Contains(@"\Backgrounds\", StringComparison.OrdinalIgnoreCase));
 
             if (sky < 0 || backdrop < 0)
             {
@@ -59,13 +60,13 @@ public sealed class SceneCompositorTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Reversing the key really does change the picture, in rooms where layers overlap.
+    ///     Reversing the key really does change the picture, in rooms where layers overlap.
     /// </summary>
     /// <remarks>
-    /// Without this the test above could pass against a compositor that ignored the order entirely.
-    /// It also records the shape of the corpus: most rooms lay their layers out side by side and
-    /// look identical whichever way they are stacked, so a handful of overlapping rooms carry the
-    /// whole of the evidence.
+    ///     Without this the test above could pass against a compositor that ignored the order entirely.
+    ///     It also records the shape of the corpus: most rooms lay their layers out side by side and
+    ///     look identical whichever way they are stacked, so a handful of overlapping rooms carry the
+    ///     whole of the evidence.
     /// </remarks>
     [CorpusFact]
     public void TheDepthOrderChangesRoomsWhoseLayersOverlap()
@@ -81,7 +82,7 @@ public sealed class SceneCompositorTests(TestPaths paths)
             var entry = Entry(build, file, scene);
             var art = SceneArtLibrary.ForScene(entry, build.InstalledDir);
 
-            var ascending = SceneCompositor.Render(scene, art, SceneDepthOrder.LargestInFront);
+            var ascending = SceneCompositor.Render(scene, art);
             var descending = SceneCompositor.Render(scene, art, SceneDepthOrder.SmallestInFront);
 
             if (!ascending.Image.Rgba.AsSpan().SequenceEqual(descending.Image.Rgba))
@@ -94,7 +95,7 @@ public sealed class SceneCompositorTests(TestPaths paths)
     }
 
     /// <summary>
-    /// A generation-2 room composites to exactly the size of the canvas named <c>background</c>.
+    ///     A generation-2 room composites to exactly the size of the canvas named <c>background</c>.
     /// </summary>
     [CorpusFact]
     public void EveryGeneration2RoomIsTheSizeOfItsOwnBackdrop()
@@ -132,21 +133,21 @@ public sealed class SceneCompositorTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Generation 3 finds every piece of art its bodies name but one, by path rather than by canvas
-    /// name.
+    ///     Generation 3 finds every piece of art its bodies name but one, by path rather than by canvas
+    ///     name.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// The extension has to be retried to make this hold: the records name what the artist exported,
-    /// <c>.tga</c> and <c>.jpg</c>, while the disc ships the <c>.sba</c> and <c>.sbg</c> the
-    /// installer renamed them to.
-    /// </para>
-    /// <para>
-    /// The single exception is the game's, not the reader's. <c>Chapter2b.sb4</c>'s loading screen
-    /// names <c>Elements\Interface\Loading\Backgrounds\Chapter02a.jpg</c>, and that directory ships
-    /// <c>Chapter02.sbg</c> and <c>Chapter02b.sbg</c> but nothing called <c>Chapter02a</c> under any
-    /// extension at all. It is pinned rather than forbidden so that a second one would fail here.
-    /// </para>
+    ///     <para>
+    ///         The extension has to be retried to make this hold: the records name what the artist exported,
+    ///         <c>.tga</c> and <c>.jpg</c>, while the disc ships the <c>.sba</c> and <c>.sbg</c> the
+    ///         installer renamed them to.
+    ///     </para>
+    ///     <para>
+    ///         The single exception is the game's, not the reader's. <c>Chapter2b.sb4</c>'s loading screen
+    ///         names <c>Elements\Interface\Loading\Backgrounds\Chapter02a.jpg</c>, and that directory ships
+    ///         <c>Chapter02.sbg</c> and <c>Chapter02b.sbg</c> but nothing called <c>Chapter02a</c> under any
+    ///         extension at all. It is pinned rather than forbidden so that a second one would fail here.
+    ///     </para>
     /// </remarks>
     [CorpusFact]
     public void EveryGeneration3PathResolvesToArtOnDisc()
@@ -179,8 +180,8 @@ public sealed class SceneCompositorTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Compositing is destructive of nothing: every layer lands inside the room it belongs to, so a
-    /// composite is never wholly blank where the backdrop was opaque.
+    ///     Compositing is destructive of nothing: every layer lands inside the room it belongs to, so a
+    ///     composite is never wholly blank where the backdrop was opaque.
     /// </summary>
     [CorpusFact]
     public void ACompositedRoomKeepsItsBackdropWhereNoLayerCoversIt()
@@ -230,8 +231,8 @@ public sealed class SceneCompositorTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Selecting one body changes only what is drawn: the backdrop-sized coordinate system remains
-    /// canonical and the requested source record is the sole placement.
+    ///     Selecting one body changes only what is drawn: the backdrop-sized coordinate system remains
+    ///     canonical and the requested source record is the sole placement.
     /// </summary>
     [CorpusFact]
     public void BodyFilteringUsesRecordOffsetsWithoutResizingTheRoom()
@@ -247,7 +248,7 @@ public sealed class SceneCompositorTests(TestPaths paths)
         var filtered = SceneCompositor.Render(scene, art, new SceneCompositorOptions
         {
             IncludeBackground = false,
-            IncludedBodyOffsets = new HashSet<int> { shown.Record.Offset },
+            IncludedBodyOffsets = new HashSet<int> { shown.Record.Offset }
         });
 
         Assert.Equal((canonical.Image.Width, canonical.Image.Height),
@@ -269,7 +270,7 @@ public sealed class SceneCompositorTests(TestPaths paths)
         var empty = SceneCompositor.Render(scene, art, new SceneCompositorOptions
         {
             IncludeBackground = false,
-            IncludedBodyOffsets = new HashSet<int>(),
+            IncludedBodyOffsets = new HashSet<int>()
         });
 
         Assert.True(canonical.HasBackground);
@@ -282,7 +283,7 @@ public sealed class SceneCompositorTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Duplicate art names are independent placements, so selection cannot be keyed by the name.
+    ///     Duplicate art names are independent placements, so selection cannot be keyed by the name.
     /// </summary>
     [CorpusFact]
     public void DuplicateNamedBodiesCanBeSelectedIndependentlyByRecordOffset()
@@ -299,12 +300,12 @@ public sealed class SceneCompositorTests(TestPaths paths)
         var first = SceneCompositor.Render(scene, art, new SceneCompositorOptions
         {
             IncludeBackground = false,
-            IncludedBodyOffsets = new HashSet<int> { duplicates[0].Record.Offset },
+            IncludedBodyOffsets = new HashSet<int> { duplicates[0].Record.Offset }
         });
         var second = SceneCompositor.Render(scene, art, new SceneCompositorOptions
         {
             IncludeBackground = false,
-            IncludedBodyOffsets = new HashSet<int> { duplicates[1].Record.Offset },
+            IncludedBodyOffsets = new HashSet<int> { duplicates[1].Record.Offset }
         });
 
         Assert.Equal(duplicates[0].Record.Offset, Assert.Single(first.Placements).Body.Record.Offset);
@@ -316,8 +317,8 @@ public sealed class SceneCompositorTests(TestPaths paths)
     }
 
     /// <summary>
-    /// An empty selection produces a transparent image, but generation 3 still measures its room
-    /// against the complete body set rather than collapsing to the compositor's 1×1 safety floor.
+    ///     An empty selection produces a transparent image, but generation 3 still measures its room
+    ///     against the complete body set rather than collapsing to the compositor's 1×1 safety floor.
     /// </summary>
     [CorpusFact]
     public void EmptyGeneration3SelectionKeepsTheCanonicalRoomDimensions()
@@ -330,7 +331,7 @@ public sealed class SceneCompositorTests(TestPaths paths)
         var empty = SceneCompositor.Render(scene, art, new SceneCompositorOptions
         {
             IncludeBackground = false,
-            IncludedBodyOffsets = new HashSet<int>(),
+            IncludedBodyOffsets = new HashSet<int>()
         });
 
         Assert.True(canonical.Image.Width > 1 && canonical.Image.Height > 1);
@@ -341,9 +342,6 @@ public sealed class SceneCompositorTests(TestPaths paths)
         Assert.Empty(empty.Placements);
         Assert.True(Array.TrueForAll(empty.Image.Rgba, value => value == 0));
     }
-
-    private const int ExpectedBattleForBikiniBottomRooms = 115;
-    private const int ExpectedBattleForBikiniBottomLayers = 522;
 
     private static int FirstIndex(IReadOnlyList<SceneBody> bodies, Func<SceneBody, bool> match)
     {
@@ -358,8 +356,10 @@ public sealed class SceneCompositorTests(TestPaths paths)
         return -1;
     }
 
-    private static bool IsUnder(string art, string directory) =>
-        art.StartsWith(directory, StringComparison.OrdinalIgnoreCase);
+    private static bool IsUnder(string art, string directory)
+    {
+        return art.StartsWith(directory, StringComparison.OrdinalIgnoreCase);
+    }
 
     private static bool HasVisiblePixel(CanvasImage image)
     {
@@ -383,13 +383,15 @@ public sealed class SceneCompositorTests(TestPaths paths)
         return (scene, SceneArtLibrary.ForScene(Entry(build, file, scene), build.InstalledDir));
     }
 
-    private static SceneEntry Entry(CorpusBuild build, string file, SceneDocument scene) =>
-        new()
+    private static SceneEntry Entry(CorpusBuild build, string file, SceneDocument scene)
+    {
+        return new SceneEntry
         {
             Path = file,
             Stem = Path.GetFileNameWithoutExtension(file),
             RelativePath = Path.GetRelativePath(build.InstalledDir, file),
             Generation = scene.Generation,
-            ArtContainer = build.SceneArtFor(file),
+            ArtContainer = build.SceneArtFor(file)
         };
+    }
 }

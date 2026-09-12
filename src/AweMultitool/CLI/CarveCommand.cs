@@ -9,8 +9,8 @@ using Spectre.Console;
 namespace AweMultitool.CLI;
 
 /// <summary>
-/// Recovers superseded assets from the unreferenced regions of OMT containers — data the authoring
-/// tool released but never cleared.
+///     Recovers superseded assets from the unreferenced regions of OMT containers — data the authoring
+///     tool released but never cleared.
 /// </summary>
 public static class CarveCommand
 {
@@ -18,24 +18,24 @@ public static class CarveCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "An .omt file or a directory of them",
+            Description = "An .omt file or a directory of them"
         };
         var outputOption = new Option<string>("-o", "--output")
         {
             Description = "Output directory for recovered assets",
-            DefaultValueFactory = _ => "TestOutput/carved",
+            DefaultValueFactory = _ => "TestOutput/carved"
         };
         var listOption = new Option<bool>("-l", "--list")
         {
-            Description = "Report findings without writing them",
+            Description = "Report findings without writing them"
         };
         var kindOption = new Option<CarvedKind?>("-k", "--kind")
         {
-            Description = "Restrict to one kind of asset",
+            Description = "Restrict to one kind of asset"
         };
         var silentOption = new Option<bool>("-a", "--all")
         {
-            Description = "Include finds that only duplicate a live chunk or hold silence",
+            Description = "Include finds that only duplicate a live chunk or hold silence"
         };
 
         var command = new Command("carve", "Recover deleted assets from OMT free space");
@@ -93,24 +93,6 @@ public static class CarveCommand
         stopwatch.Stop();
         WriteSummary(run, list, output, stopwatch.Elapsed);
         return run.Failed > 0 ? 1 : 0;
-    }
-
-    /// <summary>Running counts for a whole invocation, threaded through the per-file work.</summary>
-    private sealed class CarveRun
-    {
-        public Dictionary<CarvedKind, int> Totals { get; } = [];
-
-        public long OrphanedBytes { get; set; }
-
-        public long RecoveredBytes { get; set; }
-
-        public int Silent { get; set; }
-
-        public int Duplicate { get; set; }
-
-        public int Failed { get; set; }
-
-        public int Recovered => Totals.Values.Sum();
     }
 
     private static void CarveFile(
@@ -173,8 +155,8 @@ public static class CarveCommand
     }
 
     /// <summary>
-    /// Writes one recovered asset. Canvases are decoded to PNG so they are viewable; everything else
-    /// is written as the raw payload, which for a wave is already a playable file.
+    ///     Writes one recovered asset. Canvases are decoded to PNG so they are viewable; everything else
+    ///     is written as the raw payload, which for a wave is already a playable file.
     /// </summary>
     private static int Write(ReadOnlySpan<byte> data, CarvedAsset asset, string destination)
     {
@@ -249,5 +231,23 @@ public static class CarveCommand
         }
 
         AnsiConsole.MarkupLine($"[grey]in {elapsed.TotalSeconds:F2}s[/]");
+    }
+
+    /// <summary>Running counts for a whole invocation, threaded through the per-file work.</summary>
+    private sealed class CarveRun
+    {
+        public Dictionary<CarvedKind, int> Totals { get; } = [];
+
+        public long OrphanedBytes { get; set; }
+
+        public long RecoveredBytes { get; set; }
+
+        public int Silent { get; set; }
+
+        public int Duplicate { get; set; }
+
+        public int Failed { get; set; }
+
+        public int Recovered => Totals.Values.Sum();
     }
 }

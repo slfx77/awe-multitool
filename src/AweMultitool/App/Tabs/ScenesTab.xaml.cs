@@ -1,3 +1,5 @@
+using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.WinUI.Images;
 using System.Collections.ObjectModel;
 using AweMultitool.Core.Formats.Scene;
 using Microsoft.UI.Xaml;
@@ -6,41 +8,42 @@ using Microsoft.UI.Xaml.Controls;
 namespace AweMultitool;
 
 /// <summary>
-/// Browses the pre-rendered rooms of the five games that ship scene files, compositing one on
-/// selection — a backdrop and its <c>2DOB</c> layers, drawn the way the engine draws them — and
-/// showing the result as a single image.
+///     Browses the pre-rendered rooms of the five games that ship scene files, compositing one on
+///     selection — a backdrop and its <c>2DOB</c> layers, drawn the way the engine draws them — and
+///     showing the result as a single image.
 /// </summary>
 /// <remarks>
-/// A two-content-pane browser rather than the Scripts tab's three: a scene has no navigable sub-item
-/// list the way a script level does, so the room list sits beside the composite it renders, with the
-/// details and export panes stacked in a side panel. The compositing itself is
-/// <see cref="SceneCompositor"/>'s — this tab only drives the scan, the render job, and the preview.
+///     A two-content-pane browser rather than the Scripts tab's three: a scene has no navigable sub-item
+///     list the way a script level does, so the room list sits beside the composite it renders, with the
+///     details and export panes stacked in a side panel. The compositing itself is
+///     <see cref="SceneCompositor" />'s — this tab only drives the scan, the render job, and the preview.
 /// </remarks>
 public sealed partial class ScenesTab : UserControl, IDisposable
 {
-    private readonly ObservableCollection<ListRow> _scenes = [];
-    private readonly ObservableCollection<SceneLayerRow> _layers = [];
-    private readonly LatestOnlyJob _scanJob = new();
-    private readonly LatestOnlyJob _renderJob = new();
     private readonly ExportRun _export;
+    private readonly ObservableCollection<SceneLayerRow> _layers = [];
+    private readonly LatestOnlyJob _renderJob = new();
+    private readonly LatestOnlyJob _scanJob = new();
+    private readonly ObservableCollection<ListRow> _scenes = [];
+
+    /// <summary>
+    ///     False until the constructor finishes, so a control raising its initial-state event during
+    ///     <c>InitializeComponent</c> does not run a handler before the fields it touches exist.
+    /// </summary>
+    private bool _constructed;
+
+    private SceneRender? _current;
+    private bool _disposed;
 
     private IReadOnlyList<SceneEntry> _entries = [];
+    private SharedFolderBinding? _folder;
+    private SceneEntry? _layerEntry;
+    private bool _refillingLayers;
 
     /// <summary>The install root the art library and the export pane resolve paths against.</summary>
     private string? _root;
 
     private SceneEntry? _selected;
-    private SceneRender? _current;
-    private SceneEntry? _layerEntry;
-    private bool _refillingLayers;
-
-    /// <summary>
-    /// False until the constructor finishes, so a control raising its initial-state event during
-    /// <c>InitializeComponent</c> does not run a handler before the fields it touches exist.
-    /// </summary>
-    private bool _constructed;
-    private bool _disposed;
-    private SharedFolderBinding? _folder;
 
     public ScenesTab()
     {
@@ -78,7 +81,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
             PanelSelector.SelectedItem = DetailsPanelItem;
             _ = new PanelWidthClamp(ContentColumnsGrid, FilesColumn, PreviewColumn, SidePanelColumn);
 
-            Preview.SetPlaceholder("Select a scene to composite.");
+            Preview.SetPlaceholderKey("Viewer.IdleScene");
 
             _folder = new SharedFolderBinding(
                 this, nameof(ScenesTab), path => FolderText.Text = path, LoadAsync);
@@ -106,7 +109,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
         }
     }
 
-    private Task LoadAsync(string root)
+    private Task LoadAsync(string root, CancellationToken cancellationToken)
     {
         // A folder change invalidates every path-backed piece of state immediately. The scan is
         // latest-only because two folder picks can overlap; only the newest folder may repopulate
@@ -123,11 +126,11 @@ public sealed partial class ScenesTab : UserControl, IDisposable
         Preview.Clear();
         ResetDetails();
         ResetLayers();
-        TabChrome.SetStatus("Scanning for scenes…");
+        TabChrome.SetStatusResource("Status.ScenesTabxaml.1");
 
         return _scanJob.RunAsync(
             token => SceneCatalog.Scan(root, token),
-            entries => ShowCatalog(root, entries));
+            entries => ShowCatalog(root, entries), cancellationToken);
     }
 
     private void ShowCatalog(string root, IReadOnlyList<SceneEntry> entries)
@@ -148,7 +151,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
                 Entry = entry,
                 DisplayName = entry.Stem,
                 Summary = $"generation {(int)entry.Generation}" +
-                          (string.IsNullOrEmpty(directory) ? "" : $" · {directory}"),
+                          (string.IsNullOrEmpty(directory) ? "" : $" · {directory}")
             });
         }
 
@@ -157,7 +160,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
 
         var gen3 = entries.Count(entry => entry.Generation == SceneGeneration.Generation3);
         var gen2 = entries.Count - gen3;
-        TabChrome.SetStatus($"Found {entries.Count} scene(s): {gen2} generation 2, {gen3} generation 3.");
+        TabChrome.SetStatusResource("Status.ScenesTabxaml.2", entries.Count, gen2, gen3);
     }
 
     private async void FileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -227,9 +230,9 @@ public sealed partial class ScenesTab : UserControl, IDisposable
     }
 
     /// <summary>
-    /// Reads and composites one room. Runs on a thread-pool thread, so it touches no field and no XAML
-    /// type; <see cref="SceneArtLibrary.Missing"/> is captured after the render, once every layer and
-    /// the backdrop have been asked for.
+    ///     Reads and composites one room. Runs on a thread-pool thread, so it touches no field and no XAML
+    ///     type; <see cref="SceneArtLibrary.Missing" /> is captured after the render, once every layer and
+    ///     the backdrop have been asked for.
     /// </summary>
     private static SceneRender Compose(
         SceneEntry entry, string root, CancellationToken cancellationToken = default)

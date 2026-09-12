@@ -1,3 +1,4 @@
+using Microsoft.UI.Xaml.Controls;
 using System.Globalization;
 using AweMultitool.Core.Formats.Audio;
 using Microsoft.UI.Xaml;
@@ -9,17 +10,17 @@ public sealed partial class AudioTab
 {
     private void UpdateDetails(AudioRef reference, WaveFile wave)
     {
-        DetailsName.Text = reference.Name;
+        UiText.SetValue(DetailsName, TextBlock.TextProperty, reference.Name);
         DetailsFacts.Children.Clear();
 
         var origin = reference.Origin switch
         {
             AudioOrigin.Recovered => "recovered from free space",
             AudioOrigin.LooseFile => "loose file",
-            _ => "live chunk",
+            _ => "live chunk"
         };
 
-        TabChrome.AddFact(DetailsFacts, "Source", origin);
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Source", origin);
         TabChrome.AddFact(
             DetailsFacts,
             reference.Origin == AudioOrigin.LooseFile ? "File" : "Container",
@@ -29,19 +30,19 @@ public sealed partial class AudioTab
 
         if (reference.ChunkId >= 0)
         {
-            TabChrome.AddFact(DetailsFacts, "Chunk id", reference.ChunkId.ToString(CultureInfo.CurrentCulture));
+            TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Chunkid", reference.ChunkId.ToString(CultureInfo.CurrentCulture));
         }
 
-        TabChrome.AddFact(DetailsFacts, "Format", wave.Format.Describe());
-        TabChrome.AddFact(DetailsFacts, "Duration", $"{wave.Duration.TotalSeconds:F2}s");
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Format", wave.Format.Describe());
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Duration", $"{wave.Duration.TotalSeconds:F2}s");
 
         if (wave.FrameCount > 0)
         {
-            TabChrome.AddFact(DetailsFacts, "Frames", wave.FrameCount.ToString("N0", CultureInfo.CurrentCulture));
+            TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Frames", wave.FrameCount.ToString("N0", CultureInfo.CurrentCulture));
         }
 
-        TabChrome.AddFact(DetailsFacts, "Chunk bytes", reference.Length.ToString("N0", CultureInfo.CurrentCulture));
-        TabChrome.AddFact(DetailsFacts, "Chunks", string.Join(", ", wave.ChunkOrder));
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Chunkbytes", reference.Length.ToString("N0", CultureInfo.CurrentCulture));
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Chunks", string.Join(", ", wave.ChunkOrder));
 
         UpdateLoopSection(wave);
         UpdateCueSection(wave);
@@ -63,9 +64,7 @@ public sealed partial class AudioTab
                   $"{loop.End / (double)wave.Format.SampleRate:F2}s)"
                 : "";
 
-            TabChrome.AddFact(
-                LoopFacts,
-                "Region",
+            TabChrome.AddLocalizedFact(LoopFacts, "Fact.Region",
                 $"{loop.Start:N0}–{loop.End:N0}{seconds}, " +
                 $"{(loop.IsInfinite ? "repeats forever" : $"{loop.PlayCount} time(s)")}");
         }
@@ -124,6 +123,6 @@ public sealed partial class AudioTab
         "INAM" => "Name",
         "IART" => "Artist",
         "ICMT" => "Comment",
-        _ => tag,
+        _ => tag
     };
 }

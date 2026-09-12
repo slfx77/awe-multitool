@@ -1,5 +1,4 @@
 using System.CommandLine;
-using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -19,32 +18,32 @@ public static class SceneCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "A scene file, a chapter index, or a directory of them",
+            Description = "A scene file, a chapter index, or a directory of them"
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Write each scene's records as text into this directory",
+            Description = "Write each scene's records as text into this directory"
         };
         var jsonOption = new Option<string?>("-j", "--json")
         {
-            Description = "Write each scene as JSON into this directory",
+            Description = "Write each scene as JSON into this directory"
         };
         var gridOption = new Option<string?>("-g", "--grid")
         {
-            Description = "Write each walk grid and minigame tile map as a PNG into this directory",
+            Description = "Write each walk grid and minigame tile map as a PNG into this directory"
         };
         var renderOption = new Option<string?>("-r", "--render")
         {
-            Description = "Composite each room to a PNG in this directory. Wants the install root",
+            Description = "Composite each room to a PNG in this directory. Wants the install root"
         };
         var smallestFrontOption = new Option<bool>("--depth-smallest-front")
         {
             Description =
-                "Read the depth key the other way round, with the smallest value nearest the camera",
+                "Read the depth key the other way round, with the smallest value nearest the camera"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "List every record rather than a census",
+            Description = "List every record rather than a census"
         };
 
         var command = new Command("scene", "Read scene files and chapter indexes");
@@ -75,8 +74,10 @@ public static class SceneCommand
         string? json,
         string? grid,
         bool verbose,
-        CancellationToken cancellationToken = default) =>
-        Execute(input, output, json, grid, null, false, verbose, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        return Execute(input, output, json, grid, null, false, verbose, cancellationToken);
+    }
 
     internal static int Execute(
         string input,
@@ -118,13 +119,13 @@ public static class SceneCommand
         [
             .. SceneCatalog.Scan(input).Select(entry => entry.Path)
                 .Concat(SceneCatalog.ScanChapters(input))
-                .Order(StringComparer.OrdinalIgnoreCase),
+                .Order(StringComparer.OrdinalIgnoreCase)
         ];
     }
 
     /// <summary>
-    /// One invocation's counters and writers. A class rather than a pile of <c>ref</c> parameters,
-    /// because the census tracks eight things at once.
+    ///     One invocation's counters and writers. A class rather than a pile of <c>ref</c> parameters,
+    ///     because the census tracks eight things at once.
     /// </summary>
     private sealed class SceneRun(
         string input,
@@ -293,7 +294,7 @@ public static class SceneCommand
                 Stem = Path.GetFileNameWithoutExtension(file),
                 RelativePath = Path.GetRelativePath(root, file),
                 Generation = scene.Generation,
-                ArtContainer = ArtContainerFor(root, file),
+                ArtContainer = ArtContainerFor(root, file)
             };
 
             var art = SceneArtLibrary.ForScene(entry, root);
@@ -346,12 +347,12 @@ public static class SceneCommand
         }
 
         /// <summary>
-        /// The installed payload root, which is what art paths are relative to.
+        ///     The installed payload root, which is what art paths are relative to.
         /// </summary>
         /// <remarks>
-        /// Walks up from what was opened, because pointing the verb at <c>DATA1/Scenes</c> is the
-        /// natural thing to do and the art lives one level above it — <c>Sceneart</c> is that
-        /// directory's sibling, and a generation-3 body's path starts at the payload root.
+        ///     Walks up from what was opened, because pointing the verb at <c>DATA1/Scenes</c> is the
+        ///     natural thing to do and the art lives one level above it — <c>Sceneart</c> is that
+        ///     directory's sibling, and a generation-3 body's path starts at the payload root.
         /// </remarks>
         private static string InstallRootOf(string input)
         {
@@ -474,7 +475,7 @@ public static class SceneCommand
                     ["length"] = record.Length,
                     ["trailingLength"] = record.TrailingLength,
                     ["extraBlocks"] = record.ExtraBlocks,
-                    ["name"] = record.Name,
+                    ["name"] = record.Name
                 };
 
                 if (SceneBody.TryParse(record) is { } body)
@@ -495,7 +496,7 @@ public static class SceneCommand
                 ["bytesConsumed"] = scene.BytesConsumed,
                 ["length"] = scene.Length,
                 ["complete"] = scene.IsComplete,
-                ["records"] = records,
+                ["records"] = records
             };
         }
 
@@ -547,8 +548,8 @@ public static class SceneCommand
         }
 
         /// <summary>
-        /// One cell to one pixel, in the four colours the cell values take. Written at the grid's
-        /// own size so the pixels are the data; a viewer can scale it.
+        ///     One cell to one pixel, in the four colours the cell values take. Written at the grid's
+        ///     own size so the pixels are the data; a viewer can scale it.
         /// </summary>
         private static void WritePng(string path, int width, int height, IReadOnlyList<byte> cells)
         {
@@ -556,24 +557,27 @@ public static class SceneCommand
             for (var i = 0; i < cells.Count && i < width * height; i++)
             {
                 var (r, g, b) = Palette(cells[i]);
-                rgba[(i * 4) + 0] = r;
-                rgba[(i * 4) + 1] = g;
-                rgba[(i * 4) + 2] = b;
-                rgba[(i * 4) + 3] = cells[i] == 0 ? (byte)0 : (byte)255;
+                rgba[i * 4 + 0] = r;
+                rgba[i * 4 + 1] = g;
+                rgba[i * 4 + 2] = b;
+                rgba[i * 4 + 3] = cells[i] == 0 ? (byte)0 : (byte)255;
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             ImageWriter.WritePng(path, width, height, rgba);
         }
 
-        private static (byte R, byte G, byte B) Palette(byte cell) => cell switch
+        private static (byte R, byte G, byte B) Palette(byte cell)
         {
-            1 => (0x4C, 0xAF, 0x50),
-            2 => (0xFF, 0xC1, 0x07),
-            3 => (0xF4, 0x43, 0x36),
-            4 => (0x21, 0x96, 0xF3),
-            _ => (0x00, 0x00, 0x00),
-        };
+            return cell switch
+            {
+                1 => (0x4C, 0xAF, 0x50),
+                2 => (0xFF, 0xC1, 0x07),
+                3 => (0xF4, 0x43, 0x36),
+                4 => (0x21, 0x96, 0xF3),
+                _ => (0x00, 0x00, 0x00)
+            };
+        }
 
         private static void Write(string destination, string content)
         {

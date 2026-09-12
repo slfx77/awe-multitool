@@ -1,14 +1,14 @@
 using System.IO.Compression;
 using System.Text;
+using System.Text.RegularExpressions;
 using AweMultitool.Core.Install;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Install;
 
 /// <summary>
-/// Covers the two things that can silently do nothing: installing a DLL built for the wrong
-/// architecture, and shipping a controls.ini whose widescreen setting is not matched by the
-/// DDrawCompat.ini beside it.
+///     Covers the two things that can silently do nothing: installing a DLL built for the wrong
+///     architecture, and shipping a controls.ini whose widescreen setting is not matched by the
+///     DDrawCompat.ini beside it.
 /// </summary>
 public sealed class LauncherAssetsTests : IDisposable
 {
@@ -16,13 +16,13 @@ public sealed class LauncherAssetsTests : IDisposable
 
     public void Dispose()
     {
-        Directory.Delete(_dir, recursive: true);
+        Directory.Delete(_dir, true);
         GC.SuppressFinalize(this);
     }
 
     /// <summary>
-    /// The smallest thing the architecture check will accept or reject: MZ, an e_lfanew pointing at
-    /// a PE signature, and a machine word. Nothing else in the header is read.
+    ///     The smallest thing the architecture check will accept or reject: MZ, an e_lfanew pointing at
+    ///     a PE signature, and a machine word. Nothing else in the header is read.
     /// </summary>
     private static byte[] FakeDll(ushort machine)
     {
@@ -56,8 +56,8 @@ public sealed class LauncherAssetsTests : IDisposable
     }
 
     [Theory]
-    [InlineData((ushort)0x8664)]   // x64
-    [InlineData((ushort)0xAA64)]   // ARM64
+    [InlineData((ushort)0x8664)] // x64
+    [InlineData((ushort)0xAA64)] // ARM64
     public void RefusesADllBuiltForTheWrongArchitecture(ushort machine)
     {
         var game = Directory.CreateDirectory(Path.Combine(_dir, "game")).FullName;
@@ -118,9 +118,9 @@ public sealed class LauncherAssetsTests : IDisposable
     }
 
     /// <summary>
-    /// The one pairing a player cannot be expected to get right on their own: asking the engine for
-    /// 848x480 without the wrapper offering that mode leaves the game with no renderer, because the
-    /// mode match is exact and unguarded. If the shipped defaults ever drift apart, this fails.
+    ///     The one pairing a player cannot be expected to get right on their own: asking the engine for
+    ///     848x480 without the wrapper offering that mode leaves the game with no renderer, because the
+    ///     mode match is exact and unguarded. If the shipped defaults ever drift apart, this fails.
     /// </summary>
     [Fact]
     public void ShippedWidescreenDefaultsAgreeWithTheShippedWrapperConfig()
@@ -131,11 +131,14 @@ public sealed class LauncherAssetsTests : IDisposable
         var controls = File.ReadAllLines(Path.Combine(game, LauncherAssets.ControlsFileName));
         var wrapper = File.ReadAllText(Path.Combine(game, LauncherAssets.WrapperConfigFileName));
 
-        static string? Setting(string[] lines, string key) => lines
-            .Select(l => l.Split(';')[0].Trim())
-            .FirstOrDefault(l => l.StartsWith(key, StringComparison.OrdinalIgnoreCase) &&
-                                 l.Contains('='))
-            ?.Split('=')[1].Trim();
+        static string? Setting(string[] lines, string key)
+        {
+            return lines
+                .Select(l => l.Split(';')[0].Trim())
+                .FirstOrDefault(l => l.StartsWith(key, StringComparison.OrdinalIgnoreCase) &&
+                                     l.Contains('='))
+                ?.Split('=')[1].Trim();
+        }
 
         var widescreen = Setting(controls, "Widescreen");
         Assert.Equal("1", widescreen);
@@ -153,9 +156,9 @@ public sealed class LauncherAssetsTests : IDisposable
     }
 
     /// <summary>
-    /// The launcher retries a failed startup, which it can only do if it waits for the game to
-    /// exit first. Drop the <c>/wait</c> and the batch races past the check, always finds the
-    /// previous run's log, and the whole retry becomes dead code that silently never fires.
+    ///     The launcher retries a failed startup, which it can only do if it waits for the game to
+    ///     exit first. Drop the <c>/wait</c> and the batch races past the check, always finds the
+    ///     previous run's log, and the whole retry becomes dead code that silently never fires.
     /// </summary>
     [Fact]
     public void LauncherWaitsForTheGameSoItCanSeeHowTheRunEnded()
@@ -166,19 +169,19 @@ public sealed class LauncherAssetsTests : IDisposable
     }
 
     /// <summary>
-    /// DDrawCompat names its log after the process it is loaded into, so the log the launcher
-    /// greps is only the right file for the executable the launcher starts. Point the launcher at
-    /// NeutronSW.exe without renaming the log and every run looks like a failure, which turns a
-    /// working game into four launches and an error message.
+    ///     DDrawCompat names its log after the process it is loaded into, so the log the launcher
+    ///     greps is only the right file for the executable the launcher starts. Point the launcher at
+    ///     NeutronSW.exe without renaming the log and every run looks like a failure, which turns a
+    ///     working game into four launches and an error message.
     /// </summary>
     [Fact]
     public void LauncherChecksTheLogBelongingToTheExecutableItStarts()
     {
         var launcher = WriteLauncherAndRead();
 
-        var exe = System.Text.RegularExpressions.Regex
+        var exe = Regex
             .Match(launcher, @"start\s+""""\s+/wait\s+""%GAMEDIR%(?<n>\w+)\.exe""").Groups["n"].Value;
-        var log = System.Text.RegularExpressions.Regex
+        var log = Regex
             .Match(launcher, @"set\s+""LOG=%GAMEDIR%(?<n>[^""]+)\.log""").Groups["n"].Value;
 
         Assert.NotEmpty(exe);
@@ -186,10 +189,10 @@ public sealed class LauncherAssetsTests : IDisposable
     }
 
     /// <summary>
-    /// The retry decides whether the renderer came up by looking for a line DDrawCompat writes to
-    /// its log. That only works while the wrapper is actually logging: silence the log in
-    /// DDrawCompat.ini and the launcher can no longer tell a crash from a clean exit, so it stops
-    /// retrying — without any error, and without anything in the launcher having changed.
+    ///     The retry decides whether the renderer came up by looking for a line DDrawCompat writes to
+    ///     its log. That only works while the wrapper is actually logging: silence the log in
+    ///     DDrawCompat.ini and the launcher can no longer tell a crash from a clean exit, so it stops
+    ///     retrying — without any error, and without anything in the launcher having changed.
     /// </summary>
     [Fact]
     public void ShippedWrapperConfigLeavesLoggingOnForTheLauncherToRead()

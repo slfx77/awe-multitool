@@ -1,12 +1,12 @@
 namespace AweMultitool.Core.Formats.Archives;
 
 /// <summary>
-/// Maps an in-container entry name onto a safe path under an output root.
+///     Maps an in-container entry name onto a safe path under an output root.
 /// </summary>
 /// <remarks>
-/// Entry names come from untrusted container metadata, so they are sanitised rather than trusted:
-/// traversal segments are dropped, path separators normalised, characters illegal on Windows replaced,
-/// and reserved device names escaped. The result is verified to stay under the root.
+///     Entry names come from untrusted container metadata, so they are sanitised rather than trusted:
+///     traversal segments are dropped, path separators normalised, characters illegal on Windows replaced,
+///     and reserved device names escaped. The result is verified to stay under the root.
 /// </remarks>
 public static class ArchiveExtractionPath
 {
@@ -19,7 +19,7 @@ public static class ArchiveExtractionPath
     [
         "CON", "PRN", "AUX", "NUL",
         "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
     ];
 
     public static string Resolve(string root, string entryName)
@@ -50,9 +50,9 @@ public static class ArchiveExtractionPath
     }
 
     /// <summary>
-    /// Returns the portable, slash-separated relative path that <see cref="Resolve"/> will use.
-    /// Callers that reserve several destinations should compare this value, not the unsanitised
-    /// metadata, because different source names can map to the same safe path.
+    ///     Returns the portable, slash-separated relative path that <see cref="Resolve" /> will use.
+    ///     Callers that reserve several destinations should compare this value, not the unsanitised
+    ///     metadata, because different source names can map to the same safe path.
     /// </summary>
     public static string CanonicalRelativePath(string entryName)
     {
@@ -71,8 +71,8 @@ public static class ArchiveExtractionPath
     private static string SanitiseSegment(string segment)
     {
         var cleaned = new string(segment.Select(static character =>
-                character < ' ' || PortableInvalidCharacters.Contains(character) ? '_' : character)
-            .ToArray())
+                    character < ' ' || PortableInvalidCharacters.Contains(character) ? '_' : character)
+                .ToArray())
             .TrimEnd(' ', '.');
 
         if (cleaned.Length == 0)

@@ -15,36 +15,36 @@ public static class MeshCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "An .omt file, or a directory of them",
+            Description = "An .omt file, or a directory of them"
         };
         var outputOption = new Option<string>("-o", "--output")
         {
             Description = "Output directory for .glb files",
-            DefaultValueFactory = _ => "TestOutput",
+            DefaultValueFactory = _ => "TestOutput"
         };
         var splitOption = new Option<bool>("-s", "--split")
         {
-            Description = "Write one .glb per shape instead of one merged scene per container",
+            Description = "Write one .glb per shape instead of one merged scene per container"
         };
         var collisionOption = new Option<bool>("-c", "--collision")
         {
-            Description = "Include invisible collision volumes (BLOCKING_* shapes the engine never draws)",
+            Description = "Include invisible collision volumes (BLOCKING_* shapes the engine never draws)"
         };
         var noEntitiesOption = new Option<bool>("--no-entities")
         {
-            Description = "Skip the sprite billboards and 3D bodies placed by the level's .gam file",
+            Description = "Skip the sprite billboards and 3D bodies placed by the level's .gam file"
         };
         var iconsOption = new Option<bool>("--icons")
         {
-            Description = "Also place editor icons for logic objects (cameras, patrol points, triggers)",
+            Description = "Also place editor icons for logic objects (cameras, patrol points, triggers)"
         };
         var scenarioOption = new Option<string?>("--scenario")
         {
-            Description = "Use this .gam entity-file stem when a single OMT has multiple scenarios",
+            Description = "Use this .gam entity-file stem when a single OMT has multiple scenarios"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Report every exported model",
+            Description = "Report every exported model"
         };
 
         var command = new Command("mesh", "Export OMT level and prop geometry to glTF (.glb)");
@@ -84,7 +84,8 @@ public static class MeshCommand
         {
             if (scenarioName is not null)
             {
-                AnsiConsole.MarkupLine("[red]Error:[/] --scenario can only be used with one OMT file; directory export expands every scenario.");
+                AnsiConsole.MarkupLine(
+                    "[red]Error:[/] --scenario can only be used with one OMT file; directory export expands every scenario.");
                 return 1;
             }
 
@@ -149,7 +150,7 @@ public static class MeshCommand
                         IncludeCollision = includeCollision,
                         IncludeSprites = includeSprites,
                         IncludeEntityMeshes = includeSprites,
-                        IncludeEditorIcons = includeEditorIcons,
+                        IncludeEditorIcons = includeEditorIcons
                     };
 
                     var available = LevelAssembler.Scenarios(file);

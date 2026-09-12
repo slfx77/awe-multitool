@@ -7,12 +7,13 @@ namespace AweMultitool;
 public static class Program
 {
     /// <summary>
-    /// Every CLI verb, in registration order. Adding a verb means adding its factory here and nowhere
-    /// else — the name is picked up automatically by <see cref="IsCliMode"/>.
+    ///     Every CLI verb, in registration order. Adding a verb means adding its factory here and nowhere
+    ///     else — the name is picked up automatically by <see cref="IsCliMode" />.
     /// </summary>
     private static readonly Func<Command>[] CliCommandFactories =
     [
         ArchiveCommand.Create,
+        ArchiveBrowseCommand.Create,
         CarveCommand.Create,
         OmtCommand.Create,
         CanvasCommand.Create,
@@ -21,17 +22,18 @@ public static class Program
         AseCommand.Create,
         GamCommand.Create,
         ScriptCommand.Create,
+        DialogueAudioCommand.Create,
         SceneCommand.Create,
         EntityCommand.Create,
         GrannyCommand.Create,
         CaptureCommand.Create,
-        FixCommand.Create,
+        PreferencesCommand.Create,
+        FixCommand.Create
     ];
 
-    private static readonly Lazy<HashSet<string>> CliCommandNames = new(
-        static () => CliCommandFactories
-            .Select(static factory => factory().Name)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase));
+    private static readonly Lazy<HashSet<string>> CliCommandNames = new(static () => CliCommandFactories
+        .Select(static factory => factory().Name)
+        .ToHashSet(StringComparer.OrdinalIgnoreCase));
 
     [STAThread]
     public static int Main(string[] args)
@@ -47,14 +49,16 @@ public static class Program
     }
 
     /// <summary>
-    /// The GUI launches only when no verb and no explicit opt-out appears in the arguments, so
-    /// <c>AweMultitool archive …</c> stays a console invocation.
+    ///     The GUI launches only when no verb and no explicit opt-out appears in the arguments, so
+    ///     <c>AweMultitool archive …</c> stays a console invocation.
     /// </summary>
-    internal static bool IsCliMode(string[] args) =>
-        args.Length > 0 && args.Any(argument =>
+    internal static bool IsCliMode(string[] args)
+    {
+        return args.Length > 0 && args.Any(argument =>
             argument.Equals("--no-gui", StringComparison.OrdinalIgnoreCase) ||
             argument.Equals("-n", StringComparison.OrdinalIgnoreCase) ||
             CliCommandNames.Value.Contains(argument));
+    }
 
     internal static RootCommand BuildRootCommand()
     {
@@ -62,7 +66,7 @@ public static class Program
 
         rootCommand.Options.Add(new Option<bool>("-n", "--no-gui")
         {
-            Description = "Run in CLI mode without launching the GUI",
+            Description = "Run in CLI mode without launching the GUI"
         });
 
         foreach (var commandFactory in CliCommandFactories)
@@ -73,9 +77,12 @@ public static class Program
         return rootCommand;
     }
 
+    /// <summary>Keeps structured reports free of the banner used by existing human-readable commands.</summary>
     private static int RunCli(string[] args)
     {
-        AnsiConsole.Write(new FigletText("AWE Multitool").Color(Color.Aqua));
-        return BuildRootCommand().Parse(args).Invoke();
+        var parsed = BuildRootCommand().Parse(args);
+        if (parsed.CommandResult.Command.Name is not ("dialogue-audio" or "archive-browse"))
+            AnsiConsole.Write(new FigletText("AWE Multitool").Color(Color.Aqua));
+        return parsed.Invoke();
     }
 }

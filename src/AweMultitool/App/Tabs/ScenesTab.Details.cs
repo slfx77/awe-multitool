@@ -6,14 +6,14 @@ using Microsoft.UI.Xaml.Controls;
 namespace AweMultitool;
 
 /// <summary>
-/// The details pane: what one composited room is, how it was built, and any art the reader was asked
-/// for and could not resolve.
+///     The details pane: what one composited room is, how it was built, and any art the reader was asked
+///     for and could not resolve.
 /// </summary>
 public sealed partial class ScenesTab
 {
     private void ResetDetails()
     {
-        DetailsName.Text = "Nothing selected";
+        UiText.Bind(DetailsName, TextBlock.TextProperty, "Common.NothingSelected");
         DetailsCaption.Visibility = Visibility.Collapsed;
         DetailsFacts.Children.Clear();
         MissingPanel.Children.Clear();
@@ -41,21 +41,21 @@ public sealed partial class ScenesTab
         var composite = render.Composite;
         var image = composite.Image;
 
-        DetailsName.Text = render.Entry.Stem;
+        UiText.SetValue(DetailsName, TextBlock.TextProperty, render.Entry.Stem);
         SetCaption(render.Entry.RelativePath);
 
-        TabChrome.AddFact(DetailsFacts, "Generation",
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Generation",
             document.Generation == SceneGeneration.Generation3 ? "3 (loose art)" : "2 (container art)");
-        TabChrome.AddFact(DetailsFacts, "Records",
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Records",
             document.Records.Count.ToString("N0", CultureInfo.CurrentCulture));
-        TabChrome.AddFact(DetailsFacts, "Room", $"{image.Width} × {image.Height}");
-        TabChrome.AddFact(DetailsFacts, "Background", composite.HasBackground ? "yes" : "none");
-        TabChrome.AddFact(DetailsFacts, "Layers drawn",
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Room", $"{image.Width} × {image.Height}");
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Background", composite.HasBackground ? "yes" : "none");
+        TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Layersdrawn",
             composite.Drawn.ToString("N0", CultureInfo.CurrentCulture));
 
         if (composite.MissingArt > 0)
         {
-            TabChrome.AddFact(DetailsFacts, "Layers missing art",
+            TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Layersmissingart",
                 composite.MissingArt.ToString("N0", CultureInfo.CurrentCulture));
         }
 
@@ -63,7 +63,7 @@ public sealed partial class ScenesTab
         // from loose files and reports zero, which would read as a broken scene rather than a fact.
         if (document.Generation == SceneGeneration.Generation2)
         {
-            TabChrome.AddFact(DetailsFacts, "Canvases in container",
+            TabChrome.AddLocalizedFact(DetailsFacts, "Fact.Canvasesincontainer",
                 render.CanvasCount.ToString("N0", CultureInfo.CurrentCulture));
         }
 
@@ -77,10 +77,10 @@ public sealed partial class ScenesTab
     }
 
     /// <summary>
-    /// The names the art library could not produce. The backdrop probe is dropped — generation 3 has
-    /// no named backdrop, so every generation-3 room would otherwise list a phantom <c>background</c>
-    /// miss — and the "Background" fact above carries that state instead. Capped so a dress-up room
-    /// that names dozens of frames it never shipped does not fill the pane.
+    ///     The names the art library could not produce. The backdrop probe is dropped — generation 3 has
+    ///     no named backdrop, so every generation-3 room would otherwise list a phantom <c>background</c>
+    ///     miss — and the "Background" fact above carries that state instead. Capped so a dress-up room
+    ///     that names dozens of frames it never shipped does not fill the pane.
     /// </summary>
     private void ShowMissing(IReadOnlyList<string> missing)
     {
@@ -112,6 +112,6 @@ public sealed partial class ScenesTab
     {
         Text = text,
         TextWrapping = TextWrapping.Wrap,
-        Opacity = 0.6,
+        Opacity = 0.6
     };
 }

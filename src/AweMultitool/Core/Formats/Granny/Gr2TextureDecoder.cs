@@ -10,8 +10,8 @@ internal static class Gr2TextureDecoder
     private const int MaximumDimension = 65_536;
 
     /// <summary>
-    /// Decodes the first image's top mip when a reflected Granny texture uses Raw or S3TC pixels;
-    /// proprietary Granny Bink and user-defined encodings return null.
+    ///     Decodes the first image's top mip when a reflected Granny texture uses Raw or S3TC pixels;
+    ///     proprietary Granny Bink and user-defined encodings return null.
     /// </summary>
     public static ModelTexture? Decode(Gr2Object texture, string fallbackName)
     {
@@ -54,7 +54,7 @@ internal static class Gr2TextureDecoder
         }
 
         var layout = texture["Layout"].ReadObject() ??
-            throw Invalid(stem, "raw texture has no pixel layout");
+                     throw Invalid(stem, "raw texture has no pixel layout");
         Span<int> shifts = stackalloc int[ComponentCount];
         Span<int> bits = stackalloc int[ComponentCount];
         for (var component = 0; component < ComponentCount; component++)
@@ -126,14 +126,14 @@ internal static class Gr2TextureDecoder
             var sourceRow = y * stride;
             for (var x = 0; x < width; x++)
             {
-                var source = sourceRow + (x * bytesPerPixel);
+                var source = sourceRow + x * bytesPerPixel;
                 ulong packed = 0;
                 for (var index = 0; index < bytesPerPixel; index++)
                 {
                     packed |= (ulong)pixels[source + index] << (index * 8);
                 }
 
-                var target = ((y * width) + x) * ComponentCount;
+                var target = (y * width + x) * ComponentCount;
                 for (var component = 0; component < ComponentCount; component++)
                 {
                     rgba[target + component] = DecodeComponent(
@@ -146,8 +146,8 @@ internal static class Gr2TextureDecoder
     }
 
     /// <summary>
-    /// Decodes one top-level S3TC mip. Granny's reflected <c>Stride</c> is the uncompressed pixel
-    /// width for these textures, so compressed row pitch is derived from the 4-by-4 block geometry.
+    ///     Decodes one top-level S3TC mip. Granny's reflected <c>Stride</c> is the uncompressed pixel
+    ///     width for these textures, so compressed row pitch is derived from the 4-by-4 block geometry.
     /// </summary>
     public static ModelTexture DecodeS3tc(
         string name, int width, int height, int subFormat, ReadOnlySpan<byte> pixels)
@@ -159,7 +159,7 @@ internal static class Gr2TextureDecoder
             0 or 1 => 8,
             2 or 3 => 16,
             _ => throw new NotSupportedException(
-                $"'{name}': Granny S3TC subformat {subFormat} is not implemented."),
+                $"'{name}': Granny S3TC subformat {subFormat} is not implemented.")
         };
 
         var blocksWide = checked((width + 3) / 4);
@@ -199,15 +199,15 @@ internal static class Gr2TextureDecoder
                 {
                     var localX = pixel & 3;
                     var localY = pixel >> 2;
-                    var x = (blockX * 4) + localX;
-                    var y = (blockY * 4) + localY;
+                    var x = blockX * 4 + localX;
+                    var y = blockY * 4 + localY;
                     if (x >= width || y >= height)
                     {
                         continue;
                     }
 
                     var colour = colours[(int)((colourIndices >> (pixel * 2)) & 3)];
-                    var target = ((y * width) + x) * ComponentCount;
+                    var target = (y * width + x) * ComponentCount;
                     rgba[target] = (byte)colour;
                     rgba[target + 1] = (byte)(colour >> 8);
                     rgba[target + 2] = (byte)(colour >> 16);
@@ -258,14 +258,14 @@ internal static class Gr2TextureDecoder
         {
             for (var index = 1; index <= 6; index++)
             {
-                palette[index + 1] = (byte)(((7 - index) * palette[0] + (index * palette[1])) / 7);
+                palette[index + 1] = (byte)(((7 - index) * palette[0] + index * palette[1]) / 7);
             }
         }
         else
         {
             for (var index = 1; index <= 4; index++)
             {
-                palette[index + 1] = (byte)(((5 - index) * palette[0] + (index * palette[1])) / 5);
+                palette[index + 1] = (byte)(((5 - index) * palette[0] + index * palette[1]) / 5);
             }
 
             palette[6] = 0;
@@ -289,9 +289,9 @@ internal static class Gr2TextureDecoder
         var red = (packed >> 11) & 0x1f;
         var green = (packed >> 5) & 0x3f;
         var blue = packed & 0x1f;
-        return (uint)(((red << 3) | (red >> 2)) |
-            (((green << 2) | (green >> 4)) << 8) |
-            (((blue << 3) | (blue >> 2)) << 16));
+        return (uint)((red << 3) | (red >> 2) |
+                      (((green << 2) | (green >> 4)) << 8) |
+                      (((blue << 3) | (blue >> 2)) << 16));
     }
 
     private static uint Interpolate(uint first, uint second, int firstWeight, int secondWeight, int divisor)
@@ -299,8 +299,8 @@ internal static class Gr2TextureDecoder
         uint result = 0;
         for (var shift = 0; shift < 24; shift += 8)
         {
-            var value = ((((first >> shift) & 0xff) * (uint)firstWeight) +
-                (((second >> shift) & 0xff) * (uint)secondWeight)) / (uint)divisor;
+            var value = (((first >> shift) & 0xff) * (uint)firstWeight +
+                         ((second >> shift) & 0xff) * (uint)secondWeight) / (uint)divisor;
             result |= value << shift;
         }
 
@@ -316,7 +316,7 @@ internal static class Gr2TextureDecoder
 
         var maximum = (1UL << bits) - 1;
         var value = (packed >> shift) & maximum;
-        return (byte)(((value * byte.MaxValue) + (maximum / 2)) / maximum);
+        return (byte)((value * byte.MaxValue + maximum / 2) / maximum);
     }
 
     private static byte[] AllocateRgba(int width, int height, string name)
@@ -353,19 +353,25 @@ internal static class Gr2TextureDecoder
             Width = width,
             Height = height,
             HasTransparency = hasTransparency,
-            HasSoftAlpha = hasSoftAlpha,
+            HasSoftAlpha = hasSoftAlpha
         };
     }
 
-    private static ushort ReadUInt16(ReadOnlySpan<byte> bytes, int offset) =>
-        (ushort)(bytes[offset] | (bytes[offset + 1] << 8));
+    private static ushort ReadUInt16(ReadOnlySpan<byte> bytes, int offset)
+    {
+        return (ushort)(bytes[offset] | (bytes[offset + 1] << 8));
+    }
 
-    private static uint ReadUInt32(ReadOnlySpan<byte> bytes, int offset) =>
-        (uint)(bytes[offset] | (bytes[offset + 1] << 8) |
-            (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24));
+    private static uint ReadUInt32(ReadOnlySpan<byte> bytes, int offset)
+    {
+        return (uint)(bytes[offset] | (bytes[offset + 1] << 8) |
+                      (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24));
+    }
 
-    private static InvalidDataException Invalid(string name, string detail) =>
-        new($"'{name}': {detail}.");
+    private static InvalidDataException Invalid(string name, string detail)
+    {
+        return new InvalidDataException($"'{name}': {detail}.");
+    }
 
     private static string SourceStem(string path)
     {
@@ -380,8 +386,8 @@ internal static class Gr2TextureDecoder
     {
         var name = mip.Type.Members.Any(member =>
             string.Equals(member.Name, "Pixels", StringComparison.Ordinal))
-                ? "Pixels"
-                : "PixelBytes";
+            ? "Pixels"
+            : "PixelBytes";
         return mip[name];
     }
 }

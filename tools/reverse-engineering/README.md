@@ -4,7 +4,7 @@ One-off scripts that read the game's executables directly, to recover data the g
 code rather than its data files. They are here so the results in `src/AweMultitool/Assets/` and the
 notes in `docs/re/` can be re-derived and checked, not because the tool needs them at runtime.
 
-Everything reads `Sample/Builds/Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1`. Run them
+Everything reads `Sample/Builds/Jimmy Neutron Boy Genius (2001-10-2, PC - Final)\DATA1`. Run them
 from the repo root with the corpus present; the path is hard-coded at the top of each script.
 
 **Read the pristine copies for analysis.** `Neutron.exe` and `NeutronSW.exe` in the game directory

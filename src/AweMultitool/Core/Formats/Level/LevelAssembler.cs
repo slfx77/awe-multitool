@@ -9,113 +9,29 @@ using AweMultitool.Core.Formats.Omt;
 
 namespace AweMultitool.Core.Formats.Level;
 
-/// <summary>What to include when assembling a level.</summary>
-public sealed record LevelAssemblyOptions
-{
-    /// <summary>Draw the <c>BLOCKING_*</c> volumes the engine never renders.</summary>
-    public bool IncludeCollision { get; init; }
-
-    /// <summary>Place the world sprites the <c>.gam</c> declares — tree canopies, pickups, arrows.</summary>
-    public bool IncludeSprites { get; init; } = true;
-
-    /// <summary>
-    /// Also place the editor icons carried by logic objects (patrol points, cameras, triggers),
-    /// and the props whose class hides them at spawn until a script reveals them — the "?"
-    /// placeholder quest items and the like. Useful for inspecting a level's scripting, but none
-    /// of it was ever visible in the game.
-    /// </summary>
-    public bool IncludeEditorIcons { get; init; }
-
-    /// <summary>
-    /// Place the 3D bodies of entities — the phone booth, doors, rocks, trash cans, characters.
-    /// These come from properties when the object carries them (<c>OmtDatabase</c>/<c>OmtIndex</c>,
-    /// <c>ASEFile</c>) and from the class table recovered from <c>Neutron.exe</c> otherwise.
-    /// </summary>
-    public bool IncludeEntityMeshes { get; init; } = true;
-
-    /// <summary>Add the sky container the level's loader picks.</summary>
-    public bool IncludeSky { get; init; } = true;
-
-    /// <summary>
-    /// Story progress to filter entities by, or <see langword="null"/> to place everything.
-    /// </summary>
-    /// <remarks>
-    /// The game runs one story counter, the <c>scene</c> task's level, rising 1–550 across the
-    /// whole game; picking up a scooter part, for instance, moves it from 100 to 108. Each entity
-    /// gates itself on that number, and the semantics come from the decompiled check at
-    /// <c>0x40e340</c> in <c>Neutron.exe</c>: an <c>ExactLevel</c> other than −1 shows the object
-    /// at exactly that value; otherwise a <c>RequiredLevel</c> of −1 leaves visibility to
-    /// <c>InitiallyVisible</c>, and anything else shows the object from <c>RequiredLevel</c> up to
-    /// (exclusively) <c>RemoveLevel</c>, where −1 means never removed.
-    /// </remarks>
-    public int? StoryProgress { get; init; }
-}
-
 /// <summary>
-/// One playable level scenario: the geometry container and the entity file a loader pairs with it.
+///     Assembles a playable level: the container's static geometry plus the entities its <c>.gam</c>
+///     places.
 /// </summary>
 /// <remarks>
-/// Most first-game scenarios share a stem, but Jimmy vs. Negatron reuses containers across several
-/// entity files. Keeping both paths makes those variants first-class instead of silently selecting
-/// whichever <c>.gam</c> happens to resemble the container name.
-/// </remarks>
-public sealed record LevelScenario(string ContainerPath, string EntityFilePath)
-{
-    public string ContainerStem => Path.GetFileNameWithoutExtension(ContainerPath);
-
-    public string EntityStem => Path.GetFileNameWithoutExtension(EntityFilePath);
-}
-
-/// <summary>Outcome of assembling one level, including what could not be resolved.</summary>
-public sealed class LevelAssemblyResult
-{
-    public required ModelDocument Document { get; init; }
-
-    /// <summary>The explicit scenario that supplied the entity population, when any.</summary>
-    public LevelScenario? Scenario { get; init; }
-
-    /// <summary>The entity file that was found, or <see langword="null"/> if the level has none.</summary>
-    public string? EntityFilePath { get; init; }
-
-    /// <summary>Objects declared by the entity file.</summary>
-    public int EntityCount { get; init; }
-
-    /// <summary>Sprite billboards actually placed.</summary>
-    public int SpriteCount { get; init; }
-
-    /// <summary>Entity 3D bodies actually placed.</summary>
-    public int MeshCount { get; init; }
-
-    /// <summary>The sky container merged in, or <see langword="null"/> for an interior.</summary>
-    public string? SkyContainer { get; init; }
-
-    /// <summary>Non-fatal problems: a missing sprite database, an index with no chunk behind it.</summary>
-    public IReadOnlyList<string> Warnings { get; init; } = [];
-}
-
-/// <summary>
-/// Assembles a playable level: the container's static geometry plus the entities its <c>.gam</c>
-/// places.
-/// </summary>
-/// <remarks>
-/// <para>
-/// The two halves of a level live in different files. <c>level1.omt</c> holds the world geometry,
-/// already in world coordinates; <c>Level1.gam</c> holds the entities, and the only geometry it can
-/// resolve on its own is a sprite: <c>SpriteDatabase</c> names a sibling container and
-/// <c>SpriteIndex</c> is a chunk id inside it. That is enough to restore the parts of a level that
-/// are missing from the geometry alone — most visibly the tree canopies, which exist only as
-/// billboards while the containers hold nothing but bare trunks.
-/// </para>
-/// <para>
-/// Mapping the other entity classes to meshes uses the game-specific class tables recovered from
-/// <c>Neutron.exe</c> and <c>Neutron2.exe</c>; the two games share bytes but not class meaning.
-/// </para>
+///     <para>
+///         The two halves of a level live in different files. <c>level1.omt</c> holds the world geometry,
+///         already in world coordinates; <c>Level1.gam</c> holds the entities, and the only geometry it can
+///         resolve on its own is a sprite: <c>SpriteDatabase</c> names a sibling container and
+///         <c>SpriteIndex</c> is a chunk id inside it. That is enough to restore the parts of a level that
+///         are missing from the geometry alone — most visibly the tree canopies, which exist only as
+///         billboards while the containers hold nothing but bare trunks.
+///     </para>
+///     <para>
+///         Mapping the other entity classes to meshes uses the game-specific class tables recovered from
+///         <c>Neutron.exe</c> and <c>Neutron2.exe</c>; the two games share bytes but not class meaning.
+///     </para>
 /// </remarks>
 public static class LevelAssembler
 {
     /// <summary>
-    /// Sprite databases holding editor markers rather than anything the player ever saw. Every logic
-    /// object carries one, so they are a separate layer from the world sprites.
+    ///     Sprite databases holding editor markers rather than anything the player ever saw. Every logic
+    ///     object carries one, so they are a separate layer from the world sprites.
     /// </summary>
     private static readonly string[] EditorIconDatabases = ["icons.omt", "permanenticons.omt"];
 
@@ -152,8 +68,8 @@ public static class LevelAssembler
     }
 
     /// <summary>
-    /// Finds one scenario by entity-file stem. With no requested stem, returns the sole scenario or
-    /// throws when selecting implicitly would discard another valid population.
+    ///     Finds one scenario by entity-file stem. With no requested stem, returns the sole scenario or
+    ///     throws when selecting implicitly would discard another valid population.
     /// </summary>
     public static LevelScenario? FindScenario(string omtPath, string? entityStem = null)
     {
@@ -172,18 +88,18 @@ public static class LevelAssembler
             _ => throw new InvalidOperationException(
                 $"{Path.GetFileName(omtPath)} has {scenarios.Count} entity scenarios " +
                 $"({string.Join(", ", scenarios.Select(static scenario => scenario.EntityStem))}); " +
-                "select one explicitly."),
+                "select one explicitly.")
         };
     }
 
     /// <summary>
-    /// The story-progress values at which this level's population changes: every gate an entity in
-    /// its selected <c>.gam</c> declares. Empty when the level has no entity file.
+    ///     The story-progress values at which this level's population changes: every gate an entity in
+    ///     its selected <c>.gam</c> declares. Empty when the level has no entity file.
     /// </summary>
     /// <remarks>
-    /// Offered so a viewer can present a scenario picker whose every step changes something,
-    /// rather than a slider that is inert between gates. Zero is always included as the start of
-    /// the story when any entity is gated at all.
+    ///     Offered so a viewer can present a scenario picker whose every step changes something,
+    ///     rather than a slider that is inert between gates. Zero is always included as the start of
+    ///     the story when any entity is gated at all.
     /// </remarks>
     public static IReadOnlyList<int> StoryGates(string omtPath)
     {
@@ -279,7 +195,7 @@ public static class LevelAssembler
                 Scenario = scenario,
                 EntityFilePath = entityPath,
                 SkyContainer = sky,
-                Warnings = warnings,
+                Warnings = warnings
             };
         }
 
@@ -302,18 +218,18 @@ public static class LevelAssembler
             SpriteCount = placer.PlacedSprites,
             MeshCount = placer.PlacedMeshes,
             SkyContainer = sky,
-            Warnings = warnings,
+            Warnings = warnings
         };
     }
 
     /// <summary>
-    /// Merges the sky container the level's loader picks, flagged so a viewer can keep it centred
-    /// on the camera and out of the level's framing.
+    ///     Merges the sky container the level's loader picks, flagged so a viewer can keep it centred
+    ///     on the camera and out of the level's framing.
     /// </summary>
     /// <remarks>
-    /// Which sky belongs to which level exists only in <c>Neutron.exe</c>: each loader pushes its
-    /// sky container next to its own. Outdoor loaders choose between night, dusk and day at
-    /// runtime; <see cref="GamClassTable"/> carries the daytime default.
+    ///     Which sky belongs to which level exists only in <c>Neutron.exe</c>: each loader pushes its
+    ///     sky container next to its own. Outdoor loaders choose between night, dusk and day at
+    ///     runtime; <see cref="GamClassTable" /> carries the daytime default.
     /// </remarks>
     private static string? AddSky(
         string omtPath, string levelStem, ModelDocument document, List<string> warnings)
@@ -353,7 +269,7 @@ public static class LevelAssembler
             {
                 Name = child.Name,
                 MeshIndex = child.MeshIndex,
-                Transform = child.Transform,
+                Transform = child.Transform
             });
             document.Nodes[parentIndex].ChildNodeIndices.Add(childIndex);
         }
@@ -361,40 +277,13 @@ public static class LevelAssembler
         return skyName;
     }
 
-    /// <summary>A mesh-bearing node of a merged document, ready to instance under a placement.</summary>
-    private readonly record struct TemplateNode(string Name, int MeshIndex, Matrix4x4 Transform);
-
     /// <summary>
-    /// Geometry resources merged once, plus either flattened rigid nodes or the complete skinned
-    /// source graph that must be cloned for each placement.
-    /// </summary>
-    private sealed class MeshTemplate(
-        IReadOnlyList<TemplateNode> rigidNodes, ModelDocument? skinnedSource, int meshOffset)
-    {
-        public IReadOnlyList<TemplateNode> RigidNodes { get; } = rigidNodes;
-
-        public ModelDocument? SkinnedSource { get; } = skinnedSource;
-
-        public int MeshOffset { get; } = meshOffset;
-
-        public int Count => SkinnedSource is { } source
-            ? source.Nodes.Count(static node => node.MeshIndex is not null)
-            : RigidNodes.Count;
-
-        public IEnumerable<int> MeshIndices => SkinnedSource is { } source
-            ? source.Nodes
-                .Where(static node => node.MeshIndex is not null)
-                .Select(node => node.MeshIndex!.Value + MeshOffset)
-            : RigidNodes.Select(static node => node.MeshIndex);
-    }
-
-    /// <summary>
-    /// Appends another document's meshes, materials and textures to <paramref name="target"/>,
-    /// returning its root nodes as instancing templates.
+    ///     Appends another document's meshes, materials and textures to <paramref name="target" />,
+    ///     returning its root nodes as instancing templates.
     /// </summary>
     /// <remarks>
-    /// Every index is rebased. Materials and mesh records are cloned so the source remains a stable
-    /// template that can be instantiated repeatedly without mutation.
+    ///     Every index is rebased. Materials and mesh records are cloned so the source remains a stable
+    ///     template that can be instantiated repeatedly without mutation.
     /// </remarks>
     private static MeshTemplate MergeDocument(ModelDocument target, ModelDocument source)
     {
@@ -426,7 +315,7 @@ public static class LevelAssembler
                 AlphaCutoff = material.AlphaCutoff,
                 DoubleSided = material.DoubleSided,
                 RepeatTexture = material.RepeatTexture,
-                Unlit = material.Unlit,
+                Unlit = material.Unlit
             });
         }
 
@@ -438,7 +327,7 @@ public static class LevelAssembler
                 Name = mesh.Name,
                 // The prop keeps its own clip's timing once it is merged into the level, so the
                 // school flag waves at the rate it was authored at rather than a shared default.
-                FrameTimes = mesh.FrameTimes ?? source.Animation?.FrameTimes,
+                FrameTimes = mesh.FrameTimes ?? source.Animation?.FrameTimes
             };
             foreach (var primitive in mesh.Primitives)
             {
@@ -451,7 +340,7 @@ public static class LevelAssembler
                     Vertices = primitive.Vertices,
                     Indices = primitive.Indices,
                     VertexSkin = primitive.VertexSkin,
-                    MorphTargets = primitive.MorphTargets,
+                    MorphTargets = primitive.MorphTargets
                 });
             }
 
@@ -516,7 +405,7 @@ public static class LevelAssembler
             }
 
             if (skin.JointNodeIndices.Any(index => (uint)index >= (uint)source.Nodes.Count) ||
-                skin.SkeletonRootNodeIndex is { } root && (uint)root >= (uint)source.Nodes.Count)
+                (skin.SkeletonRootNodeIndex is { } root && (uint)root >= (uint)source.Nodes.Count))
             {
                 throw new InvalidDataException($"Skin '{skin.Name}' references a missing node.");
             }
@@ -543,13 +432,13 @@ public static class LevelAssembler
     }
 
     /// <summary>
-    /// Collects every mesh in a source document as one flat template, each node carrying the
-    /// transform its whole ancestry gives it.
+    ///     Collects every mesh in a source document as one flat template, each node carrying the
+    ///     transform its whole ancestry gives it.
     /// </summary>
     /// <remarks>
-    /// A level places rigid props by transform, so their reusable template is flat even when the
-    /// source groups meshes beneath transform-only nodes. Skinned documents bypass this method and
-    /// retain their complete graph.
+    ///     A level places rigid props by transform, so their reusable template is flat even when the
+    ///     source groups meshes beneath transform-only nodes. Skinned documents bypass this method and
+    ///     retain their complete graph.
     /// </remarks>
     private static void Flatten(
         ModelDocument source, int nodeIndex, Matrix4x4 inherited, int meshOffset, List<TemplateNode> template)
@@ -569,13 +458,13 @@ public static class LevelAssembler
     }
 
     /// <summary>
-    /// Finds a file the level refers to by bare name.
+    ///     Finds a file the level refers to by bare name.
     /// </summary>
     /// <remarks>
-    /// The game splits its data by type — <c>DATA1/omt/level1.omt</c> beside <c>DATA1/gam/Level1.gam</c>
-    /// — so a sibling lookup has to climb one level and search. The final enumeration also covers
-    /// case: the shipped names disagree between the two directories (<c>level1.omt</c> against
-    /// <c>Level1.gam</c>), which a case-sensitive filesystem would otherwise miss.
+    ///     The game splits its data by type — <c>DATA1/omt/level1.omt</c> beside <c>DATA1/gam/Level1.gam</c>
+    ///     — so a sibling lookup has to climb one level and search. The final enumeration also covers
+    ///     case: the shipped names disagree between the two directories (<c>level1.omt</c> against
+    ///     <c>Level1.gam</c>), which a case-sensitive filesystem would otherwise miss.
     /// </remarks>
     internal static string? FindSibling(string fromPath, string fileName)
     {
@@ -610,37 +499,46 @@ public static class LevelAssembler
         }
     }
 
+    /// <summary>A mesh-bearing node of a merged document, ready to instance under a placement.</summary>
+    private readonly record struct TemplateNode(string Name, int MeshIndex, Matrix4x4 Transform);
+
     /// <summary>
-    /// Places an entity's visible body: a sprite billboard when the object declares one, and a 3D
-    /// mesh otherwise — resolved through properties first and the class table second.
+    ///     Geometry resources merged once, plus either flattened rigid nodes or the complete skinned
+    ///     source graph that must be cloned for each placement.
+    /// </summary>
+    private sealed class MeshTemplate(
+        IReadOnlyList<TemplateNode> rigidNodes,
+        ModelDocument? skinnedSource,
+        int meshOffset)
+    {
+        public IReadOnlyList<TemplateNode> RigidNodes { get; } = rigidNodes;
+
+        public ModelDocument? SkinnedSource { get; } = skinnedSource;
+
+        public int MeshOffset { get; } = meshOffset;
+
+        public int Count => SkinnedSource is { } source
+            ? source.Nodes.Count(static node => node.MeshIndex is not null)
+            : RigidNodes.Count;
+
+        public IEnumerable<int> MeshIndices => SkinnedSource is { } source
+            ? source.Nodes
+                .Where(static node => node.MeshIndex is not null)
+                .Select(node => node.MeshIndex!.Value + MeshOffset)
+            : RigidNodes.Select(static node => node.MeshIndex);
+    }
+
+    /// <summary>
+    ///     Places an entity's visible body: a sprite billboard when the object declares one, and a 3D
+    ///     mesh otherwise — resolved through properties first and the class table second.
     /// </summary>
     private sealed class EntityPlacer(string omtPath, ModelDocument document, LevelAssemblyOptions options)
     {
-        /// <summary>One shared quad per sprite, with the aspect ratio its texture wants.</summary>
-        private readonly record struct SpriteQuad(int MeshIndex, float Aspect);
-
-        private readonly Dictionary<string, byte[]?> _databases = new(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, SpriteQuad> _quads = new(StringComparer.Ordinal);
-        private readonly Dictionary<string, MeshTemplate?> _meshTemplates = new(StringComparer.OrdinalIgnoreCase);
-        private readonly List<string> _warnings = [];
-        private readonly HashSet<string> _reported = new(StringComparer.Ordinal);
-        private readonly Dictionary<MeshTemplate, float> _templateBottoms =
-            new(ReferenceEqualityComparer.Instance);
-
-        /// <summary>The class table of the game this level belongs to, not whichever shipped first.</summary>
-        private readonly GamClassTable _classes = GamClassTable.ForFile(omtPath);
-
-        private GameTextureLibrary? _textures;
-        private GrannyTextureLibrary? _grannyTextures;
-        private AseCompanionIndex? _companions;
-        private List<(Vector3 A, Vector3 B, Vector3 C)>? _floorTriangles;
-        private int _atomGroups;
-
         /// <summary>
-        /// Frames in the atom pickup's idle spin: <c>sprites.omt</c> canvases 0–7, the
-        /// <c>bneu0000</c>–<c>bneu0007</c> loop. The class also binds canvases 8–12
-        /// (<c>neut0009</c>–<c>neut0013</c>), but those are the collection burst — the atom
-        /// shattering into sparkles — played once on pickup, which a level view never shows.
+        ///     Frames in the atom pickup's idle spin: <c>sprites.omt</c> canvases 0–7, the
+        ///     <c>bneu0000</c>–<c>bneu0007</c> loop. The class also binds canvases 8–12
+        ///     (<c>neut0009</c>–<c>neut0013</c>), but those are the collection burst — the atom
+        ///     shattering into sparkles — played once on pickup, which a level view never shows.
         /// </summary>
         private const int AtomFrameCount = 8;
 
@@ -648,11 +546,30 @@ public static class LevelAssembler
         private const float AtomCycleMs = 16384f / 20f;
 
         /// <summary>
-        /// <c>sprites.omt</c> chunk 106, a canvas literally named <c>hidden</c>: the silver "?"
-        /// the designers stamped on script-revealed quest items. <c>C3DPickupItem</c> hard-codes
-        /// this index as never drawn.
+        ///     <c>sprites.omt</c> chunk 106, a canvas literally named <c>hidden</c>: the silver "?"
+        ///     the designers stamped on script-revealed quest items. <c>C3DPickupItem</c> hard-codes
+        ///     this index as never drawn.
         /// </summary>
         private const int HiddenPlaceholderChunk = 106;
+
+        /// <summary>The class table of the game this level belongs to, not whichever shipped first.</summary>
+        private readonly GamClassTable _classes = GamClassTable.ForFile(omtPath);
+
+        private readonly Dictionary<string, byte[]?> _databases = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, MeshTemplate?> _meshTemplates = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, SpriteQuad> _quads = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _reported = new(StringComparer.Ordinal);
+
+        private readonly Dictionary<MeshTemplate, float> _templateBottoms =
+            new(ReferenceEqualityComparer.Instance);
+
+        private readonly List<string> _warnings = [];
+        private int _atomGroups;
+        private AseCompanionIndex? _companions;
+        private List<(Vector3 A, Vector3 B, Vector3 C)>? _floorTriangles;
+        private GrannyTextureLibrary? _grannyTextures;
+
+        private GameTextureLibrary? _textures;
 
         public int PlacedSprites { get; private set; }
 
@@ -684,30 +601,30 @@ public static class LevelAssembler
         }
 
         /// <summary>
-        /// Whether the entity is hidden the moment it spawns and no story progress can reveal it —
-        /// only a trigger fired by a scene. A level view that places these shows effects the player
-        /// never meets standing in the room.
+        ///     Whether the entity is hidden the moment it spawns and no story progress can reveal it —
+        ///     only a trigger fired by a scene. A level view that places these shows effects the player
+        ///     never meets standing in the room.
         /// </summary>
         /// <remarks>
-        /// <para>
-        /// <c>3ROC</c> is here for a different reason from the rest, and a surprising one: its row
-        /// is not a placement at all. The entity loader (<c>CEditor::LoadGame</c>, <c>0x46e170</c>)
-        /// has a "load only one" rule — before creating an object it asks <c>IsAlreadyLoaded</c>
-        /// (<c>0x46e6a0</c>) whether one of that class exists already, and if so streams the row's
-        /// properties onto that instance instead of spawning another. Exactly three classes opt in,
-        /// by setting the byte at <c>base+0xc9</c> in their constructors: <c>C3DJimmy</c>,
-        /// <c>C3DGoddard</c> and <c>C3DRocketShip</c>.
-        /// </para>
-        /// <para>
-        /// <c>C3DJimmy</c>'s constructor builds the rocket itself (<c>0x42243f</c>) and hides it on
-        /// the spot (<c>0x422481</c>). Jimmy is object 0 in all 35 entity files and the rocket,
-        /// where present, is object 1, so by the time the <c>3ROC</c> row is read the rocket already
-        /// exists — hidden — and the row only configures it. Nothing at load undoes that:
-        /// <c>InitiallyVisible</c> is −1, which the spawn check at <c>0x40e7b0</c> ignores. Only
-        /// "Activating Rocket" (<c>0x42944d</c>) reveals it, and that teleports it to Jimmy. The
-        /// row's position is stale editor state, which is why 30 of the 32 sit at one of two
-        /// copy-pasted spots.
-        /// </para>
+        ///     <para>
+        ///         <c>3ROC</c> is here for a different reason from the rest, and a surprising one: its row
+        ///         is not a placement at all. The entity loader (<c>CEditor::LoadGame</c>, <c>0x46e170</c>)
+        ///         has a "load only one" rule — before creating an object it asks <c>IsAlreadyLoaded</c>
+        ///         (<c>0x46e6a0</c>) whether one of that class exists already, and if so streams the row's
+        ///         properties onto that instance instead of spawning another. Exactly three classes opt in,
+        ///         by setting the byte at <c>base+0xc9</c> in their constructors: <c>C3DJimmy</c>,
+        ///         <c>C3DGoddard</c> and <c>C3DRocketShip</c>.
+        ///     </para>
+        ///     <para>
+        ///         <c>C3DJimmy</c>'s constructor builds the rocket itself (<c>0x42243f</c>) and hides it on
+        ///         the spot (<c>0x422481</c>). Jimmy is object 0 in all 35 entity files and the rocket,
+        ///         where present, is object 1, so by the time the <c>3ROC</c> row is read the rocket already
+        ///         exists — hidden — and the row only configures it. Nothing at load undoes that:
+        ///         <c>InitiallyVisible</c> is −1, which the spawn check at <c>0x40e7b0</c> ignores. Only
+        ///         "Activating Rocket" (<c>0x42944d</c>) reveals it, and that teleports it to Jimmy. The
+        ///         row's position is stale editor state, which is why 30 of the 32 sit at one of two
+        ///         copy-pasted spots.
+        ///     </para>
         /// </remarks>
         private static bool HiddenAtSpawn(GamObject entity)
         {
@@ -723,16 +640,16 @@ public static class LevelAssembler
                 // Jimmy's rocket. Its row configures an object that already exists, hidden — see
                 // the remarks above.
                 "3ROC" => true,
-                _ => false,
+                _ => false
             };
         }
 
         /// <summary>
-        /// An object the spawn-time check at <c>0x40e7b0</c> hides outright — <c>InitiallyVisible</c>
-        /// of 0 — and that no story gate can ever bring back, because it declares neither
-        /// <c>RequiredLevel</c> nor <c>ExactLevel</c> for the gate to pass. The game shows these
-        /// only through a trigger's <c>ToggleObject</c>: the teleport flashes, the tractor beams,
-        /// the launch-pad rockets, the shrink ray, the lab plants.
+        ///     An object the spawn-time check at <c>0x40e7b0</c> hides outright — <c>InitiallyVisible</c>
+        ///     of 0 — and that no story gate can ever bring back, because it declares neither
+        ///     <c>RequiredLevel</c> nor <c>ExactLevel</c> for the gate to pass. The game shows these
+        ///     only through a trigger's <c>ToggleObject</c>: the teleport flashes, the tractor beams,
+        ///     the launch-pad rockets, the shrink ray, the lab plants.
         /// </summary>
         private static bool StartsHiddenAndUngated(GamObject entity)
         {
@@ -742,17 +659,17 @@ public static class LevelAssembler
             }
 
             return (entity.GetWord("RequiredLevel") ?? -1) == -1
-                && (entity.GetWord("ExactLevel") ?? -1) == -1;
+                   && (entity.GetWord("ExactLevel") ?? -1) == -1;
         }
 
         /// <summary>
-        /// The two spawn-time hides in <c>C3DPickupItem::PostLoad</c> (<c>0x436200</c>): the class
-        /// force-hides any pickup whose art is canvas 106 — <c>sprites.omt</c>'s literal
-        /// <c>hidden</c> "?" placeholder, used by quest items a cutscene reveals — and an
-        /// <c>InitallyActive</c> of 0 (the game's own spelling) hides and disables the item until
-        /// a trigger's <c>ToggleObject</c>/<c>ActivateObject</c> switches it on. Note that
-        /// <c>RequiredPicNum</c> plays no part here: it gates collection, not visibility
-        /// (<c>CanPickup</c>, <c>0x436830</c>).
+        ///     The two spawn-time hides in <c>C3DPickupItem::PostLoad</c> (<c>0x436200</c>): the class
+        ///     force-hides any pickup whose art is canvas 106 — <c>sprites.omt</c>'s literal
+        ///     <c>hidden</c> "?" placeholder, used by quest items a cutscene reveals — and an
+        ///     <c>InitallyActive</c> of 0 (the game's own spelling) hides and disables the item until
+        ///     a trigger's <c>ToggleObject</c>/<c>ActivateObject</c> switches it on. Note that
+        ///     <c>RequiredPicNum</c> plays no part here: it gates collection, not visibility
+        ///     (<c>CanPickup</c>, <c>0x436830</c>).
         /// </summary>
         private static bool PickupHiddenAtSpawn(GamObject entity)
         {
@@ -765,9 +682,9 @@ public static class LevelAssembler
         }
 
         /// <summary>
-        /// <c>C3DAnimatedSprite::PostLoad</c> (<c>0x40ef70</c>): <c>Activated</c> 0 hides the
-        /// sprite, then <c>InitallyVisible</c> (sic — this class misspells it) overrides with an
-        /// explicit 0 or 1, while −1 leaves the <c>Activated</c> outcome standing.
+        ///     <c>C3DAnimatedSprite::PostLoad</c> (<c>0x40ef70</c>): <c>Activated</c> 0 hides the
+        ///     sprite, then <c>InitallyVisible</c> (sic — this class misspells it) overrides with an
+        ///     explicit 0 or 1, while −1 leaves the <c>Activated</c> outcome standing.
         /// </summary>
         private static bool AnimatedSpriteHiddenAtSpawn(GamObject entity)
         {
@@ -781,23 +698,23 @@ public static class LevelAssembler
         }
 
         /// <summary>
-        /// Places a Neutron pickup with the art its class draws, not the art its object declares.
+        ///     Places a Neutron pickup with the art its class draws, not the art its object declares.
         /// </summary>
         /// <remarks>
-        /// <para>
-        /// The 294 <c>C3DNeutron</c> and 70 <c>C3DRedNeutron</c> collectibles declare
-        /// <c>icons.omt</c> chunk 4 — their <em>editor placement icon</em>, which lands them in the
-        /// hidden editor layer and makes every atom in the game disappear. The game never draws
-        /// that icon: both constructors (<c>0x4329a0</c>, <c>0x43c370</c>) bind
-        /// <c>sprites.omt</c> canvases 0–12 — the <c>bneu</c> spin loop plus the collection
-        /// burst — at half opacity, and the red variant is the same art tinted (1.0, 0.2, 0.2).
-        /// </para>
-        /// <para>
-        /// The frames are placed as one node per frame, stacked on the entity, each tagged with its
-        /// place in the cycle so the viewer can play the spin. The cycle time comes from the sprite
-        /// base's <c>update_logic</c> at <c>0x441f70</c>: 20 angle units per millisecond around the
-        /// engine's 16384-unit circle is 819 ms per revolution.
-        /// </para>
+        ///     <para>
+        ///         The 294 <c>C3DNeutron</c> and 70 <c>C3DRedNeutron</c> collectibles declare
+        ///         <c>icons.omt</c> chunk 4 — their <em>editor placement icon</em>, which lands them in the
+        ///         hidden editor layer and makes every atom in the game disappear. The game never draws
+        ///         that icon: both constructors (<c>0x4329a0</c>, <c>0x43c370</c>) bind
+        ///         <c>sprites.omt</c> canvases 0–12 — the <c>bneu</c> spin loop plus the collection
+        ///         burst — at half opacity, and the red variant is the same art tinted (1.0, 0.2, 0.2).
+        ///     </para>
+        ///     <para>
+        ///         The frames are placed as one node per frame, stacked on the entity, each tagged with its
+        ///         place in the cycle so the viewer can play the spin. The cycle time comes from the sprite
+        ///         base's <c>update_logic</c> at <c>0x441f70</c>: 20 angle units per millisecond around the
+        ///         engine's 16384-unit circle is 819 ms per revolution.
+        ///     </para>
         /// </remarks>
         private bool TryPlacePickupAtom(GamObject entity)
         {
@@ -805,7 +722,7 @@ public static class LevelAssembler
             {
                 "3NEU" => new Vector4(1f, 1f, 1f, 0.5f),
                 "3RED" => new Vector4(1f, 0.2f, 0.2f, 0.5f),
-                _ => default,
+                _ => default
             };
 
             if (tint == default)
@@ -840,7 +757,7 @@ public static class LevelAssembler
                         Matrix4x4.CreateScale(height * quad.Aspect, height, 1f) *
                         Matrix4x4.CreateTranslation(position.X, position.Y, -position.Z),
                     Billboard = ModelBillboard.Axial,
-                    Flipbook = new ModelFlipbook(_atomGroups, frame, AtomFrameCount, AtomCycleMs),
+                    Flipbook = new ModelFlipbook(_atomGroups, frame, AtomFrameCount, AtomCycleMs)
                 });
                 document.Scenes[0].RootNodeIndices.Add(nodeIndex);
                 placed++;
@@ -856,13 +773,13 @@ public static class LevelAssembler
         }
 
         /// <summary>
-        /// Whether the entity exists at the selected story progress. Always true when no progress
-        /// is selected.
+        ///     Whether the entity exists at the selected story progress. Always true when no progress
+        ///     is selected.
         /// </summary>
         /// <remarks>
-        /// A transcription of the game's own check, decompiled at <c>0x40e340</c>: an exact gate
-        /// wins outright, an ungated object falls back to its initial visibility, and everything
-        /// else lives in the half-open range <c>[RequiredLevel, RemoveLevel)</c>.
+        ///     A transcription of the game's own check, decompiled at <c>0x40e340</c>: an exact gate
+        ///     wins outright, an ungated object falls back to its initial visibility, and everything
+        ///     else lives in the half-open range <c>[RequiredLevel, RemoveLevel)</c>.
         /// </remarks>
         private bool PassesStoryGate(GamObject entity)
         {
@@ -893,16 +810,16 @@ public static class LevelAssembler
         }
 
         /// <summary>
-        /// The colour an entity paints its sprite with, or white when it declares none.
+        ///     The colour an entity paints its sprite with, or white when it declares none.
         /// </summary>
         /// <remarks>
-        /// Several classes register <c>Red</c>, <c>Green</c> and <c>Blue</c> float properties and
-        /// tint their art with them — <c>C3DBalloon</c>'s constructor at <c>0x40f710</c> is the
-        /// clearest case, registering the three with defaults 1.0, 0.1, 0.1 next to its
-        /// <c>sprites.omt</c> binding. Every balloon in the game shares one grey balloon canvas and
-        /// differs only in these numbers, so ignoring them renders the lot white. 147 entities
-        /// across <c>3BAL</c>, <c>3BUT</c>, <c>3LIO</c>, <c>3STE</c> and <c>3ANI</c> carry them.
-        /// <c>Alpha</c> rides along where a class registers it.
+        ///     Several classes register <c>Red</c>, <c>Green</c> and <c>Blue</c> float properties and
+        ///     tint their art with them — <c>C3DBalloon</c>'s constructor at <c>0x40f710</c> is the
+        ///     clearest case, registering the three with defaults 1.0, 0.1, 0.1 next to its
+        ///     <c>sprites.omt</c> binding. Every balloon in the game shares one grey balloon canvas and
+        ///     differs only in these numbers, so ignoring them renders the lot white. 147 entities
+        ///     across <c>3BAL</c>, <c>3BUT</c>, <c>3LIO</c>, <c>3STE</c> and <c>3ANI</c> carry them.
+        ///     <c>Alpha</c> rides along where a class registers it.
         /// </remarks>
         private static Vector4 SpriteTint(GamObject entity)
         {
@@ -922,29 +839,29 @@ public static class LevelAssembler
         }
 
         /// <summary>
-        /// Whether the sprite belongs in the editor layer rather than the world.
+        ///     Whether the sprite belongs in the editor layer rather than the world.
         /// </summary>
         /// <remarks>
-        /// <para>
-        /// The engine decides this per class, not per container. <c>CEditor::ResetLevel</c>
-        /// (<c>0x46e570</c> in the first game, <c>0x4a8ad0</c> in the sequel) hides every object
-        /// whose constructor raised the byte at <c>object+0xd0</c>, and the editor branch that would
-        /// spare them is dead code in both shipped executables. A class that re-shows itself in its
-        /// own <c>CreateSprite</c> is exempt — that is what <c>spriteGate</c> records, and the
-        /// property it names is then checked by the ordinary spawn rules.
-        /// </para>
-        /// <para>
-        /// Raising the byte is a starting state, not a verdict: a class that shows itself again
-        /// afterwards is world art. <c>C3DPickupItem</c> does it in <c>CreateSprite</c> — that is
-        /// what <c>spriteGate</c> records — while arrows do it from their story gate and the first
-        /// game's checkpoints do it by chaining, which is what <c>selfShows</c> records. Arrows mark
-        /// the doors the player can enter; checkpoint flags stand one at a time.
-        /// </para>
-        /// <para>
-        /// The container name is kept as a second test because it is how the first game's markers
-        /// were found originally, and because it still catches a row that names an icon database
-        /// while its class does not raise the byte.
-        /// </para>
+        ///     <para>
+        ///         The engine decides this per class, not per container. <c>CEditor::ResetLevel</c>
+        ///         (<c>0x46e570</c> in the first game, <c>0x4a8ad0</c> in the sequel) hides every object
+        ///         whose constructor raised the byte at <c>object+0xd0</c>, and the editor branch that would
+        ///         spare them is dead code in both shipped executables. A class that re-shows itself in its
+        ///         own <c>CreateSprite</c> is exempt — that is what <c>spriteGate</c> records, and the
+        ///         property it names is then checked by the ordinary spawn rules.
+        ///     </para>
+        ///     <para>
+        ///         Raising the byte is a starting state, not a verdict: a class that shows itself again
+        ///         afterwards is world art. <c>C3DPickupItem</c> does it in <c>CreateSprite</c> — that is
+        ///         what <c>spriteGate</c> records — while arrows do it from their story gate and the first
+        ///         game's checkpoints do it by chaining, which is what <c>selfShows</c> records. Arrows mark
+        ///         the doors the player can enter; checkpoint flags stand one at a time.
+        ///     </para>
+        ///     <para>
+        ///         The container name is kept as a second test because it is how the first game's markers
+        ///         were found originally, and because it still catches a row that names an icon database
+        ///         while its class does not raise the byte.
+        ///     </para>
         /// </remarks>
         private bool IsEditorMarker(GamObject entity, string database)
         {
@@ -1012,7 +929,7 @@ public static class LevelAssembler
                 Name = $"{entity.Tag} [{entity.ClassCode}]",
                 MeshIndex = quad.MeshIndex,
                 Transform = transform,
-                Billboard = ModelBillboard.Axial,
+                Billboard = ModelBillboard.Axial
             });
             document.Scenes[0].RootNodeIndices.Add(nodeIndex);
             PlacedSprites++;
@@ -1020,12 +937,12 @@ public static class LevelAssembler
         }
 
         /// <summary>
-        /// Places an entity's 3D body.
+        ///     Places an entity's 3D body.
         /// </summary>
         /// <remarks>
-        /// Resolution order mirrors the engine: an explicit <c>OmtDatabase</c>/<c>OmtIndex</c> or
-        /// <c>ASEFile</c> property wins, then the class's compiled-in container, then the class's
-        /// <c>.ASE</c> mesh. Classes with none of these are logic objects with no body.
+        ///     Resolution order mirrors the engine: an explicit <c>OmtDatabase</c>/<c>OmtIndex</c> or
+        ///     <c>ASEFile</c> property wins, then the class's compiled-in container, then the class's
+        ///     <c>.ASE</c> mesh. Classes with none of these are logic objects with no body.
         /// </remarks>
         private void TryPlaceMesh(GamObject entity)
         {
@@ -1053,7 +970,7 @@ public static class LevelAssembler
             document.Nodes.Add(new ModelNode
             {
                 Name = $"{entity.Tag} [{entity.ClassCode}]",
-                Transform = transform,
+                Transform = transform
             });
             document.Scenes[0].RootNodeIndices.Add(parentIndex);
 
@@ -1074,7 +991,7 @@ public static class LevelAssembler
                     {
                         Name = child.Name,
                         MeshIndex = child.MeshIndex,
-                        Transform = child.Transform,
+                        Transform = child.Transform
                     });
                     document.Nodes[parentIndex].ChildNodeIndices.Add(childIndex);
                 }
@@ -1102,7 +1019,7 @@ public static class LevelAssembler
                     LocalTrs = node.LocalTrs,
                     Billboard = node.Billboard,
                     Sky = node.Sky,
-                    Flipbook = node.Flipbook,
+                    Flipbook = node.Flipbook
                 });
             }
 
@@ -1123,7 +1040,7 @@ public static class LevelAssembler
                     InverseBindMatrices = [.. skin.InverseBindMatrices],
                     SkeletonRootNodeIndex = skin.SkeletonRootNodeIndex is { } root
                         ? nodeOffset + root
-                        : null,
+                        : null
                 });
             }
 
@@ -1134,16 +1051,16 @@ public static class LevelAssembler
         }
 
         /// <summary>
-        /// How far up an entity must move so its body is not buried in the floor. Zero when it
-        /// already stands clear.
+        ///     How far up an entity must move so its body is not buried in the floor. Zero when it
+        ///     already stands clear.
         /// </summary>
         /// <remarks>
-        /// A character's Biped origin sits at the hips, with the feet 65 units below it, and the
-        /// designers dropped spawn points at roughly floor height — Jimmy enters
-        /// <c>level1b</c> at 27 with the lab floor at −1, which draws him shin-deep in it. The
-        /// engine never shows that pose because its walkers settle onto the ground on the first
-        /// tick. Raising is the only correction made: an entity spawned in mid-air is left there
-        /// rather than dropped, since a wrong drop is far more visible than a wrong hover.
+        ///     A character's Biped origin sits at the hips, with the feet 65 units below it, and the
+        ///     designers dropped spawn points at roughly floor height — Jimmy enters
+        ///     <c>level1b</c> at 27 with the lab floor at −1, which draws him shin-deep in it. The
+        ///     engine never shows that pose because its walkers settle onto the ground on the first
+        ///     tick. Raising is the only correction made: an entity spawned in mid-air is left there
+        ///     rather than dropped, since a wrong drop is far more visible than a wrong hover.
         /// </remarks>
         private float GroundLift(MeshTemplate template, Vector3 position)
         {
@@ -1159,14 +1076,14 @@ public static class LevelAssembler
         }
 
         /// <summary>
-        /// The floor height under an entity: the highest polygon at its position no higher than
-        /// its origin, or <see langword="null"/> over a void.
+        ///     The floor height under an entity: the highest polygon at its position no higher than
+        ///     its origin, or <see langword="null" /> over a void.
         /// </summary>
         /// <remarks>
-        /// Cast against the container's raw shapes rather than the assembled document, because the
-        /// engine's ground includes what it never draws: the <c>BLOCKING_*</c> volumes and the
-        /// polygons whose material link dangles. Carl stands on <c>Mesh01</c> in <c>level1b</c>,
-        /// a shape that is invisible in-game and absent from the drawable scene.
+        ///     Cast against the container's raw shapes rather than the assembled document, because the
+        ///     engine's ground includes what it never draws: the <c>BLOCKING_*</c> volumes and the
+        ///     polygons whose material link dangles. Carl stands on <c>Mesh01</c> in <c>level1b</c>,
+        ///     a shape that is invisible in-game and absent from the drawable scene.
         /// </remarks>
         private float? FloorBelow(Vector3 position)
         {
@@ -1174,7 +1091,7 @@ public static class LevelAssembler
             foreach (var (a, b, c) in FloorTriangles())
             {
                 // Barycentric containment in the horizontal plane, engine coordinates throughout.
-                var den = ((b.X - a.X) * (c.Z - a.Z)) - ((b.Z - a.Z) * (c.X - a.X));
+                var den = (b.X - a.X) * (c.Z - a.Z) - (b.Z - a.Z) * (c.X - a.X);
                 if (MathF.Abs(den) < 1e-9f)
                 {
                     continue;
@@ -1182,14 +1099,14 @@ public static class LevelAssembler
 
                 var px = position.X - a.X;
                 var pz = position.Z - a.Z;
-                var u = ((px * (c.Z - a.Z)) - (pz * (c.X - a.X))) / den;
-                var v = (((b.X - a.X) * pz) - ((b.Z - a.Z) * px)) / den;
+                var u = (px * (c.Z - a.Z) - pz * (c.X - a.X)) / den;
+                var v = ((b.X - a.X) * pz - (b.Z - a.Z) * px) / den;
                 if (u < 0f || v < 0f || u + v > 1f)
                 {
                     continue;
                 }
 
-                var y = a.Y + (u * (b.Y - a.Y)) + (v * (c.Y - a.Y));
+                var y = a.Y + u * (b.Y - a.Y) + v * (c.Y - a.Y);
                 if (y <= position.Y + 1f && (best is null || y > best))
                 {
                     best = y;
@@ -1246,8 +1163,8 @@ public static class LevelAssembler
 
         /// <summary>The template's lowest vertex, relative to the entity origin.</summary>
         /// <remarks>
-        /// Computed before the entity's rotation, which is overwhelmingly about Y alone and leaves
-        /// the height of the lowest point unchanged.
+        ///     Computed before the entity's rotation, which is overwhelmingly about Y alone and leaves
+        ///     the height of the lowest point unchanged.
         /// </remarks>
         private float TemplateBottom(MeshTemplate template)
         {
@@ -1371,13 +1288,16 @@ public static class LevelAssembler
             return result;
         }
 
-        private static float Component(Vector4 value, int index) => index switch
+        private static float Component(Vector4 value, int index)
         {
-            0 => value.X,
-            1 => value.Y,
-            2 => value.Z,
-            _ => value.W,
-        };
+            return index switch
+            {
+                0 => value.X,
+                1 => value.Y,
+                2 => value.Z,
+                _ => value.W
+            };
+        }
 
         private MeshTemplate? ResolveMeshTemplate(GamObject entity)
         {
@@ -1461,11 +1381,11 @@ public static class LevelAssembler
 
         /// <summary>Returns the shared template for a class's <c>.ASE</c> body.</summary>
         /// <remarks>
-        /// The class table lists every mesh a class registers, but only one of them carries the
-        /// surface (see <see cref="AseCompanionIndex"/>), so candidates are tried until one has
-        /// texture coordinates. The rest pose is the shortest <c>…stop</c> name: preferring merely
-        /// <em>a</em> stop file placed Jimmy as <c>jimscooterstop</c> — a pose stream with no
-        /// surface at all — instead of <c>jimstop</c>.
+        ///     The class table lists every mesh a class registers, but only one of them carries the
+        ///     surface (see <see cref="AseCompanionIndex" />), so candidates are tried until one has
+        ///     texture coordinates. The rest pose is the shortest <c>…stop</c> name: preferring merely
+        ///     <em>a</em> stop file placed Jimmy as <c>jimscooterstop</c> — a pose stream with no
+        ///     surface at all — instead of <c>jimstop</c>.
         /// </remarks>
         private MeshTemplate? AseTemplateForClass(GamClassEntry entry)
         {
@@ -1518,8 +1438,8 @@ public static class LevelAssembler
         }
 
         /// <summary>
-        /// Switches a class's freshly merged materials to additive, matching the blend its
-        /// constructor sets at runtime. See <see cref="AdditiveEffects"/>.
+        ///     Switches a class's freshly merged materials to additive, matching the blend its
+        ///     constructor sets at runtime. See <see cref="AdditiveEffects" />.
         /// </summary>
         private void ApplyAdditiveBlend(GamClassEntry entry, MeshTemplate? template)
         {
@@ -1542,9 +1462,9 @@ public static class LevelAssembler
 
         /// <summary>A class's meshes, most-likely rest pose first.</summary>
         /// <remarks>
-        /// The ASE class table covers the first game only. The sequel's classes carry their own
-        /// list, recovered the same way from its own executable, and it is ordered by the same rule:
-        /// a <c>…stop</c> pose before an animation, and the shortest name before a longer one.
+        ///     The ASE class table covers the first game only. The sequel's classes carry their own
+        ///     list, recovered the same way from its own executable, and it is ordered by the same rule:
+        ///     a <c>…stop</c> pose before an animation, and the shortest name before a longer one.
         /// </remarks>
         private static IEnumerable<string> CandidateMeshesFor(GamClassEntry entry)
         {
@@ -1561,14 +1481,16 @@ public static class LevelAssembler
             return entry.Ase is null ? [] : [entry.Ase];
         }
 
-        private static IEnumerable<string> RestPoseFirst(IEnumerable<string> meshes) =>
-            meshes
+        private static IEnumerable<string> RestPoseFirst(IEnumerable<string> meshes)
+        {
+            return meshes
                 .OrderBy(static ase =>
                     Path.GetFileNameWithoutExtension(ase)
                         .EndsWith("stop", StringComparison.OrdinalIgnoreCase)
                         ? 0
                         : 1)
                 .ThenBy(static ase => ase.Length);
+        }
 
         /// <summary>Returns the shared template for a container shape, merging it on first use.</summary>
         private MeshTemplate? ShapeTemplate(string database, int chunkId)
@@ -1686,7 +1608,7 @@ public static class LevelAssembler
         }
 
         /// <summary>
-        /// Returns the shared unit quad for one sprite and tint, building it on first use.
+        ///     Returns the shared unit quad for one sprite and tint, building it on first use.
         /// </summary>
         private SpriteQuad ResolveQuad(string database, int chunkId, Vector4 tint)
         {
@@ -1752,7 +1674,7 @@ public static class LevelAssembler
                 TextureIndex = textureIndex,
                 DoubleSided = true,
                 Unlit = true,
-                AlphaMode = SpriteAlphaMode(texture, tint),
+                AlphaMode = SpriteAlphaMode(texture, tint)
             });
 
             var meshIndex = document.Meshes.Count;
@@ -1765,9 +1687,9 @@ public static class LevelAssembler
         }
 
         /// <summary>
-        /// How a sprite's alpha is drawn. Colour-keyed cut-outs alpha-test, which keeps depth
-        /// writes on where blending would make hundreds of overlapping canopies sort against each
-        /// other; a translucent tint has to blend regardless — that is what makes the atoms glow.
+        ///     How a sprite's alpha is drawn. Colour-keyed cut-outs alpha-test, which keeps depth
+        ///     writes on where blending would make hundreds of overlapping canopies sort against each
+        ///     other; a translucent tint has to blend regardless — that is what makes the atoms glow.
         /// </summary>
         private static ModelAlphaMode SpriteAlphaMode(ModelTexture texture, Vector4 tint)
         {
@@ -1780,18 +1702,21 @@ public static class LevelAssembler
         }
 
         /// <summary>
-        /// A 1×1 quad centred on the origin, facing +Z.
+        ///     A 1×1 quad centred on the origin, facing +Z.
         /// </summary>
         /// <remarks>
-        /// Unit-sized so that every placement of the same sprite shares one mesh and differs only by
-        /// its node transform — which is also what lets the viewer spin each copy to face the camera
-        /// independently.
+        ///     Unit-sized so that every placement of the same sprite shares one mesh and differs only by
+        ///     its node transform — which is also what lets the viewer spin each copy to face the camera
+        ///     independently.
         /// </remarks>
         private static ModelPrimitive BuildUnitQuad(string name, int materialIndex)
         {
             var normal = new Vector3(0f, 0f, 1f);
-            ModelVertex Corner(float x, float y, float u, float v) =>
-                new(new Vector3(x, y, 0f), normal, Vector4.One, new Vector2(u, v));
+
+            ModelVertex Corner(float x, float y, float u, float v)
+            {
+                return new ModelVertex(new Vector3(x, y, 0f), normal, Vector4.One, new Vector2(u, v));
+            }
 
             return new ModelPrimitive
             {
@@ -1802,9 +1727,9 @@ public static class LevelAssembler
                     Corner(-0.5f, -0.5f, 0f, 1f),
                     Corner(0.5f, -0.5f, 1f, 1f),
                     Corner(0.5f, 0.5f, 1f, 0f),
-                    Corner(-0.5f, 0.5f, 0f, 0f),
+                    Corner(-0.5f, 0.5f, 0f, 0f)
                 ],
-                Indices = [0, 1, 2, 0, 2, 3],
+                Indices = [0, 1, 2, 0, 2, 3]
             };
         }
 
@@ -1845,5 +1770,8 @@ public static class LevelAssembler
                 _warnings.Add(message);
             }
         }
+
+        /// <summary>One shared quad per sprite, with the aspect ratio its texture wants.</summary>
+        private readonly record struct SpriteQuad(int MeshIndex, float Aspect);
     }
 }

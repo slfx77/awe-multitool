@@ -1,12 +1,10 @@
 using AweMultitool.Core.Formats.Level;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Level;
 
 /// <summary>
-/// Acceptance gates for the scripting cross-reference index. The counts are exact so a resolution
-/// change — a case-sensitivity regression, a vocabulary edit — moves a number rather than passing.
+///     Acceptance gates for the scripting cross-reference index. The counts are exact so a resolution
+///     change — a case-sensitivity regression, a vocabulary edit — moves a number rather than passing.
 /// </summary>
 public sealed class GamScriptCatalogTests(TestPaths paths)
 {
@@ -47,14 +45,14 @@ public sealed class GamScriptCatalogTests(TestPaths paths)
         // and resolution and classification agree with each other.
         Assert.All(catalog.Links.Where(link => link.IsResolved), link =>
         {
-            Assert.Equal(link.TargetTag, link.Target!.Tag, ignoreCase: true);
+            Assert.Equal(link.TargetTag, link.Target!.Tag, true);
             Assert.Equal(GamScriptTargetKind.Entity, link.Kind);
         });
     }
 
     /// <summary>
-    /// No <c>.gam</c> row places Goddard — the engine spawns him in code — so the 39 references to
-    /// him are live wiring, and the catalogue must say so rather than reporting them dangling.
+    ///     No <c>.gam</c> row places Goddard — the engine spawns him in code — so the 39 references to
+    ///     him are live wiring, and the catalogue must say so rather than reporting them dangling.
     /// </summary>
     [CorpusFact]
     public void GoddardReferencesAreCodeSpawnedNotDangling()
@@ -92,9 +90,9 @@ public sealed class GamScriptCatalogTests(TestPaths paths)
     }
 
     /// <summary>
-    /// A door's <c>StartPoint</c> resolves in the level its own <c>LevelName</c> names, not in
-    /// whichever level happens to hold the tag first by file name. Both tags here exist in more
-    /// than one level, so a catalogue that ignores the hint picks the wrong one.
+    ///     A door's <c>StartPoint</c> resolves in the level its own <c>LevelName</c> names, not in
+    ///     whichever level happens to hold the tag first by file name. Both tags here exist in more
+    ///     than one level, so a catalogue that ignores the hint picks the wrong one.
     /// </summary>
     [CorpusFact]
     public void TheDoorIdiomPrefersTheLevelTheDoorNames()
@@ -107,19 +105,19 @@ public sealed class GamScriptCatalogTests(TestPaths paths)
         Assert.NotNull(level3);
         var yoke = catalog.OutgoingFrom(level3!, 71).Single(link => link.Property == "StartPoint");
         Assert.Equal("yoke4", yoke.TargetTag);
-        Assert.Equal("level1e", yoke.TargetLevel?.Stem, ignoreCase: true);
+        Assert.Equal("level1e", yoke.TargetLevel?.Stem, true);
 
         var level1E = catalog.FindLevel("level1e");
         Assert.NotNull(level1E);
         var octa = catalog.OutgoingFrom(level1E!, 43).Single(link => link.Property == "StartPoint");
         Assert.Equal("octa", octa.TargetTag);
-        Assert.Equal("Level3D", octa.TargetLevel?.Stem, ignoreCase: true);
+        Assert.Equal("Level3D", octa.TargetLevel?.Stem, true);
     }
 
     /// <summary>
-    /// The sequel's wiring, under the same rules. Its vocabulary is twelve names larger — the
-    /// catalogue carries the union — and without them a fifth of its scripting is invisible: the
-    /// twelve carry 426 of these links, <c>SendGoddardTo</c> and <c>DestObj</c> foremost.
+    ///     The sequel's wiring, under the same rules. Its vocabulary is twelve names larger — the
+    ///     catalogue carries the union — and without them a fifth of its scripting is invisible: the
+    ///     twelve carry 426 of these links, <c>SendGoddardTo</c> and <c>DestObj</c> foremost.
     /// </summary>
     [CorpusFact]
     public void TheSequelWiringResolvesToItsOwnKnownCounts()
@@ -147,16 +145,18 @@ public sealed class GamScriptCatalogTests(TestPaths paths)
     }
 
     /// <summary>
-    /// The first game's counts do not move when the sequel's vocabulary is added. The two name sets
-    /// barely overlap, which is what lets one catalogue serve both.
+    ///     The first game's counts do not move when the sequel's vocabulary is added. The two name sets
+    ///     barely overlap, which is what lets one catalogue serve both.
     /// </summary>
     [CorpusFact]
     public void TheSequelVocabularyDoesNotDisturbTheFirstGame()
     {
         Assert.SkipUnless(paths.HasCorpus, "Sample corpus not present.");
 
-        foreach (var added in (ReadOnlySpan<string>)[
-            "DestObj", "StartObj", "SendGoddardTo", "AttachTo", "ResetTrigger", "LinkedTag"])
+        foreach (var added in (ReadOnlySpan<string>)
+                 [
+                     "DestObj", "StartObj", "SendGoddardTo", "AttachTo", "ResetTrigger", "LinkedTag"
+                 ])
         {
             Assert.True(GamScriptCatalog.IsReferenceProperty(added), added);
         }
@@ -167,8 +167,8 @@ public sealed class GamScriptCatalogTests(TestPaths paths)
     }
 
     /// <summary>
-    /// <c>none</c> and <c>NULL</c> are designer defaults, not references; a catalogue that lists
-    /// them buries every real link under hundreds of placeholders.
+    ///     <c>none</c> and <c>NULL</c> are designer defaults, not references; a catalogue that lists
+    ///     them buries every real link under hundreds of placeholders.
     /// </summary>
     [CorpusFact]
     public void SentinelValuesAreNotLinks()

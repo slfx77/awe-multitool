@@ -1,6 +1,7 @@
 import struct
 import pe
-DIR = r'c:\Users\mmc99\source\repos\AweMultitool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
+from _paths import DATA1
+DIR = DATA1
 b, base, secs = pe.load(DIR + r'\OMT2.dll')
 
 SW = {0:'SW_HIDE',1:'SW_NORMAL',2:'SW_MINIMIZE',3:'SW_MAXIMIZE',4:'SW_NOACT',

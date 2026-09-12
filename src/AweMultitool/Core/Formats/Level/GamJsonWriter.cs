@@ -5,25 +5,25 @@ using System.Text.Json.Serialization;
 namespace AweMultitool.Core.Formats.Level;
 
 /// <summary>
-/// Renders a parsed level as JSON, one document per <c>.gam</c>. The CLI's <c>gam --json</c> and the
-/// Scripts tab's export both write through here, so their output is identical by construction.
+///     Renders a parsed level as JSON, one document per <c>.gam</c>. The CLI's <c>gam --json</c> and the
+///     Scripts tab's export both write through here, so their output is identical by construction.
 /// </summary>
 public static class GamJsonWriter
 {
     /// <summary>
-    /// Writing options for the JSON export.
+    ///     Writing options for the JSON export.
     /// </summary>
     /// <remarks>
-    /// The shipped data contains real NaNs — <c>level1_b.gam</c>'s <c>3GRO</c> declares
-    /// <c>ResetToStop</c> as one — and JSON has no literal for them. Without
-    /// <see cref="JsonNumberHandling.AllowNamedFloatingPointLiterals"/> the value is accepted into the
-    /// tree and then throws on serialisation, which took the export down after 5 of 30 levels. The
-    /// alternative, substituting zero, would silently turn a designer's "unset" into a real number.
+    ///     The shipped data contains real NaNs — <c>level1_b.gam</c>'s <c>3GRO</c> declares
+    ///     <c>ResetToStop</c> as one — and JSON has no literal for them. Without
+    ///     <see cref="JsonNumberHandling.AllowNamedFloatingPointLiterals" /> the value is accepted into the
+    ///     tree and then throws on serialisation, which took the export down after 5 of 30 levels. The
+    ///     alternative, substituting zero, would silently turn a designer's "unset" into a real number.
     /// </remarks>
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
-        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
+        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals
     };
 
     public static JsonObject ToJson(GamLevel level)
@@ -45,7 +45,7 @@ public static class GamJsonWriter
                     GamValueKind.Word or GamValueKind.Enumeration when property.IsCode =>
                         JsonValue.Create(property.Display()),
                     GamValueKind.Word or GamValueKind.Enumeration => JsonValue.Create(property.Word ?? 0),
-                    _ => JsonValue.Create("0x" + Convert.ToHexString(property.Raw)),
+                    _ => JsonValue.Create("0x" + Convert.ToHexString(property.Raw))
                 };
             }
 
@@ -53,7 +53,7 @@ public static class GamJsonWriter
             {
                 ["class"] = entity.ClassCode,
                 ["tag"] = entity.Tag,
-                ["properties"] = properties,
+                ["properties"] = properties
             });
         }
 
@@ -61,11 +61,11 @@ public static class GamJsonWriter
         {
             ["levelId"] = level.LevelId,
             ["objectCount"] = level.Objects.Count,
-            ["objects"] = objects,
+            ["objects"] = objects
         };
     }
 
-    /// <summary>Writes <paramref name="level"/> as <c>&lt;stem&gt;.json</c> under a directory.</summary>
+    /// <summary>Writes <paramref name="level" /> as <c>&lt;stem&gt;.json</c> under a directory.</summary>
     /// <returns>The path written.</returns>
     public static string Write(GamLevel level, string sourceFileName, string outputDirectory)
     {
@@ -76,9 +76,9 @@ public static class GamJsonWriter
     }
 
     /// <summary>
-    /// Writes <paramref name="level"/> to an exact path, creating the directory. Callers exporting
-    /// a whole scan pass a path that keeps the source tree's shape — level file names repeat
-    /// between installs, so flattening them onto their stems overwrites silently.
+    ///     Writes <paramref name="level" /> to an exact path, creating the directory. Callers exporting
+    ///     a whole scan pass a path that keeps the source tree's shape — level file names repeat
+    ///     between installs, so flattening them onto their stems overwrites silently.
     /// </summary>
     public static void WriteTo(GamLevel level, string outputPath)
     {

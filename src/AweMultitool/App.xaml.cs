@@ -23,20 +23,13 @@ public sealed partial class App : Application
     public Window? MainWindow { get; private set; }
 
     /// <summary>
-    /// Folder given on the command line, opened automatically at startup. Lets the app be pointed at
-    /// an extracted game without going through the picker.
+    ///     Folder or archive given on the command line, opened automatically at startup. Lets the app be pointed at
+    ///     an extracted game without going through the picker.
     /// </summary>
-    public static string? StartupFolder { get; set; }
+    public static string? StartupSource { get; set; }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        // Seeded before the window builds its tabs, so whichever one starts visible opens the
-        // folder immediately and the rest inherit it when they are first shown.
-        if (StartupFolder is { } folder && Directory.Exists(folder))
-        {
-            SharedFolder.Set(folder);
-        }
-
         MainWindow = new MainWindow();
         MainWindow.Activate();
     }

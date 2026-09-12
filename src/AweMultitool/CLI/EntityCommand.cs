@@ -18,23 +18,23 @@ public static class EntityCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "A level file, a .def, a .txt script, or a directory of them",
+            Description = "A level file, a .def, a .txt script, or a directory of them"
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Write each file's decoded contents as text into this directory",
+            Description = "Write each file's decoded contents as text into this directory"
         };
         var jsonOption = new Option<string?>("-j", "--json")
         {
-            Description = "Write each level file's objects as JSON into this directory",
+            Description = "Write each level file's objects as JSON into this directory"
         };
         var gridOption = new Option<string?>("-g", "--grid")
         {
-            Description = "Write each level's 512x512 walk grid as a PNG into this directory",
+            Description = "Write each level's 512x512 walk grid as a PNG into this directory"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "List every object rather than a census",
+            Description = "List every object rather than a census"
         };
 
         var command = new Command("entity", "Read generation-4 level files, class descriptions and scripts");
@@ -94,7 +94,7 @@ public static class EntityCommand
             .. Gen4Catalog.Levelfiles(input)
                 .Concat(Gen4Catalog.Defs(input))
                 .Concat(Gen4Catalog.Scripts(input))
-                .Order(StringComparer.OrdinalIgnoreCase),
+                .Order(StringComparer.OrdinalIgnoreCase)
         ];
     }
 
@@ -328,7 +328,7 @@ public static class EntityCommand
                 var properties = new JsonObject();
                 foreach (var (key, value) in entity.Properties)
                 {
-                    properties[key] = value;   // last-wins, as JSON keys are unique
+                    properties[key] = value; // last-wins, as JSON keys are unique
                 }
 
                 objects.Add(new JsonObject
@@ -339,7 +339,7 @@ public static class EntityCommand
                     ["name"] = entity.Name,
                     ["tail"] = entity.TailLength,
                     ["animCount"] = entity.AnimCount,
-                    ["properties"] = properties,
+                    ["properties"] = properties
                 });
             }
 
@@ -349,7 +349,7 @@ public static class EntityCommand
                 ["version"] = level.Version,
                 ["complete"] = level.IsComplete,
                 ["hasWalkGrid"] = level.HasWalkGrid,
-                ["objects"] = objects,
+                ["objects"] = objects
             };
         }
 

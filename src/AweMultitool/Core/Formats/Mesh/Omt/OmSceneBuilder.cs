@@ -6,20 +6,20 @@ using AweMultitool.Core.Formats.Omt;
 namespace AweMultitool.Core.Formats.Mesh.Omt;
 
 /// <summary>
-/// Turns the geometry inside an OMT container into a <see cref="ModelDocument"/>.
+///     Turns the geometry inside an OMT container into a <see cref="ModelDocument" />.
 /// </summary>
 /// <remarks>
-/// A level is just every <c>3DSh</c> chunk in its container: the shapes are already stored in level
-/// world coordinates, so assembling one is a merge rather than a placement problem. Materials and
-/// textures are shared across shapes, so both are cached by chunk id.
+///     A level is just every <c>3DSh</c> chunk in its container: the shapes are already stored in level
+///     world coordinates, so assembling one is a merge rather than a placement problem. Materials and
+///     textures are shared across shapes, so both are cached by chunk id.
 /// </remarks>
 public static class OmSceneBuilder
 {
     /// <summary>Builds a document containing every shape in the container.</summary>
     /// <param name="includeCollision">
-    /// Include polygons with no material. The engine skips these — a null material means "not drawn" —
-    /// and in this game they are the <c>BLOCKING_*</c> collision volumes, which enclose the level and
-    /// would hide it if rendered.
+    ///     Include polygons with no material. The engine skips these — a null material means "not drawn" —
+    ///     and in this game they are the <c>BLOCKING_*</c> collision volumes, which enclose the level and
+    ///     would hide it if rendered.
     /// </param>
     public static ModelDocument BuildScene(ReadOnlySpan<byte> omt, string name, bool includeCollision = false)
     {
@@ -130,7 +130,7 @@ public static class OmSceneBuilder
                 Name = $"{shape.Name}_mat{group.Key}",
                 MaterialIndex = materialIndex,
                 Vertices = [.. vertices],
-                Indices = [.. indices],
+                Indices = [.. indices]
             });
         }
 
@@ -138,11 +138,11 @@ public static class OmSceneBuilder
     }
 
     /// <summary>
-    /// Emits one polygon as a triangle fan, converting from the engine's coordinate system to glTF's.
+    ///     Emits one polygon as a triangle fan, converting from the engine's coordinate system to glTF's.
     /// </summary>
     /// <remarks>
-    /// Corners are duplicated per polygon because UVs differ between faces sharing a vertex;
-    /// <see cref="Conversion.GltfNormalSmoother"/> repairs the resulting faceted shading later.
+    ///     Corners are duplicated per polygon because UVs differ between faces sharing a vertex;
+    ///     <see cref="Conversion.GltfNormalSmoother" /> repairs the resulting faceted shading later.
     /// </remarks>
     private static void AppendPolygon(
         OmPolygon polygon, OmShape shape, List<ModelVertex> vertices, List<int> indices)
@@ -193,16 +193,19 @@ public static class OmSceneBuilder
     }
 
     /// <summary>
-    /// Converts an engine-space vector to glTF space.
+    ///     Converts an engine-space vector to glTF space.
     /// </summary>
     /// <remarks>
-    /// The assets come from 3ds Max, which is right-handed Z-up. Open Media Toolkit stores them Y-up
-    /// by swapping Y and Z, and that swap flips handedness — hence its left-handed DirectX renderer.
-    /// glTF is right-handed Y-up, so composing Max to glTF gives <c>(x, y, z) -&gt; (x, z, -y)</c> in
-    /// Max terms, which in the engine's already-swapped axes is simply a negated Z. Importing the
-    /// coordinates unchanged mirrors the entire scene.
+    ///     The assets come from 3ds Max, which is right-handed Z-up. Open Media Toolkit stores them Y-up
+    ///     by swapping Y and Z, and that swap flips handedness — hence its left-handed DirectX renderer.
+    ///     glTF is right-handed Y-up, so composing Max to glTF gives <c>(x, y, z) -&gt; (x, z, -y)</c> in
+    ///     Max terms, which in the engine's already-swapped axes is simply a negated Z. Importing the
+    ///     coordinates unchanged mirrors the entire scene.
     /// </remarks>
-    private static Vector3 ToGltf(Vector3 value) => value with { Z = -value.Z };
+    private static Vector3 ToGltf(Vector3 value)
+    {
+        return value with { Z = -value.Z };
+    }
 
     private static int ResolveMaterial(
         ReadOnlySpan<byte> omt,
@@ -247,7 +250,7 @@ public static class OmSceneBuilder
             // rectangle wound both ways 66 times over, invisible in-game and speckling here.
             DoubleSided = false,
             Unlit = true,
-            AlphaMode = ResolveAlphaMode(parsed.Alpha, texture),
+            AlphaMode = ResolveAlphaMode(parsed.Alpha, texture)
         };
 
         var index = document.Materials.Count;
@@ -257,18 +260,18 @@ public static class OmSceneBuilder
     }
 
     /// <summary>
-    /// Chooses a glTF alpha mode.
+    ///     Chooses a glTF alpha mode.
     /// </summary>
     /// <remarks>
-    /// Canvases store transparency as a colour key rather than a gradient, so a keyed texture wants
-    /// alpha <em>testing</em>, not blending — MASK keeps depth writes on, where BLEND would disable
-    /// them and make the level z-fight against itself. A material-level alpha that rounds to a full
-    /// byte is treated as opaque. A texture with a real alpha ramp has to blend regardless, since
-    /// alpha testing has no partial coverage to give it.
+    ///     Canvases store transparency as a colour key rather than a gradient, so a keyed texture wants
+    ///     alpha <em>testing</em>, not blending — MASK keeps depth writes on, where BLEND would disable
+    ///     them and make the level z-fight against itself. A material-level alpha that rounds to a full
+    ///     byte is treated as opaque. A texture with a real alpha ramp has to blend regardless, since
+    ///     alpha testing has no partial coverage to give it.
     /// </remarks>
     private static ModelAlphaMode ResolveAlphaMode(float materialAlpha, ModelTexture? texture)
     {
-        if (materialAlpha < 1f - (1f / 255f) || texture?.HasSoftAlpha == true)
+        if (materialAlpha < 1f - 1f / 255f || texture?.HasSoftAlpha == true)
         {
             return ModelAlphaMode.Blend;
         }

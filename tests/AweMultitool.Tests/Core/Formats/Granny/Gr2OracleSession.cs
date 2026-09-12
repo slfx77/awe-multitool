@@ -7,9 +7,9 @@ namespace AweMultitool.Tests.Core.Formats.Granny;
 /// <summary>A persistent x86 subprocess connection to the developer-only shipped-runtime oracle.</summary>
 internal sealed class Gr2OracleSession : IDisposable
 {
-    private readonly Process _process;
     private readonly Stream _input;
     private readonly Stream _output;
+    private readonly Process _process;
     private readonly Task<string> _standardError;
 
     public Gr2OracleSession(string x86Dotnet, string oracle, string runtime)
@@ -20,17 +20,31 @@ internal sealed class Gr2OracleSession : IDisposable
             CreateNoWindow = true,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
-            RedirectStandardError = true,
+            RedirectStandardError = true
         };
         start.ArgumentList.Add(oracle);
         start.ArgumentList.Add("--dll");
         start.ArgumentList.Add(runtime);
         start.ArgumentList.Add("--framed");
         _process = Process.Start(start) ??
-            throw new InvalidOperationException("Could not start Granny2Oracle.");
+                   throw new InvalidOperationException("Could not start Granny2Oracle.");
         _input = _process.StandardInput.BaseStream;
         _output = _process.StandardOutput.BaseStream;
         _standardError = _process.StandardError.ReadToEndAsync();
+    }
+
+    public void Dispose()
+    {
+        _input.Dispose();
+        if (!_process.WaitForExit(5_000))
+        {
+            _process.Kill(true);
+            _process.WaitForExit();
+        }
+
+        _output.Dispose();
+        _ = _standardError.GetAwaiter().GetResult();
+        _process.Dispose();
     }
 
     public byte[] Decode(Gr2Section section)
@@ -60,19 +74,5 @@ internal sealed class Gr2OracleSession : IDisposable
         var expanded = new byte[size];
         _output.ReadExactly(expanded);
         return expanded;
-    }
-
-    public void Dispose()
-    {
-        _input.Dispose();
-        if (!_process.WaitForExit(5_000))
-        {
-            _process.Kill(entireProcessTree: true);
-            _process.WaitForExit();
-        }
-
-        _output.Dispose();
-        _ = _standardError.GetAwaiter().GetResult();
-        _process.Dispose();
     }
 }

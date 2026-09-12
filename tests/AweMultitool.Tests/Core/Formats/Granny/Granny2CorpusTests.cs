@@ -1,6 +1,4 @@
 using AweMultitool.Core.Formats.Granny;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
@@ -39,9 +37,9 @@ public sealed class Granny2CorpusTests(TestPaths paths)
 
                 Assert.Equal(data.Length, container.TotalSize);
                 Assert.True(container.RootTypeDefinition.Offset <
-                    container.Sections[container.RootTypeDefinition.Section].ExpandedDataSize);
+                            container.Sections[container.RootTypeDefinition.Section].ExpandedDataSize);
                 Assert.True(container.RootObject.Offset <
-                    container.Sections[container.RootObject.Section].ExpandedDataSize);
+                            container.Sections[container.RootObject.Section].ExpandedDataSize);
 
                 if (container.HeaderSize == 352 && container.Sections.Count == 6)
                 {
@@ -89,6 +87,7 @@ public sealed class Granny2CorpusTests(TestPaths paths)
                             {
                                 populatedTextureSections++;
                             }
+
                             break;
                         case Gr2Compression.Oodle0:
                             oodle0Sections++;

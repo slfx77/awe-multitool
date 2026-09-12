@@ -23,16 +23,9 @@
 
 namespace AweMultitool.Core.Formats.Bink;
 
-/// <summary>Selects the format-specific quantization matrix for a Bink DCT block.</summary>
-internal enum BinkQuantizationKind
-{
-    Intra,
-    Inter,
-}
-
 /// <summary>
-/// Reconstructs Bink 8-by-8 pixel blocks. Entropy bundles and container parsing deliberately live
-/// outside this class; this class owns only coefficient, inverse-transform, and pixel-plane math.
+///     Reconstructs Bink 8-by-8 pixel blocks. Entropy bundles and container parsing deliberately live
+///     outside this class; this class owns only coefficient, inverse-transform, and pixel-plane math.
 /// </summary>
 internal static partial class BinkDsp
 {
@@ -57,9 +50,9 @@ internal static partial class BinkDsp
     }
 
     /// <summary>
-    /// Reads and unquantizes the AC coefficients for a DCT block whose DC coefficient is already in
-    /// <paramref name="block"/>[0]. Returns the effective quantizer index. An
-    /// <paramref name="initialQuantizer"/> of -1 reads that index from the bitstream.
+    ///     Reads and unquantizes the AC coefficients for a DCT block whose DC coefficient is already in
+    ///     <paramref name="block" />[0]. Returns the effective quantizer index. An
+    ///     <paramref name="initialQuantizer" /> of -1 reads that index from the bitstream.
     /// </summary>
     public static int ReadDctCoefficients(
         BinkBitReader reader,
@@ -341,7 +334,7 @@ internal static partial class BinkDsp
         GetVisibleRegion(plane.Length, width, height, stride, x, y, BlockSide, out var columns, out var rows);
         for (var row = 0; row < rows; row++)
         {
-            plane.Slice(((y + row) * stride) + x, columns).Fill(value);
+            plane.Slice((y + row) * stride + x, columns).Fill(value);
         }
     }
 
@@ -366,7 +359,7 @@ internal static partial class BinkDsp
         for (var row = 0; row < rows; row++)
         {
             var pattern = rowPatterns[row];
-            var destination = ((y + row) * stride) + x;
+            var destination = (y + row) * stride + x;
             for (var column = 0; column < columns; column++)
             {
                 plane[destination + column] = ((pattern >> column) & 1) == 0
@@ -391,7 +384,7 @@ internal static partial class BinkDsp
         for (var row = 0; row < rows; row++)
         {
             pixels.Slice(row * BlockSide, columns).CopyTo(
-                plane.Slice(((y + row) * stride) + x, columns));
+                plane.Slice((y + row) * stride + x, columns));
         }
     }
 
@@ -409,7 +402,7 @@ internal static partial class BinkDsp
         GetVisibleRegion(plane.Length, width, height, stride, x, y, BlockSide, out var columns, out var rows);
         for (var row = 0; row < rows; row++)
         {
-            var destination = ((y + row) * stride) + x;
+            var destination = (y + row) * stride + x;
             var source = row * BlockSide;
             for (var column = 0; column < columns; column++)
             {
@@ -457,7 +450,7 @@ internal static partial class BinkDsp
         Span<byte> snapshot = stackalloc byte[BlockArea];
         for (var row = 0; row < rows; row++)
         {
-            sourcePlane.Slice(((sourceY + row) * sourceStride) + sourceX, columns)
+            sourcePlane.Slice((sourceY + row) * sourceStride + sourceX, columns)
                 .CopyTo(snapshot.Slice(row * BlockSide, columns));
         }
 
@@ -465,7 +458,7 @@ internal static partial class BinkDsp
         {
             snapshot.Slice(row * BlockSide, columns).CopyTo(
                 destinationPlane.Slice(
-                    ((destinationY + row) * destinationStride) + destinationX,
+                    (destinationY + row) * destinationStride + destinationX,
                     columns));
         }
     }
@@ -493,7 +486,7 @@ internal static partial class BinkDsp
             out var rows);
         for (var row = 0; row < rows; row++)
         {
-            var destination = ((y + row) * stride) + x;
+            var destination = (y + row) * stride + x;
             var sourceRow = (row >> 1) * BlockSide;
             for (var column = 0; column < columns; column++)
             {
@@ -518,7 +511,7 @@ internal static partial class BinkDsp
         GetVisibleRegion(plane.Length, width, height, stride, x, y, BlockSide, out var columns, out var rows);
         for (var row = 0; row < rows; row++)
         {
-            var destination = ((y + row) * stride) + x;
+            var destination = (y + row) * stride + x;
             var source = row * BlockSide;
             for (var column = 0; column < columns; column++)
             {
@@ -543,7 +536,7 @@ internal static partial class BinkDsp
         GetVisibleRegion(plane.Length, width, height, stride, x, y, BlockSide, out var columns, out var rows);
         for (var row = 0; row < rows; row++)
         {
-            var destination = ((y + row) * stride) + x;
+            var destination = (y + row) * stride + x;
             var source = row * BlockSide;
             for (var column = 0; column < columns; column++)
             {
@@ -735,8 +728,10 @@ internal static partial class BinkDsp
         }
     }
 
-    private static int MultiplyQuantized(int value, uint quantizer) =>
-        unchecked((int)((uint)value * quantizer)) >> 11;
+    private static int MultiplyQuantized(int value, uint quantizer)
+    {
+        return unchecked((int)((uint)value * quantizer)) >> 11;
+    }
 
     private static void InverseDct(ReadOnlySpan<int> coefficients, Span<int> pixels)
     {
@@ -753,19 +748,19 @@ internal static partial class BinkDsp
             {
                 for (var row = 0; row < BlockSide; row++)
                 {
-                    temporary[(row * BlockSide) + column] = coefficients[column];
+                    temporary[row * BlockSide + column] = coefficients[column];
                 }
             }
             else
             {
-                IdctTransform(coefficients, column, BlockSide, temporary, column, BlockSide, round: false);
+                IdctTransform(coefficients, column, BlockSide, temporary, column, BlockSide, false);
             }
         }
 
         for (var row = 0; row < BlockSide; row++)
         {
             var offset = row * BlockSide;
-            IdctTransform(temporary, offset, 1, pixels, offset, 1, round: true);
+            IdctTransform(temporary, offset, 1, pixels, offset, 1, true);
         }
     }
 
@@ -782,12 +777,12 @@ internal static partial class BinkDsp
         {
             var s0 = source[sourceOffset];
             var s1 = source[sourceOffset + sourceStep];
-            var s2 = source[sourceOffset + (2 * sourceStep)];
-            var s3 = source[sourceOffset + (3 * sourceStep)];
-            var s4 = source[sourceOffset + (4 * sourceStep)];
-            var s5 = source[sourceOffset + (5 * sourceStep)];
-            var s6 = source[sourceOffset + (6 * sourceStep)];
-            var s7 = source[sourceOffset + (7 * sourceStep)];
+            var s2 = source[sourceOffset + 2 * sourceStep];
+            var s3 = source[sourceOffset + 3 * sourceStep];
+            var s4 = source[sourceOffset + 4 * sourceStep];
+            var s5 = source[sourceOffset + 5 * sourceStep];
+            var s6 = source[sourceOffset + 6 * sourceStep];
+            var s7 = source[sourceOffset + 7 * sourceStep];
 
             var a0 = s0 + s4;
             var a1 = s0 - s4;
@@ -814,8 +809,10 @@ internal static partial class BinkDsp
         }
     }
 
-    private static int MultiplyIdct(int coefficient, int value) =>
-        unchecked(coefficient * value) >> 11;
+    private static int MultiplyIdct(int coefficient, int value)
+    {
+        return unchecked(coefficient * value) >> 11;
+    }
 
     private static void StoreTransform(
         Span<int> destination,
@@ -825,7 +822,7 @@ internal static partial class BinkDsp
         int value,
         bool round)
     {
-        destination[offset + (index * step)] = round
+        destination[offset + index * step] = round
             ? unchecked(value + 0x7f) >> 8
             : value;
     }
@@ -876,7 +873,7 @@ internal static partial class BinkDsp
                 $"Plane stride {stride} is smaller than its width {width}.");
         }
 
-        var requiredLength = ((long)(height - 1) * stride) + width;
+        var requiredLength = (long)(height - 1) * stride + width;
         if (requiredLength > planeLength)
         {
             throw new ArgumentException(
@@ -902,6 +899,8 @@ internal static partial class BinkDsp
         }
     }
 
-    private static void RequireBlock<T>(Span<T> block, string parameterName) =>
+    private static void RequireBlock<T>(Span<T> block, string parameterName)
+    {
         RequireBlock((ReadOnlySpan<T>)block, parameterName);
+    }
 }

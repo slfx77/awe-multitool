@@ -4,10 +4,10 @@ namespace AweMultitool.Core.Formats.Granny;
 
 /// <summary>Decodes Granny's legacy Oodle1 section format.</summary>
 /// <remarks>
-/// This is the old Granny-specific LZ/arithmetic codec, not the modern RAD Oodle library. The
-/// implementation is a C# adaptation of CarbonEngineJS's Boost-licensed port of the nwn2mdk
-/// decoder. CarbonEngineJS was retrieved at commit
-/// <c>c88e9c63016b30cb021e7f204ba7af6f6f58b2d7</c>. See THIRD-PARTY-NOTICES.md.
+///     This is the old Granny-specific LZ/arithmetic codec, not the modern RAD Oodle library. The
+///     implementation is a C# adaptation of CarbonEngineJS's Boost-licensed port of the nwn2mdk
+///     decoder. CarbonEngineJS was retrieved at commit
+///     <c>c88e9c63016b30cb021e7f204ba7af6f6f58b2d7</c>. See THIRD-PARTY-NOTICES.md.
 /// </remarks>
 public static class Gr2Oodle1Decoder
 {
@@ -19,7 +19,7 @@ public static class Gr2Oodle1Decoder
 
     private static readonly int[] LongBackReferenceSizes = [128, 192, 256, 512];
 
-    /// <summary>Expands one section whose compression value is <see cref="Gr2Compression.Oodle1"/>.</summary>
+    /// <summary>Expands one section whose compression value is <see cref="Gr2Compression.Oodle1" />.</summary>
     public static byte[] Decode(Gr2Section section)
     {
         ArgumentNullException.ThrowIfNull(section);
@@ -97,14 +97,17 @@ public static class Gr2Oodle1Decoder
         byte SizeCount2,
         byte SizeCount3)
     {
-        public byte SizeCount(int index) => index switch
+        public byte SizeCount(int index)
         {
-            0 => SizeCount0,
-            1 => SizeCount1,
-            2 => SizeCount2,
-            3 => SizeCount3,
-            _ => throw new ArgumentOutOfRangeException(nameof(index)),
-        };
+            return index switch
+            {
+                0 => SizeCount0,
+                1 => SizeCount1,
+                2 => SizeCount2,
+                3 => SizeCount3,
+                _ => throw new ArgumentOutOfRangeException(nameof(index))
+            };
+        }
 
         public static Parameters Read(ReadOnlySpan<byte> data)
         {
@@ -121,10 +124,10 @@ public static class Gr2Oodle1Decoder
 
     private sealed class ArithmeticDecoder(byte[] stream)
     {
-        private int _position;
-        private uint _numerator = (uint)(stream[0] >> 1);
         private uint _denominator = 0x80;
         private uint _nextDenominator;
+        private uint _numerator = (uint)(stream[0] >> 1);
+        private int _position;
 
         public int ReadCumulative(int maximum)
         {
@@ -154,27 +157,30 @@ public static class Gr2Oodle1Decoder
 
         public int Commit(int maximum, int value, int width)
         {
-            _numerator = unchecked(_numerator - (_nextDenominator * (uint)value));
+            _numerator = unchecked(_numerator - _nextDenominator * (uint)value);
             _denominator = value + width < maximum
                 ? _nextDenominator * (uint)width
-                : unchecked(_denominator - (_nextDenominator * (uint)value));
+                : unchecked(_denominator - _nextDenominator * (uint)value);
             return value;
         }
 
-        public int DecodeAndCommit(int maximum) => Commit(maximum, ReadCumulative(maximum), 1);
+        public int DecodeAndCommit(int maximum)
+        {
+            return Commit(maximum, ReadCumulative(maximum), 1);
+        }
     }
 
     private sealed class WeightedWindow
     {
         private readonly int _countCap;
         private readonly uint _increaseCap;
-        private readonly uint _weightRebuild;
         private readonly List<ushort> _ranges = [0, 0x4000];
         private readonly List<ushort> _values = [0];
+        private readonly uint _weightRebuild;
         private readonly List<ushort> _weights = [4];
-        private uint _total = 4;
         private uint _increase = 4;
         private uint _rangeRebuild = 8;
+        private uint _total = 4;
 
         public WeightedWindow(int maximumValue, int countCap)
         {
@@ -257,12 +263,12 @@ public static class Gr2Oodle1Decoder
         private void RebuildRanges()
         {
             _ranges.Clear();
-            var rangeWeight = (8u * 0x4000u) / _total;
+            var rangeWeight = 8u * 0x4000u / _total;
             uint rangeStart = 0;
             foreach (var weight in _weights)
             {
                 _ranges.Add(checked((ushort)rangeStart));
-                rangeStart += ((uint)weight * rangeWeight) / 8;
+                rangeStart += weight * rangeWeight / 8;
             }
 
             _ranges.Add(0x4000);
@@ -327,24 +333,24 @@ public static class Gr2Oodle1Decoder
 
     private sealed class Dictionary
     {
-        private readonly int _decodedValueMax;
         private readonly int _backReferenceValueMax;
+        private readonly int _decodedValueMax;
+        private readonly WeightedWindow[] _decodedWindows;
+        private readonly WeightedWindow _highBitWindow;
         private readonly int _lowBitValueMax;
         private readonly WeightedWindow _lowBitWindow;
-        private readonly WeightedWindow _highBitWindow;
         private readonly WeightedWindow[] _midBitWindows;
-        private readonly WeightedWindow[] _decodedWindows;
         private readonly WeightedWindow[] _sizeWindows;
-        private int _decodedSize;
         private int _backReferenceSize;
+        private int _decodedSize;
 
         public Dictionary(Parameters parameters)
         {
             _decodedValueMax = parameters.DecodedValueMax;
             _backReferenceValueMax = parameters.BackReferenceValueMax;
             _lowBitValueMax = Math.Min(_backReferenceValueMax + 1, 4);
-            var midBitValueMax = Math.Min((_backReferenceValueMax / 4) + 1, 256);
-            var highBitValueMax = (_backReferenceValueMax / 1024) + 1;
+            var midBitValueMax = Math.Min(_backReferenceValueMax / 4 + 1, 256);
+            var highBitValueMax = _backReferenceValueMax / 1024 + 1;
 
             _lowBitWindow = new WeightedWindow(_lowBitValueMax - 1, _lowBitValueMax);
             _highBitWindow = new WeightedWindow(highBitValueMax - 1, parameters.HighBitCount + 1);
@@ -366,7 +372,7 @@ public static class Gr2Oodle1Decoder
             {
                 for (var index = 0; index < 16; index++)
                 {
-                    _sizeWindows[(group * 16) + index] =
+                    _sizeWindows[group * 16 + index] =
                         new WeightedWindow(64, parameters.SizeCount(3 - group));
                 }
             }
@@ -383,7 +389,7 @@ public static class Gr2Oodle1Decoder
                 sizeSymbol = sizeSymbol with
                 {
                     Value = sizeWindow.StoreValue(
-                        sizeSymbol.NewIndex, decoder.DecodeAndCommit(_sizeWindows.Length)),
+                        sizeSymbol.NewIndex, decoder.DecodeAndCommit(_sizeWindows.Length))
                 };
             }
 
@@ -397,7 +403,7 @@ public static class Gr2Oodle1Decoder
                     literal = literal with
                     {
                         Value = literalWindow.StoreValue(
-                            literal.NewIndex, decoder.DecodeAndCommit(_decodedValueMax)),
+                            literal.NewIndex, decoder.DecodeAndCommit(_decodedValueMax))
                     };
                 }
 
@@ -418,7 +424,7 @@ public static class Gr2Oodle1Decoder
 
             var low = DecodeValue(_lowBitWindow, decoder, _lowBitValueMax);
             var high = DecodeValue(
-                _highBitWindow, decoder, (backReferenceRange / 1024) + 1);
+                _highBitWindow, decoder, backReferenceRange / 1024 + 1);
             if ((uint)high >= (uint)_midBitWindows.Length)
             {
                 throw new InvalidDataException("Oodle1 high back-reference symbol is invalid.");
@@ -426,7 +432,7 @@ public static class Gr2Oodle1Decoder
 
             var middleWindow = _midBitWindows[high];
             var middle = DecodeValue(
-                middleWindow, decoder, Math.Min((backReferenceRange / 4) + 1, 256));
+                middleWindow, decoder, Math.Min(backReferenceRange / 4 + 1, 256));
             var offset = (high << 10) + (middle << 2) + low + 1;
             if (offset > cursor || cursor > output.Length - copyLength)
             {

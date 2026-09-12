@@ -33,7 +33,7 @@ or, equivalently, straight through the generalised script:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\ghidra\run_import.ps1 `
-    -Project Neutron -Build "Jimmy Neutron Boy Genius (2001-10-1, PC - Final)" `
+    -Project Neutron -Build "Jimmy Neutron Boy Genius (2001-10-2, PC - Final)" `
     -Target Neutron.exe, NeutronSW.exe, OMT2.dll
 ```
 

@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.Diagnostics;
+using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Audio;
 using AweMultitool.Core.Formats.Omt;
 using Spectre.Console;
@@ -7,8 +8,8 @@ using Spectre.Console;
 namespace AweMultitool.CLI;
 
 /// <summary>
-/// Lists and extracts OMT <c>Wave</c> chunks and loose RIFF files, with the authoring metadata their
-/// payloads carry.
+///     Lists and extracts OMT <c>Wave</c> chunks and loose RIFF files, with the authoring metadata their
+///     payloads carry.
 /// </summary>
 public static class AudioCommand
 {
@@ -16,20 +17,20 @@ public static class AudioCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "An .omt/.wav/.sbv file, or a directory containing them",
+            Description = "An .omt/.wav/.sbv file, or a directory containing them"
         };
         var outputOption = new Option<string>("-o", "--output")
         {
             Description = "Output directory for extracted .wav files",
-            DefaultValueFactory = _ => "TestOutput",
+            DefaultValueFactory = _ => "TestOutput"
         };
         var listOption = new Option<bool>("-l", "--list")
         {
-            Description = "List sounds without extracting them",
+            Description = "List sounds without extracting them"
         };
         var metadataOption = new Option<bool>("-m", "--metadata")
         {
-            Description = "Show loop points, cue markers and INFO credits",
+            Description = "Show loop points, cue markers and INFO credits"
         };
 
         var command = new Command("audio", "List or extract game sounds as RIFF WAVE files");
@@ -193,7 +194,7 @@ public static class AudioCommand
             return 0;
         }
 
-        var destination = Core.Formats.Archives.ArchiveExtractionPath.Resolve(output, outputName + ".wav");
+        var destination = ArchiveExtractionPath.Resolve(output, outputName + ".wav");
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         File.WriteAllBytes(destination, payload);
         return 0;

@@ -1,100 +1,45 @@
 using AweMultitool.Core.BinaryIO;
+using AweMultitool.Core.Formats.Omt;
 
 namespace AweMultitool.Core.Formats.Canvas;
 
-/// <summary>A decoded canvas: 8-bit RGBA, top-left origin, <c>Width * Height * 4</c> bytes.</summary>
-public sealed record CanvasImage(int Width, int Height, int Depth, byte[] Rgba);
-
-/// <summary>How an image stores the pixels a viewer must not draw.</summary>
-public enum TransparencyKind
-{
-    /// <summary>Opaque, or the header does not say.</summary>
-    None,
-
-    /// <summary>
-    /// A colour key. <see cref="OmCvDecoder"/> emits alpha <c>0x00</c> or <c>0xFF</c> and nothing
-    /// between, leaving the key colour in RGB; a PNG <c>tRNS</c> chunk means the same thing.
-    /// </summary>
-    ColorKey,
-
-    /// <summary>A real per-pixel alpha channel, which may hold any value in between.</summary>
-    AlphaChannel,
-}
-
 /// <summary>
-/// The storage facts that belong to an OMT <c>Canv</c> chunk and to nothing else.
-/// </summary>
-/// <param name="PackUnitSize">RLE unit width in bytes: 1, 2 or 4.</param>
-/// <param name="PaletteKind"><c>OmPa</c>, <c>OPa2</c>, or <c>none</c> for the 1602 unpalettised canvases.</param>
-public sealed record OmtCanvasInfo(
-    int RowBytes,
-    int Version,
-    int PackUnitSize,
-    string PaletteKind,
-    int PaletteEntries);
-
-/// <summary>
-/// What an image declares, read without unpacking the pixels.
+///     Decoder for Open Media Toolkit canvas chunks — the <c>Canv</c> payloads inside <c>.omt</c> files,
+///     identified by an <c>OmCv</c> or <c>OmMC</c> magic.
 /// </summary>
 /// <remarks>
-/// <para>
-/// <paramref name="Omt"/> is null for anything that is not a <c>Canv</c> chunk, and that nullability
-/// is the point of the split. A loose file used to fake row stride, pack mode and palette as zeros,
-/// so a browser had no way to tell a declared zero from an absent one — which made the gallery's
-/// depth and size filters lie about every loose file and grew an origin special case at two call
-/// sites to hide it.
-/// </para>
-/// <para>
-/// <paramref name="Transparency"/> is <em>declared</em>, not measured: it says the store carries a
-/// mechanism, not that any pixel uses it. The measured question is
-/// <c>EncodedTexture.HasTransparency</c>, and the model pipeline asks that one instead, because
-/// assuming transparency costs a texture its anti-aliasing.
-/// </para>
-/// </remarks>
-public sealed record CanvasInfo(
-    int Width,
-    int Height,
-    int Depth,
-    TransparencyKind Transparency,
-    OmtCanvasInfo? Omt = null)
-{
-    /// <summary>Whether the image declares any way of being see-through.</summary>
-    public bool HasTransparency => Transparency != TransparencyKind.None;
-}
-
-/// <summary>
-/// Decoder for Open Media Toolkit canvas chunks — the <c>Canv</c> payloads inside <c>.omt</c> files,
-/// identified by an <c>OmCv</c> or <c>OmMC</c> magic.
-/// </summary>
-/// <remarks>
-/// <para>Specification and evidence trail: <c>docs/formats/omt-canvas.md</c>.</para>
-/// <para>
-/// Two details are easy to get wrong. Booleans are stored as 16-bit values, not bytes, so reading them
-/// as bytes shifts every subsequent field. And while the header and pixels are big-endian, the RLE
-/// control words are read <em>little-endian</em> and truncated to a signed 16-bit value regardless of
-/// the unit size.
-/// </para>
+///     <para>Specification and evidence trail: <c>docs/formats/omt-canvas.md</c>.</para>
+///     <para>
+///         Two details are easy to get wrong. Booleans are stored as 16-bit values, not bytes, so reading them
+///         as bytes shifts every subsequent field. And while the header and pixels are big-endian, the RLE
+///         control words are read <em>little-endian</em> and truncated to a signed 16-bit value regardless of
+///         the unit size.
+///     </para>
 /// </remarks>
 public static class OmCvDecoder
 {
     private const uint NoTransparency = 0xFFFFFFFF;
 
-    public static bool IsCanvas(ReadOnlySpan<byte> payload) =>
-        BigEndian.TagEquals(payload, 0, "OmCv") || BigEndian.TagEquals(payload, 0, "OmMC");
+    public static bool IsCanvas(ReadOnlySpan<byte> payload)
+    {
+        return BigEndian.TagEquals(payload, 0, "OmCv") || BigEndian.TagEquals(payload, 0, "OmMC");
+    }
 
     /// <summary>Decodes a canvas payload to RGBA.</summary>
     /// <param name="payload">The chunk payload, starting at the <c>OmCv</c> magic.</param>
     /// <param name="name">Chunk name, used only in error messages.</param>
-    public static CanvasImage Decode(ReadOnlySpan<byte> payload, string name = "canvas") =>
-        Decode(payload, name, out _);
+    public static CanvasImage Decode(ReadOnlySpan<byte> payload, string name = "canvas")
+    {
+        return Decode(payload, name, out _);
+    }
 
     /// <summary>
-    /// Decodes a canvas and reports how many bytes it consumed.
+    ///     Decodes a canvas and reports how many bytes it consumed.
     /// </summary>
     /// <param name="consumed">
-    /// Length of the canvas within <paramref name="payload"/>. For a chunk read from the directory this
-    /// equals the chunk size; the carver relies on it to bound a canvas recovered from free space, where
-    /// no directory entry states the length.
+    ///     Length of the canvas within <paramref name="payload" />. For a chunk read from the directory this
+    ///     equals the chunk size; the carver relies on it to bound a canvas recovered from free space, where
+    ///     no directory entry states the length.
     /// </param>
     public static CanvasImage Decode(ReadOnlySpan<byte> payload, string name, out int consumed)
     {
@@ -131,13 +76,13 @@ public static class OmCvDecoder
     }
 
     /// <summary>
-    /// Reads what the header declares without unpacking any pixels.
+    ///     Reads what the header declares without unpacking any pixels.
     /// </summary>
     /// <remarks>
-    /// A canvas header is about 30 bytes, so this is cheap enough to run over a whole container while
-    /// building a listing — which is what lets a browser show dimensions, depth and transparency for
-    /// every chunk without decoding one. It validates as far as the header goes, so a false return also
-    /// means the payload is not a usable canvas.
+    ///     A canvas header is about 30 bytes, so this is cheap enough to run over a whole container while
+    ///     building a listing — which is what lets a browser show dimensions, depth and transparency for
+    ///     every chunk without decoding one. It validates as far as the header goes, so a false return also
+    ///     means the payload is not a usable canvas.
     /// </remarks>
     public static bool TryReadInfo(ReadOnlySpan<byte> payload, out CanvasInfo info)
     {
@@ -162,30 +107,11 @@ public static class OmCvDecoder
             return true;
         }
         catch (Exception ex) when (ex is InvalidDataException or ArgumentException or OverflowException
-                                      or IndexOutOfRangeException or ArgumentOutOfRangeException)
+                                       or IndexOutOfRangeException or ArgumentOutOfRangeException)
         {
             info = null!;
             return false;
         }
-    }
-
-    /// <summary>Everything the header states, plus where the pixel buffer begins.</summary>
-    private sealed class Header
-    {
-        public int Width;
-        public int Height;
-        public int Depth;
-        public int Version;
-        public int RowBytes;
-        public int UnitSize;
-        public bool DoTransparent;
-        public uint Transparent;
-        public byte[][]? Palette;
-        public string PaletteKind = "none";
-        public int PaletteEntries;
-
-        /// <summary>Offset of the first scanline, i.e. the header's own length.</summary>
-        public int Length;
     }
 
     private static Header ReadHeader(ReadOnlySpan<byte> payload, string name)
@@ -204,7 +130,7 @@ public static class OmCvDecoder
         {
             Width = BigEndian.I16(payload, p),
             Height = BigEndian.I16(payload, p + 2),
-            Depth = BigEndian.I16(payload, p + 4),
+            Depth = BigEndian.I16(payload, p + 4)
         };
         p += 6;
 
@@ -261,7 +187,7 @@ public static class OmCvDecoder
             1 => 2,
             2 => 4,
             _ => throw new InvalidDataException(
-                $"'{name}': unknown RLE pack mode {compression}; expected 0, 1 or 2."),
+                $"'{name}': unknown RLE pack mode {compression}; expected 0, 1 or 2.")
         };
 
         var bufferSize = (int)BigEndian.U32(payload, p);
@@ -277,9 +203,9 @@ public static class OmCvDecoder
     }
 
     /// <summary>
-    /// PackBits over units of <paramref name="unitSize"/> bytes. A non-negative control word means a
-    /// literal run of <c>n + 1</c> units; a negative one other than -128 means <c>-n + 1</c> repeats of
-    /// the following unit; -128 is a no-op filler.
+    ///     PackBits over units of <paramref name="unitSize" /> bytes. A non-negative control word means a
+    ///     literal run of <c>n + 1</c> units; a negative one other than -128 means <c>-n + 1</c> repeats of
+    ///     the following unit; -128 is a no-op filler.
     /// </summary>
     private static void UnpackScanline(
         ReadOnlySpan<byte> source, ref int position, int packedBytes, Span<byte> destination,
@@ -353,7 +279,7 @@ public static class OmCvDecoder
 
         kind = magic;
 
-        _ = Omt.OmtFile.ReadOmString(payload, ref position); // description
+        _ = OmtFile.ReadOmString(payload, ref position); // description
         var entryCount = (int)BigEndian.U32(payload, position);
         entries = entryCount;
         position += 4;
@@ -376,7 +302,7 @@ public static class OmCvDecoder
             [
                 (byte)(BigEndian.U16(payload, position) >> 8),
                 (byte)(BigEndian.U16(payload, position + 2) >> 8),
-                (byte)(BigEndian.U16(payload, position + 4) >> 8),
+                (byte)(BigEndian.U16(payload, position + 4) >> 8)
             ];
             position += 6;
         }
@@ -496,5 +422,25 @@ public static class OmCvDecoder
 
         var entry = palette[index];
         return (entry[0], entry[1], entry[2]);
+    }
+
+    /// <summary>Everything the header states, plus where the pixel buffer begins.</summary>
+    private sealed class Header
+    {
+        public int Depth;
+        public bool DoTransparent;
+        public int Height;
+
+        /// <summary>Offset of the first scanline, i.e. the header's own length.</summary>
+        public int Length;
+
+        public byte[][]? Palette;
+        public int PaletteEntries;
+        public string PaletteKind = "none";
+        public int RowBytes;
+        public uint Transparent;
+        public int UnitSize;
+        public int Version;
+        public int Width;
     }
 }

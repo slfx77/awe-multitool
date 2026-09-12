@@ -1,120 +1,37 @@
 namespace AweMultitool.Core.Formats.Level;
 
-/// <summary>One parsed <c>.gam</c> in a <see cref="GamScriptCatalog"/>.</summary>
-public sealed class GamScriptLevel
-{
-    public required string Path { get; init; }
-
-    /// <summary>File name with extension, e.g. <c>Level1.gam</c>.</summary>
-    public required string FileName { get; init; }
-
-    /// <summary>File name without extension, e.g. <c>Level1</c>.</summary>
-    public required string Stem { get; init; }
-
-    /// <summary>
-    /// The containing directory. Levels sharing it belong to the same install, which is what
-    /// resolution prefers when a scanned root spans more than one game.
-    /// </summary>
-    public required string DirectoryPath { get; init; }
-
-    public required GamLevel Level { get; init; }
-}
-
-/// <summary>What a reference's value turned out to name.</summary>
-public enum GamScriptTargetKind
-{
-    /// <summary>An entity row in a level's data — the normal, navigable case.</summary>
-    Entity,
-
-    /// <summary>
-    /// A class the engine constructs itself, so no <c>.gam</c> row can ever hold the tag. The
-    /// wiring is live at runtime; only the data-side lookup comes up empty.
-    /// </summary>
-    CodeSpawned,
-
-    /// <summary>
-    /// A suspected engine keyword in <c>default</c>'s family rather than a tag. Unverified: the
-    /// patrol lookup has not been disassembled to confirm it.
-    /// </summary>
-    Keyword,
-
-    /// <summary>Nothing: a typo, a rename that missed this reference, or cut content.</summary>
-    Dangling,
-}
-
 /// <summary>
-/// One scripted connection: a property on one entity naming another entity's tag.
-/// </summary>
-public sealed record GamScriptLink
-{
-    public required GamScriptLevel SourceLevel { get; init; }
-
-    public required int SourceIndex { get; init; }
-
-    public required GamObject Source { get; init; }
-
-    /// <summary>The property carrying the reference, e.g. <c>ToggleObject</c>.</summary>
-    public required string Property { get; init; }
-
-    /// <summary>The tag as the designer wrote it, case and all.</summary>
-    public required string TargetTag { get; init; }
-
-    /// <summary>The level the tag resolved in, or <see langword="null"/> when it resolved nowhere.</summary>
-    public GamScriptLevel? TargetLevel { get; init; }
-
-    public int TargetIndex { get; init; } = -1;
-
-    public GamObject? Target { get; init; }
-
-    /// <summary>
-    /// When the reference resolved outside its own level, how many <i>other</i> levels also hold the
-    /// tag — a warning that the pick between them is this catalogue's convention, not the data's.
-    /// </summary>
-    public int OtherCandidateLevels { get; init; }
-
-    /// <summary>What the tag names: a data row, a code-spawned class, a keyword, or nothing.</summary>
-    public GamScriptTargetKind Kind { get; init; } = GamScriptTargetKind.Dangling;
-
-    /// <summary>For <see cref="GamScriptTargetKind.CodeSpawned"/>, the C++ class the tag names.</summary>
-    public string? CodeSpawnedClass { get; init; }
-
-    public bool IsResolved => Target is not null;
-
-    public bool IsCrossLevel => IsResolved && !ReferenceEquals(TargetLevel, SourceLevel);
-}
-
-/// <summary>
-/// Every <c>.gam</c> under a folder, indexed by the properties that wire entities together — the
-/// trigger chains, patrol routes, camera sequences and activation links that make up the game's
-/// scripting layer.
+///     Every <c>.gam</c> under a folder, indexed by the properties that wire entities together — the
+///     trigger chains, patrol routes, camera sequences and activation links that make up the game's
+///     scripting layer.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Tag matching is case-insensitive throughout: the corpus references <c>JIM1</c> as <c>Jim1</c> and
-/// <c>jim1</c> in the same files, and the engine's own lookups tolerate it.
-/// </para>
-/// <para>
-/// A reference resolves in its own level first — the engine has one level loaded, so that is the
-/// only lookup it ever performs. A tag its level does not hold is tried against the level the
-/// object's own <c>LevelName</c> property names (the door/load idiom: <c>LevelName level2b.gam</c>
-/// beside <c>StartPoint startlv2b</c>), then against other levels in file-name order — same
-/// directory first, because a scanned root spanning several installs holds the same tags in every
-/// game, and a link must stay inside its own. Those cross-level fallbacks describe editor intent,
-/// not engine behaviour.
-/// </para>
+///     <para>
+///         Tag matching is case-insensitive throughout: the corpus references <c>JIM1</c> as <c>Jim1</c> and
+///         <c>jim1</c> in the same files, and the engine's own lookups tolerate it.
+///     </para>
+///     <para>
+///         A reference resolves in its own level first — the engine has one level loaded, so that is the
+///         only lookup it ever performs. A tag its level does not hold is tried against the level the
+///         object's own <c>LevelName</c> property names (the door/load idiom: <c>LevelName level2b.gam</c>
+///         beside <c>StartPoint startlv2b</c>), then against other levels in file-name order — same
+///         directory first, because a scanned root spanning several installs holds the same tags in every
+///         game, and a link must stay inside its own. Those cross-level fallbacks describe editor intent,
+///         not engine behaviour.
+///     </para>
 /// </remarks>
 public sealed class GamScriptCatalog
 {
     /// <summary>
-    /// The text properties whose values name entity tags, established by a corpus census over both
-    /// generation-one games: these carry the values that match tags, while the look-alikes they
-    /// exclude — <c>TargetAnim0</c>–<c>7</c>, <c>WaitAnim</c>, <c>RequiredTask</c>, <c>SoundName</c>,
-    /// the sequel's <c>…Animation</c> family — carry animation clip, sound or task names instead.
+    ///     The text properties whose values name entity tags, established by a corpus census over both
+    ///     generation-one games: these carry the values that match tags, while the look-alikes they
+    ///     exclude — <c>TargetAnim0</c>–<c>7</c>, <c>WaitAnim</c>, <c>RequiredTask</c>, <c>SoundName</c>,
+    ///     the sequel's <c>…Animation</c> family — carry animation clip, sound or task names instead.
     /// </summary>
     /// <remarks>
-    /// One vocabulary serves both games. The sets barely overlap in practice — the sequel never uses
-    /// <c>NextButton</c> or <c>SwitchObject</c>, and the first game has none of the twelve names the
-    /// sequel added — so a union costs nothing and keeps one rule to reason about.
+    ///     One vocabulary serves both games. The sets barely overlap in practice — the sequel never uses
+    ///     <c>NextButton</c> or <c>SwitchObject</c>, and the first game has none of the twelve names the
+    ///     sequel added — so a union costs nothing and keeps one rule to reason about.
     /// </remarks>
     private static readonly HashSet<string> ReferenceProperties = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -139,25 +56,25 @@ public sealed class GamScriptCatalog
         // properties that resolve at nothing: SoundName (1%), AIAnim (0.6%), FogSound (0%).
         "ActivateWhenShot", "AIAttachObj", "AIDetachObj", "AttachObj", "AttachTo",
         "DefaultTo", "DestObj", "DisableHelp", "LinkedTag", "ResetTrigger",
-        "SendGoddardTo", "StartObj",
+        "SendGoddardTo", "StartObj"
     };
 
     /// <summary>
-    /// Reference values that name engine-constructed classes rather than entity rows. Goddard is
-    /// spawned in code — <c>C3DGoddard</c>'s constructor is at <c>0x41c9c0</c>, one of the three
-    /// "load only one" classes — and no <c>.gam</c> row places him, so the 39 references to him
-    /// are live wiring that no data-side lookup can see.
+    ///     Reference values that name engine-constructed classes rather than entity rows. Goddard is
+    ///     spawned in code — <c>C3DGoddard</c>'s constructor is at <c>0x41c9c0</c>, one of the three
+    ///     "load only one" classes — and no <c>.gam</c> row places him, so the 39 references to him
+    ///     are live wiring that no data-side lookup can see.
     /// </summary>
     private static readonly Dictionary<string, string> CodeSpawnedClasses = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["c3dgoddard"] = "C3DGoddard",
+        ["c3dgoddard"] = "C3DGoddard"
     };
 
     private static readonly GamScriptLink[] NoLinks = [];
-
-    private readonly Dictionary<(int Level, int Index), List<GamScriptLink>> _outgoing;
     private readonly Dictionary<(int Level, int Index), List<GamScriptLink>> _incoming;
     private readonly Dictionary<GamScriptLevel, int> _levelIndices;
+
+    private readonly Dictionary<(int Level, int Index), List<GamScriptLink>> _outgoing;
 
     private GamScriptCatalog(List<GamScriptLevel> levels, List<string> failures)
     {
@@ -191,7 +108,7 @@ public sealed class GamScriptCatalog
         {
             RecurseSubdirectories = true,
             IgnoreInaccessible = true,
-            MatchCasing = MatchCasing.CaseInsensitive,
+            MatchCasing = MatchCasing.CaseInsensitive
         });
 
         // File name first for a readable listing; full path as the tie-break, because Array.Sort is
@@ -200,7 +117,7 @@ public sealed class GamScriptCatalog
         Array.Sort(files, static (a, b) =>
         {
             var byName = string.Compare(
-                System.IO.Path.GetFileName(a), System.IO.Path.GetFileName(b), StringComparison.OrdinalIgnoreCase);
+                Path.GetFileName(a), Path.GetFileName(b), StringComparison.OrdinalIgnoreCase);
 
             return byName != 0 ? byName : string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
         });
@@ -211,7 +128,7 @@ public sealed class GamScriptCatalog
         foreach (var file in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var fileName = System.IO.Path.GetFileName(file);
+            var fileName = Path.GetFileName(file);
 
             try
             {
@@ -220,9 +137,9 @@ public sealed class GamScriptCatalog
                 {
                     Path = file,
                     FileName = fileName,
-                    Stem = System.IO.Path.GetFileNameWithoutExtension(file),
-                    DirectoryPath = System.IO.Path.GetDirectoryName(file) ?? "",
-                    Level = level,
+                    Stem = Path.GetFileNameWithoutExtension(file),
+                    DirectoryPath = Path.GetDirectoryName(file) ?? "",
+                    Level = level
                 });
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
@@ -235,17 +152,23 @@ public sealed class GamScriptCatalog
     }
 
     /// <summary>References this entity makes, in property order.</summary>
-    public IReadOnlyList<GamScriptLink> OutgoingFrom(GamScriptLevel level, int objectIndex) =>
-        _outgoing.GetValueOrDefault((_levelIndices[level], objectIndex)) ?? (IReadOnlyList<GamScriptLink>)NoLinks;
+    public IReadOnlyList<GamScriptLink> OutgoingFrom(GamScriptLevel level, int objectIndex)
+    {
+        return _outgoing.GetValueOrDefault((_levelIndices[level], objectIndex)) ??
+               (IReadOnlyList<GamScriptLink>)NoLinks;
+    }
 
     /// <summary>References made to this entity, from its own level and others.</summary>
-    public IReadOnlyList<GamScriptLink> IncomingTo(GamScriptLevel level, int objectIndex) =>
-        _incoming.GetValueOrDefault((_levelIndices[level], objectIndex)) ?? (IReadOnlyList<GamScriptLink>)NoLinks;
+    public IReadOnlyList<GamScriptLink> IncomingTo(GamScriptLevel level, int objectIndex)
+    {
+        return _incoming.GetValueOrDefault((_levelIndices[level], objectIndex)) ??
+               (IReadOnlyList<GamScriptLink>)NoLinks;
+    }
 
     /// <summary>
-    /// Finds a level by file name or stem, e.g. <c>level2b.gam</c> or <c>level2b</c>. With
-    /// <paramref name="near"/>, a level in the same directory wins over a same-named one from
-    /// another install.
+    ///     Finds a level by file name or stem, e.g. <c>level2b.gam</c> or <c>level2b</c>. With
+    ///     <paramref name="near" />, a level in the same directory wins over a same-named one from
+    ///     another install.
     /// </summary>
     public GamScriptLevel? FindLevel(string? nameOrStem, GamScriptLevel? near = null)
     {
@@ -254,7 +177,7 @@ public sealed class GamScriptCatalog
             return null;
         }
 
-        var stem = System.IO.Path.GetFileNameWithoutExtension(nameOrStem);
+        var stem = Path.GetFileNameWithoutExtension(nameOrStem);
         GamScriptLevel? anywhere = null;
 
         foreach (var entry in Levels)
@@ -276,19 +199,24 @@ public sealed class GamScriptCatalog
     }
 
     /// <summary>Whether a property's value names another entity.</summary>
-    public static bool IsReferenceProperty(string name) => ReferenceProperties.Contains(name);
+    public static bool IsReferenceProperty(string name)
+    {
+        return ReferenceProperties.Contains(name);
+    }
 
     /// <summary>
-    /// Whether a reference value means "no target": empty, <c>none</c>, <c>NULL</c>, or
-    /// <c>default</c>. These are designer placeholders, not dangling references, so they are not
-    /// links at all. <c>default</c> is <c>NextTrigger</c>'s "chain ends here" — it appears 122
-    /// times, always on that property, and no entity in the game carries it as a tag.
+    ///     Whether a reference value means "no target": empty, <c>none</c>, <c>NULL</c>, or
+    ///     <c>default</c>. These are designer placeholders, not dangling references, so they are not
+    ///     links at all. <c>default</c> is <c>NextTrigger</c>'s "chain ends here" — it appears 122
+    ///     times, always on that property, and no entity in the game carries it as a tag.
     /// </summary>
-    public static bool IsSentinel(string? value) =>
-        string.IsNullOrWhiteSpace(value) ||
-        value.Equals("none", StringComparison.OrdinalIgnoreCase) ||
-        value.Equals("null", StringComparison.OrdinalIgnoreCase) ||
-        value.Equals("default", StringComparison.OrdinalIgnoreCase);
+    public static bool IsSentinel(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ||
+               value.Equals("none", StringComparison.OrdinalIgnoreCase) ||
+               value.Equals("null", StringComparison.OrdinalIgnoreCase) ||
+               value.Equals("default", StringComparison.OrdinalIgnoreCase);
+    }
 
     private List<GamScriptLink> BuildLinks()
     {
@@ -354,7 +282,7 @@ public sealed class GamScriptCatalog
             SourceIndex = objectIndex,
             Source = entity,
             Property = property,
-            TargetTag = tag,
+            TargetTag = tag
         };
 
         // Own level first: the only lookup the running game can perform.
@@ -379,13 +307,13 @@ public sealed class GamScriptCatalog
         // Then anywhere — but the same install first. A root spanning several staged games holds
         // the same tags in each, and a link must not cross into another game's world when its own
         // can answer.
-        if (FindTagLevel(tagIndices, tag, levelIndex, sameInstallOnly: true) is { } sibling)
+        if (FindTagLevel(tagIndices, tag, levelIndex, true) is { } sibling)
         {
             return Complete(link, sibling.Level, sibling.Index,
                 CountCandidates(tagIndices, tag, levelIndex, sibling.Level));
         }
 
-        if (FindTagLevel(tagIndices, tag, levelIndex, sameInstallOnly: false) is { } elsewhere)
+        if (FindTagLevel(tagIndices, tag, levelIndex, false) is { } elsewhere)
         {
             return Complete(link, elsewhere.Level, elsewhere.Index,
                 CountCandidates(tagIndices, tag, levelIndex, elsewhere.Level));
@@ -402,20 +330,22 @@ public sealed class GamScriptCatalog
     }
 
     /// <summary>
-    /// Property/value pairs that look like engine keywords where a tag would go: patrol scripts use
-    /// <c>SCAN</c>, <c>WAIT</c> and <c>FREEZE</c> as a <c>NextPatrolPoint</c>, one <c>AIPatrol</c>
-    /// carries <c>turn</c>, and the sequel orders Goddard about with <c>wait</c> and <c>follow</c>.
-    /// Suspected, not proven — no level holds these as tags, they read as verbs, and they sit in the
-    /// same family as <c>default</c>, but the engine's patrol lookup has not been disassembled to
-    /// confirm them. The sequel writes 120 of its 127 as a lower-case <c>wait</c>.
+    ///     Property/value pairs that look like engine keywords where a tag would go: patrol scripts use
+    ///     <c>SCAN</c>, <c>WAIT</c> and <c>FREEZE</c> as a <c>NextPatrolPoint</c>, one <c>AIPatrol</c>
+    ///     carries <c>turn</c>, and the sequel orders Goddard about with <c>wait</c> and <c>follow</c>.
+    ///     Suspected, not proven — no level holds these as tags, they read as verbs, and they sit in the
+    ///     same family as <c>default</c>, but the engine's patrol lookup has not been disassembled to
+    ///     confirm them. The sequel writes 120 of its 127 as a lower-case <c>wait</c>.
     /// </summary>
-    private static bool IsSuspectedKeyword(string property, string value) =>
-        (property.Equals("NextPatrolPoint", StringComparison.OrdinalIgnoreCase) &&
-            IsOneOf(value, "SCAN", "WAIT", "FREEZE")) ||
-        (property.Equals("SendGoddardTo", StringComparison.OrdinalIgnoreCase) &&
-            IsOneOf(value, "wait", "follow")) ||
-        (property.Equals("AIPatrol", StringComparison.OrdinalIgnoreCase) &&
-            IsOneOf(value, "turn"));
+    private static bool IsSuspectedKeyword(string property, string value)
+    {
+        return (property.Equals("NextPatrolPoint", StringComparison.OrdinalIgnoreCase) &&
+                IsOneOf(value, "SCAN", "WAIT", "FREEZE")) ||
+               (property.Equals("SendGoddardTo", StringComparison.OrdinalIgnoreCase) &&
+                IsOneOf(value, "wait", "follow")) ||
+               (property.Equals("AIPatrol", StringComparison.OrdinalIgnoreCase) &&
+                IsOneOf(value, "turn"));
+    }
 
     private static bool IsOneOf(string value, params ReadOnlySpan<string> candidates)
     {
@@ -451,18 +381,22 @@ public sealed class GamScriptCatalog
         return null;
     }
 
-    private static bool SameDirectory(GamScriptLevel a, GamScriptLevel b) =>
-        string.Equals(a.DirectoryPath, b.DirectoryPath, StringComparison.OrdinalIgnoreCase);
+    private static bool SameDirectory(GamScriptLevel a, GamScriptLevel b)
+    {
+        return string.Equals(a.DirectoryPath, b.DirectoryPath, StringComparison.OrdinalIgnoreCase);
+    }
 
-    private GamScriptLink Complete(GamScriptLink link, int targetLevel, int targetIndex, int otherCandidates) =>
-        link with
+    private GamScriptLink Complete(GamScriptLink link, int targetLevel, int targetIndex, int otherCandidates)
+    {
+        return link with
         {
             Kind = GamScriptTargetKind.Entity,
             TargetLevel = Levels[targetLevel],
             TargetIndex = targetIndex,
             Target = Levels[targetLevel].Level.Objects[targetIndex],
-            OtherCandidateLevels = otherCandidates,
+            OtherCandidateLevels = otherCandidates
         };
+    }
 
     private static int CountCandidates(
         Dictionary<string, int>[] tagIndices, string tag, int sourceLevel, int chosenLevel)

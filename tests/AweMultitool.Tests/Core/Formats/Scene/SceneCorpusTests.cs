@@ -3,19 +3,18 @@ using System.Text;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Omt;
 using AweMultitool.Core.Formats.Scene;
-using AweMultitool.Tests.Helpers;
-using Xunit;
+using Xunit.Sdk;
 
 namespace AweMultitool.Tests.Core.Formats.Scene;
 
 /// <summary>
-/// Acceptance gates for the scene record stream.
+///     Acceptance gates for the scene record stream.
 /// </summary>
 /// <remarks>
-/// A scene file states no record lengths, so exact closure is its only integrity signal: every byte
-/// belongs to a record or to generation 3's framing, and a wrong fixed length misses the boundary.
-/// Generation 3's fallback can admit multiple block allocations, so closure is necessary rather
-/// than proof of uniqueness. These tests assert it per file rather than merely counting records.
+///     A scene file states no record lengths, so exact closure is its only integrity signal: every byte
+///     belongs to a record or to generation 3's framing, and a wrong fixed length misses the boundary.
+///     Generation 3's fallback can admit multiple block allocations, so closure is necessary rather
+///     than proof of uniqueness. These tests assert it per file rather than merely counting records.
 /// </remarks>
 public sealed class SceneCorpusTests(TestPaths paths)
 {
@@ -96,15 +95,15 @@ public sealed class SceneCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Every generation-2 scene carries exactly two walk grids, whether or not anyone drew them.
+    ///     Every generation-2 scene carries exactly two walk grids, whether or not anyone drew them.
     /// </summary>
     /// <remarks>
-    /// Both parts of that matter. The pair is unconditional — 788 grids across 394 scenes, with no
-    /// scene holding one or three — which is the same habit that has generation 4 write a
-    /// 512-by-512 grid into every level whether the level uses one or not. And most of the pair is
-    /// empty: only 261 of the 788 are authored, and 8 scenes author both, so the second slot is not
-    /// merely padding either. A walkable set and a blocking set, which is what the scripts'
-    /// <c>walkgrid</c> against <c>block</c> and <c>unblock</c> suggest, fits what is counted here.
+    ///     Both parts of that matter. The pair is unconditional — 788 grids across 394 scenes, with no
+    ///     scene holding one or three — which is the same habit that has generation 4 write a
+    ///     512-by-512 grid into every level whether the level uses one or not. And most of the pair is
+    ///     empty: only 261 of the 788 are authored, and 8 scenes author both, so the second slot is not
+    ///     merely padding either. A walkable set and a blocking set, which is what the scripts'
+    ///     <c>walkgrid</c> against <c>block</c> and <c>unblock</c> suggest, fits what is counted here.
     /// </remarks>
     [CorpusFact]
     public void EveryGeneration2SceneCarriesTwoWalkGrids()
@@ -141,23 +140,23 @@ public sealed class SceneCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// The minigame tile map covers its scene's background at ten pixels per cell.
+    ///     The minigame tile map covers its scene's background at ten pixels per cell.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// This is the strongest evidence in the scene work that the camera record is read right,
-    /// because it checks one file format against another: the dimensions come from the scene file
-    /// and the background's size from the canvas in the sibling container. Nine of the eleven maps
-    /// divide their own room exactly, in both axes, which a wrong offset could not do once, let
-    /// alone nine times — 64 by 480 over 640 by 4800, 192 by 144 over 1920 by 1440, 256 by 192 over
-    /// 2560 by 1920.
-    /// </para>
-    /// <para>
-    /// The two that do not are both Scooby-Doo 2 minigames whose playfield is a multiple of the art
-    /// it scrolls: <c>l7g3s2</c> is 128 by 1536 over a 1280 by 1920 backdrop, eight times as tall,
-    /// and <c>l9g2s2</c> is 768 by 768 over 1920 by 1920, four times over. Both keep whole-number
-    /// ratios, so they say something about those two games rather than about the field.
-    /// </para>
+    ///     <para>
+    ///         This is the strongest evidence in the scene work that the camera record is read right,
+    ///         because it checks one file format against another: the dimensions come from the scene file
+    ///         and the background's size from the canvas in the sibling container. Nine of the eleven maps
+    ///         divide their own room exactly, in both axes, which a wrong offset could not do once, let
+    ///         alone nine times — 64 by 480 over 640 by 4800, 192 by 144 over 1920 by 1440, 256 by 192 over
+    ///         2560 by 1920.
+    ///     </para>
+    ///     <para>
+    ///         The two that do not are both Scooby-Doo 2 minigames whose playfield is a multiple of the art
+    ///         it scrolls: <c>l7g3s2</c> is 128 by 1536 over a 1280 by 1920 backdrop, eight times as tall,
+    ///         and <c>l9g2s2</c> is 768 by 768 over 1920 by 1920, four times over. Both keep whole-number
+    ///         ratios, so they say something about those two games rather than about the field.
+    ///     </para>
     /// </remarks>
     [CorpusFact]
     public void EveryMinigameTileMapCoversItsBackgroundAtTenPixelsPerCell()
@@ -207,12 +206,12 @@ public sealed class SceneCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Every generation-3 scene reads its complete record stream.
+    ///     Every generation-3 scene reads its complete record stream.
     /// </summary>
     /// <remarks>
-    /// The remaining growable leaf classes still use the bounded fallback, but the engine-declared
-    /// inherited chains now make every staged scene byte-exact. This is an exact corpus count rather
-    /// than a floor: any regression must identify the file instead of silently lowering coverage.
+    ///     The remaining growable leaf classes still use the bounded fallback, but the engine-declared
+    ///     inherited chains now make every staged scene byte-exact. This is an exact corpus count rather
+    ///     than a floor: any regression must identify the file instead of silently lowering coverage.
     /// </remarks>
     [CorpusTheory]
     [InlineData(
@@ -268,10 +267,10 @@ public sealed class SceneCorpusTests(TestPaths paths)
                 {
                     2 => 12,
                     3 => 16,
-                    _ => throw new Xunit.Sdk.XunitException(
-                        $"{scene.Name}: unexpected MODL version {model.Version}."),
+                    _ => throw new XunitException(
+                        $"{scene.Name}: unexpected MODL version {model.Version}.")
                 };
-                Assert.Equal(fixedPart + (blocks * 512), model.Length);
+                Assert.Equal(fixedPart + blocks * 512, model.Length);
                 Assert.Equal(0, model.ExtraBlocks);
             }
 
@@ -286,12 +285,12 @@ public sealed class SceneCorpusTests(TestPaths paths)
                 Assert.True(bytes.Length >= layout.FirstListOffset + sizeof(ushort));
                 var first = BinaryPrimitives.ReadUInt16LittleEndian(
                     bytes.Slice(layout.FirstCountOffset, sizeof(ushort)));
-                var secondCountOffset = layout.FirstListOffset + (first * 512);
+                var secondCountOffset = layout.FirstListOffset + first * 512;
                 Assert.True(secondCountOffset + sizeof(ushort) <= bytes.Length);
                 var second = BinaryPrimitives.ReadUInt16LittleEndian(
                     bytes.Slice(secondCountOffset, sizeof(ushort)));
 
-                Assert.Equal(layout.FixedLength + ((first + second) * 512), record.Length);
+                Assert.Equal(layout.FixedLength + (first + second) * 512, record.Length);
                 Assert.Equal(0, record.ExtraBlocks);
                 exactDynamicRoots.Add(record.Code);
             }
@@ -303,7 +302,7 @@ public sealed class SceneCorpusTests(TestPaths paths)
                     var bytes = idle.Data.Span;
                     Assert.True(bytes.Length >= 10);
                     var blocks = BinaryPrimitives.ReadUInt16LittleEndian(bytes.Slice(8, 2));
-                    Assert.Equal(10 + (blocks * 512), idle.Length);
+                    Assert.Equal(10 + blocks * 512, idle.Length);
                     Assert.Equal(0, idle.ExtraBlocks);
                     exactMovieIdles++;
                 }
@@ -315,7 +314,7 @@ public sealed class SceneCorpusTests(TestPaths paths)
                 Assert.Equal(
                     recordBoundary,
                     scene.Records[^1].Offset + scene.Records[^1].Length +
-                        scene.Records[^1].TrailingLength);
+                    scene.Records[^1].TrailingLength);
                 complete++;
             }
         }
@@ -328,6 +327,7 @@ public sealed class SceneCorpusTests(TestPaths paths)
         {
             Assert.Equal(240, exactMovieIdles);
         }
+
         Assert.Equal(expectedComplete, complete);
     }
 
@@ -362,29 +362,29 @@ public sealed class SceneCorpusTests(TestPaths paths)
                 {
                     case "ANIM":
                         Assert.True(record.Version >= 8, $"{scene.Name}: ANIM {record.Version}.");
-                        Assert.Equal(32 + ((record.Version - 8) * 384), record.Length);
+                        Assert.Equal(32 + (record.Version - 8) * 384, record.Length);
                         animations++;
                         break;
                     case "WALK":
-                        Assert.Equal(6 + (record.Version * 26), record.Length);
+                        Assert.Equal(6 + record.Version * 26, record.Length);
                         walks++;
                         break;
                     case "IDLE":
+                    {
+                        var blocks = BinaryPrimitives.ReadUInt16LittleEndian(
+                            record.Data.Span.Slice(8, 2));
+                        var fixedLength = game == AweGame.Movie ? 10 : 34;
+                        if (game == AweGame.LightsCameraPants)
                         {
-                            var blocks = BinaryPrimitives.ReadUInt16LittleEndian(
-                                record.Data.Span.Slice(8, 2));
-                            var fixedLength = game == AweGame.Movie ? 10 : 34;
-                            if (game == AweGame.LightsCameraPants)
-                            {
-                                Assert.Equal(0, blocks);
-                            }
-
-                            Assert.Equal(fixedLength + (blocks * 512), record.Length);
-                            idles++;
-                            break;
+                            Assert.Equal(0, blocks);
                         }
+
+                        Assert.Equal(fixedLength + blocks * 512, record.Length);
+                        idles++;
+                        break;
+                    }
                     case "EVNT":
-                        Assert.Equal(6 + (record.Version * 512), record.Length);
+                        Assert.Equal(6 + record.Version * 512, record.Length);
                         events++;
                         break;
                 }
@@ -431,7 +431,7 @@ public sealed class SceneCorpusTests(TestPaths paths)
                     "PCXX" when record.Version == 43 => new[] { "MODL", "ANIM", "WALK" },
                     "ITEM" or "INVI" when record.Version == 43 => new[] { "MODL", "ANIM" },
                     "DOOR" when record.Version == 43 => new[] { "MODL", "ANIM" },
-                    _ => [],
+                    _ => []
                 };
 
                 for (var derived = 0; derived < suffix.Length; derived++)
@@ -594,7 +594,7 @@ public sealed class SceneCorpusTests(TestPaths paths)
 
                 var blocks = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset + 8, 2));
                 var length = Assert.IsType<int>(SceneFile.BaseLength(data, offset));
-                Assert.Equal(10 + (blocks * 512), length);
+                Assert.Equal(10 + blocks * 512, length);
                 grown += blocks > 0 ? 1 : 0;
 
                 var next = offset + length;
@@ -624,7 +624,7 @@ public sealed class SceneCorpusTests(TestPaths paths)
             ["ROOD:43"] = 5,
             ["XXCP:43"] = 5,
             ["CSUM:2"] = 3,
-            ["METI:43"] = 1,
+            ["METI:43"] = 1
         };
         Assert.Equal(expectedSuccessors.Count, successors.Count);
         foreach (var (successor, expectedCount) in expectedSuccessors)
@@ -650,13 +650,13 @@ public sealed class SceneCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// A generation-2 body names a canvas that its own scene's container really holds.
+    ///     A generation-2 body names a canvas that its own scene's container really holds.
     /// </summary>
     /// <remarks>
-    /// This is what makes a viewer possible, and it is also a check on the name slot's width: a slot
-    /// read too short or too long would truncate or run past the name and resolve almost nothing.
-    /// Some names do not resolve — Scooby-Doo 2's dress-up art in particular is named but not
-    /// shipped in the sibling container — so the gate is a floor on the share that does.
+    ///     This is what makes a viewer possible, and it is also a check on the name slot's width: a slot
+    ///     read too short or too long would truncate or run past the name and resolve almost nothing.
+    ///     Some names do not resolve — Scooby-Doo 2's dress-up art in particular is named but not
+    ///     shipped in the sibling container — so the gate is a floor on the share that does.
     /// </remarks>
     [CorpusFact]
     public void MostGeneration2BodiesNameACanvasTheirSceneContainerHolds()
@@ -701,14 +701,14 @@ public sealed class SceneCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// A body's position lands inside the room it belongs to.
+    ///     A body's position lands inside the room it belongs to.
     /// </summary>
     /// <remarks>
-    /// The offsets were found by measurement rather than by reading a struct, so this is the check
-    /// that keeps them honest: a wrong offset reads floats from somewhere else in the record and
-    /// scatters them far outside any room's bounds. All 531 bodies in the game's 115 scenes land
-    /// within 64 pixels of their own room, and the margin is what lets a cutout hang off an edge —
-    /// the furthest out is 23 pixels past the left.
+    ///     The offsets were found by measurement rather than by reading a struct, so this is the check
+    ///     that keeps them honest: a wrong offset reads floats from somewhere else in the record and
+    ///     scatters them far outside any room's bounds. All 531 bodies in the game's 115 scenes land
+    ///     within 64 pixels of their own room, and the margin is what lets a cutout hang off an edge —
+    ///     the furthest out is 23 pixels past the left.
     /// </remarks>
     [CorpusFact]
     public void Generation2BodiesArePlacedInsideTheirOwnRoom()
@@ -793,7 +793,7 @@ public sealed class SceneCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// A room's size, taken as the largest canvas in the container beside its scene.
+    ///     A room's size, taken as the largest canvas in the container beside its scene.
     /// </summary>
     private static (int Width, int Height)? RoomSize(CorpusBuild build, string scenePath)
     {
@@ -846,15 +846,17 @@ public sealed class SceneCorpusTests(TestPaths paths)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
-    private static DynamicRootLayout? DynamicRootLayoutFor(string code, int version) =>
-        (code, version) switch
+    private static DynamicRootLayout? DynamicRootLayoutFor(string code, int version)
+    {
+        return (code, version) switch
         {
             ("SPOT" or "2DAN" or "2DOB" or "MOVI" or "BINK", 40) =>
-                new(866, 868, 1420),
+                new DynamicRootLayout(866, 868, 1420),
             ("NPCX" or "ITEM" or "PCXX" or "INVI" or "DOOR", 43) =>
-                new(878, 880, 1432),
-            _ => null,
+                new DynamicRootLayout(878, 880, 1432),
+            _ => null
         };
+    }
 
     private readonly record struct DynamicRootLayout(
         int FirstCountOffset,

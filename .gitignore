@@ -37,7 +37,7 @@ coverage/
 # Logs
 *.log
 
-# Output directories — TestOutput is the only sanctioned scratch dir, and it is not tracked
+# Output directories â€” TestOutput is the only sanctioned scratch dir, and it is not tracked
 test_output/
 output/
 TestOutput/
@@ -81,7 +81,7 @@ tools/vendor/**
 !tools/vendor/**/
 !tools/vendor/**/README.md
 
-# No binary ever belongs under tools/ — the game's own files live in Sample/.
+# No binary ever belongs under tools/ â€” the game's own files live in Sample/.
 tools/**/*.exe
 tools/**/*.dll
 tools/**/*.zip
@@ -93,3 +93,6 @@ tools/**/*.zip
 *.rep/
 .ghidra/
 ghidra_scripts/
+
+# Local modernization verification logs, screenshots, and private fixture copies.
+/artifacts/modernization/

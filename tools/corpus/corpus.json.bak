@@ -1,0 +1,408 @@
+{
+  "schemaVersion": 1,
+  "project": "AweMultitool",
+  "roots": {
+    "repo": "${configDir}/../..",
+    "sample": "${roots.repo}/Sample",
+    "builds": "${roots.sample}/Builds",
+    "media": "${roots.sample}/Media",
+    "catalog": "${roots.sample}/Catalog",
+    "research": "${env:LOCALAPPDATA}/Temp/CorpusTool/AweMultitool"
+  },
+  "search": {
+    "media": [
+      "${env:USERPROFILE}/Downloads/Games",
+      "D:/PC"
+    ],
+    "depth": 2,
+    "steamLibraries": "auto"
+  },
+  "tools": {
+    "sevenZip": "7z",
+    "chdman": "C:/dev/mame-src/chdman.exe",
+    "aweCli": "${roots.repo}/src/AweMultitool/bin/Release/net10.0/AweMultitool.exe",
+    "bethesdaCli": "${roots.repo}/../Xbox360MemoryCarver/src/BethesdaMultitool/bin/Release/net10.0/BethesdaMultitool.exe"
+  },
+  "extractors": {
+    "sevenZip": {
+      "builtin": "sevenZip",
+      "acceptExit": [
+        0
+      ]
+    },
+    "aweArchive": {
+      "exe": "${tools.aweCli}",
+      "args": [
+        "archive",
+        "{input}",
+        "-o",
+        "{output}"
+      ],
+      "acceptExit": [
+        0
+      ]
+    },
+    "bethesdaCli": {
+      "exe": "${tools.bethesdaCli}",
+      "args": [
+        "archive",
+        "extract",
+        "{input}",
+        "-o",
+        "{output}"
+      ],
+      "acceptExit": [
+        0
+      ]
+    }
+  },
+  "defaultExtractors": {
+    "iso9660": "sevenZip",
+    "udf": "sevenZip",
+    "zip": "sevenZip",
+    "sevenZip": "sevenZip",
+    "rar": "sevenZip",
+    "installShieldCab": "aweArchive",
+    "cueBin": "bethesdaCli"
+  },
+  "naming": {
+    "dated": "{game} ({date}, {platform} - {kind})",
+    "undated": "{game} ({platform} - {kind})",
+    "dateRange": [
+      1993,
+      2027
+    ]
+  },
+  "vocabulary": {
+    "platforms": [
+      "PC"
+    ],
+    "kinds": [
+      "Final"
+    ]
+  },
+  "storePolicy": {
+    "optical": "chd",
+    "zip": "keep",
+    "jar": "keep",
+    "fatImage": "keep",
+    "cartridge": "keep",
+    "verifyAfterStore": true,
+    "deleteOriginalAfterVerify": true
+  },
+  "auditRules": {
+    "markers": [
+      {
+        "pattern": "DDrawCompat.ini",
+        "meaning": "DDrawCompat wrapper"
+      },
+      {
+        "pattern": "dgVoodoo.conf",
+        "meaning": "dgVoodoo wrapper"
+      }
+    ],
+    "orphanFiles": [
+      "*.orig",
+      "Play *.bat",
+      "*.log",
+      "*.dmp"
+    ],
+    "largeAddressAware": "record"
+  },
+  "builds": [
+    {
+      "id": "jimmy-neutron-boy-genius",
+      "game": "Jimmy Neutron Boy Genius",
+      "date": "2001-10-2",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2001-10-01 17:27:38 -08:00 = 2001-10-02 01:27:38 UTC, volume \u0027J_NEUTRONPC\u0027, raw sector 16 (\u002B16, MODE1); measured 2026-09-09 from J_NeutronPC.bin.",
+      "platform": "PC",
+      "kind": "Final",
+      "mainExecutable": "DATA1\\Neutron.exe",
+      "notes": "The disc at the build root; DATA1/ is DATA1.CAB expanded, i.e. the game as installed. Until the pristine regeneration the staged copy is the PLAYABLE PATCHED install (DDrawCompat, patched OMT2.dll, Play Jimmy Neutron.bat); Sample/Backups holds the pristine *.orig executables it was patched from.",
+      "previousNames": [
+        "Jimmy Neutron Boy Genius (2001-10-1, PC - Final)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "J_NeutronPC.cue"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd",
+          "expectedSha1": "6e0df304eca48f7aecfbd9d1dd266f5fb144f1b2"
+        },
+        {
+          "path": "DATA1.CAB",
+          "format": "installShieldCab",
+          "extract": "expandInPlace",
+          "extractTo": "DATA1"
+        }
+      ]
+    },
+    {
+      "id": "jimmy-neutron-vs-jimmy-negatron",
+      "game": "The Adventures of Jimmy Neutron vs Jimmy Negatron",
+      "date": "2002-8-28",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2002-08-28 04:33:53 -08:00 = 2002-08-28 12:33:53 UTC, volume \u0027JNVSJN\u0027, logical sector 16; measured 2026-09-09 from The Adventures of Jimmy Neutron Boy Genius Vs. Jimmy Negatron PC CD-ROM.iso.",
+      "platform": "PC",
+      "kind": "Final",
+      "notes": "Downloads/Games holds the same image twice (JNvsJN.iso and the long-named copy: identical size, volume id and PVD); the long name is the one imported.",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "The Adventures of Jimmy Neutron Boy Genius Vs. Jimmy Negatron PC CD-ROM.iso"
+        }
+      ],
+      "media": [
+        {
+          "path": "The Adventures of Jimmy Neutron Boy Genius Vs. Jimmy Negatron PC CD-ROM.iso",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd",
+          "expectedSha1": "e2ff45394666fe09fb855b983e9663e4002f50f9"
+        },
+        {
+          "path": "DATA1.CAB",
+          "format": "installShieldCab",
+          "extract": "expandInPlace",
+          "extractTo": "DATA1"
+        }
+      ]
+    },
+    {
+      "id": "spongebob-operation-krabby-patty",
+      "game": "SpongeBob SquarePants Operation Krabby Patty",
+      "date": "2001-9-14",
+      "dateSource": "directoryRecord",
+      "dateFile": "DATA1.CAB",
+      "dateEvidence": "ISO 9660 directory record of data1.cab (and data1.hdr, layout.bin) 2001-09-14 11:02:36. The PVD creation record is 2003-03-10 15:52:07 (\u0027KRABBYPATTY\u0027): a re-press mastered eighteen months after the build.",
+      "platform": "PC",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "KrabbyPatty.iso"
+        }
+      ],
+      "media": [
+        {
+          "path": "KrabbyPatty.iso",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd",
+          "expectedSha1": "8932f478c520b12c6b75539e69c04d6b113df544"
+        },
+        {
+          "path": "DATA1.CAB",
+          "format": "installShieldCab",
+          "extract": "expandInPlace",
+          "extractTo": "DATA1"
+        }
+      ]
+    },
+    {
+      "id": "spongebob-employee-of-the-month",
+      "game": "SpongeBob SquarePants Employee of the Month",
+      "date": "2002-9-4",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2002-09-03 17:29:09 -07:00 = 2002-09-04 00:29:09 UTC, volume \u0027SBSP2\u0027, logical sector 16; measured 2026-09-09 from Spongebob Squarepants - Employee of the Month (THQ)(2002).ISO.",
+      "platform": "PC",
+      "kind": "Final",
+      "previousNames": [
+        "SpongeBob SquarePants Employee of the Month (2002-9-3, PC - Final)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Spongebob Squarepants - Employee of the Month (THQ)(2002).ISO"
+        }
+      ],
+      "media": [
+        {
+          "path": "Spongebob Squarepants - Employee of the Month (THQ)(2002).ISO",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": "DATA1.CAB",
+          "format": "installShieldCab",
+          "extract": "expandInPlace",
+          "extractTo": "DATA1"
+        }
+      ]
+    },
+    {
+      "id": "spongebob-battle-for-bikini-bottom",
+      "game": "SpongeBob SquarePants Battle for Bikini Bottom",
+      "date": "2003-9-17",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2003-09-16 20:16:49 -07:00 = 2003-09-17 03:16:49 UTC, volume \u0027SBSP3\u0027, logical sector 16; measured 2026-09-09 from SpongeBob SquarePants Battle for Bikini Bottom PC CD-ROM.iso.",
+      "platform": "PC",
+      "kind": "Final",
+      "previousNames": [
+        "SpongeBob SquarePants Battle for Bikini Bottom (2003-9-16, PC - Final)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "SpongeBob SquarePants Battle for Bikini Bottom PC CD-ROM.iso"
+        }
+      ],
+      "media": [
+        {
+          "path": "SpongeBob SquarePants Battle for Bikini Bottom PC CD-ROM.iso",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd",
+          "expectedSha1": "776eeb3d7c1ddc2cfc44d5d2d40859a53d8a3ca9"
+        },
+        {
+          "path": "DATA1.CAB",
+          "format": "installShieldCab",
+          "extract": "expandInPlace",
+          "extractTo": "DATA1"
+        }
+      ]
+    },
+    {
+      "id": "scooby-doo-2-monsters-unleashed",
+      "game": "Scooby-Doo 2 Monsters Unleashed",
+      "date": "2004-2-24",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2004-02-23 17:27:05 -08:00 = 2004-02-24 01:27:05 UTC, volume \u0027SCOOBY 2\u0027, raw sector 16 (\u002B16, MODE1); measured 2026-09-09 from Scooby 2.bin.",
+      "platform": "PC",
+      "kind": "Final",
+      "previousNames": [
+        "Scooby-Doo 2 Monsters Unleashed (2004-2-23, PC - Final)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "Scooby 2.cue"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd",
+          "expectedSha1": "313e6e697c48e69be3ff821133eb889032f30c03"
+        },
+        {
+          "path": "DATA1.CAB",
+          "format": "installShieldCab",
+          "extract": "expandInPlace",
+          "extractTo": "DATA1"
+        }
+      ]
+    },
+    {
+      "id": "spongebob-movie",
+      "game": "The SpongeBob SquarePants Movie",
+      "date": "2004-9-3",
+      "dateSource": "directoryRecord",
+      "dateFile": "DATA1.CAB",
+      "dateEvidence": "ISO 9660 directory record of data1.cab 2004-09-03 17:44:38 (data1.hdr 17:44:22, layout.bin 17:58:52). The PVD creation record is 2006-05-24 10:35:00 (\u0027SBMOVIE\u0027): a re-press mastered twenty months after the build.",
+      "platform": "PC",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "The SpongeBob SquarePants Movie PC CD-ROM.iso"
+        }
+      ],
+      "media": [
+        {
+          "path": "The SpongeBob SquarePants Movie PC CD-ROM.iso",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": "DATA1.CAB",
+          "format": "installShieldCab",
+          "extract": "expandInPlace",
+          "extractTo": "DATA1"
+        }
+      ]
+    },
+    {
+      "id": "spongebob-lights-camera-pants",
+      "game": "SpongeBob SquarePants Lights Camera Pants",
+      "date": "2005-9-16",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2005-09-16 00:56:15 -07:00 = 2005-09-16 07:56:15 UTC, volume \u0027SBSP05\u0027, logical sector 16; measured 2026-09-09 from Spongebob Squarepants - Lights Camera Pants (THQ)(2005).ISO.",
+      "platform": "PC",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Spongebob Squarepants - Lights Camera Pants (THQ)(2005).ISO"
+        }
+      ],
+      "media": [
+        {
+          "path": "Spongebob Squarepants - Lights Camera Pants (THQ)(2005).ISO",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": "DATA1.CAB",
+          "format": "installShieldCab",
+          "extract": "expandInPlace",
+          "extractTo": "DATA1"
+        }
+      ]
+    },
+    {
+      "id": "spongebob-nighty-nightmare",
+      "game": "SpongeBob SquarePants Nighty Nightmare",
+      "date": "2006-7-13",
+      "dateSource": "directoryRecord",
+      "dateFile": "DATA1.CAB",
+      "dateEvidence": "ISO 9660 directory record of data1.cab and data1.hdr 2006-07-13 11:27:04 (layout.bin 11:28:14). The PVD creation record is 2007-05-08 13:51:46 (\u0027SPONGEBOBNN\u0027): a re-press mastered ten months after the build.",
+      "platform": "PC",
+      "kind": "Final",
+      "notes": "Downloads/Games also holds \u0027SpongeBob SquarePants - Nighty Nightmare (USA).zip\u0027, a dump of an INSTALLED tree (X/, Whale/, granny2.dll), not disc media; it is not part of this corpus.",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "SpongebobNN.iso"
+        }
+      ],
+      "media": [
+        {
+          "path": "SpongebobNN.iso",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": "DATA1.CAB",
+          "format": "installShieldCab",
+          "extract": "expandInPlace",
+          "extractTo": "DATA1"
+        }
+      ]
+    }
+  ]
+}

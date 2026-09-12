@@ -1,6 +1,7 @@
 import struct
 import pe
-DIR = r'c:\Users\mmc99\source\repos\AweMultitool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
+from _paths import DATA1
+DIR = DATA1
 b, base, secs = pe.load(DIR + r'\Neutron.exe')
 text = next(s for s in secs if s[0] == '.text')
 lo, hi = text[3], text[3] + text[4]

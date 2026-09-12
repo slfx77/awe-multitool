@@ -1,6 +1,7 @@
 import pe
+from _paths import DATA1
 
-DIR = r'c:\Users\mmc99\source\repos\AweMultitool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
+DIR = DATA1
 
 # The media-presence routine reports the disc as present and returns at once:
 #   b0 01   mov al, 1

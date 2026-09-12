@@ -2,19 +2,8 @@ using System.CommandLine;
 using AweMultitool.CLI;
 using AweMultitool.Core.BinaryIO;
 using Spectre.Console;
-using Xunit;
 
 namespace AweMultitool.Tests.CLI;
-
-[CollectionDefinition("Granny command console", DisableParallelization = true)]
-public sealed class GrannyCommandConsoleScope
-{
-    private GrannyCommandConsoleScope()
-    {
-    }
-
-    public const string Name = "Granny command console";
-}
 
 [Collection(GrannyCommandConsoleScope.Name)]
 public sealed class GrannyCommandTests(TestPaths paths)
@@ -74,7 +63,7 @@ public sealed class GrannyCommandTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -109,8 +98,8 @@ public sealed class GrannyCommandTests(TestPaths paths)
         try
         {
             var result = CaptureOutput(() => GrannyCommand.Execute(
-                input, output, verbose: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                input, output, false,
+                TestContext.Current.CancellationToken));
 
             Assert.True(result.ExitCode == 0, result.Output);
             var outfitGlb = Path.Combine(
@@ -125,7 +114,7 @@ public sealed class GrannyCommandTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -154,11 +143,11 @@ public sealed class GrannyCommandTests(TestPaths paths)
             var result = CaptureOutput(() => GrannyCommand.Execute(
                 input,
                 output,
-                textureOutput: textures,
-                animate: false,
-                animationPath: null,
-                verbose: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                textures,
+                false,
+                null,
+                false,
+                TestContext.Current.CancellationToken));
 
             Assert.True(result.ExitCode == 0, result.Output);
             var granny2Glb = Path.Combine(output, "shared.glb");
@@ -177,7 +166,7 @@ public sealed class GrannyCommandTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -200,12 +189,12 @@ public sealed class GrannyCommandTests(TestPaths paths)
         {
             var result = CaptureOutput(() => GrannyCommand.Execute(
                 input,
-                output: null,
-                textureOutput: textures,
-                animate: false,
-                animationPath: null,
-                verbose: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                null,
+                textures,
+                false,
+                null,
+                false,
+                TestContext.Current.CancellationToken));
 
             Assert.True(result.ExitCode == 0, result.Output);
             var expected = Path.Combine(
@@ -223,7 +212,7 @@ public sealed class GrannyCommandTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -241,12 +230,12 @@ public sealed class GrannyCommandTests(TestPaths paths)
         {
             var result = CaptureOutput(() => GrannyCommand.Execute(
                 model!,
-                output: null,
-                textureOutput: textures,
-                animate: false,
-                animationPath: null,
-                verbose: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                null,
+                textures,
+                false,
+                null,
+                false,
+                TestContext.Current.CancellationToken));
 
             Assert.True(result.ExitCode == 0, result.Output);
             Assert.Empty(Directory.Exists(textures)
@@ -258,7 +247,7 @@ public sealed class GrannyCommandTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -276,19 +265,19 @@ public sealed class GrannyCommandTests(TestPaths paths)
         {
             var result = CaptureOutput(() => GrannyCommand.Execute(
                 model!,
-                output: null,
-                textureOutput: textures,
-                animate: false,
-                animationPath: null,
-                verbose: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                null,
+                textures,
+                false,
+                null,
+                false,
+                TestContext.Current.CancellationToken));
 
             Assert.True(result.ExitCode == 0, result.Output);
             var expected = new[]
             {
                 Path.Combine(textures, "ikp6_model", "1-condoms.png"),
                 Path.Combine(textures, "ikp6_model", "2-patty.png"),
-                Path.Combine(textures, "ikp6_model", "3-plate.png"),
+                Path.Combine(textures, "ikp6_model", "3-plate.png")
             };
             Assert.Equal(expected, Directory.GetFiles(
                 textures, "*.png", SearchOption.AllDirectories).Order(StringComparer.Ordinal));
@@ -299,7 +288,7 @@ public sealed class GrannyCommandTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -315,15 +304,15 @@ public sealed class GrannyCommandTests(TestPaths paths)
             File.WriteAllBytes(animation, []);
 
             Assert.Equal(1, GrannyCommand.Execute(
-                root, output: null, animate: false, animationPath: animation, verbose: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                root, null, false, animation, false,
+                TestContext.Current.CancellationToken));
             Assert.Equal(1, GrannyCommand.Execute(
-                granny1, output: null, animate: false, animationPath: animation, verbose: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                granny1, null, false, animation, false,
+                TestContext.Current.CancellationToken));
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -341,19 +330,19 @@ public sealed class GrannyCommandTests(TestPaths paths)
             File.WriteAllBytes(invalidGranny2, []);
 
             Assert.Equal(1, GrannyCommand.Execute(
-                model, output: null, animate: false,
-                animationPath: Path.Combine(root, "missing.gr2"), verbose: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                model, null, false,
+                Path.Combine(root, "missing.gr2"), false,
+                TestContext.Current.CancellationToken));
             Assert.Equal(1, GrannyCommand.Execute(
-                model, output: null, animate: false, animationPath: wrongExtension, verbose: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                model, null, false, wrongExtension, false,
+                TestContext.Current.CancellationToken));
             Assert.Equal(1, GrannyCommand.Execute(
-                model, output: null, animate: false, animationPath: invalidGranny2, verbose: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                model, null, false, invalidGranny2, false,
+                TestContext.Current.CancellationToken));
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -367,13 +356,13 @@ public sealed class GrannyCommandTests(TestPaths paths)
             File.WriteAllBytes(model, []);
 
             Assert.Equal(1, GrannyCommand.Execute(
-                model, output: null, animate: true,
-                animationPath: Path.Combine(root, "idle.gr2"), verbose: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                model, null, true,
+                Path.Combine(root, "idle.gr2"), false,
+                TestContext.Current.CancellationToken));
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -386,8 +375,8 @@ public sealed class GrannyCommandTests(TestPaths paths)
         Assert.SkipUnless(model is not null, "The Granny 2 snack model is not staged.");
 
         var result = CaptureOutput(() => GrannyCommand.Execute(
-            model!, output: null, animate: true, animationPath: null, verbose: false,
-            cancellationToken: TestContext.Current.CancellationToken));
+            model!, null, true, null, false,
+            TestContext.Current.CancellationToken));
 
         Assert.Equal(1, result.ExitCode);
         Assert.Contains("Granny 1", result.Output, StringComparison.OrdinalIgnoreCase);
@@ -408,21 +397,21 @@ public sealed class GrannyCommandTests(TestPaths paths)
         try
         {
             Assert.Equal(0, GrannyCommand.Execute(
-                model, output, animate: false, animationPath: animation, verbose: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                model, output, false, animation, false,
+                TestContext.Current.CancellationToken));
 
             var glbPath = Path.Combine(output, "biologist_model.glb");
             Assert.True(File.Exists(glbPath));
             SkinnedGlbAssert.IsSkinned(
                 File.ReadAllBytes(glbPath),
                 "biologist_model",
-                minNodes: 73,
-                expectedJoints: 33,
-                expectAnimation: true);
+                73,
+                33,
+                true);
         }
         finally
         {
-            Directory.Delete(output, recursive: true);
+            Directory.Delete(output, true);
         }
     }
 
@@ -440,10 +429,10 @@ public sealed class GrannyCommandTests(TestPaths paths)
             var result = CaptureOutput(() => GrannyCommand.Execute(
                 model,
                 output,
-                animate: false,
-                animationPath: model,
-                verbose: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                false,
+                model,
+                false,
+                TestContext.Current.CancellationToken));
 
             Assert.Equal(0, result.ExitCode);
             Assert.DoesNotContain("has no channels matching", result.Output);
@@ -451,7 +440,7 @@ public sealed class GrannyCommandTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(output, recursive: true);
+            Directory.Delete(output, true);
         }
     }
 
@@ -469,11 +458,11 @@ public sealed class GrannyCommandTests(TestPaths paths)
 
         Assert.Equal(1, GrannyCommand.Execute(
             model,
-            output: null,
-            animate: false,
-            animationPath: animation,
-            verbose: false,
-            cancellationToken: TestContext.Current.CancellationToken));
+            null,
+            false,
+            animation,
+            false,
+            TestContext.Current.CancellationToken));
     }
 
     [CorpusFact]
@@ -492,10 +481,10 @@ public sealed class GrannyCommandTests(TestPaths paths)
             var result = CaptureOutput(() => GrannyCommand.Execute(
                 model,
                 output,
-                animate: false,
-                animationPath: animation,
-                verbose: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                false,
+                animation,
+                false,
+                TestContext.Current.CancellationToken));
 
             Assert.Equal(1, result.ExitCode);
             Assert.Contains("patbowling_Idlet1.GR2: clip[", result.Output);
@@ -510,7 +499,7 @@ public sealed class GrannyCommandTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(output, recursive: true);
+            Directory.Delete(output, true);
         }
     }
 
@@ -528,10 +517,10 @@ public sealed class GrannyCommandTests(TestPaths paths)
             var result = CaptureOutput(() => GrannyCommand.Execute(
                 model,
                 output,
-                animate: false,
-                animationPath: model,
-                verbose: false,
-                cancellationToken: TestContext.Current.CancellationToken));
+                false,
+                model,
+                false,
+                TestContext.Current.CancellationToken));
 
             Assert.Equal(1, result.ExitCode);
             Assert.Contains(
@@ -542,7 +531,7 @@ public sealed class GrannyCommandTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(output, recursive: true);
+            Directory.Delete(output, true);
         }
     }
 
@@ -554,7 +543,7 @@ public sealed class GrannyCommandTests(TestPaths paths)
         {
             Out = new AnsiConsoleOutput(writer),
             Ansi = AnsiSupport.No,
-            ColorSystem = ColorSystemSupport.NoColors,
+            ColorSystem = ColorSystemSupport.NoColors
         });
 
         try
@@ -567,8 +556,10 @@ public sealed class GrannyCommandTests(TestPaths paths)
         }
     }
 
-    private static string CompactOutput(string output) =>
-        string.Join(' ', output.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    private static string CompactOutput(string output)
+    {
+        return string.Join(' ', output.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    }
 
     private static string TempDirectory()
     {

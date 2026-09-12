@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using AweMultitool.Core.Formats.Granny;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
@@ -122,31 +121,31 @@ public sealed class Gr2ContainerTests
         byte[] magic =
         [
             0xb8, 0x67, 0xb0, 0xca, 0xf8, 0x6d, 0xb1, 0x0f,
-            0x84, 0x72, 0x8c, 0x7e, 0x5e, 0x19, 0x00, 0x1e,
+            0x84, 0x72, 0x8c, 0x7e, 0x5e, 0x19, 0x00, 0x1e
         ];
         magic.CopyTo(data, 0);
-        Write(data, 0x10, 0xb0);                 // header size
-        Write(data, 0x20, 6);                    // file-info version
-        Write(data, 0x24, (uint)data.Length);    // total size
-        Write(data, 0x28, 0x12345678);            // CRC
-        Write(data, 0x2c, 0x38);                 // section table relative to file info
-        Write(data, 0x30, 2);                    // section count
-        Write(data, 0x34, 0);                    // root type section/offset
+        Write(data, 0x10, 0xb0); // header size
+        Write(data, 0x20, 6); // file-info version
+        Write(data, 0x24, (uint)data.Length); // total size
+        Write(data, 0x28, 0x12345678); // CRC
+        Write(data, 0x2c, 0x38); // section table relative to file info
+        Write(data, 0x30, 2); // section count
+        Write(data, 0x34, 0); // root type section/offset
         Write(data, 0x38, 0);
-        Write(data, 0x3c, 0);                    // root object section/offset
+        Write(data, 0x3c, 0); // root object section/offset
         Write(data, 0x40, 4);
-        Write(data, 0x44, 0x8000000b);           // type tag
+        Write(data, 0x44, 0x8000000b); // type tag
 
         Section(data, 0x58,
-            compression: 1, dataOffset: 0xcc, dataSize: 4, expandedSize: 8,
-            alignment: 32, first16Bit: 4, first8Bit: 8,
-            relocationsOffset: 0xb0, relocationsCount: 1,
-            marshallingOffset: 0xbc, marshallingCount: 1);
+            1, 0xcc, 4, 8,
+            32, 4, 8,
+            0xb0, 1,
+            0xbc, 1);
         Section(data, 0x84,
-            compression: 0, dataOffset: 0xd0, dataSize: 4, expandedSize: 4,
-            alignment: 4, first16Bit: 0, first8Bit: 0,
-            relocationsOffset: 0xd0, relocationsCount: 0,
-            marshallingOffset: 0xd0, marshallingCount: 0);
+            0, 0xd0, 4, 4,
+            4, 0, 0,
+            0xd0, 0,
+            0xd0, 0);
 
         Write(data, 0xb0, 0); // relocation: source offset, target section, target offset
         Write(data, 0xb4, 1);
@@ -186,6 +185,8 @@ public sealed class Gr2ContainerTests
         Write(data, offset + 40, marshallingCount);
     }
 
-    private static void Write(byte[] data, int offset, uint value) =>
+    private static void Write(byte[] data, int offset, uint value)
+    {
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
+    }
 }

@@ -121,9 +121,9 @@ DYNAMIC_ROOTS = {
 CAMERA_BASES = {20: 4170, 22: 272, 23: 274, 24: 276, 27: 312}
 
 GAMES = {
-    'eotm': ('SpongeBob SquarePants Employee of the Month (2002-9-3, PC - Final)', ('.scn',)),
-    'bfbb': ('SpongeBob SquarePants Battle for Bikini Bottom (2003-9-16, PC - Final)', ('.scn3',)),
-    'scooby': ('Scooby-Doo 2 Monsters Unleashed (2004-2-23, PC - Final)', ('.stoo',)),
+    'eotm': ('SpongeBob SquarePants Employee of the Month (2002-9-4, PC - Final)', ('.scn',)),
+    'bfbb': ('SpongeBob SquarePants Battle for Bikini Bottom (2003-9-17, PC - Final)', ('.scn3',)),
+    'scooby': ('Scooby-Doo 2 Monsters Unleashed (2004-2-24, PC - Final)', ('.stoo',)),
     'movie': ('The SpongeBob SquarePants Movie (2004-9-3, PC - Final)', ('.sb4',)),
     'lcp': ('SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)', ('.sb5',)),
 }

@@ -44,7 +44,7 @@ public sealed class Gr2AnimationReaderTests
     {
         var group = Assert.Single(Assert.Single(
             Gr2AnimationReader.Read(AnimationTree(
-                oversampling: false,
+                false,
                 activeInitialPlacement: true))).TrackGroups);
 
         var rotation = Quaternion.Normalize(new Quaternion(0, 0, 1, 1));
@@ -54,7 +54,7 @@ public sealed class Gr2AnimationReaderTests
             0.75f, 0f, 4f, 0f,
             0f, 0f, 0f, 1f);
         var expected = scaleShear * Matrix4x4.CreateFromQuaternion(rotation) *
-            Matrix4x4.CreateTranslation(10f, 20f, 30f);
+                       Matrix4x4.CreateTranslation(10f, 20f, 30f);
 
         Assert.Equal(expected, group.InitialPlacement);
     }
@@ -64,7 +64,7 @@ public sealed class Gr2AnimationReaderTests
     {
         var error = Assert.Throws<InvalidDataException>(() =>
             Gr2AnimationReader.Read(AnimationTree(
-                oversampling: false,
+                false,
                 activeInitialPlacement: true,
                 nonFiniteInitialPlacement: true)));
 
@@ -77,7 +77,7 @@ public sealed class Gr2AnimationReaderTests
     public void ReaderRejectsNonFiniteClipTiming()
     {
         var error = Assert.Throws<InvalidDataException>(() =>
-            Gr2AnimationReader.Read(AnimationTree(oversampling: false, duration: float.NaN)));
+            Gr2AnimationReader.Read(AnimationTree(false, float.NaN)));
 
         Assert.Contains("invalid duration", error.Message);
     }
@@ -87,7 +87,7 @@ public sealed class Gr2AnimationReaderTests
     {
         var error = Assert.Throws<InvalidDataException>(() =>
             Gr2AnimationReader.Read(AnimationTree(
-                oversampling: false,
+                false,
                 transformTracksName: "TransformTrackz")));
 
         Assert.Contains("track group does not have a recognized", error.Message);
@@ -99,7 +99,7 @@ public sealed class Gr2AnimationReaderTests
     {
         var error = Assert.Throws<InvalidDataException>(() =>
             Gr2AnimationReader.Read(AnimationTree(
-                oversampling: false,
+                false,
                 positionCurveName: "PositionCurvez")));
         Assert.Contains(
             "clip[0] 'C:\\art\\character_idle.max'/group[0] 'Skeleton'/track[0]",
@@ -108,7 +108,7 @@ public sealed class Gr2AnimationReaderTests
 
         error = Assert.Throws<InvalidDataException>(() =>
             Gr2AnimationReader.Read(AnimationTree(
-                oversampling: false,
+                false,
                 relocateGroupArray: false)));
         Assert.Contains(
             "clip[0] 'C:\\art\\character_idle.max'/TrackGroups",
@@ -117,7 +117,7 @@ public sealed class Gr2AnimationReaderTests
 
         error = Assert.Throws<InvalidDataException>(() =>
             Gr2AnimationReader.Read(AnimationTree(
-                oversampling: false,
+                false,
                 relocateGroupEntry: false)));
         Assert.Contains(
             "clip[0] 'C:\\art\\character_idle.max'/TrackGroups[0]",
@@ -295,9 +295,9 @@ public sealed class Gr2AnimationReaderTests
                     Relocations = relocations,
                     MarshallingOffset = 0,
                     Marshalling = [],
-                    Data = data,
-                },
-            ],
+                    Data = data
+                }
+            ]
         };
         return Gr2TypeTree.Parse(container);
 
@@ -319,7 +319,10 @@ public sealed class Gr2AnimationReaderTests
             }
         }
 
-        void EndType(int offset) => Write(data, offset, (uint)Gr2MemberType.End);
+        void EndType(int offset)
+        {
+            Write(data, offset, (uint)Gr2MemberType.End);
+        }
 
         int WriteObjectString(string value)
         {
@@ -348,7 +351,7 @@ public sealed class Gr2AnimationReaderTests
             WriteSingle(data, knotsAddress, 0f);
             for (var index = 0; index < values.Length; index++)
             {
-                WriteSingle(data, controlsAddress + (index * sizeof(float)), values[index]);
+                WriteSingle(data, controlsAddress + index * sizeof(float), values[index]);
             }
         }
 
@@ -362,15 +365,15 @@ public sealed class Gr2AnimationReaderTests
             WriteSingle(data, offset + 20, 0f);
             WriteSingle(data, offset + 24, 1f);
             WriteSingle(data, offset + 28, 1f);
-            var scaleShear = new float[]
+            var scaleShear = new[]
             {
                 2f, 0.25f, 0f,
                 0f, 3f, 0.5f,
-                0.75f, 0f, 4f,
+                0.75f, 0f, 4f
             };
             for (var index = 0; index < scaleShear.Length; index++)
             {
-                WriteSingle(data, offset + 32 + (index * sizeof(float)), scaleShear[index]);
+                WriteSingle(data, offset + 32 + index * sizeof(float), scaleShear[index]);
             }
         }
 
@@ -392,12 +395,18 @@ public sealed class Gr2AnimationReaderTests
         return text.Length + 1;
     }
 
-    private static void WriteSingle(byte[] data, int offset, float value) =>
+    private static void WriteSingle(byte[] data, int offset, float value)
+    {
         Write(data, offset, BitConverter.SingleToUInt32Bits(value));
+    }
 
-    private static void Write(byte[] data, int offset, int value) =>
+    private static void Write(byte[] data, int offset, int value)
+    {
         Write(data, offset, unchecked((uint)value));
+    }
 
-    private static void Write(byte[] data, int offset, uint value) =>
+    private static void Write(byte[] data, int offset, uint value)
+    {
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
+    }
 }

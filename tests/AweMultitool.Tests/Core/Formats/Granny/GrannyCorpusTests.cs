@@ -2,8 +2,6 @@ using System.Buffers.Binary;
 using System.Numerics;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
@@ -13,8 +11,8 @@ public sealed class GrannyCorpusTests(TestPaths paths)
     private const int ExpectedGrannyFiles = 1_063;
 
     /// <summary>
-    /// The two hero characters build a skinned document whose geometry matches the decode — the real
-    /// triangle count is the <c>0e06</c> count — and export to a valid skinned glTF.
+    ///     The two hero characters build a skinned document whose geometry matches the decode — the real
+    ///     triangle count is the <c>0e06</c> count — and export to a valid skinned glTF.
     /// </summary>
     [CorpusFact]
     public void TheHeroCharactersExportToValidSkinnedGlb()
@@ -23,8 +21,8 @@ public sealed class GrannyCorpusTests(TestPaths paths)
         var employee = paths.Build(AweGame.EmployeeOfTheMonth);
         Assert.SkipWhen(negatron is null || employee is null, "The Granny games are not staged.");
 
-        Check(negatron!.File("grn/jimmybase.grn"), triangles: 698, joints: 35);
-        Check(employee!.File("models/people/SB_Model.grn"), triangles: 1264, joints: 48);
+        Check(negatron!.File("grn/jimmybase.grn"), 698, 35);
+        Check(employee!.File("models/people/SB_Model.grn"), 1264, 48);
 
         static void Check(string? path, int triangles, int joints)
         {
@@ -41,15 +39,15 @@ public sealed class GrannyCorpusTests(TestPaths paths)
 
             var (glb, _) = GltfModelExporter.BuildGlbBytes(document);
             Assert.NotNull(glb);
-            SkinnedGlbAssert.IsSkinned(glb!, Path.GetFileName(path!), minNodes: joints + 1, expectedJoints: joints, expectAnimation: false);
+            SkinnedGlbAssert.IsSkinned(glb!, Path.GetFileName(path!), joints + 1, joints, false);
         }
     }
 
     /// <summary>
-    /// A model with authored bind shear exports. Granny stores a symmetric scale-shear the engine applies
-    /// as a raw matrix, but glTF node transforms may not carry shear; the reader keeps the per-axis scale
-    /// and drops the shear so the mesh still exports rather than being rejected. <c>SBWet_Model</c> is the
-    /// only shear-bearing model in the corpus.
+    ///     A model with authored bind shear exports. Granny stores a symmetric scale-shear the engine applies
+    ///     as a raw matrix, but glTF node transforms may not carry shear; the reader keeps the per-axis scale
+    ///     and drops the shear so the mesh still exports rather than being rejected. <c>SBWet_Model</c> is the
+    ///     only shear-bearing model in the corpus.
     /// </summary>
     [CorpusFact]
     public void AModelWithBindShearStillExports()
@@ -65,12 +63,12 @@ public sealed class GrannyCorpusTests(TestPaths paths)
 
         var (glb, _) = GltfModelExporter.BuildGlbBytes(document!);
         Assert.NotNull(glb);
-        SkinnedGlbAssert.IsSkinned(glb!, "SBWet_Model", minNodes: 49, expectedJoints: 48, expectAnimation: false);
+        SkinnedGlbAssert.IsSkinned(glb!, "SBWet_Model", 49, 48, false);
     }
 
     /// <summary>
-    /// Models resolve the texture they name to the art the game ships beside them: Employee of the
-    /// Month from a sibling <c>.omt</c>, Jimmy vs Negatron from a loose image.
+    ///     Models resolve the texture they name to the art the game ships beside them: Employee of the
+    ///     Month from a sibling <c>.omt</c>, Jimmy vs Negatron from a loose image.
     /// </summary>
     [CorpusFact]
     public void ModelsResolveTheirShippedTexture()
@@ -79,8 +77,8 @@ public sealed class GrannyCorpusTests(TestPaths paths)
         var employee = paths.Build(AweGame.EmployeeOfTheMonth);
         Assert.SkipWhen(negatron is null || employee is null, "The Granny games are not staged.");
 
-        Textured(employee!.File("models/people/SB_Model.grn"), employee.InstalledDir);   // sibling .omt
-        Textured(negatron!.File("grn/goddbase.grn"), negatron.InstalledDir);             // loose png/goddard02.png
+        Textured(employee!.File("models/people/SB_Model.grn"), employee.InstalledDir); // sibling .omt
+        Textured(negatron!.File("grn/goddbase.grn"), negatron.InstalledDir); // loose png/goddard02.png
 
         static void Textured(string? path, string installRoot)
         {
@@ -98,11 +96,11 @@ public sealed class GrannyCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Multi-mesh bindings follow <c>0c03</c>'s geometry permutation, and every material takes its
-    /// own <c>0301</c> slot's internal art — the resolver is never consulted for a slot whose
-    /// payload decodes, because <c>__FileName</c> metadata can be recorded crosswise (san_model
-    /// names its dome and body art swapped). Patalteat also carries the only two non-Bink internal
-    /// images, one alongside each Bink representation.
+    ///     Multi-mesh bindings follow <c>0c03</c>'s geometry permutation, and every material takes its
+    ///     own <c>0301</c> slot's internal art — the resolver is never consulted for a slot whose
+    ///     payload decodes, because <c>__FileName</c> metadata can be recorded crosswise (san_model
+    ///     names its dome and body art swapped). Patalteat also carries the only two non-Bink internal
+    ///     images, one alongside each Bink representation.
     /// </summary>
     [CorpusFact]
     public void MultiMeshMaterialsResolveTheirOwnGeometryAndTexture()
@@ -122,13 +120,13 @@ public sealed class GrannyCorpusTests(TestPaths paths)
             var document = GrnModelBuilder.Build(grn, "ikp6", name =>
             {
                 requested.Add(Path.GetFileName(name));
-                return library.Resolve(path!, name, allowSiblingFallback: false);
+                return library.Resolve(path!, name, false);
             });
 
             Assert.NotNull(document);
             Assert.Equal([440, 100, 144], document!.Meshes.Select(Triangles));
             Assert.Equal([0, 1, 2], document.Meshes.Select(MaterialIndex));
-            Assert.Empty(requested);    // every slot decoded its own internal art; names come from metadata
+            Assert.Empty(requested); // every slot decoded its own internal art; names come from metadata
             Assert.Equal(["condoms", "patty", "plate"], document.Textures.Select(texture => texture.Name));
             Assert.Equal([0, 1, 2], document.Materials.Select(material => material.TextureIndex));
             Assert.Equal(684, document.TriangleCount);
@@ -137,8 +135,8 @@ public sealed class GrannyCorpusTests(TestPaths paths)
             Assert.NotNull(glb);
             var joints = document.Skins[0].JointNodeIndices.Length;
             SkinnedGlbAssert.IsSkinned(
-                glb!, "ikp6", minNodes: joints + document.Meshes.Count, expectedJoints: joints,
-                expectAnimation: false);
+                glb!, "ikp6", joints + document.Meshes.Count, joints,
+                false);
         }
 
         static void CheckPatalteat(string? path, GrannyTextureLibrary library)
@@ -149,15 +147,15 @@ public sealed class GrannyCorpusTests(TestPaths paths)
             var document = GrnModelBuilder.Build(grn, "patalteat", name =>
             {
                 requested.Add(Path.GetFileName(name));
-                return library.Resolve(path!, name, allowSiblingFallback: false);
+                return library.Resolve(path!, name, false);
             });
 
             Assert.NotNull(document);
             Assert.Equal([934, 80], document!.Meshes.Select(Triangles));
             Assert.Equal([0, 1], document.Meshes.Select(MaterialIndex));
-            Assert.Empty(requested);    // both slots decoded their own internal art
+            Assert.Empty(requested); // both slots decoded their own internal art
             Assert.Equal(["patrickalt", "hoeggy"], document.Textures.Select(texture => texture.Name));
-            Assert.Null(library.Resolve(path!, "not-a-patalteat-material.bmp", allowSiblingFallback: false));
+            Assert.Null(library.Resolve(path!, "not-a-patalteat-material.bmp", false));
 
             // With no external resolver, each logical texture chooses its uncompressed RGBA image;
             // the paired Bink representations remain untouched and do not become extra textures.
@@ -174,9 +172,15 @@ public sealed class GrannyCorpusTests(TestPaths paths)
             });
         }
 
-        static int Triangles(ModelMesh mesh) => mesh.Primitives.Single().TriangleCount;
+        static int Triangles(ModelMesh mesh)
+        {
+            return mesh.Primitives.Single().TriangleCount;
+        }
 
-        static int MaterialIndex(ModelMesh mesh) => mesh.Primitives.Single().MaterialIndex;
+        static int MaterialIndex(ModelMesh mesh)
+        {
+            return mesh.Primitives.Single().MaterialIndex;
+        }
     }
 
     /// <summary>Every physical multi-mesh file survives the complete document-to-GLB path.</summary>
@@ -210,10 +214,10 @@ public sealed class GrannyCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// The alternate <c>0e06</c> layouts are real surface variants: four character bases interleave
-    /// two UV channels, while 32 small surfaces carry triangle sequence numbers with no UV channel.
-    /// Both variants must preserve the declared triangle count; the dual form uses its normalized
-    /// second channel as the texture UV.
+    ///     The alternate <c>0e06</c> layouts are real surface variants: four character bases interleave
+    ///     two UV channels, while 32 small surfaces carry triangle sequence numbers with no UV channel.
+    ///     Both variants must preserve the declared triangle count; the dual form uses its normalized
+    ///     second channel as the texture UV.
     /// </summary>
     [CorpusFact]
     public void AlternateSurfaceLayoutsPreserveTrianglesAndTextureUvs()
@@ -225,16 +229,28 @@ public sealed class GrannyCorpusTests(TestPaths paths)
         var library = new GrannyTextureLibrary(negatron!.InstalledDir);
         var dualUvCases = new (
             string File, int Triangles, int Vertices, int Joints, bool Textured, Vector2[] FirstTriangle)[]
-        {
-            ("carlbase.grn", 532, 918, 34, true,
-                [new(0.12545691f, 0.01932621f), new(0.01392249f, 0.21434277f), new(0.1747204f, 0.21440417f)]),
-            ("cindybase.grn", 502, 644, 32, true,
-                [new(0.9436869f, 0.051472783f), new(0.9923781f, 0.11423212f), new(0.99248457f, 0.1329953f)]),
-            ("momybase.grn", 631, 843, 34, true,
-                [new(0.8033332f, 0.8618033f), new(0.8322381f, 0.8326707f), new(0.8047329f, 0.8326707f)]),
-            ("sheenbase.grn", 521, 482, 23, true,
-                [new(0.97627974f, 0.79726166f), new(0.97750545f, 0.44393814f), new(0.8653947f, 0.79764307f)]),
-        };
+            {
+                ("carlbase.grn", 532, 918, 34, true,
+                [
+                    new Vector2(0.12545691f, 0.01932621f), new Vector2(0.01392249f, 0.21434277f),
+                    new Vector2(0.1747204f, 0.21440417f)
+                ]),
+                ("cindybase.grn", 502, 644, 32, true,
+                [
+                    new Vector2(0.9436869f, 0.051472783f), new Vector2(0.9923781f, 0.11423212f),
+                    new Vector2(0.99248457f, 0.1329953f)
+                ]),
+                ("momybase.grn", 631, 843, 34, true,
+                [
+                    new Vector2(0.8033332f, 0.8618033f), new Vector2(0.8322381f, 0.8326707f),
+                    new Vector2(0.8047329f, 0.8326707f)
+                ]),
+                ("sheenbase.grn", 521, 482, 23, true,
+                [
+                    new Vector2(0.97627974f, 0.79726166f), new Vector2(0.97750545f, 0.44393814f),
+                    new Vector2(0.8653947f, 0.79764307f)
+                ])
+            };
 
         foreach (var item in dualUvCases)
         {
@@ -272,13 +288,16 @@ public sealed class GrannyCorpusTests(TestPaths paths)
         Assert.All(noUvDocument.Meshes[1].Primitives.Single().Vertices,
             vertex => Assert.Equal(Vector2.Zero, vertex.TexCoord));
 
-        static int Triangles(ModelMesh mesh) => mesh.Primitives.Single().TriangleCount;
+        static int Triangles(ModelMesh mesh)
+        {
+            return mesh.Primitives.Single().TriangleCount;
+        }
     }
 
     /// <summary>
-    /// A separate clip's <c>0x1204</c> tracks decode one per bone, and a self-contained file — its mesh
-    /// and its own tracks together — recovers the file's bone/track permutation when asked, and stays
-    /// at bind when not (the default the level assembler relies on).
+    ///     A separate clip's <c>0x1204</c> tracks decode one per bone, and a self-contained file — its mesh
+    ///     and its own tracks together — recovers the file's bone/track permutation when asked, and stays
+    ///     at bind when not (the default the level assembler relies on).
     /// </summary>
     [CorpusFact]
     public void ASelfContainedModelPlaysItsOwnAnimation()
@@ -309,7 +328,7 @@ public sealed class GrannyCorpusTests(TestPaths paths)
         var (glb, _) = GltfModelExporter.BuildGlbBytes(document);
         Assert.NotNull(glb);
         var joints = document.Skins[0].JointNodeIndices.Length;
-        SkinnedGlbAssert.IsSkinned(glb!, "jimmyscratch", minNodes: joints + 1, expectedJoints: joints, expectAnimation: true);
+        SkinnedGlbAssert.IsSkinned(glb!, "jimmyscratch", joints + 1, joints, true);
 
         // Its old rotation-only skin interpretation opened one seam to 3.71x. The 0c0a palette maps
         // 0702 slots to the real bones and keeps this motion within the game-1 mesh oracle's range.
@@ -323,10 +342,10 @@ public sealed class GrannyCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// All physical Granny files that carry mesh, skeleton and one track per bone animate and export.
-    /// A low-poly rigid parent/child seam can intentionally open at a joint, so the gate uses each
-    /// frame's 99th percentile as the broad-tear detector while retaining a generous cap on the
-    /// handful of hard seams.
+    ///     All physical Granny files that carry mesh, skeleton and one track per bone animate and export.
+    ///     A low-poly rigid parent/child seam can intentionally open at a joint, so the gate uses each
+    ///     frame's 99th percentile as the broad-tear detector while retaining a generous cap on the
+    ///     handful of hard seams.
     /// </summary>
     [CorpusFact]
     public void EverySelfContainedAnimationExportsWithoutWidespreadTearing()
@@ -363,8 +382,8 @@ public sealed class GrannyCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Every one of the 1,063 Granny files parses — the container tree closes — and the model files
-    /// among them build a skinned mesh.
+    ///     Every one of the 1,063 Granny files parses — the container tree closes — and the model files
+    ///     among them build a skinned mesh.
     /// </summary>
     [CorpusFact]
     public void EveryGrannyFileParsesAndTheModelsBuildAMesh()

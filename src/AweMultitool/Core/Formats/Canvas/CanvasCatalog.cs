@@ -5,98 +5,19 @@ using AweMultitool.Core.Formats.Omt;
 
 namespace AweMultitool.Core.Formats.Canvas;
 
-/// <summary>Where a canvas came from, which decides how its bytes are obtained.</summary>
-public enum CanvasOrigin
-{
-    /// <summary>A <c>Canv</c> chunk the container's directory still lists.</summary>
-    LiveChunk,
-
-    /// <summary>Carved out of a container's free space; see <see cref="OmtCarver"/>.</summary>
-    Recovered,
-
-    /// <summary>A standalone image file shipped beside the containers.</summary>
-    LooseFile,
-}
-
 /// <summary>
-/// One addressable image, whatever produced it. Carries no pixels — decoding is the caller's choice.
-/// </summary>
-public sealed record CanvasRef
-{
-    public required CanvasOrigin Origin { get; init; }
-
-    /// <summary>The <c>.omt</c> container, or the image file itself for <see cref="CanvasOrigin.LooseFile"/>.</summary>
-    public required string SourcePath { get; init; }
-
-    public required string Name { get; init; }
-
-    /// <summary>OMT chunk id, or -1 for anything not listed in a directory.</summary>
-    public int ChunkId { get; init; } = -1;
-
-    public int Offset { get; init; }
-
-    public int Length { get; init; }
-
-    /// <summary>Recovered only: these bytes also exist as a live chunk in the same container.</summary>
-    public bool IsDuplicateOfLiveChunk { get; init; }
-
-    /// <summary>
-    /// Loose only: the file's directory relative to the install root, or empty at the root.
-    /// </summary>
-    /// <remarks>
-    /// <see cref="Name"/> is the bare stem, which is unique in the first two generations but not in
-    /// the later ones — a generation-3 tree holds the same stem under many directories, and an
-    /// export that flattened them would silently overwrite.
-    /// </remarks>
-    public string RelativeDirectory { get; init; } = "";
-
-    /// <summary>Header facts, read without unpacking. Null when the header will not parse.</summary>
-    public CanvasInfo? Info { get; init; }
-
-    /// <summary>
-    /// Stable identity for caching. Names are unique neither across containers nor within one, so a
-    /// name alone would collide.
-    /// </summary>
-    public string Key => $"{SourcePath}|{(int)Origin}|{ChunkId}|{Offset}|{Name}";
-}
-
-/// <summary>One node in a browser's source list: a container, or the loose-file group.</summary>
-public sealed record CanvasSource
-{
-    /// <summary>The container's path; empty for the loose-file group.</summary>
-    public required string Path { get; init; }
-
-    public required string DisplayName { get; init; }
-
-    public required bool IsLooseFiles { get; init; }
-
-    /// <summary>Canvases the directory lists, or the loose files. Never includes recovered ones.</summary>
-    public required IReadOnlyList<CanvasRef> Live { get; init; }
-
-    /// <summary>
-    /// Opens whatever backs this source, reading a container once.
-    /// </summary>
-    /// <remarks>
-    /// This is what lets a caller stop branching on <see cref="IsLooseFiles"/>: the loose group has
-    /// no bytes to read and the container has, and both answer the same two questions afterwards.
-    /// </remarks>
-    public ITextureSource Open() =>
-        IsLooseFiles ? LooseTextureSource.Instance : OmtTextureSource.Open(Path);
-}
-
-/// <summary>
-/// Indexes every image in an installed game: the <c>Canv</c> chunks of its containers, the loose
-/// files beside them, and — on demand — what is still readable in container free space.
+///     Indexes every image in an installed game: the <c>Canv</c> chunks of its containers, the loose
+///     files beside them, and — on demand — what is still readable in container free space.
 /// </summary>
 public static class CanvasCatalog
 {
     /// <summary>
-    /// Lists every container holding canvases, plus the loose files, without decoding any pixels.
+    ///     Lists every container holding canvases, plus the loose files, without decoding any pixels.
     /// </summary>
     /// <remarks>
-    /// Header facts are filled in during this pass, while each container's bytes are already in hand.
-    /// A canvas header is ~30 bytes, so probing all 1614 costs nothing next to the read that was
-    /// happening anyway — and it is what lets a browser show dimensions and depth without decoding.
+    ///     Header facts are filled in during this pass, while each container's bytes are already in hand.
+    ///     A canvas header is ~30 bytes, so probing all 1614 costs nothing next to the read that was
+    ///     happening anyway — and it is what lets a browser show dimensions and depth without decoding.
     /// </remarks>
     public static IReadOnlyList<CanvasSource> Scan(
         string openedRoot, CancellationToken cancellationToken = default)
@@ -113,13 +34,16 @@ public static class CanvasCatalog
             IReadOnlyList<CanvasRef> live;
             try
             {
-                var data = File.ReadAllBytes(file);
-                if (!OmtFile.IsOmt(data))
+                // Sniff the eight-byte signature before committing to the payload. The sweep walks the
+                // whole install, so a non-OMT file that happens to carry the extension used to be read
+                // in full only to be discarded; OmtFile already offers a path overload that reads the
+                // header alone, so this is reuse rather than a new primitive.
+                if (!OmtFile.IsOmt(file))
                 {
                     continue;
                 }
 
-                live = ReadLive(file, data);
+                live = ReadLive(file, File.ReadAllBytes(file));
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException)
             {
@@ -131,9 +55,9 @@ public static class CanvasCatalog
                 sources.Add(new CanvasSource
                 {
                     Path = file,
-                    DisplayName = System.IO.Path.GetFileName(file),
+                    DisplayName = Path.GetFileName(file),
                     IsLooseFiles = false,
-                    Live = live,
+                    Live = live
                 });
             }
         }
@@ -152,7 +76,7 @@ public static class CanvasCatalog
                 Path = "",
                 DisplayName = "Loose files",
                 IsLooseFiles = true,
-                Live = loose,
+                Live = loose
             });
         }
 
@@ -180,7 +104,7 @@ public static class CanvasCatalog
                 ChunkId = entry.Id,
                 Offset = (int)entry.Offset,
                 Length = (int)entry.Size,
-                Info = OmCvDecoder.TryReadInfo(payload, out var info) ? info : null,
+                Info = OmCvDecoder.TryReadInfo(payload, out var info) ? info : null
             });
         }
 
@@ -188,11 +112,11 @@ public static class CanvasCatalog
     }
 
     /// <summary>
-    /// Carves a container's free space and keeps what decoded as a canvas.
+    ///     Carves a container's free space and keeps what decoded as a canvas.
     /// </summary>
     /// <remarks>
-    /// Expensive relative to reading a directory — the carver byte-walks every unreferenced range —
-    /// so call this per container when one is opened, never across the whole install during a scan.
+    ///     Expensive relative to reading a directory — the carver byte-walks every unreferenced range —
+    ///     so call this per container when one is opened, never across the whole install during a scan.
     /// </remarks>
     public static IReadOnlyList<CanvasRef> Recover(string omtPath, ReadOnlySpan<byte> data)
     {
@@ -214,7 +138,7 @@ public static class CanvasCatalog
                 Offset = asset.Offset,
                 Length = asset.Length,
                 IsDuplicateOfLiveChunk = asset.IsDuplicate,
-                Info = OmCvDecoder.TryReadInfo(payload, out var info) ? info : null,
+                Info = OmCvDecoder.TryReadInfo(payload, out var info) ? info : null
             });
         }
 
@@ -246,22 +170,22 @@ public static class CanvasCatalog
             // A file that will not stat still belongs in the listing; it just has no size.
         }
 
-        var directory = System.IO.Path.GetDirectoryName(file);
+        var directory = Path.GetDirectoryName(file);
         var relative = directory is null
             ? ""
-            : System.IO.Path.GetRelativePath(root, directory);
+            : Path.GetRelativePath(root, directory);
 
         return new CanvasRef
         {
             Origin = CanvasOrigin.LooseFile,
             SourcePath = file,
-            Name = System.IO.Path.GetFileNameWithoutExtension(file),
+            Name = Path.GetFileNameWithoutExtension(file),
             RelativeDirectory = relative is "." ? "" : relative,
             Length = length,
 
             // Header only, so this stays a listing rather than a decode. A file that will not
             // identify still belongs in the listing; it just has no facts.
-            Info = LooseImageFile.Identify(file),
+            Info = LooseImageFile.Identify(file)
         };
     }
 }

@@ -1,0 +1,1072 @@
+{
+  "schema": "awt-audio-browser-ui-candidate-v1",
+  "recordedUtc": "2026-09-13T02:50:42.883511+00:00",
+  "status": "UNVALIDATED source candidate; no SDK/test/native/publish execution",
+  "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+  "branch": "migration/audio-browser-v1",
+  "recordedSubmoduleCommit": "0aee56736c1b2d0c29dc0987b8bde43152d2c85e",
+  "sharedGroupingDependency": {
+    "worktree": "C:\\dev\\Multitool\\Multitool.Shared\\.worktrees\\audio-browser-v1",
+    "baseCommit": "0aee56736c1b2d0c29dc0987b8bde43152d2c85e",
+    "status": "Committed grouping API matches the exact recorded consumer submodule and reviewed source hashes; native/SDK validation remains unrun.",
+    "files": [
+      {
+        "path": "src/Slfx77.Multitool.WinUI/Browsing/ThumbnailGallery.xaml",
+        "length": 7716,
+        "workingTreeSha256": "2626b1c6bb9516b5f7911197d78679866327f1acdfc0fe32e1062a083ffab9af",
+        "lfNormalizedSourceSha256": "2626b1c6bb9516b5f7911197d78679866327f1acdfc0fe32e1062a083ffab9af",
+        "candidateGitBlob": "6a9b3a54d5fb83b96ad2cde99ff9de8f2ea5cc4e",
+        "gitCleanBytesEqualLfNormalizedSource": true,
+        "committedGitBlobSha256": "2626b1c6bb9516b5f7911197d78679866327f1acdfc0fe32e1062a083ffab9af",
+        "matchesRecordedConsumerSubmodule": true
+      },
+      {
+        "path": "src/Slfx77.Multitool.WinUI/Browsing/ThumbnailGallery.xaml.cs",
+        "length": 21037,
+        "workingTreeSha256": "d728b24444e12dc535455661cb4cbf81297fda7cb904f758703c72608f0b4c40",
+        "lfNormalizedSourceSha256": "d728b24444e12dc535455661cb4cbf81297fda7cb904f758703c72608f0b4c40",
+        "candidateGitBlob": "de02b525efd7c32f5b9a71be0e7c907e3c6bdfb4",
+        "gitCleanBytesEqualLfNormalizedSource": true,
+        "committedGitBlobSha256": "d728b24444e12dc535455661cb4cbf81297fda7cb904f758703c72608f0b4c40",
+        "matchesRecordedConsumerSubmodule": true
+      },
+      {
+        "path": "src/Slfx77.Multitool.WinUI/Browsing/ThumbnailGroup.cs",
+        "length": 4427,
+        "workingTreeSha256": "cc542ccd0baa77313d5dff58239e86a1dbd07c35264c62491cdd82fb9eea8352",
+        "lfNormalizedSourceSha256": "cc542ccd0baa77313d5dff58239e86a1dbd07c35264c62491cdd82fb9eea8352",
+        "candidateGitBlob": "5e0c1b2bcc8b8c1a996c044a639b8abca0d54519",
+        "gitCleanBytesEqualLfNormalizedSource": true,
+        "committedGitBlobSha256": "cc542ccd0baa77313d5dff58239e86a1dbd07c35264c62491cdd82fb9eea8352",
+        "matchesRecordedConsumerSubmodule": true
+      },
+      {
+        "path": "src/Slfx77.Multitool.WinUI/Images/ThumbnailTile.cs",
+        "length": 6188,
+        "workingTreeSha256": "bbee630521bd2d12f2f80d4c153598862590fd32bdcbdad764a2461964f5a727",
+        "lfNormalizedSourceSha256": "bbee630521bd2d12f2f80d4c153598862590fd32bdcbdad764a2461964f5a727",
+        "candidateGitBlob": "5fc0d592a7848acfa00143963cf9aa502cbb9da2",
+        "gitCleanBytesEqualLfNormalizedSource": true,
+        "committedGitBlobSha256": "bbee630521bd2d12f2f80d4c153598862590fd32bdcbdad764a2461964f5a727",
+        "matchesRecordedConsumerSubmodule": true
+      }
+    ]
+  },
+  "hashDefinition": "Physical bytes and LF-normalized text are recorded separately. candidateGitBlob is computed without writing Git objects and does not assert a source commit.",
+  "files": [
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "length": 34567,
+      "workingTreeSha256": "7054bee383fdb8c457564840971483207bbff0554aadb635a5731c5ff6f4b2ed",
+      "lfNormalizedSourceSha256": "7054bee383fdb8c457564840971483207bbff0554aadb635a5731c5ff6f4b2ed",
+      "candidateGitBlob": "a7aeb3fa1f2ad2707f82543efc260c0aa07634b5",
+      "gitCleanBytesEqualLfNormalizedSource": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioContainerRow.cs",
+      "length": 4608,
+      "workingTreeSha256": "789d675b509da244ae84436843bba48fa3148b50d8205bc9c5ebadbf981b16ca",
+      "lfNormalizedSourceSha256": "789d675b509da244ae84436843bba48fa3148b50d8205bc9c5ebadbf981b16ca",
+      "candidateGitBlob": "aaac35c4a8238af85f6fc8850f854fa1fbab9fdf",
+      "gitCleanBytesEqualLfNormalizedSource": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioEntryRow.cs",
+      "length": 7445,
+      "workingTreeSha256": "11905659f98c003823ab6f679b7547cf7f5dc177b2585675deb7f8dc6758f41e",
+      "lfNormalizedSourceSha256": "11905659f98c003823ab6f679b7547cf7f5dc177b2585675deb7f8dc6758f41e",
+      "candidateGitBlob": "78c854068ff5a6e3b122e0996b556897f54bcdc3",
+      "gitCleanBytesEqualLfNormalizedSource": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml",
+      "length": 11083,
+      "workingTreeSha256": "c3a0c18b3929be64aea80de7e49cf497e53d5a59a3420874ede083427b716d86",
+      "lfNormalizedSourceSha256": "c3a0c18b3929be64aea80de7e49cf497e53d5a59a3420874ede083427b716d86",
+      "candidateGitBlob": "5d9b5b4429a3f7e27fabf4db0a443b3ef5629741",
+      "gitCleanBytesEqualLfNormalizedSource": true
+    },
+    {
+      "path": "src/AweMultitool/Resources/en-US.json",
+      "length": 19871,
+      "workingTreeSha256": "6f741c530b43efc82c1550cd932d30e8ad11bc2b39c360d8f80c6b7a19d8c401",
+      "lfNormalizedSourceSha256": "6f741c530b43efc82c1550cd932d30e8ad11bc2b39c360d8f80c6b7a19d8c401",
+      "candidateGitBlob": "3e7f3a1324353e9b181fea14abcd265fae2cc719",
+      "gitCleanBytesEqualLfNormalizedSource": true
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "length": 24964,
+      "workingTreeSha256": "a5cb5a64c22b2c321a8e11531a15aadfa56ea79c58d08f8aab52dbb2044d3f3f",
+      "lfNormalizedSourceSha256": "56f06d65e55e5501d2e7f4ec481b5447ed5b1dfc4f8a3e17295d7403005f502a",
+      "candidateGitBlob": "dd599a641923c51313f661853e1a5eb0db06ab4a",
+      "gitCleanBytesEqualLfNormalizedSource": true
+    }
+  ],
+  "adoptionDocument": {
+    "path": "docs/audio-browser-candidate.md",
+    "length": 4101,
+    "workingTreeSha256": "1e4de6caaf69518a1db6a753424bbd9f623dc3a9baff1c58b8ce535d7d8e33b8",
+    "lfNormalizedSourceSha256": "1e4de6caaf69518a1db6a753424bbd9f623dc3a9baff1c58b8ce535d7d8e33b8",
+    "candidateGitBlob": "3f28fdd7b5fffa39ef1c398f291b878554c703e7",
+    "gitCleanBytesEqualLfNormalizedSource": true
+  },
+  "deletedFiles": [
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioRows.cs",
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "0f34840610039980024f4fd489f7fc6c402ac49fb37209f45cb3cb4676bc8484",
+      "absentFromWorkingTree": true
+    }
+  ],
+  "preservedFiles": [
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "length": 7256,
+      "workingTreeSha256": "954bb51cbb712ed08e98d796eae756babfdff4de67849c8d33ce16fae6820e06",
+      "lfNormalizedSourceSha256": "ce65b4458baef328dbd8e7a7c644eff555404a86b9988e9fddad0e68f04f3d8c",
+      "candidateGitBlob": "ea462b36ed5933d79e3c037a1df5ee0798a61a8a",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "ce65b4458baef328dbd8e7a7c644eff555404a86b9988e9fddad0e68f04f3d8c",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Details.cs",
+      "length": 4772,
+      "workingTreeSha256": "509ebedaad7d0ee27b9f7ae8b27d10f696fc0c2bdeefba68489a69630778bab7",
+      "lfNormalizedSourceSha256": "594e2f1a66c3281cc0c55a7d4ae057b6ac28a6cfaab81851991664046cee5df5",
+      "candidateGitBlob": "4afc6f5ba8dadcee78e8ec0a5f82acdeb3250c97",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "594e2f1a66c3281cc0c55a7d4ae057b6ac28a6cfaab81851991664046cee5df5",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "src/AweMultitool/CLI/AudioCommand.cs",
+      "length": 8328,
+      "workingTreeSha256": "7294af575e1e402ec2008b81988009383c1f25c85e000edf39c476da1cdc0eaa",
+      "lfNormalizedSourceSha256": "1cd0413b3b73ccaf80a61483fd485aadd3a4587588df277a8191c7c45814c869",
+      "candidateGitBlob": "13ddb5e412077e358c14fad2aad9c7e47f17c2d9",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "1cd0413b3b73ccaf80a61483fd485aadd3a4587588df277a8191c7c45814c869",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "src/AweMultitool/CLI/DialogueAudioCommand.cs",
+      "length": 6253,
+      "workingTreeSha256": "7ce1c6c58882d7b8fd5086bbc66fdbd9e23ff9a46470561fdac2c27bf41e600a",
+      "lfNormalizedSourceSha256": "6cd7a60db467b57d1a80c575f228b21b5a82fc5d2757ff5a58bf38891ef91fdc",
+      "candidateGitBlob": "3bb5c292084984875be650ce7cf7f9dd1a96f37f",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "6cd7a60db467b57d1a80c575f228b21b5a82fc5d2757ff5a58bf38891ef91fdc",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/SharedFolderBinding.cs",
+      "length": 3748,
+      "workingTreeSha256": "ebe1e7910dc10235c08159440756a88ad105cc8e7c4713bf4158ff9ad678ddc4",
+      "lfNormalizedSourceSha256": "22ceba48eed6357f67c123df59026482af9318e7898919405df6bbf188cac3b8",
+      "candidateGitBlob": "abf8cc5a2125133172183a7fb1b9b38a88091235",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "22ceba48eed6357f67c123df59026482af9318e7898919405df6bbf188cac3b8",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Concurrency/LatestOnlyJob.cs",
+      "length": 3822,
+      "workingTreeSha256": "5eec508e9d1fd338ac2b20f24d28c8848f7c3434b841d6c08ae2a301e5181bcb",
+      "lfNormalizedSourceSha256": "d872edcfef13d77af962ca81c72f52bffcfc464352fb10a902c06a6a78320bc9",
+      "candidateGitBlob": "61c46b7d5a26c13b0a9319a0f05dae8912d42dec",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "d872edcfef13d77af962ca81c72f52bffcfc464352fb10a902c06a6a78320bc9",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/AudioPayloadReader.cs",
+      "length": 786,
+      "workingTreeSha256": "70455bdc20f1aefac6cbea1fb064d831d53f5233f7ab248c0368938ffe9d5a09",
+      "lfNormalizedSourceSha256": "f5de54dcdcb77e82f131856af19bd6138519a202f9ceb85b67a574068315b37b",
+      "candidateGitBlob": "0816bec4cba760fb46f75b75e0775be82df6dfe9",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "f5de54dcdcb77e82f131856af19bd6138519a202f9ceb85b67a574068315b37b",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveLoopRenderer.cs",
+      "length": 6045,
+      "workingTreeSha256": "2c5e71bb2e7b829d01d561bb12e3ef5d50e046f7442ba2aec14b762216c8f92c",
+      "lfNormalizedSourceSha256": "4224a4b1349a429b8bb014c46cb3143106de32b6c92ffc2044460502126f66dd",
+      "candidateGitBlob": "05304c669a56de8bc80ccf8cf32b656093393f79",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "4224a4b1349a429b8bb014c46cb3143106de32b6c92ffc2044460502126f66dd",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WavePcmSourceAdapter.cs",
+      "length": 5002,
+      "workingTreeSha256": "40ed22babd30f8c2aafd02e61bc9e7526720f01b37a78aa1d051fede1d7bf14d",
+      "lfNormalizedSourceSha256": "134849979d30bf01160714d14aaadf861c733902dbb07f1945b448b683580289",
+      "candidateGitBlob": "36dd83356bc9c783e9d5dd08dd5b1507863c303e",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "134849979d30bf01160714d14aaadf861c733902dbb07f1945b448b683580289",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFormat.cs",
+      "length": 664,
+      "workingTreeSha256": "caebc16d243397bbb7adcde1cfe0c140073ed589583b6fc0e0b99aa3953b515d",
+      "lfNormalizedSourceSha256": "e5846cbea6bb0086cbb19c9522bfaf1fa1132f9112f7b6b27883baaaef251719",
+      "candidateGitBlob": "20e2a65b6211ce149a42f77e8e9716129b1fd117",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "e5846cbea6bb0086cbb19c9522bfaf1fa1132f9112f7b6b27883baaaef251719",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/AudioRef.cs",
+      "length": 1690,
+      "workingTreeSha256": "614dc7d93844729b2f900d6b06c0b8e2009e162112a1163fcf1c69f59c85a817",
+      "lfNormalizedSourceSha256": "c8d2813dea5b791a012bce09861fd5814c86436300e2fbbbb6fd9251eb98887c",
+      "candidateGitBlob": "2708888dfb0f1e0d039b38da4bc69cd415dc445b",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "c8d2813dea5b791a012bce09861fd5814c86436300e2fbbbb6fd9251eb98887c",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/AudioSource.cs",
+      "length": 724,
+      "workingTreeSha256": "33a9770bbbfcf38250da81ff7c92b8cfed6680ef8fcfe3958d84a75943ddda77",
+      "lfNormalizedSourceSha256": "26d27f489f2c231f33ae4699d7f71c3775ae6658dce471a288dc145dd7b126ab",
+      "candidateGitBlob": "4751d74a4d5cc53307e2960c957df3187e44e048",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "26d27f489f2c231f33ae4699d7f71c3775ae6658dce471a288dc145dd7b126ab",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Archives/OmtCarver.cs",
+      "length": 11888,
+      "workingTreeSha256": "9a9d9c9c38ae0746818d8333995fbb20d9a2ee20d95163bc0ee1ed1fe757e7a7",
+      "lfNormalizedSourceSha256": "ecf3820be054c06ebd2e45d2b7eb0254c8997041bb199fa748f0d690605e8168",
+      "candidateGitBlob": "5c054e28fa4222197ecdadcb86b438d36274f7a2",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "ecf3820be054c06ebd2e45d2b7eb0254c8997041bb199fa748f0d690605e8168",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": ".gitmodules",
+      "length": 120,
+      "workingTreeSha256": "d837a9db2a07068a88884ed7c3a04b276d77e61a8523cfd1141c7d15fa236c05",
+      "lfNormalizedSourceSha256": "858ecb14050244464dc992106b541e9f08fe52a8e74aefba0a47c735e4d9af6a",
+      "candidateGitBlob": "eb46763f9ffd17a47925c87d4c28f7321434d337",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "858ecb14050244464dc992106b541e9f08fe52a8e74aefba0a47c735e4d9af6a",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "LICENSE",
+      "length": 1341,
+      "workingTreeSha256": "baeef3a1e5f642aa892224fb23459b8232087f5e745eb1bf14915874534521da",
+      "lfNormalizedSourceSha256": "10535c3eecd913a948b829bfa25ffc3088b18e009eaaf18f0853cd6dcffc12c7",
+      "candidateGitBlob": "5331b4a6e32b2bdc4df30778d220b3e808c154be",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "10535c3eecd913a948b829bfa25ffc3088b18e009eaaf18f0853cd6dcffc12c7",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "docs/browser-filter-candidate.json",
+      "length": 100309,
+      "workingTreeSha256": "5c367c2f0e9525eea0ecd111964b61414264ef0168e7b0aaccd751ef6fdb53a7",
+      "lfNormalizedSourceSha256": "1b34c70eee2e9314b50fba494eb418cd45c9c561b740524086b052a1fefeb85b",
+      "candidateGitBlob": "cddda3d7b50d6f25d3e66e9ee85972c4772f83f3",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "1b34c70eee2e9314b50fba494eb418cd45c9c561b740524086b052a1fefeb85b",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "docs/browser-filter-candidate.md",
+      "length": 5375,
+      "workingTreeSha256": "be191ede3521d0158d247b0664e5e31ded2f418095c08337073ce16e500769d9",
+      "lfNormalizedSourceSha256": "c3266e2b4dc0beeabc0dc026aceaf6c765ee724db2f137769336139a3b8c5bc7",
+      "candidateGitBlob": "7e89e068c5de3984f1202c4bae35afc7df0f4a35",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "c3266e2b4dc0beeabc0dc026aceaf6c765ee724db2f137769336139a3b8c5bc7",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "docs/browser-modes-candidate.json",
+      "length": 3887,
+      "workingTreeSha256": "344007a5b96c9c712d4a57f48395a2b32923b9b697fd5e654d4eef2e3cd62b73",
+      "lfNormalizedSourceSha256": "99c697dbb47277ee5b287fe16dc126f72efe84ed7b7e2600cb72ba97132b1b7a",
+      "candidateGitBlob": "6705395b4d54665ad4f82d35b9020a3c4dd20024",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "99c697dbb47277ee5b287fe16dc126f72efe84ed7b7e2600cb72ba97132b1b7a",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "docs/browser-modes-candidate.md",
+      "length": 2359,
+      "workingTreeSha256": "e27158c13e56f70c6836255da3354c2c704abce10f3c42fd9a94a234917a8ff1",
+      "lfNormalizedSourceSha256": "ffcde56fb34d4ac0392d996298e475f8ec2595ff3489f36156ecddbfa752dde7",
+      "candidateGitBlob": "393eb3b2487ab2ec1f2c2f6658633f5e242db9ea",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "ffcde56fb34d4ac0392d996298e475f8ec2595ff3489f36156ecddbfa752dde7",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "docs/complexity/browser-filter-awt-v1.json",
+      "length": 39566,
+      "workingTreeSha256": "18e95d23b66c7bc3634c9219d3854111c4a48b19574e54f41ea6ff1c537eefbf",
+      "lfNormalizedSourceSha256": "caa51f06c1078056d57ed8208811ba8d236b2740228f5822364d00a7e81333f0",
+      "candidateGitBlob": "380ec8e6e547196f3f31488580332f85be2d04c4",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "caa51f06c1078056d57ed8208811ba8d236b2740228f5822364d00a7e81333f0",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "docs/foundation-integration-candidate.json",
+      "length": 12345,
+      "workingTreeSha256": "095fe857a58bac6d41dfa3a221bb8eca0fde73af7e2dcfa9d0b71407971ab0cd",
+      "lfNormalizedSourceSha256": "92352443157b147621ce2a55d4aefe3e6dba20fb0c89618ab7b88d8ead82af4e",
+      "candidateGitBlob": "71bd29954aff6d736fc5ed03871b0f7ac6988d3e",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "92352443157b147621ce2a55d4aefe3e6dba20fb0c89618ab7b88d8ead82af4e",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "docs/foundation-integration-candidate.md",
+      "length": 6533,
+      "workingTreeSha256": "fd742ba76fda77ba9948173c757524b668663c787f88941062ad47e394f85e1c",
+      "lfNormalizedSourceSha256": "a250a1feb297253a08d7b5f075508c67b1f75b5342b5a0fb05de187a431dd07d",
+      "candidateGitBlob": "bada95999cc6f7cb4cd6b9d37a4454fc91d1283b",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "a250a1feb297253a08d7b5f075508c67b1f75b5342b5a0fb05de187a431dd07d",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "docs/native-models-parity-candidate.json",
+      "length": 6738,
+      "workingTreeSha256": "03e50ad77aaa8f509e5bbe8d42f98ec5975c7e7ae957743fd677cbef5886b5e9",
+      "lfNormalizedSourceSha256": "513d3dc601146a3c19015247baaf271469c88aca8a4280613b94c5c421d5bb6f",
+      "candidateGitBlob": "97ef87c3c3b0f44102da58d1ec4cd3346b507621",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "513d3dc601146a3c19015247baaf271469c88aca8a4280613b94c5c421d5bb6f",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "docs/native-models-parity-candidate.md",
+      "length": 7658,
+      "workingTreeSha256": "11a4efe478548719934105a887ab2351c525745c8133d5520a313bb660c81bb3",
+      "lfNormalizedSourceSha256": "8ace8ceea1192c83c782611b1d462a02749e50edd45a245c8c0e7e23a0430585",
+      "candidateGitBlob": "16e89c970655ba4f4c00dd7186d87156aeca2e9e",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "8ace8ceea1192c83c782611b1d462a02749e50edd45a245c8c0e7e23a0430585",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "docs/native-parity-exit-candidate.json",
+      "length": 2762,
+      "workingTreeSha256": "ae00b1586a50516252eba30d3ffad88fd7760f53ee44f687e5e72756ea242e6b",
+      "lfNormalizedSourceSha256": "4f9ee45048e06da13393073a815e8404486e4eecc5486e8d4f02a08d8e128ea9",
+      "candidateGitBlob": "857fe4dff8871fa35e66f3484138678f4ca72bf1",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "4f9ee45048e06da13393073a815e8404486e4eecc5486e8d4f02a08d8e128ea9",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "docs/native-parity-exit-candidate.md",
+      "length": 5533,
+      "workingTreeSha256": "94d2c2ea502c30a5c5a9b9a64309c4a818263ab992039a6ee9e0334f09cef64d",
+      "lfNormalizedSourceSha256": "3ec67faff6c5863f0e4b7751304b986e419dc16f31cdf797340993bb58aa4e66",
+      "candidateGitBlob": "5180fbdd9443995ab8b1c21c6cd96744ce3095e2",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "3ec67faff6c5863f0e4b7751304b986e419dc16f31cdf797340993bb58aa4e66",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "docs/omt-thumbnail-cache-candidate.json",
+      "length": 3000,
+      "workingTreeSha256": "027eb5038b08206b4d1d66c8d1b7f760c68e358ca2e456b62d7ecf21c2e417e8",
+      "lfNormalizedSourceSha256": "51187e8186c482da236758f269b7a6491911ed9df58a61a77b07fef82f47ea09",
+      "candidateGitBlob": "78a906770d757afb380b19e702d50f1b72f90ae8",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "51187e8186c482da236758f269b7a6491911ed9df58a61a77b07fef82f47ea09",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "docs/original-asset-operation-candidate.json",
+      "length": 20690,
+      "workingTreeSha256": "a35fc1cc5804721fd250205a1a5c810f5ca3ebdafe2204d5853587c159ba3927",
+      "lfNormalizedSourceSha256": "91dc12344df2de1891940c02305befa9358de35e93c9af6c64f812015e594238",
+      "candidateGitBlob": "9364a498195a9a2a22b199c3ae8f14c1aa749a16",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "91dc12344df2de1891940c02305befa9358de35e93c9af6c64f812015e594238",
+      "normalizedMatchesBase": true
+    },
+    {
+      "path": "docs/original-asset-operation-candidate.md",
+      "length": 5241,
+      "workingTreeSha256": "d76ecf49cd4d962b5a33a0d7ef85ef90f4e2a54a664b35a7e7793642bb1336f1",
+      "lfNormalizedSourceSha256": "0c7b83541553a9628ef194d0db20964152c04473c468ea3f0b6326d884616605",
+      "candidateGitBlob": "885d93a05aea102aba3d04224ceb646ad7dd760a",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+      "baseGitBlobSha256": "0c7b83541553a9628ef194d0db20964152c04473c468ea3f0b6326d884616605",
+      "normalizedMatchesBase": true
+    }
+  ],
+  "preservedPriorCandidateDocumentCount": 14,
+  "preservedBodies": [
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "callable": "SetExportEnabled",
+      "baseAndCurrentBodySha256": "b724ff171499b684518878cc937791302dbca77d048b36f4600ee63079a630f5"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "callable": "ExportSelected_Click",
+      "baseAndCurrentBodySha256": "d7a09c1eb47435d7e42edcceef90e0f795fe3721f2a891a94097b310e0df0027"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "callable": "ExportContainer_Click",
+      "baseAndCurrentBodySha256": "d39995ab3da8d59af1edb4494d4eb97efc5091c89e4ce3b15309a4d78ca84718"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "callable": "ExportAll_Click",
+      "baseAndCurrentBodySha256": "94ac0481b6ebe9222b5fe02cf7202ce702a0c5f8e3bb216abf35653e532094e3"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "callable": "CancelExport_Click",
+      "baseAndCurrentBodySha256": "90090f6614d7e20504a5c991bbe7f50e36ad13ef41a5223e0dfab44c36dc4ccc"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "callable": "ExportAsync",
+      "baseAndCurrentBodySha256": "5162d1ac2c4f92243e87e0f73df5eab6fc7f3d767fa9b2b22e6c5bb70cf5143a"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "callable": "WriteOne",
+      "baseAndCurrentBodySha256": "8f11f72a110465d0ef7c81aff65b6d6b543f196ca2f0084a316c2b98285799c6"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "callable": "Read",
+      "baseAndCurrentBodySha256": "f6679876c825197f75870c0efc22111100341f1b1efc3412652412465f60f181"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "callable": "Dispose",
+      "baseAndCurrentBodySha256": "806bc27af2c0fcadbc21fd69872b7d8779f1bf25a66809cedc30a157c7bf45ab"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Details.cs",
+      "callable": "UpdateDetails",
+      "baseAndCurrentBodySha256": "9f9e08290659b1b2bf1d292ee589c6c115fe8caee30d75a5fbfc8da6d11e09c4"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Details.cs",
+      "callable": "UpdateLoopSection",
+      "baseAndCurrentBodySha256": "5414c954e921f144aa2f40e94e5828276488208dedcb4b4008cbf86d5a08c325"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Details.cs",
+      "callable": "UpdateCueSection",
+      "baseAndCurrentBodySha256": "3297c363aee10b62e0184f43f52e38c3e5595eae187aae99c989a9822bba9360"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Details.cs",
+      "callable": "UpdateCreditsSection",
+      "baseAndCurrentBodySha256": "cffd06251e96cfabd4b6f9d7172331ba6b29fbaa15929ee8950a4db945b46037"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Details.cs",
+      "callable": "UpdateNote",
+      "baseAndCurrentBodySha256": "78aa5f8097e3ca7fa98ce6dd86a34ad4b901092769fb5d164abb99c8a313a905"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Details.cs",
+      "callable": "DescribeTag",
+      "baseAndCurrentBodySha256": "69746d4298ec91374a4f2ac98f1f4cf37abd5df56c64c4bc80c1228733c525a6"
+    },
+    {
+      "path": "src/AweMultitool/CLI/AudioCommand.cs",
+      "callable": "Create",
+      "baseAndCurrentBodySha256": "806664262c4c6e8088a7d05379fcfdb0c30e9f7b664ef68d527b867cb5cb99b6"
+    },
+    {
+      "path": "src/AweMultitool/CLI/AudioCommand.cs",
+      "callable": "Execute",
+      "baseAndCurrentBodySha256": "9bf0b3b80b5a4625f71fe166ec0ad0399b6bf1186bd86ce26426e2a7ef0c4772"
+    },
+    {
+      "path": "src/AweMultitool/CLI/AudioCommand.cs",
+      "callable": "Report",
+      "baseAndCurrentBodySha256": "6a071db0d2b3af8176f4fdb31f306f73be9d04f50e0a3d99fb065e518babd203"
+    },
+    {
+      "path": "src/AweMultitool/CLI/AudioCommand.cs",
+      "callable": "WriteMetadata",
+      "baseAndCurrentBodySha256": "02b124022d50c3fdb3ae0f4667d806b554ef4cd086677e5d2ecbddf0789f9bc0"
+    },
+    {
+      "path": "src/AweMultitool/CLI/DialogueAudioCommand.cs",
+      "callable": "Create",
+      "baseAndCurrentBodySha256": "6d32f201bb176daeb41909d4ea926b80098e09acb33a7c0aa407e03ceecb00cb"
+    },
+    {
+      "path": "src/AweMultitool/CLI/DialogueAudioCommand.cs",
+      "callable": "Execute",
+      "baseAndCurrentBodySha256": "faeaa90f9a34c8cf488d0eefa6c9ee25a885d5742992303bd6884bfebf89a77d"
+    },
+    {
+      "path": "src/AweMultitool/CLI/DialogueAudioCommand.cs",
+      "callable": "ToJson",
+      "baseAndCurrentBodySha256": "44a38465f744260ad52757f74a583d379539018fa0888b7798f474f3cfd89f17"
+    },
+    {
+      "path": "src/AweMultitool/CLI/DialogueAudioCommand.cs",
+      "callable": "Export",
+      "baseAndCurrentBodySha256": "46c4245b90a3918ffd4e3ea306e5992c49dd25e98ade0c0e3e8b64fcaaa917ac"
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/SharedFolderBinding.cs",
+      "callable": "SharedFolderBinding",
+      "baseAndCurrentBodySha256": "51f13c9b95fc075fcef7a1f0ac99cb95c9de421e6573541cc97b2fc4252216dc"
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/SharedFolderBinding.cs",
+      "callable": "Sync",
+      "baseAndCurrentBodySha256": "b0e49db367be382839b25e150151b6879d23603d13c299116d223405c81661f2"
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/SharedFolderBinding.cs",
+      "callable": "AcquireCurrent",
+      "baseAndCurrentBodySha256": "85bb64bba0ecd6f418dfcb3f340c798f4847bf3863488e0c9c9abfc4cea96302"
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/SharedFolderBinding.cs",
+      "callable": "IsCurrent",
+      "baseAndCurrentBodySha256": "22abe38ae57bda05520409715c9766abbc4771e381296efbe9217b65110dd1e3"
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/SharedFolderBinding.cs",
+      "callable": "PickAsync",
+      "baseAndCurrentBodySha256": "0ce1ce4dbffc08f12ddbbc9ffae2383e11240a33121e37d9f96b0ea2b20f8599"
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/SharedFolderBinding.cs",
+      "callable": "OnSourceChanged",
+      "baseAndCurrentBodySha256": "469c6f6acda1b0533d640b596d3d3a526039b5d5fa4113552bb3b94a23fba152"
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/SharedFolderBinding.cs",
+      "callable": "SyncAsync",
+      "baseAndCurrentBodySha256": "87d3c0fabbc086b1177f6e4b913c6fc8f08563c67d32e9e768a8d7eccf853e5a"
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/SharedFolderBinding.cs",
+      "callable": "Dispose",
+      "baseAndCurrentBodySha256": "d45a121c287f892802f8e2b28d18c383a1443f4a25dd0ed8412d1b5d53c53995"
+    },
+    {
+      "path": "src/AweMultitool/Core/Concurrency/LatestOnlyJob.cs",
+      "callable": "Dispose",
+      "baseAndCurrentBodySha256": "e55a72489a8c449c45e634e77c5daf7a4734c57229f32a4b8f1998087807ad1f"
+    },
+    {
+      "path": "src/AweMultitool/Core/Concurrency/LatestOnlyJob.cs",
+      "callable": "RunAsync",
+      "baseAndCurrentBodySha256": "a763dcf7647676ad01664b16b46ac6d3454952508fcd86a25e47f2ebbe7a9ab7"
+    },
+    {
+      "path": "src/AweMultitool/Core/Concurrency/LatestOnlyJob.cs",
+      "callable": "Cancel",
+      "baseAndCurrentBodySha256": "85117423793733765a3d8b677549fd854e4f02247215d57dcb0a617e831b8939"
+    },
+    {
+      "path": "src/AweMultitool/Core/Concurrency/LatestOnlyJob.cs",
+      "callable": "IsCurrent",
+      "baseAndCurrentBodySha256": "02631a8504d623ede629bf0664ccc9a7876808929aa46a9a8ce8764c2e586854"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/AudioPayloadReader.cs",
+      "callable": "ReadExactly",
+      "baseAndCurrentBodySha256": "425f570bdd92aecac9633b1b21fba62625277605a6fa54598986cad96e6c8d7f"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveLoopRenderer.cs",
+      "callable": "CanRender",
+      "baseAndCurrentBodySha256": "df38759d65e7fd70ef90caff4cb9773add76e9d1bd67f8a3f1feea310ebcb4ab"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveLoopRenderer.cs",
+      "callable": "Render",
+      "baseAndCurrentBodySha256": "22bafd4f83ad74e2c2c009b706794bfb82e2d3185d593400513f52285f0acce3"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveLoopRenderer.cs",
+      "callable": "RepeatsFor",
+      "baseAndCurrentBodySha256": "cc12a774e5c9a59968a348eac36282a9e390cadd041467281cf16dbe18545435"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveLoopRenderer.cs",
+      "callable": "WriteHeader",
+      "baseAndCurrentBodySha256": "65a2d5c2e58f655ea3821f8ae1973ab7e86a42a1bfe2039b9cc01a38b70e31b4"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WavePcmSourceAdapter.cs",
+      "callable": "TryCreateFactory",
+      "baseAndCurrentBodySha256": "010de52b53929d45543f7db5a7b57856377bf77557ae2df89f5dd0a3e2bb4083"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WavePcmSourceAdapter.cs",
+      "callable": "OpenAsync",
+      "baseAndCurrentBodySha256": "afbdd462acfa2c9dfbd48bca6fd8846b196f77cf94c2e2f3edb62438768a5b4b"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFormat.cs",
+      "callable": "IsPcm",
+      "baseAndCurrentBodySha256": "07b0799b838682fb210cf142c1208defcb2e82012b9d67ee0f3ca5317941712c"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFormat.cs",
+      "callable": "Describe",
+      "baseAndCurrentBodySha256": "ec81e9b659619bcef0c95341758e1003477f93bd8d57e398651a98a3c7c3d56c"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/AudioRef.cs",
+      "callable": "Key",
+      "baseAndCurrentBodySha256": "594b9006b9294a6104a572d486ceef559416d2cad65b8102388fcf99bbc6c428"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Archives/OmtCarver.cs",
+      "callable": "Carve",
+      "baseAndCurrentBodySha256": "5273213dae5daf0d24249e20a3f2bbc14447218eb8c849dc52a9d0a547dbdd42"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Archives/OmtCarver.cs",
+      "callable": "MarkDuplicatesOfLiveChunks",
+      "baseAndCurrentBodySha256": "f7038d9f6baab5f31d9485127d7a823843694f8fb326ddc66be576d3c8cb681e"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Archives/OmtCarver.cs",
+      "callable": "Fingerprint",
+      "baseAndCurrentBodySha256": "e0842324857f061c0c342414a0a55b3bbea67d1928dbe9fa5ad57629a0ac290b"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Archives/OmtCarver.cs",
+      "callable": "EnumerateUnreferencedRanges",
+      "baseAndCurrentBodySha256": "1aaf1ff8ce67a24468cfea73d46aa3823f0c154fdcb4e0a486047b31942e6b71"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Archives/OmtCarver.cs",
+      "callable": "ScanRange",
+      "baseAndCurrentBodySha256": "05bc95452465cfff801586a57ea3497e3c2ead69776438b4400fe1a8debfe3ca"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Archives/OmtCarver.cs",
+      "callable": "TryCarveAt",
+      "baseAndCurrentBodySha256": "b3b9b11a59e86feefce5e97af9fa1885ae064fb7d3e3edf3277d712a3a5efd8b"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Archives/OmtCarver.cs",
+      "callable": "TryCarveWave",
+      "baseAndCurrentBodySha256": "37995c6b2c520e4eedf35bf15d24d97ee95badbaecb82b13aaf1490246adef76"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Archives/OmtCarver.cs",
+      "callable": "TryCarveCanvas",
+      "baseAndCurrentBodySha256": "d13813654fcd8767aeb1ac86f5c5db43f46105cc744b171a2374cf09aa3c4e04"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Archives/OmtCarver.cs",
+      "callable": "TryCarveShape",
+      "baseAndCurrentBodySha256": "f044e4f048164939005e6ee352d63e1349c00fe2491d4a4ac40255794e6e6d76"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Archives/OmtCarver.cs",
+      "callable": "IsUniform",
+      "baseAndCurrentBodySha256": "1f01a40c0f4aeabe8d65dcb7bf6f569d52a3b66336609d9849ccab2375de964a"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Archives/OmtCarver.cs",
+      "callable": "GetBytes",
+      "baseAndCurrentBodySha256": "825db8ee74f69f70cc2599705ab63d7d7ca71c2cfc2c21bbf30f3fa53e40b1b3"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "callable": "StopPlayback",
+      "baseAndCurrentBodySha256": "c8b101fda588dc30e372bb235632ba9d7c626e7fe430456dbbd705c6ad80abcf"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "callable": "DisposeAsync",
+      "baseAndCurrentBodySha256": "00cc9066b46e2b092244897f710da1930030a48a17e919f8fbeba8cb7e7a413a"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "callable": "Track",
+      "baseAndCurrentBodySha256": "559bd3e9b279ed630e22600e7b5dc7d4e36e0d3ae5440453f04fd1e647d0e9c8"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "callable": "RetirePlaybackAsync",
+      "baseAndCurrentBodySha256": "eeee3b6424040ee99d37a6ffcb50b440acca71fa455a10585b2090d548c05933"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "callable": "Browse_Click",
+      "baseAndCurrentBodySha256": "e8a559ec2b9b962d5c64b5fbf601169bd5cc954a0a38793548b62f086a13306c"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "callable": "ClearSelectedPresentation",
+      "baseAndCurrentBodySha256": "8dec38028a4ebaa9dfe3e912dbcf9567d20bf8abd83dc40f022eed7dff175cc3"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "callable": "SelectAsync",
+      "baseAndCurrentBodySha256": "db5dd49da3cd2afa018fa85b43795c08efd6ad731c309a029ec551a937b51554"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "callable": "Present",
+      "baseAndCurrentBodySha256": "350d28287484793878b291c1ba1c002eda7382bce2b2922e6e203c81e42452b3"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "callable": "PreparePlaybackAsync",
+      "baseAndCurrentBodySha256": "74e84da322abfcfc1713f40212cdc01f8ae5f9fbc2e05165d194d506505dc759"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "callable": "Loop_Click",
+      "baseAndCurrentBodySha256": "b27bc096da507111abc4222bdec929d069a50c86e49341bce68cb2b85ac2081a"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "callable": "OnPlayerFailed",
+      "baseAndCurrentBodySha256": "d8e96ac7f842084268ac2943b51d70b496cdcf4361cb0ae590593b2c2a0b2e83"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "callable": "PanelSelector_SelectionChanged",
+      "baseAndCurrentBodySha256": "7ba268dd488a4631aec6d54ad6f3f99c9c32ab7d98abb98690068f7952de8027"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "AppNavigation",
+      "baseAndCurrentBodySha256": "aab02631290ef80f56bda01bda5b2da3890f8c8e15c1718bc059d6cb5943f3fb"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "ExploreNavigationItem",
+      "baseAndCurrentBodySha256": "0738c0112948671c257a75fcf0d8173120fbf3a2ba35fe4cf92cd6fa9dbf3bc5"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "WindowRoot",
+      "baseAndCurrentBodySha256": "73f4b30e76a74ced64738dfb7ef017aca183fd604e45b1b8d401c601cb74a98f"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "StatusText",
+      "baseAndCurrentBodySha256": "20e45e9efc3478e2cf9cf4b9c44f4a4da8990c2ec1a57107d8eaf1909cc1bda9"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "_strings",
+      "baseAndCurrentBodySha256": "543ed964e4c9c151aeb5053ea5be0a8e33def3e076a84345f3a1eeab0cf407f1"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "MainWindow",
+      "baseAndCurrentBodySha256": "10ad07e785bd99cbd760b1498825eae8d5f4de78222734a7faecc97d8d75306b"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "SetStatus",
+      "baseAndCurrentBodySha256": "cb99b5484224d14d5ecb46785eb9c8c2c6afdc40e2f218fea4b40d170d61b74a"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "SetStatusResource",
+      "baseAndCurrentBodySha256": "ea0087217f77720fff3795a1658df917cf69d4ade8ef07e0cd1e75430f589a84"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "SizeAndCenter",
+      "baseAndCurrentBodySha256": "80773470e91c4a478d8a332882578f00db50637ddfe530ef6d90edeb16318639"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "OnLoaded",
+      "baseAndCurrentBodySha256": "6795aab25e09068483148c7e6c93842d53d8003912a19d40356bedfbf762949a"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "ReportParityStartupFailure",
+      "baseAndCurrentBodySha256": "c16df000a949d8909646bec0fe1decc08fb44f2bc6a87b98c6413764cd439ee6"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "BuildShell",
+      "baseAndCurrentBodySha256": "a6525ba22fd52dd48218c09f8d846abc849e079e797499c630a194fc44263c7b"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "AddPaneNavigation",
+      "baseAndCurrentBodySha256": "b1ac10a4515abf092d7946fea709d246f78a3a2a159fe21afd49975130f6f152"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "OnNavigationSelectionChanged",
+      "baseAndCurrentBodySha256": "dbb2299ab4e20a59a3f40eea5156894b38df669df6416c6a197bac00c470a6b4"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "ShowExplore",
+      "baseAndCurrentBodySha256": "709f973d024243462bcbdd756af600d842ec070829bfcb9c9988ab1eb8405768"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "OnExploreViewChanged",
+      "baseAndCurrentBodySha256": "f4e14b12ba517e78a39360669019a94ae77ef5f67f4f07f9e12ae74746a3f91d"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "SynchronizeExploreNavigation",
+      "baseAndCurrentBodySha256": "07d1bce286ac00cdb897bd8d054769e2149e6e1c3f93cc0403023f7f43f43011"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "BuildSettingsPanel",
+      "baseAndCurrentBodySha256": "a6dac7afe3c029764bf39961264050308f35eb27282b6797c1d68238dbca0065"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "OnDisplayLanguageChanged",
+      "baseAndCurrentBodySha256": "1b34bac280e7f5ee9216d8eff952725dc89ce11748c00fc1c87f4ba8b9a554f1"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "RefreshDisplayLanguage",
+      "baseAndCurrentBodySha256": "a3d37461eadb9758c4f5dd94796e3ca73f88012bb18a026a2ea70064b4449934"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "OpenFolder_Click",
+      "baseAndCurrentBodySha256": "8375139b14a4b6fa40a561c9b0e394f26bd18034be98c6d074b9cc25ad1a93c7"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "OpenArchive_Click",
+      "baseAndCurrentBodySha256": "82ffd833d2d1fb12572962d6e94a0818ae612c778283a5d7e4457620d78b404d"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "Refresh_Click",
+      "baseAndCurrentBodySha256": "6f57e6aecbde625ed945cb11283bf9cd638976f5a3e5b8c397ae0827ef60e5b5"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "OnSourceChanged",
+      "baseAndCurrentBodySha256": "52391c1d158e143598e2324dfcf758860d8fb65115e1ac2e62337003bb085647"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "SelectView",
+      "baseAndCurrentBodySha256": "d973dbfe0c6a428db71bc8c42812380084c70d6ab40df0481b7a6c2164671e8d"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "DisposeAsync",
+      "baseAndCurrentBodySha256": "f41686342c12e60c7b2b926b21fc9dbf76faf4dee1f0301bacc3a603bb1fad81"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "DisposeCoreAsync",
+      "baseAndCurrentBodySha256": "5fd083cf2e8315553ff790a05be506deee8eb9f14983c65bb3a643227d6471d3"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "Release",
+      "baseAndCurrentBodySha256": "8e59e793aa133628c2504aa9a49d2f4d8dcba7551c481df4cd4c151229a3b02c"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "ReleaseAsync",
+      "baseAndCurrentBodySha256": "ce75e14045ffc5d95b8d519d27b5e051e8773ef8faf8eff06ae939cd3789aa8f"
+    }
+  ],
+  "preservedAudioTabBodyNames": [
+    "StopPlayback",
+    "DisposeAsync",
+    "Track",
+    "RetirePlaybackAsync",
+    "Browse_Click",
+    "ClearSelectedPresentation",
+    "SelectAsync",
+    "Present",
+    "PreparePlaybackAsync",
+    "Loop_Click",
+    "OnPlayerFailed",
+    "PanelSelector_SelectionChanged"
+  ],
+  "preservedNamedControlSubtrees": [
+    {
+      "name": "AudioPlayback",
+      "canonicalXmlSha256": "a2d2f435fe9cf924a32bec447aec625bff7e6d9159d622bd89586c2a6bbc990c"
+    },
+    {
+      "name": "LoopButton",
+      "canonicalXmlSha256": "6519643bf2bd19e38c85bfde6cebe3f01692b8ecf9d5c6ad1adcb0413e192e44"
+    },
+    {
+      "name": "PanelSelector",
+      "canonicalXmlSha256": "313470ff774dfcf23fda6f23cd352c96ff82bbff12658867e0e54725da597fce"
+    },
+    {
+      "name": "DetailsPane",
+      "canonicalXmlSha256": "448b590947a83ccd132d5a4570f2adb5f863efe97c5047dd2d8580ff6ed150c2"
+    },
+    {
+      "name": "ExportPane",
+      "canonicalXmlSha256": "76c9ba4e542f5e351b12bde249e019cf696cf67213039be230ccc5dc97a23d4a"
+    },
+    {
+      "name": "RecoveredCheckBox",
+      "canonicalXmlSha256": "7fe5f17d7ebac8ac435e7e458ab0d03d0fcb4feab16b6fcab9fe44ad53e20088"
+    },
+    {
+      "name": "BrowseButton",
+      "canonicalXmlSha256": "5b3857ad2ff98de4121aed65bc627813da38a979092df8b91d20b2edbaec6be9"
+    },
+    {
+      "name": "FolderText",
+      "canonicalXmlSha256": "1632ea7580545bff0eaede3cafb6c86634d4f7b712b7bbb455ccb929f430f3d5"
+    },
+    {
+      "name": "NowPlayingName",
+      "canonicalXmlSha256": "6ddc5d7760cba6dcd82103e721d1ce69e7ae0b40c680c74339fedfb521004941"
+    },
+    {
+      "name": "NowPlayingFormat",
+      "canonicalXmlSha256": "37ccf81c649d301001b119f28150d042932442bdf641a906672038178f3881bf"
+    },
+    {
+      "name": "PlayerNote",
+      "canonicalXmlSha256": "d26a40c9cd3f402cb7c165f9d675f9d8675177a5eb2d04566090f6c190c9e05e"
+    }
+  ],
+  "localization": {
+    "allExistingResourceValuesPreserved": true,
+    "newKeys": [
+      "AudioBrowser.BitDepth",
+      "AudioBrowser.CatalogStatus",
+      "AudioBrowser.CodecUnknown",
+      "AudioBrowser.Cues",
+      "AudioBrowser.DurationSeconds",
+      "AudioBrowser.DurationUnknown",
+      "AudioBrowser.Fact",
+      "AudioBrowser.Format",
+      "AudioBrowser.Frames",
+      "AudioBrowser.GroupCount",
+      "AudioBrowser.HasLoops",
+      "AudioBrowser.HeaderUnreadable",
+      "AudioBrowser.ListCaption",
+      "AudioBrowser.Live",
+      "AudioBrowser.Loops",
+      "AudioBrowser.Loose",
+      "AudioBrowser.Offset",
+      "AudioBrowser.Recovered",
+      "AudioBrowser.ValueUnknown"
+    ],
+    "allReferencedAudioBrowserAndFactKeysPresent": true,
+    "referencedKeys": [
+      "AudioBrowser.BitDepth",
+      "AudioBrowser.CatalogStatus",
+      "AudioBrowser.CodecUnknown",
+      "AudioBrowser.Cues",
+      "AudioBrowser.DurationSeconds",
+      "AudioBrowser.DurationUnknown",
+      "AudioBrowser.Fact",
+      "AudioBrowser.Format",
+      "AudioBrowser.Frames",
+      "AudioBrowser.GroupCount",
+      "AudioBrowser.HasLoops",
+      "AudioBrowser.HeaderUnreadable",
+      "AudioBrowser.ListCaption",
+      "AudioBrowser.Live",
+      "AudioBrowser.Loops",
+      "AudioBrowser.Loose",
+      "AudioBrowser.Offset",
+      "AudioBrowser.Recovered",
+      "AudioBrowser.ValueUnknown",
+      "Fact.Chunkid",
+      "Fact.Duration",
+      "Fact.Format",
+      "Fact.Source",
+      "Fact.Storedbytes"
+    ]
+  },
+  "mainWindowTraceChange": {
+    "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+    "onlyChangeAfterLfNormalization": "Shared trace identity literal",
+    "previousCommitLiteral": "91d451237e68252e26e8e1a3ccd8171abecc30d5",
+    "currentCommitLiteral": "0aee56736c1b2d0c29dc0987b8bde43152d2c85e"
+  },
+  "durationMetadataEvidence": {
+    "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\audio-duration-metadata-v1\\source-verification.json",
+    "sha256": "f0a9a9f50e957f41f06b36b8d9796eb65b611e260e60c5a47ea3d9f5410bdae8",
+    "scope": "Separate historical source-only duration metadata/test review against pin 91d4512; unchanged here and not part of these 52 UI/trace callables."
+  },
+  "complexityReview": {
+    "path": "docs/complexity/audio-browser-awt-v1.json",
+    "sha256": "3815379d56577cc9c1cbbdac31f86009abde9020f3c369a94998569f6de7773c",
+    "callableCount": 52
+  },
+  "sourceReviewFindings": [],
+  "acceptanceLimits": [
+    "Native grouped collection binding and virtualization have not run.",
+    "Keyboard/header navigation, list/thumbnail switching, scroll retention and pseudo-localization have not run.",
+    "Cancellation/re-expand/source replacement/semaphore teardown were source-reviewed; no real UI recovery stress test ran.",
+    "Existing AudioTab Export/Details, CLI and playback bodies are preserved; new display metadata requires the separate authored tests to execute.",
+    "The app records the reviewed shared grouping commit, but no clean recursive build or release check has run.",
+    "No embedded artwork/poster decoder or persistent music-note cache is implemented. Audio whole-file buffering is unchanged."
+  ],
+  "provenance": {
+    "licensePath": "LICENSE",
+    "existingTermsPreserved": true,
+    "upstreamCodeCopied": false
+  }
+}

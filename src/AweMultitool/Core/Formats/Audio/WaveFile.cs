@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using System.Text.Json.Serialization;
 
 namespace AweMultitool.Core.Formats.Audio;
 
@@ -33,6 +34,11 @@ public sealed class WaveFile
     /// <summary>Declared frame count from a <c>fact</c> chunk, or -1 when absent.</summary>
     public int FactSampleCount { get; private init; } = -1;
 
+    /// <summary>Unambiguous header timing for display, or null when the parsed timing cannot establish a duration.</summary>
+    /// <remarks>Computed in the existing metadata pass. Legacy duration, frame-count and JSON fields remain unchanged.</remarks>
+    [JsonIgnore]
+    public TimeSpan? DisplayDuration { get; private init; }
+
     public IReadOnlyList<WaveLoop> Loops { get; private init; } = [];
 
     public IReadOnlyList<WaveCue> Cues { get; private init; } = [];
@@ -48,8 +54,8 @@ public sealed class WaveFile
     public IReadOnlyList<string> ChunkOrder { get; private init; } = [];
 
     /// <summary>
-    ///     Playing time. Prefers a <c>fact</c> frame count, then the PCM byte rate; a compressed payload
-    ///     without <c>fact</c> cannot be timed from the header alone and yields <see cref="TimeSpan.Zero" />.
+    ///     Legacy playing time. Prefers a positive signed <c>fact</c> count, then the declared byte rate.
+    ///     Zero also represents unavailable timing; <see cref="DisplayDuration"/> distinguishes availability for presentation.
     /// </summary>
     public TimeSpan Duration
     {
@@ -101,6 +107,11 @@ public sealed class WaveFile
         return IsWave(data) ? (long)BinaryPrimitives.ReadUInt32LittleEndian(data[4..]) + 8 : -1;
     }
 
+    /// <summary>Reads the existing RIFF metadata and records optional display timing during the same pass.</summary>
+    /// <param name="data">The complete borrowed WAVE payload; parsed objects do not retain its bytes.</param>
+    /// <returns>The legacy format, chunk and duration metadata together with separately admitted display timing.</returns>
+    /// <exception cref="InvalidDataException">The payload is not WAVE or lacks a readable required format/data chunk.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An invalid chunk extent exceeds the supplied span.</exception>
     public static WaveFile Read(ReadOnlySpan<byte> data)
     {
         if (!IsWave(data))
@@ -112,6 +123,12 @@ public sealed class WaveFile
         var dataOffset = -1;
         var dataLength = 0;
         var factCount = -1;
+        uint? displayFactFrames = null;
+        var formatChunks = 0;
+        var dataChunks = 0;
+        var factChunks = 0;
+        var declaredLength = DeclaredLength(data);
+        var displayTimingValid = declaredLength >= 12 && declaredLength <= data.Length;
         var seenFormat = false;
         var loops = new List<WaveLoop>();
         var cues = new List<WaveCue>();
@@ -130,24 +147,39 @@ public sealed class WaveFile
             {
                 // A final chunk whose declared size overruns the payload means the stream was cut
                 // short. Everything already parsed is still good, so stop rather than throw.
+                displayTimingValid = false;
                 break;
             }
 
             var body = data.Slice(bodyStart, size);
             order.Add(id.TrimEnd());
 
+            // Legacy parsing walks the supplied span. Display timing must belong to the declared
+            // parent RIFF chunk, including the word-alignment padding of each timing subchunk.
+            if ((id is "fmt " or "data" or "fact") &&
+                (long)bodyStart + size + (size & 1) > declaredLength)
+                displayTimingValid = false;
+
             switch (id)
             {
                 case "fmt ":
                     format = ReadFormat(body);
                     seenFormat = true;
+                    formatChunks++;
                     break;
                 case "data":
                     dataOffset = bodyStart;
                     dataLength = size;
+                    dataChunks++;
                     break;
-                case "fact" when size >= 4:
-                    factCount = (int)BinaryPrimitives.ReadUInt32LittleEndian(body);
+                case "fact":
+                    factChunks++;
+                    if (size >= 4)
+                    {
+                        displayFactFrames = BinaryPrimitives.ReadUInt32LittleEndian(body);
+                        factCount = (int)displayFactFrames.Value;
+                    }
+                    else displayTimingValid = false;
                     break;
                 case "smpl":
                     ReadSampleLoops(body, loops);
@@ -180,6 +212,9 @@ public sealed class WaveFile
             DataOffset = dataOffset,
             DataLength = dataLength,
             FactSampleCount = factCount,
+            DisplayDuration = WaveDisplayDuration.Resolve(format, dataLength, displayFactFrames,
+                displayTimingValid && formatChunks == 1 && dataChunks == 1 && factChunks <= 1 &&
+                dataOffset <= declaredLength && dataLength <= declaredLength - dataOffset),
             Loops = loops,
             Cues =
             [

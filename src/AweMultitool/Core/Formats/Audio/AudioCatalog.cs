@@ -169,6 +169,9 @@ public static class AudioCatalog
         };
     }
 
+    /// <summary>Projects one already-read WAVE into legacy catalog facts and optional display timing.</summary>
+    /// <param name="payload">The existing scan's complete WAVE bytes; no additional read or decode is performed.</param>
+    /// <returns>Parsed catalog metadata, or null for the same malformed inputs rejected before display timing was added.</returns>
     private static AudioInfo? Describe(ReadOnlySpan<byte> payload)
     {
         try
@@ -180,7 +183,7 @@ public static class AudioCatalog
                 wave.FrameCount,
                 wave.Loops.Count,
                 wave.Cues.Count,
-                WaveLoopRenderer.CanRender(wave));
+                WaveLoopRenderer.CanRender(wave)) { DisplayDuration = wave.DisplayDuration };
         }
         catch (Exception ex) when (ex is InvalidDataException or ArgumentOutOfRangeException)
         {

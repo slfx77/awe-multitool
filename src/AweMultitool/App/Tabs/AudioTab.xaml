@@ -5,7 +5,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:loc="using:AweMultitool"
-    xmlns:local="using:AweMultitool"
+    xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:playback="using:Slfx77.Multitool.WinUI.Playback"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
@@ -48,46 +48,9 @@
                     </Grid.RowDefinitions>
                     <TextBlock Grid.Row="0" Margin="12,10"
                                Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Gui.AudioTab.Sounds.Text" />
-                    <TextBox x:Name="FilterBox"
-                             Grid.Row="1"
-                             Margin="12,0,12,8"
-
-                             TextChanged="Filter_TextChanged" loc:UiText.Resources="PlaceholderText=Gui.AudioTab.FilterBox.PlaceholderText" />
-                    <ListView x:Name="SoundList"
-                              Grid.Row="2"
-                              SelectionMode="Single"
-                              SelectionChanged="SoundList_SelectionChanged">
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="local:ListRow">
-                                <Grid Padding="{x:Bind Indent}" ColumnSpacing="6"
-                                      AutomationProperties.Name="{x:Bind DisplayName}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <FontIcon Grid.Column="0"
-                                              FontSize="12"
-                                              Glyph="{x:Bind ChevronGlyph, Mode=OneWay}"
-                                              Visibility="{x:Bind ChevronVisibility}"
-                                              VerticalAlignment="Center" />
-                                    <StackPanel Grid.Column="1">
-                                        <TextBlock Text="{x:Bind DisplayName}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{x:Bind Summary}"
-                                                   Style="{StaticResource CaptionTextBlockStyle}"
-                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                   Visibility="{x:Bind SummaryVisibility}" />
-                                    </StackPanel>
-                                    <Border Grid.Column="2"
-                                            Visibility="{x:Bind BadgeVisibility}"
-                                            Background="{ThemeResource SystemFillColorCautionBackgroundBrush}"
-                                            CornerRadius="4" Padding="6,1" VerticalAlignment="Center">
-                                        <TextBlock Text="{x:Bind Badge}" Style="{StaticResource CaptionTextBlockStyle}" />
-                                    </Border>
-                                </Grid>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
+                    <browsing:BrowserFilterToolbar x:Name="SearchToolbar" Grid.Row="1" Margin="12,0,12,8" />
+                    <browsing:ThumbnailGallery x:Name="AudioGallery" Grid.Row="2"
+                                               AutomationProperties.AutomationId="Audio.Browser" />
                 </Grid>
             </Border>
 

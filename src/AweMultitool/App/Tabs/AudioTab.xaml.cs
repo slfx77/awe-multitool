@@ -1,5 +1,8 @@
 using Slfx77.Multitool.WinUI.Layout;
-using System.Collections.ObjectModel;
+using Slfx77.Multitool.WinUI.Browsing;
+using System.Collections.Specialized;
+using Slfx77.Multitool.Core.Settings;
+using Microsoft.UI.Xaml.Automation;
 using AweMultitool.Core.Formats.Audio;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -22,10 +25,18 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     private readonly List<Task> _pending = [];
     private readonly LatestOnlyJob _scanJob = new();
     private readonly LatestOnlyJob _selectionJob = new();
+    private readonly SemaphoreSlim _recoverySlot = new(1, 1);
 
-    private readonly ObservableCollection<ListRow> _visible = [];
+    private readonly BrowserFilterController<ThumbnailGroup> _groups;
+    private readonly Dictionary<ThumbnailGroup, AudioContainerRow> _groupRows = new(ReferenceEqualityComparer.Instance);
+    private List<AudioContainerRow> _all = [];
+    private CancellationToken _catalogueCancellation;
+    private bool _updatingProjection;
+    private bool _projectionChanged;
+    private AudioEntryRow? _previewItem;
 
-    private List<ListRow> _all = [];
+    /// <summary>The existing shared gallery's native leaf selection surface.</summary>
+    private GridView SoundList => AudioGallery.ItemsView;
     private IReadOnlyList<AudioSource> _catalogue = [];
 
     /// <summary>
@@ -46,8 +57,17 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     /// <summary>Creates the retained sound catalog, domain details and shared native player owner.</summary>
     public AudioTab()
     {
+        _groups = new BrowserFilterController<ThumbnailGroup>(GroupSearchFields);
+        ((INotifyCollectionChanged)_groups.VisibleItems).CollectionChanged += OnProjectionChanged;
         InitializeComponent();
-        SoundList.ItemsSource = _visible;
+        AudioGallery.ViewMode = BrowserViewMode.List;
+        AudioGallery.SetGroupedSource(_groups.VisibleItems);
+        AutomationProperties.SetAutomationId(SoundList, "SoundList");
+        SoundList.SelectionChanged += SoundList_SelectionChanged;
+        AudioGallery.GroupExpansionRequested += OnGroupExpansionRequested;
+        SearchToolbar.SearchChanged += Filter_TextChanged;
+        SearchToolbar.SettingsFailed += OnViewSettingsFailed;
+        UiText.Language.Changed += OnDisplayLanguageChanged;
 
         _media = new NativeMediaSession(AudioPlayback);
         _media.Failed += OnPlayerFailed;
@@ -73,6 +93,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     public ValueTask DisposeAsync() => new(_disposeTask ??= DisposeCoreAsync());
 
     /// <summary>Releases domain jobs and the shared player owner before disposing the native view.</summary>
+    /// <returns>Completion after tracked scans, recovery, preview work and accepted preference writes drain.</returns>
     private async Task DisposeCoreAsync()
     {
         if (_disposed)
@@ -83,6 +104,12 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         _disposed = true;
         Loaded -= OnLoaded;
         _media.Failed -= OnPlayerFailed;
+        SoundList.SelectionChanged -= SoundList_SelectionChanged;
+        AudioGallery.GroupExpansionRequested -= OnGroupExpansionRequested;
+        SearchToolbar.SearchChanged -= Filter_TextChanged;
+        UiText.Language.Changed -= OnDisplayLanguageChanged;
+        var toolbarDisposal = SearchToolbar.DisposeAsync();
+        foreach (var group in _all) group.RecoveryCancellation?.Cancel();
         var mediaDisposal = _media.DisposeAsync();
         try
         {
@@ -98,7 +125,26 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         finally
         {
             try { await mediaDisposal; }
-            finally { AudioPlayback.Dispose(); }
+            finally
+            {
+                try { await toolbarDisposal; }
+                finally
+                {
+                    SearchToolbar.SettingsFailed -= OnViewSettingsFailed;
+                    AudioPlayback.Dispose();
+                    AudioGallery.Dispose();
+                    ((INotifyCollectionChanged)_groups.VisibleItems).CollectionChanged -= OnProjectionChanged;
+                    _groups.Dispose();
+                    foreach (var group in _all)
+                    {
+                        ((INotifyCollectionChanged)group.Filter.VisibleItems).CollectionChanged -= OnProjectionChanged;
+                        group.Dispose();
+                    }
+                    _all.Clear();
+                    _groupRows.Clear();
+                    _recoverySlot.Dispose();
+                }
+            }
         }
     }
 
@@ -111,6 +157,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Detaches the native player immediately and observes cleanup without changing a later selection's status.</summary>
+    /// <returns>Completion after prepared playback ownership retires or reports its cleanup failure.</returns>
     private async Task RetirePlaybackAsync()
     {
         try { await _media.ClearAsync(); }
@@ -122,6 +169,9 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
 
     // Every async void handler below is wrapped: an exception escaping one has no caller to observe
     // it, so the runtime terminates the application rather than surfacing an error in the UI.
+    /// <summary>Restores the shared browser's layout choice and binds the retained pane to its window source.</summary>
+    /// <param name="sender">The mounted audio pane.</param>
+    /// <param name="e">The initial native loaded notification.</param>
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
@@ -129,6 +179,10 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         try
         {
             PanelSelector.SelectedItem = DetailsPanelItem;
+            var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("AweMultitool"))!, "workflow.json");
+            await SearchToolbar.InitializeAsync(AudioGallery, MainWindow.Instance!.Localization,
+                new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Audio"));
+            if (_disposed) return;
             _ = new PanelWidthClamp(ContentColumnsGrid, ListColumn, PlayerColumn, SidePanelColumn);
 
             _folder = new SharedFolderBinding(
@@ -141,6 +195,9 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         }
     }
 
+    /// <summary>Routes the legacy picker action through the window's shared source selector.</summary>
+    /// <param name="sender">The folder action.</param>
+    /// <param name="e">The native activation.</param>
     private async void Browse_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -157,39 +214,40 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         }
     }
 
+    /// <summary>Retires the prior source before starting a tracked scan under the current browser snapshot.</summary>
+    /// <param name="root">The current source folder.</param>
+    /// <param name="cancellationToken">Cancellation from the exact source generation.</param>
+    /// <returns>The scan and catalog-publication task retained through teardown.</returns>
     private Task LoadAsync(string root, CancellationToken cancellationToken)
     {
-        // A root change invalidates everything backed by the old paths before scanning can yield.
-        // The scan itself is latest-only, so a slow first folder can never overwrite a newer pick.
+        if (_disposed) return Task.CompletedTask;
         ResetForRootChange();
+        _catalogueCancellation = cancellationToken;
         TabChrome.SetStatusResource("Status.AudioTabxaml.1");
-
-        return _scanJob.RunAsync(
-            token => AudioCatalog.Scan(root, token),
-            ShowCatalogue, cancellationToken);
+        var scan = _scanJob.RunAsync(token => AudioCatalog.Scan(root, token), ShowCatalogue, cancellationToken);
+        Track(scan);
+        return scan;
     }
 
+    /// <summary>Creates stable source and leaf adapters, then publishes their shared grouped projection.</summary>
+    /// <param name="catalogue">The current scan's indexed banks and loose-file group.</param>
     private void ShowCatalogue(IReadOnlyList<AudioSource> catalogue)
     {
+        if (_disposed || _catalogueCancellation.IsCancellationRequested) return;
         _catalogue = catalogue;
-        _all =
-        [
-            .. catalogue.Select(source => (ListRow)new AudioContainerRow
-            {
-                Source = source,
-                DisplayName = source.DisplayName,
-                Summary = $"{source.Live.Count} sound(s), {source.Duration.TotalSeconds:F0}s"
-            })
-        ];
-
-        ApplyFilter();
-
+        _all = catalogue.Select(source => new AudioContainerRow(source, UiText.Language.Catalog)).ToList();
+        foreach (var group in _all)
+        {
+            _groupRows.Add(group.Presentation, group);
+            ((INotifyCollectionChanged)group.Filter.VisibleItems).CollectionChanged += OnProjectionChanged;
+        }
+        ApplyFilter(replaceGroups: true);
         var total = catalogue.Sum(source => source.Live.Count);
         ExportAllButton.IsEnabled = total > 0;
-        var minutes = catalogue.Aggregate(TimeSpan.Zero, (sum, source) => sum + source.Duration);
-        TabChrome.SetStatusResource("Status.AudioTabxaml.2", total, catalogue.Count, minutes.TotalMinutes);
+        TabChrome.SetStatusResource("AudioBrowser.CatalogStatus", total, catalogue.Count);
     }
 
+    /// <summary>Invalidates old recovery and preview identities before clearing a replaced catalog's native presentation.</summary>
     private void ResetForRootChange()
     {
         Interlocked.Increment(ref _rootGeneration);
@@ -198,9 +256,22 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
 
         _selected = null;
         _catalogue = [];
-        _all = [];
-        SoundList.SelectedItem = null;
-        _visible.Clear();
+        _previewItem = null;
+        _updatingProjection = true;
+        try
+        {
+            SoundList.SelectedItem = null;
+            _groups.ReplaceItems([]);
+            AudioGallery.ResetScrollPositions();
+            foreach (var group in _all)
+            {
+                ((INotifyCollectionChanged)group.Filter.VisibleItems).CollectionChanged -= OnProjectionChanged;
+                group.Dispose();
+            }
+            _all = [];
+            _groupRows.Clear();
+        }
+        finally { _updatingProjection = false; }
 
         SetExportEnabled(false);
         ExportAllButton.IsEnabled = false;
@@ -216,6 +287,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     ///     Clears every byte- and parser-derived control synchronously before a new selection reads.
     ///     This prevents play/loop actions from pairing the previous payload with the new row's key.
     /// </summary>
+    /// <param name="selectedName">The new authored label, or null to restore the empty-source labels.</param>
     private void ClearSelectedPresentation(string? selectedName)
     {
         _playbackVersion++;
@@ -245,222 +317,228 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         DetailsNote.Visibility = Visibility.Collapsed;
     }
 
-    private void Filter_TextChanged(object sender, TextChangedEventArgs e)
+    /// <summary>Supplies indexed group and leaf fields to shared matching, without recovery or decoder work.</summary>
+    /// <param name="presentation">The retained group identity requested by shared filtering.</param>
+    /// <returns>The original heading name and the searchable fields of available child occurrences.</returns>
+    private IEnumerable<string?> GroupSearchFields(ThumbnailGroup presentation)
     {
-        if (_constructed)
-        {
-            ApplyFilter();
-        }
+        yield return presentation.DisplayName;
+        if (!_groupRows.TryGetValue(presentation, out var group)) yield break;
+        foreach (var item in group.Items)
+            foreach (var field in item.SearchFields) yield return field;
     }
 
-    private void ApplyFilter()
+    /// <summary>Changes only the shared visibility projection when the search text changes.</summary>
+    /// <param name="sender">The retained shared toolbar.</param>
+    /// <param name="e">The query notification.</param>
+    private void Filter_TextChanged(object? sender, EventArgs e)
     {
-        var filter = FilterBox.Text;
-        _visible.Clear();
-
-        foreach (var row in _all)
-        {
-            if (string.IsNullOrWhiteSpace(filter))
-            {
-                _visible.Add(row);
-
-                if (row is AudioContainerRow { IsExpanded: true, CachedChildren: { } children })
-                {
-                    foreach (var child in children)
-                    {
-                        _visible.Add(child);
-                    }
-                }
-
-                continue;
-            }
-
-            if (row is not AudioContainerRow container)
-            {
-                if (row.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase))
-                {
-                    _visible.Add(row);
-                }
-
-                continue;
-            }
-
-            // A loose install is represented by one top-level row, so filtering only that row's
-            // label would make all 4,298 relative filenames undiscoverable. Live references are
-            // already indexed and cheap to project; cached recoveries join the search after their
-            // container has explicitly been carved.
-            var candidates = container.CachedChildren is { } cached
-                ? cached.OfType<AudioEntryRow>()
-                : container.Source.Live.Select(NewRow);
-            var matches = candidates.Where(child =>
-                    child.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
-                    child.Reference.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
-                    child.Reference.RelativePath.Contains(filter, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-
-            if (!row.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase) &&
-                matches.Count == 0)
-            {
-                continue;
-            }
-
-            _visible.Add(row);
-            foreach (var child in matches)
-            {
-                _visible.Add(child);
-            }
-        }
+        if (_constructed && !_disposed) ApplyFilter(resetChangedResults: true);
     }
 
-    private async void Recovered_Changed(object sender, RoutedEventArgs e)
+    /// <summary>Projects stable groups and leaves while ignoring native reset-induced selection changes.</summary>
+    /// <param name="replaceGroups">Whether a new catalog replaces the shared outer source.</param>
+    /// <param name="resetChangedResults">Whether a search change starts actually different results at the beginning.</param>
+    private void ApplyFilter(bool replaceGroups = false, bool resetChangedResults = false)
     {
-        if (!_constructed)
-        {
-            return;
-        }
-
+        if (_disposed) return;
+        _updatingProjection = true;
+        _projectionChanged = false;
         try
         {
-            // Every cached child list was built under the old setting, so drop them all.
-            foreach (var container in _all.OfType<AudioContainerRow>())
-            {
-                container.CachedChildren = null;
-                container.IsExpanded = false;
-            }
-
-            ApplyFilter();
-            await Task.CompletedTask;
+            var query = SearchToolbar.Query;
+            var searching = !string.IsNullOrWhiteSpace(query);
+            foreach (var group in _all)
+                group.Filter.SetFilter(query, searching || group.Presentation.IsExpanded ? null : _ => false);
+            if (replaceGroups) _groups.ReplaceItems(_all.Select(group => group.Presentation));
+            _groups.SetFilter(query);
+            if (replaceGroups || resetChangedResults && _projectionChanged) AudioGallery.ResetScrollPositions();
+            if (_previewItem is { } selected && _groups.VisibleItems.Any(presentation =>
+                    _groupRows[presentation].Filter.VisibleItems.Contains(selected)))
+                SoundList.SelectedItem = selected;
         }
-        catch (Exception ex)
-        {
-            TabChrome.Report(nameof(AudioTab), ex);
-        }
+        finally { _updatingProjection = false; }
     }
 
+    /// <summary>Records committed visibility changes without forcing scrolling during group expansion or recovery.</summary>
+    /// <param name="sender">An exact shared outer or leaf projection.</param>
+    /// <param name="e">The committed collection notification.</param>
+    private void OnProjectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => _projectionChanged = true;
+
+    /// <summary>Invalidates pending recovery and its prior results without recreating live tiles or selecting audio.</summary>
+    /// <param name="sender">The explicit source-recovery checkbox.</param>
+    /// <param name="e">The changed discovery option.</param>
+    private void Recovered_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_constructed || _disposed) return;
+        try
+        {
+            _updatingProjection = true;
+            try { foreach (var group in _all) group.ResetRecovery(UiText.Language.Catalog); }
+            finally { _updatingProjection = false; }
+            ApplyFilter();
+        }
+        catch (Exception ex) { TabChrome.Report(nameof(AudioTab), ex); }
+    }
+
+    /// <summary>Plays only an explicitly focused new leaf, retaining playback through search and layout changes.</summary>
+    /// <param name="sender">The shared gallery's native leaf selection surface.</param>
+    /// <param name="e">The native selection notification.</param>
     private async void SoundList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_disposed || !_constructed || _updatingProjection || _catalogueCancellation.IsCancellationRequested ||
+            SoundList.SelectedItem is not AudioEntryRow entry || ReferenceEquals(entry, _previewItem) ||
+            !_groups.VisibleItems.Any(group => _groupRows[group].Filter.VisibleItems.Contains(entry))) return;
         try
         {
-            if (SoundList.SelectedItem is AudioContainerRow container)
-            {
-                // A container is a heading, not something to play.
-                SoundList.SelectedItem = null;
-                await ToggleContainerAsync(container);
-                return;
-            }
-
-            if (SoundList.SelectedItem is AudioEntryRow entry)
-            {
-                var selection = SelectAsync(entry.Reference);
-                Track(selection);
-                await selection;
-            }
+            _previewItem = entry;
+            var selection = SelectAsync(entry.Reference);
+            Track(selection);
+            await selection;
         }
+        catch (Exception ex) { if (!_disposed) TabChrome.Report(nameof(AudioTab), ex); }
+    }
+
+    /// <summary>Expands or collapses one native group header independently of preview selection.</summary>
+    /// <param name="sender">The retained shared gallery.</param>
+    /// <param name="presentation">The exact group header activated by the user.</param>
+    private void OnGroupExpansionRequested(object? sender, ThumbnailGroup presentation)
+    {
+        if (_disposed || _catalogueCancellation.IsCancellationRequested ||
+            !_groupRows.TryGetValue(presentation, out var group)) return;
+        try
+        {
+            group.Revision++;
+            presentation.IsExpanded = !presentation.IsExpanded;
+            if (!presentation.IsExpanded) group.RecoveryCancellation?.Cancel();
+            ApplyFilter();
+            StartRecovery(group);
+        }
+        catch (Exception ex) { TabChrome.Report(nameof(AudioTab), ex); }
+    }
+
+    /// <summary>Starts at most one recovery operation per bank; later requests wait for canceled work to drain.</summary>
+    /// <param name="group">The current source adapter whose explicit expansion may request recovery.</param>
+    private void StartRecovery(AudioContainerRow group)
+    {
+        if (_disposed || _catalogueCancellation.IsCancellationRequested || group.IsRecovering ||
+            !group.Presentation.IsExpanded || group.RecoveryLoaded || group.Source.IsLooseFiles ||
+            RecoveredCheckBox.IsChecked != true || !_groupRows.ContainsKey(group.Presentation)) return;
+        group.IsRecovering = true;
+        Track(RecoverGroupAsync(group, _rootGeneration, group.Revision));
+    }
+
+    /// <summary>Retains the exact source until recovery drains and publishes only the current expansion/option revision.</summary>
+    /// <param name="group">The exact bank adapter, retained even if a new catalog replaces it.</param>
+    /// <param name="generation">The catalog generation that requested the work.</param>
+    /// <param name="revision">The expansion and recovery-option revision that requested the work.</param>
+    /// <returns>Completion after source release; operational failures are reported only for a still-current request.</returns>
+    private async Task RecoverGroupAsync(AudioContainerRow group, long generation, long revision)
+    {
+        CancellationTokenSource? cancellation = null;
+        BrowserSnapshot? snapshot = null;
+        try
+        {
+            await using var lease = _folder?.AcquireCurrent();
+            if (lease is null || lease.Snapshot.CancellationToken != _catalogueCancellation) return;
+            snapshot = lease.Snapshot;
+            if (!IsCurrentRecovery(group, generation, revision, snapshot)) return;
+            cancellation = CancellationTokenSource.CreateLinkedTokenSource(snapshot.CancellationToken);
+            group.RecoveryCancellation = cancellation;
+            var recoveryToken = cancellation.Token;
+            await _recoverySlot.WaitAsync(recoveryToken);
+            try
+            {
+                recoveryToken.ThrowIfCancellationRequested();
+                if (!IsCurrentRecovery(group, generation, revision, snapshot)) return;
+                TabChrome.SetStatusResource("Status.AudioTabxaml.3", group.Source.DisplayName);
+                var references = await Task.Run(() => RecoverReferences(group.Source, recoveryToken), recoveryToken);
+                if (!IsCurrentRecovery(group, generation, revision, snapshot) || cancellation.IsCancellationRequested) return;
+                _updatingProjection = true;
+                try { group.SetRecovered(references, UiText.Language.Catalog); }
+                finally { _updatingProjection = false; }
+                ApplyFilter();
+                TabChrome.SetStatusResource("Status.AudioTabxaml.4", group.Source.DisplayName,
+                    group.LiveItems.Length + references.Count);
+            }
+            finally { _recoverySlot.Release(); }
+        }
+        catch (OperationCanceledException) when (cancellation?.IsCancellationRequested == true ||
+            snapshot is null || !IsCurrentRecovery(group, generation, revision, snapshot)) { }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(AudioTab), ex);
+            if (snapshot is not null && IsCurrentRecovery(group, generation, revision, snapshot))
+                TabChrome.Report(nameof(AudioTab), ex);
+        }
+        finally
+        {
+            if (ReferenceEquals(group.RecoveryCancellation, cancellation)) group.RecoveryCancellation = null;
+            cancellation?.Dispose();
+            group.IsRecovering = false;
+            // Re-expansion can request a newer revision while an uncancelable parser section drains.
+            // It starts only here, after the prior operation has released its source lease.
+            if (!_disposed && generation == _rootGeneration && group.Revision != revision)
+                StartRecovery(group);
         }
     }
 
-    /// <summary>Splices a container's sounds in below it, or takes them back out.</summary>
-    private async Task ToggleContainerAsync(AudioContainerRow container)
+    /// <summary>Rejects late results and status updates after source, recovery-option or expansion changes.</summary>
+    /// <param name="group">The requested bank adapter.</param>
+    /// <param name="generation">Its captured catalog generation.</param>
+    /// <param name="revision">Its captured expansion/option revision.</param>
+    /// <param name="snapshot">The exact leased browser source.</param>
+    /// <returns>Whether this request may still publish to the retained pane.</returns>
+    private bool IsCurrentRecovery(AudioContainerRow group, long generation, long revision, BrowserSnapshot snapshot) =>
+        !_disposed && generation == _rootGeneration && group.Revision == revision &&
+        group.Presentation.IsExpanded && RecoveredCheckBox.IsChecked == true &&
+        _groupRows.TryGetValue(group.Presentation, out var current) && ReferenceEquals(current, group) &&
+        _folder?.IsCurrent(snapshot) == true;
+
+    /// <summary>Runs the existing explicit recovery policy, checking cancellation around its materialized source and entries.</summary>
+    /// <param name="source">The non-loose bank selected for explicit recovery.</param>
+    /// <param name="cancellationToken">Cancellation from its source and expansion lifetime.</param>
+    /// <returns>Nonduplicate, nonsilent recovered occurrences, retaining those found before an unreadable section.</returns>
+    /// <exception cref="OperationCanceledException">The request was canceled before publication.</exception>
+    private static IReadOnlyList<AudioRef> RecoverReferences(AudioSource source, CancellationToken cancellationToken)
     {
-        var filtering = !string.IsNullOrWhiteSpace(FilterBox.Text);
-        if (container.IsExpanded)
-        {
-            container.IsExpanded = false;
-            if (filtering)
-            {
-                ApplyFilter();
-                return;
-            }
-
-            var index = _visible.IndexOf(container);
-            while (index >= 0 && index + 1 < _visible.Count && _visible[index + 1] is AudioEntryRow)
-            {
-                _visible.RemoveAt(index + 1);
-            }
-
-            return;
-        }
-
-        if (container.CachedChildren is null)
-        {
-            var includeRecovered = RecoveredCheckBox.IsChecked == true;
-            var source = container.Source;
-            TabChrome.SetStatusResource("Status.AudioTabxaml.3", source.DisplayName);
-            // Container expansion precedes sound selection and does not share that selection's cancellation.
-            container.CachedChildren = await Task.Run(() => BuildChildren(source, includeRecovered), CancellationToken.None);
-            TabChrome.SetStatusResource("Status.AudioTabxaml.4", source.DisplayName, container.CachedChildren.Count);
-        }
-
-        container.IsExpanded = true;
-        if (filtering)
-        {
-            // Filtered children are projected by ApplyFilter rather than spliced into the live
-            // collection; inserting here would duplicate the matching rows already on screen.
-            ApplyFilter();
-            return;
-        }
-
-        var at = _visible.IndexOf(container);
-        if (at < 0)
-        {
-            return;
-        }
-
-        for (var i = 0; i < container.CachedChildren.Count; i++)
-        {
-            _visible.Insert(at + 1 + i, container.CachedChildren[i]);
-        }
-    }
-
-    private static List<ListRow> BuildChildren(AudioSource source, bool includeRecovered)
-    {
-        var rows = new List<ListRow>();
-
-        foreach (var reference in source.Live)
-        {
-            rows.Add(NewRow(reference));
-        }
-
-        if (!includeRecovered || source.IsLooseFiles)
-        {
-            return rows;
-        }
-
+        List<AudioRef> references = [];
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var data = File.ReadAllBytes(source.Path);
+            cancellationToken.ThrowIfCancellationRequested();
             foreach (var reference in AudioCatalog.Recover(source.Path, data))
             {
-                // A carved payload identical to a live chunk is a stale copy left by a rewrite, not a
-                // recovery, and listing it twice would only be confusing.
-                if (!reference.IsDuplicateOfLiveChunk && !reference.IsSilent)
-                {
-                    rows.Add(NewRow(reference));
-                }
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!reference.IsDuplicateOfLiveChunk && !reference.IsSilent) references.Add(reference);
             }
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
-            // A container that will not carve still lists its live sounds.
+            // Preserve the reader's live-only fallback when explicit carving cannot finish.
         }
-
-        return rows;
+        cancellationToken.ThrowIfCancellationRequested();
+        return references;
     }
 
-    private static AudioEntryRow NewRow(AudioRef reference) => new()
+    /// <summary>Refreshes existing group and tile captions without changing query results, selection or playback.</summary>
+    /// <param name="sender">The window's display-language service.</param>
+    /// <param name="e">The completed language update.</param>
+    private void OnDisplayLanguageChanged(object? sender, EventArgs e)
     {
-        Reference = reference,
-        DisplayName = reference.Origin == AudioOrigin.LooseFile
-            ? reference.RelativePath
-            : reference.Name,
-        Summary = AudioEntryRow.Describe(reference)
-    };
+        if (_disposed) return;
+        foreach (var group in _all) group.RefreshMetadata(UiText.Language.Catalog);
+        _previewItem?.SetDisplayCatalog(UiText.Language.Catalog);
+    }
+
+    /// <summary>Reports a failed workflow-preference write without resetting the chosen browser mode.</summary>
+    /// <param name="sender">The retained shared toolbar.</param>
+    /// <param name="error">The original settings failure.</param>
+    private void OnViewSettingsFailed(object? sender, Exception error) => TabChrome.Report(nameof(AudioTab), error);
 
     /// <summary>Reads the selected WAVE while retaining its source snapshot and the original autoplay eligibility.</summary>
     /// <param name="reference">The selected row's source identity and payload extent.</param>
+    /// <returns>Completion after the existing selection job publishes or retires its read.</returns>
     private async Task SelectAsync(AudioRef reference)
     {
         _selected = reference;
@@ -619,6 +697,9 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         PlayerNote.Visibility = Visibility.Visible;
     }
 
+    /// <summary>Switches the retained domain details and export controls without altering playback or checked scope.</summary>
+    /// <param name="sender">The workflow panel selector.</param>
+    /// <param name="args">The native selection notification.</param>
     private void PanelSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
         if (!_constructed)

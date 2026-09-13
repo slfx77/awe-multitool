@@ -209,7 +209,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         _parityTrace.Record("route-opened", new
         {
             schema = "awt-viewer-parity-v1", parity.SourcePath,
-            sharedCommit = "1c5a95bf808278b8a4e71a6a3f2ce47abf776aca",
+            sharedCommit = "91d451237e68252e26e8e1a3ccd8171abecc30d5",
             admissionProfile = Core.Formats.Mesh.Conversion.AseNativePreviewAdmission.Profile,
             nativeRendering = "interactive-candidate", visualParity = "not-assessed",
             nativeReadback = "not-integrated", captureBackend = "existing-WebView2-command-preserved"

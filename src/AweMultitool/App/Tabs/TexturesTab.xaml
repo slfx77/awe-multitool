@@ -76,49 +76,36 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <Grid Grid.Row="0" ColumnSpacing="8" Margin="12,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox x:Name="FilterBox" MinWidth="0"
-                                 TextChanged="Filter_TextChanged" loc:UiText.Resources="PlaceholderText=Gui.TexturesTab.FilterBox.PlaceholderText" />
-                        <browsing:BrowserViewSelector x:Name="ViewModeSelector" Grid.Column="1" />
-                        <DropDownButton x:Name="FiltersButton" Grid.Column="2"
-                                        loc:UiText.Resources="Content=Gui.TexturesTab.Filters.Content">
-                            <DropDownButton.Flyout>
-                                <Flyout x:Name="FiltersFlyout" Placement="BottomEdgeAlignedRight">
-                                    <StackPanel Spacing="12" MinWidth="208">
-                                        <ComboBox x:Name="DepthFilter" HorizontalAlignment="Stretch"
-                                                  SelectedIndex="0" SelectionChanged="Filter_Changed"
-                                                  loc:UiText.Resources="Header=Fact.Depth">
-                                            <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Anydepth.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Anydepth.Content" /></ComboBoxItem>
-                                            <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.8bit.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.8bit.Content" /></ComboBoxItem>
-                                            <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.16bit.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.16bit.Content" /></ComboBoxItem>
-                                            <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.24bit.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.24bit.Content" /></ComboBoxItem>
-                                            <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.32bit.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.32bit.Content" /></ComboBoxItem>
-                                        </ComboBox>
-                                        <ComboBox x:Name="SizeFilter" HorizontalAlignment="Stretch"
-                                                  SelectedIndex="0" SelectionChanged="Filter_Changed"
-                                                  loc:UiText.Resources="Header=Fact.Size">
-                                            <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Anysize.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Anysize.Content" /></ComboBoxItem>
-                                            <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Tiny16px.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Tiny16px.Content" /></ComboBoxItem>
-                                            <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Sprite17128.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Sprite17128.Content" /></ComboBoxItem>
-                                            <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Large128.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Large128.Content" /></ComboBoxItem>
-                                        </ComboBox>
-                                        <CheckBox x:Name="TransparentOnly" MinWidth="0"
-                                                  Checked="Filter_Changed" Unchecked="Filter_Changed"
-                                                  loc:UiText.Resources="Content=Gui.TexturesTab.TransparentOnly.Content" />
-                                        <Button x:Name="ClearThumbnailCacheButton" IsEnabled="False"
-                                                HorizontalAlignment="Stretch" Click="ClearThumbnailCache_Click"
-                                                AutomationProperties.AutomationId="Textures.ThumbnailCache.Clear"
-                                                loc:UiText.Resources="Content=ThumbnailCache.Clear;ToolTip=ThumbnailCache.ClearToolTip" />
-                                    </StackPanel>
-                                </Flyout>
-                            </DropDownButton.Flyout>
-                        </DropDownButton>
-                    </Grid>
+                    <browsing:BrowserFilterToolbar x:Name="SearchToolbar" Grid.Row="0" Margin="12,10">
+                        <browsing:BrowserFilterToolbar.Filters>
+                            <StackPanel Spacing="12" MinWidth="208">
+                                <ComboBox x:Name="DepthFilter" HorizontalAlignment="Stretch"
+                                          SelectedIndex="0" SelectionChanged="Filter_Changed"
+                                          loc:UiText.Resources="Header=Fact.Depth">
+                                    <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Anydepth.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Anydepth.Content" /></ComboBoxItem>
+                                    <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.8bit.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.8bit.Content" /></ComboBoxItem>
+                                    <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.16bit.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.16bit.Content" /></ComboBoxItem>
+                                    <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.24bit.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.24bit.Content" /></ComboBoxItem>
+                                    <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.32bit.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.32bit.Content" /></ComboBoxItem>
+                                </ComboBox>
+                                <ComboBox x:Name="SizeFilter" HorizontalAlignment="Stretch"
+                                          SelectedIndex="0" SelectionChanged="Filter_Changed"
+                                          loc:UiText.Resources="Header=Fact.Size">
+                                    <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Anysize.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Anysize.Content" /></ComboBoxItem>
+                                    <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Tiny16px.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Tiny16px.Content" /></ComboBoxItem>
+                                    <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Sprite17128.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Sprite17128.Content" /></ComboBoxItem>
+                                    <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Large128.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Large128.Content" /></ComboBoxItem>
+                                </ComboBox>
+                                <CheckBox x:Name="TransparentOnly" MinWidth="0"
+                                          Checked="Filter_Changed" Unchecked="Filter_Changed"
+                                          loc:UiText.Resources="Content=Gui.TexturesTab.TransparentOnly.Content" />
+                                <Button x:Name="ClearThumbnailCacheButton" IsEnabled="False"
+                                        HorizontalAlignment="Stretch" Click="ClearThumbnailCache_Click"
+                                        AutomationProperties.AutomationId="Textures.ThumbnailCache.Clear"
+                                        loc:UiText.Resources="Content=ThumbnailCache.Clear;ToolTip=ThumbnailCache.ClearToolTip" />
+                            </StackPanel>
+                        </browsing:BrowserFilterToolbar.Filters>
+                    </browsing:BrowserFilterToolbar>
 
                     <browsing:ThumbnailGallery x:Name="TextureGallery" Grid.Row="1" />
                 </Grid>

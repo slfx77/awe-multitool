@@ -138,7 +138,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             Workspace.Changed += OnSourceChanged;
             if (App.ViewerParity is { } parity)
             {
-                if (!await InitializeNativePreviewAsync(parity) || _closed) return;
+                InitializeNativePreview(parity);
                 await Workspace.OpenFolderAsync(Path.GetDirectoryName(parity.SourcePath)!);
                 if (_closed) return;
                 _selectedPanes["assets"] = "Models";
@@ -149,39 +149,49 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             }
             else if (App.StartupSource is { } source) await Workspace.OpenSourceAsync(source);
         }
+        catch (OperationCanceledException ex) when (App.ViewerParity is not null &&
+            (_closed || ex.CancellationToken.IsCancellationRequested))
+        {
+            // Closing or replacing the initial source is an interactive cancellation, not a failed fixture.
+        }
         catch (Exception ex)
         {
-            _parityTrace?.Record("startup-failure", new { failure = ex.ToString() });
-            TabChrome.Report(nameof(MainWindow), ex);
+            if (App.ViewerParity is null)
+            {
+                TabChrome.Report(nameof(MainWindow), ex);
+                return;
+            }
+
+            App.ViewerParityStartupFailed = true;
+            try
+            {
+                _parityTrace?.Record("startup-failure", new { failure = ex.ToString() });
+                TabChrome.Report(nameof(MainWindow), ex);
+            }
+            finally
+            {
+                // Preserve mounted retirement even if reporting the startup failure also fails.
+                // A retained native prerequisite still defers closure through the existing predicate.
+                await _lifetime.CloseAsync();
+            }
         }
     }
 
-    /// <summary>Registers native startup owners after window lifetime registration and closes through that lifetime if setup fails.</summary>
+    /// <summary>Registers partial native startup owners before failures reach the loaded handler's ordered close path.</summary>
     /// <param name="parity">The explicitly requested source and fresh diagnostic report path.</param>
-    /// <returns>True when the Models presenter is ready; false after ordered cleanup of failed or partial setup.</returns>
-    private async Task<bool> InitializeNativePreviewAsync(Core.CommandLine.ViewerParityOptions parity)
+    private void InitializeNativePreview(Core.CommandLine.ViewerParityOptions parity)
     {
-        try
+        _parityTrace = new Core.Diagnostics.ViewerParityTrace(parity.ReportPath);
+        _parityTrace.Record("route-opened", new
         {
-            _parityTrace = new Core.Diagnostics.ViewerParityTrace(parity.ReportPath);
-            _parityTrace.Record("route-opened", new
-            {
-                schema = "awt-viewer-parity-v1", parity.SourcePath,
-                sharedCommit = "3566d8857a0809bc6e34c937dd502a365b4fa8da",
-                admissionProfile = Core.Formats.Mesh.Conversion.AseNativePreviewAdmission.Profile,
-                nativeRendering = "interactive-candidate", visualParity = "not-assessed",
-                nativeReadback = "not-integrated", captureBackend = "existing-WebView2-command-preserved"
-            });
-            _nativeGraphics = new Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics();
-            ModelsTabContent.EnableNativePreview(_nativeGraphics, _parityTrace);
-            return true;
-        }
-        catch (Exception failure)
-        {
-            try { TabChrome.Report(nameof(MainWindow), failure); }
-            finally { await _lifetime.CloseAsync(); }
-            return false;
-        }
+            schema = "awt-viewer-parity-v1", parity.SourcePath,
+            sharedCommit = "3566d8857a0809bc6e34c937dd502a365b4fa8da",
+            admissionProfile = Core.Formats.Mesh.Conversion.AseNativePreviewAdmission.Profile,
+            nativeRendering = "interactive-candidate", visualParity = "not-assessed",
+            nativeReadback = "not-integrated", captureBackend = "existing-WebView2-command-preserved"
+        });
+        _nativeGraphics = new Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics();
+        ModelsTabContent.EnableNativePreview(_nativeGraphics, _parityTrace);
     }
 
     /// <summary>Mounts shared Explore destinations once in native left navigation and retains every preview control.</summary>

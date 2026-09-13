@@ -185,7 +185,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _selectingParitySource = true;
         try { ModelList.SelectedItem = entry; PopulateAnimations(); }
         finally { _selectingParitySource = false; }
-        await ShowSelectedAsync();
+        await ShowSelectedAsync(propagateFailure: true);
     }
 
     /// <summary>Stops shared native playback when another pane is selected without recreating the source or camera.</summary>
@@ -807,9 +807,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Tracks actual conversion tasks so native window shutdown can drain their source leases.</summary>
-    private Task ShowSelectedAsync()
+    /// <param name="propagateFailure">Only the initial developer-route fixture rethrows load failures to ordered startup cleanup.</param>
+    private Task ShowSelectedAsync(bool propagateFailure = false)
     {
-        var task = ShowSelectedCoreAsync();
+        var task = ShowSelectedCoreAsync(propagateFailure);
         _pendingPreviews.Add(task);
         return ObservePreviewAsync(task);
     }
@@ -822,7 +823,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Converts one current selection, retaining its exact Explore snapshot through preparation or fallback.</summary>
-    private async Task ShowSelectedCoreAsync()
+    /// <param name="propagateFailure">Whether invalid or unreadable fixture data must fail developer-route startup after resetting preview output.</param>
+    private async Task ShowSelectedCoreAsync(bool propagateFailure)
     {
         if (_disposed) return;
         if (ModelList.SelectedItem is not ModelEntry entry)
@@ -936,6 +938,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 ModelViewer.SetError(reason);
                 ModelViewer.SetInfo("");
                 await ModelViewer.ClearAsync(reason);
+                if (propagateFailure) throw new InvalidDataException(reason);
                 return;
             }
 
@@ -1034,6 +1037,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             ModelViewer.CaptureSource = null;
             ModelViewer.CaptureOptions = null;
             SetExportEnabled(false);
+            if (propagateFailure) throw;
         }
     }
 

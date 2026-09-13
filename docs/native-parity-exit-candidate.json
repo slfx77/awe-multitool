@@ -1,0 +1,53 @@
+{
+  "schema": "awt-native-parity-exit-candidate-v1",
+  "status": "unvalidated-source-only",
+  "baseCommit": "c08963cf985219653bd3ef3f82bbd8160db5b4d3",
+  "sharedCommit": "3566d8857a0809bc6e34c937dd502a365b4fa8da",
+  "sources": [
+    {
+      "path": "src/AweMultitool/App.xaml.cs",
+      "gitBlob": "95c8f14af040fbe6aaad4fb8f891cde03922c20c",
+      "gitBlobSha256": "a7e9548e6addfdeafdc49c3f73e87fa1eb9b2042b1d58041126e54457ff3e5f8",
+      "gitBlobBytes": 2075
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "gitBlob": "975e3608d7e504c06a3aa085a50bdea004d361c6",
+      "gitBlobSha256": "9c77bfb99a486b825cd7bb6b515b477f3c5af8eb14b51fdadefc1552d6ce080e",
+      "gitBlobBytes": 23148
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "gitBlob": "0b55d09c4416e9e83ba00c11efb52d48b55a39a4",
+      "gitBlobSha256": "60743b3618e71838228655cc21c7b386c4c558ff33d8c82177f57edb5e92274b",
+      "gitBlobBytes": 53947
+    },
+    {
+      "path": "src/AweMultitool/GuiEntryPoint.cs",
+      "gitBlob": "a796f82d2e6b1c74668c0ba409fae7f3bc2df544",
+      "gitBlobSha256": "2775cf797fd8f8c0ee99a3f6856fcedfc5a505b1fa415dc35fceb9f34127ebb8",
+      "gitBlobBytes": 1908
+    }
+  ],
+  "preservedReceipts": [
+    "docs/browser-modes-candidate.json",
+    "docs/browser-modes-candidate.md",
+    "docs/foundation-integration-candidate.json",
+    "docs/foundation-integration-candidate.md",
+    "docs/native-models-parity-candidate.json",
+    "docs/native-models-parity-candidate.md",
+    "docs/omt-thumbnail-cache-adoption.md",
+    "docs/omt-thumbnail-cache-candidate.json"
+  ],
+  "staticChecks": [
+    "Staged diff whitespace validation passed.",
+    "The four source files match their recorded staged Git blobs.",
+    "Historical candidate receipts and combined baseline manifest are unchanged.",
+    "The shared submodule commit is unchanged."
+  ],
+  "sdkBuildsRun": false,
+  "portableTestsRun": false,
+  "nativeGuiRun": false,
+  "outcomeTests": "No artificial portable Boolean outcome test; actual WinUI loaded/closure and fixture failure checks remain pending as documented.",
+  "acceptance": "Exit zero is only an interactive process outcome; native frame, source identity, trace drain and visual acceptance remain separate."
+}

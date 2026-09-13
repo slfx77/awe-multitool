@@ -45,6 +45,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private readonly Slfx77.Multitool.WinUI.Shell.WindowLifetime _lifetime;
     private Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics? _nativeGraphics;
     private Core.Diagnostics.ViewerParityTrace? _parityTrace;
+    private readonly List<Exception> _parityStartupReportingFailures = [];
 
     /// <summary>The source session owned by this application window.</summary>
     public ExploreWorkspace Workspace { get; } = new();
@@ -165,8 +166,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             App.ViewerParityStartupFailed = true;
             try
             {
-                _parityTrace?.Record("startup-failure", new { failure = ex.ToString() });
-                TabChrome.Report(nameof(MainWindow), ex);
+                ReportParityStartupFailure(ex);
             }
             finally
             {
@@ -174,6 +174,30 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 // A retained native prerequisite still defers closure through the existing predicate.
                 await _lifetime.CloseAsync();
             }
+        }
+    }
+
+    /// <summary>Attempts independent startup diagnostics without letting their secondary failures escape the loaded event.</summary>
+    /// <param name="failure">The caught parity-route startup failure whose nonzero outcome is already recorded.</param>
+    /// <remarks>Only reporting exceptions are contained. Resource retirement remains in the caller's ordered close path.</remarks>
+    private void ReportParityStartupFailure(Exception failure)
+    {
+        try { _parityTrace?.Record("startup-failure", new { failure = failure.ToString() }); }
+        catch (Exception reportingFailure) { _parityStartupReportingFailures.Add(reportingFailure); }
+
+        try { TabChrome.Report(nameof(MainWindow), failure); }
+        catch (Exception reportingFailure) { _parityStartupReportingFailures.Add(reportingFailure); }
+
+        if (_parityStartupReportingFailures.Count == 0) return;
+        try
+        {
+            Console.Error.WriteLine(new AggregateException("Native developer-route startup and diagnostic reporting failed.",
+                _parityStartupReportingFailures.Prepend(failure)));
+        }
+        catch (Exception reportingFailure)
+        {
+            // Keep failures on the window when even the independent console sink is unavailable.
+            _parityStartupReportingFailures.Add(reportingFailure);
         }
     }
 

@@ -1016,9 +1016,13 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 MainWindow.Instance?.SetStatusResource("Status.ModelsTabxaml.5", entry.DisplayName);
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException exception)
         {
-            // Superseded by a newer selection.
+            // Actual source/selection cancellation remains an ordinary interactive outcome.
+            // An unrelated cancellation cannot silently count as a loaded initial fixture.
+            if (propagateFailure && !token.IsCancellationRequested &&
+                ReferenceEquals(Volatile.Read(ref _previewCts), cts))
+                throw new InvalidOperationException("The initial native fixture load canceled without source or selection cancellation.", exception);
         }
         catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or
                                        IOException or UnauthorizedAccessException)

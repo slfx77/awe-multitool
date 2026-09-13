@@ -12,15 +12,15 @@
     },
     {
       "path": "src/AweMultitool/App/MainWindow.xaml.cs",
-      "gitBlob": "975e3608d7e504c06a3aa085a50bdea004d361c6",
-      "gitBlobSha256": "9c77bfb99a486b825cd7bb6b515b477f3c5af8eb14b51fdadefc1552d6ce080e",
-      "gitBlobBytes": 23148
+      "gitBlob": "9bdc23d0ffb9bbe2fc08e4243498e00627ecf54e",
+      "gitBlobSha256": "174e5ec8ccdf3c939425c5836faf839e692ffa7cb23978f15cecaba6ec7cea7f",
+      "gitBlobBytes": 24468
     },
     {
       "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
-      "gitBlob": "0b55d09c4416e9e83ba00c11efb52d48b55a39a4",
-      "gitBlobSha256": "60743b3618e71838228655cc21c7b386c4c558ff33d8c82177f57edb5e92274b",
-      "gitBlobBytes": 53947
+      "gitBlob": "7c13ac82bb8593ca721b4f41ad9322facee3c417",
+      "gitBlobSha256": "bcc9d423db4a8efcb59a8eaa800f9fb07492aa9720b16eab3fc680b6fd9a9c20",
+      "gitBlobBytes": 54384
     },
     {
       "path": "src/AweMultitool/GuiEntryPoint.cs",
@@ -43,11 +43,14 @@
     "Staged diff whitespace validation passed.",
     "The four source files match their recorded staged Git blobs.",
     "Historical candidate receipts and combined baseline manifest are unchanged.",
-    "The shared submodule commit is unchanged."
+    "The shared submodule commit is unchanged.",
+    "Only secondary reporting exceptions on the already-failed parity startup path are contained; ordered resource cleanup retains its existing failure behavior.",
+    "Initial-fixture cancellation is benign only for canceled source/selection or superseded selection; unrelated cancellation propagates as startup failure, while ordinary selection remains unchanged."
   ],
   "sdkBuildsRun": false,
   "portableTestsRun": false,
   "nativeGuiRun": false,
   "outcomeTests": "No artificial portable Boolean outcome test; actual WinUI loaded/closure and fixture failure checks remain pending as documented.",
-  "acceptance": "Exit zero is only an interactive process outcome; native frame, source identity, trace drain and visual acceptance remain separate."
+  "acceptance": "Exit zero is only an interactive process outcome; native frame, source identity, trace drain and visual acceptance remain separate.",
+  "previousCandidateCommit": "1495b0ccb0b8cbc3a9b1ca5beaacc5f528edec8f"
 }

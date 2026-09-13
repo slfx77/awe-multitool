@@ -1,0 +1,403 @@
+{
+  "schema": "awt-original-asset-operation-candidate-v1",
+  "recordedUtc": "2026-09-13T00:26:20.788932+00:00",
+  "status": "UNVALIDATED complete source candidate; no SDK/tests/native/publish execution",
+  "baseCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d",
+  "sharedCommit": "1c5a95bf808278b8a4e71a6a3f2ce47abf776aca",
+  "branch": "migration/original-asset-operation-v1",
+  "files": [
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "gitBlob": "9888c493b9612654b08468379cd283d7ddf74a08",
+      "lfNormalizedSourceSha256": "310854613ebea6d92e32e04f08efee5548005f0218992b86f227d78668982328",
+      "workingTreeSha256": "9b9b454ac6fb2f9f118f402f53ec024e7f8017ec14e6796c6ceace76c1eddfa5"
+    },
+    {
+      "path": "src/AweMultitool/Core/Browsing/CabinetExportService.cs",
+      "gitBlob": "fb86bf7ad2fed6edbdfe21238e36430a4dd178d4",
+      "lfNormalizedSourceSha256": "3f0bbaa2d30983a7c1cf692a48483b2a33cb44774dc00080f25dec17c2800dc7",
+      "workingTreeSha256": "3f0bbaa2d30983a7c1cf692a48483b2a33cb44774dc00080f25dec17c2800dc7"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/AweOperations.cs",
+      "gitBlob": "a9a77d17b95a699fb8081df64e2479d384c537b3",
+      "lfNormalizedSourceSha256": "c84fdbe07e9f251d187cddbce91b3099f26bb8f3acdbb053bce4cb086fdf3d03",
+      "workingTreeSha256": "c84fdbe07e9f251d187cddbce91b3099f26bb8f3acdbb053bce4cb086fdf3d03"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Browsing/Is7CabinetExportFixture.cs",
+      "gitBlob": "5859249ccfb55228e5decddefd5aee3165a2f3bc",
+      "lfNormalizedSourceSha256": "c685e5e6f9dd01abdf3747d88fd0c667e4491c6c3a1ce15e28d75d68c6a481ba",
+      "workingTreeSha256": "c685e5e6f9dd01abdf3747d88fd0c667e4491c6c3a1ce15e28d75d68c6a481ba"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Browsing/CabinetOriginalExportRegressionTests.cs",
+      "gitBlob": "2d498adff2876fd144c96c9b9f1367ad53a095ab",
+      "lfNormalizedSourceSha256": "a86c28639d317ab0469890e8522c35384313759089c7c76042a7d6f95a1f86e6",
+      "workingTreeSha256": "a86c28639d317ab0469890e8522c35384313759089c7c76042a7d6f95a1f86e6"
+    }
+  ],
+  "preservedFiles": [
+    {
+      "path": "src/AweMultitool/CLI/ArchiveBrowseCommand.cs",
+      "gitBlob": "5568d1a97496d861bb844457bacd5d9e496e52eb",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ArchiveTab.cs",
+      "gitBlob": "14476ed01779021e19042d6265f888a2c8d605dc",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    },
+    {
+      "path": "src/AweMultitool/Core/Browsing/CabinetExportPaths.cs",
+      "gitBlob": "5cfda40a0d012a9cf4536e437f9bef1ea05fc878",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    },
+    {
+      "path": "src/AweMultitool/Core/Browsing/InstallShieldAssetSource.cs",
+      "gitBlob": "944b6e5bfeb555a1ad2f7a52c6d26130a33f3fdb",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Browsing/CabinetBrowsingTests.cs",
+      "gitBlob": "1a7d2461d29617cfa6b4dc4e7595342c2b76eb92",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Browsing/CabinetFixture.cs",
+      "gitBlob": "6d8b3da5fce7fb46768580db38209d83312c292b",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Helpers/TestPaths.cs",
+      "gitBlob": "7264e8c1396923152b3a8cd76d4ea9538a9d4799",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    },
+    {
+      "path": "tools/corpus/corpus.json",
+      "gitBlob": "e52f267a238b554e7fad6ade009956c141d1d1d8",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    },
+    {
+      "path": "README.md",
+      "gitBlob": "1d5ef8259d2f24d0436522fff641e71e601b048e",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    },
+    {
+      "path": "LICENSE",
+      "gitBlob": "5331b4a6e32b2bdc4df30778d220b3e808c154be",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    },
+    {
+      "path": "docs/browser-modes-candidate.json",
+      "gitBlob": "6705395b4d54665ad4f82d35b9020a3c4dd20024",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    },
+    {
+      "path": "docs/omt-thumbnail-cache-candidate.json",
+      "gitBlob": "78a906770d757afb380b19e702d50f1b72f90ae8",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    },
+    {
+      "path": "docs/native-models-parity-candidate.json",
+      "gitBlob": "97ef87c3c3b0f44102da58d1ec4cd3346b507621",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    },
+    {
+      "path": "docs/foundation-integration-candidate.json",
+      "gitBlob": "71bd29954aff6d736fc5ed03871b0f7ac6988d3e",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    },
+    {
+      "path": "docs/native-parity-exit-candidate.json",
+      "gitBlob": "857fe4dff8871fa35e66f3484138678f4ca72bf1",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    },
+    {
+      "path": "docs/browser-modes-candidate.md",
+      "gitBlob": "393eb3b2487ab2ec1f2c2f6658633f5e242db9ea",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    },
+    {
+      "path": "docs/omt-thumbnail-cache-adoption.md",
+      "gitBlob": "a0e715cfea1304ccd4bfc1e8a47f21cbb8ead902",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    },
+    {
+      "path": "docs/native-models-parity-candidate.md",
+      "gitBlob": "16e89c970655ba4f4c00dd7186d87156aeca2e9e",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    },
+    {
+      "path": "docs/foundation-integration-candidate.md",
+      "gitBlob": "bada95999cc6f7cb4cd6b9d37a4454fc91d1283b",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    },
+    {
+      "path": "docs/native-parity-exit-candidate.md",
+      "gitBlob": "5180fbdd9443995ab8b1c21c6cd96744ce3095e2",
+      "againstCommit": "5ebc0c1f6c0780274169bd2892eaa0c5f1db181d"
+    }
+  ],
+  "sourceReview": {
+    "guiCliCallChain": "ArchiveTab and ArchiveBrowseCommand -> CabinetExportService -> AweOperations typed registry -> Shared OriginalAssetExportOperation",
+    "existingCabinetTestsUnchanged": true,
+    "newApplicationTestCases": 3,
+    "sourceAndReaderStreaming": "Borrowed source lease remains independent of source replacement; cabinet adapter whole-entry materialization unchanged.",
+    "compatibilityRepairs": [
+      "Preserve valid U+00A0 filename without renaming.",
+      "Preserve malformed negative cabinet length as per-item NotSupportedException; explicitly earlier than destination validation/creation."
+    ],
+    "nativeSourceIdentityDelta": "Only route trace commit literal changed from the parent."
+  },
+  "checks": {
+    "sdkExecuted": false,
+    "testsExecuted": false,
+    "nativeExecuted": false,
+    "lockUpdate": "Existing Direct3D12 addition still requires admitted locked restore; no lock invented.",
+    "nativeParityExit": "Parent 5ebc0c1 remains unvalidated; zero is not parity acceptance.",
+    "syntaxParserLimit": "Installed tree-sitter flags valid C# collection expressions and some existing constructs; observations are not compilation proof.",
+    "syntaxObservations": [
+      {
+        "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+        "parserHasError": true,
+        "terminalFlags": [
+          {
+            "kind": "identifier",
+            "line": 40,
+            "column": 95,
+            "source": ""
+          },
+          {
+            "kind": "identifier",
+            "line": 48,
+            "column": 73,
+            "source": ""
+          },
+          {
+            "kind": "identifier",
+            "line": 450,
+            "column": 37,
+            "source": ""
+          }
+        ]
+      },
+      {
+        "path": "src/AweMultitool/Core/Browsing/CabinetExportService.cs",
+        "parserHasError": false,
+        "terminalFlags": []
+      },
+      {
+        "path": "src/AweMultitool/Core/Operations/AweOperations.cs",
+        "parserHasError": true,
+        "terminalFlags": [
+          {
+            "kind": "identifier",
+            "line": 27,
+            "column": 49,
+            "source": ""
+          }
+        ]
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Browsing/Is7CabinetExportFixture.cs",
+        "parserHasError": false,
+        "terminalFlags": []
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Browsing/CabinetOriginalExportRegressionTests.cs",
+        "parserHasError": true,
+        "terminalFlags": [
+          {
+            "kind": "identifier",
+            "line": 19,
+            "column": 30,
+            "source": ""
+          },
+          {
+            "kind": "identifier",
+            "line": 58,
+            "column": 81,
+            "source": ""
+          }
+        ]
+      }
+    ]
+  },
+  "callableReview": {
+    "hashDefinition": "SHA-256 of LF-normalized source and declaration bytes; source changes invalidate affected reviews.",
+    "callables": [
+      {
+        "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+        "name": "InitializeNativePreview",
+        "kind": "method_declaration",
+        "line": 206,
+        "lfNormalizedSourceSha256": "310854613ebea6d92e32e04f08efee5548005f0218992b86f227d78668982328",
+        "lfNormalizedCallableSha256": "8ce0311c9a5a6e760de0176d35c34cf7766396ee2f47ead0b09004eb41c609fe",
+        "variables": "S source/report string characters; G/P graphics and presenter initialization costs",
+        "time": "O(S)+G+P",
+        "auxiliarySpace": "O(S) plus external graphics/presenter ownership",
+        "assumptionsAndExternalCosts": "Reviewed delta is only the exact Shared commit literal. Trace serialization copies source metadata; backend/driver costs are explicit external unknowns, not treated as constant.",
+        "status": "source-reviewed; compiler/analyzer/runtime checks unrun"
+      },
+      {
+        "path": "src/AweMultitool/Core/Browsing/CabinetExportService.cs",
+        "name": "ExportAsync",
+        "kind": "method_declaration",
+        "line": 22,
+        "lfNormalizedSourceSha256": "3f0bbaa2d30983a7c1cf692a48483b2a33cb44774dc00080f25dec17c2800dc7",
+        "lfNormalizedCallableSha256": "ba241ac18cfea4c85bf44d75a08fbc47db63e9295fed4019fd7fe5b5d032db05",
+        "variables": "S source-identity characters; R reference characters; C catalog entries; shared operation costs T and A",
+        "time": "Expected O(S+R)+T; worst O(S+C*R)+T for catalog hash collisions.",
+        "auxiliarySpace": "O(1)+A",
+        "assumptionsAndExternalCosts": "Existing GetEntry hash lookup and shared export are external callees. Borrowed data are not copied. Negative sizes are deliberately classified before destination checks.",
+        "status": "source-reviewed; compiler/analyzer/runtime checks unrun"
+      },
+      {
+        "path": "src/AweMultitool/Core/Operations/AweOperations.cs",
+        "name": "ExportOriginalAsync",
+        "kind": "method_declaration",
+        "line": 15,
+        "lfNormalizedSourceSha256": "c84fdbe07e9f251d187cddbce91b3099f26bb8f3acdbb053bce4cb086fdf3d03",
+        "lfNormalizedCallableSha256": "12ed5a13c0ea59247539de8057c2aa927b3aa1f85e36d8bc457ed9ab39eeaa3b",
+        "variables": "T/A shared operation costs",
+        "time": "O(1)+T",
+        "auxiliarySpace": "O(1)+A",
+        "assumptionsAndExternalCosts": "One fixed identifier and exact generic pair dispatch; forwards the original task. Fixed one-time registry initialization is separate.",
+        "status": "source-reviewed; compiler/analyzer/runtime checks unrun"
+      },
+      {
+        "path": "src/AweMultitool/Core/Operations/AweOperations.cs",
+        "name": "CreateRegistry",
+        "kind": "method_declaration",
+        "line": 22,
+        "lfNormalizedSourceSha256": "c84fdbe07e9f251d187cddbce91b3099f26bb8f3acdbb053bce4cb086fdf3d03",
+        "lfNormalizedCallableSha256": "0a19026abfa460ee0aa0cde537d440f5d521687261a6470f32b33920feff265e",
+        "variables": "One fixed operation descriptor and handler",
+        "time": "O(1)",
+        "auxiliarySpace": "O(1)",
+        "assumptionsAndExternalCosts": "Identifier/category/platform string counts are fixed in source. Populated once before concurrent readers; no later mutation.",
+        "status": "source-reviewed; compiler/analyzer/runtime checks unrun"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Browsing/Is7CabinetExportFixture.cs",
+        "name": "Header",
+        "kind": "property_declaration",
+        "line": 13,
+        "lfNormalizedSourceSha256": "c685e5e6f9dd01abdf3747d88fd0c667e4491c6c3a1ce15e28d75d68c6a481ba",
+        "lfNormalizedCallableSha256": "a2e08f554fcbd4246af885ae3896d8d3ad664e545214a8bf48eaa3b4d86ccc0f",
+        "variables": "P owned root path characters",
+        "time": "O(P)",
+        "auxiliarySpace": "O(P)",
+        "assumptionsAndExternalCosts": "Constructs the fixed header filename beneath the owned root.",
+        "status": "source-reviewed; compiler/analyzer/runtime checks unrun"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Browsing/Is7CabinetExportFixture.cs",
+        "name": "Volume",
+        "kind": "property_declaration",
+        "line": 16,
+        "lfNormalizedSourceSha256": "c685e5e6f9dd01abdf3747d88fd0c667e4491c6c3a1ce15e28d75d68c6a481ba",
+        "lfNormalizedCallableSha256": "075f692e23fc97cbe2d1953013251ee9ad944ead74a349cb6037020c711700de",
+        "variables": "P owned root path characters",
+        "time": "O(P)",
+        "auxiliarySpace": "O(P)",
+        "assumptionsAndExternalCosts": "Constructs the fixed payload filename beneath the owned root.",
+        "status": "source-reviewed; compiler/analyzer/runtime checks unrun"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Browsing/Is7CabinetExportFixture.cs",
+        "name": "Is7CabinetExportFixture",
+        "kind": "constructor_declaration",
+        "line": 20,
+        "lfNormalizedSourceSha256": "c685e5e6f9dd01abdf3747d88fd0c667e4491c6c3a1ce15e28d75d68c6a481ba",
+        "lfNormalizedCallableSha256": "6f2d2071b04835f0b8518b7966450d8ee698c7e8b7e4df5e92196e03ec0d0058",
+        "variables": "N records; L total name characters; B actual payload bytes",
+        "time": "O(N+L+B) amortized plus filesystem costs",
+        "auxiliarySpace": "O(N+L+B)",
+        "assumptionsAndExternalCosts": "Header, encoded names and memory volume are fixture-owned; volume growth is amortized and ToArray duplicates B bytes. Declared UInt64 lengths do not control allocation. Temporary-directory initialization is compiler-emitted and external.",
+        "status": "source-reviewed; compiler/analyzer/runtime checks unrun"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Browsing/Is7CabinetExportFixture.cs",
+        "name": "Write32",
+        "kind": "method_declaration",
+        "line": 56,
+        "lfNormalizedSourceSha256": "c685e5e6f9dd01abdf3747d88fd0c667e4491c6c3a1ce15e28d75d68c6a481ba",
+        "lfNormalizedCallableSha256": "4f8eec6d6a58b55ea8c8561bf849748d8596794ba758290713cbc09872ded707",
+        "variables": "One four-byte field",
+        "time": "O(1)",
+        "auxiliarySpace": "O(1)",
+        "assumptionsAndExternalCosts": "Span range validation and fixed-width write; invalid offsets propagate BCL exceptions.",
+        "status": "source-reviewed; compiler/analyzer/runtime checks unrun"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Browsing/Is7CabinetExportFixture.cs",
+        "name": "Write64",
+        "kind": "method_declaration",
+        "line": 63,
+        "lfNormalizedSourceSha256": "c685e5e6f9dd01abdf3747d88fd0c667e4491c6c3a1ce15e28d75d68c6a481ba",
+        "lfNormalizedCallableSha256": "927e598b026e7254ce91c760c708320d606fbc560707dfe7070d9f523eea0163",
+        "variables": "One eight-byte field",
+        "time": "O(1)",
+        "auxiliarySpace": "O(1)",
+        "assumptionsAndExternalCosts": "All unsigned bits are written without a signed cast; fixed-width span validation.",
+        "status": "source-reviewed; compiler/analyzer/runtime checks unrun"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Browsing/Is7CabinetExportFixture.cs",
+        "name": "Dispose",
+        "kind": "method_declaration",
+        "line": 67,
+        "lfNormalizedSourceSha256": "c685e5e6f9dd01abdf3747d88fd0c667e4491c6c3a1ce15e28d75d68c6a481ba",
+        "lfNormalizedCallableSha256": "e882703531673130800a33caecb0551d18c45315d38009aa044e54b3f446ec48",
+        "variables": "F owned filesystem entries; D directory depth; P path length",
+        "time": "External recursive Directory.Delete cost, including O(F) entry visits",
+        "auxiliarySpace": "External filesystem traversal storage; conservatively O(D*P)",
+        "assumptionsAndExternalCosts": "No authored traversal or retained buffer. The fixture owns its unique temporary root and deletes it after source handles retire; filesystem failures propagate.",
+        "status": "source-reviewed; compiler/analyzer/runtime checks unrun"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Browsing/CabinetOriginalExportRegressionTests.cs",
+        "name": "CliPreservesSuccessesAroundInvalidSizeAndUnicodeWhitespaceName",
+        "kind": "method_declaration",
+        "line": 12,
+        "lfNormalizedSourceSha256": "a86c28639d317ab0469890e8522c35384313759089c7c76042a7d6f95a1f86e6",
+        "lfNormalizedCallableSha256": "ff399f4e95138889f6d2fe0fef0b6105b9665c8692e47eee7f83c4e599a7f6db",
+        "variables": "Three fixed records and seven payload bytes; P temporary/output path length",
+        "time": "O(P) authored checks plus real reader/CLI/shared-export/filesystem costs",
+        "auxiliarySpace": "O(P) plus actual application and JSON allocations",
+        "assumptionsAndExternalCosts": "Runs real production chain, checks per-item failures and two exact output files. UInt64.MaxValue is metadata only. Future fixture changes invalidate this review.",
+        "status": "source-reviewed; compiler/analyzer/runtime checks unrun"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Browsing/CabinetOriginalExportRegressionTests.cs",
+        "name": "NegativeSizePreflightDoesNotCreateOutputOrTouchExistingDestination",
+        "kind": "method_declaration",
+        "line": 53,
+        "lfNormalizedSourceSha256": "a86c28639d317ab0469890e8522c35384313759089c7c76042a7d6f95a1f86e6",
+        "lfNormalizedCallableSha256": "19bf3601d6b871fd7502b73d770beade9a958812285c3e171a22efea18849d3b",
+        "variables": "One fixed malformed record; optional existing file; P path length",
+        "time": "O(P) plus source validation and filesystem costs",
+        "auxiliarySpace": "O(P) plus source/file allocations",
+        "assumptionsAndExternalCosts": "Two theory inputs cover no-output side effects and an existing destination. No allocation depends on declared negative length.",
+        "status": "source-reviewed; compiler/analyzer/runtime checks unrun"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Browsing/CabinetOriginalExportRegressionTests.cs",
+        "name": "AssertCommittedAsync",
+        "kind": "method_declaration",
+        "line": 88,
+        "lfNormalizedSourceSha256": "a86c28639d317ab0469890e8522c35384313759089c7c76042a7d6f95a1f86e6",
+        "lfNormalizedCallableSha256": "0fb9c49a4785100d7b9b9500daf475e1665818193b23eecdde4110946c09f1f6",
+        "variables": "B expected/output bytes; P path and JSON string characters",
+        "time": "O(B+P) plus file-read costs",
+        "auxiliarySpace": "O(B+P)",
+        "assumptionsAndExternalCosts": "Hashing expected bytes and reading the actual file are both linear. JSON result has the fixed existing field set.",
+        "status": "source-reviewed; compiler/analyzer/runtime checks unrun"
+      }
+    ],
+    "generatedAccounting": "Auto-properties, field initialization, async state machines and lambda delegate generation are compiler-emitted. Their attributable costs are included in parent bounds. This narrow review does not complete the repository-wide census."
+  },
+  "historicalEvidence": "Ten historical/baseline candidate documents retain exact Git blobs. Their results do not transfer to this source or pin."
+}

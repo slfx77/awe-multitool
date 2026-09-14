@@ -1,10 +1,9 @@
 using System.CommandLine;
 using System.Diagnostics;
-using AweMultitool.Core.BinaryIO;
-using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
 using AweMultitool.Core.Formats.Omt;
+using AweMultitool.Core.Operations;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -12,6 +11,8 @@ namespace AweMultitool.CLI;
 /// <summary>Decodes OMT canvas chunks to PNG.</summary>
 public static class CanvasCommand
 {
+    /// <summary>Creates the canvas command with its existing input, output, verbosity and loose-image options.</summary>
+    /// <returns>The executable command using the shared texture operation.</returns>
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
@@ -49,6 +50,9 @@ public static class CanvasCommand
         return command;
     }
 
+    /// <summary>Preserves CLI discovery and reporting while exporting each admitted image through the texture operation.</summary>
+    /// <returns>One for missing input or classified image failures; otherwise zero.</returns>
+    /// <remarks>Cancellation and unclassified source or output failures propagate to the CLI host.</remarks>
     internal static int Execute(
         string input, string output, bool verbose, bool? loose = null,
         CancellationToken cancellationToken = default)
@@ -146,12 +150,12 @@ public static class CanvasCommand
                 ? Path.Combine(output, "loose")
                 : Path.Combine(output, "loose", relative);
 
-            var name = OutputName(file, destination, taken);
+            var name = TextureExportOperation.PlanName(Path.GetFileNameWithoutExtension(file), file,
+                destination, taken, appendExtensionOnCollision: true);
 
             try
             {
-                var image = LooseImageFile.Decode(file);
-                OmtAssetWriter.WriteCanvas(image, name, destination);
+                var image = TextureExportOperation.ExecuteLoose(file, name, destination);
                 decoded++;
 
                 if (verbose)
@@ -170,38 +174,14 @@ public static class CanvasCommand
         return failed;
     }
 
-    /// <summary>
-    ///     The stem to write one loose image under, keeping the source extension only when dropping it
-    ///     would collide.
-    /// </summary>
-    /// <remarks>
-    ///     Every output is a PNG, so two sources whose names differ only by extension would land on the
-    ///     same file. That is not hypothetical: <i>Nighty Nightmare</i> ships nine pairs — six inventory
-    ///     portraits, the loading screen and two menu frames — as both a JPEG or PNG and a Targa in the
-    ///     same directory, and a flat rename silently loses one of each. The first spelling in
-    ///     enumeration order keeps the plain name and later ones carry their source extension, so a
-    ///     tree that has no collisions is unaffected and one that does keeps every file.
-    /// </remarks>
-    private static string OutputName(string file, string destination, HashSet<string> taken)
-    {
-        var stem = Path.GetFileNameWithoutExtension(file);
-        if (taken.Add(Path.Combine(destination, stem)))
-        {
-            return stem;
-        }
-
-        return stem + Path.GetExtension(file);
-    }
-
+    /// <summary>Exports one borrowed payload, retaining the CLI's narrow failure classification and verbose metadata.</summary>
+    /// <returns>Zero for a completed write, or one for an expected malformed canvas or invalid output name.</returns>
     private static int WriteCanvas(
         ReadOnlySpan<byte> payload, string name, string output, bool verbose, ref int decoded)
     {
         try
         {
-            var image = OmCvDecoder.Decode(payload, name);
-            var destination = ArchiveExtractionPath.Resolve(output, name + ".png");
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            ImageWriter.WritePng(destination, image.Width, image.Height, image.Rgba);
+            var image = TextureExportOperation.ExecutePayload(payload, name, output);
             decoded++;
 
             if (verbose)

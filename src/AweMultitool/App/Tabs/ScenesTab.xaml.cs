@@ -2,6 +2,8 @@ using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Images;
 using System.Collections.ObjectModel;
 using AweMultitool.Core.Formats.Scene;
+using AweMultitool.Core.Operations;
+using Slfx77.Multitool.WinUI.Operations;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -18,7 +20,7 @@ namespace AweMultitool;
 ///     details and export panes stacked in a side panel. The compositing itself is
 ///     <see cref="SceneCompositor" />'s — this tab only drives the scan, the render job, and the preview.
 /// </remarks>
-public sealed partial class ScenesTab : UserControl, IDisposable
+public sealed partial class ScenesTab : UserControl, IAsyncDisposable
 {
     private WindowWorkflowContext? _workflowContext;
     private PanelWidthClamp? _panelClamp;
@@ -28,7 +30,10 @@ public sealed partial class ScenesTab : UserControl, IDisposable
     private WindowWorkflowContext Workflow => _workflowContext ??
         throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
 
-    private readonly ExportRun _export;
+    private ExportJobPresenter<SceneExportRequest>? _export;
+    private readonly List<Task> _pending = [];
+    private Task? _disposeTask;
+    private long _catalogRevision;
     private readonly ObservableCollection<SceneLayerRow> _layers = [];
     private readonly LatestOnlyJob _renderJob = new();
     private readonly LatestOnlyJob _scanJob = new();
@@ -54,12 +59,12 @@ public sealed partial class ScenesTab : UserControl, IDisposable
 
     private SceneEntry? _selected;
 
+    /// <summary>Creates retained scene, layer and preview controls without starting a source scan.</summary>
     public ScenesTab()
     {
         InitializeComponent();
         FileList.ItemsSource = _scenes;
         LayerList.ItemsSource = _layers;
-        _export = new ExportRun(ExportProgress, ExportStatus);
 
         Loaded += OnLoaded;
         _constructed = true;
@@ -80,30 +85,67 @@ public sealed partial class ScenesTab : UserControl, IDisposable
             throw new InvalidOperationException("The pane is already bound to another workflow owner.");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
+        _export = new ExportJobPresenter<SceneExportRequest>(new SceneExportOperation(),
+            ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
         BrowserPanel.Initialize(FilesColumn, BrowserSplitter, context.Window.Localization,
             "Gui.ScenesTab.Scenes.Text", "Scenes.BrowserPanel");
         InspectorPanel.Initialize(SidePanelColumn, InspectorSplitter, context.Window.Localization,
             "Gui.ScenesTab.DetailsPanelItem.Text", "Scenes.InspectorPanel", collapseToRight: true);
     }
 
-    /// <summary>Detaches retained layout owners and cancels this pane's existing source, render and export jobs.</summary>
-    /// <remarks>The shared panels release their handlers without disposing content or the borrowed window/localization owners.</remarks>
-    public void Dispose()
+    /// <summary>Publishes one shutdown task before canceling and draining exports, scans and renders.</summary>
+    /// <returns>The same retirement task for repeated or reentrant shutdown calls.</returns>
+    public ValueTask DisposeAsync()
     {
-        if (_disposed)
-        {
-            return;
-        }
+        if (_disposeTask is not null) return new ValueTask(_disposeTask);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _disposeTask = completion.Task;
+        _ = DisposeCoreAsync(completion);
+        return new ValueTask(_disposeTask);
+    }
 
+    /// <summary>Detaches every independent owner and waits for accepted work before releasing the pane.</summary>
+    /// <param name="completion">The retirement marker published before callbacks can reenter.</param>
+    /// <returns>Completion after all work settles, preserving every observed cleanup failure.</returns>
+    private async Task DisposeCoreAsync(TaskCompletionSource completion)
+    {
         _disposed = true;
+        List<Exception> failures = [];
+        Task exportRetirement;
+        try { exportRetirement = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
+        catch (Exception exception) { exportRetirement = Task.FromException(exception); }
         Loaded -= OnLoaded;
-        _panelClamp?.Dispose();
-        BrowserPanel.Dispose();
-        InspectorPanel.Dispose();
-        _folder?.Dispose();
-        _scanJob.Dispose();
-        _renderJob.Dispose();
-        _export.Dispose();
+        TryDetach(() => _folder?.Dispose(), failures);
+        TryDetach(_scanJob.Dispose, failures);
+        TryDetach(_renderJob.Dispose, failures);
+        TryDetach(() => _panelClamp?.Dispose(), failures);
+        TryDetach(BrowserPanel.Dispose, failures);
+        TryDetach(InspectorPanel.Dispose, failures);
+        var drain = Task.WhenAll(_pending.Append(exportRetirement));
+        await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (drain.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
+        else if (drain.IsCanceled) failures.Add(new TaskCanceledException(drain));
+        if (failures.Count == 0) completion.TrySetResult();
+        else completion.TrySetException(new AggregateException("Scene workflow cleanup failed.", failures));
+    }
+
+    /// <summary>Attempts one detachment without skipping later independent owners after a failure.</summary>
+    /// <param name="detach">The existing owner or event detachment.</param>
+    /// <param name="failures">Original cleanup failures accumulated for the shutdown caller.</param>
+    private static void TryDetach(Action detach, List<Exception> failures)
+    {
+        try { detach(); }
+        catch (Exception exception) { failures.Add(exception); }
+    }
+
+    /// <summary>Retains accepted work, including superseded jobs, until window shutdown can drain it.</summary>
+    /// <param name="task">An operation whose normal caller observes its result and errors.</param>
+    /// <returns>The same task without introducing another operation or cancellation owner.</returns>
+    private Task Track(Task task)
+    {
+        _pending.RemoveAll(item => item.IsCompleted);
+        _pending.Add(task);
+        return task;
     }
 
     // Every async void handler below is wrapped: an exception escaping one has no caller to observe
@@ -111,7 +153,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
     /// <summary>Initializes the retained inspector, width clamp and source binding on its first mounted notification.</summary>
     /// <param name="sender">The mounted Scenes pane.</param>
     /// <param name="e">The initial native loaded notification; a retired pane returns without creating owners.</param>
-    private async void OnLoaded(object sender, RoutedEventArgs e)
+    private void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
         if (_disposed) return;
@@ -129,10 +171,13 @@ public sealed partial class ScenesTab : UserControl, IDisposable
         }
         catch (Exception ex)
         {
-            Workflow.Window.ReportFailure(nameof(ScenesTab), ex);
+            if (!_disposed && !Workflow.IsClosing) Workflow.Window.ReportFailure(nameof(ScenesTab), ex);
         }
     }
 
+    /// <summary>Opens the shared folder picker and lets the existing source binding admit a catalog reload.</summary>
+    /// <param name="sender">The existing browse command.</param>
+    /// <param name="e">The native activation event.</param>
     private async void Browse_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -145,7 +190,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
         }
         catch (Exception ex)
         {
-            Workflow.Window.ReportFailure(nameof(ScenesTab), ex);
+            if (!_disposed && !Workflow.IsClosing) Workflow.Window.ReportFailure(nameof(ScenesTab), ex);
         }
     }
 
@@ -156,11 +201,14 @@ public sealed partial class ScenesTab : UserControl, IDisposable
     /// <returns>The existing latest-only catalog job.</returns>
     private Task LoadAsync(string root, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status, CancellationToken cancellationToken)
     {
+        if (_disposed || Workflow.IsClosing) return Task.CompletedTask;
+        _catalogRevision++;
         // A folder change invalidates every path-backed piece of state immediately. The scan is
         // latest-only because two folder picks can overlap; only the newest folder may repopulate
         // the tab even if an older disk walk finishes last.
         _renderJob.Cancel();
-        _export.Cancel();
+        _export?.Cancel();
+        _export?.ClearPresentation();
         _selected = null;
         _current = null;
         _root = null;
@@ -173,9 +221,9 @@ public sealed partial class ScenesTab : UserControl, IDisposable
         ResetLayers();
         status.SetStatusResource("Status.ScenesTabxaml.1");
 
-        return _scanJob.RunAsync(
+        return Track(_scanJob.RunAsync(
             token => SceneCatalog.Scan(root, token),
-            entries => ShowCatalog(root, entries, status), cancellationToken);
+            entries => ShowCatalog(root, entries, status), cancellationToken));
     }
 
     /// <summary>Publishes a current scene catalog with the source identity retained by its admitted status service.</summary>
@@ -217,7 +265,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
     /// <param name="e">The native selection change.</param>
     private async void FileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!_constructed)
+        if (!_constructed || _disposed || Workflow.IsClosing)
         {
             return;
         }
@@ -263,15 +311,15 @@ public sealed partial class ScenesTab : UserControl, IDisposable
             // Parse, resolve the art, and composite off the UI thread — the compositor returns a plain
             // CanvasImage and records, no XAML types — then wrap the pixels into a bitmap on the UI
             // thread in ShowComposite. LatestOnlyJob drops a superseded room's result.
-            await _renderJob.RunAsync(
-                token => Compose(entry, root, token),
-                render => ShowComposite(render));
+            await Track(_renderJob.RunAsync(
+                token => SceneComposition.Compose(entry, root, new SceneCompositorOptions(), token),
+                render => ShowComposite(render)));
         }
         catch (Exception ex)
         {
             // A superseded handler can finish after a newer selection. It owns neither the current
             // spinner nor its error surface, so only the still-selected request may update them.
-            if (requested is null || !ReferenceEquals(_selected, requested))
+            if (_disposed || Workflow.IsClosing || requested is null || !ReferenceEquals(_selected, requested))
             {
                 return;
             }
@@ -284,33 +332,8 @@ public sealed partial class ScenesTab : UserControl, IDisposable
         }
     }
 
-    /// <summary>
-    ///     Reads and composites one room. Runs on a thread-pool thread, so it touches no field and no XAML
-    ///     type; <see cref="SceneArtLibrary.Missing" /> is captured after the render, once every layer and
-    ///     the backdrop have been asked for.
-    /// </summary>
-    private static SceneRender Compose(
-        SceneEntry entry, string root, CancellationToken cancellationToken = default)
-        => Compose(entry, root, new SceneCompositorOptions(), cancellationToken);
-
-    private static SceneRender Compose(
-        SceneEntry entry,
-        string root,
-        SceneCompositorOptions options,
-        CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var bytes = File.ReadAllBytes(entry.Path);
-        cancellationToken.ThrowIfCancellationRequested();
-        var document = SceneFile.Parse(bytes, entry.Stem);
-        cancellationToken.ThrowIfCancellationRequested();
-        var art = SceneArtLibrary.ForScene(entry, root);
-        cancellationToken.ThrowIfCancellationRequested();
-        var composite = SceneCompositor.Render(document, art, options);
-        cancellationToken.ThrowIfCancellationRequested();
-        return new SceneRender(entry, document, composite, art.Missing, art.CanvasCount, options);
-    }
-
+    /// <summary>Publishes the current composed pixels and corresponding details without rebuilding unchanged layer choices.</summary>
+    /// <param name="render">The latest source-owned composition accepted by the render job.</param>
     private void ShowComposite(SceneRender render)
     {
         _current = render;
@@ -324,9 +347,12 @@ public sealed partial class ScenesTab : UserControl, IDisposable
         ShowDetails(render);
     }
 
+    /// <summary>Shows the selected retained inspector section without changing source or preview ownership.</summary>
+    /// <param name="sender">The existing inspector selector.</param>
+    /// <param name="args">The native selection event.</param>
     private void PanelSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        if (!_constructed)
+        if (!_constructed || _disposed || Workflow.IsClosing)
         {
             return;
         }

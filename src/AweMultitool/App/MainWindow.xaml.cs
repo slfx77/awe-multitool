@@ -537,8 +537,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         await ReleaseAsync(ArchiveTabContent, failures);
         await ReleaseAsync(AudioTabContent, failures);
         Release(LevelsTabContent, failures);
-        Release(ScenesTabContent, failures);
-        Release(Gen4TabContent, failures);
+        await ReleaseAsync(ScenesTabContent, failures);
+        await ReleaseAsync(Gen4TabContent, failures);
         await ReleaseAsync(ModelsTabContent, failures);
         if (ModelsTabContent.NativeResourcesRetired)
         {

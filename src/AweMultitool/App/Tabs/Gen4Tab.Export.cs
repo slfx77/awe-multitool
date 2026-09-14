@@ -1,7 +1,6 @@
-using AweMultitool.Core.BinaryIO;
-using AweMultitool.Core.Formats.Archives;
-using AweMultitool.Core.Formats.Gen4;
+using AweMultitool.Core.Operations;
 using Microsoft.UI.Xaml;
+using Slfx77.Multitool.Core.Operations;
 
 namespace AweMultitool;
 
@@ -20,8 +19,9 @@ public sealed partial class Gen4Tab
                 return;
             }
 
+            var generation = _catalogGeneration;
             var folder = await Workflow.Window.PickFolderAsync();
-            if (folder is not null && !_disposed && !Workflow.IsClosing)
+            if (folder is not null && !_disposed && !Workflow.IsClosing && generation == _catalogGeneration)
             {
                 await ExportAsync([entry], folder, status);
             }
@@ -46,8 +46,9 @@ public sealed partial class Gen4Tab
                 return;
             }
 
+            var generation = _catalogGeneration;
             var folder = await Workflow.Window.PickFolderAsync();
-            if (folder is not null && !_disposed && !Workflow.IsClosing)
+            if (folder is not null && !_disposed && !Workflow.IsClosing && generation == _catalogGeneration)
             {
                 await ExportAsync(entries, folder, status);
             }
@@ -58,7 +59,7 @@ public sealed partial class Gen4Tab
         }
     }
 
-    /// <summary>Runs the existing captured grid export while retaining its pre-picker status authority.</summary>
+    /// <summary>Admits captured grids to the shared job and presents completion only for the current export.</summary>
     /// <param name="entries">Grid entries captured by the initiating workflow action.</param>
     /// <param name="folder">The independently selected output folder.</param>
     /// <param name="status">The initiating source's status service, without recapturing a replacement source.</param>
@@ -66,59 +67,41 @@ public sealed partial class Gen4Tab
     private async Task ExportAsync(IReadOnlyList<Gen4LevelEntry> entries, string folder,
         Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status)
     {
-        var root = _root;
-        if (root is null)
-        {
-            return;
-        }
-
-        ExportSelectedButton.IsEnabled = false;
-        ExportAllButton.IsEnabled = false;
-        CancelExportButton.Visibility = Visibility.Visible;
+        if (_disposed || Workflow.IsClosing || _root is null) return;
+        var export = _export ?? throw new InvalidOperationException("The grid export presenter has not been bound to its window.");
+        var revision = ++_exportRevision;
+        status = WindowWorkflowContext.CaptureStatus(status, () => !_disposed && revision == _exportRevision);
+        _exportUiActive = true;
         try
         {
-            await _export.RunAsync(
-                entries,
-                "walk grid",
-                (entry, token) => WriteGrid(entry, folder, token));
-            status.SetStatus(ExportStatus.Text);
+            ExportSelectedButton.IsEnabled = false;
+            ExportAllButton.IsEnabled = false;
+            if (_disposed || revision != _exportRevision) return;
+            var requests = entries.Select(entry => new Gen4GridExportRequest(entry.Path, folder, entry.RelativePath));
+            var presentation = await export.RunAsync(new SequentialOperationRequest<Gen4GridExportRequest, bool>(requests));
+            if (_disposed || Workflow.IsClosing) return;
+            presentation.ThrowIfUnreportedFailure(static error =>
+                error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException);
+            if (revision == _exportRevision) status.SetStatus(ExportStatus.Text);
+        }
+        catch (Exception error)
+        {
+            status.ReportFailure(nameof(Gen4Tab), error);
         }
         finally
         {
-            if (!_export.IsRunning)
+            if (!_disposed && !Workflow.IsClosing && revision == _exportRevision)
             {
-                CancelExportButton.Visibility = Visibility.Collapsed;
+                _exportUiActive = false;
+                ExportSelectedButton.IsEnabled = _selected?.HasWalkGrid == true;
+                if (!_disposed && !Workflow.IsClosing && revision == _exportRevision)
+                    ExportAllButton.IsEnabled = _entries.Any(entry => entry.HasWalkGrid);
             }
-
-            ExportSelectedButton.IsEnabled = _selected?.HasWalkGrid == true;
-            ExportAllButton.IsEnabled = _entries.Any(entry => entry.HasWalkGrid);
         }
     }
 
-    private static bool WriteGrid(
-        Gen4LevelEntry entry, string outputRoot, CancellationToken cancellationToken)
-    {
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var document = LevelFile.Parse(File.ReadAllBytes(entry.Path), Path.GetFileName(entry.Path));
-            if (!document.HasWalkGrid)
-            {
-                return false;
-            }
-
-            var image = Gen4WalkGridRenderer.Render(document, cancellationToken).Image;
-            var relative = Path.ChangeExtension(entry.RelativePath, ".png");
-            var destination = ArchiveExtractionPath.Resolve(outputRoot, relative);
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            ImageWriter.WritePng(destination, image.Width, image.Height, image.Rgba);
-            return true;
-        }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
-
-    private void CancelExport_Click(object sender, RoutedEventArgs e) => _export.Cancel();
+    /// <summary>Requests cancellation without releasing admitted inputs or hiding terminal accounting early.</summary>
+    /// <param name="sender">The existing cancel button.</param>
+    /// <param name="e">The native activation event.</param>
+    private void CancelExport_Click(object sender, RoutedEventArgs e) => _export?.Cancel();
 }

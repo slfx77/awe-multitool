@@ -22,6 +22,51 @@ internal sealed class TextureExportOperation : IExecutableOperation<TextureExpor
         return Task.Run(() => Write(request), cancellationToken);
     }
 
+    /// <summary>Decodes a borrowed canvas payload and writes it to the caller's already planned directory.</summary>
+    /// <param name="payload">The exact OmCv leaf, valid until this synchronous call returns.</param>
+    /// <param name="name">The captured output name, without the appended PNG extension.</param>
+    /// <param name="directory">The destination enforced by the existing extraction-path rules.</param>
+    /// <returns>The decoded pixels and metadata after a successful write.</returns>
+    /// <remarks>Decode and write failures propagate so each endpoint retains its existing failure classification.</remarks>
+    public static CanvasImage ExecutePayload(ReadOnlySpan<byte> payload, string name, string directory) =>
+        WriteImage(OmCvDecoder.Decode(payload, name), name, directory);
+
+    /// <summary>Decodes one loose source and writes it using the caller's captured name and directory.</summary>
+    /// <param name="file">The original loose source path.</param>
+    /// <param name="name">The collision-planned name without the appended PNG extension.</param>
+    /// <param name="directory">The already planned relative output directory.</param>
+    /// <returns>The decoded pixels and metadata after a successful write.</returns>
+    /// <remarks>Source, decode and write failures propagate unchanged.</remarks>
+    public static CanvasImage ExecuteLoose(string file, string name, string directory) =>
+        WriteImage(LooseImageFile.Decode(file), name, directory);
+
+    /// <summary>Reserves the original name and retains the source extension on an admitted loose-file collision.</summary>
+    /// <param name="name">The endpoint's original display or file stem.</param>
+    /// <param name="sourcePath">The original source path supplying a collision suffix.</param>
+    /// <param name="directory">The planned destination; equal names in other folders remain independent.</param>
+    /// <param name="taken">The endpoint's ordered batch-local name set.</param>
+    /// <param name="appendExtensionOnCollision">Whether this occurrence uses the loose-file suffix policy.</param>
+    /// <returns>The unchanged first name, or its original extension on a later loose collision.</returns>
+    /// <remarks>Prepared GUI captures bypass this reservation, and container duplicates retain their overwrite behavior.</remarks>
+    public static string PlanName(string name, string sourcePath, string directory,
+        HashSet<string> taken, bool appendExtensionOnCollision)
+    {
+        return !taken.Add(Path.Combine(directory, name)) && appendExtensionOnCollision
+            ? name + Path.GetExtension(sourcePath)
+            : name;
+    }
+
+    /// <summary>Routes every texture endpoint through the existing PNG writer without changing its path or pixel policy.</summary>
+    /// <param name="image">The decoded or captured pixels.</param>
+    /// <param name="name">The output name without the appended extension.</param>
+    /// <param name="directory">The captured destination directory.</param>
+    /// <returns>The same image after the writer completes, for endpoint metadata reporting.</returns>
+    private static CanvasImage WriteImage(CanvasImage image, string name, string directory)
+    {
+        OmtAssetWriter.WriteCanvas(image, name, directory);
+        return image;
+    }
+
     /// <summary>Uses captured preview pixels or the batch cache, preserving the original loose-file collision order.</summary>
     /// <param name="request">The borrowed request; only its batch-local name set and source cache are mutated.</param>
     /// <returns>Whether the existing writer returned normally.</returns>
@@ -31,16 +76,15 @@ internal sealed class TextureExportOperation : IExecutableOperation<TextureExpor
         var directory = DirectoryFor(request.OutputRoot, item);
         if (request.PreparedImage is { } image)
         {
-            OmtAssetWriter.WriteCanvas(image, item.Name, directory);
+            WriteImage(image, item.Name, directory);
             return true;
         }
 
-        var name = item.Name;
-        if (!request.TakenNames.Add(Path.Combine(directory, name)) && item.Origin == CanvasOrigin.LooseFile)
-            name += Path.GetExtension(item.SourcePath);
+        var name = PlanName(item.Name, item.SourcePath, directory, request.TakenNames,
+            appendExtensionOnCollision: item.Origin == CanvasOrigin.LooseFile);
         try
         {
-            OmtAssetWriter.WriteCanvas(request.Sources.Decode(item), name, directory);
+            WriteImage(request.Sources.Decode(item), name, directory);
             return true;
         }
         catch (Exception ex) when (LooseImageFile.IsDecodeFailure(ex))

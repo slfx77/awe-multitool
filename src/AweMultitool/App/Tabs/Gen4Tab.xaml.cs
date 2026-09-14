@@ -2,6 +2,8 @@ using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Images;
 using System.Collections.ObjectModel;
 using AweMultitool.Core.Formats.Gen4;
+using AweMultitool.Core.Operations;
+using Slfx77.Multitool.WinUI.Operations;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -10,7 +12,7 @@ namespace AweMultitool;
 /// <summary>
 ///     Browses Nighty Nightmare's generation-4 level files and previews their fixed walk-grid raster.
 /// </summary>
-public sealed partial class Gen4Tab : UserControl, IDisposable
+public sealed partial class Gen4Tab : UserControl, IDisposable, IAsyncDisposable
 {
     private WindowWorkflowContext? _workflowContext;
     private PanelWidthClamp? _panelClamp;
@@ -20,7 +22,12 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
     private WindowWorkflowContext Workflow => _workflowContext ??
         throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
 
-    private readonly ExportRun _export;
+    private ExportJobPresenter<Gen4GridExportRequest>? _export;
+    private readonly List<Task> _pending = [];
+    private Task? _disposeTask;
+    private long _catalogGeneration;
+    private long _exportRevision;
+    private bool _exportUiActive;
     private readonly LatestOnlyJob _renderJob = new();
     private readonly ObservableCollection<ListRow> _rows = [];
     private readonly LatestOnlyJob _scanJob = new();
@@ -33,11 +40,11 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
     private string? _root;
     private Gen4LevelEntry? _selected;
 
+    /// <summary>Creates the retained grid controls; window services are supplied separately before loading.</summary>
     public Gen4Tab()
     {
         InitializeComponent();
         FileList.ItemsSource = _rows;
-        _export = new ExportRun(ExportProgress, ExportStatus);
 
         Loaded += OnLoaded;
         _constructed = true;
@@ -58,36 +65,95 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
             throw new InvalidOperationException("The pane is already bound to another workflow owner.");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
+        _export = new ExportJobPresenter<Gen4GridExportRequest>(new Gen4GridExportOperation(),
+            ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
         BrowserPanel.Initialize(FilesColumn, BrowserSplitter, context.Window.Localization,
             "Gui.Gen4Tab.Generation4levels.Text", "Gen4.BrowserPanel");
         InspectorPanel.Initialize(SidePanelColumn, InspectorSplitter, context.Window.Localization,
             "Gui.Gen4Tab.DetailsPanelItem.Text", "Gen4.InspectorPanel", collapseToRight: true);
     }
 
-    /// <summary>Detaches retained layout owners and cancels this pane's existing source, render and export jobs.</summary>
-    /// <remarks>The shared panels release their handlers without disposing content or the borrowed window/localization owners.</remarks>
-    public void Dispose()
+    /// <summary>Starts retirement without blocking the native thread.</summary>
+    /// <remarks>The window must await <see cref="DisposeAsync"/> before releasing localization or native controls.</remarks>
+    public void Dispose() => _ = DisposeAsync();
+
+    /// <summary>Cancels and drains exports, scans and renders before this pane's window services retire.</summary>
+    /// <returns>The same complete shutdown task on every call, including any cleanup failures.</returns>
+    public ValueTask DisposeAsync()
     {
-        if (_disposed)
+        if (_disposeTask is not null) return new ValueTask(_disposeTask);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _disposeTask = completion.Task;
+        _disposed = true;
+        _exportRevision++;
+        _ = DisposeCoreAsync(completion);
+        return new ValueTask(_disposeTask);
+    }
+
+    /// <summary>Attempts independent releases and always waits for admitted background work.</summary>
+    /// <param name="completion">The shutdown marker published before native callbacks can reenter.</param>
+    /// <returns>Completion after all tracked work and release attempts settle.</returns>
+    private async Task DisposeCoreAsync(TaskCompletionSource completion)
+    {
+        List<Exception> failures = [];
+        Task exportRetirement = Task.CompletedTask;
+        try { exportRetirement = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
+        catch (Exception error) { failures.Add(error); }
+
+        // Retains one release failure while allowing independent releases to continue.
+        void Detach(Action release)
         {
-            return;
+            try { release(); }
+            catch (Exception error) { failures.Add(error); }
         }
 
-        _disposed = true;
-        Loaded -= OnLoaded;
-        _panelClamp?.Dispose();
-        BrowserPanel.Dispose();
-        InspectorPanel.Dispose();
-        _folder?.Dispose();
-        _scanJob.Dispose();
-        _renderJob.Dispose();
-        _export.Dispose();
+        Detach(() => Loaded -= OnLoaded);
+        Detach(() => _folder?.Dispose());
+        Detach(_scanJob.Dispose);
+        Detach(_renderJob.Dispose);
+        Detach(() => _panelClamp?.Dispose());
+        Detach(BrowserPanel.Dispose);
+        Detach(InspectorPanel.Dispose);
+        try
+        {
+            var drain = Task.WhenAll(_pending.Append(exportRetirement));
+            await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            if (drain.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
+            else if (drain.IsCanceled) failures.Add(new TaskCanceledException(drain));
+        }
+        catch (Exception error) { failures.Add(error); }
+        Detach(Preview.Clear);
+        if (failures.Count == 0) completion.TrySetResult();
+        else completion.TrySetException(new AggregateException("Grid workflow cleanup failed.", failures));
+    }
+
+    /// <summary>Publishes a drain marker before admitting scan or render work that may reenter native controls.</summary>
+    /// <param name="start">The existing operation, including its presentation and error handling.</param>
+    /// <returns>Its completion and failure, or immediate completion after disposal.</returns>
+    private Task Track(Func<Task> start)
+    {
+        if (_disposed) return Task.CompletedTask;
+        _pending.RemoveAll(task => task.IsCompleted);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pending.Add(completion.Task);
+        _ = CompleteTrackedAsync(start, completion);
+        return completion.Task;
+    }
+
+    /// <summary>Completes a previously published marker after an admitted operation settles.</summary>
+    /// <param name="start">The operation to invoke exactly once.</param>
+    /// <param name="completion">The marker retained by shutdown and returned to the original caller.</param>
+    /// <returns>Completion after success or the original failure has been published.</returns>
+    private static async Task CompleteTrackedAsync(Func<Task> start, TaskCompletionSource completion)
+    {
+        try { await start(); completion.TrySetResult(); }
+        catch (Exception error) { completion.TrySetException(error); }
     }
 
     /// <summary>Initializes the retained inspector, width clamp and source binding on its first mounted notification.</summary>
     /// <param name="sender">The mounted Grids pane.</param>
     /// <param name="e">The initial native loaded notification; a retired pane returns without creating owners.</param>
-    private async void OnLoaded(object sender, RoutedEventArgs e)
+    private void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
         if (_disposed) return;
@@ -130,8 +196,13 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
     /// <returns>The existing latest-only scan and publication.</returns>
     private Task LoadAsync(string root, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status, CancellationToken cancellationToken)
     {
+        if (_disposed) return Task.CompletedTask;
+        _catalogGeneration++;
+        _exportRevision++;
+        _exportUiActive = false;
         _renderJob.Cancel();
-        _export.Cancel();
+        _export?.Cancel();
+        _export?.ClearPresentation();
         _selected = null;
         _root = null;
         _entries = [];
@@ -143,9 +214,9 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
         ResetDetails();
         status.SetStatusResource("Status.Gen4Tabxaml.1");
 
-        return _scanJob.RunAsync(
+        return Track(() => _scanJob.RunAsync(
             token => Scan(root, token),
-            entries => ShowCatalog(root, entries, status), cancellationToken);
+            entries => ShowCatalog(root, entries, status), cancellationToken));
     }
 
     private static List<Gen4LevelEntry> Scan(
@@ -212,25 +283,31 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
         }
 
         var marked = entries.Count(entry => entry.HasWalkGrid);
-        ExportAllButton.IsEnabled = marked > 0;
+        ExportAllButton.IsEnabled = marked > 0 && !_exportUiActive;
         status.SetStatusResource("Status.Gen4Tabxaml.2", entries.Count, marked, entries.Count - marked);
     }
 
+    /// <summary>Tracks the selected grid's complete render and failure handling through shutdown.</summary>
+    /// <param name="sender">The retained grid list.</param>
+    /// <param name="e">The native selection change.</param>
     private async void FileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!_constructed)
+        if (!_constructed || _disposed)
         {
             return;
         }
 
-        await ShowSelectedAsync();
+        await Track(ShowSelectedAsync);
     }
 
+    /// <summary>Rebuilds the selected preview when its object-marker option changes.</summary>
+    /// <param name="sender">The existing marker option.</param>
+    /// <param name="e">The native checked-state change.</param>
     private async void ObjectMarkers_Changed(object sender, RoutedEventArgs e)
     {
-        if (_constructed && FileList.SelectedItem is Gen4LevelRow)
+        if (_constructed && !_disposed && FileList.SelectedItem is Gen4LevelRow)
         {
-            await ShowSelectedAsync();
+            await Track(ShowSelectedAsync);
         }
     }
 
@@ -257,7 +334,7 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
 
             requested = row.Entry;
             _selected = requested;
-            ExportSelectedButton.IsEnabled = requested.HasWalkGrid;
+            ExportSelectedButton.IsEnabled = requested.HasWalkGrid && !_exportUiActive;
             Preview.Clear();
             ResetDetails();
             Preview.SetLoading(true);
@@ -269,7 +346,7 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
         }
         catch (Exception ex)
         {
-            if (requested is null || !ReferenceEquals(_selected, requested))
+            if (_disposed || revision != _renderStatusRevision || requested is null || !ReferenceEquals(_selected, requested))
             {
                 return;
             }
@@ -310,10 +387,13 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
         ShowDetails(render);
     }
 
+    /// <summary>Switches the retained inspector between grid details and contextual export controls.</summary>
+    /// <param name="sender">The inspector's selector.</param>
+    /// <param name="args">The native selection notification.</param>
     private void PanelSelector_SelectionChanged(
         SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        if (!_constructed)
+        if (!_constructed || _disposed)
         {
             return;
         }

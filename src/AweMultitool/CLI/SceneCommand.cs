@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Scene;
+using AweMultitool.Core.Operations;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -284,7 +285,9 @@ public static class SceneCommand
             }
         }
 
-        /// <summary>Composites one room and writes it beside the others.</summary>
+        /// <summary>Uses the common scene pipeline while preserving CLI depth options, destination rules and counters.</summary>
+        /// <param name="scene">The already-parsed document used by the other requested CLI outputs.</param>
+        /// <param name="file">The original input path used by the CLI relative output policy.</param>
         private void RenderRoom(SceneDocument scene, string file)
         {
             var root = _installRoot.Value;
@@ -297,13 +300,14 @@ public static class SceneCommand
                 ArtContainer = ArtContainerFor(root, file)
             };
 
-            var art = SceneArtLibrary.ForScene(entry, root);
             var order = smallestInFront
                 ? SceneDepthOrder.SmallestInFront
                 : SceneDepthOrder.LargestInFront;
 
-            var composite = SceneCompositor.Render(scene, art, order);
-            if (!composite.HasBackground && composite.Drawn == 0)
+            var options = new SceneCompositorOptions { DepthOrder = order };
+            var prepared = SceneComposition.Compose(entry, root, scene, options);
+            var composite = prepared.Composite;
+            if (!SceneExportOperation.HasDrawableArt(composite))
             {
                 return;
             }
@@ -313,9 +317,8 @@ public static class SceneCommand
             LayersMissing += composite.MissingArt;
 
             var destination = Destination(file, render!, ".png");
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            ImageWriter.WritePng(
-                destination, composite.Image.Width, composite.Image.Height, composite.Image.Rgba);
+            SceneExportOperation.Execute(new SceneExportRequest(
+                entry, root, destination, options, prepared, requireDrawableArt: true));
 
             if (verbose)
             {

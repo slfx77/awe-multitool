@@ -3,7 +3,6 @@ using System.Globalization;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Operations;
-using System.Runtime.ExceptionServices;
 using AweMultitool.Core.Formats.Omt;
 using Microsoft.UI.Xaml;
 
@@ -171,15 +170,7 @@ public sealed partial class TexturesTab
         var export = _export ?? throw new InvalidOperationException("The texture export presenter has not been bound to its window.");
         var presentation = await export.RunAsync(request, cancellationToken: CancellationToken.None);
         if (_disposed || Workflow.IsClosing) return;
-        var result = presentation.Operation;
-        List<Exception> failures = [.. presentation.PresentationFailures, .. result.PresentationFailures];
-        if (result.CancellationFailure is { } cancellationFailure) failures.Add(cancellationFailure);
-        if (result.CleanupFailure is { } cleanupFailure) failures.Add(cleanupFailure);
-        if (result.ExecutionFailure is { } executionFailure && result.Outcome == OperationJobOutcome.Faulted &&
-            (failures.Count != 0 || preparedImage is not null || executionFailure is not (IOException or
-                UnauthorizedAccessException or InvalidDataException or ArgumentException)))
-            failures.Add(executionFailure);
-        if (failures.Count == 1) ExceptionDispatchInfo.Capture(failures[0]).Throw();
-        if (failures.Count > 1) throw new AggregateException("Texture export failed.", failures);
+        presentation.ThrowIfUnreportedFailure(error => preparedImage is null && error is
+            IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException);
     }
 }

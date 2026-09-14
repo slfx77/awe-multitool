@@ -4,7 +4,6 @@ using Microsoft.UI.Xaml;
 using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.WinUI.Operations;
-using System.Runtime.ExceptionServices;
 
 namespace AweMultitool;
 
@@ -151,15 +150,8 @@ public sealed partial class AudioTab
 
         var presentation = await execution;
         if (_disposed || Workflow.IsClosing) return;
-        var result = presentation.Operation;
-        List<Exception> failures = [.. presentation.PresentationFailures, .. result.PresentationFailures];
-        if (result.CancellationFailure is { } cancellationFailure) failures.Add(cancellationFailure);
-        if (result.CleanupFailure is { } cleanupFailure) failures.Add(cleanupFailure);
-        if (result.ExecutionFailure is { } executionFailure && result.Outcome == OperationJobOutcome.Faulted &&
-            (failures.Count != 0 || executionFailure is not (IOException or UnauthorizedAccessException or
-                InvalidDataException or ArgumentException))) failures.Add(executionFailure);
-        if (failures.Count == 1) ExceptionDispatchInfo.Capture(failures[0]).Throw();
-        if (failures.Count > 1) throw new AggregateException("Audio export failed.", failures);
+        presentation.ThrowIfUnreportedFailure(error => error is
+            IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException);
     }
 
     /// <summary>Preserves the GUI's collision order and recovered/loose output layout without reading a payload.</summary>

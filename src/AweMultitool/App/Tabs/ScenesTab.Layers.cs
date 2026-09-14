@@ -1,4 +1,5 @@
 using AweMultitool.Core.Formats.Scene;
+using AweMultitool.Core.Operations;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -75,19 +76,6 @@ public sealed partial class ScenesTab
         };
     }
 
-    private static bool SameOptions(SceneCompositorOptions left, SceneCompositorOptions right)
-    {
-        if (left.DepthOrder != right.DepthOrder || left.IncludeBackground != right.IncludeBackground)
-        {
-            return false;
-        }
-
-        return left.IncludedBodyOffsets is null
-            ? right.IncludedBodyOffsets is null
-            : right.IncludedBodyOffsets is not null &&
-              left.IncludedBodyOffsets.SetEquals(right.IncludedBodyOffsets);
-    }
-
     private async void Background_Changed(object sender, RoutedEventArgs e) =>
         await RecomposeForLayerChangeAsync();
 
@@ -138,7 +126,7 @@ public sealed partial class ScenesTab
     /// <returns>Completion after current publication, supersession, or reporting an observed rendering failure.</returns>
     private async Task RecomposeForLayerChangeAsync()
     {
-        if (!_constructed || _refillingLayers || _selected is not { } entry ||
+        if (!_constructed || _disposed || Workflow.IsClosing || _refillingLayers || _selected is not { } entry ||
             !ReferenceEquals(_layerEntry, entry) || _root is not { } root)
         {
             return;
@@ -153,13 +141,13 @@ public sealed partial class ScenesTab
             _current = null;
             UpdateLayerSummary();
             Preview.SetLoading(true);
-            await _renderJob.RunAsync(
-                token => Compose(entry, root, options, token),
-                render => ShowComposite(render));
+            await Track(_renderJob.RunAsync(
+                token => SceneComposition.Compose(entry, root, options, token),
+                render => ShowComposite(render)));
         }
         catch (Exception ex)
         {
-            if (!ReferenceEquals(_selected, entry))
+            if (_disposed || Workflow.IsClosing || !ReferenceEquals(_selected, entry))
             {
                 return;
             }

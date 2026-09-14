@@ -36,15 +36,3 @@ public sealed class SceneLayerRow : ListRow
         }
     }
 }
-
-/// <summary>
-///     Everything one composited room contributes to the preview and details panes, carried back from the
-///     background render in a single object so <see cref="LatestOnlyJob" /> can drop a superseded one whole.
-/// </summary>
-internal sealed record SceneRender(
-    SceneEntry Entry,
-    SceneDocument Document,
-    SceneComposite Composite,
-    IReadOnlyList<string> Missing,
-    int CanvasCount,
-    SceneCompositorOptions Options);

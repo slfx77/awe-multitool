@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Gen4;
+using AweMultitool.Core.Operations;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -290,13 +291,12 @@ public static class EntityCommand
             }
         }
 
+        /// <summary>Exports the reported document through the same grid operation used by GUI jobs.</summary>
+        /// <param name="level">The already parsed level; no second source read is needed.</param>
+        /// <param name="file">The original input used by the unchanged CLI destination rules.</param>
         private void WriteGrid(LevelDocument level, string file)
         {
-            var image = Gen4WalkGridRenderer.Render(level).Image;
-
-            var destination = Destination(file, grid!, ".png");
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            ImageWriter.WritePng(destination, image.Width, image.Height, image.Rgba);
+            Gen4GridExportOperation.Execute(new Gen4GridExportRequest(level, Destination(file, grid!, ".png")));
         }
 
         private static string LevelText(LevelDocument level)

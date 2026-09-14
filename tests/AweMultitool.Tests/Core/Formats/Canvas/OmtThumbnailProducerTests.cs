@@ -146,6 +146,69 @@ public sealed class OmtThumbnailProducerTests
         Assert.NotNull(producer.Produce(fixture.Reference, 96, TestContext.Current.CancellationToken));
     }
 
+    /// <summary>Canceling a real cache-lease wait leaves the same owner able to persist and reopen exact artwork.</summary>
+    /// <returns>Completion after the canceled worker drains and the same cache owner successfully retries.</returns>
+    [Fact]
+    public async Task CancellationDuringCacheInitializationKeepsOwnerReusable()
+    {
+        using var fixture = new OmtThumbnailFixture();
+        Directory.CreateDirectory(fixture.CacheDirectory);
+        using var held = new FileStream(Path.Combine(fixture.CacheDirectory, ".lease"),
+            FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var token = cancellation.Token;
+        var cache = new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory);
+        var decodes = 0;
+        var producer = new OmtThumbnailProducer(fixture.Source, cache, OmtThumbnailProducer.RecipeVersion,
+            (payload, name) => { Interlocked.Increment(ref decodes); return OmCvDecoder.Decode(payload.Span, name); });
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var worker = new Thread(() => CompleteProduction(producer, fixture.Reference, completion, token))
+            { IsBackground = true };
+
+        worker.Start();
+        try
+        {
+            // This worker performs no application wait before the production cache call. Observe that
+            // call blocking before cancellation, instead of assuming a scheduled task has reached it.
+            Assert.True(SpinWait.SpinUntil(() => completion.Task.IsCompleted ||
+                (worker.ThreadState & ThreadState.WaitSleepJoin) != 0, TimeSpan.FromSeconds(1)));
+            Assert.False(completion.Task.IsCompleted);
+
+            await cancellation.CancelAsync();
+            var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                completion.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+
+            Assert.Equal(token, error.CancellationToken);
+            Assert.Equal(0, decodes);
+            Assert.Null(cache.LastError);
+            Assert.False(File.Exists(Path.Combine(fixture.CacheDirectory, ".configuration")));
+            Assert.Empty(Directory.EnumerateFiles(fixture.CacheDirectory, "*.thumb", SearchOption.AllDirectories));
+            Assert.Equal(fixture.Payload, fixture.Source.Container.Slice(fixture.Reference.Offset, fixture.Reference.Length).ToArray());
+        }
+        finally
+        {
+            // Release contention even if an assertion fails, then drain before fixture storage or
+            // the worker's cancellation source can be disposed. The assertion observes the failure.
+            await cancellation.CancelAsync();
+            held.Dispose();
+            try { await completion.Task; }
+            catch (Exception) { /* The assertion above owns the original result. */ }
+            worker.Join();
+        }
+
+        var retried = producer.Produce(fixture.Reference, 96, TestContext.Current.CancellationToken);
+        Assert.Equal(1, decodes);
+        Assert.Null(cache.LastError);
+        Assert.Single(Directory.EnumerateFiles(fixture.CacheDirectory, "*.thumb", SearchOption.AllDirectories));
+        var reopened = new OmtThumbnailProducer(fixture.Source,
+            new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory), OmtThumbnailProducer.RecipeVersion,
+            (_, _) => throw new InvalidOperationException("A persisted retry decoded its source."));
+        var hit = reopened.Produce(fixture.Reference, 96, TestContext.Current.CancellationToken);
+        var expected = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference), 96);
+        Assert.Equal(expected.Rgba, retried.Pixels.ToArray());
+        Assert.Equal(retried.Pixels.ToArray(), hit.Pixels.ToArray());
+    }
+
     /// <summary>Unavailable optional storage preserves exact preview pixels and never changes the source.</summary>
     [Fact]
     public void CacheInitializationFailureFallsBackToTheRealDecoder()
@@ -267,5 +330,24 @@ public sealed class OmtThumbnailProducerTests
         Assert.Empty(Directory.EnumerateFiles(fixture.CacheDirectory, "*.thumb", SearchOption.AllDirectories));
         Assert.NotNull(new OmtThumbnailProducer(fixture.Source, cache).Produce(fixture.Reference, 96,
             TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Captures the real producer's result or original failure on a dedicated, observable test worker.</summary>
+    /// <param name="producer">The producer borrowing the tiny fixture source and shared cache owner.</param>
+    /// <param name="reference">The exact fixture occurrence passed through the real production path.</param>
+    /// <param name="completion">Receives the outcome for assertions and unconditional cleanup observation.</param>
+    /// <param name="cancellationToken">The test-owned request token, retained until this worker has returned.</param>
+    private static void CompleteProduction(OmtThumbnailProducer producer, CanvasRef reference,
+        TaskCompletionSource completion, CancellationToken cancellationToken)
+    {
+        try
+        {
+            producer.Produce(reference, 96, cancellationToken);
+            completion.TrySetResult();
+        }
+        catch (Exception error)
+        {
+            completion.TrySetException(error);
+        }
     }
 }

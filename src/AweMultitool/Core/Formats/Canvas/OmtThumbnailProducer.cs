@@ -76,7 +76,7 @@ public sealed class OmtThumbnailProducer
         var payload = _source.Container.Slice(reference.Offset, reference.Length).ToArray();
         cancellationToken.ThrowIfCancellationRequested();
         var key = Eligible(payload, cellPixels) ? CreateKey(reference, cellPixels, payload) : null;
-        var cache = key is null ? null : _cache.TryOpen();
+        var cache = key is null ? null : _cache.TryOpen(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (cache?.TryRead(key!, cancellationToken) is { } hit)
         {

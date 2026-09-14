@@ -144,14 +144,14 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         List<Exception> failures = [];
         List<Task> retirements = [];
 
-        /// <summary>Attempts one synchronous detachment while retaining its original failure.</summary>
+        // Attempts one synchronous detachment while retaining its original failure.
         void Detach(Action action)
         {
             try { action(); }
             catch (Exception failure) { failures.Add(failure); }
         }
 
-        /// <summary>Starts an independent owner's retirement even when another owner failed synchronously.</summary>
+        // Starts an independent retirement even when another owner failed synchronously.
         void Retire(Func<ValueTask> retirement)
         {
             try { retirements.Add(retirement().AsTask()); }

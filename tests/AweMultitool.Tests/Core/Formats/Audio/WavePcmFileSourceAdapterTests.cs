@@ -7,6 +7,9 @@ namespace AweMultitool.Tests.Core.Formats.Audio;
 /// <summary>Checks the prepared-file boundary used by native playback and the shared sequential waveform decoder.</summary>
 public sealed class WavePcmFileSourceAdapterTests
 {
+    /// <summary>The independently expected samples remaining after the second cursor reads unsigned PCM zero.</summary>
+    private static readonly float[] RemainingSamples = [0f, .5f];
+
     /// <summary>Each supported encoding preserves the prepared file's sample rate, channels, frame count and EOF.</summary>
     /// <param name="tag">The supported WAVE sample representation.</param>
     /// <param name="bits">The declared sample-container width.</param>
@@ -54,7 +57,7 @@ public sealed class WavePcmFileSourceAdapterTests
         await first.DisposeAsync();
         var rest = new float[16];
         Assert.Equal(2, await second.ReadAsync(rest, TestContext.Current.CancellationToken));
-        Assert.Equal(new[] { 0f, .5f }, rest[..2]);
+        Assert.Equal(RemainingSamples, rest[..2]);
         Assert.Equal(0, await second.ReadAsync(rest, TestContext.Current.CancellationToken));
         Assert.Equal(3, second.FrameCount);
         await AssertNativePayloadUnchangedAsync(fixture.PreparedPath, payload);
@@ -137,8 +140,9 @@ public sealed class WavePcmFileSourceAdapterTests
         var canceled = new CancellationToken(true);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             WavePcmSourceAdapter.TryCreateFileFactoryAsync(fixture.PreparedPath, canceled).AsTask());
-        await Assert.ThrowsAsync<FileNotFoundException>(() => WavePcmSourceAdapter.TryCreateFileFactoryAsync(
-            fixture.PreparedPath, TestContext.Current.CancellationToken).AsTask());
+        var missingFile = WavePcmSourceAdapter.TryCreateFileFactoryAsync(
+            fixture.PreparedPath, TestContext.Current.CancellationToken).AsTask();
+        await Assert.ThrowsAsync<FileNotFoundException>(() => missingFile);
     }
 
     /// <summary>A canceled factory invocation does not open the file or prevent a later independent decoder from opening it.</summary>

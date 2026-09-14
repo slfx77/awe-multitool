@@ -180,6 +180,8 @@ public sealed partial class ScriptsTab
         Loaded -= OnLoaded;
         _dialogueMedia.Failed -= DialogueFailed;
         List<Exception> failures = [];
+        try { _itemFilter.Dispose(); }
+        catch (Exception ex) { failures.Add(ex); }
         try { _panelClamp?.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }
         try { FilesPanel.Dispose(); }

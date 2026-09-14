@@ -1,0 +1,550 @@
+{
+  "schemaVersion": 1,
+  "reviewedUtc": "2026-09-14T20:00:58.218181+00:00",
+  "baselineCommit": "3e54e624f592bf0942e9068c1b7497965f265b39",
+  "baselineSharedPin": "64862fdd784cb682b6be75186b8e60c670f30c70",
+  "scope": "AWE Scripts Objects/Lines adopts the existing pinned Shared BrowserFilterController. Game-specific searchable field interpretation remains in the production Core adapter. Four row types move to matching files; existing source, export, reference-navigation and native dialogue owners remain application-owned.",
+  "hashDefinition": "SHA-256 of physical UTF-8 CRLF files and exact tree-sitter callable/lambda spans; LF companions identify Git content. Full-file hashes include XML documentation.",
+  "reviewStatus": "Source review complete; no SDK, GUI or test runner invoked by this agent. Native retained-selection/player continuity remains unproven until the actual consumer run.",
+  "inputSizeVariables": {
+    "n": "row count of the relevant source",
+    "v": "visible row count",
+    "p": "authored properties visited",
+    "s": "aggregate field/display characters inspected or formatted",
+    "q": "literal query length; conservative substring bound O(s*q)",
+    "f": "source files",
+    "l": "resolved catalog links",
+    "b": "bytes read/hashed by the existing scan",
+    "r": "existing pending operations drained at disposal"
+  },
+  "files": [
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "bytes": 22693,
+      "sha256": "c224e09871cdd49732ff9d8e489162cf27f55d78631fa476fe89e4edfada3512",
+      "lfSha256": "5d7e73ff45d2106634b212eeeca170e94a6df55183aabd2ba5cbf9d811fb1d88",
+      "baselineGitBlobLfSha256": "9a8df574e98dc340591597d7f3ed24c204b8a999d1cf00ceaf71775e327e0a7a"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.Audio.cs",
+      "bytes": 11299,
+      "sha256": "edcd6406fb4726046c349f2595207b16b50c792ca699cdcac1c1abd0797f182e",
+      "lfSha256": "cbc8f68913ab257bed78f98898065fcd8815d8073028326eb86ab35fe25cf93d",
+      "baselineGitBlobLfSha256": "580bfcf6d246556f6faf856c5b42f08cc4fa878c8b10e8218c4d6dd701f2d918"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptFileRow.cs",
+      "bytes": 357,
+      "sha256": "bbe8b99504ddb61d1b731c5b38283384fe752f2c1afba9ceb3cc49b5088267be",
+      "lfSha256": "6a862cfa3979c7c83c31176a0008f704f65274e03a3ad0ed8a70ab6e9e360803",
+      "baselineGitBlobLfSha256": null
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptLineRow.cs",
+      "bytes": 337,
+      "sha256": "8ad9ed212fc5744613b072efb600937e3501f57d0847565e128cdbf536b80681",
+      "lfSha256": "69164098ae0cfdddfb30e2a7edf2ec9ce91b5529e2547dfdad37e1747e271ecd",
+      "baselineGitBlobLfSha256": null
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptObjectRow.cs",
+      "bytes": 498,
+      "sha256": "b96ab4ee6bf530734dbc7304a072045249659d43fb6ae4dda5636f4bd6541887",
+      "lfSha256": "d726346051b6bda48aaa2cac5665401b176afcc61015dda453e2fec023238e91",
+      "baselineGitBlobLfSha256": null
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptTableRow.cs",
+      "bytes": 829,
+      "sha256": "7cb7e871743955f97b575f4b11eca56341675b7999739d1682c65b656dc225b2",
+      "lfSha256": "da48f420c9818402c8452311e65db330ae8474db632ad59cc6996c7e2d11653b",
+      "baselineGitBlobLfSha256": null
+    },
+    {
+      "path": "src/AweMultitool/Core/Browsing/ScriptSearchFields.cs",
+      "bytes": 1654,
+      "sha256": "c7c78b80474aa17a10e8656d21d61e45fefc4b9f646edd6369dced031aa076d5",
+      "lfSha256": "d3deafb5ee1040ec0c6bdcc4f56d8c40ab6924657ad7ff0b185204a25ea1edb1",
+      "baselineGitBlobLfSha256": null
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Browsing/ScriptSearchFieldsTests.cs",
+      "bytes": 6300,
+      "sha256": "8ddf7e2c17209e84594bb0580e67b4c6558869d4fa2762653c3918860ac95f99",
+      "lfSha256": "dc497253c9cf6305cb3b913f8eb0e0bf747e8d9e77fd8efb0a21cfe345efbb79",
+      "baselineGitBlobLfSha256": null
+    }
+  ],
+  "removedFiles": [
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsRows.cs",
+      "baselineGitBlobLfSha256": "e53803102d5b8af72f111530040ec0b5158f2ca7f5003a3798bc4da8f749e201",
+      "reason": "Four unchanged-identity row types moved to matching files. ScriptObjectRow.Matches was removed because Shared now implements matching through ScriptSearchFields."
+    }
+  ],
+  "callables": [
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "name": "ScriptsTab",
+      "kind": "constructor_declaration",
+      "line": 49,
+      "sourceSha256": "2e2714eecdd9476e3c2bb6d786b08d898fb1bb9cbd14f51155809c684b243491",
+      "lfSourceSha256": "fec253e0098ef5f903e21fe58c8750cc8c6d630b27e9c5bffacd2e2a96d51a5f",
+      "change": "modified",
+      "time": "O(1) local setup plus native XAML/control construction.",
+      "auxiliarySpace": "O(1) controller state before rows are admitted.",
+      "assumptionsAndExternalCosts": "The controller borrows row references; it does not replace the native details or player owner.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "name": "LoadCoreAsync",
+      "kind": "method_declaration",
+      "line": 140,
+      "sourceSha256": "0fba77380fad3528c6f09db751a593099e854340365ae1dea60e4799c609bb49",
+      "lfSourceSha256": "7591d09933c13d6d16813f6f18f0a14935ee0369680291a936e055bd5d993f41",
+      "change": "modified",
+      "time": "O(b + f log f + l + n + s*q) including existing scan, file hashing and row publication; callbacks and parser costs remain external.",
+      "auxiliarySpace": "O(f + l + n + parsed bytes), plus existing scan/task and lease ownership.",
+      "assumptionsAndExternalCosts": "Changed only item-source reset; token, exact snapshot, load admission, export root and source lease handling remain unchanged.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "name": "ShowLevel",
+      "kind": "method_declaration",
+      "line": 281,
+      "sourceSha256": "cb3937bfd692ac8f983faef71b7e4dbf69fff1c01f6547e2804eec8971e20cdb",
+      "lfSourceSha256": "b261017f2d7ce5d89089ae8d5c60684cddf489dd3ad9ff9568a569543ed838d4",
+      "change": "modified",
+      "time": "O(n + s*q), plus existing class-table and details construction; reconciling a pending query may also scan the previous row source once.",
+      "auxiliarySpace": "O(n + v) row and shared projection references, plus formatted summaries and details.",
+      "assumptionsAndExternalCosts": "Original entity-array indices and references remain unchanged; current level/table owner is assigned before projection changes.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "name": "ShowTable",
+      "kind": "method_declaration",
+      "line": 309,
+      "sourceSha256": "e78a906aa1a34b38ce700e73c704e1af7b1e96b2cfe671bec0f72c21f1172325",
+      "lfSourceSha256": "5f4ed6bc5d865282a4f25739811dde90f42012f996271be921391882e5b73a84",
+      "change": "modified",
+      "time": "O(n + s*q), plus existing table-details construction; a pending query may scan the previous row source once.",
+      "auxiliarySpace": "O(n + v) row and projection references, plus summaries.",
+      "assumptionsAndExternalCosts": "Original line objects and displayed empty fallback are retained. Entity Back history is not extended by table navigation.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "name": "Filter_TextChanged",
+      "kind": "method_declaration",
+      "line": 337,
+      "sourceSha256": "ccb393af2cd814a9cd716cf6a942ee0e2b87e6d1ce3215e9bf09081ee9bbcfbc",
+      "lfSourceSha256": "2919041cf611d1d1fd6bb0840364961a5b7816b3e1721b1b3a41b83c74777e24",
+      "change": "modified",
+      "time": "O(n + s*q + v), plus details retirement only if selection is excluded.",
+      "auxiliarySpace": "O(v) candidate projection and constant callback state.",
+      "assumptionsAndExternalCosts": "Native queued text changes read the current visible query; disposed or unconstructed controls are ignored.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "name": "ApplyFilter",
+      "kind": "method_declaration",
+      "line": 347,
+      "sourceSha256": "5f3dfa449e6960dba468b47cd353d1e466ed65f9086e5f08f4c6134c6265870a",
+      "lfSourceSha256": "72818102bfe496dfbc9d69139c054c6e1d7792f8dcc3fbdf97f45ebcbb3e8c48",
+      "change": "modified",
+      "time": "O(n + s*q + v), plus existing file-details/player retirement when the selected row is excluded.",
+      "auxiliarySpace": "O(v) candidate projection; no row clones or new player when selection remains visible.",
+      "assumptionsAndExternalCosts": "Identity compares original row instances. Identical visible order causes no Shared Reset; changed order restores a retained selection while callbacks are guarded.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "name": "ApplyFilter/lambda-1",
+      "kind": "lambda_expression",
+      "line": 350,
+      "sourceSha256": "213797851ac080856fc2bffb0784c2a0f0f9b5fed8e5fc575927e38cd9679a6e",
+      "lfSourceSha256": "213797851ac080856fc2bffb0784c2a0f0f9b5fed8e5fc575927e38cd9679a6e",
+      "change": "modified",
+      "time": "O(n + s*q + v), plus existing file-details/player retirement when the selected row is excluded.",
+      "auxiliarySpace": "O(v) candidate projection; no row clones or new player when selection remains visible.",
+      "assumptionsAndExternalCosts": "Identity compares original row instances. Identical visible order causes no Shared Reset; changed order restores a retained selection while callbacks are guarded.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "name": "ItemSearchFields",
+      "kind": "method_declaration",
+      "line": 358,
+      "sourceSha256": "0f78ec8908240f681802a0c030c553531594368158e3d683f4a3282c3c0031f7",
+      "lfSourceSha256": "76e18ba5cc7c8d14e093ed1913494cd35321f6d3a4619703d32885f0229a3ffe",
+      "change": "new",
+      "time": "O(1) producer creation; complete object enumeration O(p + s), or O(1) line enumeration.",
+      "auxiliarySpace": "O(1) iterator state plus one current formatted property value.",
+      "assumptionsAndExternalCosts": "Object captions, summary and every property name/value retain legacy order. Lines supply displayed text alone.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "name": "ReplaceItemSource",
+      "kind": "method_declaration",
+      "line": 365,
+      "sourceSha256": "86a68bde5eb2ba063aae8183a59eb3dcce3a5f572f4cb74595e3805c22d2c943",
+      "lfSourceSha256": "d30f214b22593432552c55fee3be47010e4cdce1f34b9947fc506f55d4b69f03",
+      "change": "new",
+      "time": "O(n + s*q + v), with at most one additional previous-source filter scan when the visible query has not reached TextChanged.",
+      "auxiliarySpace": "O(n + v) copied source and visible references; constant captured callback state.",
+      "assumptionsAndExternalCosts": "Visible query reconciliation and replacement share the existing selection guard. This is synchronous and creates no second query/source owner.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "name": "ReplaceItemSource/lambda-1",
+      "kind": "lambda_expression",
+      "line": 366,
+      "sourceSha256": "8789c290c4f5e1d9ca6bff4365fc7a56b0e14e7af88a09ebe12c6fb6e845c238",
+      "lfSourceSha256": "8bd8ddddaaffd1de030e471b9a71e92219d89489131b84f3679acca91625ca4e",
+      "change": "new",
+      "time": "O(n + s*q + v), with at most one additional previous-source filter scan when the visible query has not reached TextChanged.",
+      "auxiliarySpace": "O(n + v) copied source and visible references; constant captured callback state.",
+      "assumptionsAndExternalCosts": "Visible query reconciliation and replacement share the existing selection guard. This is synchronous and creates no second query/source owner.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "name": "UpdateItemProjection",
+      "kind": "method_declaration",
+      "line": 376,
+      "sourceSha256": "0187aaa922941e5145f51b41315071a0148b81e9e4e9b9c4ff891d1d98cabbca",
+      "lfSourceSha256": "4625c2547503a038d11e9ed015ca6cd367e5c69ec69d1283c69e4c4addf1e237",
+      "change": "new",
+      "time": "O(v) membership/selection restoration plus the supplied synchronous filter mutation and native notification costs.",
+      "auxiliarySpace": "O(1) local guard and retained selected-row reference.",
+      "assumptionsAndExternalCosts": "Row classes have reference equality. No delayed SelectionChanged behavior is assumed proven by source review; actual retained dialogue identity/clock is a native acceptance requirement.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "name": "ItemList_SelectionChanged",
+      "kind": "method_declaration",
+      "line": 391,
+      "sourceSha256": "6c6d72a8cbcfbce33b90811edd68c595f94217811ef96d21753730662e80abdd",
+      "lfSourceSha256": "bca3b98d9ac63e902a258b1c9be81a50e288aa08e0d877a62f70eb3a527a2e36",
+      "change": "modified",
+      "time": "O(1) dispatch plus existing property/detail construction or dialogue admission for a deliberate selection.",
+      "auxiliarySpace": "O(1) dispatch plus existing details/player task state.",
+      "assumptionsAndExternalCosts": "Projection/reset/restoration callbacks are ignored while guarded; exclusion is handled explicitly by ApplyFilter.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "name": "JumpTo",
+      "kind": "method_declaration",
+      "line": 443,
+      "sourceSha256": "6a7f94e01c82aa9f4bdad6b333f7428df453c80e070ffae62fb39fe9e56f2f43",
+      "lfSourceSha256": "3bbac1a99187ae4bee546e19e8524f0c9ef6f74d4661f18ef69eb44dd5947747",
+      "change": "modified",
+      "time": "O(f + v), plus existing crossed-file row/detail construction, filtering if hidden, and native scroll costs.",
+      "auxiliarySpace": "O(1) local navigation plus one Back entry and any crossed-file rows.",
+      "assumptionsAndExternalCosts": "Only membership storage changed. Catalog level identity, original array index, hidden-target filter clear, Back history and source navigation remain the original implementation.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.Audio.cs",
+      "name": "DisposeDialogueAudioAsync",
+      "kind": "method_declaration",
+      "line": 176,
+      "sourceSha256": "6b438427d58c34f1b6a7436da124c4e0c8da7d196e23f77a077334355d8751f9",
+      "lfSourceSha256": "90717c7f530225aaebc84a79031d724b950a348a3b1cae012d4b1bd51be73511",
+      "change": "modified",
+      "time": "O(n + r) local reference release and task-drain enumeration, plus existing cancellation/native disposal latency.",
+      "auxiliarySpace": "O(r + failures) retained existing pending tasks and aggregate errors.",
+      "assumptionsAndExternalCosts": "The filter releases only borrowed row references after _disposed is set; all source, player and pending-task cleanup is still attempted.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptTableRow.cs",
+      "name": "Badge",
+      "kind": "property_declaration",
+      "line": 18,
+      "sourceSha256": "fb61a009144282145135a8908c702cedbd1cd7d17020a84f7b2a50942e8a1bd9",
+      "lfSourceSha256": "fb61a009144282145135a8908c702cedbd1cd7d17020a84f7b2a50942e8a1bd9",
+      "change": "moved unchanged expression",
+      "time": "O(1).",
+      "auxiliarySpace": "O(1).",
+      "assumptionsAndExternalCosts": "Moved expression unchanged from ScriptsRows.cs; the existing dialogue marker is not line-search metadata.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "src/AweMultitool/Core/Browsing/ScriptSearchFields.cs",
+      "name": "ForObject",
+      "kind": "method_declaration",
+      "line": 14,
+      "sourceSha256": "f8fbfcd24bf2ff3ee7559fc4420e92f863320851718880bb20800dbaab1291fa",
+      "lfSourceSha256": "e0486a8f75b66e29d8e3f222f1aa446a7ad869e22c7120cd677d0b388c6c2800",
+      "change": "new",
+      "time": "O(1) iterator creation; full enumeration O(p + s) including invariant property formatting.",
+      "auxiliarySpace": "O(1) iterator state plus the current property display string.",
+      "assumptionsAndExternalCosts": "Lazy name then summary then each property name before Display preserves short-circuiting and all duplicate names. Shared owns substring matching.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "src/AweMultitool/Core/Browsing/ScriptSearchFields.cs",
+      "name": "ForLine",
+      "kind": "method_declaration",
+      "line": 28,
+      "sourceSha256": "4e3469cd016c6459b14dbc18e00004d87640f33ddbd2c2fd9badff99d2dab7a5",
+      "lfSourceSha256": "63f1a0ac1dd1544dd96fd93c99e2087105cdfd9d13b7a3a6e0748e31b85edea1",
+      "change": "new",
+      "time": "O(1) iterator creation and one-field enumeration.",
+      "auxiliarySpace": "O(1) iterator state borrowing the existing display string.",
+      "assumptionsAndExternalCosts": "Line index, byte count and other metadata are deliberately not added.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Browsing/ScriptSearchFieldsTests.cs",
+      "name": "ObjectsSearchCaptionsAndAllAuthoredProperties",
+      "kind": "method_declaration",
+      "line": 14,
+      "sourceSha256": "85633c27a19e9196978f3fefac639974cbeb791e4de4b2e39ab789dd4b7b47cc",
+      "lfSourceSha256": "40cf4596e945bad66f615180a7130dda1102747495b51150af8bc9c24d7e5918",
+      "change": "new",
+      "time": "O(1) for these bounded owned fixtures; substring search varies with the supplied finite query length.",
+      "auxiliarySpace": "O(1) bounded fixture/controller state.",
+      "assumptionsAndExternalCosts": "Production field producer and real domain objects are exercised. No parser, GUI type, source file or test-only parallel filter is introduced.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Browsing/ScriptSearchFieldsTests.cs",
+      "name": "NumericPropertiesRetainInvariantDisplay",
+      "kind": "method_declaration",
+      "line": 34,
+      "sourceSha256": "dff9740f0468b52b81076814905bdfd784e87bee4b8719a478ea411518fd33f4",
+      "lfSourceSha256": "c6613c5587b529ff753c6e80d479898c2e6cbc9a907e45dd7f3ced84a2ad961e",
+      "change": "new",
+      "time": "O(1) for these bounded owned fixtures; substring search varies with the supplied finite query length.",
+      "auxiliarySpace": "O(1) bounded fixture/controller state.",
+      "assumptionsAndExternalCosts": "Production field producer and real domain objects are exercised. No parser, GUI type, source file or test-only parallel filter is introduced.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Browsing/ScriptSearchFieldsTests.cs",
+      "name": "EarlierFieldMatchDoesNotFormatLaterPayload",
+      "kind": "method_declaration",
+      "line": 58,
+      "sourceSha256": "f372e5c350b4cfe6fd75273b64077afd61c25afae37fa6215dde019fc3935433",
+      "lfSourceSha256": "1b07194385f2615c5188012653047a1df8bbee43dcbaa3b26b5a71a847a51abd",
+      "change": "new",
+      "time": "O(1) for these bounded owned fixtures; substring search varies with the supplied finite query length.",
+      "auxiliarySpace": "O(1) bounded fixture/controller state.",
+      "assumptionsAndExternalCosts": "Production field producer and real domain objects are exercised. No parser, GUI type, source file or test-only parallel filter is introduced.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Browsing/ScriptSearchFieldsTests.cs",
+      "name": "EarlierFieldMatchDoesNotFormatLaterPayload/lambda-1",
+      "kind": "lambda_expression",
+      "line": 70,
+      "sourceSha256": "4fb7f64792a9fb3c21b253c9fe3a4649c34fcfda9e47e3e2cebf9801d7465347",
+      "lfSourceSha256": "4fb7f64792a9fb3c21b253c9fe3a4649c34fcfda9e47e3e2cebf9801d7465347",
+      "change": "new",
+      "time": "O(1) for these bounded owned fixtures; substring search varies with the supplied finite query length.",
+      "auxiliarySpace": "O(1) bounded fixture/controller state.",
+      "assumptionsAndExternalCosts": "Production field producer and real domain objects are exercised. No parser, GUI type, source file or test-only parallel filter is introduced.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Browsing/ScriptSearchFieldsTests.cs",
+      "name": "LinesSearchOnlyDisplayedText",
+      "kind": "method_declaration",
+      "line": 74,
+      "sourceSha256": "58fa65ef7d70ba86eb658fed3e679d23c95bd27e617541dc72b0c803cd00ee39",
+      "lfSourceSha256": "4cbf76dd3d7d26b8a390c64fae37093a130af2fc3b82aa35702ad9b202cfdc96",
+      "change": "new",
+      "time": "O(1) for these bounded owned fixtures; substring search varies with the supplied finite query length.",
+      "auxiliarySpace": "O(1) bounded fixture/controller state.",
+      "assumptionsAndExternalCosts": "Production field producer and real domain objects are exercised. No parser, GUI type, source file or test-only parallel filter is introduced.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Browsing/ScriptSearchFieldsTests.cs",
+      "name": "LinesSearchOnlyDisplayedText/lambda-1",
+      "kind": "lambda_expression",
+      "line": 82,
+      "sourceSha256": "89009977f2a3d24c067ac10ca354d7342cbedb1c135896d2d8c515012ceadd14",
+      "lfSourceSha256": "89009977f2a3d24c067ac10ca354d7342cbedb1c135896d2d8c515012ceadd14",
+      "change": "new",
+      "time": "O(1) for these bounded owned fixtures; substring search varies with the supplied finite query length.",
+      "auxiliarySpace": "O(1) bounded fixture/controller state.",
+      "assumptionsAndExternalCosts": "Production field producer and real domain objects are exercised. No parser, GUI type, source file or test-only parallel filter is introduced.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Browsing/ScriptSearchFieldsTests.cs",
+      "name": "EmptyLineFallbackRemainsSearchable",
+      "kind": "method_declaration",
+      "line": 95,
+      "sourceSha256": "a090a9896c0a51bfae6f6b775b417a7b6c556e21a664aba6823026a43cef4938",
+      "lfSourceSha256": "1e63fd48f8babaae2486516db9255b718d50456fd21e7a8f5b7978e555843c48",
+      "change": "new",
+      "time": "O(1) for these bounded owned fixtures; substring search varies with the supplied finite query length.",
+      "auxiliarySpace": "O(1) bounded fixture/controller state.",
+      "assumptionsAndExternalCosts": "Production field producer and real domain objects are exercised. No parser, GUI type, source file or test-only parallel filter is introduced.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Browsing/ScriptSearchFieldsTests.cs",
+      "name": "CreateObjects",
+      "kind": "method_declaration",
+      "line": 106,
+      "sourceSha256": "f61f886a211aec27a127fea3e90738d9f6a4d1a5838dd329b58df694e71607c9",
+      "lfSourceSha256": "38c2d09ea0efef7883540d1f30a138c6268233ffe13793de8de8a704c35733d4",
+      "change": "new",
+      "time": "O(1) for these bounded owned fixtures; substring search varies with the supplied finite query length.",
+      "auxiliarySpace": "O(1) bounded fixture/controller state.",
+      "assumptionsAndExternalCosts": "Production field producer and real domain objects are exercised. No parser, GUI type, source file or test-only parallel filter is introduced.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Browsing/ScriptSearchFieldsTests.cs",
+      "name": "CreateObjects/lambda-1",
+      "kind": "lambda_expression",
+      "line": 107,
+      "sourceSha256": "065581c70a3dd0c37b72a59d45589554a6a5a130a85010cd2816690e983c1288",
+      "lfSourceSha256": "065581c70a3dd0c37b72a59d45589554a6a5a130a85010cd2816690e983c1288",
+      "change": "new",
+      "time": "O(1) for these bounded owned fixtures; substring search varies with the supplied finite query length.",
+      "auxiliarySpace": "O(1) bounded fixture/controller state.",
+      "assumptionsAndExternalCosts": "Production field producer and real domain objects are exercised. No parser, GUI type, source file or test-only parallel filter is introduced.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Browsing/ScriptSearchFieldsTests.cs",
+      "name": "MakeObject",
+      "kind": "method_declaration",
+      "line": 113,
+      "sourceSha256": "b0831dfaa27269d4401b39cd4270a77da3c97763d092e7e9d78777cbbaae0941",
+      "lfSourceSha256": "9a355044d2a6fb1ae4515b0b8dbd42a83848e876052501e7457cc150be88876a",
+      "change": "new",
+      "time": "O(1) for these bounded owned fixtures; substring search varies with the supplied finite query length.",
+      "auxiliarySpace": "O(1) bounded fixture/controller state.",
+      "assumptionsAndExternalCosts": "Production field producer and real domain objects are exercised. No parser, GUI type, source file or test-only parallel filter is introduced.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Browsing/ScriptSearchFieldsTests.cs",
+      "name": "Text",
+      "kind": "method_declaration",
+      "line": 119,
+      "sourceSha256": "36dcf5118efd12c5a594240ef3b5ca7fcebe60370b7f32f5b36535ec4ac78247",
+      "lfSourceSha256": "952a8fcd10ae8c2110b6d8ad93ee40932598b9a0eccd587bf471507222a7af09",
+      "change": "new",
+      "time": "O(1) for these bounded owned fixtures; substring search varies with the supplied finite query length.",
+      "auxiliarySpace": "O(1) bounded fixture/controller state.",
+      "assumptionsAndExternalCosts": "Production field producer and real domain objects are exercised. No parser, GUI type, source file or test-only parallel filter is introduced.",
+      "status": "Source reviewed; compiler, portable test execution and native integration acceptance pending root."
+    }
+  ],
+  "preservedBehavior": [
+    "Literal ordinal-ignore-case matching without query trimming/tokenization; whitespace-only queries include all rows.",
+    "Original object name and summary plus all ordered property names and invariant display values, including duplicate property names; displayed line text alone, including the existing (empty) fallback.",
+    "Original row identities, selected details and native dialogue are retained when still visible. Exclusion explicitly restores file summary and retires dialogue; clearing a query does not select or autoplay a row.",
+    "Current visible query is admitted synchronously before source-row replacement, even when native TextChanged is still queued.",
+    "Hidden reference targets clear the filter before selection; original array indices, catalog level identity and Back stack remain unchanged. Table transitions do not add Back history.",
+    "Existing source generation, exact lease/token guards, dialogue matching, native playback ownership, exports and status authority are unchanged.",
+    "The filter releases borrowed references within existing aggregate asynchronous disposal after the pane is marked disposed."
+  ],
+  "sourceChecks": {
+    "gitDiffCheck": "passed",
+    "encoding": "Every new/touched C# file is UTF-8 with CRLF and no bare LF.",
+    "treeSitter": "No nonempty syntax error nodes. This installed parser flags existing C# empty collection expressions as zero-width identifier errors; compiler validation is pending.",
+    "independentReview": "workflow_registration_design reviewed the current diff and 13 producer cases; no source blocker. Native delayed SelectionChanged behavior is explicitly pending."
+  },
+  "portableTests": {
+    "file": "tests/AweMultitool.Tests/Core/Browsing/ScriptSearchFieldsTests.cs",
+    "executedCaseCountWhenRun": 13,
+    "execution": "pending root",
+    "coverage": [
+      "7 object-caption/class-summary/link/property-name/property-value cases, including the second duplicate-name value.",
+      "Invariant real/word property display under fr-FR.",
+      "3 lazy earlier-field matches before an intentionally invalid later payload; full nonmatch still surfaces the original formatting failure.",
+      "Line display text excludes index, byte-count and unrelated parsed-field metadata.",
+      "Existing displayed empty-line fallback remains searchable."
+    ]
+  },
+  "nativeAcceptance": {
+    "status": "pending root; no native pass claimed",
+    "required": [
+      "Retained selected object/details through a filter that changes other visible rows; identical-result filters remain no-ops.",
+      "Retained playing dialogue details, player identity and advancing clock through visible-set changes and repeated equivalent queries.",
+      "Exclusion clears selected line, restores table details and stops/resets/retires audio; revealing rows does not select or autoplay.",
+      "Programmatically change the query then select another file before delayed TextChanged; new rows match the visible query.",
+      "Hidden-target same-file and cross-file JumpTo, original Back indices, table transition Back exclusion, source replacement and normal close."
+    ]
+  },
+  "fixtureRecipe": {
+    "ownedGamRoot": "C:/dev/Multitool/Multitool.Shared/TestOutput/awt-post-gui-20260914/scripts-filter-fixture-v1",
+    "owner": "Root generates valid big-endian GAM headers, original positions, links and checksum sums; no game payload or copied fixture. Binary parse/link checks are independent of portable producer tests.",
+    "alpha.gam": {
+      "objects": [
+        {
+          "tag": "SwitchAlpha",
+          "class": "SWT1",
+          "properties": [
+            "ToggleObject=DoorTarget",
+            "MarkerName=Amber Key",
+            "MarkerName=Second Marker",
+            "Rate:Real=12.5",
+            "Count:Word=37"
+          ]
+        },
+        {
+          "tag": "DoorTarget",
+          "class": "TGT1",
+          "properties": [
+            "NextTrigger=RemoteBeta",
+            "LevelName=beta.gam"
+          ]
+        },
+        {
+          "tag": "SpareAlpha",
+          "class": "EXT1"
+        }
+      ]
+    },
+    "beta.gam": {
+      "objects": [
+        {
+          "tag": "RemoteBeta",
+          "class": "TGT2"
+        },
+        {
+          "tag": "SpareBeta",
+          "class": "EXT2"
+        }
+      ]
+    },
+    "existingDialogueRoot": "C:/dev/Multitool/Multitool.Shared/TestOutput/pending-image-extraction/dialogue-navigation-fixture",
+    "existingDialogueFiles": [
+      {
+        "path": "Dialogue/scene.sbt",
+        "bytes": 84,
+        "sha256": "0908985d981953f903b8505ca0622d5e6bc3518723d5c5cf19c2703f08a481dc"
+      },
+      {
+        "path": "VO/scene/sceneaaa.sbv",
+        "bytes": 960044,
+        "sha256": "3f257e52584f47ddc010e44d9602511a4900e970d4046cd92f171f03f597cf1b"
+      }
+    ],
+    "dialogueQueries": [
+      "Navigation retains the playing data line while hiding the header.",
+      "speaker includes both header and line while retaining the playing line.",
+      "Conver. excludes the playing line; clearing query restores visibility without autoplay."
+    ],
+    "existingFixtureMutation": "none; the original two files are reused in place."
+  }
+}

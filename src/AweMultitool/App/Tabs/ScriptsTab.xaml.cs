@@ -1,6 +1,8 @@
 using Slfx77.Multitool.WinUI.Layout;
 using System.Collections.ObjectModel;
 using System.Security.Cryptography;
+using AweMultitool.Core.Browsing;
+using Slfx77.Multitool.Core.Browsing;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Script;
 using Microsoft.UI.Xaml;
@@ -29,7 +31,8 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     private readonly Stack<(GamScriptLevel Level, int Index)> _back = new();
 
     private readonly ObservableCollection<ListRow> _files = [];
-    private readonly ObservableCollection<ListRow> _items = [];
+    private readonly BrowserFilterController<ListRow> _itemFilter = new(ItemSearchFields);
+    private bool _updatingItemProjection;
     private readonly CancellationTokenSource _scriptsLifetime = new();
 
     private GamScriptCatalog? _catalog;
@@ -49,7 +52,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _dialogueMedia = new Slfx77.Multitool.WinUI.Playback.NativeMediaSession(DialoguePlayback);
         _dialogueMedia.Failed += DialogueFailed;
         FileList.ItemsSource = _files;
-        ItemList.ItemsSource = _items;
+        ItemList.ItemsSource = _itemFilter.VisibleItems;
 
         Loaded += OnLoaded;
         _constructed = true;
@@ -158,7 +161,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _back.Clear();
         BackButton.IsEnabled = false;
         _files.Clear();
-        _items.Clear();
+        ReplaceItemSource(Array.Empty<ListRow>());
         _objectRows = [];
         _lineRows = [];
         _currentLevel = null;
@@ -273,6 +276,8 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         }
     }
 
+    /// <summary>Builds original entity rows and publishes them through the retained shared filter before showing the new file summary.</summary>
+    /// <param name="entry">The selected parsed level, retained for indexed reference navigation.</param>
     private void ShowLevel(GamScriptLevel entry)
     {
         _currentLevel = entry;
@@ -295,10 +300,12 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             });
         }
 
-        ApplyFilter();
+        ReplaceItemSource(_objectRows);
         ShowLevelDetails(entry);
     }
 
+    /// <summary>Builds original table rows without adding metadata to their searchable display text.</summary>
+    /// <param name="row">The selected parsed table; entity navigation history remains retained but unavailable here.</param>
     private void ShowTable(ScriptTableRow row)
     {
         _currentLevel = null;
@@ -321,43 +328,69 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             });
         }
 
-        ApplyFilter();
+        ReplaceItemSource(_lineRows);
         ShowTableDetails(row);
     }
 
+    /// <summary>Applies the literal query to the existing item source without rebuilding script or dialogue rows.</summary>
+    /// <param name="sender">The retained search field.</param><param name="e">Its native text-change notification.</param>
     private void Filter_TextChanged(object sender, TextChangedEventArgs e)
     {
-        if (_constructed)
+        if (_constructed && !_disposed)
         {
             ApplyFilter();
         }
     }
 
+    /// <summary>Retains the selected row and its details/player when eligible; exclusion restores file details and retires dialogue.</summary>
+    /// <remarks>Unchanged projections do not reset native selection or reload the current dialogue session.</remarks>
     private void ApplyFilter()
     {
-        var filter = FilterBox.Text;
-        var all = string.IsNullOrWhiteSpace(filter);
-        _items.Clear();
-
-        if (_currentLevel is not null)
-        {
-            foreach (var row in _objectRows.Where(row => all || row.Matches(filter)))
-            {
-                _items.Add(row);
-            }
-
-            return;
-        }
-
-        foreach (var row in _lineRows.Where(row =>
-                     all || row.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase)))
-        {
-            _items.Add(row);
-        }
+        var selected = ItemList.SelectedItem;
+        UpdateItemProjection(() => _itemFilter.SetFilter(FilterBox.Text));
+        if (selected is not null && !ReferenceEquals(ItemList.SelectedItem, selected))
+            ShowCurrentFileDetails();
     }
 
+    /// <summary>Supplies game-specific fields to the shared literal search implementation.</summary>
+    /// <param name="row">The original entity or displayed line row.</param>
+    /// <returns>Lazy fields in their original short-circuit order, without line index or summary metadata.</returns>
+    private static IEnumerable<string> ItemSearchFields(ListRow row) => row is ScriptObjectRow entity
+        ? ScriptSearchFields.ForObject(entity.Entity, row.DisplayName, row.Summary)
+        : ScriptSearchFields.ForLine(row.DisplayName);
+
+    /// <summary>Replaces borrowed rows after synchronously admitting the visible query, including a pending text-change notification.</summary>
+    /// <param name="rows">The new file's original rows, or an empty sequence during source replacement.</param>
+    /// <remarks>The caller publishes its new file details explicitly after replacement.</remarks>
+    private void ReplaceItemSource(IEnumerable<ListRow> rows) =>
+        UpdateItemProjection(() =>
+        {
+            if (!string.Equals(_itemFilter.Query, FilterBox.Text, StringComparison.Ordinal))
+                _itemFilter.SetFilter(FilterBox.Text);
+            _itemFilter.ReplaceItems(rows);
+        });
+
+    /// <summary>Suppresses transient native selection callbacks while the shared projection resets and the original eligible row is restored.</summary>
+    /// <param name="update">A synchronous shared filter mutation; it must not change the source or navigation owner.</param>
+    /// <remarks>Restoration compares original row objects, so equal labels from another source never inherit details or playback.</remarks>
+    private void UpdateItemProjection(Action update)
+    {
+        var selected = ItemList.SelectedItem as ListRow;
+        _updatingItemProjection = true;
+        try
+        {
+            update();
+            var retained = selected is not null && _itemFilter.VisibleItems.Contains(selected) ? selected : null;
+            if (!ReferenceEquals(ItemList.SelectedItem, retained)) ItemList.SelectedItem = retained;
+        }
+        finally { _updatingItemProjection = false; }
+    }
+
+    /// <summary>Updates details for deliberate selection changes after any shared projection and selection restoration settle.</summary>
+    /// <param name="sender">The retained object/line list.</param><param name="e">Its native selection notification.</param>
     private void ItemList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_disposed || _updatingItemProjection || _itemFilter.IsUpdating) return;
         try
         {
             switch (ItemList.SelectedItem)
@@ -404,6 +437,9 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     ///     Moves the selection to an entity, switching level if the link crosses files. With
     ///     <paramref name="push" />, the place the user left is recorded for Back first.
     /// </summary>
+    /// <param name="level">The original catalog level to navigate to.</param>
+    /// <param name="index">The original entity-array index, or a negative value for the file summary.</param>
+    /// <param name="push">Whether to retain the current entity location in the existing Back stack.</param>
     private void JumpTo(GamScriptLevel level, int index, bool push)
     {
         ScriptFileRow? row = null;
@@ -441,7 +477,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         }
 
         var target = _objectRows[index];
-        if (!_items.Contains(target))
+        if (!_itemFilter.VisibleItems.Contains(target))
         {
             // The target is filtered out; a jump the user cannot see is worse than losing the
             // filter. TextChanged lands on a later dispatcher turn, so the rebuild is called

@@ -61,9 +61,10 @@ internal static class AseNeutralSceneAdapter
         var nodes = document.Nodes.Select(static node =>
             new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex)).ToArray();
         var scenes = Scenes(document);
-        var tracks = MorphTracks(document, cancellationToken);
+        var tracks = MorphTracks(document, out var durationSeconds, cancellationToken);
         scene = new SceneDocument("ASE", document.Name, scenes, nodes, meshes, materials, images, samplers,
-            tracks.Count > 0 ? [new SceneAnimation(document.Animation?.Name ?? "idle", tracks)] : [],
+            tracks.Count > 0 ? [new SceneAnimation(document.Animation?.Name ?? "idle", tracks,
+                durationSeconds: durationSeconds)] : [],
             sourceIdentity: document.SourceIdentity);
         SceneValidation.Validate(scene, cancellationToken);
         return true;
@@ -168,10 +169,19 @@ internal static class AseNeutralSceneAdapter
         }
     }
 
-    /// <summary>Creates one independent exact-node channel per mesh instance using that mesh's own pose times.</summary>
-    private static List<SceneMorphTrack> MorphTracks(ModelDocument document, CancellationToken cancellationToken)
+    /// <summary>Creates exact-node morph channels and the existing ASE writer's zero-origin playback envelope.</summary>
+    /// <param name="document">Validated ASE output whose animated meshes carry explicit pose times.</param>
+    /// <param name="durationSeconds">The latest final source pose time among instantiated animated meshes, or zero without channels.</param>
+    /// <param name="cancellationToken">Cancellation checked while copying each source pose and weight key.</param>
+    /// <returns>Independent mesh-instance channels preserving absolute times, last-coincident-pose selection and linear weights.</returns>
+    /// <remarks>The ASE writer starts playback at zero and ends at its last emitted pose key. Mesh-local times
+    /// take precedence over the document fallback; neither the first key nor the scene's frame range shifts
+    /// this interval. Channels hold their endpoint pose outside their own key domain.</remarks>
+    private static List<SceneMorphTrack> MorphTracks(ModelDocument document, out float durationSeconds,
+        CancellationToken cancellationToken)
     {
         var tracks = new List<SceneMorphTrack>();
+        durationSeconds = 0;
         for (var node = 0; node < document.Nodes.Count; node++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -181,6 +191,7 @@ internal static class AseNeutralSceneAdapter
             var targets = mesh.Primitives[0].MorphTargets.Count;
             if (targets == 0) continue;
             var times = mesh.FrameTimes ?? document.Animation!.FrameTimes;
+            durationSeconds = Math.Max(durationSeconds, times[^1]);
             // The native ASE writer selects the last source pose at coincident times. Retain
             // every target and source time in mesh metadata, but encode each key time only once.
             var lastPoseByTime = new Dictionary<float, int>();

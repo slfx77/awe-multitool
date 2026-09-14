@@ -193,6 +193,10 @@ public static class AseParser
         return bitmap;
     }
 
+    /// <summary>Reads one object and orders its poses by tick time while retaining authored order at equal times.</summary>
+    /// <param name="reader">The token reader positioned before the object's opening brace.</param>
+    /// <returns>The object's transform, material reference and complete ordered mesh poses.</returns>
+    /// <exception cref="InvalidDataException">Required structure or numeric mesh data is malformed.</exception>
     private static AseGeometryObject ReadGeometryObject(AseTokenReader reader)
     {
         var name = "object";
@@ -228,9 +232,9 @@ public static class AseParser
             }
         }
 
-        // Frames arrive in file order, which is already ascending time in every shipped file, but
-        // sorting makes the animation independent of that.
-        frames.Sort(static (a, b) => a.TimeValue.CompareTo(b.TimeValue));
+        // Keep authored order among equal times: the writer and normalized adapter select the
+        // last authored pose at a coincident key. Unequal times remain ascending.
+        frames = frames.OrderBy(static frame => frame.TimeValue).ToList();
 
         return new AseGeometryObject
         {

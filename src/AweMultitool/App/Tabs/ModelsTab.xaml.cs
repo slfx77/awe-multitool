@@ -233,7 +233,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         if (_nativePresenter is not null) throw new InvalidOperationException("Native Models was already configured.");
         _parityTrace = trace;
-        _nativePresenter = new AseNativeModelPresenter(NativeModelView, NativeInspectionText, graphics, Workflow.Window, trace);
+        _nativePresenter = new AseNativeModelPresenter(NativeModelView, NativeInspectionText, NativeAnimationControls,
+            graphics, Workflow.Window, trace);
         _nativePresenter.PresentationFailed += OnNativePresentationFailed;
     }
 
@@ -321,7 +322,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         try
         {
             if (_nativePresenter is not null) await _nativePresenter.DisposeAsync();
-            else await NativeModelView.DisposeAsync();
+            else
+            {
+                try { NativeAnimationControls.Dispose(); }
+                catch (Exception exception) { failures.Add(exception); }
+                await NativeModelView.DisposeAsync();
+            }
             NativeResourcesRetired = true;
         }
         catch (Exception exception) { failures.Add(exception); }

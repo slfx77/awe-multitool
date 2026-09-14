@@ -21,6 +21,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
     private readonly NativeSceneView _view;
     private readonly NativeSceneCameraInput _input;
     private readonly TextBlock _details;
+    private readonly NativeSceneAnimationControls _animationControls;
     private readonly ViewerParityTrace? _trace;
     private readonly IWindowWorkflowServices _window;
     private SceneDocument? _expectedDocument;
@@ -42,22 +43,26 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
     /// <summary>Binds window-owned graphics to a persistent Models viewport without opening a device yet.</summary>
     /// <param name="view">The retained native Models view on its owning UI thread.</param>
     /// <param name="details">The shared-localized inspection text owned by the containing pane.</param>
+    /// <param name="animationControls">Retained shared controls whose bindings are retired before the native view.</param>
     /// <param name="graphics">The borrowed graphics owner retained until this view retires.</param>
     /// <param name="window">The containing window's borrowed localization and diagnostic services.</param>
     /// <param name="trace">Optional borrowed developer trace; ordinary previews perform no trace serialization.</param>
-    /// <exception cref="ArgumentNullException">The window services are null.</exception>
+    /// <exception cref="ArgumentNullException">The animation controls or window services are null.</exception>
     internal AseNativeModelPresenter(NativeSceneView view, TextBlock details,
-        Direct3D12Graphics graphics, IWindowWorkflowServices window, ViewerParityTrace? trace = null)
+        NativeSceneAnimationControls animationControls, Direct3D12Graphics graphics, IWindowWorkflowServices window, ViewerParityTrace? trace = null)
     {
         ArgumentNullException.ThrowIfNull(window);
+        ArgumentNullException.ThrowIfNull(animationControls);
         _window = window;
         _view = view;
         _details = details;
+        _animationControls = animationControls;
         _trace = trace;
         _view.Configure(graphics);
         _view.ConfigureInspection(new SceneTriangleInspectionLimits(16_384, 65_536, 2_000_000, 16_384), 64);
         // Complete fallible localization before registering an input owner that the containing pane has not received yet.
         _window.Localization.Bind(_details, TextBlock.TextProperty, "NativeModels.InspectionPrompt");
+        _animationControls.SetLocalization(_window.Localization);
         _input = new NativeSceneCameraInput(view, new NativeSceneCameraInputOptions(Vector3.UnitY,
             Math.PI / 12, 11 * Math.PI / 12, 2 * Math.PI, 0.8, 4, true));
         _input.StateChanged += OnCameraChanged;
@@ -76,6 +81,8 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         var operation = ++_operation;
         ResetFailureObservation();
+        _animationControls.ClearBinding();
+        _animationControls.Visibility = Visibility.Collapsed;
         _layoutCompletion?.TrySetCanceled();
         var admitted = await Task.Run(() =>
         {
@@ -121,9 +128,32 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
         _adoptedRequest = _view.Snapshot.RequestIdentity;
         _adoptedOperation = operation;
         _adoptedCancellation = cancellationToken;
+        BindAnimations(sceneDocument, operation, cancellationToken);
         try { RecordState("native-adopted"); }
         finally { ObservePresentationFailure(); }
         return true;
+    }
+
+    /// <summary>Offers exact source clips through shared controls, selecting the first paused without starting playback.</summary>
+    /// <param name="document">The immutable scene just adopted by the native view.</param>
+    /// <param name="operation">The current presenter request, rechecked after native sample and binding callbacks.</param>
+    /// <param name="cancellationToken">The admitted source and selection lifetime.</param>
+    /// <exception cref="InvalidOperationException">The initial clip cannot produce a complete native sample.</exception>
+    private void BindAnimations(SceneDocument document, long operation, CancellationToken cancellationToken)
+    {
+        if (document.Animations.Count == 0) return;
+        var clips = document.Animations.Select((clip, index) =>
+            new NativeSceneAnimationClip(index, clip.DurationSeconds)).ToArray();
+        var first = clips[0];
+        var sampled = first.IntervalEndSeconds is > 0
+            ? _view.SeekPlayback(first.ClipIndex, 0, first.IntervalEndSeconds.Value, false, cancellationToken)
+            : _view.Seek(first.ClipIndex, 0, cancellationToken);
+        if (!sampled)
+            throw _view.Snapshot.Failure ?? new InvalidOperationException("The initial animation sample is unavailable.");
+        RequireCurrent(operation, cancellationToken);
+        _animationControls.Bind(_view, clips, cancellationToken);
+        RequireCurrent(operation, cancellationToken);
+        _animationControls.Visibility = Visibility.Visible;
     }
 
     /// <summary>Acquires source retention only after shared preparation actually invokes this factory.</summary>
@@ -206,6 +236,8 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
         ResetFailureObservation();
         _layoutCompletion?.TrySetCanceled();
         _input.ClearBinding();
+        _animationControls.ClearBinding();
+        _animationControls.Visibility = Visibility.Collapsed;
         _expectedDocument = null;
         _view.Visibility = Visibility.Collapsed;
         _window.Localization.Bind(_details, TextBlock.TextProperty, "NativeModels.InspectionPrompt");
@@ -328,6 +360,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
             state = state.State.ToString(), state.RequestIdentity, state.SceneIndex, state.SampleRevision,
             state.PresentedRevision, state.PresentationGeneration, state.PresentedCamera,
             state.IsSourceCurrent, state.IsPlaying, state.RetainedCleanupFailures,
+            state.ClipIndex, state.Position, state.PlaybackIntervalEndSeconds, state.PlaybackLoop,
             exactNormalizedDocument = _expectedDocument is not null && ReferenceEquals(state.Document, _expectedDocument),
             failure = state.Failure?.ToString()
         });
@@ -345,6 +378,8 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
         _input.StateChanged -= OnCameraChanged;
         _view.StateChanged -= OnStateChanged;
         List<Exception> failures = [];
+        try { _animationControls.Dispose(); }
+        catch (Exception exception) { failures.Add(exception); }
         try { _input.Dispose(); }
         catch (Exception exception) { failures.Add(exception); }
         try { await _view.DisposeAsync(); RecordState("native-disposed"); }

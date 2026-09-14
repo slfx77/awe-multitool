@@ -66,6 +66,8 @@ public sealed class AseNativePreviewAdmissionTests
     [InlineData("additive")]
     [InlineData("animation")]
     [InlineData("morph")]
+    [InlineData("skeletal")]
+    [InlineData("active-skin")]
     [InlineData("multiple-scenes")]
     [InlineData("missing-material")]
     [InlineData("missing-image")]
@@ -79,6 +81,11 @@ public sealed class AseNativePreviewAdmissionTests
             case "unknown-alpha": document.Materials[0].AlphaMode = (ModelAlphaMode)99; break;
             case "additive": document.Materials[0].AlphaMode = ModelAlphaMode.Add; break;
             case "animation": document.Animation = new ModelMorphAnimation("clip", [0, 1]); break;
+            case "skeletal": document.SkeletalAnimations.Add(new ModelSkeletalAnimation { Name = "clip" }); break;
+            case "active-skin":
+                var node = document.Nodes[0];
+                document.Nodes[0] = new ModelNode { Name = node.Name, MeshIndex = node.MeshIndex, SkinIndex = 0 };
+                break;
             case "morph":
                 var primitive = document.Meshes[0].Primitives[0];
                 document.Meshes[0].Primitives[0] = new ModelPrimitive

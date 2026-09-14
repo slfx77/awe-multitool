@@ -90,13 +90,16 @@
             <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
                 <Grid>
                     <local:ModelViewerControl x:Name="ModelViewer" />
-                    <Grid x:Name="NativeModelHost" Visibility="Collapsed" RowSpacing="8" Margin="8">
+                    <Grid x:Name="NativeModelHost" Visibility="Collapsed" Margin="8">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <native:NativeSceneView x:Name="NativeModelView" AutomationProperties.AutomationId="Models.Native.Viewport" />
-                        <TextBlock x:Name="NativeInspectionText" Grid.Row="1" TextWrapping="Wrap"
+                        <native:NativeSceneAnimationControls x:Name="NativeAnimationControls" Grid.Row="1" Visibility="Collapsed" Margin="0,8,0,0"
+                                                             AutomationProperties.AutomationId="Models.Native.Animation" />
+                        <TextBlock x:Name="NativeInspectionText" Grid.Row="2" TextWrapping="Wrap" Margin="0,8,0,0"
                                    AutomationProperties.AutomationId="Models.Native.Inspection" />
                     </Grid>
                 </Grid>

@@ -156,7 +156,7 @@ public sealed class LatestOnlyJobTests
             preparationThread = Environment.CurrentManagedThreadId;
             preparationContext = SynchronizationContext.Current;
             return await release.Task;
-        }, applied.Enqueue);
+        }, applied.Enqueue, token);
         try
         {
             Assert.Equal(callingThread, preparationThread);
@@ -182,7 +182,7 @@ public sealed class LatestOnlyJobTests
         using var job = new LatestOnlyJob();
         var release = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var applied = new ConcurrentQueue<int>();
-        var direct = job.RunOnContextAsync(_ => release.Task, applied.Enqueue);
+        var direct = job.RunOnContextAsync(_ => release.Task, applied.Enqueue, token);
         Task? folder = null;
         try
         {
@@ -219,7 +219,7 @@ public sealed class LatestOnlyJobTests
         try
         {
             await started.Task.WaitAsync(WorkerStartTimeout, token);
-            direct = job.RunOnContextAsync(_ => Task.FromResult(2), applied.Enqueue);
+            direct = job.RunOnContextAsync(_ => Task.FromResult(2), applied.Enqueue, token);
             await direct.WaitAsync(WorkerStartTimeout, token);
             release.Set();
             await folder.WaitAsync(WorkerStartTimeout, token);
@@ -242,8 +242,8 @@ public sealed class LatestOnlyJobTests
         var releaseFirst = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseSecond = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var applied = new ConcurrentQueue<int>();
-        var first = job.RunOnContextAsync(_ => releaseFirst.Task, applied.Enqueue);
-        var second = job.RunOnContextAsync(_ => releaseSecond.Task, applied.Enqueue);
+        var first = job.RunOnContextAsync(_ => releaseFirst.Task, applied.Enqueue, token);
+        var second = job.RunOnContextAsync(_ => releaseSecond.Task, applied.Enqueue, token);
         try
         {
             releaseSecond.SetResult(2);
@@ -271,7 +271,7 @@ public sealed class LatestOnlyJobTests
         using var job = new LatestOnlyJob();
         var release = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var applied = new ConcurrentQueue<int>();
-        var run = job.RunOnContextAsync(_ => release.Task, applied.Enqueue);
+        var run = job.RunOnContextAsync(_ => release.Task, applied.Enqueue, token);
         Task? next = null;
         try
         {
@@ -285,7 +285,7 @@ public sealed class LatestOnlyJobTests
             {
                 nextStarted = true;
                 return Task.FromResult(2);
-            }, applied.Enqueue);
+            }, applied.Enqueue, token);
             await next.WaitAsync(WorkerStartTimeout, token);
             Assert.Equal(!dispose, nextStarted);
             if (dispose) Assert.Empty(applied);
@@ -308,9 +308,9 @@ public sealed class LatestOnlyJobTests
         var releaseOld = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseNew = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var applied = new ConcurrentQueue<int>();
-        var old = job.RunOnContextAsync(_ => releaseOld.Task, applied.Enqueue);
+        var old = job.RunOnContextAsync(_ => releaseOld.Task, applied.Enqueue, token);
         job.Cancel();
-        var current = job.RunOnContextAsync(_ => releaseNew.Task, applied.Enqueue);
+        var current = job.RunOnContextAsync(_ => releaseNew.Task, applied.Enqueue, token);
         try
         {
             releaseOld.SetException(new IOException("Retired preview cleanup failed."));
@@ -338,7 +338,7 @@ public sealed class LatestOnlyJobTests
         var release = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var applied = new ConcurrentQueue<int>();
         var failure = new IOException("Current preview cleanup failed.");
-        var run = job.RunOnContextAsync(_ => release.Task, applied.Enqueue);
+        var run = job.RunOnContextAsync(_ => release.Task, applied.Enqueue, token);
         release.SetException(failure);
         var observed = await Assert.ThrowsAsync<IOException>(() => run.WaitAsync(WorkerStartTimeout, token));
         Assert.Same(failure, observed);
@@ -387,7 +387,7 @@ public sealed class LatestOnlyJobTests
         await skipped.WaitAsync(WorkerStartTimeout, token);
         Assert.False(prepared);
         Assert.Empty(applied);
-        await job.RunOnContextAsync(_ => Task.FromResult(2), applied.Enqueue)
+        await job.RunOnContextAsync(_ => Task.FromResult(2), applied.Enqueue, token)
             .WaitAsync(WorkerStartTimeout, token);
         Assert.Equal([2], applied);
     }

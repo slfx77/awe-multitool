@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewedUtc": "2026-09-14T16:54:09.083032+00:00",
+  "reviewedUtc": "2026-09-14T16:58:57.440435+00:00",
   "baselineCommit": "4404803b00688d6d7054fdfcdc0976b809b7a26c",
   "scope": "AWE direct-model catalog publication repair through existing LatestOnlyJob. No Shared extraction, navigation/source owner, GUI layout or CLI change.",
   "hashDefinition": "SHA-256 physical UTF-8 file bytes and exact tree-sitter callable declaration spans, with LF-normalized counterparts. Full-file hashes cover XML comments and initializers.",
@@ -23,9 +23,9 @@
     },
     {
       "path": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
-      "bytes": 16898,
-      "sha256": "6be351fdc1d6d2ade33854bd891683316dda927909f7cf021e731225d9dbb5fb",
-      "lfSha256": "91217c0f26674477ea1cffb56b976be186aa0ccb4904da8ebc570a9bedb3663c",
+      "bytes": 16975,
+      "sha256": "87e0c9836ff94b197aae274adbc0c0d8287c4ddf873f3ce33901d23a48079652",
+      "lfSha256": "bc0d53f8e65cdfb580397811e14871a25ae2a8db2c8831862bd058c9c37d6b29",
       "baselineGitBlobLfSha256": "3a46c1ff0348a5e9c7eddc3b3e678139a50e2897eb4e344f128b2238c98d78df",
       "encoding": "UTF-8 without BOM; original CRLF working-tree endings retained"
     }
@@ -264,8 +264,8 @@
       "name": "AsyncPreparationStartsOnTheCallingContextWithoutBlocking",
       "kind": "method_declaration",
       "line": 143,
-      "sourceSha256": "fe038930c5e253b478e0a4d2a52c0a6ecc5c21985dc28f0c6211e66382ff09ad",
-      "lfSourceSha256": "a94f681d86744931ac766996b3b9112e33b592b641951c7d2f13173e55771af3",
+      "sourceSha256": "7eaf050c0f792700c8accd35fbb192cd9df771aee4f6011d90ae7d4305da63b3",
+      "lfSourceSha256": "d4e084000d104d3aa68b6b2d9b126a01b8c314e38f916440d604040bcde83b2d",
       "inputVariables": [
         "R: fixed request count, at most 3",
         "Q: fixed applied-result count",
@@ -300,8 +300,8 @@
       "name": "NewerWorkerRequestSupersedesWaitingContextPreparation",
       "kind": "method_declaration",
       "line": 178,
-      "sourceSha256": "fd6c275bd614d9e43b731f1ad9296139cd55ac3ff64c2e36dc5e9fe748b59c04",
-      "lfSourceSha256": "34c827958f5eb1010481886c6857929a91a13e1f7f6eca84d9c05a7f9a0fdae0",
+      "sourceSha256": "f5228b3c0da645f82774306683f33ac1dea805726a90ebf3cd26b58ff5e26c30",
+      "lfSourceSha256": "e14a0a54bc8c674cdc1ea685df19a0fc371813d7fdadfffbd27ec77d33d5bd9e",
       "inputVariables": [
         "R: fixed request count, at most 3",
         "Q: fixed applied-result count",
@@ -354,8 +354,8 @@
       "name": "NewerContextPreparationSupersedesCancellationIgnoringWorker",
       "kind": "method_declaration",
       "line": 204,
-      "sourceSha256": "943532b859afb92b06c2e0685c6ffad957e25afcb7c49f4a9bce4b31e940c073",
-      "lfSourceSha256": "2a66cf9478d123df5bb0e1c463a3c90a340415efd288013e13e64bab83285df0",
+      "sourceSha256": "da06f30d908a428b6fb71d5fb4f9cf096dfce726e2f9d51314dac99cc57f05c1",
+      "lfSourceSha256": "203ba94fe77b810e1381151946e605cc38c5aaf284d2d24e0d096225037de3c5",
       "inputVariables": [
         "R: fixed request count, at most 3",
         "Q: fixed applied-result count",
@@ -408,8 +408,8 @@
       "name": "ContextPreparationsFinishingInReverseOrderPublishOnlyTheNewest",
       "kind": "method_declaration",
       "line": 237,
-      "sourceSha256": "a5ce67f99e66b89e0d559ee9c60e2a26c36a8894c1a4c4c522bf2a2206badb64",
-      "lfSourceSha256": "d7f43893c306f62620a9cb430e43dce9c27aa7a68e796af9ddba42f20308c4af",
+      "sourceSha256": "2955f2b6d69e94b7ff4139afa1ddf1509da257ab03cfbe9b13f0ef4390ac75d4",
+      "lfSourceSha256": "3e1707563d86c1a4169bfcc2198ba829f8854f7721f780ea21bbd9ba4ba214fb",
       "inputVariables": [
         "R: fixed request count, at most 3",
         "Q: fixed applied-result count",
@@ -462,8 +462,8 @@
       "name": "CancelOrDisposePreventsWaitingContextPublication",
       "kind": "method_declaration",
       "line": 265,
-      "sourceSha256": "daafc2688012aac5b946836474e157604053047690193f917d6a1ca1aaf6e0f4",
-      "lfSourceSha256": "bd958bb4a11dd48121b73624b77472adc31d4508640df27af1711524e15605b7",
+      "sourceSha256": "9ecb0a6cb8802b8f0c082ccaf0c807f1f2e9b30424432a5bca7985061d9efe16",
+      "lfSourceSha256": "f9b906486122935e9eb31c66aa25055bba981c8128689ddca55d318e1ee16387",
       "inputVariables": [
         "R: fixed request count, at most 3",
         "Q: fixed applied-result count",
@@ -516,8 +516,8 @@
       "name": "LateContextFailureCannotRetireAReplacementRequest",
       "kind": "method_declaration",
       "line": 303,
-      "sourceSha256": "36d5f345e752f31d8c57ff0185607a186a5ac008acd6f01b7217290eaf394d2f",
-      "lfSourceSha256": "367dd474a7acd3b41afc07be3089deb920ae81b7770f0d684f950e82a2698f16",
+      "sourceSha256": "3df90b126923d087695e581f296543d9d954652386b7959542654ab974a8e30e",
+      "lfSourceSha256": "1d071f12b8be243bb4d3b93643300e1fd1ef477fbd448a1ba4f705063466605f",
       "inputVariables": [
         "R: fixed request count, at most 3",
         "Q: fixed applied-result count",
@@ -570,8 +570,8 @@
       "name": "CurrentContextPreparationFailureReachesTheCaller",
       "kind": "method_declaration",
       "line": 333,
-      "sourceSha256": "a2899a9b71e53abc432518e412414d36f997ae82b1e79c88f09f120726c394f3",
-      "lfSourceSha256": "cc3080ce2ae9a309811d339353c7e7eff2fbcbe1718329fe3ddaa4bd491dcc15",
+      "sourceSha256": "505f5fc5fc00aa3dfcbfdbc671d6dacd5586e93a3248769e4244474fa848b8c3",
+      "lfSourceSha256": "ab87c1b02f9831de1e738668ed95c34af401f5b7f42903940bc0fa560147fcff",
       "inputVariables": [
         "R: fixed request count, at most 3",
         "Q: fixed applied-result count",
@@ -660,8 +660,8 @@
       "name": "SourceCanceledBeforeAdmissionSkipsContextPreparation",
       "kind": "method_declaration",
       "line": 373,
-      "sourceSha256": "001a60e75e2f6b6af32c5f5a044d6c331a52512119739be7369d9b71cd813938",
-      "lfSourceSha256": "d82812c6d0e978d8292a23faa55b9b35ea17b40e026f1968a4a7496cb337c7d8",
+      "sourceSha256": "90481b8f723c39f37d966d47701f1867f8c7e6d3729aaa14bbdff2493c555f7c",
+      "lfSourceSha256": "6c9139fd76927ec2d9ddf96915ae6175b6d0dcaa0d6591e29bf4d02e8633876f",
       "inputVariables": [
         "R: fixed request count, at most 3",
         "Q: fixed applied-result count",
@@ -740,5 +740,89 @@
     "sdk": "Not run by this agent.",
     "gui": "Not run; actual consumer catalog retention and close validation remain pending.",
     "limitations": "Primitive tests do not establish WinUI/WebView renderer retirement or visual parity."
+  },
+  "testLifetimeFollowup": {
+    "sourceParent": "297d46e10f7f6065b1c4a9dc62ddcd9e5f46ab83",
+    "scope": "Exactly eleven missing RunOnContextAsync lifetime arguments now pass each test's existing token. Production code, old tests, assertions, controlled completion gates and CancellationToken.None cleanup drains are unchanged.",
+    "reason": "Resolve eleven xUnit1051 diagnostics observed in the actual portable build. Test lifetime is separate from cancellation by source/replacement/disposal.",
+    "invocationLines": [
+      154,
+      185,
+      222,
+      245,
+      246,
+      274,
+      284,
+      311,
+      313,
+      341,
+      390
+    ],
+    "beforeSourceSha256": "6be351fdc1d6d2ade33854bd891683316dda927909f7cf021e731225d9dbb5fb",
+    "afterSourceSha256": "87e0c9836ff94b197aae274adbc0c0d8287c4ddf873f3ce33901d23a48079652",
+    "changedMethodHashes": [
+      "AsyncPreparationStartsOnTheCallingContextWithoutBlocking",
+      "NewerWorkerRequestSupersedesWaitingContextPreparation",
+      "NewerContextPreparationSupersedesCancellationIgnoringWorker",
+      "ContextPreparationsFinishingInReverseOrderPublishOnlyTheNewest",
+      "CancelOrDisposePreventsWaitingContextPublication",
+      "LateContextFailureCannotRetireAReplacementRequest",
+      "CurrentContextPreparationFailureReachesTheCaller",
+      "SourceCanceledBeforeAdmissionSkipsContextPreparation"
+    ],
+    "acceptance": "Current candidate parser and diff checks only; SDK suite rerun remains pending."
+  },
+  "historicalPortableCheckpoint": {
+    "sourceCommit": "297d46e10f7f6065b1c4a9dc62ddcd9e5f46ab83",
+    "sharedCommit": "bc7a71ec7ac1820ceb341d06dab7a2a10f573e56",
+    "build": {
+      "exitCode": 0,
+      "warnings": 36,
+      "errors": 0,
+      "elapsedSdkSeconds": 28.28,
+      "newActionableDiagnostics": "Eleven xUnit1051 missing test-lifetime arguments, addressed by this pending candidate."
+    },
+    "ordinarySuite": {
+      "exitCode": 0,
+      "total": 806,
+      "passed": 615,
+      "failed": 0,
+      "explicitlyFilteredSkips": 191,
+      "durationSeconds": 17.759
+    },
+    "payloadCorrespondence": "Portable application and test PDB receipts verified 258 and 118 source files respectively. This predates the eleven-argument test followup.",
+    "receipts": [
+      {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/archive-waveform-20260914/DirectModelRaceBuild1/result.json",
+        "bytes": 596,
+        "sha256": "d93141893095d925c7c2ca27e6d5586c4b93f8b7aba874f3017d98fcde16e7f5"
+      },
+      {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/archive-waveform-20260914/DirectModelRaceBuild1/stdout.txt",
+        "bytes": 32342,
+        "sha256": "4ac28c6e1345458376424d53a249ef6d0ba63d17ecd38ea170219ce3793ce674"
+      },
+      {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/archive-waveform-20260914/DirectModelRaceBuild1/pdb-tests.json",
+        "bytes": 38384,
+        "sha256": "47f043b830244e2f722567496d13ff979c2d56736948d30e17896f98fce5c402"
+      },
+      {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/archive-waveform-20260914/DirectModelRaceBuild1/pdb-application.json",
+        "bytes": 91845,
+        "sha256": "40e1f994a8dd8fada7ba5daf6bf8db5385dbe9289eee55f2583074a320a820f8"
+      },
+      {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/archive-waveform-20260914/DirectModelRaceTests1/result.json",
+        "bytes": 595,
+        "sha256": "ea38cd151d08bf854de2c010279096a528f02328c86fa4bce624192ba7cc2eae"
+      },
+      {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/archive-waveform-20260914/DirectModelRaceTests1/stdout.txt",
+        "bytes": 36581,
+        "sha256": "16ee16afdae1db90e62b85587213da68dcd999401acfe0c9e487e833e94e3b0a"
+      }
+    ],
+    "limits": "Historical actual portable build/tests only; neither current-candidate rerun nor Windows GUI acceptance."
   }
 }

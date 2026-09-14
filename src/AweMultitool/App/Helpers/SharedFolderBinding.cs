@@ -101,7 +101,7 @@ internal sealed class SharedFolderBinding : IDisposable
     private async Task ObserveAsync(Task task, BrowserSnapshot snapshot)
     {
         try { await task; }
-        catch (OperationCanceledException) when (task.IsCanceled && snapshot.CancellationToken.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (task.IsCanceled && snapshot.CancellationToken.IsCancellationRequested) { return; }
         catch (Exception exception) { ReportFailure(snapshot, exception); }
     }
 
@@ -118,6 +118,7 @@ internal sealed class SharedFolderBinding : IDisposable
             catch (Exception)
             {
                 // Debug listeners are external; failure to notify them must not fault this background observer.
+                return;
             }
         }
     }

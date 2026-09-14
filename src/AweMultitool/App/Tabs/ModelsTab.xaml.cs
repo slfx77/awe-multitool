@@ -197,12 +197,15 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         await ShowSelectedAsync(propagateFailure: true);
     }
 
-    /// <summary>Stops native presentation when leaving the pane and resumes deferred fallback only on activation.</summary>
+    /// <summary>Stops both preview backends when leaving the pane and resumes deferred loading only on activation.</summary>
     /// <param name="active">Whether Models is the selected application pane.</param>
     internal void SetPresentationActive(bool active)
     {
+        if (_disposed) return;
         _presentationActive = active;
         _nativePresenter?.SetPresentationActive(active);
+        var presentationOwner = Volatile.Read(ref _previewCts);
+        ObserveDeferredPreview(TrackPreview(_ => ModelViewer.SetPresentationActiveAsync(active)), presentationOwner);
         if (!active && _browserFallbackLoading)
         {
             ++_browserFallbackSerial;
@@ -846,7 +849,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         return TrackPreview(completion => ShowSelectedCoreAsync(propagateFailure, completion));
     }
 
-    /// <summary>Publishes lifetime ownership before invoking preview callbacks that may synchronously raise further events.</summary>
+    /// <summary>Publishes lifetime ownership before invoking preview or export callbacks that may synchronously raise further events.</summary>
     /// <param name="start">Starts the work; its completion task is supplied only for dependent follow-up drainage.</param>
     /// <returns>The full operation, including its retained source-lease cleanup.</returns>
     private Task TrackPreview(Func<Task, Task> start)
@@ -1421,10 +1424,31 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Exports the captured prepared selection, building GLB only after the destination picker succeeds.</summary>
+    /// <summary>Registers an independent export before its picker or writer starts, retaining it through window shutdown.</summary>
+    /// <param name="export">Captures the selected content synchronously before its first await.</param>
+    /// <remarks>Source or preview replacement does not cancel an accepted export. The mounted window drains its complete task.</remarks>
+    private void BeginExport(Func<Task> export)
+    {
+        if (_disposed) return;
+        ObserveDeferredPreview(TrackPreview(_ => export()), Volatile.Read(ref _previewCts));
+    }
+
+    /// <summary>Starts a retained GLB export of the current prepared selection.</summary>
     /// <param name="sender">Export button.</param><param name="e">Click event.</param>
+    private void ExportGlb_Click(object sender, RoutedEventArgs e) => BeginExport(ExportGlbAsync);
+
+    /// <summary>Starts retained export of the current prepared texture bytes.</summary>
+    /// <param name="sender">Texture export button.</param><param name="e">Click event.</param>
+    private void ExportTextures_Click(object sender, RoutedEventArgs e) => BeginExport(ExportTexturesAsync);
+
+    /// <summary>Starts a retained export of the current catalog and its source owner.</summary>
+    /// <param name="sender">Export-all button.</param><param name="e">Click event.</param>
+    private void ExportAll_Click(object sender, RoutedEventArgs e) => BeginExport(ExportAllAsync);
+
+    /// <summary>Exports the captured prepared selection, building GLB only after the destination picker succeeds.</summary>
+    /// <returns>Completion after the captured bytes are written or the existing error reporting finishes.</returns>
     /// <remarks>Prepared geometry, animation and encoded textures need no source reads after the picker. A failed export leaves native viewing and retry available.</remarks>
-    private async void ExportGlb_Click(object sender, RoutedEventArgs e)
+    private async Task ExportGlbAsync()
     {
         try
         {
@@ -1455,7 +1479,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
     }
 
-    private async void ExportTextures_Click(object sender, RoutedEventArgs e)
+    /// <summary>Captures prepared texture bytes and naming before the picker and retains all writes through shutdown.</summary>
+    /// <returns>Completion after writing the captured texture set or reporting an existing write failure.</returns>
+    private async Task ExportTexturesAsync()
     {
         try
         {
@@ -1490,23 +1516,26 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Exports each captured model with the existing viewer GLB intent and batch naming/default options.</summary>
-    /// <param name="sender">Export-all button.</param><param name="e">Click event.</param>
-    /// <remarks>Each model is prepared and serialized in the same worker task; existing per-file success/failure reporting is retained.</remarks>
-    private async void ExportAll_Click(object sender, RoutedEventArgs e)
+    /// <returns>Completion after all captured models and their source lease finish, including individual failure reporting.</returns>
+    /// <remarks>The source lease and input list are captured before the picker. Each model is prepared and serialized in the same worker task; existing per-file success/failure reporting is retained.</remarks>
+    private async Task ExportAllAsync()
     {
         try
         {
+            await using var sourceLease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
+            if (_modelRoot is not null && (sourceLease is null ||
+                sourceLease.Snapshot.CancellationToken != _modelSourceCancellation)) return;
+            var models = _all.OfType<ModelEntry>().ToList();
+            var textures = _textures;
+            var grannyTextures = _grannyTextures;
+            var companions = _companions;
+            var modelRoot = _modelRoot;
             var folder = await PickFolderAsync();
             if (folder is null)
             {
                 return;
             }
 
-            var models = _all.OfType<ModelEntry>().ToList();
-            var textures = _textures;
-            var grannyTextures = _grannyTextures;
-            var companions = _companions;
-            var modelRoot = _modelRoot;
             var plans = GrannyExportLayout.PlanSources(
                 models.Select(model => model.Path), modelRoot);
             var relativeSources = plans.ToDictionary(

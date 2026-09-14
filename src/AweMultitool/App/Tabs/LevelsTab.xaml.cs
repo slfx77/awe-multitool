@@ -125,6 +125,12 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         MainWindow.Instance?.SetStatusResource("Status.LevelsTabxaml.1", ex.Message);
     }
 
+    /// <summary>Stops hidden level presentation without clearing its scene, camera or sampled animation pose.</summary>
+    /// <param name="active">Whether the containing window currently displays this pane.</param>
+    /// <returns>The activity bridge, retained and drained by the window before disposing this pane.</returns>
+    internal Task SetPresentationActiveAsync(bool active) =>
+        _disposed ? Task.CompletedTask : ModelViewer.SetPresentationActiveAsync(active);
+
     public void Dispose()
     {
         if (_disposed)

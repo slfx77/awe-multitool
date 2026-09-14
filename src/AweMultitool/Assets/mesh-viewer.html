@@ -126,6 +126,8 @@ const JUMP_PER_EYE = 4;       // launch speed; apex ~= 0.8 eye heights
 // Morph-target playback for the character meshes.
 let mixer = null;
 let animating = true;
+// Standalone/headless viewers remain active unless their containing native pane says otherwise.
+let presentationActive = true;
 let animationTime = 0;
 let clipCount = 0;
 let matrixClipCount = 0;
@@ -389,12 +391,30 @@ function startAnimations(gltf) {
 }
 
 function setAnimating(enabled) {
+  if (enabled && !presentationActive) return;
   animating = !!enabled;
   // Returning to the rest pose on pause is clearer than freezing mid-blend.
   if (!animating) {
     animationTime = 0;
     updateFlipbooks(0);
     if (mixer) mixer.setTime(0);
+  }
+}
+
+// Pane departure stops play intent while retaining the sampled pose, flipbooks and camera.
+function setPresentationActive(active) {
+  presentationActive = !!active;
+  if (!presentationActive) {
+    animating = false;
+    keysDown.clear();
+    try { cancelAllPointerInteractions(); }
+    finally {
+      lookPointerId = null;
+      lastPointer = null;
+      controls.enabled = false;
+    }
+  } else {
+    controls.enabled = controlMode === 'orbit';
   }
 }
 
@@ -604,7 +624,7 @@ async function loadModel(url, isLevel, preserveCamera, eyeHeightHint) {
       // After the camera is placed, not before: both follow it.
       updateBillboards();
       updateSky();
-      canvas.focus();
+      if (presentationActive) canvas.focus();
       status.classList.add('hidden');
       hint.textContent = displayStrings[isLevel ? 'Viewer.HintLevel' : 'Viewer.HintModel'];
       post({ type: 'loaded', clips: clipCount, diagnostics: describeScene(modelRoot) });
@@ -807,7 +827,7 @@ function syncYawPitchFromCamera() {
 function setControlMode(mode) {
   if (mode !== 'orbit' && mode !== 'fly' && mode !== 'walk') return;
   controlMode = mode;
-  controls.enabled = mode === 'orbit';
+  controls.enabled = presentationActive && mode === 'orbit';
   if (mode !== 'orbit') syncYawPitchFromCamera();
   if (mode === 'walk') {
     // Entering walk mid-air (from fly, or on load) falls to the ground instead of snapping.
@@ -996,6 +1016,7 @@ canvas.addEventListener('pointermove', e => {
 }, { capture: true });
 
 canvas.addEventListener('pointerdown', e => {
+  if (!presentationActive) return;
   const mask = buttonMask(e.button);
   if (mask !== 0) activePointers.set(e.pointerId, mask);
   canvas.focus(); // keyboard reach after any click
@@ -1007,7 +1028,7 @@ canvas.addEventListener('pointerdown', e => {
 });
 
 canvas.addEventListener('pointermove', e => {
-  if (controlMode === 'orbit' || e.pointerId !== lookPointerId || !lastPointer) return;
+  if (!presentationActive || controlMode === 'orbit' || e.pointerId !== lookPointerId || !lastPointer) return;
   const dx = e.clientX - lastPointer.x;
   const dy = e.clientY - lastPointer.y;
   lastPointer = { x: e.clientX, y: e.clientY };
@@ -1041,7 +1062,7 @@ window.addEventListener('mouseout', e => {
 });
 
 canvas.addEventListener('wheel', e => {
-  if (controlMode === 'orbit') return;
+  if (!presentationActive || controlMode === 'orbit') return;
   const factor = Math.pow(1.2, -Math.sign(e.deltaY));
   flySpeed = THREE.MathUtils.clamp(flySpeed * factor, framingRadius * 0.01, framingRadius * 10);
   walkSpeed = THREE.MathUtils.clamp(walkSpeed * factor, framingRadius * 0.002, framingRadius * 2);
@@ -1049,6 +1070,7 @@ canvas.addEventListener('wheel', e => {
 }, { passive: false });
 
 window.addEventListener('keydown', e => {
+  if (!presentationActive) return;
   const code = e.code.toLowerCase();
   if (code === 'keyf') { setControlMode(controlMode === 'fly' ? 'walk' : 'fly'); return; }
   if (code === 'keyo') { setControlMode(controlMode === 'orbit' ? 'fly' : 'orbit'); return; }
@@ -1083,7 +1105,7 @@ const timer = new THREE.Timer();
 timer.connect(document);
 renderer.setAnimationLoop(timestamp => {
   timer.update(timestamp);
-  if (contextLost) return;
+  if (contextLost || !presentationActive) return;
   const dt = Math.min(timer.getDelta(), 0.1);
   if (controlMode === 'orbit') controls.update();
   else updateFlyWalk(dt);
@@ -1127,6 +1149,7 @@ window.setViewPreset = setViewPreset;
 window.setWireframe = setWireframe;
 window.frameCurrentModel = frameCurrentModel;
 window.setAnimating = setAnimating;
+window.setPresentationActive = setPresentationActive;
 window.setAnimationTime = setAnimationTime;
 window.setCameraPose = setCameraPose;
 

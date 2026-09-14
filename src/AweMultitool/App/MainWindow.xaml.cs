@@ -46,6 +46,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics? _nativeGraphics;
     private Core.Diagnostics.ViewerParityTrace? _parityTrace;
     private readonly List<Exception> _parityStartupReportingFailures = [];
+    private readonly HashSet<Task> _levelPresentationTasks = [];
+    private readonly List<Exception> _levelPresentationFailures = [];
+    private bool? _levelPresentationActive;
 
     /// <summary>The source session owned by this application window.</summary>
     public ExploreWorkspace Workspace { get; } = new();
@@ -279,7 +282,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         if (_shell is null || _synchronizingNavigation) return;
         if (ReferenceEquals(args.SelectedItem, ApplicationFrame.SettingsNavigationItem))
         {
-            ModelsTabContent.SetPresentationActive(false);
+            SetViewerPresentation(null);
             ShellHost.Visibility = Visibility.Collapsed;
             SettingsHost.Visibility = Visibility.Visible;
             return;
@@ -311,8 +314,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         SettingsHost.Visibility = Visibility.Collapsed;
         ShellHost.Visibility = Visibility.Visible;
-        ModelsTabContent.SetPresentationActive(Workspace.Archive is null &&
-            _selectedPanes[_shell!.SelectedView] == "Models");
+        SetViewerPresentation(Workspace.Archive is null ? _selectedPanes[_shell!.SelectedView] : null);
     }
 
     /// <summary>Updates native pane visibility and synchronizes selection only while Explore is active.</summary>
@@ -401,10 +403,12 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         SynchronizeExploreNavigation();
     }
 
-    /// <summary>Retains persistent panes while stopping native playback when its workflow is left.</summary>
+    /// <summary>Retains persistent panes while limiting both 3D viewers to the visible Explore workflow.</summary>
+    /// <param name="view">Implemented Explore view whose saved domain pane should be displayed.</param>
     private void SelectView(string view)
     {
-        ModelsTabContent.SetPresentationActive(Workspace.Archive is null && _selectedPanes[view] == "Models");
+        SetViewerPresentation(ShellHost.Visibility == Visibility.Visible && Workspace.Archive is null
+            ? _selectedPanes[view] : null);
         LevelsTabContent.Visibility = Visibility.Collapsed;
         ScenesTabContent.Visibility = Visibility.Collapsed;
         Gen4TabContent.Visibility = Visibility.Collapsed;
@@ -446,18 +450,53 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         }
     }
 
+    /// <summary>Updates both retained 3D panes from the window's actual visible destination.</summary>
+    /// <param name="pane">Visible pane identifier, or null while settings or an archive hides both viewers.</param>
+    /// <remarks>Models owns its pending activity tasks. The window retains level activity until the level control can be disposed.</remarks>
+    private void SetViewerPresentation(string? pane)
+    {
+        if (_closed) return;
+        ModelsTabContent.SetPresentationActive(pane == "Models");
+        var active = pane == "Levels";
+        if (_levelPresentationActive == active) return;
+        _levelPresentationActive = active;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _levelPresentationTasks.Add(completion.Task);
+        _ = CompleteLevelPresentationAsync(active, completion);
+    }
+
+    /// <summary>Observes the level activity bridge after publishing its lifetime, preserving failures for ordered shutdown.</summary>
+    /// <param name="active">Captured activity command; the control records it before its first await.</param>
+    /// <param name="completion">Already tracked completion, shared with the window's shutdown drain.</param>
+    /// <returns>Completion after observing the native scripting bridge and removing the pending task.</returns>
+    private async Task CompleteLevelPresentationAsync(bool active, TaskCompletionSource completion)
+    {
+        try { await LevelsTabContent.SetPresentationActiveAsync(active); }
+        catch (Exception exception) { _levelPresentationFailures.Add(exception); }
+        finally
+        {
+            _levelPresentationTasks.Remove(completion.Task);
+            completion.TrySetResult();
+        }
+    }
+
     /// <summary>Cancels the window source and releases preview controls and pending settings writes.</summary>
     public ValueTask DisposeAsync() => _lifetime.DisposeAsync();
 
-    /// <summary>Releases each persistent preview once after detaching source and navigation callbacks.</summary>
+    /// <summary>Stops presentation, drains activity bridges and releases each preview after detaching source and navigation callbacks.</summary>
+    /// <returns>Completion of ordered owner retirement; collected cleanup failures are reported together.</returns>
     private async Task DisposeCoreAsync()
     {
+        List<Exception> failures = [];
+        try { SetViewerPresentation(null); }
+        catch (Exception exception) { failures.Add(exception); }
         _closed = true;
         UiText.Language.Changed -= OnDisplayLanguageChanged;
         if (_shell is not null) _shell.SelectedViewChanged -= OnExploreViewChanged;
         AppNavigation.SelectionChanged -= OnNavigationSelectionChanged;
         Workspace.Changed -= OnSourceChanged;
-        List<Exception> failures = [];
+        await Task.WhenAll(_levelPresentationTasks.ToArray());
+        failures.AddRange(_levelPresentationFailures);
         await ReleaseAsync(ArchiveTabContent, failures);
         await ReleaseAsync(AudioTabContent, failures);
         Release(LevelsTabContent, failures);

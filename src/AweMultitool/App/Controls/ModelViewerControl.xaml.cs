@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using AweMultitool.Core.Browsing;
 using AweMultitool.Core.CommandLine;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -26,7 +27,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 {
     private const string VirtualHost = "model-viewer-assets";
     private const string PayloadHost = "model-viewer-payload";
-    private const string PayloadPrefix = "payload-";
+    private readonly ModelViewerPayloadNames _payloadNames = new();
 
     /// <summary>
     ///     Brings the viewer back after the browser or GPU process dies, reloading the model that was on
@@ -54,6 +55,21 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     private bool _processHooked;
     private int _recoveryAttempts;
     private bool _webViewInitialized;
+    private bool _presentationActive = true;
+    private bool _hasAnimation;
+
+    /// <summary>Retains pane activity and stops hidden animation without resetting the current pose or camera.</summary>
+    /// <param name="active">Whether the containing workflow is visible and selected.</param>
+    /// <returns>The existing page bridge operation; the containing pane retains and drains this task.</returns>
+    /// <remarks>Reactivation never restores play intent. A fresh page receives the retained activity before any model load.</remarks>
+    internal Task SetPresentationActiveAsync(bool active)
+    {
+        _presentationActive = active;
+        if (_disposed) return Task.CompletedTask;
+        if (!active) AnimateButton.IsChecked = false;
+        AnimateButton.IsEnabled = active && _hasAnimation;
+        return ExecuteScriptSafeAsync($"setPresentationActive({Lower(active)})");
+    }
 
     public ModelViewerControl()
     {
@@ -133,19 +149,27 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         // Each load gets its own file. Reusing one name races the page, which may still hold the
         // previous payload open — the write then fails with a sharing violation and every later
         // selection fails the same way, leaving the viewport stuck on a stale model.
-        var payloadName = $"{PayloadPrefix}{generation.ToString(CultureInfo.InvariantCulture)}.glb";
+        var payloadName = _payloadNames.FileName(generation);
+        var payloadPath = Path.Combine(_assetsDirectory, payloadName);
+        var created = false;
         try
         {
-            await File.WriteAllBytesAsync(Path.Combine(_assetsDirectory, payloadName), glbBytes);
+            await using var payload = new FileStream(payloadPath, FileMode.CreateNew, FileAccess.Write,
+                FileShare.Read, 64 * 1024, FileOptions.Asynchronous);
+            created = true;
+            await payload.WriteAsync(glbBytes);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            SetError($"Could not stage the model for the viewer: {ex.Message}");
+            if (created) DeleteOwnedPayload(payloadPath);
+            if (!_disposed && generation == Volatile.Read(ref _loadGeneration))
+                SetError($"Could not stage the model for the viewer: {ex.Message}");
             return;
         }
 
-        if (generation != Volatile.Read(ref _loadGeneration))
+        if (_disposed || generation != Volatile.Read(ref _loadGeneration))
         {
+            DeleteOwnedPayload(payloadPath);
             return;
         }
 
@@ -154,37 +178,50 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
             : "0";
 
         await ExecuteScriptSafeAsync(
+            $"setPresentationActive({Lower(_presentationActive)}); " +
             $"loadModel({JsonSerializer.Serialize($"https://{VirtualHost}/{payloadName}")}, " +
             $"{Lower(isLevel)}, {Lower(preserveCamera)}, {eyeHeight})");
 
         PrunePayloads(generation);
     }
 
-    /// <summary>Deletes superseded payload files, ignoring any the page still holds open.</summary>
+    /// <summary>Deletes only this viewer's superseded payloads, ignoring files still held by the page.</summary>
+    /// <param name="keepGeneration">The current load identity, or long.MaxValue during final disposal.</param>
     private void PrunePayloads(long keepGeneration)
     {
         try
         {
-            foreach (var file in Directory.EnumerateFiles(_assetsDirectory, PayloadPrefix + "*.glb"))
+            foreach (var file in Directory.EnumerateFiles(_assetsDirectory, _payloadNames.SearchPattern))
             {
-                var stem = Path.GetFileNameWithoutExtension(file)[PayloadPrefix.Length..];
-                if (long.TryParse(stem, CultureInfo.InvariantCulture, out var generation) &&
-                    generation < keepGeneration)
+                if (_payloadNames.TryGetGeneration(Path.GetFileName(file), out var generation) &&
+                    (generation < keepGeneration || keepGeneration == long.MaxValue))
                 {
-                    try
-                    {
-                        File.Delete(file);
-                    }
-                    catch (IOException)
-                    {
-                        // Still being served; it will be cleaned up on a later load.
-                    }
+                    DeleteOwnedPayload(file);
                 }
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Housekeeping only.
+        }
+    }
+
+    /// <summary>Deletes one owned regular payload file; foreign names, directories and reparse points are preserved.</summary>
+    /// <param name="path">A path constructed or enumerated directly under the existing asset directory.</param>
+    private void DeleteOwnedPayload(string path)
+    {
+        if (!_payloadNames.TryGetGeneration(Path.GetFileName(path), out _) ||
+            !string.Equals(Path.GetFullPath(Path.GetDirectoryName(path)!), Path.GetFullPath(_assetsDirectory),
+                StringComparison.OrdinalIgnoreCase)) return;
+        try
+        {
+            var attributes = File.GetAttributes(path);
+            if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) == 0)
+                File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Another request may still be serving the file; this owner's later cleanup can retry.
         }
     }
 
@@ -200,6 +237,8 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     public Task ClearAsync(string? reason = null)
     {
         _lastGlb = null;
+        _hasAnimation = false;
+        AnimateButton.IsEnabled = false;
         Interlocked.Increment(ref _loadGeneration);
         return ExecuteScriptSafeAsync(
             $"clearModel({JsonSerializer.Serialize(reason ?? string.Empty)})");
@@ -298,6 +337,8 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
     private void OnUnloaded(object sender, RoutedEventArgs e) => Dispose();
 
+    /// <summary>Initializes the existing local page, restoring retained pane activity before any model recovery or load.</summary>
+    /// <returns>The page-ready attempt, with initialization errors reported through the existing viewer boundary.</returns>
     private async Task InitializeCoreAsync()
     {
         try
@@ -349,6 +390,10 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
             await _pageReady.Task.WaitAsync(TimeSpan.FromSeconds(15));
 
             _webViewInitialized = true;
+            await SetPresentationActiveAsync(_presentationActive);
+            // The fresh page starts before any payload is loaded. Restore stopped intent after a restart,
+            // including when the pane has already become active again since its previous departure.
+            if (AnimateButton.IsChecked != true) await ExecuteScriptSafeAsync("setAnimating(false)");
             await RefreshDisplayStringsAsync();
             PlaceholderText.Visibility = Visibility.Collapsed;
         }
@@ -415,6 +460,9 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         }
     }
 
+    /// <summary>Receives existing page events while preventing inactive loads from enabling animation or stealing focus.</summary>
+    /// <param name="sender">The existing local WebView page.</param>
+    /// <param name="args">Its serialized ready, load, recovery, diagnostics or camera event.</param>
     private void OnWebMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
     {
         try
@@ -437,11 +485,11 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
                     // Only models that carry an animation can be played, so the toggle follows the
                     // clip count the page reports rather than being permanently available.
-                    AnimateButton.IsEnabled =
-                        root.TryGetProperty("clips", out var clips) && clips.GetInt32() > 0;
+                    _hasAnimation = root.TryGetProperty("clips", out var clips) && clips.GetInt32() > 0;
+                    AnimateButton.IsEnabled = _presentationActive && _hasAnimation;
 
                     // Keyboard navigation only reaches the page while the WebView holds focus.
-                    ModelWebView.Focus(FocusState.Programmatic);
+                    if (_presentationActive) ModelWebView.Focus(FocusState.Programmatic);
                     ModelLoaded?.Invoke(this, EventArgs.Empty);
                     break;
 
@@ -576,10 +624,18 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         }
     }
 
+    /// <summary>Applies explicit Animate semantics only while the containing pane is active.</summary>
+    /// <param name="sender">The retained animation toggle.</param>
+    /// <param name="e">The user click; stale inactive clicks only reinforce stopped presentation.</param>
     private async void Animate_Click(object sender, RoutedEventArgs e)
     {
         try
         {
+            if (!_presentationActive)
+            {
+                await SetPresentationActiveAsync(false);
+                return;
+            }
             await ExecuteScriptSafeAsync($"setAnimating({Lower(AnimateButton.IsChecked == true)})");
         }
         catch (Exception ex)

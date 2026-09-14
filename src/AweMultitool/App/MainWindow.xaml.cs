@@ -31,6 +31,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
     private const int LogicalWidth = 1500;
     private const int LogicalHeight = 940;
+    private static readonly string[] ArchiveHiddenViews = ["maps"];
     private ThemeLanguageSettings? _sharedSettings;
     private DisplayLanguage _strings => DisplayLanguage;
     private ExploreShell? _shell;
@@ -442,7 +443,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             overrides.Add("assets", new("Archive", "assets"));
         }
         _shell.ApplyAvailability(new ExploreAvailability(
-            Workspace.Archive is null ? Array.Empty<string>() : new[] { "maps" }, Array.Empty<string>(), overrides));
+            Workspace.Archive is null ? Array.Empty<string>() : ArchiveHiddenViews, Array.Empty<string>(), overrides));
     }
 
     /// <summary>Updates only Models through its existing owner for pending native presentation work.</summary>

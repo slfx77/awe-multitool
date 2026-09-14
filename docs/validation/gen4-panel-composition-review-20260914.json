@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "reviewedUtc": "2026-09-14T10:55:10.482303+00:00",
+  "baselineCommit": "76ea00b6af31f40b4618d2bcf81d4853cec2a534",
+  "sharedCommit": "c66326b54a0dbda81417d4245fa8f2f02a200c01",
+  "scope": "AWE Grids (Gen4Tab) adoption of the existing Shared CollapsiblePanel and deterministic retained PanelWidthClamp disposal. Three changed callables; no reader/render/source/export/controller extraction or capability expansion.",
+  "variables": {
+    "T": "Total characters in the fixed panel title/command captions.",
+    "R": "Registered callbacks triggered by existing job cancellation.",
+    "S": "Existing source scan/parsing/catalog work, owned by the retained adapter.",
+    "P": "Published folder path characters."
+  },
+  "files": [
+    {
+      "path": "src/AweMultitool/App/Tabs/Gen4Tab.xaml",
+      "sha256": "cad8116aa861627c8e8d4c5a2a9a8bec3a94a36976ccdbbf25152eab6b45b4f7",
+      "lfSha256": "1fcd18e51678c6faae7eb054f14fb540266ff34ee42ccd2c04c67a39343f74f4",
+      "baselineGitBlobLfSha256": "98c0d84efa76f62eb1dcbb8917ffec123746d7b8a693183800131685c67ba7a1",
+      "bytes": 9033
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/Gen4Tab.xaml.cs",
+      "sha256": "5020aa023c66cbc717cfca2e1d7f61bc0c3fdca946b646d103af6f648c1711b8",
+      "lfSha256": "60b72e49ff69a64842598a58adbcbaf1f2ad474c71c8f2653b8c7849430b907c",
+      "baselineGitBlobLfSha256": "5bf4a275db12d55f61fa894fa716a2754e584145d86efc932cbd33866abf889a",
+      "bytes": 11905
+    }
+  ],
+  "callables": [
+    {
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 51,
+      "sourceSha256": "b475cba6c4d6d8fb217c3c548b83c1494608d972c5b2c540fe29792cdaea3a71",
+      "baselineSourceSha256": "7fa254260f36bf9b30d71b5eafa4cca7c0be627256e4d309fb040f4cd3d7dfc9",
+      "parserHasError": false,
+      "status": "source reviewed; committed-payload GUI acceptance pending",
+      "behavior": "Keeps null/disposed/rebinding guards and root localization context, then initializes the two existing Shared side-panel controllers with the original columns, current domain title keys, stable Gen4 automation prefixes and right-facing inspector collapse.",
+      "time": "O(1) application composition plus shared localization/context bootstrap and O(T) formatting of a fixed number of labels; native dependency-property and event-hook costs are external.",
+      "auxiliarySpace": "O(T) new formatted labels and O(1) two controller/binding attachments; no new source, catalog, decoder or job owner.",
+      "assumptions": [
+        "UI thread; called after InitializeComponent and before user interaction.",
+        "Same-context rebinding returns without creating additional controllers. Different-context rebinding remains rejected.",
+        "A partial initialization failure leaves any established panel controller owned by this retained pane; Dispose can detach it. Retrying the same failed binding is not introduced."
+      ]
+    },
+    {
+      "name": "Dispose",
+      "kind": "method_declaration",
+      "line": 68,
+      "sourceSha256": "56977c604ecbbf74aa199a0e8943e559e87adde10fc2763f7907a9aad3075ce2",
+      "baselineSourceSha256": "39039ca397bc061fda9a192cf83945431747d2fbb9c66f0e422edcbbdd05f855",
+      "parserHasError": false,
+      "status": "source reviewed; committed-payload GUI acceptance pending",
+      "behavior": "Preserves the idempotent retired flag and existing source/scan/render/export cancellation sequence; first detaches initial Loaded, the now-retained width clamp and both Shared panel controllers.",
+      "time": "O(1) local owner visits plus existing cancellation callbacks O(R) and their external costs; no catalog traversal added.",
+      "auxiliarySpace": "O(1) local; external cancellation failures/observers may allocate.",
+      "assumptions": [
+        "Window invokes retirement on the UI thread.",
+        "Shared panel/clamp Dispose detaches native events and does not dispose content or localization.",
+        "Existing synchronous job disposal/cancellation is preserved; this change does not add an asynchronous render/export drain or claim that prior background work has completed."
+      ]
+    },
+    {
+      "name": "OnLoaded",
+      "kind": "method_declaration",
+      "line": 89,
+      "sourceSha256": "243a34bd013baa361f5346db0ef817fca36636d73725d894f680ac8cbdadfa87",
+      "baselineSourceSha256": "726b54147cb82e7d0088aa32f00e122a139d7ceb6863041c924722e2df74eccd",
+      "parserHasError": false,
+      "status": "source reviewed; committed-payload GUI acceptance pending",
+      "behavior": "Unsubscribes its initial loaded handler, returns if already disposed, preserves Details default and placeholder/source-binding setup, and retains the formerly discarded width-clamp owner for disposal.",
+      "time": "O(1) local composition plus external native layout, selection callbacks, placeholder localization and existing BrowserSourceLoad/scan scheduling. Scanning S remains application-owned work.",
+      "auxiliarySpace": "O(1) new layout/binding owner fields plus unchanged queued scan/catalog costs.",
+      "assumptions": [
+        "Initial Loaded occurs after BindWorkflow; the existing window composition guarantees this.",
+        "No pane content is reparented at runtime.",
+        "The existing async-void signature has no await and remains unchanged; no SDK/warning remediation claim is made.",
+        "Ordinary source failures continue through the existing window report callback."
+      ]
+    }
+  ],
+  "unchangedAnonymousCallbacks": [
+    {
+      "text": "path => FolderText.Text = path",
+      "line": 101,
+      "sourceSha256": "6e754c4c0943028d92e7462fb213e65d212c582c55626c362a27b0f63afbb696",
+      "changed": false,
+      "time": "O(1) local property assignment; external native text measurement/publication depends on P.",
+      "auxiliarySpace": "O(1) local; native text/layout storage is external."
+    }
+  ],
+  "xmlReview": {
+    "wellFormed": true,
+    "namedControlsRetained": 23,
+    "addedNames": [
+      "BrowserPanel",
+      "BrowserSplitter",
+      "InspectorPanel",
+      "InspectorSplitter"
+    ],
+    "onlyExistingNamedAttributeChanges": [
+      {
+        "name": "FileList",
+        "attributeChanges": {
+          "Grid.Row": {
+            "before": "1",
+            "after": null
+          }
+        }
+      },
+      {
+        "name": "PanelSelector",
+        "attributeChanges": {
+          "Margin": {
+            "before": "4,4,4,0",
+            "after": null
+          },
+          "Grid.Row": {
+            "before": "0",
+            "after": null
+          }
+        }
+      },
+      {
+        "name": "DetailsPane",
+        "attributeChanges": {
+          "Grid.Row": {
+            "before": "1",
+            "after": null
+          }
+        }
+      },
+      {
+        "name": "ExportPane",
+        "attributeChanges": {
+          "Grid.Row": {
+            "before": "1",
+            "after": null
+          }
+        }
+      }
+    ],
+    "centralPreviewDeclarationUnchanged": true,
+    "columnWidthsAndMinimaUnchanged": true,
+    "header": "Original generation-4 title is supplied by its existing resource key to the shared default header. The retained Details/Export SelectorBar occupies HeaderContent; panel body holds the existing inspector ScrollViewers.",
+    "splitters": "Named native GridSplitters use the existing shared column style, including 8-DIP width and PreviousAndNext column resize behavior.",
+    "runtimeReparentingAdded": false
+  },
+  "ownership": "The pane owns and disposes two Shared panel controls and one retained width clamp. Existing FileList, Preview, inspector, source binding, render jobs and export helper remain application-owned. The window context/localization and source session are borrowed and never disposed by panel controllers. Layout state remains in memory; no workflow preference calls were added.",
+  "automationIds": [
+    "Gen4.BrowserPanel",
+    "Gen4.BrowserPanel.Collapse",
+    "Gen4.BrowserPanel.Expand",
+    "Gen4.InspectorPanel",
+    "Gen4.InspectorPanel.Collapse",
+    "Gen4.InspectorPanel.Expand",
+    "Gen4.BrowserSplitter",
+    "Gen4.InspectorSplitter"
+  ],
+  "parser": {
+    "baselineHasError": true,
+    "currentHasError": true,
+    "limitation": "Tree-sitter is a source-span aid and does not substitute for the C#/WinUI compiler. Existing collection-expression grammar errors are recorded if present."
+  },
+  "validation": {
+    "sdkBuildRun": false,
+    "nativeGuiRun": false,
+    "gitDiffWhitespaceCheck": "git diff --check -- src/AweMultitool/App/Tabs/Gen4Tab.xaml src/AweMultitool/App/Tabs/Gen4Tab.xaml.cs: exit 0, no diagnostics",
+    "scope": "Source composition/ownership review only."
+  },
+  "acceptanceGaps": [
+    "Build the exact committed consumer/pin before acceptance.",
+    "Exercise real Gen4 source selection and raster/marker state retention while each side panel collapses, expands and resizes.",
+    "Verify inspector Details/Export selection, contextual export cancellation, keyboard focus, immediate localized commands and navigation retention.",
+    "Verify native pixel rendering and session-only restart defaults; passing Audio controls does not establish Gen4 adoption.",
+    "Existing English scan summaries/export helper captions and synchronous cancellation/drain limitations are unchanged."
+  ],
+  "qualityLimits": [
+    "Only these changed callables and the unchanged source-path lambda were reviewed here.",
+    "Previous whole-file/source hashes are historical; no global callable-census, analyzer or migration completion claim."
+  ]
+}

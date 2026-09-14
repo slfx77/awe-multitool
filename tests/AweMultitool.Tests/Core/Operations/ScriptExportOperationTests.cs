@@ -60,7 +60,7 @@ public sealed class ScriptExportOperationTests : IDisposable
                 }
               ]
             }
-            """.ReplaceLineEndings("\n");
+            """.ReplaceLineEndings(Environment.NewLine);
         Assert.Equal(Encoding.UTF8.GetBytes(expectedJson), await File.ReadAllBytesAsync(jsonPath, token));
         Assert.Equal(Encoding.UTF8.GetBytes("file\tkind\tline\ttext\n" +
             $"{relative}\tScript\t0\tsay café\n{relative}\tScript\t1\tstop\n"),

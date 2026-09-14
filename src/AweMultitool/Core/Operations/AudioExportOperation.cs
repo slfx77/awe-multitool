@@ -20,7 +20,7 @@ internal sealed class AudioExportOperation : IExecutableOperation<AudioExportReq
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
         if (request.PreparedPayload is not null)
-            return await Task.Run(() => Execute(request), cancellationToken).ConfigureAwait(false);
+            return await Task.Run(() => Execute(request, cancellationToken), cancellationToken).ConfigureAwait(false);
         await Task.Run(() => CopyRangeAsync(request, cancellationToken), cancellationToken).ConfigureAwait(false);
         return true;
     }

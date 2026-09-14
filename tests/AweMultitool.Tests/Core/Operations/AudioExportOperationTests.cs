@@ -155,7 +155,7 @@ public sealed class AudioExportOperationTests : IDisposable
         var token = TestContext.Current.CancellationToken;
         var source = CreateLargeWave();
         byte[] expected;
-        using (var original = File.OpenRead(source)) expected = SHA256.HashData(original);
+        using (var original = File.OpenRead(source)) expected = await SHA256.HashDataAsync(original, token);
         var reference = new AudioRef
         {
             Origin = AudioOrigin.LooseFile, SourcePath = source, Name = "large", Length = (int)new FileInfo(source).Length
@@ -166,8 +166,8 @@ public sealed class AudioExportOperationTests : IDisposable
             new AudioExportRequest(reader, reference, _root, "large"), token));
         var allocated = GC.GetTotalAllocatedBytes(precise: true) - allocatedBefore;
         Assert.True(allocated < 4 * 1024 * 1024, $"Export allocated {allocated} bytes for an 8 MiB sound.");
-        using (var output = File.OpenRead(source)) Assert.Equal(expected, SHA256.HashData(output));
-        using (var retained = reader.OpenRead(reference)) Assert.Equal(expected, SHA256.HashData(retained));
+        using (var output = File.OpenRead(source)) Assert.Equal(expected, await SHA256.HashDataAsync(output, token));
+        using (var retained = reader.OpenRead(reference)) Assert.Equal(expected, await SHA256.HashDataAsync(retained, token));
         Assert.Single(Directory.GetFiles(_root));
     }
 

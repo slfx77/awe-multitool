@@ -8,6 +8,8 @@ namespace AweMultitool.Tests.Core.Formats.Audio;
 /// <summary>Checks shared span/stream metadata semantics, bounded source reads and borrowed stream ownership.</summary>
 public sealed class WaveStreamMetadataTests
 {
+    private static readonly string[] SparseChunkOrder = ["fmt", "JUNK", "data", "LIST"];
+
     /// <summary>Preserves ordered duplicates, signed fact fields, cue labels and Latin-1 text across bounded reads.</summary>
     /// <param name="duplicateTiming">Whether extra timing chunks invalidate only display timing.</param>
     [Theory]
@@ -87,7 +89,7 @@ public sealed class WaveStreamMetadataTests
         Assert.Equal(dataOffset + 8, wave.DataOffset);
         Assert.Equal(dataSize, wave.DataLength);
         Assert.Equal("artist", wave.Info["IART"]);
-        Assert.Equal(new[] { "fmt", "JUNK", "data", "LIST" }, wave.ChunkOrder);
+        Assert.Equal(SparseChunkOrder, wave.ChunkOrder);
         Assert.Equal(TimeSpan.FromSeconds(dataSize / 8000d), wave.DisplayDuration);
         Assert.InRange(stream.BytesRead, 1, 1200);
         Assert.InRange(stream.LargestRead, 1, 1024);
@@ -122,8 +124,12 @@ public sealed class WaveStreamMetadataTests
         var expectedFailure = Record.Exception(() => expected = WaveFile.Read(payload));
         var actualFailure = Record.Exception(() => actual = WaveFile.Read(stream, TestContext.Current.CancellationToken));
 
-        var expectedType = kind == "truncated-tail" ? null
-            : kind == "overflow-tail" ? typeof(ArgumentOutOfRangeException) : typeof(InvalidDataException);
+        var expectedType = kind switch
+        {
+            "truncated-tail" => null,
+            "overflow-tail" => typeof(ArgumentOutOfRangeException),
+            _ => typeof(InvalidDataException)
+        };
         Assert.Equal(expectedType, expectedFailure?.GetType());
         Assert.Equal(expectedType, actualFailure?.GetType());
         if (expected is not null) AssertMetadata(expected, Assert.IsType<WaveFile>(actual));

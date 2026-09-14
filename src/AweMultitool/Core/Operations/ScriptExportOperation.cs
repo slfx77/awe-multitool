@@ -19,9 +19,9 @@ internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportR
     public static bool Execute(ScriptExportRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        var extension = request.Level is not null || request.AsJson ? ".json" : ".txt";
         var destination = request.SourcePath is null ? request.OutputPath :
-            GuiDestination(request.Root, request.SourcePath, request.OutputPath,
-                request.Level is not null || request.AsJson ? ".json" : ".txt");
+            GuiDestination(request.Root, request.SourcePath, request.OutputPath, extension);
         if (request.Level is { } level)
         {
             GamJsonWriter.WriteTo(level, destination);

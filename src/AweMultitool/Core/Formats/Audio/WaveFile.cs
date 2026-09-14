@@ -188,7 +188,7 @@ public sealed class WaveFile
             // Legacy parsing walks the supplied span. Display timing must belong to the declared
             // parent RIFF chunk, including the word-alignment padding of each timing subchunk.
             if ((id is "fmt " or "data" or "fact") &&
-                (long)bodyStart + size + (size & 1) > declaredLength)
+                bodyStart + size + (size & 1) > declaredLength)
                 displayTimingValid = false;
 
             switch (id)

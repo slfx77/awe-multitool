@@ -369,6 +369,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
             // Admission precedes preview cleanup so a later folder or direct-file request wins,
             // even when the old viewer's asynchronous clear finishes last.
+            // _scanJob owns cancellation; direct files are independent of Explore and preview lifetimes.
             await _scanJob.RunOnContextAsync(async _ =>
             {
                 await ResetCatalogue();
@@ -384,7 +385,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 ExportAllButton.IsEnabled = true;
                 ModelList.SelectedItem = current;
                 Workflow.Window.SetStatusResource("Status.ModelsTabxaml.2", Path.GetFileName(filePath));
-            });
+            }, CancellationToken.None);
         }
         catch (Exception ex)
         {

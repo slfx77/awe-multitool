@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewedUtc": "2026-09-14T16:58:57.440435+00:00",
+  "reviewedUtc": "2026-09-14T17:04:44.898063+00:00",
   "baselineCommit": "4404803b00688d6d7054fdfcdc0976b809b7a26c",
   "scope": "AWE direct-model catalog publication repair through existing LatestOnlyJob. No Shared extraction, navigation/source owner, GUI layout or CLI change.",
   "hashDefinition": "SHA-256 physical UTF-8 file bytes and exact tree-sitter callable declaration spans, with LF-normalized counterparts. Full-file hashes cover XML comments and initializers.",
@@ -15,9 +15,9 @@
     },
     {
       "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
-      "bytes": 78899,
-      "sha256": "793fb96bde73a58acc03817ae071578018fc5113e5f1e0f564d2cf6e6698285e",
-      "lfSha256": "6bff1baa0aeb52cf3d7b6a229c87adf6a90fa876ad16ebfdac681a6201a29b1c",
+      "bytes": 79030,
+      "sha256": "85ae27892ba277e5d62e4b682da8141513c8f39e71efbb3a2f3ea3b746ad3b11",
+      "lfSha256": "d69b96341b12803d2f216ce095b9462f628834ff31ca902a9a6b66e982c26fe0",
       "baselineGitBlobLfSha256": "6de85c39dc8e86056da4a3e65742d608dccf3206348dcfec003eb9554ddecafc",
       "encoding": "UTF-8 without BOM; original CRLF working-tree endings retained"
     },
@@ -207,8 +207,8 @@
       "name": "OpenModel_Click",
       "kind": "method_declaration",
       "line": 329,
-      "sourceSha256": "10917709ebd7e28b30158f578b44f2c0117372f75fcc0b1aa9a6caeca8341d3f",
-      "lfSourceSha256": "9c2bc2b7dbef4018da79786430bb1a542438c3bbeb209de110ddd9be3c5ef316",
+      "sourceSha256": "6cf1896099768427091ad09ae7c1abe58a8038733fb4a2896ad88eabdf81eb4e",
+      "lfSourceSha256": "947afdace9d8174084c197e53b30dc22fa21aec1d63b4cb0748bcb8cb4ce3556",
       "inputVariables": [
         "P: selected path/name length",
         "F: Granny input size interpreted by existing Inspect",
@@ -223,9 +223,9 @@
     },
     {
       "file": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
-      "name": "OpenModel_Click/lambda_expression@372",
+      "name": "OpenModel_Click/lambda_expression@373",
       "kind": "lambda_expression",
-      "line": 372,
+      "line": 373,
       "sourceSha256": "3919d4bcc636fc0e4f1e9fccf8f51544417fd7a2f65dfc601141294e38580862",
       "lfSourceSha256": "42bd20d06dbe6110f6a41a097318bfe27235e163daccad6a536a967fd1beaa07",
       "inputVariables": [
@@ -242,9 +242,9 @@
     },
     {
       "file": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
-      "name": "OpenModel_Click/lambda_expression@376",
+      "name": "OpenModel_Click/lambda_expression@377",
       "kind": "lambda_expression",
-      "line": 376,
+      "line": 377,
       "sourceSha256": "9363ff687e9c9412e22aa29bd777406b6a249c2fd9ed20058985717ff7bbc345",
       "lfSourceSha256": "eb633770aaf1ff2c2d192011c33116dacb91ce41b323930649558c66d7902358",
       "inputVariables": [
@@ -824,5 +824,20 @@
       }
     ],
     "limits": "Historical actual portable build/tests only; neither current-candidate rerun nor Windows GUI acceptance."
+  },
+  "directFileLifetimeFollowup": {
+    "sourceParent": "1eccd0a382cca579e538e65c34a0736a10deb4cf",
+    "scope": "One explicit CancellationToken.None argument and an ownership comment in OpenModel_Click. Core and tests are unchanged.",
+    "reason": "Resolve new S8949 observed in the first actual Windows GUI build while preserving the direct catalog's independence from Explore and preview lifetimes. _scanJob retains replacement/disposal cancellation. ResetCatalogue cancels preview state, so linking the direct request to that token would cancel its own preparation.",
+    "beforeSourceSha256": "793fb96bde73a58acc03817ae071578018fc5113e5f1e0f564d2cf6e6698285e",
+    "afterSourceSha256": "85ae27892ba277e5d62e4b682da8141513c8f39e71efbb3a2f3ea3b746ad3b11",
+    "priorGuiBuild": {
+      "run": "DirectModelRaceGuiBuild1",
+      "warnings": 24,
+      "errors": 0,
+      "sdkSeconds": 103.43,
+      "newScopeFinding": "S8949 on the omitted optional direct-file cancellation argument."
+    },
+    "acceptance": "Current method subtree parses; corrected Windows GUI build and interaction remain pending. Existing 1ecc portable test acceptance remains historical because this followup changes only Windows application source."
   }
 }

@@ -82,6 +82,26 @@ public sealed class CabinetBrowsingTests
         Assert.Throws<ArgumentException>(() => source.GetEntry(new AssetReference(source.Id, "asset")));
     }
 
+    /// <summary>An unsupported occurrence cannot fall back to a valid record path or create an export destination.</summary>
+    [Fact]
+    public async Task OccurrenceQualifiedReferencesAreRejectedWithoutChangingLegacyRecords()
+    {
+        using var fixture = new CabinetFixture(("same.bin", "first"u8.ToArray(), false), ("same.bin", "second"u8.ToArray(), true));
+        await using var source = new InstallShieldAssetSource(fixture.Header);
+        var first = source.Catalog[0].Reference;
+        var second = source.Catalog[1].Reference;
+        Assert.Null(first.OccurrenceId);
+        Assert.Null(second.OccurrenceId);
+        var qualified = new AssetReference(source.Id, first.Path, second.Path);
+        Assert.Throws<NotSupportedException>(() => source.GetEntry(qualified));
+        await Assert.ThrowsAsync<NotSupportedException>(() => source.OpenReadAsync(qualified, TestContext.Current.CancellationToken).AsTask());
+        var output = Path.Combine(fixture.Root, "unsupported-occurrence-export");
+        await Assert.ThrowsAsync<NotSupportedException>(() => CabinetExportService.ExportAsync(source, qualified, output, TestContext.Current.CancellationToken));
+        Assert.False(Directory.Exists(output));
+        Assert.Equal("first", await ReadTextAsync(source, first));
+        Assert.Equal("second", await ReadTextAsync(source, second));
+    }
+
     /// <summary>Metadata works when a required volume is absent; missing payload reads fail explicitly.</summary>
     [Fact]
     public async Task CatalogDoesNotRequirePayloadVolumes()

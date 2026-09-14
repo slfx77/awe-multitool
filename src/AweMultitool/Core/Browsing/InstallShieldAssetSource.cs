@@ -81,10 +81,15 @@ public sealed class InstallShieldAssetSource : IAssetSource
     public StringComparer PathComparer => StringComparer.Ordinal;
 
     /// <summary>Returns the exact record for a reference from this source, rejecting foreign or invented identities.</summary>
+    /// <param name="reference">The source and record-path identity emitted by this cabinet catalog.</param>
+    /// <returns>The retained descriptor for the exact original record.</returns>
+    /// <exception cref="NotSupportedException">The reference supplies an unsupported occurrence token.</exception>
     public CabinetCatalogEntry GetEntry(AssetReference reference)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(reference);
+        if (reference.OccurrenceId is not null)
+            throw new NotSupportedException("This cabinet source does not support occurrence-qualified asset references.");
         if (!StringComparer.Ordinal.Equals(reference.SourceId, Id) ||
             !_byIdentity.TryGetValue(reference.Path, out var entry))
             throw new ArgumentException("The reference does not identify a record in this cabinet.", nameof(reference));

@@ -101,13 +101,19 @@ internal sealed class SharedFolderBinding : IDisposable
     private async Task ObserveAsync(Task task, BrowserSnapshot snapshot)
     {
         try { await task; }
-        catch (OperationCanceledException) when (task.IsCanceled && snapshot.CancellationToken.IsCancellationRequested) { return; }
-        catch (Exception exception) { ReportFailure(snapshot, exception); }
+        catch (Exception exception)
+        {
+            if (exception is OperationCanceledException && task.IsCanceled && snapshot.CancellationToken.IsCancellationRequested)
+                return;
+            ReportFailure(snapshot, exception);
+        }
     }
 
     /// <summary>Reports a current source failure; secondary diagnostics cannot replace the explicit caller's original task failure.</summary>
     /// <param name="snapshot">The source whose failure may still be shown.</param>
     /// <param name="exception">The original catalog, acquisition, or cleanup failure.</param>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Roslynator", "RCS1075:Avoid empty catch clause that catches System.Exception",
+        Justification = "Only failure of the secondary debug listener is contained; load failures remain on the original observed task.")]
     private void ReportFailure(BrowserSnapshot snapshot, Exception exception)
     {
         if (_disposed || !_workspace.Session.IsCurrent(snapshot)) return;
@@ -118,7 +124,6 @@ internal sealed class SharedFolderBinding : IDisposable
             catch (Exception)
             {
                 // Debug listeners are external; failure to notify them must not fault this background observer.
-                return;
             }
         }
     }

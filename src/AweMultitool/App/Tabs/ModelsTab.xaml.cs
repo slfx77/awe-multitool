@@ -188,12 +188,17 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         if (_disposed || !_folder.IsCurrent(lease.Snapshot)) return;
         if (_modelSourceCancellation != lease.Snapshot.CancellationToken)
             throw new InvalidOperationException("The parity source's catalog did not load.");
-        var entry = new ModelEntry
+        var entry = _all.OfType<ModelEntry>().FirstOrDefault(model =>
+            model.Source == ModelSource.Ase && StringComparer.OrdinalIgnoreCase.Equals(model.Path, path));
+        if (entry is null)
         {
-            Path = path, Source = ModelSource.Ase, DisplayName = Path.GetFileNameWithoutExtension(path), IsChild = false,
-            Summary = ""
-        };
-        _all.Add(entry);
+            entry = new ModelEntry
+            {
+                Path = path, Source = ModelSource.Ase, DisplayName = Path.GetFileNameWithoutExtension(path), IsChild = false,
+                Summary = ""
+            };
+            _all.Add(entry);
+        }
         FilterBox.Text = "";
         ApplyFilter();
         _selectingParitySource = true;

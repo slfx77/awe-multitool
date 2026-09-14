@@ -128,7 +128,7 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
     /// <param name="cancellationToken">The source lifetime, independent of navigation.</param>
     /// <param name="status">Status authority captured when the folder binding admitted this load.</param>
     /// <returns>The existing latest-only scan and publication.</returns>
-    private Task LoadAsync(string root, CancellationToken cancellationToken, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status)
+    private Task LoadAsync(string root, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status, CancellationToken cancellationToken)
     {
         _renderJob.Cancel();
         _export.Cancel();
@@ -240,7 +240,7 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
     {
         Gen4LevelEntry? requested = null;
         var revision = ++_renderStatusRevision;
-        var status = Workflow.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
+        var status = WindowWorkflowContext.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
             () => !_disposed && revision == _renderStatusRevision && requested is not null && ReferenceEquals(_selected, requested));
         try
         {

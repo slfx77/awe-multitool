@@ -153,7 +153,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     /// <summary>Preserves this pane's diagnostic prefix and error resource on its owning window.</summary>
     /// <param name="ex">The operation failure to report.</param>
     /// <param name="status">Authority captured before the failing work; null preserves diagnostic logging only.</param>
-    private void Report(Exception ex, IWindowWorkflowServices? status)
+    private static void Report(Exception ex, IWindowWorkflowServices? status)
     {
         Console.WriteLine($"[AweMultitool] LevelsTab: {ex}");
         status?.SetStatusResource("Status.LevelsTabxaml.1", ex.Message);
@@ -165,7 +165,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     {
         var entry = LevelList.SelectedItem;
         var catalog = _catalogStatus ?? Workflow.CaptureStatus(() => false);
-        return Workflow.CaptureStatus(catalog,
+        return WindowWorkflowContext.CaptureStatus(catalog,
             () => !_disposed && ReferenceEquals(LevelList.SelectedItem, entry));
     }
 
@@ -175,7 +175,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private IWindowWorkflowServices CapturePreviewStatus(CancellationTokenSource? owner)
     {
         var status = CaptureSelectionStatus();
-        return Workflow.CaptureStatus(status, () => !_disposed && owner is not null &&
+        return WindowWorkflowContext.CaptureStatus(status, () => !_disposed && owner is not null &&
             ReferenceEquals(Volatile.Read(ref _previewCts), owner) && !owner.IsCancellationRequested);
     }
 
@@ -226,7 +226,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     /// <param name="openedRoot">The admitted folder.</param><param name="cancellationToken">Its existing load lifetime.</param>
     /// <param name="status">The original source status authority captured by the folder binding.</param>
     /// <returns>Completion after the current scan publishes its catalog.</returns>
-    private async Task LoadLevelsAsync(string openedRoot, CancellationToken cancellationToken, IWindowWorkflowServices status)
+    private async Task LoadLevelsAsync(string openedRoot, IWindowWorkflowServices status, CancellationToken cancellationToken)
     {
         status.SetStatusResource("Status.LevelsTabxaml.2");
 
@@ -367,18 +367,28 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     /// <param name="sender">The selection or layer control.</param><param name="e">The native control event.</param>
     private async void LevelList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        IWindowWorkflowServices? status = null;
+        IWindowWorkflowServices? discoveryStatus = null;
         try
         {
-            status = CaptureSelectionStatus();
+            discoveryStatus = CaptureSelectionStatus();
             await RefillStoryPickerAsync();
+        }
+        catch (Exception ex)
+        {
+            Report(ex, discoveryStatus);
+            return;
+        }
+
+        IWindowWorkflowServices? previewStatus = null;
+        try
+        {
             var preview = ShowSelectedAsync(preserveCamera: false);
-            status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
+            previewStatus = CapturePreviewStatus(Volatile.Read(ref _previewCts));
             await preview;
         }
         catch (Exception ex)
         {
-            Report(ex, status);
+            Report(ex, previewStatus);
         }
     }
 

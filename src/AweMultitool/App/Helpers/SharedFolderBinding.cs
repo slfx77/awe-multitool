@@ -10,7 +10,7 @@ internal sealed class SharedFolderBinding : IDisposable
 {
     private readonly WindowWorkflowContext _context;
     private readonly ExploreWorkspace _workspace;
-    private readonly Func<string, CancellationToken, IWindowWorkflowServices, Task> _load;
+    private readonly Func<string, IWindowWorkflowServices, CancellationToken, Task> _load;
     private readonly FrameworkElement _owner;
     private readonly Action<string> _showPath;
     private readonly string _tabName;
@@ -30,7 +30,7 @@ internal sealed class SharedFolderBinding : IDisposable
     /// this binding still observes its original task and reports diagnostics, without a second source-only display.</param>
     /// <exception cref="ArgumentNullException">The owning context is null.</exception>
     public SharedFolderBinding(WindowWorkflowContext context, FrameworkElement owner, string tabName, Action<string> showPath,
-        Func<string, CancellationToken, IWindowWorkflowServices, Task> load, bool loadOwnsFailureStatus = false)
+        Func<string, IWindowWorkflowServices, CancellationToken, Task> load, bool loadOwnsFailureStatus = false)
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
@@ -78,7 +78,7 @@ internal sealed class SharedFolderBinding : IDisposable
             var status = _context.CaptureStatus(() => !_disposed && _workspace.Session.IsCurrent(snapshot));
             _showPath(folder);
             token.ThrowIfCancellationRequested();
-            return _load(folder, token, status);
+            return _load(folder, status, token);
         });
     }
 

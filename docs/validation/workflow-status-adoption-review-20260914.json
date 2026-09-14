@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewedUtc": "2026-09-14T19:27:55.912499+00:00",
+  "reviewedUtc": "2026-09-14T19:42:57.631826+00:00",
   "baselineCommit": "2a6e81e3894457350ed16ce4bd41595fdeb05c06",
   "baselineSharedPin": "4a50477cf84aa1ea19525591adcfec8f1bccbb10",
   "sharedImplementationObserved": "64862fdd784cb682b6be75186b8e60c670f30c70",
@@ -17,13 +17,15 @@
     "Per-application thumbnail cache clearing deliberately uses pane/window lifetime authority rather than an unrelated source snapshot. Synchronous pane-setting/diagnostic actions retain their existing pane-scoped window services.",
     "Navigation follows EffectivePresentation rather than desired route/native selection. Source callbacks refresh validity without unconditionally clearing new-source pane slots; explicit window messages are cleared by window source/presentation policy.",
     "Localization uses the existing UiText/window LocalizationController. Stored resource arguments are copied, raw text remains raw, and language refresh does not navigate, rescan or restart playback.",
-    "SharedFolderBinding has an opt-in loadOwnsFailureStatus flag for a loader that reports with narrower request authority before rethrowing. Its observer still preserves the original task and diagnostic callback, but uses a constant-false display predicate so it cannot reauthorize an obsolete direct/catalog request through source-only authority. Default false retains the other consumers exact-source failure presentation; Models adoption is reviewed separately."
+    "SharedFolderBinding has an opt-in loadOwnsFailureStatus flag for a loader that reports with narrower request authority before rethrowing. Its observer still preserves the original task and diagnostic callback, but uses a constant-false display predicate so it cannot reauthorize an obsolete direct/catalog request through source-only authority. Default false retains the other consumers exact-source failure presentation; Models adoption is reviewed separately.",
+    "Analyzer-only follow-up makes the two-argument CaptureStatus helper static, returns the already-created ScopedWindowWorkflowServices concrete type, and moves CancellationToken to the last load-callback parameter. SharedFolderBinding and all five root-owned folder-load delegates plus Scripts LoadCore preserve the same initiating status instance and cancellation token; no new source capture, ownership, or scheduling is introduced."
   ],
   "resolvedReviewFindings": [
     "Gen4 completion previously recaptured the current source after the output picker; both callers now pass their pre-picker authority to the existing export method.",
     "Texture container failure wrappers previously had broader authority than successful publication; both now use the same source/row/option/request service.",
     "Same-entry rendering option changes now invalidate status-only revisions; Audio loop errors retain the actual existing preparation version.",
-    "The optional binding error-observer mode prevents a second source-only footer publication from bypassing a loader-owned narrowed request fault."
+    "The optional binding error-observer mode prevents a second source-only footer publication from bypassing a loader-owned narrowed request fault.",
+    "The d8219a0 Build1 analyzer follow-up retains all reviewed callable identities while repairing static/concrete-return and token-last signatures. XML parameter names still match their declarations; physical UTF-8 CRLF and exact current spans were reverified."
   ],
   "limits": [
     "This review closes status authority gaps; it does not claim removal of preexisting reader whole-file buffering, native renderer catch/clear behavior, separate settings/framework cleanup, or all application migration gates.",
@@ -34,8 +36,8 @@
     {
       "path": "src/AweMultitool/App/Helpers/SharedFolderBinding.cs",
       "bytes": 8923,
-      "physicalSha256": "4f4c2dd5c2818e7bf2616ea80eac45a02266879bb9e73b886a610a2c2bdb811b",
-      "lfSha256": "19790045d7729dc6da6d54a339ff03492b0fd7760acdfa7aca18a3ee47a09d46",
+      "physicalSha256": "505da2d828d8d502a3eeb9424eca651f19e842bb610c36f169c43db1019dd82f",
+      "lfSha256": "9ab94339de62b90bbcfa0679f8832d7820919803338cb3631c656904e809c36c",
       "baselineGitBlobLfSha256": "a8ad14d83a6978409e69479a2479fc7bf6b17b46f07d0d00e46853437245359a",
       "encoding": "UTF-8 without BOM; CRLF",
       "parserRootHasError": false,
@@ -44,9 +46,9 @@
     },
     {
       "path": "src/AweMultitool/App/Helpers/WindowWorkflowContext.cs",
-      "bytes": 5280,
-      "physicalSha256": "2eb313c0e73939e392696b0adea1e3d878e5f141016e671567ab1c4fe14f2ea0",
-      "lfSha256": "2e7bd5b330ab9f65459ad70c5714449a4b9e9c57501e163589aa795819fa6f40",
+      "bytes": 5287,
+      "physicalSha256": "ddb9b2ca1beddbb0401fd8f8581ac8b9d88aef25c084cdbe561a6fecfdb8e712",
+      "lfSha256": "f54e7d347873d211353146ac488677892c1163e5d174064e4ec5bc09ee6b3e80",
       "baselineGitBlobLfSha256": "3d8028ea7fece2d2fe1060d75fc664de13fb44e0a40d38e0e3b563cd4b2159fc",
       "encoding": "UTF-8 without BOM; CRLF",
       "parserRootHasError": false,
@@ -55,9 +57,9 @@
     },
     {
       "path": "src/AweMultitool/App/MainWindow.xaml.cs",
-      "bytes": 32712,
-      "physicalSha256": "f5b8addb7f2caa2aeaf193fb594c9c04a7eac90c65c990587dd18ea0e50eca0c",
-      "lfSha256": "984d4a1aeda97089b2fde42d1ff75db60ff1c72beb730bb332faff6f31c759be",
+      "bytes": 32717,
+      "physicalSha256": "635f1c8c70aa5265d54b8fc6591dc5f7c2c66118e682d2bfa125881ceea6186e",
+      "lfSha256": "541750b7433ee7294399c9dc8fd1a58f756ec09e7e3bdbb3d75f65c41ac72fe5",
       "baselineGitBlobLfSha256": "b13d03bcf1e2e47e4bc3392ed6e33f5ed53cdcf46c1d0d5baa05650d6d250a25",
       "encoding": "UTF-8 without BOM; CRLF",
       "parserRootHasError": true,
@@ -77,9 +79,9 @@
     },
     {
       "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
-      "bytes": 38732,
-      "physicalSha256": "feaead77d3e10832880a961cf12c4931cf7739a000a10514ab91075f0fa728f6",
-      "lfSha256": "fcd0d6b4b3013026a97a76110999bf3ab83ab1b4d2725fa6e38ebda80582f630",
+      "bytes": 38771,
+      "physicalSha256": "2736e0d02fc0fddc40cc6c17d014463fd5fdacdc998236a033134df14d6d65b3",
+      "lfSha256": "58b401d90efaf16bfcd53302a4ab845a9b04caa5e5ed10b567b629dc299346a7",
       "baselineGitBlobLfSha256": "104b796dbcdb816b2680679d77317a7a50dd8cdf3f980df82d2c4673f842156d",
       "encoding": "UTF-8 without BOM; CRLF",
       "parserRootHasError": true,
@@ -99,9 +101,9 @@
     },
     {
       "path": "src/AweMultitool/App/Tabs/Gen4Tab.xaml.cs",
-      "bytes": 13333,
-      "physicalSha256": "0caef21d8b16ecb98495b27624f7035bcf94764b739005d6fca2a17d63d898a8",
-      "lfSha256": "e24bca1c148b7c2bf7bc05e062fea94f6002e67f500752b75495d81fe452bf04",
+      "bytes": 13346,
+      "physicalSha256": "482cf46a8c34c3462f5805f4cce3e9e43574468a9ddcfe877f73056187ec0d0f",
+      "lfSha256": "1fd60a73841dfb3ea3ea037f2f1ee90546626e688ff3343ac84b082366245dcb",
       "baselineGitBlobLfSha256": "60b72e49ff69a64842598a58adbcbaf1f2ad474c71c8f2653b8c7849430b907c",
       "encoding": "UTF-8 without BOM; CRLF",
       "parserRootHasError": true,
@@ -121,9 +123,9 @@
     },
     {
       "path": "src/AweMultitool/App/Tabs/ScenesTab.Layers.cs",
-      "bytes": 6156,
-      "physicalSha256": "2dccca84e8b77b914754fdfa7990320ffd794d6d291d53ce1b43e76c73ff9097",
-      "lfSha256": "355a2e20f2329c73ad3870908b7304713b93ade1c7760fcf18b995c0195467b2",
+      "bytes": 6169,
+      "physicalSha256": "f228b44da05a5c3b3d67d047c49d568c44852042cc240430aa82e92039592c20",
+      "lfSha256": "2ce4ecd47938c840cd79ffb02b99209e3f44a087950b95372e1640e98f300b00",
       "baselineGitBlobLfSha256": "88f382d86ecb358c754541e6bc05ac688e12987b0460360d52d4f31c7437aaab",
       "encoding": "UTF-8 without BOM; CRLF",
       "parserRootHasError": false,
@@ -132,9 +134,9 @@
     },
     {
       "path": "src/AweMultitool/App/Tabs/ScenesTab.xaml.cs",
-      "bytes": 15230,
-      "physicalSha256": "1d9113396bfafa7235e7adee9afb424331f16b4935b71445cbe91c12d161fbbd",
-      "lfSha256": "aa62f967c58a6b2711311c3fa753d3841a2e5b4e86399ea8e9d8030de0dc68de",
+      "bytes": 15243,
+      "physicalSha256": "49bd29ae56f72b320c62c1c496908bb8eda099594ff2d2018623ff9654c5b529",
+      "lfSha256": "921d2e0c7fecfa021b1b242910ac5c1b3cac826ce9e190afd5ff21d321d0885f",
       "baselineGitBlobLfSha256": "760f68421cb42d71e702c1d1cbd74e4f811bd1cf3f3db87557062ac48dcd1a47",
       "encoding": "UTF-8 without BOM; CRLF",
       "parserRootHasError": true,
@@ -155,8 +157,8 @@
     {
       "path": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
       "bytes": 18938,
-      "physicalSha256": "56d39b991ebf346e196fb3195cd0cd631d09a0ea3357680516ae73257c2870f2",
-      "lfSha256": "fe531afea6b84f83577ec8e9fb49c86b66120c45addfe91301f2192371e9645a",
+      "physicalSha256": "9b7c75cd5697552f34172745cbe235f7f04f5feedc8e4d386f95647683e69f4a",
+      "lfSha256": "9a8df574e98dc340591597d7f3ed24c204b8a999d1cf00ceaf71775e327e0a7a",
       "baselineGitBlobLfSha256": "3c537bd6b9330227e3f8cd635a973b87adfc695d3861aaed35b26fde17bc8adb",
       "encoding": "UTF-8 without BOM; CRLF",
       "parserRootHasError": true,
@@ -176,9 +178,9 @@
     },
     {
       "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
-      "bytes": 28075,
-      "physicalSha256": "554ca3497db6dbb5728633514f9906ac35985c109b05db5e4e9775e48aeac627",
-      "lfSha256": "2d50c81fd649f43fa19230aa3373f9802c4191bc4e4eb6054a98971facce8aa6",
+      "bytes": 28101,
+      "physicalSha256": "aa5b436f1cd651e2cdd6c46bccc816b8ae309978970a9041d4e205afc8bc9367",
+      "lfSha256": "985c6155739beff50a8dc00c2abcb6e5bbfc49d812e4c763999983712340c7ea",
       "baselineGitBlobLfSha256": "6f605f59c9c654d39bc5f51b88c3a14337f8b0a6465abcb470fa7764bf265a1b",
       "encoding": "UTF-8 without BOM; CRLF",
       "parserRootHasError": true,
@@ -195,8 +197,8 @@
       "occurrence": 0,
       "line": 32,
       "endLine": 45,
-      "physicalSourceSha256": "e381c8b7345a0e9a5e8a246a13750d1c99f5e6419631480afb343740c5332684",
-      "lfSourceSha256": "786d1e073a0431b7d28bf6fcd516f0252bdd10babbd0f91fa6b1a43837c6fa14",
+      "physicalSourceSha256": "100345c97d974810c501e6bce1fc546f7d62b24703bb156512bd369e834e07f0",
+      "lfSourceSha256": "5a6f9ae4a4b5437b831fb09c0c83f0edd3253bcfe329cf5bb13a09936032cc66",
       "baselineLfSourceSha256": "ae73ac57625f59024d88242a89fe49f7eb612ca4a49d0320ce846f0d94e07c1b",
       "change": "modified",
       "inputVariables": [
@@ -269,8 +271,8 @@
       "occurrence": 0,
       "line": 67,
       "endLine": 83,
-      "physicalSourceSha256": "83d3b8a96630fce280191430534d5a9b04b1407fde2d3c6f7d41931107613c03",
-      "lfSourceSha256": "fb2e5bb1c8fc5198aec18b48bb06db9a4158dde813ee1ab6ec26991f0b33b493",
+      "physicalSourceSha256": "a4ac14febad6a32bb3d38f57a1bfa3f24f6d3ea30568c0f79df3d626003c4bce",
+      "lfSourceSha256": "7513568edc98292e53bca00fd9e59ede3cd7992fb03831ec6c357a00ecb208c0",
       "baselineLfSourceSha256": "8b964ca5f0bf48003c381021bfdebde44516060a763ece1487ff3a22cb8599ae",
       "change": "modified",
       "inputVariables": [
@@ -306,8 +308,8 @@
       "occurrence": 0,
       "line": 74,
       "endLine": 82,
-      "physicalSourceSha256": "fd706c31eeff7c6d89bb4fe616d149772ac08340ff0007dbc44cf3e5565012d7",
-      "lfSourceSha256": "b40152ae4f27bb655c8386a25ec74e106278ee461d7842299ec161baa962b6a2",
+      "physicalSourceSha256": "a30f403cd8215a11d6493b3e120843b4c4c787c78f6a98cacff4c1b4f286c331",
+      "lfSourceSha256": "6e63d58ad3055735fe5d64f6872d503b5de40f797b82bae3de0328af31229549",
       "baselineLfSourceSha256": "3b7f6f5e51abfbe1615a83baf132d8e2f4899c69df00f9b587aa2208b2ac8a31",
       "change": "modified",
       "inputVariables": [
@@ -565,8 +567,8 @@
       "occurrence": 1,
       "line": 59,
       "endLine": 66,
-      "physicalSourceSha256": "ef87a3dd427212d501ea8f7531ea1d60d5ad12791ae0216cd7186ac6f2f2aad8",
-      "lfSourceSha256": "74a54c301a82f0fb2aa348d4dadbfd0d807bb7ba71c01c4e708a6e734beb8374",
+      "physicalSourceSha256": "0b3b2e6faf8cf48d1232d8f5a71c1e8a70640a81775f821ba4c8dc5f3d53a38e",
+      "lfSourceSha256": "68dbe1965ad3de2c5b5206a662e90f8ae1b1c88a42e85562de6491c1392e5dd1",
       "baselineLfSourceSha256": null,
       "change": "added",
       "inputVariables": [
@@ -1120,8 +1122,8 @@
       "occurrence": 0,
       "line": 122,
       "endLine": 124,
-      "physicalSourceSha256": "78009b8daa436e5c72583ca301e16629f87c1e08fe3e2eacefba12e3d7d47051",
-      "lfSourceSha256": "22ebebb4d375d7d93aac1b56722ddb8e1d97e128980796b4dbfc7ce44f635126",
+      "physicalSourceSha256": "10ab7a47d30871b808cb14c5c9fb6b3da3ec7191e7285cb87e4b0973196d8008",
+      "lfSourceSha256": "afa6d17c3f0c842132b63c6d13c700a2cc00e109d127472a030fc7caa9278e8c",
       "baselineLfSourceSha256": null,
       "change": "added",
       "inputVariables": [
@@ -1860,8 +1862,8 @@
       "occurrence": 0,
       "line": 258,
       "endLine": 267,
-      "physicalSourceSha256": "c7878537fc9e76ce9b57584fa19f3b5e207cd51bdd53217ec3771599bfa2a3c2",
-      "lfSourceSha256": "eda71cb91aefcf2eb9730eb999ab41ad8b731fd1d04e53f4a73b087af3dd4e6f",
+      "physicalSourceSha256": "3b2e7b70e65599f642f5b1271e4b91cd4da2dd7fec5407aadf87aaa0faf1c914",
+      "lfSourceSha256": "e5c27a8d4f6b63b9e68b3394a1856583c0a50e4487e9f157160e72f0ce5b10df",
       "baselineLfSourceSha256": "b87b90bc6665b26482f21d2bbff6006b561e0aed2bcefb029dff8a13d12f4bd5",
       "change": "modified",
       "inputVariables": [
@@ -2082,8 +2084,8 @@
       "occurrence": 0,
       "line": 425,
       "endLine": 441,
-      "physicalSourceSha256": "5dda0462cf5203e399ed44bbe3889da45e54be5df06a90872fcf89682cfbbb41",
-      "lfSourceSha256": "c6360d6fa677a91f1276bbc926342463e99a8ec9a98340fed02422a39d5ecdeb",
+      "physicalSourceSha256": "76e13ff8895563aa78ebf0d70c3501baa779b8b655d0a0d1c1e25826839db1ef",
+      "lfSourceSha256": "083db0f012adcd19273d3ec1ba85506bfbb13207a5a9b82dac2efc0f6d8bff5b",
       "baselineLfSourceSha256": "3184a40bafad46734882c8503b81d3812f33e58607da1b9f797f87c5432443a1",
       "change": "modified",
       "inputVariables": [
@@ -2304,8 +2306,8 @@
       "occurrence": 0,
       "line": 723,
       "endLine": 737,
-      "physicalSourceSha256": "fb37482fda56be79f02d9709a3cd0adb63223e925e25d3b993f6e7bf03186300",
-      "lfSourceSha256": "f3fbe429944001c29b91679eb5eaef6af5c226802a9c61a4ca0e1dcf17c65630",
+      "physicalSourceSha256": "bd950ee46d78cb7d4b88939dd3af916a1393de61d57de52bdf85dbcccd4bdff0",
+      "lfSourceSha256": "24091882a31e909515bfac1870ce1fb7591f5b0a8bc165fc28e665ad94fcd8d0",
       "baselineLfSourceSha256": "b61317b3241fa23afaf7dff7934089e50d9a9e251708f7e54ddfba7120b12752",
       "change": "modified",
       "inputVariables": [
@@ -2637,8 +2639,8 @@
       "occurrence": 0,
       "line": 131,
       "endLine": 149,
-      "physicalSourceSha256": "9f3f04984443ee48ba7ad7831ea778e3299d14684e56a1b719c118dc594ec5e3",
-      "lfSourceSha256": "8ef3b6ea1dc9baf71b2006c7bcb605d6c133a8ef6e82edb111473a04931fdd0b",
+      "physicalSourceSha256": "7ddaf2e88b064c13200ff2d87e1a706d69931b6dd91e9a5b5184f171609bbee2",
+      "lfSourceSha256": "01d21d689140a87270405a9a389bf84195a1339791f4fdbae71ad713309273e0",
       "baselineLfSourceSha256": "bf3662ebd39e3d0dea794f9a4ff8fe20c5abb549ddfb0ca870635e8322441e05",
       "change": "modified",
       "inputVariables": [
@@ -2822,8 +2824,8 @@
       "occurrence": 0,
       "line": 239,
       "endLine": 281,
-      "physicalSourceSha256": "c9b8260988f86e12c868bbd8fa0fdd4d172a23bccde87a247a980dea7d3e643e",
-      "lfSourceSha256": "24f0d51e0df8cdca94b40e770010c1437a3d5f3d5d7f4810e0aabcafb103c219",
+      "physicalSourceSha256": "f5c9d87585ead5745e3584fe60168114c0ec3cf13ee7faf5166b6acde66dcaae",
+      "lfSourceSha256": "851ed9024b7f67007149722aa9d4d7d120bf3fc4805df111dbbd18bbd902fe83",
       "baselineLfSourceSha256": "793d4c83600d42813bef34603b4eae015d7b78be067ce149bcf6061f3cde5cb5",
       "change": "modified",
       "inputVariables": [
@@ -3081,8 +3083,8 @@
       "occurrence": 0,
       "line": 139,
       "endLine": 172,
-      "physicalSourceSha256": "7718de89759f60be0209f2b276fa83d2ccfdae59e957d0ef99d56040280c83c9",
-      "lfSourceSha256": "1a8814e8358c1e42af0f585f879a5ac66de520cf36faf7ff09602b62a9af9614",
+      "physicalSourceSha256": "68c45f1384998c5d89f49a7c0e7ffd4e3fe357bd5a738806d614f1b4daba6384",
+      "lfSourceSha256": "e9487d414fcadca8699a47150074f62125e85c66eb8ced79f79200e193685283",
       "baselineLfSourceSha256": "ae805d74564762c53209b6ce7c227d6df45380047045dc032ab9c58e7e08c4c0",
       "change": "modified",
       "inputVariables": [
@@ -3229,8 +3231,8 @@
       "occurrence": 0,
       "line": 157,
       "endLine": 179,
-      "physicalSourceSha256": "0fac7fd1964aa6cb113d112929ea210b4241a46990b01eb6e36cea585b237a6b",
-      "lfSourceSha256": "94aa1c07a8ba2f52ceb67c32036ab72de5f48ac3ea2c2840647a67b41e18b7e4",
+      "physicalSourceSha256": "2b1a0ae6f97d8f22dabf7ddde015b1c6ca7e422f570c4c892ad8fd7cbb9fd00c",
+      "lfSourceSha256": "6df5c37705a817a289c1b0cc17cde40b7614f7b4223b9a7686b1c500fe8b62f5",
       "baselineLfSourceSha256": "79fcd793e33229422db88ffb35c11d3757a828ae056a8282e85acd95f2bad5dc",
       "change": "modified",
       "inputVariables": [
@@ -3414,8 +3416,8 @@
       "occurrence": 0,
       "line": 218,
       "endLine": 285,
-      "physicalSourceSha256": "39c64b68ad27b0a100137074322f77997c95b08801411359da5fac222993118d",
-      "lfSourceSha256": "90d252830a6ef68909dec96b3af986adfc7d6ef3fadfffc361672405502f7469",
+      "physicalSourceSha256": "2faa2edbd950513c290d573dc532e1f1a3877c7ef7c6f9b8aafb49bb59026c63",
+      "lfSourceSha256": "01e2a15bbc75c60be0c60ff800d653c8467545b5073415054c7e3a037bb05bf7",
       "baselineLfSourceSha256": "666117a8b62d2df0c1a75b74674c1bdd754f033f777dea73d1d4e970acdb9d67",
       "change": "modified",
       "inputVariables": [
@@ -3710,8 +3712,8 @@
       "occurrence": 0,
       "line": 126,
       "endLine": 131,
-      "physicalSourceSha256": "d9760ce4cce6c9f8752fc408448da61fa002d4fc4baca9f2757eb92d811fde75",
-      "lfSourceSha256": "e84a4ebed84e3c5656377bcae8fd8278b816b3a28b1bf2d214f94aedfbb1f1d7",
+      "physicalSourceSha256": "40dc2e3ffb6747f40c9162b624579183b58029c33286a8e00366fb6770681541",
+      "lfSourceSha256": "748d4e1ff4ed8492afbac58ccbd395da334925d945be1092fd9c4e5de74834ff",
       "baselineLfSourceSha256": "88e961489a1892cc80263906033cdfd370d4140a65ed0eb276677f2d74e335e2",
       "change": "modified",
       "inputVariables": [
@@ -3747,8 +3749,8 @@
       "occurrence": 0,
       "line": 137,
       "endLine": 197,
-      "physicalSourceSha256": "c09a5fad029d3f175c2eadcb47cfded40449388d0f5f8384cedb71948d978ec8",
-      "lfSourceSha256": "d84e2e5d3e397a4cbf916e8c19a35572e33ba014c5b01718833ad17ea5117853",
+      "physicalSourceSha256": "9d8ae7886ba63665e34e02cc6312fbf74d5de03df6fb35257d5bbc3a28348456",
+      "lfSourceSha256": "cb38fd97d19aa730d34ca7154b97d6ce726d4dd18e835a875ec139ceaa88e198",
       "baselineLfSourceSha256": "a4f23a87a1e5eb4e08bcd99d4daa27889fb1be077946b8aff89f3a65e3529091",
       "change": "modified",
       "inputVariables": [
@@ -4302,8 +4304,8 @@
       "occurrence": 0,
       "line": 262,
       "endLine": 308,
-      "physicalSourceSha256": "c70b8dbd8213bd581d1d6379acefaea823bd68040f2451603609f28f2a07844d",
-      "lfSourceSha256": "bfaec424525f9ce619715426aed0dbcf6922fbf6a129bc0e6ba96450b410eba1",
+      "physicalSourceSha256": "e00e5fc4adacfa49a9d5244aefd786b7070d918b5370f5454bf50425f0e462ae",
+      "lfSourceSha256": "2c5dbf5741442e5bd91c17cda7599f6e2c9d39a72bbc8df48f053d7f42729da9",
       "baselineLfSourceSha256": "00ec5ed463b3382959f8cb5118182ba2184f7d99438e34a998d16592cae0c379",
       "change": "modified",
       "inputVariables": [
@@ -4524,8 +4526,8 @@
       "occurrence": 0,
       "line": 354,
       "endLine": 362,
-      "physicalSourceSha256": "f5e4e67a14516301ba572f742a88874acde192a714b20b94e1f4d9a6f3f16109",
-      "lfSourceSha256": "eefdede2b3774a316d0b72edb3bd96b82c913ccb53c5bdfcfbf0f2135796ccf9",
+      "physicalSourceSha256": "c6e2b9bdcae312b2c054771b13def40000b04d3af0fceca78d119ca273109c97",
+      "lfSourceSha256": "1f2f3c5731f1be335674ca201d07b545cb948d7964c4c3d0fe7ee4ad2525e924",
       "baselineLfSourceSha256": null,
       "change": "added",
       "inputVariables": [
@@ -4857,8 +4859,8 @@
       "occurrence": 0,
       "line": 506,
       "endLine": 554,
-      "physicalSourceSha256": "0ba674355dd13dd3960dfdde2a7dc6795c732c6a6bb7e21459de44b46cb18cb1",
-      "lfSourceSha256": "70a0960e1ba5be543a406f42e99a541bcd681f89074fed9144890284340fb513",
+      "physicalSourceSha256": "79aac9bdb8e051b9794b89e6f54b344b08e44d4b5ff28ae9453e3ed5054bf9ac",
+      "lfSourceSha256": "3e82a1b0a42fa64599192d00ca52b86bb97c05365c63d77a4cb232a6fa21be8d",
       "baselineLfSourceSha256": "d106cc0142690f36039aa8fc8316d8eb5c0f3ab6364f46bb1b08a1d5d3d392a1",
       "change": "modified",
       "inputVariables": [
@@ -5038,8 +5040,39 @@
   },
   "validation": {
     "source": "All fourteen current and baseline files parse without tree-sitter ERROR/missing leaves; CRLF and UTF-8 byte expectations verified. No SDK or GUI performed by this review.",
-    "compiler": "Pending root build of committed consumer and adopted Shared pin.",
+    "compiler": "Historical committed d8219a0 Build1 passed with 64 warnings and 0 errors. The current analyzer-only candidate has not been compiled; root follow-up build of its committed consumer and exact Shared pin remains pending.",
     "nativeAwe": "Pending exact source/payload routing-status-v2 run and root screenshot/footer review.",
-    "compatibility": "No changes to CLI contracts, exporter algorithms/options, cancellation statements or native playback ownership in this slice."
+    "compatibility": "No changes to CLI contracts, exporter algorithms/options, cancellation statements or native playback ownership in this slice.",
+    "historicalAweBuild1": {
+      "sourceCommit": "d8219a0bffeef528113025b7eddf098e9eb6d3c8",
+      "sharedPin": "64862fdd784cb682b6be75186b8e60c670f30c70",
+      "result": "passed",
+      "warnings": 64,
+      "errors": 0,
+      "sdkSeconds": 85.84,
+      "wallSeconds": 88.943,
+      "pdbPairs": 6,
+      "runtimeFiles": 641,
+      "runtimeBytes": 249090117,
+      "receiptDirectory": "C:/dev/Multitool/Multitool.Shared/TestOutput/archive-waveform-20260914/WorkflowStatusAwtGuiBuild1",
+      "interpretation": "16 new application diagnostics prompted the subsequent analyzer-only repair; three existing CA1068 messages changed with appended status parameters. This historical build predates the current hash set and provides no GUI acceptance."
+    },
+    "analyzerFollowup": {
+      "comparisonCommit": "d8219a0bffeef528113025b7eddf098e9eb6d3c8",
+      "reviewedSpansChanged": 18,
+      "reviewedSpansHashIdentical": 112,
+      "unchangedUnreviewedSpansVerified": 194,
+      "callableAdditionsOrRemovals": 0,
+      "syntax": "Current, comparison, and original-baseline files have no tree-sitter ERROR or missing leaves. Parser root flags are recorded individually rather than treated as compiler evidence.",
+      "xml": "Changed declarations retain their existing XML documentation and matching parameter names; whole-file hashes include those comments.",
+      "compiler": "Pending root build after checkpoint.",
+      "nativeAwe": "Pending exact source/payload routing-status-v2 run.",
+      "independentReview": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/awt-post-gui-20260914/workflow-status-analyzer-independent-review-20260914.md",
+        "bytes": 4234,
+        "sha256": "38f2333937221e0916dd53bd8ce43170c6ceadce8d26f864ce9f185a3e4b9165",
+        "result": "No blocking finding in the independent source review; not SDK or GUI evidence."
+      }
+    }
   }
 }

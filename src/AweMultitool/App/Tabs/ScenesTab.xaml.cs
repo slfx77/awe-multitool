@@ -154,7 +154,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
     /// <param name="cancellationToken">The source lifetime, independent of navigation.</param>
     /// <param name="status">Status authority captured by the existing folder binding.</param>
     /// <returns>The existing latest-only catalog job.</returns>
-    private Task LoadAsync(string root, CancellationToken cancellationToken, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status)
+    private Task LoadAsync(string root, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status, CancellationToken cancellationToken)
     {
         // A folder change invalidates every path-backed piece of state immediately. The scan is
         // latest-only because two folder picks can overlap; only the newest folder may repopulate
@@ -225,7 +225,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
         SceneEntry? requested = null;
 
         var revision = ++_renderStatusRevision;
-        var status = Workflow.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
+        var status = WindowWorkflowContext.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
             () => !_disposed && revision == _renderStatusRevision && requested is not null && ReferenceEquals(_selected, requested));
         try
         {

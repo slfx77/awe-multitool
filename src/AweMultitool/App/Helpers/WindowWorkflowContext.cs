@@ -56,7 +56,7 @@ internal sealed class WindowWorkflowContext
     /// <returns>Services retaining both the original authority and the new request predicate.</returns>
     /// <exception cref="ArgumentNullException">Either argument is null.</exception>
     /// <exception cref="ArgumentException">The services do not carry registered pane authority.</exception>
-    internal IWindowWorkflowServices CaptureStatus(IWindowWorkflowServices captured, Func<bool> isCurrent)
+    internal static IWindowWorkflowServices CaptureStatus(IWindowWorkflowServices captured, Func<bool> isCurrent)
     {
         ArgumentNullException.ThrowIfNull(captured);
         ArgumentNullException.ThrowIfNull(isCurrent);

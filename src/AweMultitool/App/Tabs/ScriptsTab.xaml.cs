@@ -123,9 +123,9 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     /// <param name="cancellationToken">The corresponding source snapshot lifetime.</param>
     /// <param name="status">Status authority captured when the source load was admitted.</param>
     /// <returns>The scan observed by the folder binding and retained for shutdown.</returns>
-    private Task LoadAsync(string root, CancellationToken cancellationToken, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status)
+    private Task LoadAsync(string root, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status, CancellationToken cancellationToken)
     {
-        var task = LoadCoreAsync(root, cancellationToken, status);
+        var task = LoadCoreAsync(root, status, cancellationToken);
         TrackDialogue(task);
         return task;
     }
@@ -134,7 +134,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     /// <param name="root">The source folder to scan.</param>
     /// <param name="cancellationToken">The snapshot lifetime, independent of the temporary scan token.</param>
     /// <param name="status">The initiating source's retained status authority.</param>
-    private async Task LoadCoreAsync(string root, CancellationToken cancellationToken, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status)
+    private async Task LoadCoreAsync(string root, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status, CancellationToken cancellationToken)
     {
         if (_disposed) return;
         await using var lease = _folder?.AcquireCurrent();

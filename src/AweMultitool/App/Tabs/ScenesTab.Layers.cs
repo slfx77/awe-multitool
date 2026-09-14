@@ -145,7 +145,7 @@ public sealed partial class ScenesTab
         }
 
         var revision = ++_renderStatusRevision;
-        var status = Workflow.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
+        var status = WindowWorkflowContext.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
             () => !_disposed && revision == _renderStatusRevision && ReferenceEquals(_selected, entry));
         try
         {

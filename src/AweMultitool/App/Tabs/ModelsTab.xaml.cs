@@ -190,7 +190,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <summary>Preserves this pane's diagnostic prefix and error resource on its owning window.</summary>
     /// <param name="ex">The operation failure to report.</param>
     /// <param name="status">Authority captured before the failing work; null preserves diagnostic logging only.</param>
-    private void Report(Exception ex, IWindowWorkflowServices? status)
+    private static void Report(Exception ex, IWindowWorkflowServices? status)
     {
         Console.WriteLine($"[AweMultitool] ModelsTab: {ex}");
         status?.SetStatusResource("Status.ModelsTabxaml.1", ex.Message);
@@ -202,7 +202,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         var entry = ModelList.SelectedItem;
         var catalog = _catalogStatus ?? Workflow.CaptureStatus(() => false);
-        return Workflow.CaptureStatus(catalog,
+        return WindowWorkflowContext.CaptureStatus(catalog,
             () => !_disposed && ReferenceEquals(ModelList.SelectedItem, entry));
     }
 
@@ -212,7 +212,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private IWindowWorkflowServices CapturePreviewStatus(CancellationTokenSource? owner)
     {
         var status = CaptureSelectionStatus();
-        return Workflow.CaptureStatus(status, () => !_disposed && owner is not null &&
+        return WindowWorkflowContext.CaptureStatus(status, () => !_disposed && owner is not null &&
             ReferenceEquals(Volatile.Read(ref _previewCts), owner) && !owner.IsCancellationRequested);
     }
 
@@ -432,11 +432,11 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <remarks>This callback exclusively owns catalog failure display; the binding still logs and observes the original fault.
     /// Cancellation propagates without error status. A failed status publisher preserves both failures.</remarks>
     /// <exception cref="AggregateException">Both catalog loading and its status publication fail.</exception>
-    private async Task LoadModelsAsync(string root, CancellationToken cancellationToken, IWindowWorkflowServices status)
+    private async Task LoadModelsAsync(string root, IWindowWorkflowServices status, CancellationToken cancellationToken)
     {
         var request = new object();
         _catalogStatusRequest = request;
-        status = Workflow.CaptureStatus(status, () => !_disposed && ReferenceEquals(_catalogStatusRequest, request));
+        status = WindowWorkflowContext.CaptureStatus(status, () => !_disposed && ReferenceEquals(_catalogStatusRequest, request));
         _catalogStatus = status;
         try
         {
@@ -1226,8 +1226,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             {
                 var snapshot = sourceLease.Snapshot;
                 _nativeFailureFallback = (failedDocument, failedSource, request, failure) =>
-                    HandleNativeFailureAsync(result, entry, path, cts, token, snapshot, completion,
-                        failedDocument, failedSource, request, failure, status);
+                    HandleNativeFailureAsync(result, entry, path, cts, snapshot, completion,
+                        failedDocument, failedSource, request, failure, status, token);
                 NativeModelHost.Visibility = Visibility.Visible;
                 ModelViewer.Visibility = Visibility.Collapsed;
                 try
@@ -1254,7 +1254,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 ModelViewer.Visibility = Visibility.Visible;
             }
             _nativeFailureFallback = null;
-            await ShowPreparedBrowserAsync(result, entry, path, cts, token, sourceLease?.Snapshot, propagateFailure, status);
+            await ShowPreparedBrowserAsync(result, entry, path, cts, sourceLease?.Snapshot, propagateFailure, status, token);
         }
         catch (OperationCanceledException exception)
         {
@@ -1306,8 +1306,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <returns>Full fallback or deferred-inactive completion, including release of its fresh source lease.</returns>
     /// <param name="status">The original preview status authority retained through native fallback and inactive deferral.</param>
     private async Task HandleNativeFailureAsync(ModelPreviewPreparation result, ModelEntry entry, string path,
-        CancellationTokenSource cts, CancellationToken token, BrowserSnapshot snapshot, Task initialCompletion,
-        ModelDocument failedDocument, BrowserSnapshot failedSource, long request, Exception failure, IWindowWorkflowServices status)
+        CancellationTokenSource cts, BrowserSnapshot snapshot, Task initialCompletion,
+        ModelDocument failedDocument, BrowserSnapshot failedSource, long request, Exception failure,
+        IWindowWorkflowServices status, CancellationToken token)
     {
         if (!IsCurrentPreparation(result, entry, cts, token, snapshot) ||
             !ReferenceEquals(result.Document, failedDocument) || !ReferenceEquals(snapshot, failedSource) ||
@@ -1321,7 +1322,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         WritePreviewDiagnostic(failure);
         await _nativePresenter.ClearAsync();
         if (!IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
-        await ShowPreparedBrowserAsync(result, entry, path, cts, token, snapshot, propagateFailure: false, status);
+        await ShowPreparedBrowserAsync(result, entry, path, cts, snapshot, propagateFailure: false, status, token);
     }
 
     /// <summary>Reacquires the exact still-current source when an inactive pane later resumes its prepared fallback.</summary>
@@ -1332,11 +1333,11 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <returns>The resumed presentation and its source-lease cleanup.</returns>
     /// <param name="status">The original preview status authority retained through native fallback and inactive deferral.</param>
     private async Task ResumePreparedBrowserAsync(ModelPreviewPreparation result, ModelEntry entry, string path,
-        CancellationTokenSource cts, CancellationToken token, BrowserSnapshot? snapshot, bool propagateFailure, IWindowWorkflowServices status)
+        CancellationTokenSource cts, BrowserSnapshot? snapshot, bool propagateFailure, IWindowWorkflowServices status, CancellationToken token)
     {
         if (!IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
         await using var lease = snapshot?.AcquireLease();
-        await ShowPreparedBrowserAsync(result, entry, path, cts, token, snapshot, propagateFailure, status);
+        await ShowPreparedBrowserAsync(result, entry, path, cts, snapshot, propagateFailure, status, token);
     }
 
     /// <summary>Publishes a prepared browser fallback only while its pane is active, preserving source and request guards.</summary>
@@ -1347,10 +1348,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <returns>Completed loading or inactive deferral; the caller retains its lease throughout.</returns>
     /// <param name="status">The original preview status authority retained through native fallback and inactive deferral.</param>
     private async Task ShowPreparedBrowserAsync(ModelPreviewPreparation result, ModelEntry entry, string path,
-        CancellationTokenSource cts, CancellationToken token, BrowserSnapshot? snapshot, bool propagateFailure, IWindowWorkflowServices status)
+        CancellationTokenSource cts, BrowserSnapshot? snapshot, bool propagateFailure, IWindowWorkflowServices status, CancellationToken token)
     {
         if (!IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
-        Func<Task> resume = () => ResumePreparedBrowserAsync(result, entry, path, cts, token, snapshot, propagateFailure, status);
+        Func<Task> resume = () => ResumePreparedBrowserAsync(result, entry, path, cts, snapshot, propagateFailure, status, token);
         if (!_presentationActive) { _resumeBrowserPreview = resume; return; }
         var (glb, triangles) = await Task.Run(() => result.GetGlb(token), token);
         token.ThrowIfCancellationRequested();

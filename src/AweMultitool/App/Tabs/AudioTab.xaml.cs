@@ -255,7 +255,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     /// <param name="cancellationToken">Cancellation from the exact source generation.</param>
     /// <param name="status">Status authority captured when this exact source load was admitted.</param>
     /// <returns>The scan and catalog-publication task retained through teardown.</returns>
-    private Task LoadAsync(string root, CancellationToken cancellationToken, IWindowWorkflowServices status)
+    private Task LoadAsync(string root, IWindowWorkflowServices status, CancellationToken cancellationToken)
     {
         if (_disposed) return Task.CompletedTask;
         ResetForRootChange();
@@ -428,7 +428,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             SoundList.SelectedItem is not AudioEntryRow entry || ReferenceEquals(entry, _previewItem) ||
             !_groups.VisibleItems.Any(group => _groupRows[group].Filter.VisibleItems.Contains(entry))) return;
         var revision = ++_selectionStatusRevision;
-        var status = Workflow.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
+        var status = WindowWorkflowContext.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
             () => !_disposed && revision == _selectionStatusRevision && ReferenceEquals(_previewItem, entry));
         try
         {
@@ -723,13 +723,13 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     private async void Loop_Click(object sender, RoutedEventArgs e)
     {
         var selected = _selected;
-        var status = Workflow.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
+        var status = WindowWorkflowContext.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
             () => !_disposed && ReferenceEquals(_selected, selected));
         try
         {
             var preparation = PreparePlaybackAsync(AudioPlayback.IsPresentationActive);
             var version = _playbackVersion;
-            status = Workflow.CaptureStatus(status, () => version == _playbackVersion);
+            status = WindowWorkflowContext.CaptureStatus(status, () => version == _playbackVersion);
             Track(preparation);
             await preparation;
         }

@@ -259,7 +259,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     /// <param name="status">Status authority captured for the initiating source.</param>
     /// <returns>Completion after catalog publication and the initial container selection.</returns>
     /// <exception cref="OperationCanceledException">Source replacement or retirement canceled the scan.</exception>
-    private async Task LoadAsync(string root, CancellationToken cancellationToken, IWindowWorkflowServices status)
+    private async Task LoadAsync(string root, IWindowWorkflowServices status, CancellationToken cancellationToken)
     {
         if (_disposed) return;
         cancellationToken.ThrowIfCancellationRequested();
@@ -356,7 +356,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         var revision = ++_containerStatusRevision;
         var row = SourceList.SelectedItem;
         var recovered = RecoveredCheckBox.IsChecked == true;
-        return Workflow.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
+        return WindowWorkflowContext.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
             () => !_disposed && revision == _containerStatusRevision &&
                   ReferenceEquals(SourceList.SelectedItem, row) && (RecoveredCheckBox.IsChecked == true) == recovered);
     }
@@ -511,7 +511,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             return;
         }
 
-        var status = Workflow.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
+        var status = WindowWorkflowContext.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
             () => !_disposed && ReferenceEquals(_previewItem, focused));
         try
         {

@@ -119,7 +119,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <param name="paneId">The registered pane that owns the message.</param>
     /// <param name="isCurrent">Captured source or request validity, rechecked by the shared controller.</param>
     /// <returns>Borrowed pickers and localization with scoped status and diagnostic-only failure forwarding.</returns>
-    private IWindowWorkflowServices CreateStatusServices(string paneId, Func<bool> isCurrent) =>
+    private ScopedWindowWorkflowServices CreateStatusServices(string paneId, Func<bool> isCurrent) =>
         new ScopedWindowWorkflowServices(_workflows.Window, _workflowStatus.CreateReporter(paneId, isCurrent),
             LogWorkflowFailure, static exception => WorkflowStatusMessage.Resource("Status.TabChrome.1", exception.Message));
 

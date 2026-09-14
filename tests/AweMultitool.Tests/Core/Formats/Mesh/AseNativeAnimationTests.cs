@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using System.Text;
 using AweMultitool.Core.Formats.Mesh.Ase;
@@ -141,7 +142,7 @@ public sealed class AseNativeAnimationTests
             .Append("\" *MATERIAL_REF 0 *MESH_ANIMATION {\n");
         foreach (var (time, apex) in frames)
         {
-            text.Append(FormattableString.Invariant($$"""
+            text.Append(string.Create(CultureInfo.InvariantCulture, $$"""
                 *MESH {
                     *TIMEVALUE {{time}}
                     *MESH_NUMVERTEX 3

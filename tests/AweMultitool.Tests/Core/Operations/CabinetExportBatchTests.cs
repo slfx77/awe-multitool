@@ -105,7 +105,7 @@ public sealed class CabinetExportBatchTests
         using var fixture = new CabinetFixture(("asset.bin", [1], false));
         await using var source = new InstallShieldAssetSource(fixture.Header);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         var starts = 0;
         var completions = 0;
         var output = Path.Combine(fixture.Root, "output");

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewedUtc": "2026-09-14T20:17:43.484186+00:00",
+  "reviewedUtc": "2026-09-14T20:22:58.326198+00:00",
   "baselineCommit": "a94d15533c3d74fa924574548c7c0c3af1b1ea2d",
   "baselineSharedPin": "64862fdd784cb682b6be75186b8e60c670f30c70",
   "scope": "Portable AWE selected-original batch adapter and typed registry entry using the existing Shared SequentialOperation and OriginalAssetExportOperation. Root owns GUI/CLI integration and its separate callable review. No Shared source/pin, existing CabinetExportService, parser, output planner or regression-test edits.",
@@ -11,7 +11,7 @@
     "m": "largest active stored or decoded entry, each bounded by the existing 256 MiB source policy",
     "d": "existing filesystem path/directory enumeration cost"
   },
-  "implementationState": "Source complete and reviewed; compiler, portable test execution and actual GUI/CLI acceptance await root. No SDK or GUI invoked by this agent.",
+  "implementationState": "Production and caller source at 7a3ce615 passed the first ordinary portable suite. Current source changes only pre-admission test cancellation to awaited CancelAsync to resolve its new S6966 warning; repair checkpoint and verification remain pending root.",
   "files": [
     {
       "path": "src/AweMultitool/Core/Operations/AweOperations.cs",
@@ -43,9 +43,9 @@
     },
     {
       "path": "tests/AweMultitool.Tests/Core/Operations/CabinetExportBatchTests.cs",
-      "bytes": 14428,
-      "sha256": "70b0de3edfe083a340637dbbe32223677427f1c3489405dd42e527955b00b21b",
-      "lfSha256": "d88f440febe785feff1e31d1ebf5ad514bf80e6c86d45d33282a0492d28c325e",
+      "bytes": 14439,
+      "sha256": "e582188ae3f7e017836fbed8f53f6af3f55fffbb3714fe1b6a59d7de1abf0269",
+      "lfSha256": "d3ad6e741319048b2554b9afa2be053b167324df74eaa063a97efe4cf5a75f5d",
       "baselineGitBlobLfSha256": null
     }
   ],
@@ -224,8 +224,8 @@
       "name": "PreCanceledBatchDoesNotCreateOutput",
       "kind": "method_declaration",
       "line": 102,
-      "sourceSha256": "165a904181fcefc7b13281d93f9faf342c0e8b95e69e3c314a376890cb5a54f0",
-      "lfSourceSha256": "ad3f78295ea3647291612ea65757e2d05ecf141cb73f979b280613681b905f2a",
+      "sourceSha256": "3789716d324d32cc7e5fa3992c8f92ce7397144a38c738aba30c457d52f8ceee",
+      "lfSourceSha256": "a73a8dc72e7f7a99a8b486eb0196bccb6ae192a4f002bb1e40dae28fb128c251",
       "change": "new",
       "time": "O(b + n + filesystem path checks) through the actual registered batch and bounded cabinet parser; fixture sizes and counts are fixed and small.",
       "auxiliarySpace": "O(n + m + 64 KiB + captured observations), where m is the largest decoded fixture entry; no game corpus is copied.",
@@ -465,5 +465,28 @@
     "physicalEncoding": "All five owned C# files are UTF-8 CRLF without bare LF.",
     "syntaxInspection": "No nonempty tree-sitter syntax errors; compiler execution is pending.",
     "independentReview": "workflow_registration_design reviewed the final adapter, registry and all eight real-cabinet cases without a blocker. Root independently reviewed the eight tests and adapter without a blocker."
-  }
+  },
+  "validationHistory": [
+    {
+      "commit": "7a3ce615170aa1c875005a8560e74face18f7010",
+      "sharedPin": "64862fdd784cb682b6be75186b8e60c670f30c70",
+      "build": "ArchiveBatchAwtBuild1",
+      "buildResult": "passed",
+      "warnings": 26,
+      "errors": 0,
+      "sdkSeconds": 24.48,
+      "wallSeconds": 27.3307296,
+      "warningDelta": "25 existing warnings plus one new S6966 in PreCanceledBatchDoesNotCreateOutput; current test-only repair awaits CancelAsync without suppressions.",
+      "tests": "ArchiveBatchAwtTest1",
+      "testsResult": "passed",
+      "passed": 636,
+      "explicitCorpusFilterSkips": 191,
+      "total": 827,
+      "failed": 0,
+      "testSeconds": 7.172,
+      "testWallSeconds": 9.3319998,
+      "scope": "All eight new cabinet batch cases executed. This history remains bound to original 7a3ce615; the following test-only warning repair is not yet reverified."
+    }
+  ],
+  "testOnlyWarningRepair": "Only PreCanceledBatchDoesNotCreateOutput now awaits CancellationTokenSource.CancelAsync before admitting the batch. Its assertions are unchanged; the synchronous completion-observer Cancel remains synchronous to exercise the shared observer boundary. Production files and the caller-adoption review are unchanged."
 }

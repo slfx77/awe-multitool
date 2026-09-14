@@ -222,6 +222,7 @@
   "Dialogue.AudioAmbiguous": "Ambiguous: Multiple rows or voice files use this reference.",
   "Dialogue.AudioUnsupported": "Unsupported: This row does not contain a supported audio reference.",
   "Dialogue.AudioTableChanged": "The dialogue table changed. Refresh the source.",
+  "Scripts.Items": "Script items",
   "Scripts.Objects": "Objects",
   "Scripts.Lines": "Lines",
   "Scene.Select": "Select a scene.",

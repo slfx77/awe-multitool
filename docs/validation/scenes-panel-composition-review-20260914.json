@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "reviewedUtc": "2026-09-14T11:12:31.559364+00:00",
+  "baselineCommit": "ca97ab9f6b6e0c5dc7f11ea6204da49f5ac04ab3",
+  "sharedCommit": "c66326b54a0dbda81417d4245fa8f2f02a200c01",
+  "scope": "Scenes adoption of the existing Shared CollapsiblePanel and retained PanelWidthClamp disposal. Exactly three changed callable bodies. No layer, source, rendering, export or capability implementation changes.",
+  "variables": {
+    "T": "Characters in the fixed number of localized title/command strings.",
+    "R": "Registered callbacks invoked by existing cancellation.",
+    "S": "Existing source scan/parser/catalog work; not introduced here.",
+    "P": "Published source-path characters."
+  },
+  "files": [
+    {
+      "path": "src/AweMultitool/App/Tabs/ScenesTab.xaml",
+      "sha256": "8d36f19dda848d7a344891ae18143428b5b1540d1352ccd86512ba138c53e0c1",
+      "lfSha256": "de911267e34b046355bb243e278fa4c1918ef0e1c3885776377082ab9d8a4ae8",
+      "baselineGitBlobLfSha256": "6ad38d5f662ffa44ea33a8bc814f6c817d11bd09676f6650fc62b2b8af3e8b1c",
+      "bytes": 12467
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScenesTab.xaml.cs",
+      "sha256": "6b688acbb2c1c0d06d530301d2bc507eae24a0de903b5eca5319ce5dd2cf4160",
+      "lfSha256": "760f68421cb42d71e702c1d1cbd74e4f811bd1cf3f3db87557062ac48dcd1a47",
+      "baselineGitBlobLfSha256": "17763b698bf6dd8f4ea00c436b33d95b55efb266be5c5bb70b6e6c4f622d136f",
+      "bytes": 13740
+    }
+  ],
+  "callables": [
+    {
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 73,
+      "sourceSha256": "648bf6036b64787ebe90d5c6b77eaa01749103d6e5b4bfd4cfc0d54a1ef679d1",
+      "baselineLfSourceSha256": "7fa254260f36bf9b30d71b5eafa4cca7c0be627256e4d309fb040f4cd3d7dfc9",
+      "parserHasError": false,
+      "behavior": "Preserves null, disposed and context-identity guards; borrows window localization and initializes two existing Shared panels on the original columns and named splitters. Right inspector uses the existing Details title key while retaining its three native selector items.",
+      "time": "O(1) local composition plus O(T) fixed-caption formatting and external localization-context traversal/native dependency-property work.",
+      "auxiliarySpace": "O(T) formatted caption storage and O(1) panel attachments; external localization bindings remain Shared-owned.",
+      "status": "source reviewed; committed consumer build/native acceptance pending"
+    },
+    {
+      "name": "Dispose",
+      "kind": "method_declaration",
+      "line": 90,
+      "sourceSha256": "dc96ba15803010a23ebf49fe17e24333f981dcebe945c480e6de7b12efdb42e4",
+      "baselineLfSourceSha256": "39039ca397bc061fda9a192cf83945431747d2fbb9c66f0e422edcbbdd05f855",
+      "parserHasError": false,
+      "behavior": "Detaches first Loaded, the retained clamp and both panels before preserving existing source/scan/render/export disposal order; remains idempotent and does not dispose borrowed window/localization owners or panel content.",
+      "time": "O(1) local owner visits plus O(R) existing cancellation callbacks and their external costs.",
+      "auxiliarySpace": "O(1) local; cancellation observers may allocate externally.",
+      "status": "source reviewed; committed consumer build/native acceptance pending"
+    },
+    {
+      "name": "OnLoaded",
+      "kind": "method_declaration",
+      "line": 113,
+      "sourceSha256": "18839532bd6c660ce77d29f10308abd0d73c947d25de39ad0dda8e6e592d53b1",
+      "baselineLfSourceSha256": "637137f9c1966c036ffa62800c1d2a9ed2b71c61231379d479d3df1a9b8dec5b",
+      "parserHasError": false,
+      "behavior": "Detaches its initial loaded handler, returns after retirement, retains the existing Details default and placeholder, stores the previously discarded clamp and preserves SharedFolderBinding setup/Sync.",
+      "time": "O(1) local composition plus external native layout/selection/localization and unchanged source-scan scheduling S.",
+      "auxiliarySpace": "O(1) new retained owner fields; unchanged source/catalog work remains external.",
+      "status": "source reviewed; committed consumer build/native acceptance pending"
+    }
+  ],
+  "unchangedCallback": {
+    "text": "path => FolderText.Text = path",
+    "line": 126,
+    "sourceSha256": "6e754c4c0943028d92e7462fb213e65d212c582c55626c362a27b0f63afbb696",
+    "time": "O(1) local assignment; external native text storage/measurement depends on P.",
+    "auxiliarySpace": "O(1) local; native layout/storage external."
+  },
+  "assumptions": [
+    "BindWorkflow occurs on the UI thread after InitializeComponent and before Loaded; same owner returns without creating another panel controller.",
+    "A partial initialization failure leaves attached controllers owned by this retained pane for Dispose; retry after a failed same-context binding is not introduced.",
+    "Window retirement runs on the UI thread; Shared clamp and panel disposal detach handlers without disposing retained content or borrowed localization.",
+    "Existing synchronous cancellation is preserved; no asynchronous render/export drain or completion claim is added.",
+    "The existing async-void OnLoaded signature has no await and is unchanged; this source check is not compiler/analyzer evidence."
+  ],
+  "xmlReview": {
+    "wellFormed": true,
+    "existingNamedControlsRetained": 31,
+    "addedNames": [
+      "BrowserPanel",
+      "BrowserSplitter",
+      "InspectorPanel",
+      "InspectorSplitter"
+    ],
+    "onlyExistingNamedAttributeChanges": [
+      {
+        "name": "FileList",
+        "changes": {
+          "Grid.Row": {
+            "before": "1",
+            "after": null
+          }
+        }
+      },
+      {
+        "name": "PanelSelector",
+        "changes": {
+          "Margin": {
+            "before": "4,4,4,0",
+            "after": null
+          },
+          "Grid.Row": {
+            "before": "0",
+            "after": null
+          }
+        }
+      },
+      {
+        "name": "DetailsPane",
+        "changes": {
+          "Grid.Row": {
+            "before": "1",
+            "after": null
+          }
+        }
+      },
+      {
+        "name": "LayersPane",
+        "changes": {
+          "Grid.Row": {
+            "before": "1",
+            "after": null
+          }
+        }
+      },
+      {
+        "name": "ExportPane",
+        "changes": {
+          "Grid.Row": {
+            "before": "1",
+            "after": null
+          }
+        }
+      }
+    ],
+    "centralPreviewDeclarationUnchanged": true,
+    "columnsAndMinimaUnchanged": true,
+    "layerControlsAndBindingsUnchanged": true,
+    "runtimeReparentingAdded": false,
+    "composition": "Shared default browser title from the existing Scenes key; retained Details/Layers/Export SelectorBar in inspector HeaderContent and three retained ScrollViewers in PanelContent. Native splitters adopt the existing 8-DIP shared column style."
+  },
+  "ownership": "This pane owns two shared panel controls and one retained clamp. FileList, Preview, layers, inspector, source binding and jobs retain their existing owners. Collapse and resize are in-memory state only; no preferences, language subscriptions, source owners or recomposition callbacks were added.",
+  "automationIds": [
+    "Scenes.BrowserPanel",
+    "Scenes.BrowserPanel.Collapse",
+    "Scenes.BrowserPanel.Expand",
+    "Scenes.InspectorPanel",
+    "Scenes.InspectorPanel.Collapse",
+    "Scenes.InspectorPanel.Expand",
+    "Scenes.BrowserSplitter",
+    "Scenes.InspectorSplitter"
+  ],
+  "parser": {
+    "baselineHasError": true,
+    "currentHasError": true,
+    "limitation": "Tree-sitter supplies source spans and body comparison only; unchanged collection-expression grammar errors do not substitute for an SDK build."
+  },
+  "validation": {
+    "sdkBuildRun": false,
+    "nativeGuiRun": false,
+    "callableBodiesCompared": 18,
+    "changedCallableBodies": [
+      "BindWorkflow",
+      "Dispose",
+      "OnLoaded"
+    ],
+    "scope": "Source/XML composition and lifetime review only; root owns subsequent committed-payload build/native checks."
+  },
+  "acceptanceGaps": [
+    "Build exact committed consumer and recorded Shared pin before native acceptance.",
+    "Verify three inspector selector captions and collapse button at 300-DIP inspector minimum and with pseudo-localization; passing the two-option Gen4 header does not establish this layout.",
+    "Exercise background and independent duplicate-named layer checkbox state, summary, retained Layers selection, scroll, central image and zoom through collapse/expand/resize/navigation.",
+    "Use a native Click/keyboard action for per-layer recomposition; TogglePattern alone need not invoke the existing Click handler.",
+    "Verify selected export follows current layer options while Export all preserves its existing default complete-scene behavior; cancellation remains unchanged.",
+    "Verify keyboard focus, localized panel commands, session-only restart defaults and actual rendered pixels.",
+    "Existing hardcoded layer/detail/export strings and synchronous job-drain limitations remain outside this slice."
+  ],
+  "qualityLimits": [
+    "Only the three changed callables and unchanged path lambda are reviewed here; prior whole-file hashes remain historical.",
+    "No global callable-census, analyzer, shared map-document migration or GUI-completion claim."
+  ]
+}

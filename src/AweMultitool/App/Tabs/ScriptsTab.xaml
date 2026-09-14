@@ -6,6 +6,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:loc="using:AweMultitool"
     xmlns:local="using:AweMultitool"
+    xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:playback="using:Slfx77.Multitool.WinUI.Playback"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
@@ -32,16 +33,9 @@
                 <ColumnDefinition x:Name="DetailColumn" Width="*" MinWidth="280" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Margin="12,10"
-                               Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Gui.ScriptsTab.Files.Text" />
+            <layout:CollapsiblePanel x:Name="FilesPanel" Grid.Column="0">
+                <layout:CollapsiblePanel.PanelContent>
                     <ListView x:Name="FileList"
-                              Grid.Row="1"
                               SelectionMode="Single"
                               SelectionChanged="FileList_SelectionChanged">
                         <ListView.ItemTemplate>
@@ -69,21 +63,16 @@
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
-                </Grid>
-            </Border>
+                </layout:CollapsiblePanel.PanelContent>
+            </layout:CollapsiblePanel>
 
-            <controls:GridSplitter Grid.Column="1" Width="8"
-                                   ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" />
+            <controls:GridSplitter x:Name="FilesSplitter" Grid.Column="1"
+                                   Style="{StaticResource MultitoolColumnSplitterStyle}"
+                                   AutomationProperties.AutomationId="Scripts.FilesSplitter" />
 
-            <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-
-                    <Grid Grid.Row="0" Margin="12,10,12,10">
+            <layout:CollapsiblePanel x:Name="ItemsPanel" Grid.Column="2">
+                <layout:CollapsiblePanel.HeaderContent>
+                    <Grid Margin="8,4">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -98,35 +87,43 @@
                             <FontIcon Glyph="&#xE72B;" FontSize="12" />
                         </Button>
                     </Grid>
+                </layout:CollapsiblePanel.HeaderContent>
+                <layout:CollapsiblePanel.PanelContent>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBox x:Name="FilterBox"
+                                 Grid.Row="0"
+                                 Margin="12,0,12,8"
 
-                    <TextBox x:Name="FilterBox"
-                             Grid.Row="1"
-                             Margin="12,0,12,8"
+                                 TextChanged="Filter_TextChanged" loc:UiText.Resources="PlaceholderText=Gui.ScriptsTab.FilterBox.PlaceholderText" />
 
-                             TextChanged="Filter_TextChanged" loc:UiText.Resources="PlaceholderText=Gui.ScriptsTab.FilterBox.PlaceholderText" />
+                        <ListView x:Name="ItemList"
+                                  Grid.Row="1"
+                                  SelectionMode="Single"
+                                  SelectionChanged="ItemList_SelectionChanged">
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="local:ListRow">
+                                    <StackPanel Padding="{x:Bind Indent}"
+                                                AutomationProperties.Name="{x:Bind DisplayName}">
+                                        <TextBlock Text="{x:Bind DisplayName}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{x:Bind Summary}"
+                                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                   Visibility="{x:Bind SummaryVisibility}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </Grid>
+                </layout:CollapsiblePanel.PanelContent>
+            </layout:CollapsiblePanel>
 
-                    <ListView x:Name="ItemList"
-                              Grid.Row="2"
-                              SelectionMode="Single"
-                              SelectionChanged="ItemList_SelectionChanged">
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="local:ListRow">
-                                <StackPanel Padding="{x:Bind Indent}"
-                                            AutomationProperties.Name="{x:Bind DisplayName}">
-                                    <TextBlock Text="{x:Bind DisplayName}" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{x:Bind Summary}"
-                                               Style="{StaticResource CaptionTextBlockStyle}"
-                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                               Visibility="{x:Bind SummaryVisibility}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
-                </Grid>
-            </Border>
-
-            <controls:GridSplitter Grid.Column="3" Width="8"
-                                   ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" />
+            <controls:GridSplitter x:Name="ItemsSplitter" Grid.Column="3"
+                                   Style="{StaticResource MultitoolColumnSplitterStyle}"
+                                   AutomationProperties.AutomationId="Scripts.ItemsSplitter" />
 
             <Border Grid.Column="4" Style="{StaticResource CardBorderStyle}" AutomationProperties.AutomationId="Data.DetailsPanel">
                 <Grid>

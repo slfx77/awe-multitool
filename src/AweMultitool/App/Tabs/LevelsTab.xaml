@@ -6,17 +6,18 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:loc="using:AweMultitool"
     xmlns:local="using:AweMultitool"
+    xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
-    <Grid Padding="16">
+    <Grid x:Name="ContentColumnsGrid" Padding="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="320" MinWidth="220" />
+            <ColumnDefinition x:Name="FilesColumn" Width="320" MinWidth="220" />
             <ColumnDefinition Width="8" />
-            <ColumnDefinition Width="*" MinWidth="320" />
+            <ColumnDefinition x:Name="PreviewColumn" Width="*" MinWidth="320" />
         </Grid.ColumnDefinitions>
 
         <StackPanel Grid.Row="0" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
@@ -51,16 +52,9 @@
                        TextTrimming="CharacterEllipsis" />
         </StackPanel>
 
-        <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource CardBorderStyle}">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-                <TextBlock Grid.Row="0" Margin="12,10"
-                           Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Gui.LevelsTab.Levels.Text" />
+        <layout:CollapsiblePanel x:Name="BrowserPanel" Grid.Row="1" Grid.Column="0">
+            <layout:CollapsiblePanel.PanelContent>
                 <ListView x:Name="LevelList"
-                          Grid.Row="1"
                           SelectionMode="Single"
                           SelectionChanged="LevelList_SelectionChanged">
                     <ListView.ItemTemplate>
@@ -74,11 +68,12 @@
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
-            </Grid>
-        </Border>
+            </layout:CollapsiblePanel.PanelContent>
+        </layout:CollapsiblePanel>
 
-        <controls:GridSplitter Grid.Row="1" Grid.Column="1" Width="8"
-                               ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" />
+        <controls:GridSplitter x:Name="BrowserSplitter" Grid.Row="1" Grid.Column="1"
+                               Style="{StaticResource MultitoolColumnSplitterStyle}"
+                               AutomationProperties.AutomationId="Levels.BrowserSplitter" />
 
         <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource CardBorderStyle}">
             <local:ModelViewerControl x:Name="ModelViewer" />

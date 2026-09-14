@@ -6,6 +6,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:loc="using:AweMultitool"
     xmlns:local="using:AweMultitool"
+    xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
@@ -38,22 +39,20 @@
                 <ColumnDefinition x:Name="SidePanelColumn" Width="320" MinWidth="240" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
+            <layout:CollapsiblePanel x:Name="BrowserPanel" Grid.Column="0">
+                <layout:CollapsiblePanel.PanelContent>
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Margin="12,10"
-                               Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Gui.ModelsTab.Models.Text" />
                     <TextBox x:Name="FilterBox"
-                             Grid.Row="1"
+                             Grid.Row="0"
                              Margin="12,0,12,8"
                             
                              TextChanged="Filter_TextChanged" loc:UiText.Resources="PlaceholderText=Gui.ModelsTab.FilterBox.PlaceholderText" />
                     <ListView x:Name="ModelList"
-                              Grid.Row="2"
+                              Grid.Row="1"
                               SelectionMode="Single"
                               SelectionChanged="ModelList_SelectionChanged">
                         <ListView.ItemTemplate>
@@ -81,10 +80,12 @@
                         </ListView.ItemTemplate>
                     </ListView>
                 </Grid>
-            </Border>
+                </layout:CollapsiblePanel.PanelContent>
+            </layout:CollapsiblePanel>
 
-            <controls:GridSplitter Grid.Column="1" Width="8"
-                                   ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" />
+            <controls:GridSplitter x:Name="BrowserSplitter" Grid.Column="1"
+                                   AutomationProperties.AutomationId="Models.BrowserSplitter"
+                                   Style="{StaticResource MultitoolColumnSplitterStyle}" />
 
             <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
                 <Grid>
@@ -101,23 +102,21 @@
                 </Grid>
             </Border>
 
-            <controls:GridSplitter Grid.Column="3" Width="8"
-                                   ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" />
+            <controls:GridSplitter x:Name="InspectorSplitter" Grid.Column="3"
+                                   AutomationProperties.AutomationId="Models.InspectorSplitter"
+                                   Style="{StaticResource MultitoolColumnSplitterStyle}" />
 
-            <Border Grid.Column="4" Style="{StaticResource CardBorderStyle}">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-
-                    <SelectorBar x:Name="PanelSelector" Grid.Row="0" Margin="4,4,4,0"
+            <layout:CollapsiblePanel x:Name="InspectorPanel" Grid.Column="4">
+                <layout:CollapsiblePanel.HeaderContent>
+                    <SelectorBar x:Name="PanelSelector"
                                  SelectionChanged="PanelSelector_SelectionChanged">
                         <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.ModelsTab.DetailsPanelItem.Text" />
                         <SelectorBarItem x:Name="ExportPanelItem" loc:UiText.Resources="Text=Gui.ModelsTab.ExportPanelItem.Text" />
                     </SelectorBar>
-
-                    <ScrollViewer x:Name="DetailsPane" Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                </layout:CollapsiblePanel.HeaderContent>
+                <layout:CollapsiblePanel.PanelContent>
+                <Grid>
+                    <ScrollViewer x:Name="DetailsPane" VerticalScrollBarVisibility="Auto">
                         <StackPanel Padding="12,8,12,12" Spacing="10">
                             <TextBlock x:Name="DetailsName" Style="{StaticResource BodyStrongTextBlockStyle}"
                                        TextWrapping="Wrap" loc:UiText.Resources="Text=Common.NothingSelected" />
@@ -162,7 +161,7 @@
                         </StackPanel>
                     </ScrollViewer>
 
-                    <ScrollViewer x:Name="ExportPane" Grid.Row="1" Visibility="Collapsed"
+                    <ScrollViewer x:Name="ExportPane" Visibility="Collapsed"
                                   VerticalScrollBarVisibility="Auto">
                         <StackPanel Padding="12,8,12,12" Spacing="8">
                             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Gui.ModelsTab.Exporttheselection.Text" />
@@ -187,7 +186,8 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
-            </Border>
+                </layout:CollapsiblePanel.PanelContent>
+            </layout:CollapsiblePanel>
         </Grid>
     </Grid>
 </UserControl>

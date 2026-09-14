@@ -16,6 +16,7 @@ namespace AweMultitool;
 public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
 {
     private WindowWorkflowContext? _workflowContext;
+    private PanelWidthClamp? _panelClamp;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
     /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
@@ -54,7 +55,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _constructed = true;
     }
 
-    /// <summary>Assigns the existing window owner without loading a source or rebuilding this pane.</summary>
+    /// <summary>Binds the window and shared navigation panels without replacing script, detail or playback controls.</summary>
     /// <param name="context">The borrowed workspace and native window services.</param>
     /// <exception cref="ArgumentNullException">The context is null.</exception>
     /// <exception cref="ObjectDisposedException">The pane is already disposed.</exception>
@@ -68,22 +69,28 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             throw new InvalidOperationException("The pane is already bound to another workflow owner.");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
+        FilesPanel.Initialize(FilesColumn, FilesSplitter, context.Window.Localization,
+            "Gui.ScriptsTab.Files.Text", "Scripts.FilesPanel");
+        ItemsPanel.Initialize(ItemsColumn, ItemsSplitter, context.Window.Localization,
+            "Scripts.Items", "Scripts.ItemsPanel");
     }
 
     /// <summary>Drains dialogue reads and native ownership before the window retires its source.</summary>
     /// <returns>The same asynchronous teardown for repeated disposal requests.</returns>
     public ValueTask DisposeAsync() => new(_dialogueDisposal ??= DisposeDialogueAudioAsync());
 
-    // Every async void handler below is wrapped: an exception escaping one has no caller to observe
-    // it, so the runtime terminates the application rather than surfacing an error in the UI.
+    /// <summary>Initializes the retained details, width clamp and source binding once for a live pane.</summary>
+    /// <param name="sender">The mounted Scripts pane.</param>
+    /// <param name="e">The initial loaded notification; retired panes do not acquire owners.</param>
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
+        if (_disposed) return;
 
         try
         {
             PanelSelector.SelectedItem = DetailsPanelItem;
-            _ = new PanelWidthClamp(ContentColumnsGrid, FilesColumn, DetailColumn, ItemsColumn);
+            _panelClamp = new PanelWidthClamp(ContentColumnsGrid, FilesColumn, DetailColumn, ItemsColumn);
 
             _folder = new SharedFolderBinding(
                 Workflow, this, nameof(ScriptsTab), path => FolderText.Text = path, LoadAsync);

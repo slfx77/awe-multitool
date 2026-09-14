@@ -170,7 +170,9 @@ public sealed partial class ScriptsTab
         if (!_disposed) UiText.SetValue(DialogueAudioStatus, TextBlock.TextProperty, message);
     }
 
-    /// <summary>Attempts every subscription and player cleanup before reporting collected failures.</summary>
+    /// <summary>Detaches panel layout and attempts every subscription and player cleanup before reporting collected failures.</summary>
+    /// <returns>Completion after owned reads and playback retire; accumulated cleanup failures are reported together.</returns>
+    /// <exception cref="AggregateException">One or more cleanup operations failed after the remaining owners were visited.</exception>
     private async Task DisposeDialogueAudioAsync()
     {
         _disposed = true;
@@ -178,6 +180,12 @@ public sealed partial class ScriptsTab
         Loaded -= OnLoaded;
         _dialogueMedia.Failed -= DialogueFailed;
         List<Exception> failures = [];
+        try { _panelClamp?.Dispose(); }
+        catch (Exception ex) { failures.Add(ex); }
+        try { FilesPanel.Dispose(); }
+        catch (Exception ex) { failures.Add(ex); }
+        try { ItemsPanel.Dispose(); }
+        catch (Exception ex) { failures.Add(ex); }
         try { await _dialogueRetired.DisposeAsync(); }
         catch (Exception ex) { failures.Add(ex); }
         try { _folder?.Dispose(); }

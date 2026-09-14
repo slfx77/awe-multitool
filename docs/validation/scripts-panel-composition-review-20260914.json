@@ -1,0 +1,204 @@
+{
+  "schemaVersion": 1,
+  "reviewedUtc": "2026-09-14T11:19:38.119716+00:00",
+  "baselineCommit": "ca97ab9f6b6e0c5dc7f11ea6204da49f5ac04ab3",
+  "sharedCommitAtReview": "c66326b54a0dbda81417d4245fa8f2f02a200c01",
+  "scope": "Independent source review of Scripts shared panel composition, retained controls and layout retirement. Three changed callable bodies; no source reader/render/export refactor.",
+  "variables": {
+    "T": "Characters in a fixed number of localized panel captions.",
+    "S": "Existing source-load scheduling and catalog work.",
+    "R": "Cancellation callbacks and their external work.",
+    "P": "Pending dialogue/source tasks at shutdown.",
+    "F": "Collected cleanup failures.",
+    "A": "Native layout ancestry height traversed by the existing shared clamp."
+  },
+  "files": [
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.xaml",
+      "sha256": "2d7d5d6360875fbd808d4ac31c71d31272e8f67e7350c7f62de9b71d74eb81a8",
+      "lfSha256": "8d488d19392d77449231f31d66641a097685b780adfd405715a19e579ba9f9f0",
+      "baselineGitBlobLfSha256": "5e560a70bf68dc87e37f5bfc92f4d7a9cc25041e983f3a9b814d1a3b1c73c278",
+      "bytes": 14772
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "sha256": "925cc1842f902ec56f396b0bb0a74d888cc015b996de5826c87a186d5b6a8e3d",
+      "lfSha256": "3c537bd6b9330227e3f8cd635a973b87adfc695d3861aaed35b26fde17bc8adb",
+      "baselineGitBlobLfSha256": "fe93c04056d79181990b9cec39139050240074972c1639d24bd65e8fe44d6de2",
+      "bytes": 18630
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.Audio.cs",
+      "sha256": "1ae975416cf30dcbc746a10a4fc168500fe74a96cee95b298a3e756e02e4ac1f",
+      "lfSha256": "580bfcf6d246556f6faf856c5b42f08cc4fa878c8b10e8218c4d6dd701f2d918",
+      "baselineGitBlobLfSha256": "16417148b86e4ed5dc8ea1c96835a67de020430f9756608bd4580b99101f3094",
+      "bytes": 11207
+    },
+    {
+      "path": "src/AweMultitool/Resources/en-US.json",
+      "sha256": "29f36eb0480fa9b68e43cba5db7c88c1884aafca1b14ec2248a4640d442448ae",
+      "lfSha256": "fe6eb359e79a7f38e853178be159c4814f348fbc1106d2b7044cb8de77ae1a6c",
+      "baselineGitBlobLfSha256": "a5a38503b2b8ec0444b10f0dbcde6f5cd319ba374ff967e2d85365d4837375de",
+      "bytes": 20831
+    }
+  ],
+  "callables": [
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 63,
+      "sourceSha256": "912306ad509a35ad0d3e2e88a0619921480cd4d8a17bdb0f77493f040cc9da9a",
+      "baselineLfSourceSha256": "7fa254260f36bf9b30d71b5eafa4cca7c0be627256e4d309fb040f4cd3d7dfc9",
+      "parserHasError": false,
+      "behavior": "Preserves null/disposed/context-identity guards, borrows existing window services and initializes Shared panels with existing native columns and localization. No source owner, scan or viewer replacement is introduced.",
+      "time": "O(1) local composition plus O(T) fixed-caption formatting and external localization/native binding work.",
+      "auxiliarySpace": "O(T) caption strings plus a fixed number of panel attachments.",
+      "status": "source reviewed; build/native acceptance pending"
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "name": "OnLoaded",
+      "kind": "method_declaration",
+      "line": 85,
+      "sourceSha256": "59bcae6f5f318397e6f327c9f88cb77c50802bbb7f41d32a5453142739734e36",
+      "baselineLfSourceSha256": "e4d28c6b9417e1acd45bf27c034e418ea716c368535a517b966faaf638f9f4d3",
+      "parserHasError": false,
+      "behavior": "Detaches its first Loaded handler, returns after retirement, retains the width clamp and preserves existing source-binding setup/Sync.",
+      "time": "O(1) local owner creation plus external native layout/localization and unchanged source-load scheduling S.",
+      "auxiliarySpace": "O(1) retained owner fields; existing source/catalog work external.",
+      "status": "source reviewed; build/native acceptance pending"
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.Audio.cs",
+      "name": "DisposeDialogueAudioAsync",
+      "kind": "method_declaration",
+      "line": 176,
+      "sourceSha256": "1222bd38e9f09e5fefe168f0868927ae04eac20961b30bc80138c853f4684146",
+      "baselineLfSourceSha256": "5f34508cea4d07d4270648dc73bcdc488ddae7fec81078678d5122fb1c18ca10",
+      "parserHasError": true,
+      "behavior": "Adds separately guarded clamp, Files panel and Items panel disposal before the existing ordered read/cancellation/player drain. Cleanup failures are collected while subsequent owners are still visited; retained details/playback remain untouched until their existing retirement step.",
+      "time": "O(P+F) local pending-task observation/failure aggregation plus R cancellation callbacks and external asynchronous player/read retirement latency. Added panel cleanup itself visits three owners in O(1).",
+      "auxiliarySpace": "O(P+F) pending-task observation/failure collection; external player/read cleanup unchanged.",
+      "status": "source reviewed; build/native acceptance pending"
+    }
+  ],
+  "unchangedPathCallbacks": [
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "line": 96,
+      "sourceSha256": "6e754c4c0943028d92e7462fb213e65d212c582c55626c362a27b0f63afbb696",
+      "text": "path => FolderText.Text = path",
+      "time": "O(1) assignment plus external native path text measurement.",
+      "auxiliarySpace": "O(1) local; native text storage external."
+    }
+  ],
+  "xmlReview": {
+    "wellFormed": true,
+    "existingNamedControlsRetained": 35,
+    "addedNames": [
+      "FilesPanel",
+      "FilesSplitter",
+      "ItemsPanel",
+      "ItemsSplitter"
+    ],
+    "onlyExistingNamedAttributeChanges": [
+      {
+        "name": "FileList",
+        "changes": {
+          "Grid.Row": {
+            "before": "1",
+            "after": null
+          }
+        }
+      },
+      {
+        "name": "FilterBox",
+        "changes": {
+          "Grid.Row": {
+            "before": "1",
+            "after": "0"
+          }
+        }
+      },
+      {
+        "name": "ItemList",
+        "changes": {
+          "Grid.Row": {
+            "before": "2",
+            "after": "1"
+          }
+        }
+      }
+    ],
+    "preservedSubtrees": [
+      "ItemsTitle",
+      "BackButton",
+      "PanelSelector",
+      "DetailsPane",
+      "ExportPane",
+      "DialoguePlayback"
+    ],
+    "columnWidthsAndMinimaUnchanged": true,
+    "runtimeReparentingAdded": false
+  },
+  "resourceReview": {
+    "addedKey": "Scripts.Items",
+    "value": "Script items",
+    "purpose": "Stable generic panel command title; existing ItemsTitle continues binding Scripts.Objects or Scripts.Lines from unchanged row-selection methods.",
+    "otherKeysChanged": false
+  },
+  "ownership": "The existing window/localization/source owners are borrowed. The pane retains Shared panel controls and its width clamp; no preferences or language-change subscriptions are added. Details/viewer/playback remain in their original primary region.",
+  "assumptions": [
+    "UI-thread BindWorkflow after InitializeComponent and before first Loaded; same-context rebinding is idempotent.",
+    "A partial panel initialization failure remains owned for disposal; retrying a failed same-context initialization is not introduced.",
+    "The existing async-void OnLoaded signature has no await; this review is not compiler/warning acceptance."
+  ],
+  "findings": [
+    {
+      "id": "adjacent-collapsed-column-bounds",
+      "severity": "dependency correction required before native acceptance",
+      "evidence": "At reviewed Shared c663, collapsing Items hides ItemsSplitter only. FilesSplitter remains adjacent to collapsed ItemsColumn; its PreviousAndNext resize can request a wider collapsed column because the old controller bounds only MinWidth/Width.",
+      "resolution": "Root is adding retained/restored MaxWidth and collapsed MinWidth=MaxWidth=stripWidth in Shared. The final adopted pin and actual native adjacent-splitter behavior must be verified; no application workaround was added."
+    }
+  ],
+  "validation": {
+    "sdkBuildRun": false,
+    "nativeGuiRun": false,
+    "gitDiffCheck": "exit 0; no whitespace diagnostics",
+    "sourceSpanComparisons": [
+      {
+        "path": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+        "callableBodiesCompared": 26,
+        "changedCallableBodies": [
+          "BindWorkflow",
+          "OnLoaded"
+        ],
+        "baselineParserHasError": true,
+        "currentParserHasError": true
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/ScriptsTab.Audio.cs",
+        "callableBodiesCompared": 16,
+        "changedCallableBodies": [
+          "DisposeDialogueAudioAsync"
+        ],
+        "baselineParserHasError": true,
+        "currentParserHasError": true
+      }
+    ],
+    "parserLimit": "Tree-sitter checks source spans/body correspondence; existing grammar errors do not replace the SDK."
+  },
+  "acceptanceGaps": [
+    "Adopt and verify the Shared collapsed-MaxWidth correction before accepting adjacent Files/Items resize.",
+    "Build exact committed source/pin; exercise both panel orders and both splitters, including a drag while the adjacent Items column is collapsed.",
+    "Retain selected file/item, query, hierarchy/back state, details/export tab and dialogue playback position while either navigation panel collapses. Navigation away must keep its existing playback stop behavior.",
+    "Verify Objects/Lines remains contextual while collapse commands use localized Script items; test header/Back focus at minimum width and pseudo-localization.",
+    "Verify actual pixels, guarded asynchronous shutdown, normal exit and session-only restart defaults."
+  ],
+  "qualityLimits": [
+    "Only these changed callables and unchanged path callbacks are complexity-reviewed; unchanged body equality is not a fresh whole-method review.",
+    "Previous whole-file hashes remain historical. No global analyzer, GUI completion or shared native renderer adoption claim."
+  ],
+  "composition": "Files list and Items filter/list use separate Shared panels; existing ItemsTitle/Back header stays retained. Primary details/dialogue/export card is unchanged. Each new cleanup owner is guarded before the existing async player/read drain."
+}

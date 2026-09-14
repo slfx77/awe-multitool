@@ -1,0 +1,213 @@
+{
+  "schemaVersion": 1,
+  "reviewedUtc": "2026-09-14T11:17:52.520298+00:00",
+  "baselineCommit": "ca97ab9f6b6e0c5dc7f11ea6204da49f5ac04ab3",
+  "baselineSharedCommit": "c66326b54a0dbda81417d4245fa8f2f02a200c01",
+  "scope": "AWE ModelsTab composition of the existing Shared CollapsiblePanel and retained/disposed PanelWidthClamp. Three modified methods, no new methods and no decoder/source/job/export implementation change.",
+  "dependencyStatus": "c66326b is the reviewed baseline. Root is separately preparing a Shared collapsed-column MaxWidth adjacency correction; this document does not claim acceptance of that future pin. Revalidate exact final source/pin before native acceptance.",
+  "variables": {
+    "L": "Total characters formatted for the fixed number of panel titles, accessibility labels and tooltips.",
+    "D": "Deferred localization declarations resolved by existing borrowed display services; their native property work and any reentrant callbacks are external.",
+    "P": "Characters in the existing settings/source path.",
+    "R": "Callbacks synchronously invoked by existing source/job cancellation; callback duration is not bounded by this composition.",
+    "S": "Existing source catalog, scan or decoder work scheduled by SharedFolderBinding.Sync; unchanged and outside local layout cost.",
+    "C_layout": "Native layout, dependency-property, focus and selection-event costs for mounted controls; no constant-latency assertion.",
+    "C_localization": "Existing context assignment, deferred declaration resolution, catalog lookup and formatting cost for D declarations and L output characters.",
+    "A": "Number of pending preview tasks snapshotted during existing retirement.",
+    "E": "Recorded diagnostic plus caught preview/renderer cleanup exceptions."
+  },
+  "files": [
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml",
+      "sha256": "deac38c6bd92c6d34b71d03ad3357e6e4ef59facc7f9f9dab44295e50b2dbc6f",
+      "lfSha256": "b2a862af2b9aeed6635405391ef742ce47c1c2123a1d189eb39a308e1e2b095c",
+      "bytes": 12443,
+      "newlines": "CRLF",
+      "baselineGitBlobLfSha256": "c575e60410bcc7c34abacd7e1fc1384d14d2825fef8079ee483718fdb45583b6"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "sha256": "6968b53280db8c05e8a59e6ee868b7a08c39d6c79a275fee990d1a480bc9e539",
+      "lfSha256": "6de85c39dc8e86056da4a3e65742d608dccf3206348dcfec003eb9554ddecafc",
+      "bytes": 78222,
+      "newlines": "CRLF",
+      "baselineGitBlobLfSha256": "181c6110bc2cf58031e1601a35c4becf62511fc7085a72064ef0836f3b161e5a"
+    }
+  ],
+  "callables": [
+    {
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 145,
+      "sourceSha256": "64a9a6cabd7de5886fa32c2eb799140f24648b682b734488d991e56c679fd73e",
+      "lfSourceSha256": "4650ff93fae8427e909ca11e20d6b3f81592ab48f463f66d389270798b2bb7ad",
+      "baselineSourceSha256": "7743bbf8a0f495f82ba3205639e9f15f29378e816dac138dd2bd2a6cbbf8a819",
+      "parserHasError": false,
+      "baselineParserHasError": false,
+      "status": "Source reviewed; exact committed-payload native acceptance pending",
+      "behavior": "Preserves null/disposed/rebinding guards, root localization and ModelViewer window-service binding, then initializes two existing shared side panels with original columns and stable Models identities.",
+      "timeExpected": "O(1) application composition plus C_localization and the unchanged ModelViewer.BindWindowServices callback/display-refresh cost.",
+      "timeWorst": "Same local O(1); external deferred binding, catalog formatting, native property callbacks and viewer display refresh can depend on D and L and have no fixed latency here.",
+      "auxiliarySpace": "O(1) two retained panel/controller attachments plus O(L) captions and existing external deferred/display state.",
+      "externalCosts": "Native dependency properties and event registration; existing viewer display refresh can enqueue WebView work if already ready. The panel additions perform no file I/O.",
+      "assumptions": [
+        "UI thread, after InitializeComponent and before native interaction; window context/localization are borrowed.",
+        "Same-context rebinding returns without creating controllers; a different context remains rejected.",
+        "If initialization fails after context assignment, any established panels remain owned by this pane and can be disposed. This slice does not add retries or transactional rebinding.",
+        "No source read, archive materialization, decode, pane replacement or persisted panel settings are introduced by panel initialization."
+      ]
+    },
+    {
+      "name": "OnLoaded",
+      "kind": "method_declaration",
+      "line": 166,
+      "sourceSha256": "f1e26f3ab36e9c7a3066ecd7885cbb93cb5c51e235c09e3ae67e0d7d75c7f6d3",
+      "lfSourceSha256": "c6997b9d54821054665f9914046bb9f36237aaa9d9576157b8db7ba700301932",
+      "baselineSourceSha256": "d17d2db9412541c3d285ff13924c5e372055b8a7f0544948f1b3b65d229e64d8",
+      "parserHasError": false,
+      "baselineParserHasError": false,
+      "status": "Source reviewed; exact committed-payload native acceptance pending",
+      "behavior": "Detaches the first Loaded handler, now rejects an already retired pane, keeps Details default and existing source synchronization, and stores the width clamp formerly discarded.",
+      "timeExpected": "O(1) local setup plus C_layout, existing source-binding setup and scheduling S.",
+      "timeWorst": "Same local setup; source synchronization may execute existing source callbacks before yielding and their work is not bounded by a layout-only constant.",
+      "auxiliarySpace": "O(1) retained clamp reference and owner plus unchanged source/catalog allocations.",
+      "externalCosts": "Native selector/layout callbacks and existing file catalog scheduling; source errors keep the existing Models report path.",
+      "assumptions": [
+        "BindWorkflow precedes first Loaded; a disposed pane returns before creating layout/source owners.",
+        "No center viewer visibility, source, presentation-active state or lifetime transition is added.",
+        "Existing async-void signature without await is retained; source parsing is not a compiler/analyzer warning claim."
+      ]
+    },
+    {
+      "name": "DisposeCoreAsync",
+      "kind": "method_declaration",
+      "line": 282,
+      "sourceSha256": "1667322653a9f3c10bf6321a3faaa3a3264700813f525ac5713bb4805c006a50",
+      "lfSourceSha256": "0167554c529fe082446d9bf02682c119676e10445eaa3217770c7e7260f745a0",
+      "baselineSourceSha256": "c795adff0d0882f01def6b4fa2d6256e635883254c11d76d6cd9ab061ee3397e",
+      "parserHasError": true,
+      "baselineParserHasError": true,
+      "status": "Source reviewed; exact committed-payload native acceptance pending",
+      "behavior": "Preserves retirement flag, native failure unsubscription, cancellation, preview task drain and renderer dependency order. Detaches the retained width clamp and both panel controllers before source/job retirement.",
+      "timeExpected": "O(A + E + R) local traversal/collection and existing cancellation dispatch, plus asynchronous outstanding preview, native renderer and browser cleanup latency.",
+      "timeWorst": "O(A + E + R) structural work, but existing callbacks, unfinished previews and renderer/WebView disposal have no finite wall-clock bound established here.",
+      "auxiliarySpace": "O(A + E) task snapshot/WhenAll bookkeeping and failure aggregation; new panel-disposal overhead is O(1).",
+      "externalCosts": "Existing conversion may still finish decoder/file work while draining; renderer and browser release remain unchanged. The new layout disposal removes handlers without disposing content or localization.",
+      "assumptions": [
+        "A is the number of pending previews snapshotted by ToArray; E includes stored diagnostic and caught cleanup failures.",
+        "The existing cached DisposeAsync task provides one retirement attempt on the UI owner.",
+        "Existing synchronous cancellation exceptions before the aggregation block may still escape; this composition does not redesign that failure policy."
+      ]
+    }
+  ],
+  "unchangedAnonymousCallbacks": [],
+  "callableAccounting": {
+    "changedMethods": 3,
+    "newMethods": 0,
+    "newAccessors": 0,
+    "newLambdasOrLocalFunctions": 0,
+    "otherMethodBodiesByteEqualAfterNewlineNormalization": true,
+    "newOwnerField": "private PanelWidthClamp? _panelClamp; (O(1) retained reference)"
+  },
+  "xmlReview": {
+    "wellFormed": true,
+    "namedControlsRetained": 31,
+    "addedNames": [
+      "BrowserPanel",
+      "BrowserSplitter",
+      "InspectorPanel",
+      "InspectorSplitter"
+    ],
+    "onlyExistingNamedAttributeChanges": [
+      {
+        "name": "FilterBox",
+        "attributeChanges": {
+          "Grid.Row": {
+            "before": "1",
+            "after": "0"
+          }
+        }
+      },
+      {
+        "name": "ModelList",
+        "attributeChanges": {
+          "Grid.Row": {
+            "before": "2",
+            "after": "1"
+          }
+        }
+      },
+      {
+        "name": "PanelSelector",
+        "attributeChanges": {
+          "Grid.Row": {
+            "before": "0",
+            "after": null
+          },
+          "Margin": {
+            "before": "4,4,4,0",
+            "after": null
+          }
+        }
+      },
+      {
+        "name": "DetailsPane",
+        "attributeChanges": {
+          "Grid.Row": {
+            "before": "1",
+            "after": null
+          }
+        }
+      },
+      {
+        "name": "ExportPane",
+        "attributeChanges": {
+          "Grid.Row": {
+            "before": "1",
+            "after": null
+          }
+        }
+      }
+    ],
+    "centralColumnSubtreeStructurallyUnchanged": true,
+    "columnWidthsAndMinimaUnchanged": true,
+    "runtimeReparentingAdded": false,
+    "splitters": "Two named direct child Toolkit GridSplitters use the already shared 8-DIP PreviousAndNext column style. Parent grid and column positions are retained.",
+    "headerAndBody": "The original Models title moves to the shared localized default header. Filter/list stay together in BrowserPanel.PanelContent. The retained Details/Export selector occupies InspectorPanel.HeaderContent; existing Details and Export scroll viewers share its retained body."
+  },
+  "ownership": "This retained pane owns two Shared panel controls and one width-clamp subscription. Window/localization/source session are borrowed. Collapse changes only side-card/strip visibility and column presentation; it does not call destination activity, unload, source replacement or job cancellation. Existing center viewport/gallery and all app commands keep their original owners. Panel widths/collapse are session-only and add no preference storage.",
+  "automationIds": [
+    "Models.BrowserPanel",
+    "Models.BrowserPanel.Collapse",
+    "Models.BrowserPanel.Expand",
+    "Models.InspectorPanel",
+    "Models.InspectorPanel.Collapse",
+    "Models.InspectorPanel.Expand",
+    "Models.BrowserSplitter",
+    "Models.InspectorSplitter"
+  ],
+  "parser": {
+    "tool": "tree-sitter C# source spans, not a compiler",
+    "baselineHasError": true,
+    "currentHasError": true,
+    "limitation": "Existing collection-expression grammar errors are recorded; method identity/body comparisons do not assert SDK compatibility."
+  },
+  "validation": {
+    "sdkBuildRun": false,
+    "nativeGuiRun": false,
+    "xmlParsed": true,
+    "gitDiffWhitespaceCheck": "git diff --check -- four owned Models/Textures product files: exit0 after CRLF restoration, no diagnostics.",
+    "scope": "Source composition/ownership and unchanged-subtree comparisons only."
+  },
+  "acceptanceGaps": [
+    "Build and verify the exact committed consumer and final shared pin; previous Audio/Gen4 checks do not validate these compositions.",
+    "Exercise native collapse/expand and Toolkit pointer/keyboard resize for both panels, including accessible identity, remembered focus/nonsteal, minima and same-session width restoration.",
+    "Switch language with panels expanded/collapsed without replacing controls; navigate away/back, then restart to prove expanded default widths and no persisted panel state.",
+    "Retire the owned window and verify source/renderer/thumbnail lifetimes with the exact committed payload.",
+    "Use both admitted native ASE and browser/fallback model routes. Verify center pixels/camera and active animation survive only side collapse, and retain model filter/list selection, Details/Export selector, collision choice, animation/explicit clip commands and export availability. Native WebView UIA enumeration may require the already bounded owner-checked fallback; do not treat absent peers as acceptance."
+  ],
+  "qualityLimits": [
+    "Only these three changed callables, contained unchanged callbacks and XAML composition were reviewed; no whole-file/repository quality or complete migration claim.",
+    "Source or dependency hash changes invalidate the corresponding reviewed behavior/acceptance boundary."
+  ]
+}

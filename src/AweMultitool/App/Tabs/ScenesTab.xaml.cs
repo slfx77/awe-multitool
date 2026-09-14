@@ -21,6 +21,7 @@ namespace AweMultitool;
 public sealed partial class ScenesTab : UserControl, IDisposable
 {
     private WindowWorkflowContext? _workflowContext;
+    private PanelWidthClamp? _panelClamp;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
     /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
@@ -63,8 +64,9 @@ public sealed partial class ScenesTab : UserControl, IDisposable
         _constructed = true;
     }
 
-    /// <summary>Assigns the existing window owner without loading a source or rebuilding this pane.</summary>
-    /// <param name="context">The borrowed workspace and native window services.</param>
+    /// <summary>Binds the existing window and initializes shared side panels without loading or rebuilding content.</summary>
+    /// <param name="context">The borrowed workspace and native window services, including the retained localization owner.</param>
+    /// <remarks>Panel widths and collapse state last only for this pane instance; no workflow preference is written.</remarks>
     /// <exception cref="ArgumentNullException">The context is null.</exception>
     /// <exception cref="ObjectDisposedException">The pane is already disposed.</exception>
     /// <exception cref="InvalidOperationException">A different window context was already assigned.</exception>
@@ -77,8 +79,14 @@ public sealed partial class ScenesTab : UserControl, IDisposable
             throw new InvalidOperationException("The pane is already bound to another workflow owner.");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
+        BrowserPanel.Initialize(FilesColumn, BrowserSplitter, context.Window.Localization,
+            "Gui.ScenesTab.Scenes.Text", "Scenes.BrowserPanel");
+        InspectorPanel.Initialize(SidePanelColumn, InspectorSplitter, context.Window.Localization,
+            "Gui.ScenesTab.DetailsPanelItem.Text", "Scenes.InspectorPanel", collapseToRight: true);
     }
 
+    /// <summary>Detaches retained layout owners and cancels this pane's existing source, render and export jobs.</summary>
+    /// <remarks>The shared panels release their handlers without disposing content or the borrowed window/localization owners.</remarks>
     public void Dispose()
     {
         if (_disposed)
@@ -87,6 +95,10 @@ public sealed partial class ScenesTab : UserControl, IDisposable
         }
 
         _disposed = true;
+        Loaded -= OnLoaded;
+        _panelClamp?.Dispose();
+        BrowserPanel.Dispose();
+        InspectorPanel.Dispose();
         _folder?.Dispose();
         _scanJob.Dispose();
         _renderJob.Dispose();
@@ -95,14 +107,18 @@ public sealed partial class ScenesTab : UserControl, IDisposable
 
     // Every async void handler below is wrapped: an exception escaping one has no caller to observe
     // it, so the runtime terminates the application rather than surfacing an error in the UI.
+    /// <summary>Initializes the retained inspector, width clamp and source binding on its first mounted notification.</summary>
+    /// <param name="sender">The mounted Scenes pane.</param>
+    /// <param name="e">The initial native loaded notification; a retired pane returns without creating owners.</param>
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
+        if (_disposed) return;
 
         try
         {
             PanelSelector.SelectedItem = DetailsPanelItem;
-            _ = new PanelWidthClamp(ContentColumnsGrid, FilesColumn, PreviewColumn, SidePanelColumn);
+            _panelClamp = new PanelWidthClamp(ContentColumnsGrid, FilesColumn, PreviewColumn, SidePanelColumn);
 
             Preview.SetPlaceholderKey("Viewer.IdleScene");
 

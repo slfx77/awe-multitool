@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "reviewedUtc": "2026-09-14T11:17:52.619821+00:00",
+  "baselineCommit": "ca97ab9f6b6e0c5dc7f11ea6204da49f5ac04ab3",
+  "baselineSharedCommit": "c66326b54a0dbda81417d4245fa8f2f02a200c01",
+  "scope": "AWE TexturesTab composition of the existing Shared CollapsiblePanel and retained/disposed PanelWidthClamp. Three modified methods, no new methods and no decoder/source/job/export implementation change.",
+  "dependencyStatus": "c66326b is the reviewed baseline. Root is separately preparing a Shared collapsed-column MaxWidth adjacency correction; this document does not claim acceptance of that future pin. Revalidate exact final source/pin before native acceptance.",
+  "variables": {
+    "L": "Total characters formatted for the fixed number of panel titles, accessibility labels and tooltips.",
+    "D": "Deferred localization declarations resolved by existing borrowed display services; their native property work and any reentrant callbacks are external.",
+    "P": "Characters in the existing settings/source path.",
+    "R": "Callbacks synchronously invoked by existing source/job cancellation; callback duration is not bounded by this composition.",
+    "S": "Existing source catalog, scan or decoder work scheduled by SharedFolderBinding.Sync; unchanged and outside local layout cost.",
+    "C_layout": "Native layout, dependency-property, focus and selection-event costs for mounted controls; no constant-latency assertion.",
+    "C_localization": "Existing context assignment, deferred declaration resolution, catalog lookup and formatting cost for D declarations and L output characters.",
+    "F": "Total existing items in DepthFilter and SizeFilter.",
+    "G": "Retained filter items, gallery groups and realized tiles visited by existing owner cleanup.",
+    "B": "Bytes read by the existing workflow settings initialization, not panel persistence."
+  },
+  "files": [
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml",
+      "sha256": "4c902200dd480eb39725f09ba36fbd5f481b817d8d8ee294f572ec02a82ea4f0",
+      "lfSha256": "8c24f98067f787776083356872ce858164de34892f0ba9dd32e1171ec3882777",
+      "bytes": 12661,
+      "newlines": "CRLF",
+      "baselineGitBlobLfSha256": "e87f619880b64efb1bbfa015e15ec21d1b52c0b28e01884cd8a56c996326ab1c"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "sha256": "5d55d6a9c440965cc8917d176c7e5e81423e9f9dfeb7fe3378c109b992547b8c",
+      "lfSha256": "6f605f59c9c654d39bc5f51b88c3a14337f8b0a6465abcb470fa7764bf265a1b",
+      "bytes": 26602,
+      "newlines": "CRLF",
+      "baselineGitBlobLfSha256": "89dfe919d8a7fa3b2f8a425ca1048c5ee342619b8779e50b9393d966485964ef"
+    }
+  ],
+  "callables": [
+    {
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 89,
+      "sourceSha256": "77d79da20b3103dd5df410ea1098d49300117aca59afbd07c07cffcbcc96e948",
+      "lfSourceSha256": "83156c96428f2035f329b15bc3ce3a0b986a3ff5db8badc0a9ae7f98a5e71d3a",
+      "baselineSourceSha256": "58035271130d59408e7b61b0ae4840382dfbf129877a3ee5fa2f632248b9c8fb",
+      "parserHasError": false,
+      "baselineParserHasError": false,
+      "status": "Source reviewed; exact committed-payload native acceptance pending",
+      "behavior": "Preserves explicit owner assignment for detached filter ComboBox items/text, then initializes both shared panels before retaining the existing display-language subscription.",
+      "timeExpected": "O(F) existing filter-item visits plus O(1) panel setup and C_localization.",
+      "timeWorst": "O(F) structural visits plus external deferred/localized/native work for D declarations and L caption characters; F is fixed by this XAML today.",
+      "auxiliarySpace": "O(1) loop/owner state (two filter references) plus O(L) captions and external display-binding registrations.",
+      "externalCosts": "Native context/property callbacks; no source or thumbnail cache I/O in the added panel setup.",
+      "assumptions": [
+        "UI thread, after InitializeComponent and before native interaction; window context/localization are borrowed.",
+        "Same-context rebinding returns without creating controllers; a different context remains rejected.",
+        "If initialization fails after context assignment, any established panels remain owned by this pane and can be disposed. This slice does not add retries or transactional rebinding.",
+        "No source read, archive materialization, decode, pane replacement or persisted panel settings are introduced by panel initialization.",
+        "F counts items in the two existing filter ComboBoxes; their content and order are unchanged."
+      ]
+    },
+    {
+      "name": "Dispose",
+      "kind": "method_declaration",
+      "line": 122,
+      "sourceSha256": "19460f51bc0b5bf4784b95c01b86e8233c4dbcaa53d5231c27d202fdd96dac33",
+      "lfSourceSha256": "28a83288f19a165eb1046b862e88b00e78dde983affac860d0113b74534e72e4",
+      "baselineSourceSha256": "6c035a2443e5478d3033f7f8db4779739c585df89fd36e18730c00174c3bed34",
+      "parserHasError": false,
+      "baselineParserHasError": false,
+      "status": "Source reviewed; exact committed-payload native acceptance pending",
+      "behavior": "Keeps idempotent retirement and queued view-preference drain startup, then detaches both panels and retained clamp before the existing gallery, source, jobs, export, thumbnail and filter retirement.",
+      "timeExpected": "O(1) new layout overhead plus existing cancellation O(R), filter/gallery clearing over retained G items/groups/realized tiles, and thumbnail worker retirement cost.",
+      "timeWorst": "External collection notifications, cancellation callbacks and the existing synchronous thumbnail worker drain can dominate or block. No constant-time whole-pane disposal claim.",
+      "auxiliarySpace": "O(1) new layout overhead; external thumbnail/filter/native notification and pending view-settings retirement allocations are unchanged.",
+      "externalCosts": "Existing preference writes begin/drain through SearchToolbar and DisposeAsync; pending thumbnail decode/cancellation may still execute. These existing browser view settings are separate from nonpersisted panel widths/collapse.",
+      "assumptions": [
+        "DisposeAsync remains required before releasing window display/settings services.",
+        "Existing synchronous disposal sequence is retained; an exception can interrupt later cleanup as before.",
+        "The shared panels retain their content while releasing click/focus subscriptions; no preview pixels/source owner is acquired or disposed by them."
+      ]
+    },
+    {
+      "name": "OnLoaded",
+      "kind": "method_declaration",
+      "line": 202,
+      "sourceSha256": "3d77ce3cbb8e0ab29e5f00881c504345ac683b87aa9254a2ae899fe9ce548b15",
+      "lfSourceSha256": "56fa03f3b27e837f3c3a2b57652d5585dcacadad646740f9b5e7137a36ee684b",
+      "baselineSourceSha256": "871c9c0d7d5b84d0bded5fababb57d902a6bc461b536fe4b3e3a70bc383a0ff5",
+      "parserHasError": false,
+      "baselineParserHasError": false,
+      "status": "Source reviewed; exact committed-payload native acceptance pending",
+      "behavior": "Preserves initial Details selection, existing asynchronous toolbar preference restoration, disposed checks, DPI-sized thumbnail loader, preview placeholder and source binding. Retains the formerly discarded width clamp after the asynchronous disposed guard.",
+      "timeExpected": "O(P) settings path composition plus O(1) local owner setup and existing toolbar initialization, C_layout, localization and source scheduling S.",
+      "timeWorst": "Local structure is unchanged; existing settings reads/deserialization (B bytes), native callbacks and source synchronization are external variable-duration operations.",
+      "auxiliarySpace": "O(P) path plus O(1) new clamp reference; existing settings state, thumbnail worker and source/catalog allocations remain external.",
+      "externalCosts": "Unchanged workflow.json read, toolbar initialization, device-sized thumbnail setup and subsequent source scan. This slice adds no settings field/write.",
+      "assumptions": [
+        "Both before and after toolbar initialization the existing disposed guards prevent creating later owners for a retired pane.",
+        "Preview remains above the selector and Details/Export body inside the same retained right grid.",
+        "Search/filter/gallery controls stay in the unchanged central column."
+      ]
+    }
+  ],
+  "unchangedAnonymousCallbacks": [
+    {
+      "owner": "OnLoaded",
+      "kind": "lambda_expression",
+      "line": 225,
+      "text": "path => FolderText.Text = path",
+      "sourceSha256": "6e754c4c0943028d92e7462fb213e65d212c582c55626c362a27b0f63afbb696",
+      "changed": false,
+      "time": "O(1) local property assignment; external native text publication/layout depends on P.",
+      "auxiliarySpace": "O(1) local; native text/layout state is external."
+    }
+  ],
+  "callableAccounting": {
+    "changedMethods": 3,
+    "newMethods": 0,
+    "newAccessors": 0,
+    "newLambdasOrLocalFunctions": 0,
+    "otherMethodBodiesByteEqualAfterNewlineNormalization": true,
+    "newOwnerField": "private PanelWidthClamp? _panelClamp; (O(1) retained reference)"
+  },
+  "xmlReview": {
+    "wellFormed": true,
+    "namedControlsRetained": 29,
+    "addedNames": [
+      "BrowserPanel",
+      "BrowserSplitter",
+      "InspectorPanel",
+      "InspectorSplitter"
+    ],
+    "onlyExistingNamedAttributeChanges": [
+      {
+        "name": "SourceList",
+        "attributeChanges": {
+          "Grid.Row": {
+            "before": "1",
+            "after": null
+          }
+        }
+      }
+    ],
+    "centralColumnSubtreeStructurallyUnchanged": true,
+    "columnWidthsAndMinimaUnchanged": true,
+    "runtimeReparentingAdded": false,
+    "splitters": "Two named direct child Toolkit GridSplitters use the already shared 8-DIP PreviousAndNext column style. Parent grid and column positions are retained.",
+    "headerAndBody": "The original Containers title moves to the shared localized default header. SourceList is the browser body. The inspector adds the shared default Details title above an otherwise structurally identical right grid: preview in row0, selector row1, Details/Export row2. Selector is not moved above the preview.",
+    "entireRightGridStructurallyUnchanged": true
+  },
+  "ownership": "This retained pane owns two Shared panel controls and one width-clamp subscription. Window/localization/source session are borrowed. Collapse changes only side-card/strip visibility and column presentation; it does not call destination activity, unload, source replacement or job cancellation. Existing center viewport/gallery and all app commands keep their original owners. Panel widths/collapse are session-only and add no preference storage.",
+  "automationIds": [
+    "Textures.BrowserPanel",
+    "Textures.BrowserPanel.Collapse",
+    "Textures.BrowserPanel.Expand",
+    "Textures.InspectorPanel",
+    "Textures.InspectorPanel.Collapse",
+    "Textures.InspectorPanel.Expand",
+    "Textures.BrowserSplitter",
+    "Textures.InspectorSplitter"
+  ],
+  "parser": {
+    "tool": "tree-sitter C# source spans, not a compiler",
+    "baselineHasError": true,
+    "currentHasError": true,
+    "limitation": "Existing collection-expression grammar errors are recorded; method identity/body comparisons do not assert SDK compatibility."
+  },
+  "validation": {
+    "sdkBuildRun": false,
+    "nativeGuiRun": false,
+    "xmlParsed": true,
+    "gitDiffWhitespaceCheck": "git diff --check -- four owned Models/Textures product files: exit0 after CRLF restoration, no diagnostics.",
+    "scope": "Source composition/ownership and unchanged-subtree comparisons only."
+  },
+  "acceptanceGaps": [
+    "Build and verify the exact committed consumer and final shared pin; previous Audio/Gen4 checks do not validate these compositions.",
+    "Exercise native collapse/expand and Toolkit pointer/keyboard resize for both panels, including accessible identity, remembered focus/nonsteal, minima and same-session width restoration.",
+    "Switch language with panels expanded/collapsed without replacing controls; navigate away/back, then restart to prove expanded default widths and no persisted panel state.",
+    "Retire the owned window and verify source/renderer/thumbnail lifetimes with the exact committed payload.",
+    "Load a supported image/container, retain actual gallery pixels/query/filter/depth/size/selection and right preview/details while each side collapses. Verify preview remains above selector/body at practical heights, contextual export/cancel availability, navigation retention and source replacement. Existing toolbar view-mode preferences remain separate from panel state."
+  ],
+  "qualityLimits": [
+    "Only these three changed callables, contained unchanged callbacks and XAML composition were reviewed; no whole-file/repository quality or complete migration claim.",
+    "Source or dependency hash changes invalidate the corresponding reviewed behavior/acceptance boundary."
+  ]
+}

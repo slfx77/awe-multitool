@@ -88,6 +88,7 @@ public sealed class ContainerEntry : ContainerRow
 public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 {
     private WindowWorkflowContext? _workflowContext;
+    private PanelWidthClamp? _panelClamp;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
     /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
@@ -135,8 +136,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _constructed = true;
     }
 
-    /// <summary>Assigns the existing window owner without loading a source or rebuilding this pane.</summary>
-    /// <param name="context">The borrowed workspace and native window services.</param>
+    /// <summary>Binds the existing window and shared side panels while retaining both center preview backends.</summary>
+    /// <param name="context">The borrowed workspace and native window services, including the retained localization owner.</param>
+    /// <remarks>Panel widths and collapse state belong to this pane instance and are never persisted.</remarks>
     /// <exception cref="ArgumentNullException">The context is null.</exception>
     /// <exception cref="ObjectDisposedException">The pane is already disposed.</exception>
     /// <exception cref="InvalidOperationException">A different window context was already assigned.</exception>
@@ -150,20 +152,28 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         ModelViewer.BindWindowServices(context.Window);
         _workflowContext = context;
+        BrowserPanel.Initialize(ListColumn, BrowserSplitter, context.Window.Localization,
+            "Gui.ModelsTab.Models.Text", "Models.BrowserPanel");
+        InspectorPanel.Initialize(SidePanelColumn, InspectorSplitter, context.Window.Localization,
+            "Gui.ModelsTab.DetailsPanelItem.Text", "Models.InspectorPanel", collapseToRight: true);
     }
 
     // Every async void handler below is wrapped: an exception escaping one has no caller to observe
     // it, so the runtime terminates the application rather than surfacing an error in the UI.
+    /// <summary>Initializes the retained inspector, width clamp and source binding on its first mounted notification.</summary>
+    /// <param name="sender">The mounted Models pane.</param>
+    /// <param name="e">The first native loaded notification; a retired pane creates no layout owner.</param>
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
+        if (_disposed) return;
 
         try
         {
             // Both of these want the control in the visual tree: a SelectorBar rejects a selection
             // before it is loaded, and the clamp measures against the window.
             PanelSelector.SelectedItem = DetailsPanelItem;
-            _ = new PanelWidthClamp(ContentColumnsGrid, ListColumn, ViewerColumn, SidePanelColumn);
+            _panelClamp = new PanelWidthClamp(ContentColumnsGrid, ListColumn, ViewerColumn, SidePanelColumn);
 
             EnsureFolderBinding();
             _folder!.Sync();
@@ -266,12 +276,17 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <summary>Reports successful native retirement independently of conversion or browser cleanup failures.</summary>
     internal bool NativeResourcesRetired { get; private set; }
 
-    /// <summary>Cancels pending work, awaits its source leases, and then releases renderer owners in dependency order.</summary>
+    /// <summary>Detaches layout observers, cancels pending work, and releases source leases and renderer owners in dependency order.</summary>
+    /// <returns>Completion after the existing preview and native renderer retirement has finished.</returns>
+    /// <remarks>Panel disposal retains content and never disposes borrowed window or localization services.</remarks>
     private async Task DisposeCoreAsync()
     {
         _disposed = true;
         if (_nativePresenter is not null) _nativePresenter.PresentationFailed -= OnNativePresentationFailed;
         Loaded -= OnLoaded;
+        _panelClamp?.Dispose();
+        BrowserPanel.Dispose();
+        InspectorPanel.Dispose();
         _folder?.Dispose();
         _scanJob.Dispose();
         CancelPreview();

@@ -1,3 +1,4 @@
+using Slfx77.Multitool.WinUI.Layout;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using AweMultitool.Core.CommandLine;
@@ -66,6 +67,7 @@ public sealed class LevelEntry
 public sealed partial class LevelsTab : UserControl, IDisposable
 {
     private WindowWorkflowContext? _workflowContext;
+    private PanelWidthClamp? _panelClamp;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
     /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
@@ -101,7 +103,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         _constructed = true;
     }
 
-    /// <summary>Assigns the existing window owner without loading a source or rebuilding this pane.</summary>
+    /// <summary>Binds the existing window and shared level list panel without replacing the scene or its viewer.</summary>
     /// <param name="context">The borrowed workspace and native window services.</param>
     /// <exception cref="ArgumentNullException">The context is null.</exception>
     /// <exception cref="ObjectDisposedException">The pane is already disposed.</exception>
@@ -116,6 +118,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         ModelViewer.BindWindowServices(context.Window);
         _workflowContext = context;
+        BrowserPanel.Initialize(FilesColumn, BrowserSplitter, context.Window.Localization,
+            "Gui.LevelsTab.Levels.Text", "Levels.BrowserPanel");
     }
 
     /// <summary>The selected invariant story gate, or <see langword="null" /> for the whole story.</summary>
@@ -123,14 +127,17 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private int? SelectedStoryProgress =>
         StoryCombo.SelectedItem is ComboBoxItem { Tag: int progress } ? progress : null;
 
-    // Every async void handler below is wrapped: an exception escaping one has no caller to observe
-    // it, so the runtime terminates the application rather than surfacing an error in the UI.
+    /// <summary>Attaches the two-column width clamp and existing source binding once for the live level pane.</summary>
+    /// <param name="sender">The mounted Levels pane.</param>
+    /// <param name="e">The initial loaded notification; retired panes do not acquire owners.</param>
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
+        if (_disposed) return;
 
         try
         {
+            _panelClamp = new PanelWidthClamp(ContentColumnsGrid, FilesColumn, PreviewColumn);
             _folder = new SharedFolderBinding(
                 Workflow, this, nameof(LevelsTab), path => FolderText.Text = path, LoadLevelsAsync);
             _folder.Sync();
@@ -155,6 +162,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     internal Task SetPresentationActiveAsync(bool active) =>
         _disposed ? Task.CompletedTask : ModelViewer.SetPresentationActiveAsync(active);
 
+    /// <summary>Detaches shared panel layout, cancels preview work and retires the existing level viewer.</summary>
     public void Dispose()
     {
         if (_disposed)
@@ -163,6 +171,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         }
 
         _disposed = true;
+        Loaded -= OnLoaded;
+        _panelClamp?.Dispose();
+        BrowserPanel.Dispose();
         _folder?.Dispose();
         _previewCts?.Cancel();
         _previewCts?.Dispose();

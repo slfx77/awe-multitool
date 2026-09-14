@@ -6,6 +6,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:images="using:Slfx77.Multitool.WinUI.Images"
+    xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:loc="using:AweMultitool"
     xmlns:local="using:AweMultitool"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls">
@@ -39,16 +40,9 @@
                 <ColumnDefinition x:Name="SidePanelColumn" Width="400" MinWidth="300" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Margin="12,10"
-                               Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Gui.TexturesTab.Containers.Text" />
+            <layout:CollapsiblePanel x:Name="BrowserPanel" Grid.Column="0">
+                <layout:CollapsiblePanel.PanelContent>
                     <ListView x:Name="SourceList"
-                              Grid.Row="1"
                               SelectionMode="Single"
                               SelectionChanged="SourceList_SelectionChanged">
                         <ListView.ItemTemplate>
@@ -63,11 +57,12 @@
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
-                </Grid>
-            </Border>
+                </layout:CollapsiblePanel.PanelContent>
+            </layout:CollapsiblePanel>
 
-            <controls:GridSplitter Grid.Column="1" Width="8"
-                                   ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" />
+            <controls:GridSplitter x:Name="BrowserSplitter" Grid.Column="1"
+                                   AutomationProperties.AutomationId="Textures.BrowserSplitter"
+                                   Style="{StaticResource MultitoolColumnSplitterStyle}" />
 
             <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
                 <Grid>
@@ -111,10 +106,12 @@
                 </Grid>
             </Border>
 
-            <controls:GridSplitter Grid.Column="3" Width="8"
-                                   ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" />
+            <controls:GridSplitter x:Name="InspectorSplitter" Grid.Column="3"
+                                   AutomationProperties.AutomationId="Textures.InspectorSplitter"
+                                   Style="{StaticResource MultitoolColumnSplitterStyle}" />
 
-            <Border Grid.Column="4" Style="{StaticResource CardBorderStyle}">
+            <layout:CollapsiblePanel x:Name="InspectorPanel" Grid.Column="4">
+                <layout:CollapsiblePanel.PanelContent>
                 <Grid RowSpacing="4">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" MinHeight="200" />
@@ -171,7 +168,8 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
-            </Border>
+                </layout:CollapsiblePanel.PanelContent>
+            </layout:CollapsiblePanel>
         </Grid>
     </Grid>
 </UserControl>

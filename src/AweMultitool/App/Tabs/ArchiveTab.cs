@@ -5,6 +5,7 @@ using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Images;
 using Slfx77.Multitool.WinUI.Playback;
 using AweMultitool.Core.Browsing;
+using AweMultitool.Core.Operations;
 using AweMultitool.Core.Formats.Audio;
 using AweMultitool.Core.Formats.Images;
 using Microsoft.UI.Xaml;
@@ -14,6 +15,7 @@ using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Operations;
 
 namespace AweMultitool;
 
@@ -555,7 +557,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Captures selected identities and source ownership before the output picker opens.</summary>
+    /// <summary>Captures selected identities and source ownership before the picker, then observes the shared batch on this pane's dispatcher.</summary>
     /// <returns>Completion after dismissal, cancellation or export and release of the captured source lease.</returns>
     private async Task ExportAsync()
     {
@@ -575,16 +577,38 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             if (output is null || _disposed || context.IsClosing) return;
             work.Token.ThrowIfCancellationRequested();
             var complete = 0;
-            var failures = new List<string>();
-            foreach (var reference in entries)
+            var failureCount = 0;
+            var dispatcher = DispatcherQueue;
+            var request = new SequentialOperationRequest<CabinetExportItemRequest, CabinetExportItemResult>(
+                entries.Select(reference => new CabinetExportItemRequest(source, reference, output)),
+                completed: item =>
+                {
+                    if (item.Result.Success is not null) complete++;
+                    else failureCount++;
+                    var completedCount = complete;
+                    var failedCount = failureCount;
+                    _ = dispatcher.TryEnqueue(() =>
+                    {
+                        // Queued progress belongs to this job even after source replacement, but
+                        // cannot replace its terminal result or a later job's presentation.
+                        if (!_disposed && ReferenceEquals(_exportWork, work) && !work.IsCancellationRequested)
+                            UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportProgress",
+                                source.DisplayName, completedCount, entries.Count, failedCount);
+                    });
+                });
+            var results = await AweOperations.ExportOriginalBatchAsync(request, work.Token);
+            if (!_disposed)
             {
-                work.Token.ThrowIfCancellationRequested();
-                try { await CabinetExportService.ExportAsync(source, reference, output, work.Token); complete++; }
-                catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
-                { failures.Add(reference.Path + ": " + ex.Message); }
-                if (!_disposed) UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportProgress", source.DisplayName, complete, entries.Count, failures.Count);
+                var written = results.Count(item => item.Result.Success is not null);
+                var failures = results.Where(item => item.Result.Failure is not null)
+                    .Select(item => item.Input.Reference.Path + ": " + item.Result.Failure!.Message).ToArray();
+                if (failures.Length > 0)
+                    UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportFailures",
+                        source.DisplayName, written, entries.Count, failures.Length, string.Join("\n", failures.Take(5)));
+                else
+                    UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportProgress",
+                        source.DisplayName, written, entries.Count, 0);
             }
-            if (!_disposed && failures.Count > 0) UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportFailures", source.DisplayName, complete, entries.Count, failures.Count, string.Join("\n", failures.Take(5)));
         }
         catch (OperationCanceledException) when (work.IsCancellationRequested)
         { if (!_disposed) UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportCanceled"); }

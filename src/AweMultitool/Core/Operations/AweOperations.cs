@@ -6,6 +6,9 @@ namespace AweMultitool.Core.Operations;
 internal static class AweOperations
 {
     private const string OriginalAssetExportId = "asset.export-original";
+    private const string OriginalAssetBatchExportId = "asset.export-original.batch";
+    private static readonly string[] AssetInputs = ["asset"];
+    private static readonly string[] PortablePlatforms = ["windows", "linux", "macos"];
     private static readonly CapabilityRegistry Registry = CreateRegistry();
 
     /// <summary>Executes original-byte export without retaining application sources or linking preview cancellation.</summary>
@@ -17,15 +20,31 @@ internal static class AweOperations
         Registry.ExecuteAsync<OriginalAssetExportRequest, OriginalAssetExportResult>(
             OriginalAssetExportId, request, cancellationToken);
 
-    /// <summary>Registers the implemented portable exporter once, before either entry point uses it.</summary>
+    /// <summary>Executes an immutable cabinet selection through the shared ordered runner and the common item-failure adapter.</summary>
+    /// <param name="request">The copied plan and synchronous observers; its caller retains every borrowed source owner until termination.</param>
+    /// <param name="cancellationToken">The independent job token, including cancellation at shared observer boundaries.</param>
+    /// <returns>Ordered original-record outcomes; expected failures do not discard successful files or stop later items.</returns>
+    /// <exception cref="OperationCanceledException">The batch was canceled; no partial list is returned, but earlier observations and committed files remain.</exception>
+    /// <remarks>Observers execute on the runner's thread and must not directly update native controls. Cancellation after a file commits can suppress its completion observation; cancellation never rolls back that file.</remarks>
+    internal static Task<IReadOnlyList<SequentialOperationItemResult<CabinetExportItemRequest, CabinetExportItemResult>>> ExportOriginalBatchAsync(
+        SequentialOperationRequest<CabinetExportItemRequest, CabinetExportItemResult> request,
+        CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<SequentialOperationRequest<CabinetExportItemRequest, CabinetExportItemResult>,
+            IReadOnlyList<SequentialOperationItemResult<CabinetExportItemRequest, CabinetExportItemResult>>>(
+            OriginalAssetBatchExportId, request, cancellationToken);
+
+    /// <summary>Registers the portable original-byte handler and ordered cabinet batch before either entry point uses them.</summary>
     /// <returns>A private registry that remains unchanged while export jobs run.</returns>
     private static CapabilityRegistry CreateRegistry()
     {
         var registry = new CapabilityRegistry();
         registry.Register<OriginalAssetExportRequest, OriginalAssetExportResult>(
-            new OperationCapability(OriginalAssetExportId, "Archive.Export", ["asset"],
-                ["windows", "linux", "macos"], []),
+            new OperationCapability(OriginalAssetExportId, "Archive.Export", AssetInputs, PortablePlatforms, []),
             new OriginalAssetExportOperation());
+        registry.Register<SequentialOperationRequest<CabinetExportItemRequest, CabinetExportItemResult>,
+            IReadOnlyList<SequentialOperationItemResult<CabinetExportItemRequest, CabinetExportItemResult>>>(
+            new OperationCapability(OriginalAssetBatchExportId, "Archive.Export", AssetInputs, PortablePlatforms, []),
+            new SequentialOperation<CabinetExportItemRequest, CabinetExportItemResult>(new CabinetExportItemOperation()));
         return registry;
     }
 }

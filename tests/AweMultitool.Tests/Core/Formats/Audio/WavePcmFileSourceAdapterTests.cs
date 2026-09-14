@@ -140,6 +140,14 @@ public sealed class WavePcmFileSourceAdapterTests
         var canceled = new CancellationToken(true);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             WavePcmSourceAdapter.TryCreateFileFactoryAsync(fixture.PreparedPath, canceled).AsTask());
+    }
+
+    /// <summary>An uncanceled missing prepared file remains an I/O error rather than optional unsupported metadata.</summary>
+    [Fact]
+    public async Task MissingPreparedFileReportsIoFailure()
+    {
+        using var fixture = new WavePcmFileFixture(WavePcmFixture.Create([128]));
+        File.Delete(fixture.PreparedPath);
         var missingFile = WavePcmSourceAdapter.TryCreateFileFactoryAsync(
             fixture.PreparedPath, TestContext.Current.CancellationToken).AsTask();
         await Assert.ThrowsAsync<FileNotFoundException>(() => missingFile);

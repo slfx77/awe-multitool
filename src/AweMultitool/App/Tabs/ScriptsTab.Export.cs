@@ -51,7 +51,7 @@ public sealed partial class ScriptsTab
     /// <param name="levels">The captured parsed levels in existing catalog order.</param>
     /// <param name="tables">The captured parsed tables in existing file-list order.</param>
     /// <returns>Completion after output selection, processing and shared job retirement.</returns>
-    private async Task ExportAsync(IReadOnlyList<GamScriptLevel> levels, IReadOnlyList<ScriptTableRow> tables)
+    private async Task ExportAsync(IReadOnlyList<GamScriptLevel> levels, List<ScriptTableRow> tables)
     {
         if (levels.Count == 0 && tables.Count == 0) return;
         var status = Workflow.CaptureCurrentSourceStatus();
@@ -62,7 +62,8 @@ public sealed partial class ScriptsTab
         var requests = levels.Select(entry => new ScriptExportRequest(entry.Level, folder, root, entry.Path))
             .Concat(tables.Select(table => new ScriptExportRequest(table.Table, folder,
                 root: root, sourcePath: table.Path)));
-        var execution = export.RunAsync(new SequentialOperationRequest<ScriptExportRequest, bool>(requests));
+        var execution = export.RunAsync(new SequentialOperationRequest<ScriptExportRequest, bool>(requests),
+            cancellationToken: CancellationToken.None);
         TrackDialogue(execution);
         var presentation = await execution;
         if (_disposed || Workflow.IsClosing) return;

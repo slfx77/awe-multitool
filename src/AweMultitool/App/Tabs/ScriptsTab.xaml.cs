@@ -109,7 +109,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         var drain = Task.WhenAll(exports, dialogue);
         await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (drain.Exception is { } failures) completion.TrySetException(failures.InnerExceptions);
-        else if (drain.IsCanceled) completion.TrySetCanceled();
+        else if (drain.IsCanceled) completion.TrySetCanceled(CancellationToken.None);
         else completion.TrySetResult();
     }
 

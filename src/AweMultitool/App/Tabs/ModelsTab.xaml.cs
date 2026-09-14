@@ -15,6 +15,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
+using Slfx77.Multitool.Core.Browsing;
 
 namespace AweMultitool;
 
@@ -96,7 +97,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private SharedFolderBinding? _folder;
     private GrannyTextureLibrary? _grannyTextures;
     private ModelDocument? _lastDocument;
-    private byte[]? _lastGlb;
+    private ModelPreviewPreparation? _lastPreparation;
     private string _lastStem = "model";
     private string _lastTextureRelativeSource = "model.source";
     private string? _modelRoot;
@@ -109,6 +110,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private Core.Diagnostics.ViewerParityTrace? _parityTrace;
     private bool _selectingParitySource;
     private Task? _disposeTask;
+    private bool _presentationActive = true;
+    private Func<ModelDocument, BrowserSnapshot, long, Exception, Task>? _nativeFailureFallback;
+    private Func<Task>? _resumeBrowserPreview;
+    private long _browserFallbackSerial;
+    private bool _browserFallbackLoading;
+    private readonly List<Exception> _previewDiagnosticFailures = [];
 
     public ModelsTab()
     {
@@ -158,13 +165,15 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }, LoadModelsAsync);
     }
 
-    /// <summary>Injects window-owned services into the actual Models presenter; ordinary launches retain their existing renderer.</summary>
+    /// <summary>Injects window-owned services into the admitted native Models presenter with optional parity observations.</summary>
+    /// <param name="graphics">Window-owned native graphics service.</param><param name="trace">Optional developer-route observations.</param>
     internal void EnableNativePreview(Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics graphics,
-        Core.Diagnostics.ViewerParityTrace trace)
+        Core.Diagnostics.ViewerParityTrace? trace = null)
     {
         if (_nativePresenter is not null) throw new InvalidOperationException("Native Models was already configured.");
         _parityTrace = trace;
         _nativePresenter = new AseNativeModelPresenter(NativeModelView, NativeInspectionText, graphics, trace);
+        _nativePresenter.PresentationFailed += OnNativePresentationFailed;
     }
 
     /// <summary>Uses the existing folder scan, companion resolution, selection conversion, and native presenter for one explicit fixture.</summary>
@@ -188,8 +197,26 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         await ShowSelectedAsync(propagateFailure: true);
     }
 
-    /// <summary>Stops shared native playback when another pane is selected without recreating the source or camera.</summary>
-    internal void SetPresentationActive(bool active) => _nativePresenter?.SetPresentationActive(active);
+    /// <summary>Stops native presentation when leaving the pane and resumes deferred fallback only on activation.</summary>
+    /// <param name="active">Whether Models is the selected application pane.</param>
+    internal void SetPresentationActive(bool active)
+    {
+        _presentationActive = active;
+        _nativePresenter?.SetPresentationActive(active);
+        if (!active && _browserFallbackLoading)
+        {
+            ++_browserFallbackSerial;
+            _browserFallbackLoading = false;
+            var owner = Volatile.Read(ref _previewCts);
+            ObserveDeferredPreview(TrackPreview(_ => ModelViewer.ClearAsync()), owner);
+        }
+        else if (active && _resumeBrowserPreview is { } resume)
+        {
+            _resumeBrowserPreview = null;
+            var owner = Volatile.Read(ref _previewCts);
+            ObserveDeferredPreview(TrackPreview(_ => resume()), owner);
+        }
+    }
 
     /// <summary>Drains conversion and native retirement while the containing window is still mounted.</summary>
     public ValueTask DisposeAsync() => new(_disposeTask ??= DisposeCoreAsync());
@@ -201,6 +228,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private async Task DisposeCoreAsync()
     {
         _disposed = true;
+        if (_nativePresenter is not null) _nativePresenter.PresentationFailed -= OnNativePresentationFailed;
         Loaded -= OnLoaded;
         _folder?.Dispose();
         _scanJob.Dispose();
@@ -208,6 +236,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         List<Exception> failures = [];
         try { await Task.WhenAll(_pendingPreviews.ToArray()); }
         catch (Exception exception) { failures.Add(exception); }
+        failures.AddRange(_previewDiagnosticFailures);
         try
         {
             if (_nativePresenter is not null) await _nativePresenter.DisposeAsync();
@@ -360,13 +389,17 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>
-    ///     Invalidates selection-derived output synchronously; only clearing the WebView itself is
+    ///     Invalidates selection-derived output synchronously; clearing the browser and native viewers is
     ///     asynchronous. Callers may therefore yield without leaving the previous model exportable.
     /// </summary>
     private Task ClearPreviewAndExportAsync()
     {
-        _lastGlb = null;
+        _lastPreparation = null;
         _lastDocument = null;
+        _nativeFailureFallback = null;
+        _resumeBrowserPreview = null;
+        ++_browserFallbackSerial;
+        _browserFallbackLoading = false;
         SetExportEnabled(false);
         ModelViewer.CaptureSource = null;
         ModelViewer.CaptureOptions = null;
@@ -810,21 +843,84 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="propagateFailure">Only the initial developer-route fixture rethrows load failures to ordered startup cleanup.</param>
     private Task ShowSelectedAsync(bool propagateFailure = false)
     {
-        var task = ShowSelectedCoreAsync(propagateFailure);
-        _pendingPreviews.Add(task);
-        return ObservePreviewAsync(task);
+        return TrackPreview(completion => ShowSelectedCoreAsync(propagateFailure, completion));
     }
 
-    /// <summary>Removes completed preview work while preserving failures for the existing event-handler diagnostic boundary.</summary>
-    private async Task ObservePreviewAsync(Task task)
+    /// <summary>Publishes lifetime ownership before invoking preview callbacks that may synchronously raise further events.</summary>
+    /// <param name="start">Starts the work; its completion task is supplied only for dependent follow-up drainage.</param>
+    /// <returns>The full operation, including its retained source-lease cleanup.</returns>
+    private Task TrackPreview(Func<Task, Task> start)
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pendingPreviews.Add(completion.Task);
+        _ = CompletePreviewAsync(start, completion);
+        return completion.Task;
+    }
+
+    /// <summary>Transfers the original terminal state after the tracked work and all of its source ownership finish.</summary>
+    /// <param name="start">The work factory, invoked only after tracking is published.</param>
+    /// <param name="completion">The published task used by shutdown and dependent fallback.</param>
+    /// <returns>Completion of task-state transfer and pending-set removal.</returns>
+    private async Task CompletePreviewAsync(Func<Task, Task> start, TaskCompletionSource completion)
+    {
+        try { await start(completion.Task); completion.TrySetResult(); }
+        catch (OperationCanceledException exception) { completion.TrySetCanceled(exception.CancellationToken); }
+        catch (Exception exception) { completion.TrySetException(exception); }
+        finally { _pendingPreviews.Remove(completion.Task); }
+    }
+
+    /// <summary>Observes an event-started task without an async-void exception or unowned rendering operation.</summary>
+    /// <param name="task">Already tracked complete preview operation.</param><param name="owner">Captured selection diagnostic authority.</param>
+    private void ObserveDeferredPreview(Task task, CancellationTokenSource? owner) =>
+        _ = TrackPreview(_ => ReportDeferredPreviewAsync(task, owner));
+
+    /// <summary>Reports deferred failures after their owned tasks drain; source cancellation remains an ordinary outcome.</summary>
+    /// <param name="task">Already tracked operation.</param><param name="owner">Original selection diagnostic authority.</param>
+    /// <returns>Completion of diagnostic observation; reporting failures are retained for shutdown.</returns>
+    private async Task ReportDeferredPreviewAsync(Task task, CancellationTokenSource? owner)
     {
         try { await task; }
-        finally { _pendingPreviews.Remove(task); }
+        catch (OperationCanceledException) { }
+        catch (Exception exception)
+        {
+            WritePreviewDiagnostic(exception);
+            if (!_disposed && owner is not null && !owner.IsCancellationRequested &&
+                ReferenceEquals(Volatile.Read(ref _previewCts), owner))
+            {
+                try { Report(exception); }
+                catch (Exception diagnosticFailure)
+                {
+                    _previewDiagnosticFailures.Add(new AggregateException("Models error reporting failed.", exception, diagnosticFailure));
+                }
+            }
+        }
     }
 
-    /// <summary>Converts one current selection, retaining its exact Explore snapshot through preparation or fallback.</summary>
+    /// <summary>Contains console failures so diagnostics cannot interrupt fallback or become an unobserved task fault.</summary>
+    /// <param name="exception">The original operation failure, retained with a diagnostic failure when necessary.</param>
+    private void WritePreviewDiagnostic(Exception exception)
+    {
+        try { Console.WriteLine($"[AweMultitool] Models preview: {exception}"); }
+        catch (Exception diagnosticFailure)
+        {
+            _previewDiagnosticFailures.Add(new AggregateException("Models console reporting failed.", exception, diagnosticFailure));
+        }
+    }
+
+    /// <summary>Transfers one exact presenter failure to the current selection's tracked fallback callback.</summary>
+    /// <param name="document">Original prepared model.</param><param name="snapshot">Original retained source.</param>
+    /// <param name="request">Exact shared native request.</param><param name="failure">Observed presentation failure.</param>
+    private void OnNativePresentationFailed(ModelDocument document, BrowserSnapshot snapshot, long request, Exception failure)
+    {
+        if (_disposed || _nativeFailureFallback is not { } fallback) return;
+        var owner = Volatile.Read(ref _previewCts);
+        ObserveDeferredPreview(TrackPreview(_ => fallback(document, snapshot, request, failure)), owner);
+    }
+
+    /// <summary>Prepares one current selection for native admission, retaining its exact Explore snapshot through any deferred fallback conversion.</summary>
     /// <param name="propagateFailure">Whether invalid or unreadable fixture data must fail developer-route startup after resetting preview output.</param>
-    private async Task ShowSelectedCoreAsync(bool propagateFailure)
+    /// <param name="completion">This selection's complete tracked lifetime, awaited by any delayed native failure fallback.</param>
+    private async Task ShowSelectedCoreAsync(bool propagateFailure, Task completion)
     {
         if (_disposed) return;
         if (ModelList.SelectedItem is not ModelEntry entry)
@@ -909,7 +1005,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         try
         {
             var result = await Task.Run(
-                () => Convert(
+                () => Prepare(
                     entry,
                     path,
                     includeCollision,
@@ -926,33 +1022,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             }
 
             ModelViewer.SetLoading(false);
-            _lastGlb = result.Glb;
+            _lastPreparation = result;
             _lastDocument = result.Document;
-            SetExportEnabled(result.Glb is not null);
+            SetExportEnabled(result.HasContent);
             UpdateDetails(entry, path, result);
-
-            if (result.Glb is null)
-            {
-                // Collision volumes carry no material, and the engine never draws them either.
-                var reason = $"{entry.DisplayName} has no drawable geometry.";
-                ModelViewer.SetError(reason);
-                ModelViewer.SetInfo("");
-                await ModelViewer.ClearAsync(reason);
-                if (propagateFailure) throw new InvalidDataException(reason);
-                return;
-            }
-
-            if (result.Document is { } document)
-            {
-                if (result.Frames > 1)
-                    ModelViewer.SetInfoResource("Viewer.AnimatedModelInfo", result.Triangles, document.Textures.Count, result.Frames, result.Glb.Length / 1024);
-                else
-                    ModelViewer.SetInfoResource("Viewer.ModelInfo", result.Triangles, document.Textures.Count, result.Glb.Length / 1024);
-            }
-            else
-            {
-                ModelViewer.SetInfoResource("Viewer.GlbInfo", result.Glb.Length / 1024);
-            }
 
             // ASE animation choices are separate source files, unlike Granny 2 where the selected
             // clip is an explicit option applied to the model. Point P/capture at what was actually
@@ -983,13 +1056,19 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             ModelViewer.CaptureOptions = captureOptions;
             if (_nativePresenter is not null && result.Document is { } nativeDocument && sourceLease is not null)
             {
+                var snapshot = sourceLease.Snapshot;
+                _nativeFailureFallback = (failedDocument, failedSource, request, failure) =>
+                    HandleNativeFailureAsync(result, entry, path, cts, token, snapshot, completion,
+                        failedDocument, failedSource, request, failure);
                 NativeModelHost.Visibility = Visibility.Visible;
                 ModelViewer.Visibility = Visibility.Collapsed;
                 try
                 {
                     if (await _nativePresenter.TryShowAsync(nativeDocument, sourceLease.Snapshot, token))
                     {
-                        _nativePresenter.SetPresentationActive(Visibility == Visibility.Visible);
+                        token.ThrowIfCancellationRequested();
+                        if (!ReferenceEquals(Volatile.Read(ref _previewCts), cts)) return;
+                        _nativePresenter.SetPresentationActive(_presentationActive && Visibility == Visibility.Visible);
                         MainWindow.Instance?.SetStatusResource("NativeModels.Loaded", entry.DisplayName);
                         return;
                     }
@@ -1006,15 +1085,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 NativeModelHost.Visibility = Visibility.Collapsed;
                 ModelViewer.Visibility = Visibility.Visible;
             }
-            _parityTrace?.Record("browser-fallback", new { source = entry.Source.ToString(), path });
-            await ModelViewer.InitializeAsync();
-            token.ThrowIfCancellationRequested();
-            await ModelViewer.LoadGlbAsync(result.Glb, isLevel: false, preserveCamera: false);
-            if (!token.IsCancellationRequested &&
-                ReferenceEquals(Volatile.Read(ref _previewCts), cts))
-            {
-                MainWindow.Instance?.SetStatusResource("Status.ModelsTabxaml.5", entry.DisplayName);
-            }
+            _nativeFailureFallback = null;
+            await ShowPreparedBrowserAsync(result, entry, path, cts, token, sourceLease?.Snapshot, propagateFailure);
         }
         catch (OperationCanceledException exception)
         {
@@ -1036,7 +1108,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             ModelViewer.SetLoading(false);
             ModelViewer.SetError($"{entry.DisplayName}: {ex.Message}");
             ModelViewer.SetInfo("");
-            _lastGlb = null;
+            _lastPreparation = null;
             _lastDocument = null;
             ModelViewer.CaptureSource = null;
             ModelViewer.CaptureOptions = null;
@@ -1045,11 +1117,120 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
     }
 
+    /// <summary>Checks source, selected row, preparation and cancellation identity before any deferred publication.</summary>
+    /// <param name="result">Captured prepared model.</param><param name="entry">Captured selected row.</param>
+    /// <param name="cts">Exact selection cancellation owner.</param><param name="token">Captured linked token.</param>
+    /// <param name="snapshot">Exact source snapshot, or null for direct standalone inputs.</param>
+    /// <returns>Whether this preparation still belongs to the current live selection.</returns>
+    private bool IsCurrentPreparation(ModelPreviewPreparation result, ModelEntry entry, CancellationTokenSource cts,
+        CancellationToken token, BrowserSnapshot? snapshot) =>
+        !_disposed && !token.IsCancellationRequested && ReferenceEquals(Volatile.Read(ref _previewCts), cts) &&
+        ReferenceEquals(_lastPreparation, result) && ReferenceEquals(ModelList.SelectedItem, entry) &&
+        (snapshot is null || (_folder?.IsCurrent(snapshot) == true && snapshot.CancellationToken == _modelSourceCancellation));
+
+    /// <summary>Retains the failed source while draining initial adoption and retiring native ownership before fallback.</summary>
+    /// <param name="result">Already prepared model, reused without parsing.</param><param name="entry">Original selected row.</param>
+    /// <param name="path">Original selected model/clip path.</param><param name="cts">Original selection owner.</param>
+    /// <param name="token">Original linked selection/source token.</param><param name="snapshot">Original source snapshot.</param>
+    /// <param name="initialCompletion">Complete initial adoption task, including its lease release.</param>
+    /// <param name="failedDocument">Document reported by the native presenter.</param><param name="failedSource">Reported source.</param>
+    /// <param name="request">Reported exact native request.</param><param name="failure">Observed native failure.</param>
+    /// <returns>Full fallback or deferred-inactive completion, including release of its fresh source lease.</returns>
+    private async Task HandleNativeFailureAsync(ModelPreviewPreparation result, ModelEntry entry, string path,
+        CancellationTokenSource cts, CancellationToken token, BrowserSnapshot snapshot, Task initialCompletion,
+        ModelDocument failedDocument, BrowserSnapshot failedSource, long request, Exception failure)
+    {
+        if (!IsCurrentPreparation(result, entry, cts, token, snapshot) ||
+            !ReferenceEquals(result.Document, failedDocument) || !ReferenceEquals(snapshot, failedSource) ||
+            _nativePresenter?.IsCurrent(failedDocument, snapshot, request) != true) return;
+        await using var lease = snapshot.AcquireLease();
+        try { await initialCompletion; }
+        catch (Exception) { return; } // Initial failure already belongs to the existing selection diagnostic boundary.
+        if (!IsCurrentPreparation(result, entry, cts, token, snapshot) ||
+            _nativePresenter?.IsCurrent(failedDocument, snapshot, request) != true) return;
+        _nativeFailureFallback = null;
+        WritePreviewDiagnostic(failure);
+        await _nativePresenter.ClearAsync();
+        if (!IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
+        await ShowPreparedBrowserAsync(result, entry, path, cts, token, snapshot, propagateFailure: false);
+    }
+
+    /// <summary>Reacquires the exact still-current source when an inactive pane later resumes its prepared fallback.</summary>
+    /// <param name="result">Retained prepared output.</param><param name="entry">Original row.</param><param name="path">Original source/clip path.</param>
+    /// <param name="cts">Original selection owner.</param><param name="token">Captured linked token.</param>
+    /// <param name="snapshot">Captured source, or null for an explicitly opened standalone model.</param>
+    /// <param name="propagateFailure">Whether missing geometry is a developer-route failure.</param>
+    /// <returns>The resumed presentation and its source-lease cleanup.</returns>
+    private async Task ResumePreparedBrowserAsync(ModelPreviewPreparation result, ModelEntry entry, string path,
+        CancellationTokenSource cts, CancellationToken token, BrowserSnapshot? snapshot, bool propagateFailure)
+    {
+        if (!IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
+        await using var lease = snapshot?.AcquireLease();
+        await ShowPreparedBrowserAsync(result, entry, path, cts, token, snapshot, propagateFailure);
+    }
+
+    /// <summary>Publishes a prepared browser fallback only while its pane is active, preserving source and request guards.</summary>
+    /// <param name="result">Prepared document or direct GLB.</param><param name="entry">Exact selected row.</param>
+    /// <param name="path">Captured source/clip path.</param><param name="cts">Original selection owner.</param>
+    /// <param name="token">Captured linked token.</param><param name="snapshot">Caller-leased original source, when present.</param>
+    /// <param name="propagateFailure">Whether missing geometry should fail explicit parity startup.</param>
+    /// <returns>Completed loading or inactive deferral; the caller retains its lease throughout.</returns>
+    private async Task ShowPreparedBrowserAsync(ModelPreviewPreparation result, ModelEntry entry, string path,
+        CancellationTokenSource cts, CancellationToken token, BrowserSnapshot? snapshot, bool propagateFailure)
+    {
+        if (!IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
+        Func<Task> resume = () => ResumePreparedBrowserAsync(result, entry, path, cts, token, snapshot, propagateFailure);
+        if (!_presentationActive) { _resumeBrowserPreview = resume; return; }
+        var (glb, triangles) = await Task.Run(() => result.GetGlb(token), token);
+        token.ThrowIfCancellationRequested();
+        if (!IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
+        if (!_presentationActive) { _resumeBrowserPreview = resume; return; }
+        NativeModelHost.Visibility = Visibility.Collapsed;
+        ModelViewer.Visibility = Visibility.Visible;
+        SetExportEnabled(glb is not null);
+        UpdateDetails(entry, path, result);
+        if (glb is null)
+        {
+            var reason = $"{entry.DisplayName} has no drawable geometry.";
+            ModelViewer.CaptureSource = null;
+            ModelViewer.CaptureOptions = null;
+            ModelViewer.SetError(reason);
+            ModelViewer.SetInfo("");
+            await ModelViewer.ClearAsync(reason);
+            if (propagateFailure) throw new InvalidDataException(reason);
+            return;
+        }
+        if (result.Document is { } document)
+        {
+            if (result.Frames > 1)
+                ModelViewer.SetInfoResource("Viewer.AnimatedModelInfo", triangles, document.Textures.Count, result.Frames, glb.Length / 1024);
+            else
+                ModelViewer.SetInfoResource("Viewer.ModelInfo", triangles, document.Textures.Count, glb.Length / 1024);
+        }
+        else ModelViewer.SetInfoResource("Viewer.GlbInfo", glb.Length / 1024);
+        _parityTrace?.Record("browser-fallback", new { source = entry.Source.ToString(), path });
+        await ModelViewer.InitializeAsync();
+        token.ThrowIfCancellationRequested();
+        if (!IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
+        if (!_presentationActive) { _resumeBrowserPreview = resume; return; }
+        var serial = ++_browserFallbackSerial;
+        _browserFallbackLoading = true;
+        _resumeBrowserPreview = resume;
+        try { await ModelViewer.LoadGlbAsync(glb, isLevel: false, preserveCamera: false); }
+        finally { if (serial == _browserFallbackSerial) _browserFallbackLoading = false; }
+        if (serial != _browserFallbackSerial || !IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
+        if (!_presentationActive) return;
+        _resumeBrowserPreview = null;
+        MainWindow.Instance?.SetStatusResource("Status.ModelsTabxaml.5", entry.DisplayName);
+    }
+
     /// <summary>
     ///     Describes what was loaded, including the ways the shipped data falls short — an authoring
     ///     file nothing references, or a source for which no texture could be resolved.
     /// </summary>
-    private void UpdateDetails(ModelEntry entry, string path, ConversionResult result)
+    /// <param name="entry">Selected model identity.</param><param name="path">Selected model or ASE clip path.</param>
+    /// <param name="result">Prepared data and available triangle metadata, independent of GLB availability.</param>
+    private void UpdateDetails(ModelEntry entry, string path, ModelPreviewPreparation result)
     {
         UiText.SetValue(DetailsName, TextBlock.TextProperty, entry.DisplayName);
         DetailsFacts.Children.Clear();
@@ -1111,7 +1292,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             notes.Add("Nothing in the game references this file; it is left over from authoring.");
         }
 
-        if (result.Glb is not null && result.Document is { Textures.Count: 0 })
+        if (result.Document is { Textures.Count: 0 })
         {
             notes.Add(entry.Source switch
             {
@@ -1159,7 +1340,15 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ExportTexturesButton.IsEnabled = enabled && _lastDocument is { Textures.Count: > 0 };
     }
 
-    private static ConversionResult Convert(
+    /// <summary>Runs the existing parser, companion and animation preparation without requiring a GLB writer.</summary>
+    /// <param name="entry">Captured selected model identity and options.</param><param name="path">Selected model or ASE clip path.</param>
+    /// <param name="includeCollision">Whether the OMT shape includes collision geometry.</param>
+    /// <param name="textures">Source-bound game texture resolver used during preparation.</param>
+    /// <param name="grannyTextures">Source-bound Granny texture resolver used during preparation.</param>
+    /// <param name="companions">Captured ASE companion index.</param><param name="animateOwnAnimation">Selected Granny 1 animation flag.</param>
+    /// <param name="animationPath">Explicit selected Granny 2 clip, when present.</param>
+    /// <returns>Completed in-memory model data or validated direct GLB bytes, with the original writer deferred.</returns>
+    private static ModelPreviewPreparation Prepare(
         ModelEntry entry, string path, bool includeCollision,
         GameTextureLibrary? textures,
         GrannyTextureLibrary? grannyTextures,
@@ -1183,7 +1372,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                     .FirstOrDefault(e => e.Directory == OmtFile.ShapeType && e.Id == entry.ChunkId);
                 if (shape is null)
                 {
-                    return new ConversionResult(null, 0, 1, null);
+                    return new ModelPreviewPreparation(null, 1);
                 }
 
                 document = OmSceneBuilder.BuildShape(data, shape, entry.DisplayName, includeCollision);
@@ -1196,7 +1385,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                         path, grannyTextures, animateOwnAnimation, animationPath);
                 if (document is null)
                 {
-                    return new ConversionResult(null, 0, 1, null);
+                    return new ModelPreviewPreparation(null, 1);
                 }
 
                 frames = AnimationFrameCount(document);
@@ -1204,13 +1393,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             case ModelSource.Glb:
                 var sourceGlb = File.ReadAllBytes(path);
                 ValidateGlb(sourceGlb, path);
-                return new ConversionResult(sourceGlb, 0, 1, null);
+                return new ModelPreviewPreparation(null, 1, sourceGlb);
             default:
                 throw new InvalidOperationException($"Unsupported model source {entry.Source}.");
         }
 
-        var (glb, triangles) = GltfModelExporter.BuildGlbBytes(document);
-        return new ConversionResult(glb, triangles, frames, document);
+        return new ModelPreviewPreparation(document, frames);
     }
 
     private static int AnimationFrameCount(ModelDocument document) =>
@@ -1233,16 +1421,19 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
     }
 
+    /// <summary>Exports the captured prepared selection, building GLB only after the destination picker succeeds.</summary>
+    /// <param name="sender">Export button.</param><param name="e">Click event.</param>
+    /// <remarks>Prepared geometry, animation and encoded textures need no source reads after the picker. A failed export leaves native viewing and retry available.</remarks>
     private async void ExportGlb_Click(object sender, RoutedEventArgs e)
     {
         try
         {
-            if (_lastGlb is not { } glb)
+            if (_lastPreparation is not { } preparation || !preparation.HasContent)
             {
                 return;
             }
 
-            // Keep the bytes and their name from the same selection if a shared-folder or
+            // Keep prepared data and its name from the same selection if a shared-folder or
             // selection change lands while the folder picker is open.
             var stem = _lastStem;
 
@@ -1252,6 +1443,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 return;
             }
 
+            var (glb, _) = await Task.Run(() => preparation.GetGlb(CancellationToken.None));
+            if (glb is null) return;
             var target = ArchiveExtractionPath.Resolve(folder, stem + ".glb");
             await File.WriteAllBytesAsync(target, glb, CancellationToken.None);
             ExportStatus.Text = $"Wrote {Path.GetFileName(target)}.";
@@ -1296,6 +1489,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
     }
 
+    /// <summary>Exports each captured model with the existing viewer GLB intent and batch naming/default options.</summary>
+    /// <param name="sender">Export-all button.</param><param name="e">Click event.</param>
+    /// <remarks>Each model is prepared and serialized in the same worker task; existing per-file success/failure reporting is retained.</remarks>
     private async void ExportAll_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -1330,7 +1526,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 try
                 {
                     var result = await Task.Run(
-                        () => Convert(
+                        () => Prepare(
                             model,
                             model.Path,
                             includeCollision: false,
@@ -1338,7 +1534,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                             grannyTextures,
                             companions,
                             animateOwnAnimation: false,
-                            animationPath: null),
+                            animationPath: null).GetGlb(CancellationToken.None),
                         CancellationToken.None);
                     if (result.Glb is not null)
                     {
@@ -1387,5 +1583,4 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         List<ListRow> Entries,
         AseCompanionIndex? Companions);
 
-    private sealed record ConversionResult(byte[]? Glb, int Triangles, int Frames, ModelDocument? Document);
 }

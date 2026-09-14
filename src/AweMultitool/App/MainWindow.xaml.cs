@@ -137,9 +137,15 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             if (_closed) return;
             RefreshDisplayLanguage();
             Workspace.Changed += OnSourceChanged;
+            try { InitializeNativePreview(App.ViewerParity); }
+            catch (Exception exception) when (App.ViewerParity is null)
+            {
+                // Partial configuration remains owned by the mounted view and window until ordered cleanup.
+                // The existing browser remains available when ordinary native configuration fails.
+                ReportStartupFailure(exception);
+            }
             if (App.ViewerParity is { } parity)
             {
-                InitializeNativePreview(parity);
                 await Workspace.OpenFolderAsync(Path.GetDirectoryName(parity.SourcePath)!);
                 if (_closed) return;
                 _selectedPanes["assets"] = "Models";
@@ -166,7 +172,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             App.ViewerParityStartupFailed = true;
             try
             {
-                ReportParityStartupFailure(ex);
+                ReportStartupFailure(ex);
             }
             finally
             {
@@ -178,9 +184,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     }
 
     /// <summary>Attempts independent startup diagnostics without letting their secondary failures escape the loaded event.</summary>
-    /// <param name="failure">The caught parity-route startup failure whose nonzero outcome is already recorded.</param>
+    /// <param name="failure">The caught startup failure; explicit parity startup has already recorded its nonzero outcome.</param>
     /// <remarks>Only reporting exceptions are contained. Resource retirement remains in the caller's ordered close path.</remarks>
-    private void ReportParityStartupFailure(Exception failure)
+    private void ReportStartupFailure(Exception failure)
     {
         try { _parityTrace?.Record("startup-failure", new { failure = failure.ToString() }); }
         catch (Exception reportingFailure) { _parityStartupReportingFailures.Add(reportingFailure); }
@@ -201,19 +207,23 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         }
     }
 
-    /// <summary>Registers partial native startup owners before failures reach the loaded handler's ordered close path.</summary>
-    /// <param name="parity">The explicitly requested source and fresh diagnostic report path.</param>
-    private void InitializeNativePreview(Core.CommandLine.ViewerParityOptions parity)
+    /// <summary>Configures admitted native Models previews and registers partial owners before any startup failure.</summary>
+    /// <param name="parity">Optional developer-route source and fresh report path; ordinary launches create no trace.</param>
+    /// <remarks>Device creation remains lazy. Both routes retire graphics only after the mounted Models view releases its owners.</remarks>
+    private void InitializeNativePreview(Core.CommandLine.ViewerParityOptions? parity = null)
     {
-        _parityTrace = new Core.Diagnostics.ViewerParityTrace(parity.ReportPath);
-        _parityTrace.Record("route-opened", new
+        if (parity is not null)
         {
-            schema = "awt-viewer-parity-v1", parity.SourcePath,
-            sharedCommit = "0aee56736c1b2d0c29dc0987b8bde43152d2c85e",
-            admissionProfile = Core.Formats.Mesh.Conversion.AseNativePreviewAdmission.Profile,
-            nativeRendering = "interactive-candidate", visualParity = "not-assessed",
-            nativeReadback = "not-integrated", captureBackend = "existing-WebView2-command-preserved"
-        });
+            _parityTrace = new Core.Diagnostics.ViewerParityTrace(parity.ReportPath);
+            _parityTrace.Record("route-opened", new
+            {
+                schema = "awt-viewer-parity-v1", parity.SourcePath,
+                sharedCommit = "0aee56736c1b2d0c29dc0987b8bde43152d2c85e",
+                admissionProfile = Core.Formats.Mesh.Conversion.AseNativePreviewAdmission.Profile,
+                nativeRendering = "interactive-candidate", visualParity = "not-assessed",
+                nativeReadback = "not-integrated", captureBackend = "existing-WebView2-command-preserved"
+            });
+        }
         _nativeGraphics = new Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics();
         ModelsTabContent.EnableNativePreview(_nativeGraphics, _parityTrace);
     }

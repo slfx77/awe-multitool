@@ -13,34 +13,50 @@ using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 namespace AweMultitool;
 
 /// <summary>Connects AWT's ASE adapter to the shared native view, mouse controller, and exact scene inspection.</summary>
-/// <remarks>This opt-in pilot supplies application policy only. Rendering, camera gestures, picking,
+/// <remarks>This capability-admitted presenter supplies application policy only. Rendering, camera gestures, picking,
 /// source retirement, and stale click rejection remain shared implementations.</remarks>
 internal sealed class AseNativeModelPresenter : IAsyncDisposable
 {
     private readonly NativeSceneView _view;
     private readonly NativeSceneCameraInput _input;
     private readonly TextBlock _details;
-    private readonly ViewerParityTrace _trace;
+    private readonly ViewerParityTrace? _trace;
     private SceneDocument? _expectedDocument;
+    private ModelDocument? _adoptedModel;
+    private BrowserSnapshot? _adoptedSource;
+    private long _adoptedRequest;
+    private long _adoptedOperation;
+    private CancellationToken _adoptedCancellation;
+    private bool _failureReported;
     private bool _disposed;
     private long _operation;
     private TaskCompletionSource<float>? _layoutCompletion;
 
+    /// <summary>Reports one current adopted request's rendering failure on the UI dispatcher.</summary>
+    /// <remarks>The observer owns and tracks fallback work. The model, snapshot and request identify the failed attempt;
+    /// no source lease transfers through this event, and cancellation or retirement does not raise it.</remarks>
+    internal event Action<ModelDocument, BrowserSnapshot, long, Exception>? PresentationFailed;
+
     /// <summary>Binds window-owned graphics to a persistent Models viewport without opening a device yet.</summary>
+    /// <param name="view">The retained native Models view on its owning UI thread.</param>
+    /// <param name="details">The shared-localized inspection text owned by the containing pane.</param>
+    /// <param name="graphics">The borrowed graphics owner retained until this view retires.</param>
+    /// <param name="trace">Optional borrowed developer trace; ordinary previews perform no trace serialization.</param>
     internal AseNativeModelPresenter(NativeSceneView view, TextBlock details,
-        Direct3D12Graphics graphics, ViewerParityTrace trace)
+        Direct3D12Graphics graphics, ViewerParityTrace? trace = null)
     {
         _view = view;
         _details = details;
         _trace = trace;
         _view.Configure(graphics);
         _view.ConfigureInspection(new SceneTriangleInspectionLimits(16_384, 65_536, 2_000_000, 16_384), 64);
+        // Complete fallible localization before registering an input owner that the containing pane has not received yet.
+        UiText.Bind(_details, TextBlock.TextProperty, "NativeModels.InspectionPrompt");
         _input = new NativeSceneCameraInput(view, new NativeSceneCameraInputOptions(Vector3.UnitY,
             Math.PI / 12, 11 * Math.PI / 12, 2 * Math.PI, 0.8, 4, true));
         _input.StateChanged += OnCameraChanged;
         _input.ClickRequested += OnClick;
         _view.StateChanged += OnStateChanged;
-        UiText.Bind(_details, TextBlock.TextProperty, "NativeModels.InspectionPrompt");
     }
 
     /// <summary>Admits and prepares the exact shared document, retaining the existing Explore generation inside its factory.</summary>
@@ -53,6 +69,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         var operation = ++_operation;
+        ResetFailureObservation();
         _layoutCompletion?.TrySetCanceled();
         var admitted = await Task.Run(() =>
         {
@@ -62,7 +79,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
         }, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         RequireCurrent(operation, cancellationToken);
-        _trace.Record("admission", new
+        _trace?.Record("admission", new
         {
             profile = AseNativePreviewAdmission.Profile, admitted.Accepted, admitted.Reason,
             document.SourceIdentity, sourceGeneration = snapshot.Generation,
@@ -88,12 +105,18 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
         RequireCurrent(operation, cancellationToken);
         if (!adopted)
         {
-            _trace.Record("native-preparation-rejected", new { failure = _view.Snapshot.Failure?.ToString() });
+            _trace?.Record("native-preparation-rejected", new { failure = _view.Snapshot.Failure?.ToString() });
             await ClearAsync();
             return false;
         }
         _input.Bind(camera, cancellationToken);
-        RecordState("native-adopted");
+        _adoptedModel = document;
+        _adoptedSource = snapshot;
+        _adoptedRequest = _view.Snapshot.RequestIdentity;
+        _adoptedOperation = operation;
+        _adoptedCancellation = cancellationToken;
+        try { RecordState("native-adopted"); }
+        finally { ObservePresentationFailure(); }
         return true;
     }
 
@@ -166,7 +189,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
     {
         if (_disposed) return;
         _view.SetPresentationActive(active);
-        _trace.Record("presentation-active", new { active, cameraBound = _input.IsBound, _view.Snapshot.IsPlaying });
+        _trace?.Record("presentation-active", new { active, cameraBound = _input.IsBound, _view.Snapshot.IsPlaying });
     }
 
     /// <summary>Invalidates camera/click authority before draining the old prepared source.</summary>
@@ -174,6 +197,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
     {
         if (_disposed) return;
         var operation = ++_operation;
+        ResetFailureObservation();
         _layoutCompletion?.TrySetCanceled();
         _input.ClearBinding();
         _expectedDocument = null;
@@ -187,7 +211,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
     /// <summary>Records the shared controller's actual camera state without issuing an application camera command.</summary>
     private void OnCameraChanged(object? sender, EventArgs args)
     {
-        _trace.Record("camera-input", new
+        _trace?.Record("camera-input", new
         {
             bound = _input.IsBound, camera = _input.State,
             failure = _input.Failure?.ToString(), _view.Snapshot.SampleRevision,
@@ -202,7 +226,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
         {
             var accepted = _view.TryInspect(click, InspectionTriangleFaces.Both, InspectionMissBehavior.ClearSelection);
             var result = _view.Inspection;
-            _trace.Record("inspection", new
+            _trace?.Record("inspection", new
             {
                 accepted, click.Position, click.Snapshot.RequestIdentity,
                 click.Snapshot.SampleRevision, click.Snapshot.PresentedRevision,
@@ -221,17 +245,71 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
         }
         catch (Exception exception)
         {
-            _trace.Record("inspection-failure", new { failure = exception.ToString() });
+            _trace?.Record("inspection-failure", new { failure = exception.ToString() });
             TabChrome.Report(nameof(AseNativeModelPresenter), exception);
         }
     }
 
-    /// <summary>Records the current acknowledgement, independently of preparation returning success.</summary>
-    private void OnStateChanged(object? sender, EventArgs args) => RecordState("native-state");
+    /// <summary>Observes dispatcher-published presentation state and signals a current late failure even if tracing fails.</summary>
+    private void OnStateChanged(object? sender, EventArgs args)
+    {
+        try { RecordState("native-state"); }
+        finally { ObservePresentationFailure(); }
+    }
+
+    /// <summary>Checks exact adopted model, source, attempt and renderer authority before deferred fallback starts.</summary>
+    /// <param name="document">The original normalized application model from the failure event.</param>
+    /// <param name="snapshot">The exact Explore source snapshot, not just its display name or generation.</param>
+    /// <param name="requestIdentity">The shared renderer request captured after native adoption.</param>
+    /// <returns>Whether this uncanceled attempt still owns the matching native document on the UI thread.</returns>
+    internal bool IsCurrent(ModelDocument document, BrowserSnapshot snapshot, long requestIdentity)
+    {
+        if (_disposed || _adoptedOperation != _operation || _adoptedCancellation.IsCancellationRequested ||
+            snapshot.CancellationToken.IsCancellationRequested || !ReferenceEquals(document, _adoptedModel) ||
+            !ReferenceEquals(snapshot, _adoptedSource) || requestIdentity != _adoptedRequest)
+        {
+            return false;
+        }
+
+        var state = _view.Snapshot;
+        return state.IsSourceCurrent && state.RequestIdentity == requestIdentity &&
+               ReferenceEquals(state.Document, _expectedDocument);
+    }
+
+    /// <summary>Signals at most once for a failed adopted request; normal cancellation and retired scenes have no authority.</summary>
+    private void ObservePresentationFailure()
+    {
+        if (_failureReported || _adoptedModel is not { } model || _adoptedSource is not { } source ||
+            !IsCurrent(model, source, _adoptedRequest))
+        {
+            return;
+        }
+
+        var state = _view.Snapshot;
+        if (state.State != NativeSceneViewState.Faulted || state.Failure is not { } failure)
+        {
+            return;
+        }
+
+        _failureReported = true;
+        PresentationFailed?.Invoke(model, source, _adoptedRequest, failure);
+    }
+
+    /// <summary>Revokes the prior event's borrowed identities before a new attempt or retirement can invoke callbacks.</summary>
+    private void ResetFailureObservation()
+    {
+        _adoptedModel = null;
+        _adoptedSource = null;
+        _adoptedRequest = 0;
+        _adoptedOperation = 0;
+        _adoptedCancellation = default;
+        _failureReported = false;
+    }
 
     /// <summary>Copies scalar state and exact document-reference equality without serializing geometry or pretending it was validated visually.</summary>
     private void RecordState(string kind)
     {
+        if (_trace is null) return;
         var state = _view.Snapshot;
         _trace.Record(kind, new
         {
@@ -249,6 +327,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
         if (_disposed) return;
         _disposed = true;
         ++_operation;
+        ResetFailureObservation();
         _layoutCompletion?.TrySetCanceled();
         _input.ClickRequested -= OnClick;
         _input.StateChanged -= OnCameraChanged;

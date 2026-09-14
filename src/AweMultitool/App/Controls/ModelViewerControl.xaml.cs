@@ -100,15 +100,20 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     }
 
     /// <summary>Loads a GLB. <paramref name="isLevel" /> starts the camera in fly mode.</summary>
+    /// <param name="glbBytes">Captured GLB bytes retained for recovery until explicitly cleared.</param>
+    /// <param name="isLevel">Whether to use level navigation defaults.</param>
+    /// <param name="preserveCamera">Whether the existing camera is retained.</param>
     /// <param name="walkEyeHeight">
     ///     Eye height in world units for walk mode. Deriving it from the scene bounds puts the camera
     ///     several storeys up in a level this size, so levels pass a real body height instead.
     /// </param>
+    /// <remarks>Allocates load identity before initialization can yield. Explicit clearing or a newer request
+    /// invalidates this load before staging or script publication, including initialization retries.</remarks>
     public async Task LoadGlbAsync(
         byte[] glbBytes, bool isLevel = false, bool preserveCamera = false, double walkEyeHeight = 0)
     {
         ArgumentNullException.ThrowIfNull(glbBytes);
-
+        var generation = Interlocked.Increment(ref _loadGeneration);
         _lastGlb = glbBytes;
         _lastWasLevel = isLevel;
         _lastEyeHeight = walkEyeHeight;
@@ -123,7 +128,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
             }
         }
 
-        var generation = Interlocked.Increment(ref _loadGeneration);
+        if (_disposed || generation != Volatile.Read(ref _loadGeneration)) return;
 
         // Each load gets its own file. Reusing one name races the page, which may still hold the
         // previous payload open — the write then fails with a sharing violation and every later
@@ -190,9 +195,11 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     ///     A model with nothing to draw — a <c>BLOCKING_*</c> collision volume, say — is not the same as
     ///     no selection, and showing "select something" over a deliberate selection reads as a failure
     ///     of the tool rather than a fact about the asset.
+    ///     Explicit clearing also retires the cached recovery payload so a later browser-process failure cannot reload it.
     /// </remarks>
     public Task ClearAsync(string? reason = null)
     {
+        _lastGlb = null;
         Interlocked.Increment(ref _loadGeneration);
         return ExecuteScriptSafeAsync(
             $"clearModel({JsonSerializer.Serialize(reason ?? string.Empty)})");

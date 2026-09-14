@@ -1,4 +1,5 @@
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.WinUI.Workflows;
 using AweMultitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Layout;
@@ -62,6 +63,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     private ApplicationThumbnailCache? _thumbnailCache;
     private CanvasGalleryItem? _previewItem;
     private Task? _viewModeDisposal;
+    private long _containerStatusRevision;
 
     /// <summary>Connects the existing image workflows to shared filtering, gallery presentation and search controls.</summary>
     public TexturesTab()
@@ -184,13 +186,14 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     private async void ClearThumbnailCache_Click(object sender, RoutedEventArgs e)
     {
         if (_disposed || _thumbnailCache is not { } cache) return;
+        var status = Workflow.CaptureStatus(() => !_disposed);
         ClearThumbnailCacheButton.IsEnabled = false;
         try
         {
             await _cacheClearJob.RunAsync(token => cache.Clear(token),
-                cleared => Workflow.Window.SetStatusResource(cleared ? "ThumbnailCache.Cleared" : "ThumbnailCache.ClearFailed"));
+                cleared => status.SetStatusResource(cleared ? "ThumbnailCache.Cleared" : "ThumbnailCache.ClearFailed"));
         }
-        catch (Exception error) { Workflow.Window.ReportFailure(nameof(TexturesTab), error); }
+        catch (Exception error) { status.ReportFailure(nameof(TexturesTab), error); }
         finally { if (!_disposed) ClearThumbnailCacheButton.IsEnabled = true; }
     }
 
@@ -253,9 +256,10 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     /// <summary>Retires prior source presentation, then scans and publishes the current folder's canvas catalog.</summary>
     /// <param name="root">The selected folder retained by the window's browser binding.</param>
     /// <param name="cancellationToken">The source generation's cancellation token.</param>
+    /// <param name="status">Status authority captured for the initiating source.</param>
     /// <returns>Completion after catalog publication and the initial container selection.</returns>
     /// <exception cref="OperationCanceledException">Source replacement or retirement canceled the scan.</exception>
-    private async Task LoadAsync(string root, CancellationToken cancellationToken)
+    private async Task LoadAsync(string root, CancellationToken cancellationToken, IWindowWorkflowServices status)
     {
         if (_disposed) return;
         cancellationToken.ThrowIfCancellationRequested();
@@ -274,7 +278,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         ExportContainerButton.IsEnabled = false;
         ExportSelectedButton.IsEnabled = false;
         Preview.SetPlaceholderKey("Viewer.IdleImage");
-        Workflow.Window.SetStatusResource("Status.TexturesTabxaml.1");
+        status.SetStatusResource("Status.TexturesTabxaml.1");
 
         var catalogue = await Task.Run(() => CanvasCatalog.Scan(root, cancellationToken), cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
@@ -295,7 +299,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
 
         var total = catalogue.Sum(source => source.Live.Count);
         var containers = catalogue.Count(source => !source.IsLooseFiles);
-        Workflow.Window.SetStatusResource("Status.TexturesTabxaml.2", total, containers);
+        status.SetStatusResource("Status.TexturesTabxaml.2", total, containers);
 
         if (_sources.Count > 0)
         {
@@ -313,13 +317,14 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             return;
         }
 
+        var status = CaptureContainerStatus();
         try
         {
-            await ShowSourceAsync();
+            await ShowSourceAsync(status);
         }
         catch (Exception ex)
         {
-            Workflow.Window.ReportFailure(nameof(TexturesTab), ex);
+            status.ReportFailure(nameof(TexturesTab), ex);
         }
     }
 
@@ -333,19 +338,33 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             return;
         }
 
+        var status = CaptureContainerStatus();
         try
         {
-            await ShowSourceAsync();
+            await ShowSourceAsync(status);
         }
         catch (Exception ex)
         {
-            Workflow.Window.ReportFailure(nameof(TexturesTab), ex);
+            status.ReportFailure(nameof(TexturesTab), ex);
         }
     }
 
+    /// <summary>Captures one container interaction before work starts, including repeated options on the same row.</summary>
+    /// <returns>Status valid for this exact source, row, option and request revision.</returns>
+    private IWindowWorkflowServices CaptureContainerStatus()
+    {
+        var revision = ++_containerStatusRevision;
+        var row = SourceList.SelectedItem;
+        var recovered = RecoveredCheckBox.IsChecked == true;
+        return Workflow.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
+            () => !_disposed && revision == _containerStatusRevision &&
+                  ReferenceEquals(SourceList.SelectedItem, row) && (RecoveredCheckBox.IsChecked == true) == recovered);
+    }
+
     /// <summary>Reads the selected container and rebuilds the gallery from it.</summary>
+    /// <param name="status">The same pre-work authority used for both publication and failure reporting.</param>
     /// <returns>Completion after the current source job publishes, is superseded, or reports a failure.</returns>
-    private async Task ShowSourceAsync()
+    private async Task ShowSourceAsync(IWindowWorkflowServices status)
     {
         if (SourceList.SelectedItem is not CanvasSourceRow row || row.Source is null)
         {
@@ -357,7 +376,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
 
         await _containerJob.RunAsync(
             _ => ReadSource(source, includeRecovered),
-            result => PresentSource(source, result), _sourceCancellation);
+            result => PresentSource(source, result, status), _sourceCancellation);
     }
 
     /// <summary>Opens a canvas source, optionally recovers its nonduplicate entries, and sorts its references.</summary>
@@ -397,8 +416,9 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     /// <summary>Starts thumbnail decoding before exposing the new source's tile objects to shared filtering.</summary>
     /// <param name="source">The selected canvas container or loose-image group.</param>
     /// <param name="result">The opened decoder and its indexed or explicitly recovered references.</param>
+    /// <param name="status">Captured source and container-selection authority.</param>
     private void PresentSource(
-        CanvasSource source, (ITextureSource Source, IReadOnlyList<CanvasRef> Items) result)
+        CanvasSource source, (ITextureSource Source, IReadOnlyList<CanvasRef> Items) result, IWindowWorkflowServices status)
     {
         _source = result.Source;
         _previewItem = null;
@@ -439,7 +459,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         ApplyFilter();
 
         var recovered = result.Items.Count(item => item.Origin == CanvasOrigin.Recovered);
-        Workflow.Window.SetStatus(recovered > 0
+        status.SetStatus(recovered > 0
             ? $"{source.DisplayName}: {result.Items.Count} image(s), {recovered} recovered."
             : $"{source.DisplayName}: {result.Items.Count} image(s).");
     }
@@ -491,6 +511,8 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             return;
         }
 
+        var status = Workflow.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
+            () => !_disposed && ReferenceEquals(_previewItem, focused));
         try
         {
             _previewItem = focused;
@@ -527,7 +549,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         catch (Exception ex)
         {
             Preview.SetLoading(false);
-            Workflow.Window.ReportFailure(nameof(TexturesTab), ex);
+            status.ReportFailure(nameof(TexturesTab), ex);
         }
     }
 

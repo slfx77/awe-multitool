@@ -1,4 +1,5 @@
 using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.WinUI.Workflows;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using AweMultitool.Core.CommandLine;
@@ -84,6 +85,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private bool _constructed;
     private bool _disposed;
     private SharedFolderBinding? _folder;
+    private IWindowWorkflowServices? _catalogStatus;
     private CancellationTokenSource? _previewCts;
 
     /// <summary>
@@ -144,16 +146,37 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         }
         catch (Exception ex)
         {
-            Report(ex);
+            Report(ex, Workflow.CaptureStatus(() => !_disposed));
         }
     }
 
     /// <summary>Preserves this pane's diagnostic prefix and error resource on its owning window.</summary>
     /// <param name="ex">The operation failure to report.</param>
-    private void Report(Exception ex)
+    /// <param name="status">Authority captured before the failing work; null preserves diagnostic logging only.</param>
+    private void Report(Exception ex, IWindowWorkflowServices? status)
     {
         Console.WriteLine($"[AweMultitool] LevelsTab: {ex}");
-        Workflow.Window.SetStatusResource("Status.LevelsTabxaml.1", ex.Message);
+        status?.SetStatusResource("Status.LevelsTabxaml.1", ex.Message);
+    }
+
+    /// <summary>Captures the published catalog and selected row before preview preparation or story discovery yields.</summary>
+    /// <returns>A publisher retaining the original source and row authority.</returns>
+    private IWindowWorkflowServices CaptureSelectionStatus()
+    {
+        var entry = LevelList.SelectedItem;
+        var catalog = _catalogStatus ?? Workflow.CaptureStatus(() => false);
+        return Workflow.CaptureStatus(catalog,
+            () => !_disposed && ReferenceEquals(LevelList.SelectedItem, entry));
+    }
+
+    /// <summary>Captures the exact preview request without acquiring a new source or cancellation owner.</summary>
+    /// <param name="owner">The admitted preview cancellation owner.</param>
+    /// <returns>A publisher invalidated by source, selection or request replacement.</returns>
+    private IWindowWorkflowServices CapturePreviewStatus(CancellationTokenSource? owner)
+    {
+        var status = CaptureSelectionStatus();
+        return Workflow.CaptureStatus(status, () => !_disposed && owner is not null &&
+            ReferenceEquals(Volatile.Read(ref _previewCts), owner) && !owner.IsCancellationRequested);
     }
 
     /// <summary>Stops hidden level presentation without clearing its scene, camera or sampled animation pose.</summary>
@@ -180,8 +203,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         ModelViewer.Dispose();
     }
 
+    /// <summary>Opens a shared source while retaining pane authority for picker failures.</summary>
+    /// <param name="sender">The source command.</param><param name="e">The click event.</param>
     private async void Browse_Click(object sender, RoutedEventArgs e)
     {
+        var status = Workflow.CaptureStatus(() => !_disposed);
         try
         {
             // Shared: the pick moves every tab, and this one reloads through the binding.
@@ -192,13 +218,17 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         }
         catch (Exception ex)
         {
-            Report(ex);
+            Report(ex, status);
         }
     }
 
-    private async Task LoadLevelsAsync(string openedRoot, CancellationToken cancellationToken)
+    /// <summary>Scans the admitted source and publishes its rows and status without rebinding late work to a replacement source.</summary>
+    /// <param name="openedRoot">The admitted folder.</param><param name="cancellationToken">Its existing load lifetime.</param>
+    /// <param name="status">The original source status authority captured by the folder binding.</param>
+    /// <returns>Completion after the current scan publishes its catalog.</returns>
+    private async Task LoadLevelsAsync(string openedRoot, CancellationToken cancellationToken, IWindowWorkflowServices status)
     {
-        Workflow.Window.SetStatusResource("Status.LevelsTabxaml.2");
+        status.SetStatusResource("Status.LevelsTabxaml.2");
 
         // Anchor on the installed game: the disc root also holds the installer payload, and
         // scanning it turns up duplicate containers as well as taking far longer.
@@ -243,13 +273,14 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         }, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 
+        _catalogStatus = status;
         _levels.Clear();
         foreach (var entry in found)
         {
             _levels.Add(entry);
         }
 
-        Workflow.Window.SetStatusResource("Status.LevelsTabxaml.3", found.Count);
+        status.SetStatusResource("Status.LevelsTabxaml.3", found.Count);
     }
 
     /// <summary>
@@ -310,48 +341,64 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         });
     }
 
+    /// <summary>Refreshes the selected level while retaining the admitted request for failure publication.</summary>
+    /// <param name="sender">The selection or layer control.</param><param name="e">The native control event.</param>
     private async void Layers_Changed(object sender, RoutedEventArgs e)
     {
         // Re-convert with the new settings. Every layer is resolved during scene assembly rather
         // than hidden at render time, so the level has to be rebuilt.
+        IWindowWorkflowServices? status = null;
         try
         {
             if (_constructed && LevelList.SelectedItem is LevelEntry)
             {
-                await ShowSelectedAsync(preserveCamera: true);
+                var preview = ShowSelectedAsync(preserveCamera: true);
+                status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
+                await preview;
             }
         }
         catch (Exception ex)
         {
-            Report(ex);
+            Report(ex, status);
         }
     }
 
+    /// <summary>Refreshes the selected level while retaining the admitted request for failure publication.</summary>
+    /// <param name="sender">The selection or layer control.</param><param name="e">The native control event.</param>
     private async void LevelList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        IWindowWorkflowServices? status = null;
         try
         {
+            status = CaptureSelectionStatus();
             await RefillStoryPickerAsync();
-            await ShowSelectedAsync(preserveCamera: false);
+            var preview = ShowSelectedAsync(preserveCamera: false);
+            status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
+            await preview;
         }
         catch (Exception ex)
         {
-            Report(ex);
+            Report(ex, status);
         }
     }
 
+    /// <summary>Refreshes the selected level while retaining the admitted request for failure publication.</summary>
+    /// <param name="sender">The selection or layer control.</param><param name="e">The native control event.</param>
     private async void Story_Changed(object sender, SelectionChangedEventArgs e)
     {
+        IWindowWorkflowServices? status = null;
         try
         {
             if (_constructed && !_refillingStory && LevelList.SelectedItem is LevelEntry)
             {
-                await ShowSelectedAsync(preserveCamera: true);
+                var preview = ShowSelectedAsync(preserveCamera: true);
+                status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
+                await preview;
             }
         }
         catch (Exception ex)
         {
-            Report(ex);
+            Report(ex, status);
         }
     }
 
@@ -411,6 +458,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         return item;
     }
 
+    /// <summary>Prepares the selected level and retains its source and request status authority through browser loading.</summary>
+    /// <param name="preserveCamera">Whether rebuilding an existing level preserves its camera.</param>
+    /// <returns>Completion after conversion and viewer loading; superseded requests cannot publish footer status.</returns>
     private async Task ShowSelectedAsync(bool preserveCamera)
     {
         if (LevelList.SelectedItem is not LevelEntry entry)
@@ -425,6 +475,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         // an older one resuming from its await.
         var cts = new CancellationTokenSource();
         var previous = Interlocked.Exchange(ref _previewCts, cts);
+        var status = CapturePreviewStatus(cts);
         if (previous is not null)
         {
             await previous.CancelAsync();
@@ -512,9 +563,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
             ModelViewer.CaptureSource = entry.Path;
             ModelViewer.CaptureOptions = CaptureOptionsFor(entry, options);
-            await ModelViewer.LoadGlbAsync(result.Glb, isLevel: true, preserveCamera, WalkEyeHeight);
+            await ModelViewer.LoadGlbAsync(result.Glb, isLevel: true, preserveCamera, WalkEyeHeight, status);
 
-            Workflow.Window.SetStatus(result.Warnings.Count > 0
+            status.SetStatus(result.Warnings.Count > 0
                 ? $"Loaded {entry.DisplayName}. {result.Warnings[0]}"
                 : $"Loaded {entry.DisplayName}.");
         }

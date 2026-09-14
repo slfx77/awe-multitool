@@ -17,8 +17,12 @@ public sealed partial class AudioTab
         ExportContainerButton.IsEnabled = enabled;
     }
 
+    /// <summary>Exports the captured sound selection and reports failures under its initiating source authority.</summary>
+    /// <param name="sender">The existing workflow export action.</param>
+    /// <param name="e">The native activation event.</param>
     private async void ExportSelected_Click(object sender, RoutedEventArgs e)
     {
+        var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
             if (_selected is null)
@@ -30,12 +34,16 @@ public sealed partial class AudioTab
         }
         catch (Exception ex)
         {
-            Workflow.Window.ReportFailure(nameof(AudioTab), ex);
+            status.ReportFailure(nameof(AudioTab), ex);
         }
     }
 
+    /// <summary>Exports the captured audio container while retaining the initiating source for failure presentation.</summary>
+    /// <param name="sender">The existing workflow export action.</param>
+    /// <param name="e">The native activation event.</param>
     private async void ExportContainer_Click(object sender, RoutedEventArgs e)
     {
+        var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
             if (_selected is null)
@@ -55,19 +63,23 @@ public sealed partial class AudioTab
         }
         catch (Exception ex)
         {
-            Workflow.Window.ReportFailure(nameof(AudioTab), ex);
+            status.ReportFailure(nameof(AudioTab), ex);
         }
     }
 
+    /// <summary>Exports the indexed sounds through the existing job and retains source authority across the output picker.</summary>
+    /// <param name="sender">The existing workflow export action.</param>
+    /// <param name="e">The native activation event.</param>
     private async void ExportAll_Click(object sender, RoutedEventArgs e)
     {
+        var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
             await ExportAsync([.. _catalogue.SelectMany(source => source.Live)]);
         }
         catch (Exception ex)
         {
-            Workflow.Window.ReportFailure(nameof(AudioTab), ex);
+            status.ReportFailure(nameof(AudioTab), ex);
         }
     }
 

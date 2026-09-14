@@ -45,6 +45,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
 
     private IReadOnlyList<SceneEntry> _entries = [];
     private SharedFolderBinding? _folder;
+    private long _renderStatusRevision;
     private SceneEntry? _layerEntry;
     private bool _refillingLayers;
 
@@ -148,7 +149,12 @@ public sealed partial class ScenesTab : UserControl, IDisposable
         }
     }
 
-    private Task LoadAsync(string root, CancellationToken cancellationToken)
+    /// <summary>Replaces source-owned presentation and scans without granting inactive work another pane's footer.</summary>
+    /// <param name="root">The captured source folder.</param>
+    /// <param name="cancellationToken">The source lifetime, independent of navigation.</param>
+    /// <param name="status">Status authority captured by the existing folder binding.</param>
+    /// <returns>The existing latest-only catalog job.</returns>
+    private Task LoadAsync(string root, CancellationToken cancellationToken, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status)
     {
         // A folder change invalidates every path-backed piece of state immediately. The scan is
         // latest-only because two folder picks can overlap; only the newest folder may repopulate
@@ -165,14 +171,18 @@ public sealed partial class ScenesTab : UserControl, IDisposable
         Preview.Clear();
         ResetDetails();
         ResetLayers();
-        Workflow.Window.SetStatusResource("Status.ScenesTabxaml.1");
+        status.SetStatusResource("Status.ScenesTabxaml.1");
 
         return _scanJob.RunAsync(
             token => SceneCatalog.Scan(root, token),
-            entries => ShowCatalog(root, entries), cancellationToken);
+            entries => ShowCatalog(root, entries, status), cancellationToken);
     }
 
-    private void ShowCatalog(string root, IReadOnlyList<SceneEntry> entries)
+    /// <summary>Publishes a current scene catalog with the source identity retained by its admitted status service.</summary>
+    /// <param name="root">The scanned folder.</param>
+    /// <param name="entries">The current job's discovered scene entries.</param>
+    /// <param name="status">The initiating source's retained status authority.</param>
+    private void ShowCatalog(string root, IReadOnlyList<SceneEntry> entries, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status)
     {
         // Assigned together with the rows it describes, after the await: a second folder pick during
         // the scan must not leave _root naming a folder the listed rows did not come from — the art
@@ -199,9 +209,12 @@ public sealed partial class ScenesTab : UserControl, IDisposable
 
         var gen3 = entries.Count(entry => entry.Generation == SceneGeneration.Generation3);
         var gen2 = entries.Count - gen3;
-        Workflow.Window.SetStatusResource("Status.ScenesTabxaml.2", entries.Count, gen2, gen3);
+        status.SetStatusResource("Status.ScenesTabxaml.2", entries.Count, gen2, gen3);
     }
 
+    /// <summary>Prepares the selected scene through its existing render owner and captures source authority before awaiting.</summary>
+    /// <param name="sender">The retained scene list.</param>
+    /// <param name="e">The native selection change.</param>
     private async void FileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_constructed)
@@ -211,6 +224,9 @@ public sealed partial class ScenesTab : UserControl, IDisposable
 
         SceneEntry? requested = null;
 
+        var revision = ++_renderStatusRevision;
+        var status = Workflow.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
+            () => !_disposed && revision == _renderStatusRevision && requested is not null && ReferenceEquals(_selected, requested));
         try
         {
             if (FileList.SelectedItem is not SceneFileRow row)
@@ -264,7 +280,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
             Preview.Clear();
             ResetDetails();
             ResetLayers();
-            Workflow.Window.ReportFailure(nameof(ScenesTab), ex);
+            status.ReportFailure(nameof(ScenesTab), ex);
         }
     }
 

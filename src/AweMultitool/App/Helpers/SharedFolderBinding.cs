@@ -1,6 +1,7 @@
 using AweMultitool.Core.Browsing;
 using Microsoft.UI.Xaml;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace AweMultitool;
 
@@ -9,10 +10,11 @@ internal sealed class SharedFolderBinding : IDisposable
 {
     private readonly WindowWorkflowContext _context;
     private readonly ExploreWorkspace _workspace;
-    private readonly Func<string, CancellationToken, Task> _load;
+    private readonly Func<string, CancellationToken, IWindowWorkflowServices, Task> _load;
     private readonly FrameworkElement _owner;
     private readonly Action<string> _showPath;
     private readonly string _tabName;
+    private readonly bool _loadOwnsFailureStatus;
     private readonly long _visibilityToken;
     private readonly BrowserSourceLoad _sourceLoad = new();
     private Task? _observedLoad;
@@ -23,10 +25,12 @@ internal sealed class SharedFolderBinding : IDisposable
     /// <param name="owner">The retained pane supplying visibility notifications.</param>
     /// <param name="tabName">The existing diagnostic label for this pane.</param>
     /// <param name="showPath">Updates the pane's displayed source before loading.</param>
-    /// <param name="load">Publishes the catalog under the source cancellation token.</param>
+    /// <param name="load">Publishes the catalog under the source token and captured status authority.</param>
+    /// <param name="loadOwnsFailureStatus">The load presents faults under narrower request authority before rethrowing;
+    /// this binding still observes its original task and reports diagnostics, without a second source-only display.</param>
     /// <exception cref="ArgumentNullException">The owning context is null.</exception>
     public SharedFolderBinding(WindowWorkflowContext context, FrameworkElement owner, string tabName, Action<string> showPath,
-        Func<string, CancellationToken, Task> load)
+        Func<string, CancellationToken, IWindowWorkflowServices, Task> load, bool loadOwnsFailureStatus = false)
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
@@ -35,6 +39,7 @@ internal sealed class SharedFolderBinding : IDisposable
         _tabName = tabName;
         _showPath = showPath;
         _load = load;
+        _loadOwnsFailureStatus = loadOwnsFailureStatus;
         _workspace.Changed += OnSourceChanged;
         _visibilityToken = owner.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => Sync());
     }
@@ -70,9 +75,10 @@ internal sealed class SharedFolderBinding : IDisposable
         {
             token.ThrowIfCancellationRequested();
             ObjectDisposedException.ThrowIf(_disposed, this);
+            var status = _context.CaptureStatus(() => !_disposed && _workspace.Session.IsCurrent(snapshot));
             _showPath(folder);
             token.ThrowIfCancellationRequested();
-            return _load(folder, token);
+            return _load(folder, token, status);
         });
     }
 
@@ -123,7 +129,13 @@ internal sealed class SharedFolderBinding : IDisposable
     private void ReportFailure(BrowserSnapshot snapshot, Exception exception)
     {
         if (_disposed || !_workspace.Session.IsCurrent(snapshot)) return;
-        try { _context.Window.ReportFailure(_tabName, exception); }
+        try
+        {
+            var status = _loadOwnsFailureStatus
+                ? _context.CaptureStatus(static () => false)
+                : _context.CaptureSourceStatus(snapshot);
+            status.ReportFailure(_tabName, exception);
+        }
         catch (Exception reportingFailure)
         {
             try { System.Diagnostics.Debug.WriteLine(new AggregateException("Catalog failure reporting failed.", exception, reportingFailure)); }

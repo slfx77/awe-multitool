@@ -15,6 +15,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace AweMultitool;
 
@@ -98,6 +99,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private static readonly string[] ModelFileExtensions = [".grn", ".gr2", ".glb"];
     private static readonly string[] AnimationFileExtensions = [".gr2"];
     private readonly LatestOnlyJob _scanJob = new();
+    private object _catalogStatusRequest = new();
+    private IWindowWorkflowServices? _catalogStatus;
     private readonly ObservableCollection<ListRow> _visible = [];
     private List<ListRow> _all = [];
     private AseCompanionIndex? _companions;
@@ -180,16 +183,37 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
         catch (Exception ex)
         {
-            Report(ex);
+            Report(ex, Workflow.CaptureStatus(() => !_disposed));
         }
     }
 
     /// <summary>Preserves this pane's diagnostic prefix and error resource on its owning window.</summary>
     /// <param name="ex">The operation failure to report.</param>
-    private void Report(Exception ex)
+    /// <param name="status">Authority captured before the failing work; null preserves diagnostic logging only.</param>
+    private void Report(Exception ex, IWindowWorkflowServices? status)
     {
         Console.WriteLine($"[AweMultitool] ModelsTab: {ex}");
-        Workflow.Window.SetStatusResource("Status.ModelsTabxaml.1", ex.Message);
+        status?.SetStatusResource("Status.ModelsTabxaml.1", ex.Message);
+    }
+
+    /// <summary>Captures the displayed catalog and selection before a preview or picker yields.</summary>
+    /// <returns>A publisher that cannot become authoritative for a replacement catalog or selection.</returns>
+    private IWindowWorkflowServices CaptureSelectionStatus()
+    {
+        var entry = ModelList.SelectedItem;
+        var catalog = _catalogStatus ?? Workflow.CaptureStatus(() => false);
+        return Workflow.CaptureStatus(catalog,
+            () => !_disposed && ReferenceEquals(ModelList.SelectedItem, entry));
+    }
+
+    /// <summary>Captures the exact admitted preview owner while retaining the catalog's original source or direct-file authority.</summary>
+    /// <param name="owner">The original selection cancellation owner, which may be absent while clearing.</param>
+    /// <returns>A publisher invalidated by preview replacement, cancellation or catalog retirement.</returns>
+    private IWindowWorkflowServices CapturePreviewStatus(CancellationTokenSource? owner)
+    {
+        var status = CaptureSelectionStatus();
+        return Workflow.CaptureStatus(status, () => !_disposed && owner is not null &&
+            ReferenceEquals(Volatile.Read(ref _previewCts), owner) && !owner.IsCancellationRequested);
     }
 
     /// <summary>Retains the existing source binding for ordinary browsing and the opt-in native route.</summary>
@@ -199,7 +223,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         {
             FolderText.Text = path;
             FolderText.Visibility = Visibility.Collapsed;
-        }, LoadModelsAsync);
+        }, LoadModelsAsync, loadOwnsFailureStatus: true);
     }
 
     /// <summary>Injects window-owned services into the admitted native Models presenter with optional parity observations.</summary>
@@ -306,8 +330,11 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         if (failures.Count != 0) throw new AggregateException("Models preview cleanup failed.", failures);
     }
 
+    /// <summary>Opens a shared source while retaining pane authority for picker failures.</summary>
+    /// <param name="sender">The source command.</param><param name="e">The click event.</param>
     private async void Browse_Click(object sender, RoutedEventArgs e)
     {
+        var status = Workflow.CaptureStatus(() => !_disposed);
         try
         {
             // Shared: the pick moves every tab, and this one reloads through the binding.
@@ -318,7 +345,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
         catch (Exception ex)
         {
-            Report(ex);
+            Report(ex, status);
         }
     }
 
@@ -328,6 +355,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <remarks>Current failures are reported while the window remains open. Direct files do not borrow the explored folder lifetime.</remarks>
     private async void OpenModel_Click(object sender, RoutedEventArgs e)
     {
+        var status = Workflow.CaptureStatus(() => !_disposed);
         try
         {
             var filePath = await Workflow.Window.PickFileAsync(ModelFileExtensions);
@@ -372,6 +400,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             // _scanJob owns cancellation; direct files are independent of Explore and preview lifetimes.
             await _scanJob.RunOnContextAsync(async _ =>
             {
+                var request = new object();
+                _catalogStatusRequest = request;
+                status = Workflow.CaptureStatus(() => !_disposed && ReferenceEquals(_catalogStatusRequest, request));
+                _catalogStatus = status;
                 await ResetCatalogue();
                 return entry;
             }, current =>
@@ -384,34 +416,59 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 ApplyFilter();
                 ExportAllButton.IsEnabled = true;
                 ModelList.SelectedItem = current;
-                Workflow.Window.SetStatusResource("Status.ModelsTabxaml.2", Path.GetFileName(filePath));
+                status.SetStatusResource("Status.ModelsTabxaml.2", Path.GetFileName(filePath));
             }, CancellationToken.None);
         }
         catch (Exception ex)
         {
-            if (!_disposed && !Workflow.IsClosing) Report(ex);
+            if (!_disposed && !Workflow.IsClosing) Report(ex, status);
         }
     }
 
-    private async Task LoadModelsAsync(string root, CancellationToken cancellationToken)
+    /// <summary>Admits one folder catalog with its captured source and stable request authority before yielding to preview cleanup.</summary>
+    /// <param name="root">The admitted folder path.</param><param name="cancellationToken">Its existing source lifetime.</param>
+    /// <param name="status">The source-bound status services captured by the folder binding.</param>
+    /// <returns>Completion after preview retirement and the latest-only scan finish.</returns>
+    /// <remarks>This callback exclusively owns catalog failure display; the binding still logs and observes the original fault.
+    /// Cancellation propagates without error status. A failed status publisher preserves both failures.</remarks>
+    /// <exception cref="AggregateException">Both catalog loading and its status publication fail.</exception>
+    private async Task LoadModelsAsync(string root, CancellationToken cancellationToken, IWindowWorkflowServices status)
     {
-        _modelSourceCancellation = cancellationToken;
-        // A folder change invalidates all path-backed state before the first await. Apart from
-        // preventing stale exports, this ensures an older scan cannot leave its selected model on
-        // screen while the replacement catalogue is still being built.
-        var clearTask = ResetCatalogue();
-        Workflow.Window.SetStatusResource("Status.ModelsTabxaml.3");
+        var request = new object();
+        _catalogStatusRequest = request;
+        status = Workflow.CaptureStatus(status, () => !_disposed && ReferenceEquals(_catalogStatusRequest, request));
+        _catalogStatus = status;
+        try
+        {
+            _modelSourceCancellation = cancellationToken;
+            // A folder change invalidates all path-backed state before the first await. Apart from
+            // preventing stale exports, this ensures an older scan cannot leave its selected model on
+            // screen while the replacement catalogue is still being built.
+            var clearTask = ResetCatalogue();
+            status.SetStatusResource("Status.ModelsTabxaml.3");
 
-        // Start the latest-only job before yielding to the viewer clear, so two folder changes retain
-        // their invocation order even if one WebView operation completes before the other.
-        var scanTask = _scanJob.RunAsync(
-            token => Scan(root, token),
-            ShowCatalogue, cancellationToken);
-        await clearTask;
-        await scanTask;
+            // Start the latest-only job before yielding to the viewer clear, so two folder changes retain
+            // their invocation order even if one WebView operation completes before the other.
+            var scanTask = _scanJob.RunAsync(
+                token => Scan(root, token),
+                scan => ShowCatalogue(scan, status), cancellationToken);
+            await clearTask;
+            await scanTask;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            try { status.SetStatusResource("Status.ModelsTabxaml.1", exception.Message); }
+            catch (Exception reportingFailure)
+            {
+                throw new AggregateException("Models catalog failure reporting failed.", exception, reportingFailure);
+            }
+            throw;
+        }
     }
 
-    private void ShowCatalogue(ModelScanResult scan)
+    /// <summary>Publishes the admitted catalog and its summary using the original request authority.</summary>
+    /// <param name="scan">The latest successful scan.</param><param name="status">Its captured status publisher.</param>
+    private void ShowCatalogue(ModelScanResult scan, IWindowWorkflowServices status)
     {
         _all = scan.Entries;
         _textures = new GameTextureLibrary(scan.Root);
@@ -421,7 +478,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ApplyFilter();
         ExportAllButton.IsEnabled = scan.Entries.OfType<ModelEntry>().Any();
 
-        Workflow.Window.SetStatusResource("Status.ModelsTabxaml.4", scan.Entries.OfType<ModelEntry>().Count(), scan.Entries.OfType<ContainerEntry>().Count());
+        status.SetStatusResource("Status.ModelsTabxaml.4", scan.Entries.OfType<ModelEntry>().Count(), scan.Entries.OfType<ContainerEntry>().Count());
     }
 
     private Task ResetCatalogue()
@@ -716,11 +773,15 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         container.IsExpanded = true;
     }
 
+    /// <summary>Refreshes the selected model and keeps any failure attached to the admitted request.</summary>
+    /// <param name="sender">The selection or preview option control.</param><param name="e">The native control event.</param>
     private async void ModelList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_selectingParitySource || _disposed) return;
+        IWindowWorkflowServices? status = null;
         try
         {
+            status = CaptureSelectionStatus();
             if (ModelList.SelectedItem is ContainerEntry container)
             {
                 // A container is a heading, not something to preview.
@@ -730,41 +791,53 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             }
 
             PopulateAnimations();
-            await ShowSelectedAsync();
+            var preview = ShowSelectedAsync();
+            status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
+            await preview;
         }
         catch (Exception ex)
         {
-            Report(ex);
+            Report(ex, status);
         }
     }
 
+    /// <summary>Refreshes the selected model and keeps any failure attached to the admitted request.</summary>
+    /// <param name="sender">The selection or preview option control.</param><param name="e">The native control event.</param>
     private async void Animation_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        IWindowWorkflowServices? status = null;
         try
         {
             if (!_updatingAnimations && !_selectingParitySource && !_disposed)
             {
-                await ShowSelectedAsync();
+                var preview = ShowSelectedAsync();
+                status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
+                await preview;
             }
         }
         catch (Exception ex)
         {
-            Report(ex);
+            Report(ex, status);
         }
     }
 
+    /// <summary>Refreshes the selected model and keeps any failure attached to the admitted request.</summary>
+    /// <param name="sender">The selection or preview option control.</param><param name="e">The native control event.</param>
     private async void Collision_Changed(object sender, RoutedEventArgs e)
     {
+        IWindowWorkflowServices? status = null;
         try
         {
             if (_constructed && ModelList.SelectedItem is ModelEntry)
             {
-                await ShowSelectedAsync();
+                var preview = ShowSelectedAsync();
+                status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
+                await preview;
             }
         }
         catch (Exception ex)
         {
-            Report(ex);
+            Report(ex, status);
         }
     }
 
@@ -868,8 +941,11 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         AnimationCombo.Items.Add(item);
     }
 
+    /// <summary>Refreshes the selected model and keeps any failure attached to the admitted request.</summary>
+    /// <param name="sender">The selection or preview option control.</param><param name="e">The native control event.</param>
     private async void ChooseAnimation_Click(object sender, RoutedEventArgs e)
     {
+        IWindowWorkflowServices? status = null;
         try
         {
             if (ModelList.SelectedItem is not ModelEntry { Source: ModelSource.Granny2 } entry)
@@ -877,6 +953,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 return;
             }
 
+            status = CaptureSelectionStatus();
             var filePath = await Workflow.Window.PickFileAsync(AnimationFileExtensions);
             if (filePath is null || _disposed || Workflow.IsClosing)
             {
@@ -890,16 +967,21 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
             entry.ExplicitAnimationPath = filePath;
             PopulateAnimations(selectExplicit: true);
-            await ShowSelectedAsync();
+            var preview = ShowSelectedAsync();
+            status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
+            await preview;
         }
         catch (Exception ex)
         {
-            Report(ex);
+            Report(ex, status);
         }
     }
 
+    /// <summary>Refreshes the selected model and keeps any failure attached to the admitted request.</summary>
+    /// <param name="sender">The selection or preview option control.</param><param name="e">The native control event.</param>
     private async void ClearAnimation_Click(object sender, RoutedEventArgs e)
     {
+        IWindowWorkflowServices? status = null;
         try
         {
             if (ModelList.SelectedItem is not ModelEntry { Source: ModelSource.Granny2 } entry)
@@ -909,11 +991,13 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
             entry.ExplicitAnimationPath = null;
             PopulateAnimations();
-            await ShowSelectedAsync();
+            var preview = ShowSelectedAsync();
+            status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
+            await preview;
         }
         catch (Exception ex)
         {
-            Report(ex);
+            Report(ex, status);
         }
     }
 
@@ -949,13 +1033,18 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
     /// <summary>Observes an event-started task without an async-void exception or unowned rendering operation.</summary>
     /// <param name="task">Already tracked complete preview operation.</param><param name="owner">Captured selection diagnostic authority.</param>
-    private void ObserveDeferredPreview(Task task, CancellationTokenSource? owner) =>
-        _ = TrackPreview(_ => ReportDeferredPreviewAsync(task, owner));
+    /// <param name="status">Previously admitted authority, or a synchronous capture of the supplied preview owner.</param>
+    private void ObserveDeferredPreview(Task task, CancellationTokenSource? owner, IWindowWorkflowServices? status = null)
+    {
+        status ??= CapturePreviewStatus(owner);
+        _ = TrackPreview(_ => ReportDeferredPreviewAsync(task, owner, status));
+    }
 
     /// <summary>Reports deferred failures after their owned tasks drain; source cancellation remains an ordinary outcome.</summary>
     /// <param name="task">Already tracked operation.</param><param name="owner">Original selection diagnostic authority.</param>
     /// <returns>Completion of diagnostic observation; reporting failures are retained for shutdown.</returns>
-    private async Task ReportDeferredPreviewAsync(Task task, CancellationTokenSource? owner)
+    /// <param name="status">Authority captured when the deferred work was admitted.</param>
+    private async Task ReportDeferredPreviewAsync(Task task, CancellationTokenSource? owner, IWindowWorkflowServices status)
     {
         try { await task; }
         catch (OperationCanceledException) { }
@@ -965,7 +1054,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             if (!_disposed && owner is not null && !owner.IsCancellationRequested &&
                 ReferenceEquals(Volatile.Read(ref _previewCts), owner))
             {
-                try { Report(exception); }
+                try { Report(exception, status); }
                 catch (Exception diagnosticFailure)
                 {
                     _previewDiagnosticFailures.Add(new AggregateException("Models error reporting failed.", exception, diagnosticFailure));
@@ -1020,6 +1109,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             CancellationTokenSource.CreateLinkedTokenSource(sourceLease.Snapshot.CancellationToken);
         var token = cts.Token;
         var previous = Interlocked.Exchange(ref _previewCts, cts);
+        var status = CapturePreviewStatus(cts);
 
         // Clear every artifact from the prior selection before cancellation or viewer setup can
         // yield. In particular, an export click during conversion must never receive the old GLB.
@@ -1137,7 +1227,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 var snapshot = sourceLease.Snapshot;
                 _nativeFailureFallback = (failedDocument, failedSource, request, failure) =>
                     HandleNativeFailureAsync(result, entry, path, cts, token, snapshot, completion,
-                        failedDocument, failedSource, request, failure);
+                        failedDocument, failedSource, request, failure, status);
                 NativeModelHost.Visibility = Visibility.Visible;
                 ModelViewer.Visibility = Visibility.Collapsed;
                 try
@@ -1147,7 +1237,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                         token.ThrowIfCancellationRequested();
                         if (!ReferenceEquals(Volatile.Read(ref _previewCts), cts)) return;
                         _nativePresenter.SetPresentationActive(_presentationActive && Visibility == Visibility.Visible);
-                        Workflow.Window.SetStatusResource("NativeModels.Loaded", entry.DisplayName);
+                        status.SetStatusResource("NativeModels.Loaded", entry.DisplayName);
                         return;
                     }
                 }
@@ -1164,7 +1254,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 ModelViewer.Visibility = Visibility.Visible;
             }
             _nativeFailureFallback = null;
-            await ShowPreparedBrowserAsync(result, entry, path, cts, token, sourceLease?.Snapshot, propagateFailure);
+            await ShowPreparedBrowserAsync(result, entry, path, cts, token, sourceLease?.Snapshot, propagateFailure, status);
         }
         catch (OperationCanceledException exception)
         {
@@ -1214,9 +1304,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="failedDocument">Document reported by the native presenter.</param><param name="failedSource">Reported source.</param>
     /// <param name="request">Reported exact native request.</param><param name="failure">Observed native failure.</param>
     /// <returns>Full fallback or deferred-inactive completion, including release of its fresh source lease.</returns>
+    /// <param name="status">The original preview status authority retained through native fallback and inactive deferral.</param>
     private async Task HandleNativeFailureAsync(ModelPreviewPreparation result, ModelEntry entry, string path,
         CancellationTokenSource cts, CancellationToken token, BrowserSnapshot snapshot, Task initialCompletion,
-        ModelDocument failedDocument, BrowserSnapshot failedSource, long request, Exception failure)
+        ModelDocument failedDocument, BrowserSnapshot failedSource, long request, Exception failure, IWindowWorkflowServices status)
     {
         if (!IsCurrentPreparation(result, entry, cts, token, snapshot) ||
             !ReferenceEquals(result.Document, failedDocument) || !ReferenceEquals(snapshot, failedSource) ||
@@ -1230,7 +1321,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         WritePreviewDiagnostic(failure);
         await _nativePresenter.ClearAsync();
         if (!IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
-        await ShowPreparedBrowserAsync(result, entry, path, cts, token, snapshot, propagateFailure: false);
+        await ShowPreparedBrowserAsync(result, entry, path, cts, token, snapshot, propagateFailure: false, status);
     }
 
     /// <summary>Reacquires the exact still-current source when an inactive pane later resumes its prepared fallback.</summary>
@@ -1239,12 +1330,13 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="snapshot">Captured source, or null for an explicitly opened standalone model.</param>
     /// <param name="propagateFailure">Whether missing geometry is a developer-route failure.</param>
     /// <returns>The resumed presentation and its source-lease cleanup.</returns>
+    /// <param name="status">The original preview status authority retained through native fallback and inactive deferral.</param>
     private async Task ResumePreparedBrowserAsync(ModelPreviewPreparation result, ModelEntry entry, string path,
-        CancellationTokenSource cts, CancellationToken token, BrowserSnapshot? snapshot, bool propagateFailure)
+        CancellationTokenSource cts, CancellationToken token, BrowserSnapshot? snapshot, bool propagateFailure, IWindowWorkflowServices status)
     {
         if (!IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
         await using var lease = snapshot?.AcquireLease();
-        await ShowPreparedBrowserAsync(result, entry, path, cts, token, snapshot, propagateFailure);
+        await ShowPreparedBrowserAsync(result, entry, path, cts, token, snapshot, propagateFailure, status);
     }
 
     /// <summary>Publishes a prepared browser fallback only while its pane is active, preserving source and request guards.</summary>
@@ -1253,11 +1345,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="token">Captured linked token.</param><param name="snapshot">Caller-leased original source, when present.</param>
     /// <param name="propagateFailure">Whether missing geometry should fail explicit parity startup.</param>
     /// <returns>Completed loading or inactive deferral; the caller retains its lease throughout.</returns>
+    /// <param name="status">The original preview status authority retained through native fallback and inactive deferral.</param>
     private async Task ShowPreparedBrowserAsync(ModelPreviewPreparation result, ModelEntry entry, string path,
-        CancellationTokenSource cts, CancellationToken token, BrowserSnapshot? snapshot, bool propagateFailure)
+        CancellationTokenSource cts, CancellationToken token, BrowserSnapshot? snapshot, bool propagateFailure, IWindowWorkflowServices status)
     {
         if (!IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
-        Func<Task> resume = () => ResumePreparedBrowserAsync(result, entry, path, cts, token, snapshot, propagateFailure);
+        Func<Task> resume = () => ResumePreparedBrowserAsync(result, entry, path, cts, token, snapshot, propagateFailure, status);
         if (!_presentationActive) { _resumeBrowserPreview = resume; return; }
         var (glb, triangles) = await Task.Run(() => result.GetGlb(token), token);
         token.ThrowIfCancellationRequested();
@@ -1294,12 +1387,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         var serial = ++_browserFallbackSerial;
         _browserFallbackLoading = true;
         _resumeBrowserPreview = resume;
-        try { await ModelViewer.LoadGlbAsync(glb, isLevel: false, preserveCamera: false); }
+        try { await ModelViewer.LoadGlbAsync(glb, isLevel: false, preserveCamera: false, status: status); }
         finally { if (serial == _browserFallbackSerial) _browserFallbackLoading = false; }
         if (serial != _browserFallbackSerial || !IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
         if (!_presentationActive) return;
         _resumeBrowserPreview = null;
-        Workflow.Window.SetStatusResource("Status.ModelsTabxaml.5", entry.DisplayName);
+        status.SetStatusResource("Status.ModelsTabxaml.5", entry.DisplayName);
     }
 
     /// <summary>
@@ -1502,10 +1595,11 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <summary>Registers an independent export before its picker or writer starts, retaining it through window shutdown.</summary>
     /// <param name="export">Captures the selected content synchronously before its first await.</param>
     /// <remarks>Source or preview replacement does not cancel an accepted export. The mounted window drains its complete task.</remarks>
-    private void BeginExport(Func<Task> export)
+    private void BeginExport(Func<IWindowWorkflowServices, Task> export)
     {
         if (_disposed) return;
-        ObserveDeferredPreview(TrackPreview(_ => export()), Volatile.Read(ref _previewCts));
+        var status = Workflow.CaptureStatus(() => !_disposed);
+        ObserveDeferredPreview(TrackPreview(_ => export(status)), Volatile.Read(ref _previewCts), status);
     }
 
     /// <summary>Starts a retained GLB export of the current prepared selection.</summary>
@@ -1523,7 +1617,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <summary>Exports the captured prepared selection, building GLB only after the destination picker succeeds.</summary>
     /// <returns>Completion after the captured bytes are written or the existing error reporting finishes.</returns>
     /// <remarks>Prepared geometry, animation and encoded textures need no source reads after the picker. A failed export leaves native viewing and retry available.</remarks>
-    private async Task ExportGlbAsync()
+    /// <param name="status">Independent pane authority captured before the export picker; source replacement does not cancel the export.</param>
+    private async Task ExportGlbAsync(IWindowWorkflowServices status)
     {
         try
         {
@@ -1550,13 +1645,14 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
         catch (Exception ex)
         {
-            Report(ex);
+            Report(ex, status);
         }
     }
 
     /// <summary>Captures prepared texture bytes and naming before the picker and retains all writes through shutdown.</summary>
     /// <returns>Completion after writing the captured texture set or reporting an existing write failure.</returns>
-    private async Task ExportTexturesAsync()
+    /// <param name="status">Independent pane authority captured before the export picker; source replacement does not cancel the export.</param>
+    private async Task ExportTexturesAsync(IWindowWorkflowServices status)
     {
         try
         {
@@ -1586,14 +1682,15 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
         catch (Exception ex)
         {
-            Report(ex);
+            Report(ex, status);
         }
     }
 
     /// <summary>Exports each captured model with the existing viewer GLB intent and batch naming/default options.</summary>
     /// <returns>Completion after all captured models and their source lease finish, including individual failure reporting.</returns>
     /// <remarks>The source lease and input list are captured before the picker. Each model is prepared and serialized in the same worker task; existing per-file success/failure reporting is retained.</remarks>
-    private async Task ExportAllAsync()
+    /// <param name="status">Independent pane authority captured before the export picker; source replacement does not cancel the export.</param>
+    private async Task ExportAllAsync(IWindowWorkflowServices status)
     {
         try
         {
@@ -1652,7 +1749,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 catch (Exception ex)
                 {
                     failed++;
-                    Report(ex);
+                    Report(ex, status);
                 }
                 finally
                 {
@@ -1669,7 +1766,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         {
             ExportProgress.Visibility = Visibility.Collapsed;
             ExportStatus.Text = $"Export failed: {ex.Message}";
-            Report(ex);
+            Report(ex, status);
         }
     }
 

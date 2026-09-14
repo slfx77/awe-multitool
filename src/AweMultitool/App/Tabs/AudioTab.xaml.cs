@@ -7,6 +7,7 @@ using AweMultitool.Core.Formats.Audio;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.WinUI.Playback;
 
 namespace AweMultitool;
@@ -63,6 +64,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     private BrowserSnapshot? _selectedSnapshot;
     private int _playbackVersion;
     private Task? _disposeTask;
+    private long _selectionStatusRevision;
 
     /// <summary>Creates the retained sound catalog, domain details and shared native player owner.</summary>
     public AudioTab()
@@ -251,21 +253,23 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     /// <summary>Retires the prior source before starting a tracked scan under the current browser snapshot.</summary>
     /// <param name="root">The current source folder.</param>
     /// <param name="cancellationToken">Cancellation from the exact source generation.</param>
+    /// <param name="status">Status authority captured when this exact source load was admitted.</param>
     /// <returns>The scan and catalog-publication task retained through teardown.</returns>
-    private Task LoadAsync(string root, CancellationToken cancellationToken)
+    private Task LoadAsync(string root, CancellationToken cancellationToken, IWindowWorkflowServices status)
     {
         if (_disposed) return Task.CompletedTask;
         ResetForRootChange();
         _catalogueCancellation = cancellationToken;
-        Workflow.Window.SetStatusResource("Status.AudioTabxaml.1");
-        var scan = _scanJob.RunAsync(token => AudioCatalog.Scan(root, token), ShowCatalogue, cancellationToken);
+        status.SetStatusResource("Status.AudioTabxaml.1");
+        var scan = _scanJob.RunAsync(token => AudioCatalog.Scan(root, token), catalogue => ShowCatalogue(catalogue, status), cancellationToken);
         Track(scan);
         return scan;
     }
 
     /// <summary>Creates stable source and leaf adapters, then publishes their shared grouped projection.</summary>
     /// <param name="catalogue">The current scan's indexed banks and loose-file group.</param>
-    private void ShowCatalogue(IReadOnlyList<AudioSource> catalogue)
+    /// <param name="status">The initiating source's retained status authority.</param>
+    private void ShowCatalogue(IReadOnlyList<AudioSource> catalogue, IWindowWorkflowServices status)
     {
         if (_disposed || _catalogueCancellation.IsCancellationRequested) return;
         _catalogue = catalogue;
@@ -278,7 +282,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         ApplyFilter(replaceGroups: true);
         var total = catalogue.Sum(source => source.Live.Count);
         ExportAllButton.IsEnabled = total > 0;
-        Workflow.Window.SetStatusResource("AudioBrowser.CatalogStatus", total, catalogue.Count);
+        status.SetStatusResource("AudioBrowser.CatalogStatus", total, catalogue.Count);
     }
 
     /// <summary>Invalidates old recovery and preview identities before clearing a replaced catalog's native presentation.</summary>
@@ -423,6 +427,9 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         if (_disposed || !_constructed || _updatingProjection || _catalogueCancellation.IsCancellationRequested ||
             SoundList.SelectedItem is not AudioEntryRow entry || ReferenceEquals(entry, _previewItem) ||
             !_groups.VisibleItems.Any(group => _groupRows[group].Filter.VisibleItems.Contains(entry))) return;
+        var revision = ++_selectionStatusRevision;
+        var status = Workflow.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
+            () => !_disposed && revision == _selectionStatusRevision && ReferenceEquals(_previewItem, entry));
         try
         {
             _previewItem = entry;
@@ -430,7 +437,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             Track(selection);
             await selection;
         }
-        catch (Exception ex) { if (!_disposed) Workflow.Window.ReportFailure(nameof(AudioTab), ex); }
+        catch (Exception ex) { if (!_disposed) status.ReportFailure(nameof(AudioTab), ex); }
     }
 
     /// <summary>Expands or collapses one native group header independently of preview selection.</summary>
@@ -471,6 +478,8 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     {
         CancellationTokenSource? cancellation = null;
         BrowserSnapshot? snapshot = null;
+        var status = Workflow.CaptureStatus(() => snapshot is not null &&
+            IsCurrentRecovery(group, generation, revision, snapshot));
         try
         {
             await using var lease = _folder?.AcquireCurrent();
@@ -485,14 +494,14 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             {
                 recoveryToken.ThrowIfCancellationRequested();
                 if (!IsCurrentRecovery(group, generation, revision, snapshot)) return;
-                Workflow.Window.SetStatusResource("Status.AudioTabxaml.3", group.Source.DisplayName);
+                status.SetStatusResource("Status.AudioTabxaml.3", group.Source.DisplayName);
                 var references = await Task.Run(() => RecoverReferences(group.Source, recoveryToken), recoveryToken);
                 if (!IsCurrentRecovery(group, generation, revision, snapshot) || cancellation.IsCancellationRequested) return;
                 _updatingProjection = true;
                 try { group.SetRecovered(references, Workflow.Window.Localization.Language.Catalog); }
                 finally { _updatingProjection = false; }
                 ApplyFilter();
-                Workflow.Window.SetStatusResource("Status.AudioTabxaml.4", group.Source.DisplayName,
+                status.SetStatusResource("Status.AudioTabxaml.4", group.Source.DisplayName,
                     group.LiveItems.Length + references.Count);
             }
             finally { _recoverySlot.Release(); }
@@ -502,7 +511,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         catch (Exception ex)
         {
             if (snapshot is not null && IsCurrentRecovery(group, generation, revision, snapshot))
-                Workflow.Window.ReportFailure(nameof(AudioTab), ex);
+                status.ReportFailure(nameof(AudioTab), ex);
         }
         finally
         {
@@ -713,13 +722,18 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     /// <param name="e">The native click notification.</param>
     private async void Loop_Click(object sender, RoutedEventArgs e)
     {
+        var selected = _selected;
+        var status = Workflow.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
+            () => !_disposed && ReferenceEquals(_selected, selected));
         try
         {
             var preparation = PreparePlaybackAsync(AudioPlayback.IsPresentationActive);
+            var version = _playbackVersion;
+            status = Workflow.CaptureStatus(status, () => version == _playbackVersion);
             Track(preparation);
             await preparation;
         }
-        catch (Exception ex) { Workflow.Window.ReportFailure(nameof(AudioTab), ex); }
+        catch (Exception ex) { status.ReportFailure(nameof(AudioTab), ex); }
     }
 
     /// <summary>Displays only the shared owner's current native playback failure.</summary>

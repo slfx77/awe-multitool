@@ -134,6 +134,8 @@ public sealed partial class ScenesTab
         UpdateLayerSummary();
     }
 
+    /// <summary>Recomposes the selected scene through the current render job and retains source/selection authority for errors.</summary>
+    /// <returns>Completion after current publication, supersession, or reporting an observed rendering failure.</returns>
     private async Task RecomposeForLayerChangeAsync()
     {
         if (!_constructed || _refillingLayers || _selected is not { } entry ||
@@ -142,6 +144,9 @@ public sealed partial class ScenesTab
             return;
         }
 
+        var revision = ++_renderStatusRevision;
+        var status = Workflow.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
+            () => !_disposed && revision == _renderStatusRevision && ReferenceEquals(_selected, entry));
         try
         {
             var options = CurrentLayerOptions();
@@ -162,7 +167,7 @@ public sealed partial class ScenesTab
             _current = null;
             Preview.Clear();
             ResetDetails();
-            Workflow.Window.ReportFailure(nameof(ScenesTab), ex);
+            status.ReportFailure(nameof(ScenesTab), ex);
         }
     }
 

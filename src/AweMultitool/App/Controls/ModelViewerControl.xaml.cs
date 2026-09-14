@@ -33,6 +33,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         ["Viewer.Title", "Viewer.Loading", "Viewer.Failed", "Viewer.ContextLost", "Viewer.Converting", "Viewer.HintLevel", "Viewer.HintModel"];
     private readonly ModelViewerPayloadNames _payloadNames = new();
     private IWindowWorkflowServices? _windowServices;
+    private IWindowWorkflowServices? _loadStatus;
     private DisplayLanguage? _displayLanguage;
 
     /// <summary>
@@ -156,11 +157,14 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     /// </param>
     /// <remarks>Allocates load identity before initialization can yield. Explicit clearing or a newer request
     /// invalidates this load before staging or script publication, including initialization retries.</remarks>
+    /// <param name="status">The caller's captured preview authority, retained with this payload through renderer recovery.</param>
     public async Task LoadGlbAsync(
-        byte[] glbBytes, bool isLevel = false, bool preserveCamera = false, double walkEyeHeight = 0)
+        byte[] glbBytes, bool isLevel = false, bool preserveCamera = false, double walkEyeHeight = 0,
+        IWindowWorkflowServices? status = null)
     {
         ArgumentNullException.ThrowIfNull(glbBytes);
         var generation = Interlocked.Increment(ref _loadGeneration);
+        _loadStatus = status;
         _lastGlb = glbBytes;
         _lastWasLevel = isLevel;
         _lastEyeHeight = walkEyeHeight;
@@ -265,9 +269,12 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     ///     of the tool rather than a fact about the asset.
     ///     Explicit clearing also retires the cached recovery payload so a later browser-process failure cannot reload it.
     /// </remarks>
+    /// <param name="reason">Optional empty-view explanation.</param>
+    /// <returns>The clear command, after synchronously retiring recovery payload and its status authority.</returns>
     public Task ClearAsync(string? reason = null)
     {
         _lastGlb = null;
+        _loadStatus = null;
         _hasAnimation = false;
         AnimateButton.IsEnabled = false;
         Interlocked.Increment(ref _loadGeneration);
@@ -329,6 +336,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         LoadingRing.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>Detaches events, retires status authority and closes the owned browser resources.</summary>
     public void Dispose()
     {
         if (_disposed)
@@ -341,6 +349,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
         _displayLanguage = null;
         _windowServices = null;
+        _loadStatus = null;
 
         // The original this is modelled on never tears the WebView down, which leaks the browser
         // process and keeps the message handler alive past the control.
@@ -446,6 +455,8 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         }
     }
 
+    /// <summary>Retries the retained browser payload with the same admitted status authority after a renderer failure.</summary>
+    /// <param name="sender">The failed browser controller.</param><param name="args">The native process failure.</param>
     private async void OnProcessFailed(CoreWebView2 sender, CoreWebView2ProcessFailedEventArgs args)
     {
         Console.WriteLine($"[AweMultitool] WebView2 process failed: {args.ProcessFailedKind}");
@@ -465,13 +476,19 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
         _recoveryAttempts++;
         SetError($"The 3D viewer restarted after a {args.ProcessFailedKind} failure.");
+        var generation = Volatile.Read(ref _loadGeneration);
+        var glb = _lastGlb;
+        var status = _loadStatus;
+        var wasLevel = _lastWasLevel;
+        var eyeHeight = _lastEyeHeight;
 
         try
         {
             await InitializeAsync();
-            if (_webViewInitialized && _lastGlb is { } glb)
+            if (!_disposed && _webViewInitialized && glb is not null &&
+                generation == Volatile.Read(ref _loadGeneration))
             {
-                await LoadGlbAsync(glb, _lastWasLevel, preserveCamera: false, _lastEyeHeight);
+                await LoadGlbAsync(glb, wasLevel, preserveCamera: false, eyeHeight, status);
                 SetError(null);
                 _recoveryAttempts = 0;
             }
@@ -503,6 +520,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     /// <summary>Receives existing page events while preventing inactive loads from enabling animation or stealing focus.</summary>
     /// <param name="sender">The existing local WebView page.</param>
     /// <param name="args">Its serialized ready, load, recovery, diagnostics or camera event.</param>
+    /// <remarks>Context restoration retains the admitted payload status authority. Legacy page messages carry no document identity.</remarks>
     private void OnWebMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
     {
         try
@@ -551,7 +569,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
                     SetError(null);
                     if (_lastGlb is { } restored)
                     {
-                        _ = LoadGlbAsync(restored, _lastWasLevel, preserveCamera: false, _lastEyeHeight);
+                        _ = LoadGlbAsync(restored, _lastWasLevel, preserveCamera: false, _lastEyeHeight, _loadStatus);
                     }
 
                     break;
@@ -587,8 +605,10 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     ///     FOV and the viewport size are not part of the camera's position, but omitting them replays
     ///     the same look direction at a different zoom and aspect, which reads as a different angle.
     /// </remarks>
+    /// <param name="pose">The legacy page pose message; it carries no load identity, so stale pose provenance remains unverified.</param>
     private void CopyPoseToClipboard(JsonElement pose)
     {
+        var status = _loadStatus;
         var inv = CultureInfo.InvariantCulture;
         double Value(string name) => pose.TryGetProperty(name, out var p) ? p.GetDouble() : 0;
 
@@ -610,7 +630,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
         package.SetText(text);
         Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
-        _windowServices?.SetStatusResource("Status.ModelViewerControlxaml.1", text);
+        status?.SetStatusResource("Status.ModelViewerControlxaml.1", text);
     }
 
     private void UpdateModeUi(string mode)

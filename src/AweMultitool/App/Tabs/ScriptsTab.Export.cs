@@ -9,8 +9,12 @@ namespace AweMultitool;
 /// </summary>
 public sealed partial class ScriptsTab
 {
+    /// <summary>Exports the selected parsed script or table while retaining the initiating source for failures.</summary>
+    /// <param name="sender">The existing workflow export action.</param>
+    /// <param name="e">The native activation event.</param>
     private async void ExportSelected_Click(object sender, RoutedEventArgs e)
     {
+        var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
             switch (FileList.SelectedItem)
@@ -27,12 +31,16 @@ public sealed partial class ScriptsTab
         }
         catch (Exception ex)
         {
-            Workflow.Window.ReportFailure(nameof(ScriptsTab), ex);
+            status.ReportFailure(nameof(ScriptsTab), ex);
         }
     }
 
+    /// <summary>Exports the captured script catalog and reports late failures only under its initiating source authority.</summary>
+    /// <param name="sender">The existing workflow export action.</param>
+    /// <param name="e">The native activation event.</param>
     private async void ExportAll_Click(object sender, RoutedEventArgs e)
     {
+        var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
             var levels = _catalog?.Levels ?? [];
@@ -41,10 +49,14 @@ public sealed partial class ScriptsTab
         }
         catch (Exception ex)
         {
-            Workflow.Window.ReportFailure(nameof(ScriptsTab), ex);
+            status.ReportFailure(nameof(ScriptsTab), ex);
         }
     }
 
+    /// <summary>Writes captured parsed data independently of source replacement, keeping output results beside the workflow.</summary>
+    /// <param name="levels">Already parsed levels captured by the initiating action.</param>
+    /// <param name="tables">Already parsed string tables captured by the initiating action.</param>
+    /// <returns>Completion after output selection and existing file writes; failures propagate to the initiating action.</returns>
     private async Task ExportAsync(IReadOnlyList<GamScriptLevel> levels, List<ScriptTableRow> tables)
     {
         if (levels.Count == 0 && tables.Count == 0)
@@ -53,6 +65,7 @@ public sealed partial class ScriptsTab
         }
 
         // The selected objects/tables are already parsed; preserve their root across the output picker.
+        var status = Workflow.CaptureCurrentSourceStatus();
         var root = _root;
         var folder = await Workflow.Window.PickFolderAsync();
         if (folder is null || _disposed || Workflow.IsClosing)
@@ -79,7 +92,7 @@ public sealed partial class ScriptsTab
         }, CancellationToken.None); // Export owns captured data independently of the browsing source.
 
         ExportStatus.Text = $"Wrote {levels.Count} level(s) and {tables.Count} table(s) to {folder}.";
-        Workflow.Window.SetStatus(ExportStatus.Text);
+        status.SetStatus(ExportStatus.Text);
     }
 
     /// <summary>

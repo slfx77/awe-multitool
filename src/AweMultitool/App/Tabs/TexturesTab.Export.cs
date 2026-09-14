@@ -87,8 +87,12 @@ public sealed partial class TexturesTab
         }
     }
 
+    /// <summary>Exports the selected image and attributes late failures to the source captured before the output picker.</summary>
+    /// <param name="sender">The existing workflow export action.</param>
+    /// <param name="e">The native activation event.</param>
     private async void ExportSelected_Click(object sender, RoutedEventArgs e)
     {
+        var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
             var selected = _selected;
@@ -117,31 +121,39 @@ public sealed partial class TexturesTab
         }
         catch (Exception ex)
         {
-            Workflow.Window.ReportFailure(nameof(TexturesTab), ex);
+            status.ReportFailure(nameof(TexturesTab), ex);
         }
     }
 
+    /// <summary>Exports the visible image references through the existing job with captured failure authority.</summary>
+    /// <param name="sender">The existing workflow export action.</param>
+    /// <param name="e">The native activation event.</param>
     private async void ExportShown_Click(object sender, RoutedEventArgs e)
     {
+        var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
             await ExportAsync([.. _gallery.Select(item => item.Reference)]);
         }
         catch (Exception ex)
         {
-            Workflow.Window.ReportFailure(nameof(TexturesTab), ex);
+            status.ReportFailure(nameof(TexturesTab), ex);
         }
     }
 
+    /// <summary>Exports the current indexed image references while retaining their initiating source for failure presentation.</summary>
+    /// <param name="sender">The existing workflow export action.</param>
+    /// <param name="e">The native activation event.</param>
     private async void ExportAll_Click(object sender, RoutedEventArgs e)
     {
+        var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
             await ExportAsync([.. _catalogue.SelectMany(source => source.Live)]);
         }
         catch (Exception ex)
         {
-            Workflow.Window.ReportFailure(nameof(TexturesTab), ex);
+            status.ReportFailure(nameof(TexturesTab), ex);
         }
     }
 

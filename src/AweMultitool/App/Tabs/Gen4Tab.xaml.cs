@@ -29,6 +29,7 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
 
     private IReadOnlyList<Gen4LevelEntry> _entries = [];
     private SharedFolderBinding? _folder;
+    private long _renderStatusRevision;
     private string? _root;
     private Gen4LevelEntry? _selected;
 
@@ -122,7 +123,12 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
         }
     }
 
-    private Task LoadAsync(string root, CancellationToken cancellationToken)
+    /// <summary>Clears obsolete grid presentation and scans under the exact source's status authority.</summary>
+    /// <param name="root">The captured source folder.</param>
+    /// <param name="cancellationToken">The source lifetime, independent of navigation.</param>
+    /// <param name="status">Status authority captured when the folder binding admitted this load.</param>
+    /// <returns>The existing latest-only scan and publication.</returns>
+    private Task LoadAsync(string root, CancellationToken cancellationToken, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status)
     {
         _renderJob.Cancel();
         _export.Cancel();
@@ -135,11 +141,11 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
         Preview.Clear();
         Preview.SetPlaceholderKey("Viewer.IdleGrid");
         ResetDetails();
-        Workflow.Window.SetStatusResource("Status.Gen4Tabxaml.1");
+        status.SetStatusResource("Status.Gen4Tabxaml.1");
 
         return _scanJob.RunAsync(
             token => Scan(root, token),
-            entries => ShowCatalog(root, entries), cancellationToken);
+            entries => ShowCatalog(root, entries, status), cancellationToken);
     }
 
     private static List<Gen4LevelEntry> Scan(
@@ -185,7 +191,11 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
         return entries;
     }
 
-    private void ShowCatalog(string root, List<Gen4LevelEntry> entries)
+    /// <summary>Publishes the current grid catalog and its retained source-owned status.</summary>
+    /// <param name="root">The scanned folder.</param>
+    /// <param name="entries">Grid entries produced by the current scan.</param>
+    /// <param name="status">The admitted source's publication service.</param>
+    private void ShowCatalog(string root, List<Gen4LevelEntry> entries, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status)
     {
         _root = root;
         _entries = entries;
@@ -203,7 +213,7 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
 
         var marked = entries.Count(entry => entry.HasWalkGrid);
         ExportAllButton.IsEnabled = marked > 0;
-        Workflow.Window.SetStatusResource("Status.Gen4Tabxaml.2", entries.Count, marked, entries.Count - marked);
+        status.SetStatusResource("Status.Gen4Tabxaml.2", entries.Count, marked, entries.Count - marked);
     }
 
     private async void FileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -224,9 +234,14 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
         }
     }
 
+    /// <summary>Renders the selected grid and presents failures only for its captured source and selection.</summary>
+    /// <returns>Completion after the existing latest-only render job and its failure handling.</returns>
     private async Task ShowSelectedAsync()
     {
         Gen4LevelEntry? requested = null;
+        var revision = ++_renderStatusRevision;
+        var status = Workflow.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
+            () => !_disposed && revision == _renderStatusRevision && requested is not null && ReferenceEquals(_selected, requested));
         try
         {
             if (FileList.SelectedItem is not Gen4LevelRow row)
@@ -261,7 +276,7 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
 
             Preview.Clear();
             ResetDetails();
-            Workflow.Window.ReportFailure(nameof(Gen4Tab), ex);
+            status.ReportFailure(nameof(Gen4Tab), ex);
         }
     }
 

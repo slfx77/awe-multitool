@@ -7,8 +7,12 @@ namespace AweMultitool;
 
 public sealed partial class Gen4Tab
 {
+    /// <summary>Exports the selected walk grid and carries its pre-picker status authority into the existing job.</summary>
+    /// <param name="sender">The existing workflow export action.</param>
+    /// <param name="e">The native activation event.</param>
     private async void ExportSelected_Click(object sender, RoutedEventArgs e)
     {
+        var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
             if (_selected is not { HasWalkGrid: true } entry)
@@ -19,17 +23,21 @@ public sealed partial class Gen4Tab
             var folder = await Workflow.Window.PickFolderAsync();
             if (folder is not null && !_disposed && !Workflow.IsClosing)
             {
-                await ExportAsync([entry], folder);
+                await ExportAsync([entry], folder, status);
             }
         }
         catch (Exception ex)
         {
-            Workflow.Window.ReportFailure(nameof(Gen4Tab), ex);
+            status.ReportFailure(nameof(Gen4Tab), ex);
         }
     }
 
+    /// <summary>Exports the captured walk grids with status authority retained across the output picker.</summary>
+    /// <param name="sender">The existing workflow export action.</param>
+    /// <param name="e">The native activation event.</param>
     private async void ExportAll_Click(object sender, RoutedEventArgs e)
     {
+        var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
             var entries = _entries.Where(entry => entry.HasWalkGrid).ToList();
@@ -41,16 +49,22 @@ public sealed partial class Gen4Tab
             var folder = await Workflow.Window.PickFolderAsync();
             if (folder is not null && !_disposed && !Workflow.IsClosing)
             {
-                await ExportAsync(entries, folder);
+                await ExportAsync(entries, folder, status);
             }
         }
         catch (Exception ex)
         {
-            Workflow.Window.ReportFailure(nameof(Gen4Tab), ex);
+            status.ReportFailure(nameof(Gen4Tab), ex);
         }
     }
 
-    private async Task ExportAsync(IReadOnlyList<Gen4LevelEntry> entries, string folder)
+    /// <summary>Runs the existing captured grid export while retaining its pre-picker status authority.</summary>
+    /// <param name="entries">Grid entries captured by the initiating workflow action.</param>
+    /// <param name="folder">The independently selected output folder.</param>
+    /// <param name="status">The initiating source's status service, without recapturing a replacement source.</param>
+    /// <returns>Completion after export and restoration of the existing workflow controls.</returns>
+    private async Task ExportAsync(IReadOnlyList<Gen4LevelEntry> entries, string folder,
+        Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status)
     {
         var root = _root;
         if (root is null)
@@ -67,7 +81,7 @@ public sealed partial class Gen4Tab
                 entries,
                 "walk grid",
                 (entry, token) => WriteGrid(entry, folder, token));
-            Workflow.Window.SetStatus(ExportStatus.Text);
+            status.SetStatus(ExportStatus.Text);
         }
         finally
         {

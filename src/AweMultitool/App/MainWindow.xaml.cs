@@ -12,6 +12,8 @@ using Slfx77.Multitool.Core.Caching;
 using AweMultitool.Core.Localization;
 using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Controls;
+using Slfx77.Multitool.Core.Workflows;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace AweMultitool;
 
@@ -32,6 +34,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private const int LogicalWidth = 1500;
     private const int LogicalHeight = 940;
     private static readonly string[] ArchiveHiddenViews = ["maps"];
+    private static readonly string[] StatusPaneIds = ["Scripts", "Levels", "Scenes", "Gen4", "Models", "Textures", "Audio", "Archive"];
     private ThemeLanguageSettings? _sharedSettings;
     private DisplayLanguage _strings => DisplayLanguage;
     private ExploreShell? _shell;
@@ -41,6 +44,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private bool _closed;
     private readonly Slfx77.Multitool.WinUI.Shell.WindowLifetime _lifetime;
     private readonly WindowWorkflowContext _workflows;
+    private readonly WorkflowStatusController _workflowStatus;
     private Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics? _nativeGraphics;
     private Core.Diagnostics.ViewerParityTrace? _parityTrace;
     private readonly List<Exception> _parityStartupReportingFailures = [];
@@ -64,6 +68,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         Localization = new LocalizationController(DisplayLanguage);
         InitializeComponent();
+        _workflowStatus = new WorkflowStatusController(StatusPaneIds, DispatchStatus, PresentStatus, () => _closed);
         _workflows = new WindowWorkflowContext(Workspace,
             new Slfx77.Multitool.WinUI.Workflows.WindowWorkflowServices(this, Localization,
                 SetStatus, SetStatusResource, ReportWorkflowFailure), () => _closed);
@@ -80,7 +85,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         SizeAndCenter();
         BuildShell(CultureInfo.CurrentUICulture);
         var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("AweMultitool"))!, "workflow.json");
-        ArchiveTabContent.Bind(_workflows,
+        ArchiveTabContent.Bind(CreateWorkflowContext("Archive"),
             new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Archive"), ThumbnailCache);
         DisplayLanguage.Changed += OnDisplayLanguageChanged;
         RefreshDisplayLanguage();
@@ -94,14 +99,35 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <summary>Supplies borrowed window context without starting scans before each retained pane's Loaded setup.</summary>
     private void BindFolderWorkflows()
     {
-        ScriptsTabContent.BindWorkflow(_workflows);
-        LevelsTabContent.BindWorkflow(_workflows);
-        ScenesTabContent.BindWorkflow(_workflows);
-        Gen4TabContent.BindWorkflow(_workflows);
-        ModelsTabContent.BindWorkflow(_workflows);
-        TexturesTabContent.BindWorkflow(_workflows);
-        AudioTabContent.BindWorkflow(_workflows);
+        ScriptsTabContent.BindWorkflow(CreateWorkflowContext("Scripts"));
+        LevelsTabContent.BindWorkflow(CreateWorkflowContext("Levels"));
+        ScenesTabContent.BindWorkflow(CreateWorkflowContext("Scenes"));
+        Gen4TabContent.BindWorkflow(CreateWorkflowContext("Gen4"));
+        ModelsTabContent.BindWorkflow(CreateWorkflowContext("Models"));
+        TexturesTabContent.BindWorkflow(CreateWorkflowContext("Textures"));
+        AudioTabContent.BindWorkflow(CreateWorkflowContext("Audio"));
     }
+
+    /// <summary>Scopes presentation to one registered pane while borrowing the existing window and source owners.</summary>
+    /// <param name="paneId">The stable identity registered with the retained Explore shell.</param>
+    /// <returns>A context whose asynchronous work can capture narrower source or request authority.</returns>
+    private WindowWorkflowContext CreateWorkflowContext(string paneId) => new(Workspace,
+        CreateStatusServices(paneId, () => !_closed), () => _closed,
+        isCurrent => CreateStatusServices(paneId, isCurrent));
+
+    /// <summary>Separates diagnostic logging from the pane's retained, authority-checked footer message.</summary>
+    /// <param name="paneId">The registered pane that owns the message.</param>
+    /// <param name="isCurrent">Captured source or request validity, rechecked by the shared controller.</param>
+    /// <returns>Borrowed pickers and localization with scoped status and diagnostic-only failure forwarding.</returns>
+    private IWindowWorkflowServices CreateStatusServices(string paneId, Func<bool> isCurrent) =>
+        new ScopedWindowWorkflowServices(_workflows.Window, _workflowStatus.CreateReporter(paneId, isCurrent),
+            LogWorkflowFailure, static exception => WorkflowStatusMessage.Resource("Status.TabChrome.1", exception.Message));
+
+    /// <summary>Reports every observed workflow failure without granting it authority over another pane's footer.</summary>
+    /// <param name="workflow">The existing diagnostic identifier.</param>
+    /// <param name="exception">The original failure.</param>
+    private static void LogWorkflowFailure(string workflow, Exception exception) =>
+        Console.WriteLine($"[AweMultitool] {workflow}: {exception}");
 
     /// <summary>Reports a workflow failure to this window's console and live localized status.</summary>
     /// <param name="workflow">The existing application diagnostic label.</param>
@@ -110,41 +136,36 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private void ReportWorkflowFailure(string workflow, Exception exception)
     {
         ArgumentNullException.ThrowIfNull(exception);
-        Console.WriteLine($"[AweMultitool] {workflow}: {exception}");
+        LogWorkflowFailure(workflow, exception);
         SetStatusResource("Status.TabChrome.1", exception.Message);
     }
 
-    /// <summary>Updates the shared status line on the window's dispatcher.</summary>
-    /// <param name="text">The current operation or preview status.</param>
-    public void SetStatus(string text)
+    /// <summary>Publishes an explicit window command message without attributing it to a pane.</summary>
+    /// <param name="text">The untranslated command status.</param>
+    public void SetStatus(string text) => _workflowStatus.SetWindowMessage(WorkflowStatusMessage.Raw(text));
+
+    /// <summary>Retains an explicit window command's resource key and original values for live localization.</summary>
+    /// <param name="key">The invariant application resource key.</param>
+    /// <param name="arguments">Values copied into the shared retained message.</param>
+    public void SetStatusResource(string key, params object?[] arguments) =>
+        _workflowStatus.SetWindowMessage(WorkflowStatusMessage.Resource(key, arguments));
+
+    /// <summary>Serializes shared status mutation with source publication and native navigation on this window.</summary>
+    /// <param name="action">A publication action that rechecks its captured authority before display.</param>
+    private void DispatchStatus(Action action)
     {
         if (_closed) return;
-        if (DispatcherQueue.HasThreadAccess)
-        {
-            UiText.SetValue(StatusText, TextBlock.TextProperty, text);
-        }
-        else
-        {
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                if (!_closed) UiText.SetValue(StatusText, TextBlock.TextProperty, text);
-            });
-        }
+        if (DispatcherQueue.HasThreadAccess) action();
+        else DispatcherQueue.TryEnqueue(() => { if (!_closed) action(); });
     }
 
-    /// <summary>Retains an operation message and arguments so its visible status follows language changes.</summary>
-    public void SetStatusResource(string key, params object?[] arguments)
+    /// <summary>Renders the shared controller's current message without selecting, reloading or recreating a pane.</summary>
+    /// <param name="message">The active valid message, or null when the active pane has no status.</param>
+    private void PresentStatus(WorkflowStatusMessage? message)
     {
         if (_closed) return;
-        if (DispatcherQueue.HasThreadAccess) UiText.Bind(StatusText, TextBlock.TextProperty, key, arguments);
-        else
-        {
-            var snapshot = (object?[])arguments.Clone();
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                if (!_closed) UiText.Bind(StatusText, TextBlock.TextProperty, key, snapshot);
-            });
-        }
+        if (message?.ResourceKey is { } key) UiText.Bind(StatusText, TextBlock.TextProperty, key, message.Arguments.ToArray());
+        else UiText.SetValue(StatusText, TextBlock.TextProperty, message?.Text ?? string.Empty);
     }
 
     /// <summary>Centers the initial window within the current display's work area.</summary>
@@ -280,6 +301,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         _refreshButton.IsEnabled = false;
         _shell.SourceHeader = _sourceToolbar;
         _shell.NavigationSelectionChanged += OnExploreNavigationChanged;
+        _shell.EffectivePresentationChanged += OnEffectivePresentationChanged;
         ShellHost.Children.Add(_shell);
         SettingsHost.Content = BuildSettingsPanel();
         ApplySourceAvailability();
@@ -360,6 +382,16 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <param name="args">The completed navigation change.</param>
     private void OnExploreNavigationChanged(object? sender, EventArgs args) => SynchronizeExploreNavigation();
 
+    /// <summary>Uses the shell's settled actual presentation as the sole authority for the shared pane footer.</summary>
+    /// <param name="sender">The retained shared shell.</param>
+    /// <param name="args">Notification after successful activity or an observed failed transition.</param>
+    private void OnEffectivePresentationChanged(object? sender, EventArgs args)
+    {
+        if (_closed) return;
+        _workflowStatus.SetWindowMessage(null);
+        _workflowStatus.SetActivePane(_shell?.EffectivePresentation?.PaneId);
+    }
+
     /// <summary>Reflects the exact shared route while preserving Settings selection during background source changes.</summary>
     private void SynchronizeExploreNavigation()
     {
@@ -428,6 +460,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         if (_refreshButton is not null) _refreshButton.IsEnabled = Workspace.SourcePath is not null;
         AudioTabContent.StopPlayback();
         ApplySourceAvailability();
+        _workflowStatus.SetWindowMessage(null);
+        _workflowStatus.RefreshValidity();
     }
 
     /// <summary>Supplies one complete folder or archive policy to the existing shared navigation owner.</summary>
@@ -491,7 +525,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         catch (Exception exception) { failures.Add(exception); }
         _closed = true;
         DisplayLanguage.Changed -= OnDisplayLanguageChanged;
-        if (_shell is not null) _shell.NavigationSelectionChanged -= OnExploreNavigationChanged;
+        if (_shell is not null)
+        {
+            _shell.NavigationSelectionChanged -= OnExploreNavigationChanged;
+            _shell.EffectivePresentationChanged -= OnEffectivePresentationChanged;
+        }
         AppNavigation.SelectionChanged -= OnNavigationSelectionChanged;
         Workspace.Changed -= OnSourceChanged;
         await Task.WhenAll(_levelPresentationTasks.ToArray());

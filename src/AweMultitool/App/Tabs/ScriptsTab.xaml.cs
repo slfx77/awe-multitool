@@ -121,10 +121,11 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     /// <summary>Tracks a source scan so window teardown can cancel and drain its lease.</summary>
     /// <param name="root">The source folder requested by the window binding.</param>
     /// <param name="cancellationToken">The corresponding source snapshot lifetime.</param>
+    /// <param name="status">Status authority captured when the source load was admitted.</param>
     /// <returns>The scan observed by the folder binding and retained for shutdown.</returns>
-    private Task LoadAsync(string root, CancellationToken cancellationToken)
+    private Task LoadAsync(string root, CancellationToken cancellationToken, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status)
     {
-        var task = LoadCoreAsync(root, cancellationToken);
+        var task = LoadCoreAsync(root, cancellationToken, status);
         TrackDialogue(task);
         return task;
     }
@@ -132,7 +133,8 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     /// <summary>Publishes script rows only while their exact source and pane owner remain current.</summary>
     /// <param name="root">The source folder to scan.</param>
     /// <param name="cancellationToken">The snapshot lifetime, independent of the temporary scan token.</param>
-    private async Task LoadCoreAsync(string root, CancellationToken cancellationToken)
+    /// <param name="status">The initiating source's retained status authority.</param>
+    private async Task LoadCoreAsync(string root, CancellationToken cancellationToken, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status)
     {
         if (_disposed) return;
         await using var lease = _folder?.AcquireCurrent();
@@ -140,7 +142,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         using var scan = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _scriptsLifetime.Token);
         var token = scan.Token;
         BeginDialogueSource(cancellationToken);
-        Workflow.Window.SetStatusResource("Status.ScriptsTabxaml.1");
+        status.SetStatusResource("Status.ScriptsTabxaml.1");
 
         var (catalog, tables) = await Task.Run(() => Scan(root, token), token);
         token.ThrowIfCancellationRequested();
@@ -191,7 +193,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         ExportAllButton.IsEnabled = _files.Count > 0;
 
         var failures = catalog.Failures.Count > 0 ? $", {catalog.Failures.Count} unreadable" : "";
-        Workflow.Window.SetStatusResource("Status.ScriptsTabxaml.2", catalog.Levels.Count, tables.Count, catalog.Links.Count, failures);
+        status.SetStatusResource("Status.ScriptsTabxaml.2", catalog.Levels.Count, tables.Count, catalog.Links.Count, failures);
     }
 
     private static (GamScriptCatalog Catalog, List<ScriptTableRow> Tables) Scan(string root, CancellationToken cancellationToken)

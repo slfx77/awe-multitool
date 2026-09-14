@@ -11,8 +11,12 @@ namespace AweMultitool;
 /// </summary>
 public sealed partial class ScenesTab
 {
+    /// <summary>Exports the captured scene using its selected layers and retains source authority for its status.</summary>
+    /// <param name="sender">The existing workflow export action.</param>
+    /// <param name="e">The native activation event.</param>
     private async void ExportSelected_Click(object sender, RoutedEventArgs e)
     {
+        var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
             if (_selected is not { } entry)
@@ -47,16 +51,20 @@ public sealed partial class ScenesTab
             });
 
             ExportStatus.Text = $"Wrote {Path.GetFileName(path)}.";
-            Workflow.Window.SetStatus(ExportStatus.Text);
+            status.SetStatus(ExportStatus.Text);
         }
         catch (Exception ex)
         {
-            Workflow.Window.ReportFailure(nameof(ScenesTab), ex);
+            status.ReportFailure(nameof(ScenesTab), ex);
         }
     }
 
+    /// <summary>Exports the captured scene catalog through the existing cancellable job without canceling on navigation.</summary>
+    /// <param name="sender">The existing workflow export action.</param>
+    /// <param name="e">The native activation event.</param>
     private async void ExportAll_Click(object sender, RoutedEventArgs e)
     {
+        var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
             var entries = _entries;
@@ -88,7 +96,7 @@ public sealed partial class ScenesTab
         }
         catch (Exception ex)
         {
-            Workflow.Window.ReportFailure(nameof(ScenesTab), ex);
+            status.ReportFailure(nameof(ScenesTab), ex);
         }
     }
 

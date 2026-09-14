@@ -80,6 +80,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     }
 
     /// <summary>Assigns the existing window owner without loading a source or rebuilding this pane.</summary>
+    /// <remarks>Existing filter choices and their text receive localization ownership before either menu opens.</remarks>
     /// <param name="context">The borrowed workspace and native window services.</param>
     /// <exception cref="ArgumentNullException">The context is null.</exception>
     /// <exception cref="ObjectDisposedException">The pane is already disposed.</exception>
@@ -91,7 +92,21 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         if (ReferenceEquals(_workflowContext, context)) return;
         if (_workflowContext is not null)
             throw new InvalidOperationException("The pane is already bound to another workflow owner.");
-        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
+        var localization = context.Window.Localization;
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, localization);
+        // ComboBox items and their selected content may remain detached until the first opening.
+        // Assign the existing XAML declarations an owner without replacing content or selection.
+        foreach (var filter in new[] { DepthFilter, SizeFilter })
+        {
+            Slfx77.Multitool.WinUI.Localization.Localization.SetContext(filter, localization);
+            foreach (var candidate in filter.Items)
+            {
+                if (candidate is not ComboBoxItem item) continue;
+                Slfx77.Multitool.WinUI.Localization.Localization.SetContext(item, localization);
+                if (item.Content is TextBlock label)
+                    Slfx77.Multitool.WinUI.Localization.Localization.SetContext(label, localization);
+            }
+        }
         _workflowContext = context;
         _displayLanguage = context.Window.Localization.Language;
         _displayLanguage.Changed += OnDisplayLanguageChanged;

@@ -5,14 +5,14 @@
   "baselineCommit": "0f6398035a5c1a5a5e4a6b31f565b09aa567e869",
   "baselineSharedGitlink": "02ef90079c259f7d82b842757795b906e1ade311",
   "candidateSharedCheckoutCommit": "02ef90079c259f7d82b842757795b906e1ade311",
-  "sourceState": "Frozen uncommitted second ownership/localization slice; hashes identify exact reviewed AWT bytes. Shared deferred APIs have separate source review/acceptance.",
-  "scope": "Application adoption of shared deferred Bind/BindKeys/SetRaw, explicit viewer/archive services, removal of application-global owner lookup, and private context rename. Unchanged algorithms are not claimed to receive a complete complexity re-audit.",
+  "sourceState": "Original second-slice source hashes and reviews remain historical; the TexturesTab.xaml.cs file and BindWorkflow entry are refreshed by the explicitly source-bound correction record. No acceptance success is inferred for the unbuilt correction.",
+  "scope": "Application adoption of shared deferred Bind/BindKeys/SetRaw, explicit viewer/archive services, removal of application-global owner lookup, and private context rename. Unchanged algorithms are not claimed to receive a complete complexity re-audit. The later texture-filter correction refreshes only its named file/callable; previous reviewed hashes are retained in corrections.",
   "validation": {
     "sourceReview": "complete for named changes",
     "sdkRun": false,
     "guiRun": false,
     "testsRun": false,
-    "runtimeAcceptance": "pending final consumer build and GUI harness",
+    "runtimeAcceptance": "Original native attempt failed its initial selected Texture DepthFilter accessible-name check; later source correction awaits build and native rerun. This review task ran no SDK, GUI or tests.",
     "blockingFindings": []
   },
   "variables": {
@@ -30,7 +30,9 @@
     "P": "Pending properties or fixed seven-pane composition as specified per profile.",
     "R": "Existing retained jobs/resources/payloads drained by teardown.",
     "T": "Formatted display/clipboard characters.",
-    "V": "Existing XAML visual/control population."
+    "V": "Existing XAML visual/control population.",
+    "C": "Texture filter ComboBox count, fixed at two in current XAML.",
+    "I": "Total existing texture ComboBoxItem count, fixed at nine (five depth and four size); one TextBlock content per current item."
   },
   "costAndOwnershipProfiles": {
     "borrowed-context": {
@@ -275,6 +277,18 @@
       "time": "O(1) added context clearing plus existing tracked-work/source/media/thumbnail draining C(R,K)",
       "auxiliarySpace": "Existing task and retained-resource state; no new owner",
       "assumptionsAndExternalCosts": "Cancel export then await tracked tasks before clearing borrowed context. Existing thumbnail/source/playback disposal ordering remains unchanged; not a complete old teardown complexity re-audit."
+    },
+    "texture-filter-owner-composition": {
+      "inputVariables": [
+        "C",
+        "I",
+        "P",
+        "T",
+        "H"
+      ],
+      "time": "O(C + I) local composition plus shared pending-declaration drains, formatted characters T, native dependency-property/UIA publication and event delegate subscription costs.",
+      "auxiliarySpace": "O(C) temporary control-reference array (currently two); shared owner/binding state O(C + I + P), excluding preexisting control/content objects and formatted output.",
+      "assumptionsAndExternalCosts": "UI-thread-only BindWorkflow occurs after InitializeComponent and before pane load. Current XAML has two ComboBoxes, nine preconstructed ComboBoxItems and nine TextBlocks. Each SetContext applies only that target's existing pending declarations; shared controller owns translation subscriptions until window teardown. Same-context early return, null/disposed/different-context guards and exact DisplayLanguage subscription remain unchanged. No enumeration of source assets, decoder work, asynchronous jobs, new controls, raw translation copies, item replacement or filter/selection events are introduced. Text measurement, layout and automation notifications remain native external costs."
     }
   },
   "files": [
@@ -390,8 +404,8 @@
     },
     {
       "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
-      "physicalSha256": "fed3f933e5b1e8e4f605983a32357290cdce2dd113dcd65c976fa38c0f1c94ec",
-      "lfSha256": "3cac945ed5018b32bb52d34544efbefd8bd9d04323b1f2f48713fca12ee06824",
+      "physicalSha256": "3f6a05ed7246e6589002b1bfb4c769f1b21d12c5518665a9148b361915a71dc4",
+      "lfSha256": "89dfe919d8a7fa3b2f8a425ca1048c5ee342619b8779e50b9393d966485964ef",
       "parserPhysicalSourceHasError": true,
       "baselineParserPhysicalSourceHasError": true
     }
@@ -1014,14 +1028,14 @@
       "file": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
       "name": "BindWorkflow",
       "kind": "method_declaration",
-      "line": 87,
+      "line": 88,
       "parserDeclarationHasError": false,
       "baselineMatchingDeclarationErrorFlags": [
         false
       ],
-      "lfDeclarationSha256": "1f1a6fb51d46bd88f4ce74cb6fbe1320b057778435decb8256a7e54fc20f7b15",
-      "costAndOwnershipProfile": "pane-binding",
-      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "lfDeclarationSha256": "58035271130d59408e7b61b0ae4840382dfbf129877a3ee5fa2f632248b9c8fb",
+      "costAndOwnershipProfile": "texture-filter-owner-composition",
+      "review": "Scoped correction: bind both retained ComboBoxes, all existing ComboBoxItem automation names and actual TextBlock labels to the borrowed window controller before first opening; reuse XAML resource declarations. No item/content/selection/query mutation or new event subscription. Native revalidation pending.",
       "anonymousCallbacks": []
     }
   ],
@@ -1032,7 +1046,8 @@
     "Both retained model viewers explicitly borrow window services; all six detached camera choices receive context before first open, and language handlers detach the exact borrowed DisplayLanguage.",
     "Archive output selection/source lease is captured before picker. Post-picker cancellation/close prevents late writes; successful outputs and individual failures retain existing semantics.",
     "Native presenter error reporting preserves original inspection/secondary trace failures through the injected diagnostic policy; renderer/camera/source lifetime implementation is otherwise retained.",
-    "LocalizedPreviewException remains an Archive-only display restriction. Its ResourceKey is localized by the existing dedicated catch; it adds no CLI schema change."
+    "LocalizedPreviewException remains an Archive-only display restriction. Its ResourceKey is localized by the existing dedicated catch; it adds no CLI schema change.",
+    "After the observed initial Texture DepthFilter accessible-name failure, both filter ComboBoxes, their nine retained items and nine actual TextBlock labels receive explicit Shared localization ownership during BindWorkflow; no selected-index or filter semantics changed."
   ],
   "runtimeGaps": [
     "Actual initial XAML bootstrap, controls and localized text on final consumer payload.",
@@ -1043,5 +1058,70 @@
     "No GUI, format/render parity, export correctness, complete localization coverage, cross-controller rebinding or full quality completion follows from static review."
   ],
   "hashDefinition": "Raw physical and CRLF-to-LF normalized source SHA256; declaration and nested lambda spans normalized to LF. Declaration spans include attributes/signature/body; XML docs are covered by file hashes. Whole-file tree-sitter error flags can predate this slice; per-declaration flags and same-name baseline flags are recorded, and compiler validation remains separate.",
-  "invalidation": "Changed signatures/bodies invalidate earlier complete method complexity reviews, even where this receipt reviews only a narrow service/lifetime delta. This document supplies useful local bounds and named external costs, not a complete managed-callable census. Unchanged callable bodies retain prior review eligibility; changes after these hashes require refresh."
+  "invalidation": "Changed signatures/bodies invalidate earlier complete method complexity reviews, even where this receipt reviews only a narrow service/lifetime delta. This document supplies useful local bounds and named external costs, not a complete managed-callable census. Unchanged callable bodies retain prior review eligibility; changes after these hashes require refresh.",
+  "corrections": [
+    {
+      "id": "texture-filter-explicit-owner-after-initial-accessibility-failure",
+      "date": "2026-09-14",
+      "sourceBaselineCommit": "60b47377b8d5b13929ae516e79ba813ac802408e",
+      "sharedGitlink": "448d82259b6570e501c8f890ccb73325b4c3ce64",
+      "state": "Reviewed source correction awaiting consumer build and native revalidation.",
+      "historicalFailure": {
+        "receiptPath": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awt-post-gui-20260914\\WindowLocalizationGui1\\acceptance.json",
+        "receiptSha256": "8557b37aa2bcdfbe96a8c2ea6fb1a6b4a77f1ce2fd94f089be1f00cbfe07aa77",
+        "sourceCommit": "60b47377b8d5b13929ae516e79ba813ac802408e",
+        "sharedCommit": "448d82259b6570e501c8f890ccb73325b4c3ce64",
+        "failure": "Caption mismatch for Gui.TexturesTab.Anydepth.Content. Expected 'Any depth'; got ''.",
+        "close": {
+          "processId": 33264,
+          "hwnd": 32641958,
+          "exitCode": 0,
+          "hwndGone": true
+        },
+        "cleanupFailures": [],
+        "interpretation": "The selected DepthFilter item had an empty UIA accessible name before its menu was opened. The failure screenshot was captured after the finally block dismissed the filter popup; it does not establish a blank visible caption. This attempt remains a failure and does not validate later filter/camera steps."
+      },
+      "previousReviewedFile": {
+        "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+        "physicalSha256": "fed3f933e5b1e8e4f605983a32357290cdce2dd113dcd65c976fa38c0f1c94ec",
+        "lfSha256": "3cac945ed5018b32bb52d34544efbefd8bd9d04323b1f2f48713fca12ee06824",
+        "parserPhysicalSourceHasError": true,
+        "baselineParserPhysicalSourceHasError": true
+      },
+      "previousReviewedCallable": {
+        "file": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+        "name": "BindWorkflow",
+        "kind": "method_declaration",
+        "line": 87,
+        "parserDeclarationHasError": false,
+        "baselineMatchingDeclarationErrorFlags": [
+          false
+        ],
+        "lfDeclarationSha256": "1f1a6fb51d46bd88f4ce74cb6fbe1320b057778435decb8256a7e54fc20f7b15",
+        "costAndOwnershipProfile": "pane-binding",
+        "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+        "anonymousCallbacks": []
+      },
+      "preCorrectionCommittedFileSha256": "3cac945ed5018b32bb52d34544efbefd8bd9d04323b1f2f48713fca12ee06824",
+      "preCorrectionCommittedLfDeclarationSha256": "1f1a6fb51d46bd88f4ce74cb6fbe1320b057778435decb8256a7e54fc20f7b15",
+      "currentPhysicalFileSha256": "3f6a05ed7246e6589002b1bfb4c769f1b21d12c5518665a9148b361915a71dc4",
+      "currentLfDeclarationSha256": "58035271130d59408e7b61b0ae4840382dfbf129877a3ee5fa2f632248b9c8fb",
+      "semanticDelta": "BindWorkflow resolves existing XAML resource declarations on the two ComboBoxes, each retained item and its actual text content using the same Shared Localization.SetContext API. Collections, content objects, selected indices, query, filter callbacks and source/export/preview ownership remain untouched.",
+      "comparableControlsReview": "BrowserFilterToolbar.InitializeAsync explicitly owns its existing Filters root. TransparentOnly and ClearThumbnailCacheButton are normal visual children of that root and use shared target Loaded resolution when the filter flyout opens; this correction does not create a second binding path for them. The nested ComboBox items/content are the detached targets that now receive explicit pre-open ownership. No other texture ComboBox or detached menu exists in current TexturesTab.xaml.",
+      "validation": {
+        "sourceReview": true,
+        "sdkRun": false,
+        "guiRun": false,
+        "testsRun": false,
+        "nativeAcceptance": "pending",
+        "declarationParserHasError": false,
+        "baselineDeclarationParserHasError": false
+      },
+      "remainingAcceptance": [
+        "Initial depth and size selected accessible names and visual captions before either dropdown opens.",
+        "First-open pseudo-localized depth/size choices and retained selected indices/query.",
+        "Earlier WindowLocalizationGui1 failure does not complete seven-pane, closed-camera-menu or archive acceptance."
+      ]
+    }
+  ]
 }

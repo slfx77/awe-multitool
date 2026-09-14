@@ -1,0 +1,856 @@
+{
+  "schemaVersion": 1,
+  "reviewedUtc": "2026-09-14T21:15:46.356903+00:00",
+  "baselineCommit": "646a1f2493fb8f54469fbe6b7d1a7d5a185b02b7",
+  "scope": "AWE texture operation adapter, six portable cases, and changed Textures admission/retirement callables. Existing unchanged methods are hashed separately. CLI CanvasCommand remains unchanged and broader GUI/CLI processing extraction is outstanding.",
+  "hashDefinition": "SHA-256 physical UTF-8 files/exact callable spans with LF companions. Changed hashes invalidate affected reviews; whole-file hashes bind XML documentation.",
+  "inputVariables": {
+    "n": "planned or returned images/results",
+    "c": "catalog source count",
+    "k": "retained controls/options/observers",
+    "P": "captured or decoded pixel bytes",
+    "B": "largest retained container buffer",
+    "L": "relevant path/format/error string length",
+    "a": "format argument count",
+    "e": "retained failures",
+    "X/Xspace": "external shared job, decoder/writer, filesystem, cancellation/retirement costs and storage",
+    "U/Uspace": "native XAML, dispatcher, picker, localization and reentrant callbacks; no wall-clock bound"
+  },
+  "files": [
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "bytes": 8686,
+      "physicalSha256": "fe8526bf47121ae71d5c0289f50e5f5b47f1372d66ec056ec9d958b7b7dd5ee4",
+      "lfSha256": "7ddb1582905ec29b6e4eb56dec7f09132b4af584b8723fec0b893d93ea46d332",
+      "baselineGitBlobLfSha256": "1412c80a78e6f3c21ea2713d37f19de4f6022d9c187459e616fbfc99c329b27c",
+      "parserRootHasError": false,
+      "syntaxErrorOrMissingLeaves": []
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "bytes": 29636,
+      "physicalSha256": "6a7409992b8e2e348c78a54c78f90da8d9d1d6e3faea6516b34444b787e1c228",
+      "lfSha256": "631e90a0e8be199ca8ee1fe674ba66bed579a1bffaac9495f5daf4d0f62e0ddc",
+      "baselineGitBlobLfSha256": "985c6155739beff50a8dc00c2abcb6e5bbfc49d812e4c763999983712340c7ea",
+      "parserRootHasError": true,
+      "syntaxErrorOrMissingLeaves": []
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/TextureExportRequest.cs",
+      "bytes": 1040,
+      "physicalSha256": "19255b947f64c9254a8c5e5b0a8d960d51cc4bd31c8384a2450a920ab52138a9",
+      "lfSha256": "9eb5649b87d37ff6a672e0d789b0cffd8348fbaf5a83fcde55b28df27c786f05",
+      "baselineGitBlobLfSha256": null,
+      "parserRootHasError": false,
+      "syntaxErrorOrMissingLeaves": []
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/TextureExportOperation.cs",
+      "bytes": 3723,
+      "physicalSha256": "d0fdd2a8a625c1a4539fac75b1f07ba61eee4267b428714148104f75f7f8adcc",
+      "lfSha256": "ca02deb142c16985fbce07c4abbc149785bb31f509b55ee8d887004ae56aecc5",
+      "baselineGitBlobLfSha256": null,
+      "parserRootHasError": false,
+      "syntaxErrorOrMissingLeaves": []
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/TextureExportOperationTests.cs",
+      "bytes": 10149,
+      "physicalSha256": "b7488d8bf9bca8d9de83e9a3ed4e8130d920a075b67ed0dba88e83131f682f91",
+      "lfSha256": "e0ff28c5f54b0f2d606f1c66cd8d735fbb0e9705ea6128e89e69fa450fabff0c",
+      "baselineGitBlobLfSha256": null,
+      "parserRootHasError": false,
+      "syntaxErrorOrMissingLeaves": []
+    }
+  ],
+  "callables": [
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "ExportSelected_Click",
+      "kind": "method_declaration",
+      "line": 95,
+      "endLine": 113,
+      "physicalSourceSha256": "ef571e5ef7a7128fe416a2531b1c29d802644d1be830f022dc1544d00c6d60dd",
+      "lfSourceSha256": "1465f0f3cf36d5089debf992fd7edd6fbb63a62aef300448a906f76d07443b8e",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(1) capture then ExportAsync for n=1, including native picker U and existing image write X.",
+      "auxiliarySpace": "O(1) local references plus retained selected pixels P and captured single-item plan.",
+      "assumptions": "UI entry points use their owning thread. Batch mutable state is exclusive and serial. External callbacks/writers/cleanup must settle; cancellation does not preempt synchronous decoding. Lambda cost is a conservative bound within its reviewed owning callable."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "CancelExport_Click",
+      "kind": "method_declaration",
+      "line": 150,
+      "endLine": 150,
+      "physicalSourceSha256": "ca3ef6a7dd1b7600f37bb59c47c12b38f25f9fefd05a21e8bec0e75f554d983b",
+      "lfSourceSha256": "ca3ef6a7dd1b7600f37bb59c47c12b38f25f9fefd05a21e8bec0e75f554d983b",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(1) nullable delegation plus shared cancellation X.",
+      "auxiliarySpace": "O(1) local state.",
+      "assumptions": "UI entry points use their owning thread. Batch mutable state is exclusive and serial. External callbacks/writers/cleanup must settle; cancellation does not preempt synchronous decoding. Lambda cost is a conservative bound within its reviewed owning callable."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "ExportAsync",
+      "kind": "method_declaration",
+      "line": 157,
+      "endLine": 183,
+      "physicalSourceSha256": "4c75b3f7a669a53dd75a10e718e3568842a1641f7c8c5c7ef2386a17ed2c2d28",
+      "lfSourceSha256": "31362d559f387c40f3ea93e9c4d96fc75c90327398c144342e8fddd4b27c1ca2",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(n log n * L) source ordering and O(n) request snapshot; shared ordered processing X, PNG/decode I/O and picker U are external. Retired exceptions preserve original scope.",
+      "auxiliarySpace": "O(n+L) planned references/collision names plus one-container decoder cache B and captured/decoded pixels P. No source or navigation owner is introduced.",
+      "assumptions": "UI entry points use their owning thread. Batch mutable state is exclusive and serial. External callbacks/writers/cleanup must settle; cancellation does not preempt synchronous decoding. Lambda cost is a conservative bound within its reviewed owning callable."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "ExportAsync.lambda3",
+      "kind": "lambda_expression",
+      "line": 169,
+      "endLine": 169,
+      "physicalSourceSha256": "810d1d95f27b668af7b8483d308ed3ef2c71cf690f96f1f26d778e856d7aef34",
+      "lfSourceSha256": "810d1d95f27b668af7b8483d308ed3ef2c71cf690f96f1f26d778e856d7aef34",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(1) field/reference projection or bool-result check for this single item; aggregate iteration/sort is accounted by the owning method.",
+      "auxiliarySpace": "O(1) per invocation; request construction retains existing references and does not copy image pixels.",
+      "assumptions": "UI entry points use their owning thread. Batch mutable state is exclusive and serial. External callbacks/writers/cleanup must settle; cancellation does not preempt synchronous decoding. Lambda cost is a conservative bound within its reviewed owning callable."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "TexturesTab",
+      "kind": "constructor_declaration",
+      "line": 72,
+      "endLine": 85,
+      "physicalSourceSha256": "936a117526e245c6a2e5688d979aca371ac824d7f42adf3e1e9b0d70e1413bcb",
+      "lfSourceSha256": "f17804449c3968fcac87fe3ca2c18f46a738a0e3e826a6f537e831e78cb0f0ab",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(k) fixed control/binding setup plus native XAML U; no source decode.",
+      "auxiliarySpace": "O(k) control and observer state plus retained shared filter/gallery objects.",
+      "assumptions": "UI entry points use their owning thread. Batch mutable state is exclusive and serial. External callbacks/writers/cleanup must settle; cancellation does not preempt synchronous decoding. Lambda cost is a conservative bound within its reviewed owning callable."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 93,
+      "endLine": 124,
+      "physicalSourceSha256": "ef59e50a94047bbdd6e2e1beff83db9b66f30336663ec8841e03fec5602769bf",
+      "lfSourceSha256": "831feffbd925ad125d438811b352f6b38c103cc5823e5535c94afccfccae98ff",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(k) detached selector localization and panel initialization plus native U.",
+      "auxiliarySpace": "O(k) display bindings plus one shared job presenter/controller; window/source services are borrowed.",
+      "assumptions": "UI entry points use their owning thread. Batch mutable state is exclusive and serial. External callbacks/writers/cleanup must settle; cancellation does not preempt synchronous decoding. Lambda cost is a conservative bound within its reviewed owning callable."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "Dispose",
+      "kind": "method_declaration",
+      "line": 128,
+      "endLine": 154,
+      "physicalSourceSha256": "742ec0896ed0e9bac1c7a5ab3af9ac9299b830df29097b0b5ae280153a9b61ee",
+      "lfSourceSha256": "b572dd1ade97e5231d07dca6283b61835202b7961be551eba4022f8f1f34be09",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(k) retained native/subscription detachments plus independent job/preference retirement admission X and existing thumbnail/preview drain costs. Synchronous teardown may throw after both new drain tasks are captured.",
+      "auxiliarySpace": "O(1) local references plus each retained owner task; no payload duplication.",
+      "assumptions": "UI entry points use their owning thread. Batch mutable state is exclusive and serial. External callbacks/writers/cleanup must settle; cancellation does not preempt synchronous decoding. Lambda cost is a conservative bound within its reviewed owning callable."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "DisposeAsync",
+      "kind": "method_declaration",
+      "line": 158,
+      "endLine": 169,
+      "physicalSourceSha256": "2ed072d3c021605780483e67bb35a3e1548e3da17d262646a6bf3cea7d23f70c",
+      "lfSourceSha256": "52375272ee3e11ac85e3fe33df8dd862ad5f27e1c12f61e9ff5139c96d21fbcd",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(e) combined failure inspection after both admitted owner tasks finish, plus synchronous native teardown U and retirement X.",
+      "auxiliarySpace": "O(e) failure references; Task.WhenAll waits for both owners even when one fails.",
+      "assumptions": "UI entry points use their owning thread. Batch mutable state is exclusive and serial. External callbacks/writers/cleanup must settle; cancellation does not preempt synchronous decoding. Lambda cost is a conservative bound within its reviewed owning callable."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "StartRetirement",
+      "kind": "method_declaration",
+      "line": 174,
+      "endLine": 178,
+      "physicalSourceSha256": "4d68f14d8c25979c568ff5c8067939ea576c471dc331f6bbc6797295bdd5307a",
+      "lfSourceSha256": "5a58a782f906424ebed78d6aaf7eea3d9b20c3e6aa54b2e6a906e29ff94452aa",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(1) local invocation plus the supplied owner retirement X, including synchronous failure capture.",
+      "auxiliarySpace": "O(1) task/exception reference beyond the supplied owner operation.",
+      "assumptions": "UI entry points use their owning thread. Batch mutable state is exclusive and serial. External callbacks/writers/cleanup must settle; cancellation does not preempt synchronous decoding. Lambda cost is a conservative bound within its reviewed owning callable."
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/TextureExportOperation.cs",
+      "name": "ExecuteAsync",
+      "kind": "method_declaration",
+      "line": 19,
+      "endLine": 23,
+      "physicalSourceSha256": "9015d1df1d49dbae2c2d9105cde27551176659ca827eb513cf0154d2b888d4a0",
+      "lfSourceSha256": "de716e173083e4c5b4cd92e54ea6191f5c4e06e62b24e45f3f6505cbcd0825e3",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(1) task admission plus Write and decoder/export I/O X.",
+      "auxiliarySpace": "O(1) worker closure plus Write allocations and retained input request.",
+      "assumptions": "UI entry points use their owning thread. Batch mutable state is exclusive and serial. External callbacks/writers/cleanup must settle; cancellation does not preempt synchronous decoding. Lambda cost is a conservative bound within its reviewed owning callable."
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/TextureExportOperation.cs",
+      "name": "ExecuteAsync.lambda1",
+      "kind": "lambda_expression",
+      "line": 22,
+      "endLine": 22,
+      "physicalSourceSha256": "1210da6f649c932b3fb6a3db6610bf055c04b91d65cf9632ee33868bd2120d10",
+      "lfSourceSha256": "1210da6f649c932b3fb6a3db6610bf055c04b91d65cf9632ee33868bd2120d10",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(1) task admission plus Write and decoder/export I/O X.",
+      "auxiliarySpace": "O(1) worker closure plus Write allocations and retained input request.",
+      "assumptions": "UI entry points use their owning thread. Batch mutable state is exclusive and serial. External callbacks/writers/cleanup must settle; cancellation does not preempt synchronous decoding. Lambda cost is a conservative bound within its reviewed owning callable."
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/TextureExportOperation.cs",
+      "name": "Write",
+      "kind": "method_declaration",
+      "line": 28,
+      "endLine": 50,
+      "physicalSourceSha256": "2a254d00a773a57b692cbec1dd5b1334d686e112ad4fd86ae6cffd91597f4779",
+      "lfSourceSha256": "a5f1d19d214b9ea0188aee3a91c46fce877fb1593b267c08a7ac3d366beaf05b",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(L) path/naming and expected hash-set admission; pathological collisions O(n*L), plus existing synchronous decode and PNG write X.",
+      "auxiliarySpace": "O(L+n*L) retained batch collision names across n calls, one-container cache B and decoded pixels P; prepared pixels remain borrowed.",
+      "assumptions": "UI entry points use their owning thread. Batch mutable state is exclusive and serial. External callbacks/writers/cleanup must settle; cancellation does not preempt synchronous decoding. Lambda cost is a conservative bound within its reviewed owning callable."
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/TextureExportOperation.cs",
+      "name": "DirectoryFor",
+      "kind": "method_declaration",
+      "line": 56,
+      "endLine": 65,
+      "physicalSourceSha256": "7f4637872ef15fb7862599e82f6d3f05eeab818d3084d888ea4ae1ec7dab303d",
+      "lfSourceSha256": "bcb67f708b6ff79ba441e8963c6686359a41e6008771601c33715c40f1a2689b",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(L) path construction without reading source data.",
+      "auxiliarySpace": "O(L) constructed output path.",
+      "assumptions": "UI entry points use their owning thread. Batch mutable state is exclusive and serial. External callbacks/writers/cleanup must settle; cancellation does not preempt synchronous decoding. Lambda cost is a conservative bound within its reviewed owning callable."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/TextureExportOperationTests.cs",
+      "name": "PreparedSelectionUsesCapturedPixelsWithoutReopeningSource",
+      "kind": "method_declaration",
+      "line": 14,
+      "endLine": 30,
+      "physicalSourceSha256": "3770159523e2e4658053c546a49726f44a30b3bd643e756d799ff8eea7d52f9d",
+      "lfSourceSha256": "b1886e7e2949630ce194b5e2869f3d76a974d82985fcaca8f3ed99deb0af6610",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(n*L+P) bounded fixture/plan/output checks plus real decoder, PNG writer, shared job and filesystem costs X; n<=2 and P<=6 here.",
+      "auxiliarySpace": "O(n*L+P) source/reference/output inspection buffers and invoked shared job state. Fixture-owned storage is bounded and removed after admitted tasks retire.",
+      "assumptions": "Synthetic sources and output roots are fixture-owned. Original writer and decoder are invoked; pixel equality does not establish private-corpus format fidelity."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/TextureExportOperationTests.cs",
+      "name": "RecoveredSelectionPreservesItsOutputSubdirectory",
+      "kind": "method_declaration",
+      "line": 33,
+      "endLine": 47,
+      "physicalSourceSha256": "bee14c14e4dccef41d5769d9f1143891b40270c5d3808b08aaf749543eed5a5f",
+      "lfSourceSha256": "44d7b1e9d3998d3be66cf2959d62c37e3398f563c22b9c13484c0ea7f5bdff0e",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(n*L+P) bounded fixture/plan/output checks plus real decoder, PNG writer, shared job and filesystem costs X; n<=2 and P<=6 here.",
+      "auxiliarySpace": "O(n*L+P) source/reference/output inspection buffers and invoked shared job state. Fixture-owned storage is bounded and removed after admitted tasks retire.",
+      "assumptions": "Synthetic sources and output roots are fixture-owned. Original writer and decoder are invoked; pixel equality does not establish private-corpus format fidelity."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/TextureExportOperationTests.cs",
+      "name": "LooseCollisionRetainsBothImagesInOriginalOrder",
+      "kind": "method_declaration",
+      "line": 50,
+      "endLine": 76,
+      "physicalSourceSha256": "6236166d9daace8d78849ca5bd81a91e359d3badd2ad75681d271bd870154f8d",
+      "lfSourceSha256": "e3957acd594562127272683196c26892f3fb81cba9f2be57ee4d5bcc3c64634a",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(n*L+P) bounded fixture/plan/output checks plus real decoder, PNG writer, shared job and filesystem costs X; n<=2 and P<=6 here.",
+      "auxiliarySpace": "O(n*L+P) source/reference/output inspection buffers and invoked shared job state. Fixture-owned storage is bounded and removed after admitted tasks retire.",
+      "assumptions": "Synthetic sources and output roots are fixture-owned. Original writer and decoder are invoked; pixel equality does not establish private-corpus format fidelity."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/TextureExportOperationTests.cs",
+      "name": "LooseCollisionRetainsBothImagesInOriginalOrder.lambda1",
+      "kind": "lambda_expression",
+      "line": 72,
+      "endLine": 72,
+      "physicalSourceSha256": "f085c45f4d69ee84f0f921e5df4b9cdcefee835835c4fcaa687d4e64f37d9681",
+      "lfSourceSha256": "f085c45f4d69ee84f0f921e5df4b9cdcefee835835c4fcaa687d4e64f37d9681",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(n*L+P) bounded fixture/plan/output checks plus real decoder, PNG writer, shared job and filesystem costs X; n<=2 and P<=6 here.",
+      "auxiliarySpace": "O(n*L+P) source/reference/output inspection buffers and invoked shared job state. Fixture-owned storage is bounded and removed after admitted tasks retire.",
+      "assumptions": "Synthetic sources and output roots are fixture-owned. Original writer and decoder are invoked; pixel equality does not establish private-corpus format fidelity."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/TextureExportOperationTests.cs",
+      "name": "MalformedImageDoesNotDiscardFollowingSuccess",
+      "kind": "method_declaration",
+      "line": 79,
+      "endLine": 103,
+      "physicalSourceSha256": "7e679341a698e322caf3f947043622cfc2d83b760a8ce8e68186306ec5673adf",
+      "lfSourceSha256": "46f1f0887083b237f5e8b243f9a49c44bf4052c1841c1b42266c9172b139f3e4",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(n*L+P) bounded fixture/plan/output checks plus real decoder, PNG writer, shared job and filesystem costs X; n<=2 and P<=6 here.",
+      "auxiliarySpace": "O(n*L+P) source/reference/output inspection buffers and invoked shared job state. Fixture-owned storage is bounded and removed after admitted tasks retire.",
+      "assumptions": "Synthetic sources and output roots are fixture-owned. Original writer and decoder are invoked; pixel equality does not establish private-corpus format fidelity."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/TextureExportOperationTests.cs",
+      "name": "PreparedAndDecodedRequestsRetainTheirDifferentFailurePolicy",
+      "kind": "method_declaration",
+      "line": 106,
+      "endLine": 123,
+      "physicalSourceSha256": "0de77206db380cf08fc1592df275c9ca1407f5b146085c58bb24f8e23c482e96",
+      "lfSourceSha256": "d2b667cf51a215265273d19356a38c8cfbf5f5daf5704e30194e389f47e6c2f9",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(n*L+P) bounded fixture/plan/output checks plus real decoder, PNG writer, shared job and filesystem costs X; n<=2 and P<=6 here.",
+      "auxiliarySpace": "O(n*L+P) source/reference/output inspection buffers and invoked shared job state. Fixture-owned storage is bounded and removed after admitted tasks retire.",
+      "assumptions": "Synthetic sources and output roots are fixture-owned. Original writer and decoder are invoked; pixel equality does not establish private-corpus format fidelity."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/TextureExportOperationTests.cs",
+      "name": "PreparedAndDecodedRequestsRetainTheirDifferentFailurePolicy.lambda1",
+      "kind": "lambda_expression",
+      "line": 119,
+      "endLine": 120,
+      "physicalSourceSha256": "0998a3e84d0bcc9b4cdcee74d07e77400bcad2ec38a07fc446023fc7a53c342e",
+      "lfSourceSha256": "753a56a81db259e2122618c41d785ca81908a9da99323a48ab9a6f389d137943",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(n*L+P) bounded fixture/plan/output checks plus real decoder, PNG writer, shared job and filesystem costs X; n<=2 and P<=6 here.",
+      "auxiliarySpace": "O(n*L+P) source/reference/output inspection buffers and invoked shared job state. Fixture-owned storage is bounded and removed after admitted tasks retire.",
+      "assumptions": "Synthetic sources and output roots are fixture-owned. Original writer and decoder are invoked; pixel equality does not establish private-corpus format fidelity."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/TextureExportOperationTests.cs",
+      "name": "PreCanceledPreparedImageDoesNotCreateOutput",
+      "kind": "method_declaration",
+      "line": 126,
+      "endLine": 142,
+      "physicalSourceSha256": "ea4ce1f77b22cd95b39b2ec904424c936efcbd0711aef143a73eaf1bd2f43c18",
+      "lfSourceSha256": "98553e01adfacb2cc875bf2ab8675b5d1146531d311a2ff9b093688f3fa45580",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(n*L+P) bounded fixture/plan/output checks plus real decoder, PNG writer, shared job and filesystem costs X; n<=2 and P<=6 here.",
+      "auxiliarySpace": "O(n*L+P) source/reference/output inspection buffers and invoked shared job state. Fixture-owned storage is bounded and removed after admitted tasks retire.",
+      "assumptions": "Synthetic sources and output roots are fixture-owned. Original writer and decoder are invoked; pixel equality does not establish private-corpus format fidelity."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/TextureExportOperationTests.cs",
+      "name": "PreCanceledPreparedImageDoesNotCreateOutput.lambda1",
+      "kind": "lambda_expression",
+      "line": 137,
+      "endLine": 138,
+      "physicalSourceSha256": "0912b5d5fc957ba8e3575e3524f91f3030c807bc431ea5bcb9a13806e3fde019",
+      "lfSourceSha256": "ff1d2df118da6f4cecee92b1895394ebf83edf694ea1c3f23202547b80f93da5",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(n*L+P) bounded fixture/plan/output checks plus real decoder, PNG writer, shared job and filesystem costs X; n<=2 and P<=6 here.",
+      "auxiliarySpace": "O(n*L+P) source/reference/output inspection buffers and invoked shared job state. Fixture-owned storage is bounded and removed after admitted tasks retire.",
+      "assumptions": "Synthetic sources and output roots are fixture-owned. Original writer and decoder are invoked; pixel equality does not establish private-corpus format fidelity."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/TextureExportOperationTests.cs",
+      "name": "Loose",
+      "kind": "method_declaration",
+      "line": 148,
+      "endLine": 152,
+      "physicalSourceSha256": "b53c738617e4f8d011d8f6a0ed899387eb51c95971fa21d476dfdc9d96cc17c1",
+      "lfSourceSha256": "c6cd0213610884527bb11658e1497b9888db47708baa0c2f44ff1f2e52cfe261",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(L) filename stem extraction.",
+      "auxiliarySpace": "O(L) one source reference and extracted stem.",
+      "assumptions": "Synthetic sources and output roots are fixture-owned. Original writer and decoder are invoked; pixel equality does not establish private-corpus format fidelity."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/TextureExportOperationTests.cs",
+      "name": "WriteTga",
+      "kind": "method_declaration",
+      "line": 157,
+      "endLine": 170,
+      "physicalSourceSha256": "a28d646910e16e1f46aa9cd3b2450212dc903b214e9487b75cb4f8a432bf18af",
+      "lfSourceSha256": "54d1fd0212ac7a4408b34f267ddd9c67aa95b64ab397b01dfb88aa63f64d7645",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(P) fixture initialization plus filesystem write X; this fixture fixes P=2 pixels.",
+      "auxiliarySpace": "O(P) exact fixture bytes and expected RGBA; no production decoder creates the expected pixels.",
+      "assumptions": "Synthetic sources and output roots are fixture-owned. Original writer and decoder are invoked; pixel equality does not establish private-corpus format fidelity."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/TextureExportOperationTests.cs",
+      "name": "AssertPixels",
+      "kind": "method_declaration",
+      "line": 175,
+      "endLine": 183,
+      "physicalSourceSha256": "6c5298b845d2b6ad690ba58302b99143402f3b9ef7d467e9b79f1b2afba311ef",
+      "lfSourceSha256": "b53d4506f6c5494c53e18a9f4bee2faede9815b3a3eea17e3f863d6cdf6a9453",
+      "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
+      "time": "O(P) PNG decode and byte comparison plus file read X.",
+      "auxiliarySpace": "O(P) decoded pixels and comparison buffer; this is pixel-preservation acceptance, not independent PNG codec validation.",
+      "assumptions": "Synthetic sources and output roots are fixture-owned. Original writer and decoder are invoked; pixel equality does not establish private-corpus format fidelity."
+    }
+  ],
+  "unchangedAuthoredCallables": [
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "UpdateDetails",
+      "kind": "method_declaration",
+      "line": 18,
+      "endLine": 61,
+      "physicalSourceSha256": "b5a7e9b62e720c5ee93ba5a8a55033a8266ad3e86fa7faf87afb436ffefa6f56",
+      "lfSourceSha256": "e277a2b0342a82840ceef818e9c24025b5decfc57edac1e45134f79ec91adec4"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "AddFormatFacts",
+      "kind": "method_declaration",
+      "line": 67,
+      "endLine": 90,
+      "physicalSourceSha256": "2ba7acda183926a0783a4463c48e2cc1eaf1c7144276d8f6fc7dd1d768606e18",
+      "lfSourceSha256": "1b49214e060cde83e07ae32f4f7ba0fbd1274f6cdd1e76c268c3fc3d6c03dcc5"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "ExportShown_Click",
+      "kind": "method_declaration",
+      "line": 118,
+      "endLine": 129,
+      "physicalSourceSha256": "c0fbb350436a3d4bf525e01e91e16055b3598ba9996d3868dec3ea161548ea27",
+      "lfSourceSha256": "692192ca0c1a9455284a2e0c0191c695fc9a1a70cf4e3df3f828d3ea7f3fbc31"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "ExportShown_Click.lambda1",
+      "kind": "lambda_expression",
+      "line": 123,
+      "endLine": 123,
+      "physicalSourceSha256": "b889f07ce3a02cbb7ed66fb3c0d5c48ce77ae570c0324359e0f9642d18f125bb",
+      "lfSourceSha256": "b889f07ce3a02cbb7ed66fb3c0d5c48ce77ae570c0324359e0f9642d18f125bb"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "ExportAll_Click",
+      "kind": "method_declaration",
+      "line": 134,
+      "endLine": 145,
+      "physicalSourceSha256": "1acb73551dfb045f259fc5487af9a83c362fa22db9322db06ad6e4d732c359a0",
+      "lfSourceSha256": "14a02e372b5c158bbb21d5eb8e21386c6912d64a113015d05b1d95429e9ac382"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "ExportAll_Click.lambda1",
+      "kind": "lambda_expression",
+      "line": 139,
+      "endLine": 139,
+      "physicalSourceSha256": "5413b0ff5369da7360d3d0a9e2ef0d48b1a5c90571751d26ed03ad87ba7dd799",
+      "lfSourceSha256": "5413b0ff5369da7360d3d0a9e2ef0d48b1a5c90571751d26ed03ad87ba7dd799"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "ExportAsync.lambda1",
+      "kind": "lambda_expression",
+      "line": 167,
+      "endLine": 167,
+      "physicalSourceSha256": "f99c465fd98237a4b0785d1682268e52b707d039b14b98232e28331a020aeb42",
+      "lfSourceSha256": "f99c465fd98237a4b0785d1682268e52b707d039b14b98232e28331a020aeb42"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "ExportAsync.lambda2",
+      "kind": "lambda_expression",
+      "line": 168,
+      "endLine": 168,
+      "physicalSourceSha256": "aa619bad5e2246ab83f2e7e8880e4ef8019c2a94e6bc0ea43eb56feb04b0e6e1",
+      "lfSourceSha256": "aa619bad5e2246ab83f2e7e8880e4ef8019c2a94e6bc0ea43eb56feb04b0e6e1"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "Workflow",
+      "kind": "property_declaration",
+      "line": 30,
+      "endLine": 31,
+      "physicalSourceSha256": "7a1df069e6294626e28acd49fc7ac68496bf3809ea12133f3219f158a9c32d1b",
+      "lfSourceSha256": "b4ac79e1f84201eee9cc3c1b40e68ab03ee6f12c3e5a5642ee052502f1c6ee68"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "Gallery",
+      "kind": "property_declaration",
+      "line": 36,
+      "endLine": 36,
+      "physicalSourceSha256": "6e300624f3e2c2c5a78a3e0c0eefbca934d03896efc4e66258596f918b7ac003",
+      "lfSourceSha256": "6e300624f3e2c2c5a78a3e0c0eefbca934d03896efc4e66258596f918b7ac003"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "(initializer).lambda1",
+      "kind": "lambda_expression",
+      "line": 41,
+      "endLine": 41,
+      "physicalSourceSha256": "f5d43512153906c1fa32560f021686702cae706af331f30f5eee661a0529e4a1",
+      "lfSourceSha256": "f5d43512153906c1fa32560f021686702cae706af331f30f5eee661a0529e4a1"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "OnViewSettingsFailed",
+      "kind": "method_declaration",
+      "line": 183,
+      "endLine": 183,
+      "physicalSourceSha256": "9ead680495ee3bc14ac7318106913b7bec5309d725ef68b0569f01f0a9d16eed",
+      "lfSourceSha256": "9ead680495ee3bc14ac7318106913b7bec5309d725ef68b0569f01f0a9d16eed"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "OnDisplayLanguageChanged",
+      "kind": "method_declaration",
+      "line": 188,
+      "endLine": 191,
+      "physicalSourceSha256": "3d06e878572c9c182bec32e8b45974524158a0a15318a89e85ce049afff5c1de",
+      "lfSourceSha256": "f93241bef6fee6b8426634e656d4409e37c229cb9cd831b34aa488464f91abd8"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "ConfigureThumbnailCache",
+      "kind": "method_declaration",
+      "line": 195,
+      "endLine": 201,
+      "physicalSourceSha256": "91d0f5e8ff3434c3849bb2746f52f513e98c8630da5b57530cdff2324817b14e",
+      "lfSourceSha256": "cc4d7cdb8845a04698ff5f6884a3c2c13ca2ffa674d70e3859ae8252cdbcf7bc"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "ClearThumbnailCache_Click",
+      "kind": "method_declaration",
+      "line": 206,
+      "endLine": 218,
+      "physicalSourceSha256": "30cfa2aea36393386fdddb37eaf2b3202fb625be8a52f3b61d34d8a9fad8ade6",
+      "lfSourceSha256": "ca683f0e83422fb7b24bc86c435b74ad7b57c4b312d9337102feeca5915dce9e"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "ClearThumbnailCache_Click.lambda1",
+      "kind": "lambda_expression",
+      "line": 209,
+      "endLine": 209,
+      "physicalSourceSha256": "e5574737074b081209974e3fe5ca395b1e6514ace0c3c3bf022af929028e76c8",
+      "lfSourceSha256": "e5574737074b081209974e3fe5ca395b1e6514ace0c3c3bf022af929028e76c8"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "ClearThumbnailCache_Click.lambda2",
+      "kind": "lambda_expression",
+      "line": 213,
+      "endLine": 213,
+      "physicalSourceSha256": "a2b179e41711ee230d0e89940b31547e1d551c8a10fb08eb956e3be6404b346f",
+      "lfSourceSha256": "a2b179e41711ee230d0e89940b31547e1d551c8a10fb08eb956e3be6404b346f"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "ClearThumbnailCache_Click.lambda3",
+      "kind": "lambda_expression",
+      "line": 214,
+      "endLine": 214,
+      "physicalSourceSha256": "abc1dd787e7d1a0e10362461e43e254c159b584e9a78b3891ce83747972d0595",
+      "lfSourceSha256": "abc1dd787e7d1a0e10362461e43e254c159b584e9a78b3891ce83747972d0595"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "OnLoaded",
+      "kind": "method_declaration",
+      "line": 225,
+      "endLine": 255,
+      "physicalSourceSha256": "3d77ce3cbb8e0ab29e5f00881c504345ac683b87aa9254a2ae899fe9ce548b15",
+      "lfSourceSha256": "56fa03f3b27e837f3c3a2b57652d5585dcacadad646740f9b5e7137a36ee684b"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "OnLoaded.lambda1",
+      "kind": "lambda_expression",
+      "line": 248,
+      "endLine": 248,
+      "physicalSourceSha256": "6e754c4c0943028d92e7462fb213e65d212c582c55626c362a27b0f63afbb696",
+      "lfSourceSha256": "6e754c4c0943028d92e7462fb213e65d212c582c55626c362a27b0f63afbb696"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "Browse_Click",
+      "kind": "method_declaration",
+      "line": 260,
+      "endLine": 274,
+      "physicalSourceSha256": "7a01a415fd481bb2fb742ed3c3d2f495c4ae8c628766f640247a0d4e31af05cc",
+      "lfSourceSha256": "794c54fec24e2b0c763f0a97a664c60d9888eb357e5b400ea8c0b726df34e5c3"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "LoadAsync",
+      "kind": "method_declaration",
+      "line": 282,
+      "endLine": 328,
+      "physicalSourceSha256": "e00e5fc4adacfa49a9d5244aefd786b7070d918b5370f5454bf50425f0e462ae",
+      "lfSourceSha256": "2c5dbf5741442e5bd91c17cda7599f6e2c9d39a72bbc8df48f053d7f42729da9"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "LoadAsync.lambda1",
+      "kind": "lambda_expression",
+      "line": 303,
+      "endLine": 303,
+      "physicalSourceSha256": "9e7e777af3e87e29b77415d1fb47608fb259f895dce153f58e87722508f96ee9",
+      "lfSourceSha256": "9e7e777af3e87e29b77415d1fb47608fb259f895dce153f58e87722508f96ee9"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "LoadAsync.lambda2",
+      "kind": "lambda_expression",
+      "line": 320,
+      "endLine": 320,
+      "physicalSourceSha256": "794fa0b0b652676a67fe8652de4c28728a1a7aa1d54f59087ca43c43b7cf429f",
+      "lfSourceSha256": "794fa0b0b652676a67fe8652de4c28728a1a7aa1d54f59087ca43c43b7cf429f"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "LoadAsync.lambda3",
+      "kind": "lambda_expression",
+      "line": 321,
+      "endLine": 321,
+      "physicalSourceSha256": "8f597568038c0c8934f5f36d43a9077c46db67aca9f47782a7fb6275d6c57f61",
+      "lfSourceSha256": "8f597568038c0c8934f5f36d43a9077c46db67aca9f47782a7fb6275d6c57f61"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "SourceList_SelectionChanged",
+      "kind": "method_declaration",
+      "line": 333,
+      "endLine": 349,
+      "physicalSourceSha256": "8882495bd2a95d8f796d98ad1ca30a9c3e65b86b912808a8388923ca5ebe66be",
+      "lfSourceSha256": "6f2ac6c39ddfb3249b9f5426c3dd5dac662b04aec0f875fb5bd199e5f319f0d8"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "Recovered_Changed",
+      "kind": "method_declaration",
+      "line": 354,
+      "endLine": 370,
+      "physicalSourceSha256": "bd3def97fe672923b39467282d02854835e27afb8b705073634a26d71e89c57c",
+      "lfSourceSha256": "f1fbd2287cdc894db7e4a05513a5a86d6afdee8223dd4a7ddd170f2a67550c80"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "CaptureContainerStatus",
+      "kind": "method_declaration",
+      "line": 374,
+      "endLine": 382,
+      "physicalSourceSha256": "c6e2b9bdcae312b2c054771b13def40000b04d3af0fceca78d119ca273109c97",
+      "lfSourceSha256": "1f2f3c5731f1be335674ca201d07b545cb948d7964c4c3d0fe7ee4ad2525e924"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "CaptureContainerStatus.lambda1",
+      "kind": "lambda_expression",
+      "line": 380,
+      "endLine": 381,
+      "physicalSourceSha256": "1ba694a2296b79e3a829027ce7c4a4c5a5d0007fd06d3a62af92e8b1a4f5a08f",
+      "lfSourceSha256": "95078b03283deed879d17cfd1d30150eadc041d071a193c1bcf1863d716ca5da"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "ShowSourceAsync",
+      "kind": "method_declaration",
+      "line": 387,
+      "endLine": 400,
+      "physicalSourceSha256": "e123813ee4da7dd62d473b84ad24cd614e040b8efbed8923a4d702780d94adf3",
+      "lfSourceSha256": "376c69f59f2cd63dcf6677045b50d843e2d2244be2ca9673bb40323d19c81685"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "ShowSourceAsync.lambda1",
+      "kind": "lambda_expression",
+      "line": 398,
+      "endLine": 398,
+      "physicalSourceSha256": "102d0185ddfb202255acdab8420844dd51c2848798d52dba9c7be99e5df8cad4",
+      "lfSourceSha256": "102d0185ddfb202255acdab8420844dd51c2848798d52dba9c7be99e5df8cad4"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "ShowSourceAsync.lambda2",
+      "kind": "lambda_expression",
+      "line": 399,
+      "endLine": 399,
+      "physicalSourceSha256": "872be30b89cbd57f9c773487544f50f5e9e74f790e127ba3bae4d3848d35e112",
+      "lfSourceSha256": "872be30b89cbd57f9c773487544f50f5e9e74f790e127ba3bae4d3848d35e112"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "ReadSource",
+      "kind": "method_declaration",
+      "line": 406,
+      "endLine": 434,
+      "physicalSourceSha256": "b5b8b965691928064fb0448e39dc79b26d43d4acff5ba7d2b570832811410d4e",
+      "lfSourceSha256": "7c2c977624d77304dbf0c1afc18ea561ec1495c2d03ced6c1c66030a3480c23f"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "ReadSource.lambda1",
+      "kind": "lambda_expression",
+      "line": 425,
+      "endLine": 425,
+      "physicalSourceSha256": "16d2eca4e828e6d8ea8786ef061dd26635bbc06e6a01d7d99e50ee6dd1109bac",
+      "lfSourceSha256": "16d2eca4e828e6d8ea8786ef061dd26635bbc06e6a01d7d99e50ee6dd1109bac"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "PresentSource",
+      "kind": "method_declaration",
+      "line": 440,
+      "endLine": 485,
+      "physicalSourceSha256": "b70bfced98212de650b94f1192594cb0ef6f348991c45d11a55711941f0bbafa",
+      "lfSourceSha256": "81c7f50a5d38d54087c87d45324c6e8e2d541bcae92507a12bb9746fea5a1554"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "PresentSource.lambda1",
+      "kind": "lambda_expression",
+      "line": 455,
+      "endLine": 460,
+      "physicalSourceSha256": "73dfa423f051606e664a1050b3972c8c535da4643ce70ca2e3ffaf693024d490",
+      "lfSourceSha256": "8c0d338615c61c71e3148c2945c9362ba121abd74c0d10b85324b85caaad83d9"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "PresentSource.lambda2",
+      "kind": "lambda_expression",
+      "line": 467,
+      "endLine": 477,
+      "physicalSourceSha256": "bdaac9ead3c38072a742619aaa83e2001ef2b4f399494a374cdccca81d31d184",
+      "lfSourceSha256": "5f5bd408dbbb2884544937ace9fd87e486f0f3e9f46542ad320ec77616857cc3"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "PresentSource.lambda3",
+      "kind": "lambda_expression",
+      "line": 481,
+      "endLine": 481,
+      "physicalSourceSha256": "58810e91727f83bd2416733c4125bfbe9798a22b95446185580327de8fa453a4",
+      "lfSourceSha256": "58810e91727f83bd2416733c4125bfbe9798a22b95446185580327de8fa453a4"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "Filter_TextChanged",
+      "kind": "method_declaration",
+      "line": 490,
+      "endLine": 490,
+      "physicalSourceSha256": "211ec5815078dcf9c60656352b4d26d4bd2c641ce027bf9cebe6395b337ba487",
+      "lfSourceSha256": "211ec5815078dcf9c60656352b4d26d4bd2c641ce027bf9cebe6395b337ba487"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "Filter_Changed",
+      "kind": "method_declaration",
+      "line": 495,
+      "endLine": 495,
+      "physicalSourceSha256": "0964a8dd76c3493b04477f5a9d81d469abff6b4a46fc02a9808b1a2f7748a984",
+      "lfSourceSha256": "0964a8dd76c3493b04477f5a9d81d469abff6b4a46fc02a9808b1a2f7748a984"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "Filter_Changed",
+      "kind": "method_declaration",
+      "line": 500,
+      "endLine": 500,
+      "physicalSourceSha256": "60facbd6be801f39426e9d140c3ee4c5239a020b84e9ab0063348b39157c2607",
+      "lfSourceSha256": "60facbd6be801f39426e9d140c3ee4c5239a020b84e9ab0063348b39157c2607"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "ApplyFilter",
+      "kind": "method_declaration",
+      "line": 503,
+      "endLine": 513,
+      "physicalSourceSha256": "a29beae26d2ca2150cf194ad18db4ff63addcd142560bb0b3966435e58fc17a4",
+      "lfSourceSha256": "0874707dfa4d59eb405fe1c31b080c5370d117033aa542cd32eeb0824b16e7d7"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "ApplyFilter.lambda1",
+      "kind": "lambda_expression",
+      "line": 510,
+      "endLine": 510,
+      "physicalSourceSha256": "5b68f6a59ea469124c2d93f9ed30c7fb44d1719ed7bebd8e1c49cb1ce9e5642c",
+      "lfSourceSha256": "5b68f6a59ea469124c2d93f9ed30c7fb44d1719ed7bebd8e1c49cb1ce9e5642c"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "OnThumbnailRequested",
+      "kind": "method_declaration",
+      "line": 518,
+      "endLine": 521,
+      "physicalSourceSha256": "b340723c9654efb6a026a87af505d8dd4aa3f065d9e3f1f6c1e85d98915d9efc",
+      "lfSourceSha256": "ed0098ef5ebfbabcb607b7e638a9660117f74c0fede96d7a728b4c0e1539aeb2"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "Gallery_SelectionChanged",
+      "kind": "method_declaration",
+      "line": 526,
+      "endLine": 574,
+      "physicalSourceSha256": "79aac9bdb8e051b9794b89e6f54b344b08e44d4b5ff28ae9453e3ed5054bf9ac",
+      "lfSourceSha256": "3e82a1b0a42fa64599192d00ca52b86bb97c05365c63d77a4cb232a6fa21be8d"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "Gallery_SelectionChanged.lambda1",
+      "kind": "lambda_expression",
+      "line": 535,
+      "endLine": 535,
+      "physicalSourceSha256": "156c8ad95b6be7b0855e70561bb95131d847f0b002236ca7e0e2c02be19e3d56",
+      "lfSourceSha256": "156c8ad95b6be7b0855e70561bb95131d847f0b002236ca7e0e2c02be19e3d56"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "Gallery_SelectionChanged.lambda2",
+      "kind": "lambda_expression",
+      "line": 566,
+      "endLine": 566,
+      "physicalSourceSha256": "d282b69ed51934a760b0e0428d9b0e392f3c46473433f06d19e88ace06680927",
+      "lfSourceSha256": "d282b69ed51934a760b0e0428d9b0e392f3c46473433f06d19e88ace06680927"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "Gallery_SelectionChanged.lambda3",
+      "kind": "lambda_expression",
+      "line": 567,
+      "endLine": 567,
+      "physicalSourceSha256": "4c844c4bb5a0b0b7c6c11399a60adc041207339af3d906e9ab4801da0c55f3a8",
+      "lfSourceSha256": "4c844c4bb5a0b0b7c6c11399a60adc041207339af3d906e9ab4801da0c55f3a8"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "ShowPreview",
+      "kind": "method_declaration",
+      "line": 579,
+      "endLine": 586,
+      "physicalSourceSha256": "f5c8eed5feacef3036872af9e9e6e4fb8151ec07d8211fedd4c183c6de4a40e3",
+      "lfSourceSha256": "1b119309f8042530342d32f13a048504104f9ab326c924586da5271c9371f613"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "PanelSelector_SelectionChanged",
+      "kind": "method_declaration",
+      "line": 591,
+      "endLine": 602,
+      "physicalSourceSha256": "508c475fd2eebcaf49d5c79869a5b4b9e0da18a9bd162c7672ab81665f828f6c",
+      "lfSourceSha256": "375ef87a23e05d73c6880054bcb58c117776c9326aba152265ac0140a163aa89"
+    }
+  ],
+  "generated": [
+    {
+      "path": "src/AweMultitool/Core/Operations/TextureExportRequest.cs",
+      "kind": "record compiler-generated constructor/accessors/equality/deconstruction",
+      "line": 12,
+      "declarationSha256": "9a4a898f5110cb7a9024f90fd3ae02af7da390f54a31faf2bdf1d6b0e6bb48a6",
+      "accounting": "Separate generated machinery; constructor/accessors retain shallow captured references. No independent handwritten body."
+    }
+  ],
+  "callableCount": 25,
+  "validation": "Source-only review. Compiler, portable suite, source/payload correspondence and native consumer evidence are separate; no build or GUI pass inferred."
+}

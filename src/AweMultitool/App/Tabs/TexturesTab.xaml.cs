@@ -4,6 +4,8 @@ using AweMultitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Images;
+using Slfx77.Multitool.WinUI.Operations;
+using AweMultitool.Core.Operations;
 using System.Collections.ObjectModel;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Settings;
@@ -34,7 +36,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     private GridView Gallery => TextureGallery.ItemsView;
 
     private readonly LatestOnlyJob _containerJob = new();
-    private readonly ExportRun _export;
+    private ExportJobPresenter<TextureExportRequest>? _export;
     private readonly BrowserFilterController<CanvasGalleryItem> _filter =
         new(item => CanvasBrowserFilter.SearchFields(item.Reference, item.DisplayName));
     private readonly ReadOnlyObservableCollection<CanvasGalleryItem> _gallery;
@@ -63,6 +65,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     private ApplicationThumbnailCache? _thumbnailCache;
     private CanvasGalleryItem? _previewItem;
     private Task? _viewModeDisposal;
+    private Task? _exportDisposal;
     private long _containerStatusRevision;
 
     /// <summary>Connects the existing image workflows to shared filtering, gallery presentation and search controls.</summary>
@@ -76,7 +79,6 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         TextureGallery.ThumbnailRequested += OnThumbnailRequested;
         SearchToolbar.SettingsFailed += OnViewSettingsFailed;
         SearchToolbar.SearchChanged += Filter_TextChanged;
-        _export = new ExportRun(ExportProgress, ExportStatus);
 
         Loaded += OnLoaded;
         _constructed = true;
@@ -111,6 +113,8 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             }
         }
         _workflowContext = context;
+        _export = new ExportJobPresenter<TextureExportRequest>(new TextureExportOperation(),
+            ExportProgress, ExportStatus, CancelExportButton, localization);
         BrowserPanel.Initialize(ListColumn, BrowserSplitter, localization,
             "Gui.TexturesTab.Containers.Text", "Textures.BrowserPanel");
         InspectorPanel.Initialize(SidePanelColumn, InspectorSplitter, localization,
@@ -119,7 +123,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         _displayLanguage.Changed += OnDisplayLanguageChanged;
     }
 
-    /// <summary>Detaches retained panel and layout observers, retires browser work, and starts draining accepted view-preference writes.</summary>
+    /// <summary>Detaches native observers, retires browser work, and starts draining exports and accepted view-preference writes.</summary>
     /// <remarks>Call <see cref="DisposeAsync"/> before releasing the window's settings and localization owners. Shared panel disposal does not dispose its retained preview content.</remarks>
     public void Dispose()
     {
@@ -129,7 +133,9 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         }
 
         _disposed = true;
-        _viewModeDisposal = SearchToolbar.DisposeAsync().AsTask();
+        // Start each independent drain even if the other owner fails synchronously.
+        _exportDisposal = _export is null ? Task.CompletedTask : StartRetirement(_export.DisposeAsync);
+        _viewModeDisposal = StartRetirement(SearchToolbar.DisposeAsync);
         Loaded -= OnLoaded;
         _panelClamp?.Dispose();
         BrowserPanel.Dispose();
@@ -142,19 +148,33 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         _containerJob.Dispose();
         _previewJob.Dispose();
         _cacheClearJob.Dispose();
-        _export.Dispose();
         _thumbnails?.Dispose();
         _filter.Dispose();
         TextureGallery.Dispose();
     }
 
-    /// <summary>Drains layout preference writes before the window's display services are released.</summary>
-    /// <returns>Completion after the retained toolbar's settings writes finish or report their failure.</returns>
+    /// <summary>Drains both exports and preference writes before the window's display services are released.</summary>
+    /// <returns>Completion after both owners retire, including failures from either operation.</returns>
     public async ValueTask DisposeAsync()
     {
-        Dispose();
-        await _viewModeDisposal!;
-        SearchToolbar.SettingsFailed -= OnViewSettingsFailed;
+        List<Exception> failures = [];
+        try { Dispose(); }
+        catch (Exception exception) { failures.Add(exception); }
+        var retirement = Task.WhenAll(_viewModeDisposal ?? Task.CompletedTask, _exportDisposal ?? Task.CompletedTask);
+        await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (retirement.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
+        try { SearchToolbar.SettingsFailed -= OnViewSettingsFailed; }
+        catch (Exception exception) { failures.Add(exception); }
+        if (failures.Count != 0) throw new AggregateException("Texture pane retirement failed.", failures);
+    }
+
+    /// <summary>Turns synchronous retirement failures into tasks so other independent owners still begin draining.</summary>
+    /// <param name="retire">One retained owner's asynchronous disposal entry point.</param>
+    /// <returns>The complete release task, including an immediately thrown failure.</returns>
+    private static Task StartRetirement(Func<ValueTask> retire)
+    {
+        try { return retire().AsTask(); }
+        catch (Exception exception) { return Task.FromException(exception); }
     }
 
     /// <summary>Reports a storage failure while preserving the browser's chosen layout.</summary>

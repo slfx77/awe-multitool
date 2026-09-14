@@ -1,7 +1,9 @@
 using Microsoft.UI.Xaml.Controls;
 using System.Globalization;
 using AweMultitool.Core.Formats.Canvas;
-using AweMultitool.Core.Formats.Images;
+using AweMultitool.Core.Operations;
+using Slfx77.Multitool.Core.Operations;
+using System.Runtime.ExceptionServices;
 using AweMultitool.Core.Formats.Omt;
 using Microsoft.UI.Xaml;
 
@@ -101,23 +103,8 @@ public sealed partial class TexturesTab
                 return;
             }
 
-            // The preview already decoded these pixels, so write them rather than decoding again.
-            if (_selectedImage is { } image)
-            {
-                var folder = await Workflow.Window.PickFolderAsync();
-                if (folder is null || _disposed || Workflow.IsClosing)
-                {
-                    return;
-                }
-
-                // These captured pixels belong to the explicit export even if the browser changes source.
-                var path = await Task.Run(() =>
-                    OmtAssetWriter.WriteCanvas(image, selected.Name, DirectoryFor(folder, selected)), CancellationToken.None);
-                ExportStatus.Text = $"Wrote {Path.GetFileName(path)}.";
-                return;
-            }
-
-            await ExportAsync([selected]);
+            // Capture preview pixels before the picker, but serialize their write with every other export.
+            await ExportAsync([selected], _selectedImage);
         }
         catch (Exception ex)
         {
@@ -157,90 +144,41 @@ public sealed partial class TexturesTab
         }
     }
 
-    private void CancelExport_Click(object sender, RoutedEventArgs e) => _export.Cancel();
+    /// <summary>Requests cancellation of the latest admitted export without changing the browser selection.</summary>
+    /// <param name="sender">The existing cancel command.</param>
+    /// <param name="e">The native activation event.</param>
+    private void CancelExport_Click(object sender, RoutedEventArgs e) => _export?.Cancel();
 
-    private async Task ExportAsync(IReadOnlyList<CanvasRef> items)
+    /// <summary>Captures the output plan and runs it through the shared serialized owner.</summary>
+    /// <param name="items">The selected, visible or complete reference snapshot captured before the picker.</param>
+    /// <param name="preparedImage">Optional preview pixels for the single selected image, retained across source replacement.</param>
+    /// <returns>Completion after writes retire and the current result has been presented.</returns>
+    /// <remarks>Source navigation does not cancel accepted exports. Existing batch decode failures remain skipped results; unexpected and prepared-image failures keep their original failure reporting.</remarks>
+    private async Task ExportAsync(IReadOnlyList<CanvasRef> items, CanvasImage? preparedImage = null)
     {
-        if (items.Count == 0)
-        {
-            return;
-        }
-
+        if (items.Count == 0) return;
         var folder = await Workflow.Window.PickFolderAsync();
-        if (folder is null || _disposed || Workflow.IsClosing)
-        {
-            return;
-        }
+        if (folder is null || _disposed || Workflow.IsClosing) return;
 
-        // Grouped by container so a run reads each .omt once instead of once per image.
+        // Preserve source grouping, occurrence ordering, and one managed container cache per job.
+        var cache = new TextureSourceCache();
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var ordered = items
             .OrderBy(item => item.SourcePath, StringComparer.OrdinalIgnoreCase)
             .ThenBy(item => item.Offset)
-            .ToList();
-
-        CancelExportButton.Visibility = Visibility.Visible;
-        try
-        {
-            var cache = new TextureSourceCache();
-            var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            await _export.RunAsync(ordered, "image", (item, _) => WriteOne(cache, folder, item, taken));
-        }
-        finally
-        {
-            if (!_export.IsRunning)
-            {
-                CancelExportButton.Visibility = Visibility.Collapsed;
-            }
-        }
-    }
-
-    /// <summary>
-    ///     Where one image is written. Always a subfolder per container: canvas names repeat both across
-    ///     containers and within one, so a flat export would silently overwrite.
-    /// </summary>
-    /// <remarks>
-    ///     A loose file mirrors its own directory below <c>loose/</c> for the same reason. The first two
-    ///     generations keep their handful of images in one place, but a generation-3 tree holds the same
-    ///     stem under many directories, and flattening those would lose all but the last.
-    /// </remarks>
-    private static string DirectoryFor(string folder, CanvasRef item)
-    {
-        if (item.Origin == CanvasOrigin.LooseFile)
-        {
-            var loose = Path.Combine(folder, "loose");
-            return item.RelativeDirectory.Length > 0
-                ? Path.Combine(loose, item.RelativeDirectory)
-                : loose;
-        }
-
-        var directory = Path.Combine(folder, Path.GetFileNameWithoutExtension(item.SourcePath));
-        return item.Origin == CanvasOrigin.Recovered
-            ? Path.Combine(directory, "recovered")
-            : directory;
-    }
-
-    private static bool WriteOne(
-        TextureSourceCache sources, string folder, CanvasRef item, HashSet<string> taken)
-    {
-        var directory = DirectoryFor(folder, item);
-
-        // Every export is a PNG, so two loose sources differing only by extension would land on the
-        // same file — Nighty Nightmare ships nine such pairs as both a JPEG and a Targa. The first
-        // keeps the plain name and later ones carry their source extension.
-        var name = item.Name;
-        if (!taken.Add(Path.Combine(directory, name)) && item.Origin == CanvasOrigin.LooseFile)
-        {
-            name += Path.GetExtension(item.SourcePath);
-        }
-
-        try
-        {
-            OmtAssetWriter.WriteCanvas(sources.Decode(item), name, directory);
-            return true;
-        }
-        catch (Exception ex) when (LooseImageFile.IsDecodeFailure(ex))
-        {
-            return false;
-        }
+            .Select(item => new TextureExportRequest(item, folder, cache, taken, preparedImage));
+        var request = new SequentialOperationRequest<TextureExportRequest, bool>(ordered);
+        var presentation = await _export!.RunAsync(request, cancellationToken: CancellationToken.None);
+        if (_disposed || Workflow.IsClosing) return;
+        var result = presentation.Operation;
+        List<Exception> failures = [.. presentation.PresentationFailures, .. result.PresentationFailures];
+        if (result.CancellationFailure is { } cancellationFailure) failures.Add(cancellationFailure);
+        if (result.CleanupFailure is { } cleanupFailure) failures.Add(cleanupFailure);
+        if (result.ExecutionFailure is { } executionFailure && result.Outcome == OperationJobOutcome.Faulted &&
+            (failures.Count != 0 || preparedImage is not null || executionFailure is not (IOException or
+                UnauthorizedAccessException or InvalidDataException or ArgumentException)))
+            failures.Add(executionFailure);
+        if (failures.Count == 1) ExceptionDispatchInfo.Capture(failures[0]).Throw();
+        if (failures.Count > 1) throw new AggregateException("Texture export failed.", failures);
     }
 }

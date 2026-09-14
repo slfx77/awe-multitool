@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
@@ -29,6 +30,21 @@ internal sealed class ViewerParityTrace : IAsyncDisposable
     {
         var row = JsonSerializer.Serialize(new { sequence = Interlocked.Increment(ref _sequence), kind, data }, JsonOptions);
         if (!_queue.Writer.TryWrite(row)) Interlocked.Increment(ref _dropped);
+    }
+
+    /// <summary>Reads the source commit declared by a loaded assembly instead of retaining an earlier dependency pin.</summary>
+    /// <param name="assembly">The actual loaded implementation whose SDK informational version is inspected.</param>
+    /// <returns>The lowercase 40-digit commit suffix, or null when the assembly does not declare that identity.</returns>
+    /// <remarks>This is build metadata, not a substitute for executable hashes and compiled-source verification.</remarks>
+    /// <exception cref="ArgumentNullException">The assembly is null.</exception>
+    internal static string? ReadSourceCommit(Assembly assembly)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        var separator = version?.LastIndexOf('+') ?? -1;
+        if (version is null || separator < 0 || version.Length - separator - 1 != 40) return null;
+        var commit = version[(separator + 1)..];
+        return commit.All(char.IsAsciiHexDigit) ? commit.ToLowerInvariant() : null;
     }
 
     /// <summary>Drains queued events and reports whether any observations were lost.</summary>

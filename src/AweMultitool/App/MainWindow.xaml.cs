@@ -78,7 +78,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
         SizeAndCenter();
         BuildShell(CultureInfo.CurrentUICulture);
-        ArchiveTabContent.Bind(Workspace);
+        var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("AweMultitool"))!, "workflow.json");
+        ArchiveTabContent.Bind(Workspace, Localization,
+            new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Archive"), ThumbnailCache);
         UiText.Language.Changed += OnDisplayLanguageChanged;
         RefreshDisplayLanguage();
 
@@ -221,7 +223,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             _parityTrace.Record("route-opened", new
             {
                 schema = "awt-viewer-parity-v1", parity.SourcePath,
-                sharedCommit = "0aee56736c1b2d0c29dc0987b8bde43152d2c85e",
+                sharedCommit = Core.Diagnostics.ViewerParityTrace.ReadSourceCommit(
+                    typeof(Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics).Assembly),
                 admissionProfile = Core.Formats.Mesh.Conversion.AseNativePreviewAdmission.Profile,
                 nativeRendering = "interactive-candidate", visualParity = "not-assessed",
                 nativeReadback = "not-integrated", captureBackend = "existing-WebView2-command-preserved"

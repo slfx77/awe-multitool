@@ -186,7 +186,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         if (_disposed || !_folder.IsCurrent(lease.Snapshot)) return;
         var entry = new ModelEntry
         {
-            Path = path, Source = ModelSource.Ase, DisplayName = Path.GetFileNameWithoutExtension(path), IsChild = false
+            Path = path, Source = ModelSource.Ase, DisplayName = Path.GetFileNameWithoutExtension(path), IsChild = false,
+            Summary = ""
         };
         _all.Add(entry);
         FilterBox.Text = "";

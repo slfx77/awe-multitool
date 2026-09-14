@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Inspection;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.WinUI.Workflows;
@@ -22,6 +23,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
     private readonly NativeSceneCameraInput _input;
     private readonly TextBlock _details;
     private readonly NativeSceneAnimationControls _animationControls;
+    private readonly NativeSceneCameraControls _cameraControls;
     private readonly ViewerParityTrace? _trace;
     private readonly IWindowWorkflowServices _window;
     private SceneDocument? _expectedDocument;
@@ -44,27 +46,31 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
     /// <param name="view">The retained native Models view on its owning UI thread.</param>
     /// <param name="details">The shared-localized inspection text owned by the containing pane.</param>
     /// <param name="animationControls">Retained shared controls whose bindings are retired before the native view.</param>
+    /// <param name="cameraControls">Retained shared camera commands bound to this presenter's existing input owner.</param>
     /// <param name="graphics">The borrowed graphics owner retained until this view retires.</param>
     /// <param name="window">The containing window's borrowed localization and diagnostic services.</param>
     /// <param name="trace">Optional borrowed developer trace; ordinary previews perform no trace serialization.</param>
-    /// <exception cref="ArgumentNullException">The animation controls or window services are null.</exception>
+    /// <exception cref="ArgumentNullException">Required controls or window services are null.</exception>
     internal AseNativeModelPresenter(NativeSceneView view, TextBlock details,
-        NativeSceneAnimationControls animationControls, Direct3D12Graphics graphics, IWindowWorkflowServices window, ViewerParityTrace? trace = null)
+        NativeSceneAnimationControls animationControls, NativeSceneCameraControls cameraControls, Direct3D12Graphics graphics, IWindowWorkflowServices window, ViewerParityTrace? trace = null)
     {
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(animationControls);
+        ArgumentNullException.ThrowIfNull(cameraControls);
         _window = window;
         _view = view;
         _details = details;
         _animationControls = animationControls;
+        _cameraControls = cameraControls;
         _trace = trace;
         _view.Configure(graphics);
         _view.ConfigureInspection(new SceneTriangleInspectionLimits(16_384, 65_536, 2_000_000, 16_384), 64);
         // Complete fallible localization before registering an input owner that the containing pane has not received yet.
         _window.Localization.Bind(_details, TextBlock.TextProperty, "NativeModels.InspectionPrompt");
         _animationControls.SetLocalization(_window.Localization);
+        _cameraControls.SetLocalization(_window.Localization);
         _input = new NativeSceneCameraInput(view, new NativeSceneCameraInputOptions(Vector3.UnitY,
-            Math.PI / 12, 11 * Math.PI / 12, 2 * Math.PI, 0.8, 4, true));
+            Math.PI / 12, 11 * Math.PI / 12, 2 * Math.PI, 0.8, 4, true, namedViewFront: -Vector3.UnitZ));
         _input.StateChanged += OnCameraChanged;
         _input.ClickRequested += OnClick;
         _view.StateChanged += OnStateChanged;
@@ -81,6 +87,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         var operation = ++_operation;
         ResetFailureObservation();
+        _cameraControls.ClearBinding();
         _animationControls.ClearBinding();
         _animationControls.Visibility = Visibility.Collapsed;
         _layoutCompletion?.TrySetCanceled();
@@ -122,7 +129,17 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
             await ClearAsync();
             return false;
         }
-        _input.Bind(camera, cancellationToken);
+        var radius = (float)Math.Max(admitted.Bounds!.Radius, 0.01);
+        var eyeHeight = radius * 0.034f; // Existing standalone ASE preview policy; levels supply game body units.
+        var unitScale = eyeHeight / 112f;
+        var motion = new CameraMotionOptions(Vector3.UnitY, unitScale,
+            flySpeed: radius * 0.6f / unitScale, walkSpeed: eyeHeight * 3.5f / unitScale,
+            minimumSpeed: radius * 0.002f / unitScale, maximumFlySpeed: radius * 10f / unitScale,
+            maximumWalkSpeed: radius * 2f / unitScale);
+        var collision = _view.CreateGeometryCollisionProvider(eyeHeight, eyeHeight * 0.35f,
+            radius * 4f, 2_000_000, cancellationToken);
+        _input.Bind(camera, motion, collision, cancellationToken);
+        _cameraControls.Bind(_input);
         _adoptedModel = document;
         _adoptedSource = snapshot;
         _adoptedRequest = _view.Snapshot.RequestIdentity;
@@ -236,6 +253,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
         ResetFailureObservation();
         _layoutCompletion?.TrySetCanceled();
         _input.ClearBinding();
+        _cameraControls.ClearBinding();
         _animationControls.ClearBinding();
         _animationControls.Visibility = Visibility.Collapsed;
         _expectedDocument = null;
@@ -251,7 +269,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
     {
         _trace?.Record("camera-input", new
         {
-            bound = _input.IsBound, camera = _input.State,
+            bound = _input.IsBound, mode = _input.Mode.ToString(), camera = _input.State,
             failure = _input.Failure?.ToString(), _view.Snapshot.SampleRevision,
             _view.Snapshot.RequestIdentity
         });
@@ -378,6 +396,8 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
         _input.StateChanged -= OnCameraChanged;
         _view.StateChanged -= OnStateChanged;
         List<Exception> failures = [];
+        try { _cameraControls.Dispose(); }
+        catch (Exception exception) { failures.Add(exception); }
         try { _animationControls.Dispose(); }
         catch (Exception exception) { failures.Add(exception); }
         try { _input.Dispose(); }

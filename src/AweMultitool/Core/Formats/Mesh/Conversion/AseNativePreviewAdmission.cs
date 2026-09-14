@@ -75,7 +75,7 @@ internal static class AseNativePreviewAdmission
     /// <returns>The initial camera consumed unchanged by the shared native mouse controller.</returns>
     internal static CameraNavigationState Frame(Bounds3 bounds, float aspect)
     {
-        var frame = CameraFraming.Perspective(bounds, new Vector3(1, 0.6f, 1), Vector3.UnitY,
+        var frame = CameraFraming.Perspective(bounds, new Vector3(0.45f, 0.28f, -0.85f), Vector3.UnitY,
             MathF.PI / 3, aspect, minimumRadius: 0.01);
         // Dolly changes distance without changing the lens. Keep a broad, explicitly bounded clipping
         // interval instead of inheriting the initial tight framing interval.

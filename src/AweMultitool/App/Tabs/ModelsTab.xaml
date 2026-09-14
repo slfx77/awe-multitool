@@ -92,14 +92,17 @@
                     <local:ModelViewerControl x:Name="ModelViewer" />
                     <Grid x:Name="NativeModelHost" Visibility="Collapsed" Margin="8">
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <native:NativeSceneView x:Name="NativeModelView" AutomationProperties.AutomationId="Models.Native.Viewport" />
-                        <native:NativeSceneAnimationControls x:Name="NativeAnimationControls" Grid.Row="1" Visibility="Collapsed" Margin="0,8,0,0"
+                        <native:NativeSceneCameraControls x:Name="NativeCameraControls" Margin="0,0,0,8"
+                                                          AutomationProperties.AutomationId="Models.Native.Camera" />
+                        <native:NativeSceneView x:Name="NativeModelView" Grid.Row="1" AutomationProperties.AutomationId="Models.Native.Viewport" />
+                        <native:NativeSceneAnimationControls x:Name="NativeAnimationControls" Grid.Row="2" Visibility="Collapsed" Margin="0,8,0,0"
                                                              AutomationProperties.AutomationId="Models.Native.Animation" />
-                        <TextBlock x:Name="NativeInspectionText" Grid.Row="2" TextWrapping="Wrap" Margin="0,8,0,0"
+                        <TextBlock x:Name="NativeInspectionText" Grid.Row="3" TextWrapping="Wrap" Margin="0,8,0,0"
                                    AutomationProperties.AutomationId="Models.Native.Inspection" />
                     </Grid>
                 </Grid>

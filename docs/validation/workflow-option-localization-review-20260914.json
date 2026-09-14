@@ -1,0 +1,247 @@
+{
+  "schemaVersion": 1,
+  "application": "AweMultitool",
+  "reviewDate": "2026-09-14",
+  "baselineCommit": "14257e317e769aa0770b6520040b9e58b611bb93",
+  "sharedGitlink": "448d82259b6570e501c8f890ccb73325b4c3ce64",
+  "sourceState": "Uncommitted scoped source correction; exact hashes identify reviewed bytes. No SDK/GUI/tests or fixture creation/copying in this task.",
+  "scope": "Native story/Granny-animation option localization only; shared LocalizationController reused without new event handlers or rebuilding lists on language change.",
+  "files": [
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "physicalSha256": "9f035266cb7572af151bcd5cb5d07658d2a55eeedfe98328a66340f498429edf",
+      "lfSha256": "181c6110bc2cf58031e1601a35c4becf62511fc7085a72064ef0836f3b161e5a",
+      "baselineGitBlobSha256": "21e81c9f9f800f4f70ce67f130fcbb4e91e484bb565fb833138e646ce9de924b",
+      "parserFileHasError": true,
+      "baselineParserFileHasError": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "physicalSha256": "d73e151acf7138613261b8392f155f6537bfd073351ceb469fd278efc6aa02e2",
+      "lfSha256": "fa3c51aa85b6f33054cd3e2f033fcbcd41275154f0ce62d551fa59fc1b9491ac",
+      "baselineGitBlobSha256": "21b5c9ade5d79abc0426b0872a2e5f34d2333c6b9095f97e39d1e60a9f5be7b1",
+      "parserFileHasError": true,
+      "baselineParserFileHasError": true
+    },
+    {
+      "path": "src/AweMultitool/Resources/en-US.json",
+      "physicalSha256": "6c7b2b049972f0914ba9a2d73f62048319bf146628d9827e53ba0ba868d0771c",
+      "lfSha256": "a5a38503b2b8ec0444b10f0dbcde6f5cd319ba374ff967e2d85365d4837375de",
+      "baselineGitBlobSha256": "d47e4ff75381fd3e4a8d4d1d1db2e8858357f2b03df0a54e6f32883d5be4728c"
+    }
+  ],
+  "newResources": {
+    "Levels.Story.Whole": "Whole story",
+    "Levels.Story.Progress": "Story {0}",
+    "Models.Animation.BindPose": "Bind pose",
+    "Models.Animation.Own": "Own animation",
+    "Models.Animation.Clip": "Clip: {0}"
+  },
+  "consumerAudit": {
+    "searchScope": "Application/test authored C# and XAML, excluding generated obj/bin.",
+    "StoryCombo": "Only RefillStoryPickerAsync writes the items; SelectedStoryProgress is the sole SelectedItem reader. Existing Story_Changed calls ShowSelectedAsync(preserveCamera:true), and LevelList_SelectionChanged refills then calls preserveCamera:false. These callers remain unchanged.",
+    "AnimationCombo": "Only PopulateAnimations writes choices. Existing consumers use SelectedIndex to select ASE AnimationPaths, Granny1 own-animation flag and explicit Granny2 clip; details also read index. No consumer parses SelectedItem/Content labels.",
+    "AseCaptions": "Every ASE option is derived only from its filename stem, with the existing DisplayName-prefix removal. No authored Bind pose label exists in this branch; all code and source text remain unchanged."
+  },
+  "variables": {
+    "N": "ASE animation-path count.",
+    "L": "Total examined/copied filename and display-prefix characters.",
+    "P": "Previous native option count cleared on a source/selection refill.",
+    "A": "Raw resource argument count, currently zero or one.",
+    "T": "Formatted caption characters and native output strings.",
+    "G": "Returned story gate count.",
+    "B": "Entity-file bytes read by unchanged external gate discovery.",
+    "E": "Parsed entity count used by unchanged external gate discovery."
+  },
+  "callableReviews": [
+    {
+      "file": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "PopulateAnimations",
+      "kind": "method_declaration",
+      "line": 760,
+      "lfDeclarationSha256": "ac78993f1b5a189ef1729ee36d154d07194fbced82d5707b0e3f06b0c5eb499e",
+      "baselineLfDeclarationSha256": "0f6cbaaf5b637be01b2ab6266c21682ff08fb812deaec34f244fe385006253ed",
+      "parserDeclarationHasError": false,
+      "baselineParserDeclarationHasError": false,
+      "variables": [
+        "N",
+        "L",
+        "P",
+        "A",
+        "T"
+      ],
+      "time": "O(N + L) local existing ASE option construction or O(1) Granny option count, plus shared formatting/binding cost O(A + T) per authored option and native Items.Clear cost C(P).",
+      "auxiliarySpace": "O(N + L) retained ASE labels or at most two native item/TextBlock pairs and their formatted labels; shared binding-state cost external.",
+      "behavior": "All animation-index branches, count tests, ASE filename/prefix logic, default zero / explicit one selection, _updatingAnimations guard, visibility and source-choice semantics are retained. Only authored Granny option creation is redirected through AddAnimationOption.",
+      "assumptions": "Runs on the UI thread after window binding. This method is called on source/model/explicit-clip changes, never by language events. Catalog refills and native selection notifications keep existing suppression. Hardcoded AnimationNote text remains unchanged and outstanding.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "AddAnimationOption",
+      "kind": "method_declaration",
+      "line": 833,
+      "lfDeclarationSha256": "ad00b578cc29f7936c52ca9cdc54bd0682ab4ab59ee8260b20d33cdf953422d5",
+      "baselineLfDeclarationSha256": null,
+      "parserDeclarationHasError": false,
+      "baselineParserDeclarationHasError": null,
+      "variables": [
+        "A",
+        "T"
+      ],
+      "time": "O(A + T) shared shallow argument capture/formatting plus constant two bindings and native item insertion/layout publication.",
+      "auxiliarySpace": "O(A + T) bindings/formatted output plus one retained ComboBoxItem and TextBlock.",
+      "behavior": "Binds both existing-controller Text and AutomationProperties.Name before attachment; creates a stable index-based automation ID. Filename arguments are ordinary raw strings, never ResourceArgument values.",
+      "assumptions": "The private caller supplies a valid domain key and a live injected window controller. Two shared target bindings retain no application-global language owner. Removed options are weakly tracked by the existing shared controller until collection/language-pruning/disposal; no new handler or cache exists. Native text measurement and UIA notifications are external.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "name": "SelectedStoryProgress",
+      "kind": "property_declaration",
+      "line": 123,
+      "lfDeclarationSha256": "42a3266a42ea923f603810d75d9e7c6bb78033ab11efad28331633f8d9615007",
+      "baselineLfDeclarationSha256": "ea7d09ea8306d8ce1adb6db72d250225db4b43cb35ed794c14acc92017423073",
+      "parserDeclarationHasError": false,
+      "baselineParserDeclarationHasError": false,
+      "variables": [],
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "behavior": "Reads the selected native item's boxed int Tag; null selection, whole-story null Tag or an unexpected type maps to null. Localized text is never parsed.",
+      "assumptions": "Only CreateStoryOption supplies StoryCombo entries; no external application/test reader or writer of item text exists. Numeric identity reaches existing LevelAssemblyOptions.StoryProgress unchanged.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "name": "RefillStoryPickerAsync",
+      "kind": "method_declaration",
+      "line": 352,
+      "lfDeclarationSha256": "7817f2d0c4524d757111369e8e366e9f395f46ccb258f356c104042db4149f32",
+      "baselineLfDeclarationSha256": "c149ff1a1560758756782306364656564099f565083f49ff5352078b92d844f3",
+      "parserDeclarationHasError": false,
+      "baselineParserDeclarationHasError": false,
+      "variables": [
+        "G",
+        "P",
+        "T",
+        "B",
+        "E"
+      ],
+      "time": "O(G + T) local option publication plus native clearing C(P) and unchanged external gate discovery/IO. Existing StoryGates reads/parses entity bytes B, performs three gate lookups per entity E and inserts found values in a SortedSet; parser/validation costs remain external.",
+      "auxiliarySpace": "O(G + T) retained item/label/binding state plus unchanged external entity-file parse and ordered gate list.",
+      "behavior": "Whole story remains first; every returned gate retains its existing order; index zero and enable-if-count>1 defaults remain. _refillingStory still suppresses scene rebuild callbacks and resets in finally. Added disposed checks avoid creating new bindings after pane shutdown, including after the existing gate-discovery await.",
+      "assumptions": "Gate discovery remains uncancelled Task.Run with CancellationToken.None. Existing overlapping-selection/refill ordering is not redesigned; this is not a stale-source race acceptance claim. Language changes do not invoke this method, clear items, reset selection or trigger decoding.",
+      "anonymousCallbacks": [
+        {
+          "line": 368,
+          "lfSha256": "62ace0c74ebcc875265803e80d5b6bcbb60e9595c1aa50975f4d4de6ac392b11",
+          "scope": "Retained StoryGates Task.Run lambda; no change to gate parsing, cancellation or scheduling.",
+          "time": "External StoryGates/IO cost, recorded in parent method.",
+          "auxiliarySpace": "Existing scenario capture plus returned gate list."
+        }
+      ]
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "name": "CreateStoryOption",
+      "kind": "method_declaration",
+      "line": 389,
+      "lfDeclarationSha256": "b408713536cda0a2fb116b7030590c0d018a317c1c127517de35c1dbb5770d4e",
+      "baselineLfDeclarationSha256": null,
+      "parserDeclarationHasError": true,
+      "baselineParserDeclarationHasError": null,
+      "variables": [
+        "T"
+      ],
+      "time": "O(T) display formatting and constant two shared bindings / invariant integer ID formatting.",
+      "auxiliarySpace": "O(T) formatted output, one zero-or-one-element argument array, one native item and TextBlock plus existing shared binding state.",
+      "behavior": "Stores original nullable gate in Tag, binds visual/accessibility names to Levels.Story.Whole or Levels.Story.Progress, and assigns Levels.Story.Whole / Levels.Story.<invariant integer> automation IDs.",
+      "assumptions": "Called on UI thread with a live window owner. Tag is integer/null, independent of culture, pseudo-localization and resource text. Retained item/content objects are not replaced when language changes.",
+      "anonymousCallbacks": []
+    }
+  ],
+  "semanticRisks": [
+    "Consumers now receive native ComboBoxItems for authored options; static audit found no remaining string-cast consumers. Actual selected-content and accessibility projection requires the consumer GUI rerun.",
+    "Language refresh must retain exact item/content RuntimeId, selected index/Tag-derived story identity, camera and current scene/animation session; source review alone does not prove runtime behavior.",
+    "The story refill retains preexisting uncancelled discovery and overlapping-selection ordering. New disposed guards only prevent new option bindings after pane shutdown; no broader lifecycle/parity claim.",
+    "Existing native text layout and shared weak binding pruning remain external costs; whole-method/global callable quality coverage is not completed here."
+  ],
+  "remainingLocalizationGaps": [
+    {
+      "file": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "line": 819,
+      "item": "AnimationNote.Text switch still assigns authored English for Granny1 at line 822 and Granny2 at line 824."
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "line": 1303,
+      "item": "Granny1 ModelFact.Animation arguments remain authored English own file / bind pose."
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "line": 1312,
+      "item": "Granny2 ModelFact.Animation fallback remains authored English bind pose; the explicit clip filename remains appropriately raw."
+    }
+  ],
+  "existingFixtureCandidates": [
+    {
+      "role": "granny1-own",
+      "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\The Adventures of Jimmy Neutron vs Jimmy Negatron (2002-8-28, PC - Final)\\DATA1\\grn\\jimmyscratch.grn",
+      "exists": true,
+      "bytes": 128956,
+      "routeAndEvidence": "Models > Open model. Both Bind pose and Own animation; existing GrannyModelLoaderTests.Granny1OwnAnimationRemainsAnExplicitChoice asserts the fixture has a model and its own animation.",
+      "validation": "Path existence/size only in this task; no decoding or GUI execution."
+    },
+    {
+      "role": "granny2-model",
+      "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\biologist\\biologist_model.GR2",
+      "exists": true,
+      "bytes": 83381,
+      "routeAndEvidence": "Models > Open model, then Choose .gr2 clip with the explicit clip below. Existing GrannyModelLoaderTests.Granny2AnimationOnlyFileIsNotOfferedAndPairingIsExplicit documents the pair.",
+      "validation": "Path existence/size only in this task; no decoding or GUI execution."
+    },
+    {
+      "role": "granny2-clip",
+      "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\biologist\\biologist_idle1.GR2",
+      "exists": true,
+      "bytes": 18238,
+      "routeAndEvidence": "Explicit clip chooser, not an independently discovered model. Caption uses the raw stem biologist_idle1.",
+      "validation": "Path existence/size only in this task; no decoding or GUI execution."
+    },
+    {
+      "role": "story-container",
+      "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\Jimmy Neutron Boy Genius (2001-10-2, PC - Final)\\DATA1\\omt\\level1.omt",
+      "exists": true,
+      "bytes": 2033926,
+      "routeAndEvidence": "Explore folder DATA1 > Maps > Levels > level1. Existing LevelAssemblyTests.StoryProgressFiltersTheLevelPopulation covers whole story/null, zero and 108. Actual scene loading may read other installed companions; this is not a tiny isolated fixture.",
+      "validation": "Path existence/size only in this task; no decoding or GUI execution."
+    },
+    {
+      "role": "story-entities",
+      "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\Jimmy Neutron Boy Genius (2001-10-2, PC - Final)\\DATA1\\gam\\Level1.gam",
+      "exists": true,
+      "bytes": 198967,
+      "routeAndEvidence": "Existing story gate source for level1; kept external with its installed companions.",
+      "validation": "Path existence/size only in this task; no decoding or GUI execution."
+    },
+    {
+      "role": "tiny-static-ase",
+      "path": "C:\\dev\\Multitool-validation\\20260912-integration\\AweMultitool\\tests\\AweMultitool.Tests\\Fixtures\\native-unlit-placements.ase",
+      "exists": true,
+      "bytes": 984,
+      "routeAndEvidence": "Existing --viewer-parity route. Only static/raw filename behavior; cannot establish Granny option or story-gate acceptance.",
+      "validation": "Path existence/size only in this task; no decoding or GUI execution."
+    }
+  ],
+  "validation": {
+    "sourceReview": "complete for five named declarations and current resource delta",
+    "declarationDiffAudit": "Only PopulateAnimations/AddAnimationOption, SelectedStoryProgress/RefillStoryPickerAsync/CreateStoryOption differ; unchanged bodies were compared by normalized source span.",
+    "catalogAudit": "JSON keys unique; all prior entries unchanged; exactly five domain keys added.",
+    "sdkRun": false,
+    "guiRun": false,
+    "testsRun": false,
+    "nativeAcceptance": "pending exact built consumer/runtime fixture checks"
+  },
+  "hashDefinition": "Raw physical and CRLF-to-LF normalized file SHA256. Declaration/lambda hashes span signatures and bodies normalized to LF; XML comments are covered by file hashes. Parser flags are structural checks, not compiler validation.",
+  "invalidation": "These changed callable reviews supersede previous hashes only for their named scope. Other methods keep prior review eligibility; no complete callable census, localization, fixture, native renderer or release-readiness gate is claimed."
+}

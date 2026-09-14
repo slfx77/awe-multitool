@@ -13,6 +13,7 @@ using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Omt;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation;
 using Slfx77.Multitool.Core.Browsing;
 
 namespace AweMultitool;
@@ -754,6 +755,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Fills the animation selector without inferring a Granny clip from nearby files.</summary>
+    /// <param name="selectExplicit">Whether the second option is selected after an explicit clip choice.</param>
+    /// <remarks>Language changes update retained option captions without refilling or selecting an animation.</remarks>
     private void PopulateAnimations(bool selectExplicit = false)
     {
         var entry = ModelList.SelectedItem as ModelEntry;
@@ -776,18 +779,18 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             }
             else if (entry?.Source == ModelSource.Granny1)
             {
-                AnimationCombo.Items.Add("Bind pose");
+                AddAnimationOption("Models.Animation.BindPose");
                 if (entry.HasOwnAnimation)
                 {
-                    AnimationCombo.Items.Add("Own animation");
+                    AddAnimationOption("Models.Animation.Own");
                 }
             }
             else if (entry?.Source == ModelSource.Granny2)
             {
-                AnimationCombo.Items.Add("Bind pose");
+                AddAnimationOption("Models.Animation.BindPose");
                 if (entry.ExplicitAnimationPath is { } animationPath)
                 {
-                    AnimationCombo.Items.Add($"Clip: {Path.GetFileNameWithoutExtension(animationPath)}");
+                    AddAnimationOption("Models.Animation.Clip", Path.GetFileNameWithoutExtension(animationPath));
                 }
             }
 
@@ -821,6 +824,22 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 "Choose the exact Granny 2 clip to apply. Nearby files are never guessed or attached automatically.",
             _ => ""
         };
+    }
+
+    /// <summary>Adds one localized native option while preserving the selector's index-based animation identity.</summary>
+    /// <param name="resourceKey">The domain caption key rendered by the owning window.</param>
+    /// <param name="arguments">Raw display arguments, including an explicit clip's filename.</param>
+    /// <remarks>Both visual text and the accessible name bind before the option is attached or first opened.</remarks>
+    private void AddAnimationOption(string resourceKey, params object?[] arguments)
+    {
+        var label = new TextBlock();
+        var item = new ComboBoxItem { Content = label };
+        var localization = Workflow.Window.Localization;
+        localization.Bind(label, TextBlock.TextProperty, resourceKey, arguments);
+        localization.Bind(item, AutomationProperties.NameProperty, resourceKey, arguments);
+        AutomationProperties.SetAutomationId(item,
+            "Models.Animation.Option." + AnimationCombo.Items.Count.ToString(CultureInfo.InvariantCulture));
+        AnimationCombo.Items.Add(item);
     }
 
     private async void ChooseAnimation_Click(object sender, RoutedEventArgs e)

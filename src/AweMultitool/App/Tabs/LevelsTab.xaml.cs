@@ -9,6 +9,7 @@ using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Omt;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
 
@@ -117,13 +118,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         _workflowContext = context;
     }
 
-    /// <summary>The picked story progress, or <see langword="null" /> for the whole story.</summary>
+    /// <summary>The selected invariant story gate, or <see langword="null" /> for the whole story.</summary>
+    /// <remarks>Localized captions never determine the level's population or exported options.</remarks>
     private int? SelectedStoryProgress =>
-        StoryCombo.SelectedItem is string text &&
-        text.StartsWith("Story ", StringComparison.Ordinal) &&
-        int.TryParse(text.AsSpan("Story ".Length), out var value)
-            ? value
-            : null;
+        StoryCombo.SelectedItem is ComboBoxItem { Tag: int progress } ? progress : null;
 
     // Every async void handler below is wrapped: an exception escaping one has no caller to observe
     // it, so the runtime terminates the application rather than surfacing an error in the UI.
@@ -349,13 +347,16 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     /// <summary>
     ///     Fills the story picker with the values at which the selected level's population changes.
     /// </summary>
+    /// <returns>Completion after ordered gate discovery and the default whole-story selection are published.</returns>
+    /// <remarks>Only a level selection refills options; language changes update retained text and accessible names.</remarks>
     private async Task RefillStoryPickerAsync()
     {
+        if (_disposed) return;
         _refillingStory = true;
         try
         {
             StoryCombo.Items.Clear();
-            StoryCombo.Items.Add("Whole story");
+            StoryCombo.Items.Add(CreateStoryOption(null));
 
             // Only a level has a story: a prop kit and a sky have no entity file to gate.
             if (LevelList.SelectedItem is LevelEntry
@@ -366,9 +367,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
                 var gates = await Task.Run(
                     () => LevelAssembler.StoryGates(scenario),
                     CancellationToken.None);
+                if (_disposed) return;
                 foreach (var gate in gates)
                 {
-                    StoryCombo.Items.Add($"Story {gate}");
+                    StoryCombo.Items.Add(CreateStoryOption(gate));
                 }
             }
 
@@ -379,6 +381,23 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         {
             _refillingStory = false;
         }
+    }
+
+    /// <summary>Creates a retained native choice whose numeric identity is independent of its display language.</summary>
+    /// <param name="progress">The original story gate, or null for the whole-story option.</param>
+    /// <returns>The option with its existing-window visual and accessibility bindings already applied.</returns>
+    private ComboBoxItem CreateStoryOption(int? progress)
+    {
+        var key = progress.HasValue ? "Levels.Story.Progress" : "Levels.Story.Whole";
+        object?[] arguments = progress.HasValue ? [progress.Value] : [];
+        var label = new TextBlock();
+        var item = new ComboBoxItem { Tag = progress, Content = label };
+        var localization = Workflow.Window.Localization;
+        localization.Bind(label, TextBlock.TextProperty, key, arguments);
+        localization.Bind(item, AutomationProperties.NameProperty, key, arguments);
+        AutomationProperties.SetAutomationId(item,
+            "Levels.Story." + (progress?.ToString(CultureInfo.InvariantCulture) ?? "Whole"));
+        return item;
     }
 
     private async Task ShowSelectedAsync(bool preserveCamera)

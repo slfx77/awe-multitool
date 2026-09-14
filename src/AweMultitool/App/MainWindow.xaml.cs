@@ -4,7 +4,6 @@ using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Settings;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Graphics;
 using System.Globalization;
@@ -37,10 +36,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private ExploreShell? _shell;
     private SourceToolbar? _sourceToolbar;
     private AppBarButton? _refreshButton;
-    private readonly Dictionary<NavigationViewItem, (string View, string Pane)> _paneItems = [];
     private bool _synchronizingNavigation;
-    private readonly Dictionary<string, string> _selectedPanes = new(StringComparer.Ordinal)
-        { ["data"] = "Scripts", ["maps"] = "Levels", ["assets"] = "Textures" };
     private bool _closed;
     private readonly Slfx77.Multitool.WinUI.Shell.WindowLifetime _lifetime;
     private readonly WindowWorkflowContext _workflows;
@@ -185,9 +181,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             {
                 await Workspace.OpenFolderAsync(Path.GetDirectoryName(parity.SourcePath)!);
                 if (_closed) return;
-                _selectedPanes["assets"] = "Models";
-                _shell!.SelectedView = "assets";
-                SelectView("assets");
+                _shell!.SelectRoute("Models");
                 SynchronizeExploreNavigation();
                 await ModelsTabContent.OpenParitySourceAsync(parity.SourcePath);
             }
@@ -273,14 +267,10 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         ShellHost.Children.Remove(PersistentWorkspace);
         var sharedStrings = SharedStrings.Create(culture);
         _shell = new ExploreShell(sharedStrings) { WorkspaceContent = PersistentWorkspace };
+        _shell.SetHostActive(false);
+        RegisterExploreWorkflows();
         ExploreNavigationItem.Content = sharedStrings.GetString("Explore.Title");
         foreach (var item in _shell.NavigationItems) ExploreNavigationItem.MenuItems.Add(item);
-        AddPaneNavigation("maps", "Levels", "Levels");
-        AddPaneNavigation("maps", "Scenes", "Scenes");
-        AddPaneNavigation("maps", "Grids", "Gen4");
-        AddPaneNavigation("assets", "Models", "Models");
-        AddPaneNavigation("assets", "Textures", "Textures");
-        AddPaneNavigation("assets", "Audio", "Audio");
         _sourceToolbar = new SourceToolbar { Margin = new Thickness(12, 0, 12, 0) };
         _sourceToolbar.SetLocalization(Localization, "Source.Empty");
         _sourceToolbar.AddCommand("Source.OpenFolder", "Explore.OpenFolder", new SymbolIcon(Symbol.OpenFile), OpenFolder_Click);
@@ -288,88 +278,94 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         _refreshButton = _sourceToolbar.AddCommand("Source.Refresh", "Explore.Refresh", new SymbolIcon(Symbol.Refresh), Refresh_Click);
         _refreshButton.IsEnabled = false;
         _shell.SourceHeader = _sourceToolbar;
-        _shell.SelectedViewChanged += OnExploreViewChanged;
+        _shell.NavigationSelectionChanged += OnExploreNavigationChanged;
         ShellHost.Children.Add(_shell);
         SettingsHost.Content = BuildSettingsPanel();
-        SelectView("data");
+        ApplySourceAvailability();
+        ShowExplore();
         SynchronizeExploreNavigation();
     }
 
-    /// <summary>Adds one persistent domain view beneath its shared Explore destination.</summary>
-    /// <param name="view">The shared parent identifier.</param>
-    /// <param name="label">The application's localized domain label suffix.</param>
-    /// <param name="pane">The existing native pane identity.</param>
-    private void AddPaneNavigation(string view, string label, string pane)
+    /// <summary>Registers existing application panes and domain routes without creating source or disposal owners.</summary>
+    /// <remarks>Models and Levels retain separate activity callbacks. Native media controls observe their retained
+    /// pane visibility; source replacement remains responsible for canceling prepared Audio selection.</remarks>
+    private void RegisterExploreWorkflows()
     {
-        var parent = _shell!.NavigationItems.Single(item => item.Tag is string tag && tag == view);
-        var item = new NavigationViewItem();
-        UiText.Bind(item, ContentControl.ContentProperty, "View." + label);
-        AutomationProperties.SetAutomationId(item, "Explore." + view + "." + pane);
-        parent.MenuItems.Add(item);
-        _paneItems.Add(item, (view, pane));
+        var shell = _shell!;
+        shell.RegisterPane(new("Models", () => ModelsTabContent, SetModelsPresentationActive));
+        shell.RegisterPane(new("Levels", () => LevelsTabContent, SetLevelPresentationActive));
+        shell.RegisterPane(new("Scenes", () => ScenesTabContent));
+        shell.RegisterPane(new("Gen4", () => Gen4TabContent));
+        shell.RegisterPane(new("Textures", () => TexturesTabContent));
+        shell.RegisterPane(new("Audio", () => AudioTabContent));
+        shell.RegisterPane(new("Scripts", () => ScriptsTabContent));
+        shell.RegisterPane(new("Archive", () => ArchiveTabContent,
+            SelectVariant: view => ArchiveTabContent.ShowView(view ?? "data")));
+
+        shell.RegisterRoute(new("Scripts", "data", new("Scripts"), IsDefault: true));
+        shell.RegisterRoute(new("Levels", "maps", new("Levels"), "View.Levels", "Explore.maps.Levels", true), Localization);
+        shell.RegisterRoute(new("Scenes", "maps", new("Scenes"), "View.Scenes", "Explore.maps.Scenes"), Localization);
+        shell.RegisterRoute(new("Gen4", "maps", new("Gen4"), "View.Grids", "Explore.maps.Gen4"), Localization);
+        shell.RegisterRoute(new("Models", "assets", new("Models"), "View.Models", "Explore.assets.Models"), Localization);
+        shell.RegisterRoute(new("Textures", "assets", new("Textures"), "View.Textures", "Explore.assets.Textures", true), Localization);
+        shell.RegisterRoute(new("Audio", "assets", new("Audio"), "View.Audio", "Explore.assets.Audio"), Localization);
     }
 
-    /// <summary>Routes native selection to existing Explore panes or application settings.</summary>
+    /// <summary>Routes actual native navigation to the shared workspace or this application's Settings owner.</summary>
     /// <param name="sender">The application-owned navigation control.</param>
     /// <param name="args">The newly selected destination.</param>
     private void OnNavigationSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (_shell is null || _synchronizingNavigation) return;
-        if (ReferenceEquals(args.SelectedItem, ApplicationFrame.SettingsNavigationItem))
+        if (_shell is null || _closed || _synchronizingNavigation) return;
+        try
         {
-            SetViewerPresentation(null);
-            ShellHost.Visibility = Visibility.Collapsed;
-            SettingsHost.Visibility = Visibility.Visible;
-            return;
-        }
+            if (ReferenceEquals(args.SelectedItem, ApplicationFrame.SettingsNavigationItem))
+            {
+                try { _shell.SetHostActive(false); }
+                finally
+                {
+                    ShellHost.Visibility = Visibility.Collapsed;
+                    SettingsHost.Visibility = Visibility.Visible;
+                }
+                return;
+            }
 
-        if (ReferenceEquals(args.SelectedItem, ExploreNavigationItem))
-        {
-            ShowExplore();
-            SynchronizeExploreNavigation();
+            if (ReferenceEquals(args.SelectedItem, ExploreNavigationItem))
+            {
+                ShowExplore();
+                SynchronizeExploreNavigation();
+            }
+            else if (_shell.TrySelectNavigationItem(args.SelectedItem))
+            {
+                _shell.SelectedNavigationItem.IsExpanded = true;
+                ShowExplore();
+                SynchronizeExploreNavigation();
+            }
         }
-        else if (args.SelectedItem is NavigationViewItem item && _paneItems.TryGetValue(item, out var pane))
-        {
-            if (item.Visibility != Visibility.Visible) return;
-            ShowExplore();
-            _selectedPanes[pane.View] = pane.Pane;
-            _shell.SelectedView = pane.View;
-            SelectView(pane.View);
-        }
-        else if (_shell.TrySelectView(args.SelectedItem))
-        {
-            ShowExplore();
-            _shell.SelectedNavigationItem.IsExpanded = true;
-            SelectView(_shell.SelectedView);
-        }
+        catch (Exception exception) { ReportWorkflowFailure(nameof(MainWindow), exception); }
     }
 
-    /// <summary>Returns to the persistent Explore content without replacing its source or previews.</summary>
+    /// <summary>Activates the already selected shared presentation after restoring the existing Explore host.</summary>
+    /// <remarks>Select the requested route before this call so returning from Settings never activates an old pane first.</remarks>
     private void ShowExplore()
     {
         SettingsHost.Visibility = Visibility.Collapsed;
         ShellHost.Visibility = Visibility.Visible;
-        SetViewerPresentation(Workspace.Archive is null ? _selectedPanes[_shell!.SelectedView] : null);
+        _shell!.SetHostActive(true);
     }
 
-    /// <summary>Updates native pane visibility and synchronizes selection only while Explore is active.</summary>
-    /// <param name="sender">The persistent shared shell.</param>
-    /// <param name="view">The newly selected shared destination.</param>
-    private void OnExploreViewChanged(object? sender, string view)
-    {
-        SelectView(view);
-        SynchronizeExploreNavigation();
-    }
+    /// <summary>Synchronizes global navigation after the shared owner finishes a parent, child or source-policy change.</summary>
+    /// <param name="sender">The retained shared shell.</param>
+    /// <param name="args">The completed navigation change.</param>
+    private void OnExploreNavigationChanged(object? sender, EventArgs args) => SynchronizeExploreNavigation();
 
-    /// <summary>Keeps a valid domain selection and avoids redirecting background updates away from settings.</summary>
+    /// <summary>Reflects the exact shared route while preserving Settings selection during background source changes.</summary>
     private void SynchronizeExploreNavigation()
     {
-        if (_shell is null || ShellHost.Visibility != Visibility.Visible) return;
-        if (ReferenceEquals(AppNavigation.SelectedItem, _shell.SelectedNavigationItem)) return;
-        if (AppNavigation.SelectedItem is NavigationViewItem { Visibility: Visibility.Visible } selected
-            && _paneItems.TryGetValue(selected, out var pane) && pane.View == _shell.SelectedView) return;
+        if (_shell is null || _closed || _synchronizingNavigation || !_shell.IsHostActive ||
+            ShellHost.Visibility != Visibility.Visible || _shell.IsCurrentNavigationItem(AppNavigation.SelectedItem)) return;
         _synchronizingNavigation = true;
-        try { AppNavigation.SelectedItem = _shell.SelectedNavigationItem; }
+        try { AppNavigation.SelectedItem = _shell.SelectedRouteNavigationItem; }
         finally { _synchronizingNavigation = false; }
     }
 
@@ -421,75 +417,46 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         catch (Exception ex) { SetStatusResource("Source.Error", ex.Message); }
     }
 
-    /// <summary>Refreshes source-dependent capabilities without moving selection away from another workflow.</summary>
+    /// <summary>Refreshes source controls and the shared policy without changing an independent Settings selection.</summary>
+    /// <param name="sender">The window-owned source workspace.</param>
+    /// <param name="args">Its completed source publication.</param>
     private void OnSourceChanged(object? sender, EventArgs args)
     {
+        if (_closed) return;
         if (_sourceToolbar is not null) _sourceToolbar.SourcePath = Workspace.SourcePath ?? "";
         if (_refreshButton is not null) _refreshButton.IsEnabled = Workspace.SourcePath is not null;
         AudioTabContent.StopPlayback();
-        foreach (var item in _paneItems.Keys)
-            item.Visibility = Workspace.Archive is null ? Visibility.Visible : Visibility.Collapsed;
-        _shell?.SetViewAvailable("maps", Workspace.Archive is null);
-        SelectView(_shell?.SelectedView ?? "data");
-        SynchronizeExploreNavigation();
+        ApplySourceAvailability();
     }
 
-    /// <summary>Retains persistent panes while limiting both 3D viewers to the visible Explore workflow.</summary>
-    /// <param name="view">Implemented Explore view whose saved domain pane should be displayed.</param>
-    private void SelectView(string view)
+    /// <summary>Supplies one complete folder or archive policy to the existing shared navigation owner.</summary>
+    /// <remarks>The Archive pane keeps independent Data/Assets variants. Shared retains remembered folder children
+    /// while overrides hide those routes; this method does not reload a pane or acquire another source.</remarks>
+    private void ApplySourceAvailability()
     {
-        SetViewerPresentation(ShellHost.Visibility == Visibility.Visible && Workspace.Archive is null
-            ? _selectedPanes[view] : null);
-        LevelsTabContent.Visibility = Visibility.Collapsed;
-        ScenesTabContent.Visibility = Visibility.Collapsed;
-        Gen4TabContent.Visibility = Visibility.Collapsed;
-        ModelsTabContent.Visibility = Visibility.Collapsed;
-        TexturesTabContent.Visibility = Visibility.Collapsed;
-        AudioTabContent.Visibility = Visibility.Collapsed;
-        ScriptsTabContent.Visibility = Visibility.Collapsed;
-        ArchiveTabContent.Visibility = Workspace.Archive is null ? Visibility.Collapsed : Visibility.Visible;
+        if (_shell is null) return;
+        var overrides = new Dictionary<string, ExplorePresentation>(StringComparer.Ordinal);
         if (Workspace.Archive is not null)
         {
-            ArchiveTabContent.ShowView(view);
-            return;
+            overrides.Add("data", new("Archive", "data"));
+            overrides.Add("assets", new("Archive", "assets"));
         }
-        var tag = _selectedPanes[view];
-
-        switch (tag)
-        {
-            case "Scenes":
-                ScenesTabContent.Visibility = Visibility.Visible;
-                break;
-            case "Gen4":
-                Gen4TabContent.Visibility = Visibility.Visible;
-                break;
-            case "Models":
-                ModelsTabContent.Visibility = Visibility.Visible;
-                break;
-            case "Textures":
-                TexturesTabContent.Visibility = Visibility.Visible;
-                break;
-            case "Audio":
-                AudioTabContent.Visibility = Visibility.Visible;
-                break;
-            case "Scripts":
-                ScriptsTabContent.Visibility = Visibility.Visible;
-                break;
-            default:
-                LevelsTabContent.Visibility = Visibility.Visible;
-                break;
-        }
+        _shell.ApplyAvailability(new ExploreAvailability(
+            Workspace.Archive is null ? Array.Empty<string>() : new[] { "maps" }, Array.Empty<string>(), overrides));
     }
 
-    /// <summary>Updates both retained 3D panes from the window's actual visible destination.</summary>
-    /// <param name="pane">Visible pane identifier, or null while settings or an archive hides both viewers.</param>
-    /// <remarks>Models owns its pending activity tasks. The window retains level activity until the level control can be disposed.</remarks>
-    private void SetViewerPresentation(string? pane)
+    /// <summary>Updates only Models through its existing owner for pending native presentation work.</summary>
+    /// <param name="active">Whether the registered Models pane is the visible Explore workflow.</param>
+    private void SetModelsPresentationActive(bool active)
     {
-        if (_closed) return;
-        ModelsTabContent.SetPresentationActive(pane == "Models");
-        var active = pane == "Levels";
-        if (_levelPresentationActive == active) return;
+        if (!_closed) ModelsTabContent.SetPresentationActive(active);
+    }
+
+    /// <summary>Updates only Levels while retaining its existing asynchronous activity and shutdown tracking.</summary>
+    /// <param name="active">Whether the registered Levels pane is the visible Explore workflow.</param>
+    private void SetLevelPresentationActive(bool active)
+    {
+        if (_closed || _levelPresentationActive == active) return;
         _levelPresentationActive = active;
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _levelPresentationTasks.Add(completion.Task);
@@ -519,11 +486,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private async Task DisposeCoreAsync()
     {
         List<Exception> failures = [];
-        try { SetViewerPresentation(null); }
+        try { _shell?.SetHostActive(false); }
         catch (Exception exception) { failures.Add(exception); }
         _closed = true;
         DisplayLanguage.Changed -= OnDisplayLanguageChanged;
-        if (_shell is not null) _shell.SelectedViewChanged -= OnExploreViewChanged;
+        if (_shell is not null) _shell.NavigationSelectionChanged -= OnExploreNavigationChanged;
         AppNavigation.SelectionChanged -= OnNavigationSelectionChanged;
         Workspace.Changed -= OnSourceChanged;
         await Task.WhenAll(_levelPresentationTasks.ToArray());

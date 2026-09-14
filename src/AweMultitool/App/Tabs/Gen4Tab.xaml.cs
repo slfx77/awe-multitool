@@ -12,7 +12,7 @@ namespace AweMultitool;
 /// <summary>
 ///     Browses Nighty Nightmare's generation-4 level files and previews their fixed walk-grid raster.
 /// </summary>
-public sealed partial class Gen4Tab : UserControl, IDisposable, IAsyncDisposable
+public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
 {
     private WindowWorkflowContext? _workflowContext;
     private PanelWidthClamp? _panelClamp;
@@ -72,10 +72,6 @@ public sealed partial class Gen4Tab : UserControl, IDisposable, IAsyncDisposable
         InspectorPanel.Initialize(SidePanelColumn, InspectorSplitter, context.Window.Localization,
             "Gui.Gen4Tab.DetailsPanelItem.Text", "Gen4.InspectorPanel", collapseToRight: true);
     }
-
-    /// <summary>Starts retirement without blocking the native thread.</summary>
-    /// <remarks>The window must await <see cref="DisposeAsync"/> before releasing localization or native controls.</remarks>
-    public void Dispose() => _ = DisposeAsync();
 
     /// <summary>Cancels and drains exports, scans and renders before this pane's window services retire.</summary>
     /// <returns>The same complete shutdown task on every call, including any cleanup failures.</returns>

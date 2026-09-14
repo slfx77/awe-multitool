@@ -310,15 +310,15 @@ public sealed class CabinetImageThumbnailProducerTests
         Assert.Equal(new byte[] { 255, 0, 0, 255 }, actual.Pixels.ToArray());
     }
 
-    /// <summary>A deliberately invalid later-frame LZW header is not decoded by the first-frame recipe.</summary>
+    /// <summary>A zero-width later-frame header is not decoded by the first-frame recipe.</summary>
     [Fact]
     public async Task LaterGifFrameIsNeverDecoded()
     {
         var payload = CabinetThumbnailImages.Gif();
-        payload[44] = 12; // The second frame's minimum LZW code size exceeds GIF's eight-bit palette limit.
+        payload[39] = 0; // The second frame declares zero width; the logical screen and first frame remain one pixel.
         var fullDecodeError = Record.Exception(() => { using var image = Image.Load<Rgba32>(payload); });
         Assert.NotNull(fullDecodeError);
-        Assert.True(LooseImageFile.IsDecodeFailure(fullDecodeError), fullDecodeError.ToString());
+        Assert.IsType<InvalidImageContentException>(fullDecodeError);
         using var fixture = new CabinetFixture(("animated.gif", payload, false));
         await using var source = new InstallShieldAssetSource(fixture.Header);
         var actual = new CabinetImageThumbnailProducer(source, null).Produce(source.Catalog[0].Reference, 1,

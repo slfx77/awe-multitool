@@ -1,9 +1,8 @@
 using System.CommandLine;
 using System.Text;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Script;
+using AweMultitool.Core.Operations;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -15,8 +14,6 @@ public static class ScriptCommand
 {
     /// <summary>The extensions the five games use for the same container format.</summary>
     private static readonly string[] Extensions = ["*.sb2", "*.sb3", "*.sd2", "*.sbt"];
-
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     public static Command Create()
     {
@@ -102,7 +99,7 @@ public static class ScriptCommand
         var skipped = 0;
         var failed = 0;
         var verbs = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var merged = tsv is null ? null : new StringBuilder("file\tkind\tline\ttext\n");
+        var merged = tsv is null ? null : new StringBuilder(ScriptTableExport.TsvHeader);
 
         foreach (var file in files)
         {
@@ -177,26 +174,22 @@ public static class ScriptCommand
 
             if (output is not null)
             {
-                WriteText(table, input, file, output);
+                ScriptExportOperation.Execute(new ScriptExportRequest(
+                    table, Destination(input, file, output, ".txt")));
             }
 
             if (json is not null)
             {
-                WriteJson(table, input, file, json);
+                ScriptExportOperation.Execute(new ScriptExportRequest(
+                    table, Destination(input, file, json, ".json"), asJson: true));
             }
 
-            merged?.Append(BuildTsv(table, input, file));
+            merged?.Append(ScriptTableExport.TsvRows(table, Relative(input, file)));
         }
 
         if (merged is not null)
         {
-            var directory = Path.GetDirectoryName(Path.GetFullPath(tsv!));
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            File.WriteAllText(tsv!, merged.ToString());
+            ScriptExportOperation.Execute(new ScriptExportRequest(merged.ToString(), tsv!));
             AnsiConsole.MarkupLine($"Wrote [green]{lines}[/] line(s) to {Markup.Escape(tsv!)}");
         }
 
@@ -251,63 +244,6 @@ public static class ScriptCommand
 
             verbs[verb] = verbs.TryGetValue(verb, out var count) ? count + 1 : 1;
         }
-    }
-
-    private static void WriteText(ScriptTable table, string input, string file, string output)
-    {
-        var destination = Destination(input, file, output, ".txt");
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        File.WriteAllText(destination, table.ToText());
-    }
-
-    private static void WriteJson(ScriptTable table, string input, string file, string output)
-    {
-        var lines = new JsonArray();
-        foreach (var line in table.Lines)
-        {
-            var fields = new JsonArray();
-            foreach (var field in line.Fields)
-            {
-                fields.Add(JsonValue.Create(field));
-            }
-
-            lines.Add(new JsonObject
-            {
-                ["index"] = line.Index,
-                ["text"] = line.Text,
-                ["fields"] = fields
-            });
-        }
-
-        var document = new JsonObject
-        {
-            ["name"] = table.Name,
-            ["kind"] = table.Kind.ToString(),
-            ["lineCount"] = table.Lines.Count,
-            ["lines"] = lines
-        };
-
-        var destination = Destination(input, file, output, ".json");
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        File.WriteAllText(destination, document.ToJsonString(JsonOptions));
-    }
-
-    /// <summary>One row per line, so five games' dialogue lands in a single greppable file.</summary>
-    private static StringBuilder BuildTsv(ScriptTable table, string input, string file)
-    {
-        var relative = Relative(input, file);
-        var builder = new StringBuilder();
-
-        foreach (var line in table.Lines)
-        {
-            builder.Append(relative).Append('\t')
-                .Append(table.Kind).Append('\t')
-                .Append(line.Index).Append('\t')
-                // The text is already tab-separated, so its own tabs would break the columns.
-                .Append(line.Text.Replace('\t', ' ')).Append('\n');
-        }
-
-        return builder;
     }
 
     private static string Destination(string input, string file, string output, string extension)

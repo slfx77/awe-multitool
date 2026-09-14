@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Security.Cryptography;
 using AweMultitool.CLI;
 using AweMultitool.Core.Formats.Audio;
 using AweMultitool.Core.Operations;
@@ -141,9 +142,64 @@ public sealed class AudioExportOperationTests : IDisposable
         Assert.Equal(OperationJobOutcome.Completed, result.Outcome);
         Assert.True(Assert.Single(result.Results).Result);
         Assert.Equal(payload, await File.ReadAllBytesAsync(Path.Combine(output, "voice.wav"), token));
-        Assert.Throws<ObjectDisposedException>(() => reader.Read(reference));
+        Assert.Throws<ObjectDisposedException>(() => reader.OpenRead(reference));
         using var exclusive = File.Open(reference.SourcePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         Assert.Equal(17 + payload.Length + 5, exclusive.Length);
+    }
+
+    /// <summary>Real GUI-range export stays below a full-payload allocation and can publish over its retained source path.</summary>
+    /// <returns>Completion after exact hashing, bounded allocation and source cursor retention are checked.</returns>
+    [Fact]
+    public async Task LargeRangeExportIsBoundedAndCanReplaceItsSource()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var source = CreateLargeWave();
+        byte[] expected;
+        using (var original = File.OpenRead(source)) expected = SHA256.HashData(original);
+        var reference = new AudioRef
+        {
+            Origin = AudioOrigin.LooseFile, SourcePath = source, Name = "large", Length = (int)new FileInfo(source).Length
+        };
+        await using var reader = new AudioExportReadSession();
+        var allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
+        Assert.True(await new AudioExportOperation().ExecuteAsync(
+            new AudioExportRequest(reader, reference, _root, "large"), token));
+        var allocated = GC.GetTotalAllocatedBytes(precise: true) - allocatedBefore;
+        Assert.True(allocated < 4 * 1024 * 1024, $"Export allocated {allocated} bytes for an 8 MiB sound.");
+        using (var output = File.OpenRead(source)) Assert.Equal(expected, SHA256.HashData(output));
+        using (var retained = reader.OpenRead(reference)) Assert.Equal(expected, SHA256.HashData(retained));
+        Assert.Single(Directory.GetFiles(_root));
+    }
+
+    /// <summary>Cataloging and CLI listing an 8 MiB sound allocate metadata instead of the sample payload.</summary>
+    [Fact]
+    public void LargeCatalogAndCliListingDoNotBufferSamples()
+    {
+        var source = CreateLargeWave();
+        var output = Path.Combine(_root, "unused-output");
+        var allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
+        var catalog = AudioCatalog.Scan(_root, TestContext.Current.CancellationToken);
+        Assert.Equal(0, AudioCommand.Execute(source, output, true, false, TestContext.Current.CancellationToken));
+        var allocated = GC.GetTotalAllocatedBytes(precise: true) - allocatedBefore;
+        Assert.True(allocated < 4 * 1024 * 1024, $"Metadata paths allocated {allocated} bytes for an 8 MiB sound.");
+        var item = Assert.Single(Assert.Single(catalog).Live);
+        Assert.Equal(8 * 1024 * 1024, item.Info!.FrameCount);
+        Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>Creates a large zero-filled sample extent using one tiny WAVE header.</summary>
+    /// <returns>A real seekable WAVE path owned by this test instance.</returns>
+    private string CreateLargeWave()
+    {
+        const int samples = 8 * 1024 * 1024;
+        var bytes = WaveTestData.Create(0);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(4), samples + 36);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(40), samples);
+        var source = Path.Combine(_root, "large.wav");
+        using var output = File.Create(source);
+        output.Write(bytes);
+        output.SetLength(samples + 44);
+        return source;
     }
 
     /// <summary>Writes a captured byte range between unrelated prefix/suffix bytes, without requiring an OMT parser fixture.</summary>

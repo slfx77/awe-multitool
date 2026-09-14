@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using System.Text.Json.Serialization;
+using AweMultitool.Core.BinaryIO;
 
 namespace AweMultitool.Core.Formats.Audio;
 
@@ -112,12 +113,42 @@ public sealed class WaveFile
     /// <returns>The legacy format, chunk and duration metadata together with separately admitted display timing.</returns>
     /// <exception cref="InvalidDataException">The payload is not WAVE or lacks a readable required format/data chunk.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An invalid chunk extent exceeds the supplied span.</exception>
-    public static WaveFile Read(ReadOnlySpan<byte> data)
+    public static WaveFile Read(ReadOnlySpan<byte> data) => Read(new BorrowedBinaryReader(data));
+
+    /// <summary>Reads WAVE metadata without loading sample data or unused chunk bodies.</summary>
+    /// <param name="borrowedSeekablePayload">A readable, seekable payload beginning at its current position; its remaining length bounds parsing.</param>
+    /// <param name="cancellationToken">Cancels metadata reads and table traversal.</param>
+    /// <returns>The same metadata as the span parser, with payload-relative signed 32-bit data fields.</returns>
+    /// <remarks>The caller retains ownership. The incoming position is restored after success, cancellation or failure.</remarks>
+    /// <exception cref="ArgumentException">The stream is not readable and seekable.</exception>
+    /// <exception cref="InvalidDataException">The payload is not WAVE or lacks required metadata.</exception>
+    /// <exception cref="OverflowException">A data offset exceeds the existing signed 32-bit metadata contract.</exception>
+    public static WaveFile Read(Stream borrowedSeekablePayload, CancellationToken cancellationToken = default)
     {
-        if (!IsWave(data))
+        var reader = new BorrowedBinaryReader(borrowedSeekablePayload, cancellationToken);
+        var incomingPosition = borrowedSeekablePayload.Position;
+        try
         {
-            throw new InvalidDataException("Not a RIFF WAVE payload.");
+            return Read(reader);
         }
+        finally
+        {
+            borrowedSeekablePayload.Position = incomingPosition;
+        }
+    }
+
+    /// <summary>Parses the common metadata projection from bounded ranges of either source representation.</summary>
+    /// <param name="reader">The borrowed payload accessor; no returned object retains it.</param>
+    /// <returns>Legacy fields and separately admitted display timing.</returns>
+    private static WaveFile Read(BorrowedBinaryReader reader)
+    {
+        reader.CheckCancellation();
+        Span<byte> header = stackalloc byte[16];
+        if (reader.Length < 12)
+            throw new InvalidDataException("Not a RIFF WAVE payload.");
+        reader.Read(0, header[..12]);
+        if (!IsWave(header[..12]))
+            throw new InvalidDataException("Not a RIFF WAVE payload.");
 
         WaveFormat format = default;
         var dataOffset = -1;
@@ -127,8 +158,8 @@ public sealed class WaveFile
         var formatChunks = 0;
         var dataChunks = 0;
         var factChunks = 0;
-        var declaredLength = DeclaredLength(data);
-        var displayTimingValid = declaredLength >= 12 && declaredLength <= data.Length;
+        var declaredLength = (long)BinaryPrimitives.ReadUInt32LittleEndian(header[4..]) + 8;
+        var displayTimingValid = declaredLength >= 12 && declaredLength <= reader.Length;
         var seenFormat = false;
         var loops = new List<WaveLoop>();
         var cues = new List<WaveCue>();
@@ -136,14 +167,15 @@ public sealed class WaveFile
         var info = new Dictionary<string, string>(StringComparer.Ordinal);
         var order = new List<string>();
 
-        var position = 12;
-        while (position + 8 <= data.Length)
+        long position = 12;
+        while (position + 8 <= reader.Length)
         {
-            var id = Encoding.ASCII.GetString(data.Slice(position, 4));
-            var size = (int)BinaryPrimitives.ReadUInt32LittleEndian(data[(position + 4)..]);
+            reader.Read(position, header[..8]);
+            var id = Encoding.ASCII.GetString(header[..4]);
+            var size = (int)BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
             var bodyStart = position + 8;
 
-            if (size < 0 || bodyStart + size > data.Length)
+            if (!IsCompleteBody(bodyStart, size, reader.Length))
             {
                 // A final chunk whose declared size overruns the payload means the stream was cut
                 // short. Everything already parsed is still good, so stop rather than throw.
@@ -151,7 +183,6 @@ public sealed class WaveFile
                 break;
             }
 
-            var body = data.Slice(bodyStart, size);
             order.Add(id.TrimEnd());
 
             // Legacy parsing walks the supplied span. Display timing must belong to the declared
@@ -163,12 +194,13 @@ public sealed class WaveFile
             switch (id)
             {
                 case "fmt ":
-                    format = ReadFormat(body);
+                    reader.Read(bodyStart, header[..Math.Min(size, 16)]);
+                    format = ReadFormat(header[..Math.Min(size, 16)]);
                     seenFormat = true;
                     formatChunks++;
                     break;
                 case "data":
-                    dataOffset = bodyStart;
+                    dataOffset = checked((int)bodyStart);
                     dataLength = size;
                     dataChunks++;
                     break;
@@ -176,19 +208,20 @@ public sealed class WaveFile
                     factChunks++;
                     if (size >= 4)
                     {
-                        displayFactFrames = BinaryPrimitives.ReadUInt32LittleEndian(body);
+                        reader.Read(bodyStart, header[..4]);
+                        displayFactFrames = BinaryPrimitives.ReadUInt32LittleEndian(header);
                         factCount = (int)displayFactFrames.Value;
                     }
                     else displayTimingValid = false;
                     break;
                 case "smpl":
-                    ReadSampleLoops(body, loops);
+                    ReadSampleLoops(reader, bodyStart, size, loops);
                     break;
                 case "cue ":
-                    ReadCuePoints(body, cues);
+                    ReadCuePoints(reader, bodyStart, size, cues);
                     break;
                 case "LIST":
-                    ReadList(body, info, labels);
+                    ReadList(reader, bodyStart, size, info, labels);
                     break;
             }
 
@@ -206,6 +239,7 @@ public sealed class WaveFile
             throw new InvalidDataException("RIFF WAVE payload has no 'data' chunk.");
         }
 
+        reader.CheckCancellation();
         return new WaveFile
         {
             Format = format,
@@ -226,6 +260,9 @@ public sealed class WaveFile
         };
     }
 
+    /// <summary>Projects the existing fixed 16-byte format header and preserves unknown tag handling.</summary>
+    /// <param name="body">At most the format bytes consumed by the legacy reader.</param>
+    /// <returns>The original signed-rate and format fields.</returns>
     private static WaveFormat ReadFormat(ReadOnlySpan<byte> body)
     {
         if (body.Length < 16)
@@ -243,86 +280,94 @@ public sealed class WaveFile
             BinaryPrimitives.ReadUInt16LittleEndian(body[14..]));
     }
 
-    /// <summary>Reads the loop table that follows the 36-byte <c>smpl</c> preamble.</summary>
-    private static void ReadSampleLoops(ReadOnlySpan<byte> body, List<WaveLoop> loops)
+    /// <summary>Checks a declared body while retaining the span parser's signed-size and overflowing-slice failure rules.</summary>
+    /// <param name="start">The body offset relative to its containing payload.</param>
+    /// <param name="size">The legacy signed chunk size.</param>
+    /// <param name="length">The containing payload length.</param>
+    /// <returns>False for a truncated or negative-sized body.</returns>
+    private static bool IsCompleteBody(long start, int size, long length)
     {
-        if (body.Length < 36)
-        {
-            return;
-        }
+        if (size < 0) return false;
+        if (size <= length - start) return true;
+        if (start <= int.MaxValue && size > int.MaxValue - start)
+            throw new ArgumentOutOfRangeException(nameof(size), "The metadata extent exceeds its signed span range.");
+        return false;
+    }
 
-        var count = (int)BinaryPrimitives.ReadUInt32LittleEndian(body[28..]);
-        var position = 36;
-        for (var i = 0; i < count && position + 24 <= body.Length; i++, position += 24)
+    /// <summary>Reads only the loop records declared after the 36-byte sample preamble.</summary>
+    /// <param name="reader">The borrowed payload accessor.</param>
+    /// <param name="start">The sample chunk's body offset.</param>
+    /// <param name="length">Its validated declared length.</param>
+    /// <param name="loops">The ordered output, retaining duplicate loop records.</param>
+    private static void ReadSampleLoops(BorrowedBinaryReader reader, long start, int length, List<WaveLoop> loops)
+    {
+        if (length < 36) return;
+        Span<byte> record = stackalloc byte[24];
+        reader.Read(start + 28, record[..4]);
+        var count = (int)BinaryPrimitives.ReadUInt32LittleEndian(record);
+        long position = 36;
+        for (var i = 0; i < count && position + 24 <= length; i++, position += 24)
         {
+            reader.Read(start + position, record);
             loops.Add(new WaveLoop(
-                (int)BinaryPrimitives.ReadUInt32LittleEndian(body[(position + 8)..]),
-                (int)BinaryPrimitives.ReadUInt32LittleEndian(body[(position + 12)..]),
-                (int)BinaryPrimitives.ReadUInt32LittleEndian(body[(position + 4)..]),
-                (int)BinaryPrimitives.ReadUInt32LittleEndian(body[(position + 20)..])));
+                (int)BinaryPrimitives.ReadUInt32LittleEndian(record[8..]),
+                (int)BinaryPrimitives.ReadUInt32LittleEndian(record[12..]),
+                (int)BinaryPrimitives.ReadUInt32LittleEndian(record[4..]),
+                (int)BinaryPrimitives.ReadUInt32LittleEndian(record[20..])));
         }
     }
 
-    /// <summary>Reads <c>cue </c> points; the label arrives separately from an <c>adtl</c> list.</summary>
-    private static void ReadCuePoints(ReadOnlySpan<byte> body, List<WaveCue> cues)
+    /// <summary>Reads complete cue records; labels are resolved after all chunks have been visited.</summary>
+    /// <param name="reader">The borrowed payload accessor.</param>
+    /// <param name="start">The cue chunk's body offset.</param>
+    /// <param name="length">Its validated declared length.</param>
+    /// <param name="cues">The ordered cue output, including duplicate identifiers.</param>
+    private static void ReadCuePoints(BorrowedBinaryReader reader, long start, int length, List<WaveCue> cues)
     {
-        if (body.Length < 4)
+        if (length < 4) return;
+        Span<byte> record = stackalloc byte[24];
+        reader.Read(start, record[..4]);
+        var count = (int)BinaryPrimitives.ReadUInt32LittleEndian(record);
+        long position = 4;
+        for (var i = 0; i < count && position + 24 <= length; i++, position += 24)
         {
-            return;
-        }
-
-        var count = (int)BinaryPrimitives.ReadUInt32LittleEndian(body);
-        var position = 4;
-        for (var i = 0; i < count && position + 24 <= body.Length; i++, position += 24)
-        {
+            reader.Read(start + position, record);
             cues.Add(new WaveCue(
-                (int)BinaryPrimitives.ReadUInt32LittleEndian(body[position..]),
-                // Byte 20 is the sample offset within the data chunk; byte 4 is a play-order position
-                // that is only meaningful for segmented streams.
-                (int)BinaryPrimitives.ReadUInt32LittleEndian(body[(position + 20)..]),
-                ""));
+                (int)BinaryPrimitives.ReadUInt32LittleEndian(record),
+                (int)BinaryPrimitives.ReadUInt32LittleEndian(record[20..]), ""));
         }
     }
 
-    /// <summary>Dispatches a <c>LIST</c> by its sub-type: <c>INFO</c> credits or <c>adtl</c> labels.</summary>
-    private static void ReadList(
-        ReadOnlySpan<byte> body, Dictionary<string, string> info, Dictionary<int, string> labels)
+    /// <summary>Reads recognized INFO strings and adtl labels while skipping unreported LIST bodies.</summary>
+    /// <param name="reader">The borrowed payload accessor.</param>
+    /// <param name="bodyStart">The LIST body offset.</param>
+    /// <param name="length">The validated LIST length.</param>
+    /// <param name="info">The metadata map; later duplicate tags replace earlier values.</param>
+    /// <param name="labels">The cue-label map; later duplicate identifiers replace earlier values.</param>
+    private static void ReadList(BorrowedBinaryReader reader, long bodyStart, int length,
+        Dictionary<string, string> info, Dictionary<int, string> labels)
     {
-        if (body.Length < 4)
+        if (length < 4) return;
+        Span<byte> header = stackalloc byte[8];
+        reader.Read(bodyStart, header[..4]);
+        var kind = Encoding.ASCII.GetString(header[..4]);
+        long position = 4;
+        while (position + 8 <= length)
         {
-            return;
-        }
-
-        var kind = Encoding.ASCII.GetString(body[..4]);
-        var position = 4;
-
-        while (position + 8 <= body.Length)
-        {
-            var id = Encoding.ASCII.GetString(body.Slice(position, 4));
-            var size = (int)BinaryPrimitives.ReadUInt32LittleEndian(body[(position + 4)..]);
+            reader.Read(bodyStart + position, header);
+            var id = Encoding.ASCII.GetString(header[..4]);
+            var size = (int)BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
             var start = position + 8;
-            if (size < 0 || start + size > body.Length)
-            {
-                break;
-            }
-
-            var entry = body.Slice(start, size);
+            if (!IsCompleteBody(start, size, length)) break;
             if (kind == "INFO")
-            {
-                info[id.TrimEnd()] = ReadCString(entry);
-            }
+                info[id.TrimEnd()] = reader.ReadLatin1(bodyStart + start, size, stopAtNull: true, trim: true);
             else if (kind == "adtl" && id == "labl" && size >= 4)
             {
-                labels[(int)BinaryPrimitives.ReadUInt32LittleEndian(entry)] = ReadCString(entry[4..]);
+                reader.Read(bodyStart + start, header[..4]);
+                var idValue = (int)BinaryPrimitives.ReadUInt32LittleEndian(header);
+                labels[idValue] = reader.ReadLatin1(bodyStart + start + 4, size - 4, stopAtNull: true, trim: true);
             }
-
             position = start + size + (size & 1);
         }
-    }
-
-    private static string ReadCString(ReadOnlySpan<byte> body)
-    {
-        var end = body.IndexOf((byte)0);
-        return Encoding.Latin1.GetString(end < 0 ? body : body[..end]).Trim();
     }
 }

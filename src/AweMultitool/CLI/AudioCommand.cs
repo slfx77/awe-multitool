@@ -56,7 +56,7 @@ public static class AudioCommand
     /// <param name="output">The root used by the existing loose and container output layout.</param>
     /// <param name="list">Whether to report sounds without creating output files.</param>
     /// <param name="metadata">Whether to print loop, cue and INFO metadata.</param>
-    /// <param name="cancellationToken">Checked before discovery and at existing source and chunk boundaries.</param>
+    /// <param name="cancellationToken">Cancels discovery, bounded metadata reads and copying before output publication.</param>
     /// <returns>Zero on success, or one for a missing or unrecognized direct input or a counted malformed sound.</returns>
     /// <exception cref="OperationCanceledException">Cancellation is observed at a workflow boundary.</exception>
     /// <exception cref="IOException">An uncaught source read or output write fails.</exception>
@@ -90,34 +90,44 @@ public static class AudioCommand
         var looseNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var containerNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "loose" };
 
+        using var reader = new AudioExportReadSession();
+        Span<byte> header = stackalloc byte[12];
         foreach (var file in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var data = File.ReadAllBytes(file);
+            using var source = reader.OpenSource(file);
+            var probed = source.ReadAtLeast(header, header.Length, false);
+            source.Position = 0;
 
             // Extensions select candidates only. A shipped .sbv is an ordinary RIFF WAVE file, and
             // a direct file with any extension keeps the format-sniffing behavior this verb had.
-            if (WaveFile.IsWave(data))
+            if (WaveFile.IsWave(header[..probed]))
             {
                 var name = Path.GetFileNameWithoutExtension(file);
                 var displayName = name;
                 var looseDestination = output;
 
+                if (source.Length > int.MaxValue)
+                    throw new IOException("The audio payload exceeds the supported signed 32-bit length.");
+                var reference = new AudioRef
+                {
+                    Origin = AudioOrigin.LooseFile, SourcePath = file, Name = name,
+                    RelativePath = Path.GetRelativePath(input, file), Length = (int)source.Length
+                };
                 if (directoryInput)
                 {
-                    var reference = AudioCatalog.DescribeLoose(input, file, data);
                     displayName = reference.RelativePath;
                     name = AudioExportLayout.LooseName(reference, looseNames);
                     looseDestination = Path.Combine(output, "loose");
                 }
 
                 failed += Report(
-                    data, displayName, name, looseDestination, list, metadata,
-                    ref total, ref duration, ref looping);
+                    source, new AudioExportRequest(reader, reference, looseDestination, name),
+                    displayName, list, metadata, ref total, ref duration, ref looping, cancellationToken);
                 continue;
             }
 
-            if (!OmtFile.IsOmt(data))
+            if (!OmtFile.IsOmt(header[..probed]))
             {
                 if (!directoryInput)
                 {
@@ -129,7 +139,7 @@ public static class AudioCommand
                 continue;
             }
 
-            var entries = OmtFile.GetFileList(data)
+            var entries = OmtFile.Read(source, cancellationToken).Entries
                 .Where(entry => entry.Directory == OmtFile.WaveType)
                 .ToList();
 
@@ -147,12 +157,15 @@ public static class AudioCommand
             foreach (var entry in entries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var payload = data.AsSpan((int)entry.Offset, (int)entry.Size).ToArray();
-                failed += Report(
-                    payload, entry.Name,
-                    AudioExportLayout.SoundName(entry.Name, soundNames),
-                    destination, list, metadata,
-                    ref total, ref duration, ref looping);
+                var reference = new AudioRef
+                {
+                    Origin = AudioOrigin.LiveChunk, SourcePath = file, Name = entry.Name,
+                    ChunkId = entry.Id, Offset = (int)entry.Offset, Length = (int)entry.Size
+                };
+                using var payload = reader.OpenRead(reference);
+                failed += Report(payload, new AudioExportRequest(reader, reference, destination,
+                    AudioExportLayout.SoundName(entry.Name, soundNames)), entry.Name, list, metadata,
+                    ref total, ref duration, ref looping, cancellationToken);
             }
         }
 
@@ -167,25 +180,25 @@ public static class AudioCommand
     }
 
     /// <summary>Validates and reports one sound, then delegates its optional raw write to the common operation.</summary>
-    /// <param name="payload">The already read complete RIFF payload.</param>
+    /// <param name="payload">A borrowed bounded RIFF cursor; reading metadata leaves its position unchanged.</param>
+    /// <param name="request">The same retained source occurrence and planned output used for the optional write.</param>
     /// <param name="displayName">The unchanged diagnostic label.</param>
-    /// <param name="outputName">The caller's planned relative output name without .wav.</param>
-    /// <param name="output">The planned destination directory.</param>
     /// <param name="list">Whether writing is disabled.</param>
     /// <param name="metadata">Whether to print authored metadata.</param>
     /// <param name="total">The running count of successfully parsed sounds.</param>
     /// <param name="duration">The accumulated duration of parsed sounds.</param>
     /// <param name="looping">The count of parsed sounds with loop metadata.</param>
+    /// <param name="cancellationToken">Cancels bounded metadata reads and staged output before publication.</param>
     /// <returns>One for the existing InvalidDataException parse failure; otherwise zero.</returns>
     /// <exception cref="IOException">The common writer cannot complete the output.</exception>
     private static int Report(
-        byte[] payload, string displayName, string outputName, string output, bool list, bool metadata,
-        ref int total, ref TimeSpan duration, ref int looping)
+        Stream payload, AudioExportRequest request, string displayName, bool list, bool metadata,
+        ref int total, ref TimeSpan duration, ref int looping, CancellationToken cancellationToken)
     {
         WaveFile wave;
         try
         {
-            wave = WaveFile.Read(payload);
+            wave = WaveFile.Read(payload, cancellationToken);
         }
         catch (InvalidDataException ex)
         {
@@ -217,7 +230,7 @@ public static class AudioCommand
             return 0;
         }
 
-        AudioExportOperation.Execute(new AudioExportRequest(payload, output, outputName));
+        AudioExportOperation.Execute(request, cancellationToken);
         return 0;
     }
 

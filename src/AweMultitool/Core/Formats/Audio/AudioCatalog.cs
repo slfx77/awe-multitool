@@ -1,6 +1,7 @@
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Omt;
+using Slfx77.Multitool.Core.IO;
 
 namespace AweMultitool.Core.Formats.Audio;
 
@@ -15,38 +16,27 @@ public static class AudioCatalog
         var sources = new List<AudioSource>();
         var loose = new List<AudioRef>();
 
+        Span<byte> header = stackalloc byte[12];
         foreach (var file in AudioFileIndex.Enumerate(root, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
 
             try
             {
-                // Identify from a twelve-byte header before committing to the payload. The sweep walks
-                // every audio candidate in the install, so reading each one in full merely to test two
-                // signatures made peak memory scale with the corpus rather than with the file actually
-                // wanted. Twelve bytes covers both checks: RIFF/WAVE needs twelve, the OMT tag eight.
-                Span<byte> header = stackalloc byte[12];
-                int probed;
-                using (var probe = File.OpenRead(file))
-                {
-                    probed = probe.ReadAtLeast(header, header.Length, false);
-                }
-
+                // Metadata cursors skip sample bodies and retain the same source handle for every chunk.
+                using var source = File.OpenRead(file);
+                var probed = source.ReadAtLeast(header, header.Length, false);
+                source.Position = 0;
                 var isWave = probed >= 12 && WaveFile.IsWave(header);
                 var isOmt = !isWave && probed >= 8 && OmtFile.IsOmt(header[..8]);
-                if (!isWave && !isOmt)
-                {
-                    continue;
-                }
-
-                var data = File.ReadAllBytes(file);
+                if (!isWave && !isOmt) continue;
                 if (isWave)
                 {
-                    loose.Add(DescribeLoose(root, file, data));
+                    loose.Add(DescribeLoose(root, file, source, cancellationToken));
                     continue;
                 }
 
-                var live = ReadLive(file, data);
+                var live = ReadLive(file, source, cancellationToken);
                 if (live.Count > 0)
                 {
                     sources.Add(new AudioSource
@@ -113,6 +103,30 @@ public static class AudioCatalog
         return found;
     }
 
+    /// <summary>Indexes live audio through a retained container handle without loading its sound payloads.</summary>
+    /// <param name="omtPath">The original catalog source path.</param>
+    /// <param name="source">The borrowed file whose complete container begins at position zero.</param>
+    /// <param name="cancellationToken">Cancels directory and per-sound metadata reads.</param>
+    /// <returns>The same ordered occurrence identities and metadata as the span overload.</returns>
+    public static IReadOnlyList<AudioRef> ReadLive(string omtPath, FileStream source,
+        CancellationToken cancellationToken = default)
+    {
+        var found = new List<AudioRef>();
+        foreach (var entry in OmtFile.Read(source, cancellationToken).Entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (entry.Directory != OmtFile.WaveType) continue;
+            using var payload = new ReadOnlyFileRangeStream(source.SafeFileHandle, entry.Offset, entry.Size);
+            found.Add(new AudioRef
+            {
+                Origin = AudioOrigin.LiveChunk, SourcePath = omtPath, Name = entry.Name,
+                ChunkId = entry.Id, Offset = (int)entry.Offset, Length = (int)entry.Size,
+                Info = Describe(payload, cancellationToken)
+            });
+        }
+        return found;
+    }
+
     /// <summary>Carves a container's free space and keeps what decoded as a sound.</summary>
     /// <remarks>Expensive; call per container on demand, never across the install during a scan.</remarks>
     public static IReadOnlyList<AudioRef> Recover(string omtPath, ReadOnlySpan<byte> data)
@@ -155,19 +169,41 @@ public static class AudioCatalog
         return AudioPayloadReader.ReadExactly(handle, item.Offset, item.Length);
     }
 
-    internal static AudioRef DescribeLoose(string root, string path, ReadOnlySpan<byte> payload)
+    /// <summary>Describes existing borrowed bytes with the original loose-file identity and layout.</summary>
+    /// <param name="root">The opened source root.</param>
+    /// <param name="path">The original source pathname.</param>
+    /// <param name="payload">The borrowed complete WAVE payload.</param>
+    /// <returns>The same reference used by source browsing and output planning.</returns>
+    internal static AudioRef DescribeLoose(string root, string path, ReadOnlySpan<byte> payload) =>
+        LooseReference(root, path, payload.Length, Describe(payload));
+
+    /// <summary>Describes a loose sound without reading sample data into a managed buffer.</summary>
+    /// <param name="root">The opened source root.</param>
+    /// <param name="path">The original source pathname.</param>
+    /// <param name="payload">A borrowed seekable WAVE stream positioned at the payload start.</param>
+    /// <param name="cancellationToken">Cancels metadata reads without taking ownership of the stream.</param>
+    /// <returns>The original reference and nullable malformed-input metadata.</returns>
+    internal static AudioRef DescribeLoose(string root, string path, Stream payload,
+        CancellationToken cancellationToken = default)
     {
-        var relative = Path.GetRelativePath(root, path);
-        return new AudioRef
-        {
-            Origin = AudioOrigin.LooseFile,
-            SourcePath = path,
-            RelativePath = relative,
-            Name = Path.GetFileNameWithoutExtension(path),
-            Length = payload.Length,
-            Info = Describe(payload)
-        };
+        var length = payload.Length - payload.Position;
+        if (length > int.MaxValue)
+            throw new IOException("The audio payload exceeds the supported signed 32-bit length.");
+        return LooseReference(root, path, (int)length, Describe(payload, cancellationToken));
     }
+
+    /// <summary>Projects source identity independently of how metadata was read.</summary>
+    /// <param name="root">The original catalog root.</param>
+    /// <param name="path">The source file retaining its exact relative path.</param>
+    /// <param name="length">The declared captured payload length.</param>
+    /// <param name="info">Parsed metadata, or null for the existing malformed-input policy.</param>
+    /// <returns>A loose-file reference carrying no sample bytes.</returns>
+    private static AudioRef LooseReference(string root, string path, int length, AudioInfo? info) => new()
+    {
+        Origin = AudioOrigin.LooseFile, SourcePath = path,
+        RelativePath = Path.GetRelativePath(root, path), Name = Path.GetFileNameWithoutExtension(path),
+        Length = length, Info = info
+    };
 
     /// <summary>Projects one already-read WAVE into legacy catalog facts and optional display timing.</summary>
     /// <param name="payload">The existing scan's complete WAVE bytes; no additional read or decode is performed.</param>
@@ -176,20 +212,29 @@ public static class AudioCatalog
     {
         try
         {
-            var wave = WaveFile.Read(payload);
-            return new AudioInfo(
-                wave.Format,
-                wave.Duration,
-                wave.FrameCount,
-                wave.Loops.Count,
-                wave.Cues.Count,
-                WaveLoopRenderer.CanRender(wave)) { DisplayDuration = wave.DisplayDuration };
+            return Describe(WaveFile.Read(payload));
         }
         catch (Exception ex) when (ex is InvalidDataException or ArgumentOutOfRangeException)
         {
             return null;
         }
     }
+
+    /// <summary>Preserves nullable catalog facts while reading only bounded WAVE metadata.</summary>
+    /// <param name="payload">The borrowed seekable payload.</param>
+    /// <param name="cancellationToken">Cancels metadata access; cancellation is never treated as malformed audio.</param>
+    /// <returns>The same optional metadata as the span path.</returns>
+    private static AudioInfo? Describe(Stream payload, CancellationToken cancellationToken)
+    {
+        try { return Describe(WaveFile.Read(payload, cancellationToken)); }
+        catch (Exception error) when (error is InvalidDataException or ArgumentOutOfRangeException) { return null; }
+    }
+
+    /// <summary>Projects parsed metadata into unchanged catalog duration and playback eligibility fields.</summary>
+    /// <param name="wave">The format-specific metadata parsed without retaining sample bytes.</param>
+    /// <returns>Legacy facts plus explicit optional display timing.</returns>
+    private static AudioInfo Describe(WaveFile wave) => new(wave.Format, wave.Duration, wave.FrameCount,
+        wave.Loops.Count, wave.Cues.Count, WaveLoopRenderer.CanRender(wave)) { DisplayDuration = wave.DisplayDuration };
 
     private static TimeSpan Total(IReadOnlyList<AudioRef> sounds)
     {

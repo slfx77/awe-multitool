@@ -20,7 +20,7 @@ internal sealed class AudioExportRequest
         OutputName = outputName;
     }
 
-    /// <summary>Captures an occurrence that will be read completely before its destination is touched.</summary>
+    /// <summary>Captures an occurrence copied through a bounded cursor before publishing its destination.</summary>
     /// <param name="reader">The independently owned batch reader, borrowed until the job drains.</param>
     /// <param name="reference">The source file, offset and length admitted for this item.</param>
     /// <param name="outputDirectory">The caller's planned destination directory.</param>

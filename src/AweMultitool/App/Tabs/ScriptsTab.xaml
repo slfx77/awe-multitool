@@ -212,6 +212,12 @@
                             <Button x:Name="ExportAllButton"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportAll_Click" loc:UiText.Resources="Content=Gui.ScriptsTab.ExportAllButton.Content" />
+                            <Button x:Name="CancelExportButton" Visibility="Collapsed"
+                                    HorizontalAlignment="Stretch" Click="CancelExport_Click"
+                                    AutomationProperties.AutomationId="Scripts.Export.Cancel"
+                                    loc:UiText.Resources="Content=Archive.CancelExport" />
+                            <ProgressBar x:Name="ExportProgress" Visibility="Collapsed"
+                                         AutomationProperties.AutomationId="Scripts.Export.Progress" />
                             <TextBlock x:Name="ExportStatus"
                                        Style="{StaticResource CaptionTextBlockStyle}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"

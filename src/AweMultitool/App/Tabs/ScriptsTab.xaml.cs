@@ -5,6 +5,8 @@ using AweMultitool.Core.Browsing;
 using Slfx77.Multitool.Core.Browsing;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Script;
+using AweMultitool.Core.Operations;
+using Slfx77.Multitool.WinUI.Operations;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -19,6 +21,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
 {
     private WindowWorkflowContext? _workflowContext;
     private PanelWidthClamp? _panelClamp;
+    private ExportJobPresenter<ScriptExportRequest>? _export;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
     /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
@@ -72,20 +75,48 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             throw new InvalidOperationException("The pane is already bound to another workflow owner.");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
+        _export = new ExportJobPresenter<ScriptExportRequest>(new ScriptExportOperation(),
+            ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
         FilesPanel.Initialize(FilesColumn, FilesSplitter, context.Window.Localization,
             "Gui.ScriptsTab.Files.Text", "Scripts.FilesPanel");
         ItemsPanel.Initialize(ItemsColumn, ItemsSplitter, context.Window.Localization,
             "Scripts.Items", "Scripts.ItemsPanel");
     }
 
-    /// <summary>Drains dialogue reads and native ownership before the window retires its source.</summary>
-    /// <returns>The same asynchronous teardown for repeated disposal requests.</returns>
-    public ValueTask DisposeAsync() => new(_dialogueDisposal ??= DisposeDialogueAudioAsync());
+    /// <summary>Publishes one shutdown marker before retiring exports, dialogue reads and native ownership.</summary>
+    /// <returns>The same asynchronous teardown for repeated or reentrant disposal requests.</returns>
+    public ValueTask DisposeAsync()
+    {
+        if (_dialogueDisposal is not null) return new ValueTask(_dialogueDisposal);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _dialogueDisposal = completion.Task;
+        _ = DisposeWorkflowAsync(completion);
+        return new ValueTask(_dialogueDisposal);
+    }
+
+    /// <summary>Starts independent export and dialogue retirement, then preserves failures from both owners.</summary>
+    /// <param name="completion">The shutdown marker already published to reentrant callers.</param>
+    /// <returns>Completion after accepted writes, source scans, dialogue work and native controls retire.</returns>
+    private async Task DisposeWorkflowAsync(TaskCompletionSource completion)
+    {
+        _disposed = true;
+        Task exports;
+        Task dialogue;
+        try { exports = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
+        catch (Exception exception) { exports = Task.FromException(exception); }
+        try { dialogue = DisposeDialogueAudioAsync(); }
+        catch (Exception exception) { dialogue = Task.FromException(exception); }
+        var drain = Task.WhenAll(exports, dialogue);
+        await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (drain.Exception is { } failures) completion.TrySetException(failures.InnerExceptions);
+        else if (drain.IsCanceled) completion.TrySetCanceled();
+        else completion.TrySetResult();
+    }
 
     /// <summary>Initializes the retained details, width clamp and source binding once for a live pane.</summary>
     /// <param name="sender">The mounted Scripts pane.</param>
     /// <param name="e">The initial loaded notification; retired panes do not acquire owners.</param>
-    private async void OnLoaded(object sender, RoutedEventArgs e)
+    private void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
         if (_disposed) return;
@@ -142,6 +173,8 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         if (_disposed) return;
         await using var lease = _folder?.AcquireCurrent();
         if (lease is null || lease.Snapshot.CancellationToken != cancellationToken) return;
+        // Parsed export inputs remain valid independently; only obsolete native presentation is cleared.
+        _export?.ClearPresentation();
         using var scan = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _scriptsLifetime.Token);
         var token = scan.Token;
         BeginDialogueSource(cancellationToken);

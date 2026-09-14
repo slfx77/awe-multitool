@@ -18,6 +18,7 @@ namespace AweMultitool;
 public sealed partial class AudioTab : UserControl, IAsyncDisposable
 {
     private WindowWorkflowContext? _workflowContext;
+    private PanelWidthClamp? _panelClamp;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
     /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
@@ -101,6 +102,10 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         _workflowContext = context;
         _displayLanguage = context.Window.Localization.Language;
         _displayLanguage.Changed += OnDisplayLanguageChanged;
+        BrowserPanel.Initialize(ListColumn, BrowserSplitter, context.Window.Localization,
+            "Gui.AudioTab.Sounds.Text", "Audio.BrowserPanel");
+        InspectorPanel.Initialize(SidePanelColumn, InspectorSplitter, context.Window.Localization,
+            "Gui.AudioTab.DetailsPanelItem.Text", "Audio.InspectorPanel", collapseToRight: true);
     }
 
     /// <summary>Retires decoded and prepared audio when the window replaces its source, retaining native volume.</summary>
@@ -129,6 +134,9 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
 
         _disposed = true;
         Loaded -= OnLoaded;
+        _panelClamp?.Dispose();
+        BrowserPanel.Dispose();
+        InspectorPanel.Dispose();
         _media.Failed -= OnPlayerFailed;
         SoundList.SelectionChanged -= SoundList_SelectionChanged;
         AudioGallery.GroupExpansionRequested -= OnGroupExpansionRequested;
@@ -209,7 +217,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             await SearchToolbar.InitializeAsync(AudioGallery, Workflow.Window.Localization,
                 new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Audio"));
             if (_disposed) return;
-            _ = new PanelWidthClamp(ContentColumnsGrid, ListColumn, PlayerColumn, SidePanelColumn);
+            _panelClamp = new PanelWidthClamp(ContentColumnsGrid, ListColumn, PlayerColumn, SidePanelColumn);
 
             _folder = new SharedFolderBinding(
                 Workflow, this, nameof(AudioTab), path => FolderText.Text = path, LoadAsync);

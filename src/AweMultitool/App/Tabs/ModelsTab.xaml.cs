@@ -13,8 +13,6 @@ using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Omt;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Windows.Storage.Pickers;
-using WinRT.Interop;
 using Slfx77.Multitool.Core.Browsing;
 
 namespace AweMultitool;
@@ -88,6 +86,15 @@ public sealed class ContainerEntry : ContainerRow
 /// </summary>
 public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 {
+    private FolderWorkflowContext? _workflowContext;
+
+    /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
+    /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
+    private FolderWorkflowContext Workflow => _workflowContext ??
+        throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
+
+    private static readonly string[] ModelFileExtensions = [".grn", ".gr2", ".glb"];
+    private static readonly string[] AnimationFileExtensions = [".gr2"];
     private readonly LatestOnlyJob _scanJob = new();
     private readonly ObservableCollection<ListRow> _visible = [];
     private List<ListRow> _all = [];
@@ -127,6 +134,22 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _constructed = true;
     }
 
+    /// <summary>Assigns the existing window owner without loading a source or rebuilding this pane.</summary>
+    /// <param name="context">The borrowed workspace and native window services.</param>
+    /// <exception cref="ArgumentNullException">The context is null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane is already disposed.</exception>
+    /// <exception cref="InvalidOperationException">A different window context was already assigned.</exception>
+    internal void BindWorkflow(FolderWorkflowContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (ReferenceEquals(_workflowContext, context)) return;
+        if (_workflowContext is not null)
+            throw new InvalidOperationException("The pane is already bound to another workflow owner.");
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
+        _workflowContext = context;
+    }
+
     // Every async void handler below is wrapped: an exception escaping one has no caller to observe
     // it, so the runtime terminates the application rather than surfacing an error in the UI.
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -149,16 +172,18 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
     }
 
-    private static void Report(Exception ex)
+    /// <summary>Preserves this pane's diagnostic prefix and error resource on its owning window.</summary>
+    /// <param name="ex">The operation failure to report.</param>
+    private void Report(Exception ex)
     {
         Console.WriteLine($"[AweMultitool] ModelsTab: {ex}");
-        MainWindow.Instance?.SetStatusResource("Status.ModelsTabxaml.1", ex.Message);
+        Workflow.Window.SetStatusResource("Status.ModelsTabxaml.1", ex.Message);
     }
 
     /// <summary>Retains the existing source binding for ordinary browsing and the opt-in native route.</summary>
     private void EnsureFolderBinding()
     {
-        _folder ??= new SharedFolderBinding(this, nameof(ModelsTab), path =>
+        _folder ??= new SharedFolderBinding(Workflow, this, nameof(ModelsTab), path =>
         {
             FolderText.Text = path;
             FolderText.Visibility = Visibility.Collapsed;
@@ -284,24 +309,19 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         try
         {
-            var picker = new FileOpenPicker();
-            picker.FileTypeFilter.Add(".grn");
-            picker.FileTypeFilter.Add(".gr2");
-            picker.FileTypeFilter.Add(".glb");
-            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(MainWindow.Instance));
-            var file = await picker.PickSingleFileAsync();
-            if (file is null)
+            var filePath = await Workflow.Window.PickFileAsync(ModelFileExtensions);
+            if (filePath is null || _disposed || Workflow.IsClosing)
             {
                 return;
             }
 
             ModelEntry entry;
-            if (Path.GetExtension(file.Path).Equals(".glb", StringComparison.OrdinalIgnoreCase))
+            if (Path.GetExtension(filePath).Equals(".glb", StringComparison.OrdinalIgnoreCase))
             {
                 entry = new ModelEntry
                 {
-                    Path = file.Path,
-                    DisplayName = Path.GetFileNameWithoutExtension(file.Path),
+                    Path = filePath,
+                    DisplayName = Path.GetFileNameWithoutExtension(filePath),
                     Source = ModelSource.Glb,
                     IsChild = false,
                     Summary = "glTF binary"
@@ -309,16 +329,16 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             }
             else
             {
-                var info = GrannyModelLoader.Inspect(file.Path);
+                var info = GrannyModelLoader.Inspect(filePath);
                 if (!info.HasModel)
                 {
-                    throw new InvalidDataException($"{file.Name} does not contain a renderable model.");
+                    throw new InvalidDataException($"{Path.GetFileName(filePath)} does not contain a renderable model.");
                 }
 
                 entry = new ModelEntry
                 {
-                    Path = file.Path,
-                    DisplayName = Path.GetFileNameWithoutExtension(file.Path),
+                    Path = filePath,
+                    DisplayName = Path.GetFileNameWithoutExtension(filePath),
                     Source = info.IsGranny2 ? ModelSource.Granny2 : ModelSource.Granny1,
                     HasOwnAnimation = info.HasOwnAnimation,
                     IsChild = false,
@@ -331,13 +351,13 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             _scanJob.Cancel();
             await ResetCatalogue();
             _all = [entry];
-            FolderText.Text = file.Path;
+            FolderText.Text = filePath;
             FolderText.Visibility = Visibility.Visible;
             FilterBox.Text = "";
             ApplyFilter();
             ExportAllButton.IsEnabled = true;
             ModelList.SelectedItem = entry;
-            MainWindow.Instance?.SetStatusResource("Status.ModelsTabxaml.2", file.Name);
+            Workflow.Window.SetStatusResource("Status.ModelsTabxaml.2", Path.GetFileName(filePath));
         }
         catch (Exception ex)
         {
@@ -352,7 +372,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         // preventing stale exports, this ensures an older scan cannot leave its selected model on
         // screen while the replacement catalogue is still being built.
         var clearTask = ResetCatalogue();
-        MainWindow.Instance?.SetStatusResource("Status.ModelsTabxaml.3");
+        Workflow.Window.SetStatusResource("Status.ModelsTabxaml.3");
 
         // Start the latest-only job before yielding to the viewer clear, so two folder changes retain
         // their invocation order even if one WebView operation completes before the other.
@@ -373,7 +393,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ApplyFilter();
         ExportAllButton.IsEnabled = scan.Entries.OfType<ModelEntry>().Any();
 
-        MainWindow.Instance?.SetStatusResource("Status.ModelsTabxaml.4", scan.Entries.OfType<ModelEntry>().Count(), scan.Entries.OfType<ContainerEntry>().Count());
+        Workflow.Window.SetStatusResource("Status.ModelsTabxaml.4", scan.Entries.OfType<ModelEntry>().Count(), scan.Entries.OfType<ContainerEntry>().Count());
     }
 
     private Task ResetCatalogue()
@@ -811,21 +831,18 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 return;
             }
 
-            var picker = new FileOpenPicker();
-            picker.FileTypeFilter.Add(".gr2");
-            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(MainWindow.Instance));
-            var file = await picker.PickSingleFileAsync();
-            if (file is null)
+            var filePath = await Workflow.Window.PickFileAsync(AnimationFileExtensions);
+            if (filePath is null || _disposed || Workflow.IsClosing)
             {
                 return;
             }
 
-            if (!GrannyModelLoader.Inspect(file.Path).IsGranny2)
+            if (!GrannyModelLoader.Inspect(filePath).IsGranny2)
             {
-                throw new InvalidDataException($"{file.Name} is not a Granny 2 file.");
+                throw new InvalidDataException($"{Path.GetFileName(filePath)} is not a Granny 2 file.");
             }
 
-            entry.ExplicitAnimationPath = file.Path;
+            entry.ExplicitAnimationPath = filePath;
             PopulateAnimations(selectExplicit: true);
             await ShowSelectedAsync();
         }
@@ -1084,7 +1101,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                         token.ThrowIfCancellationRequested();
                         if (!ReferenceEquals(Volatile.Read(ref _previewCts), cts)) return;
                         _nativePresenter.SetPresentationActive(_presentationActive && Visibility == Visibility.Visible);
-                        MainWindow.Instance?.SetStatusResource("NativeModels.Loaded", entry.DisplayName);
+                        Workflow.Window.SetStatusResource("NativeModels.Loaded", entry.DisplayName);
                         return;
                     }
                 }
@@ -1236,7 +1253,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         if (serial != _browserFallbackSerial || !IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
         if (!_presentationActive) return;
         _resumeBrowserPreview = null;
-        MainWindow.Instance?.SetStatusResource("Status.ModelsTabxaml.5", entry.DisplayName);
+        Workflow.Window.SetStatusResource("Status.ModelsTabxaml.5", entry.DisplayName);
     }
 
     /// <summary>
@@ -1610,13 +1627,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
     }
 
-    private static async Task<string?> PickFolderAsync()
+    /// <summary>Chooses an export directory without replacing the Explore source.</summary>
+    /// <returns>The selected path, or null on dismissal or after this owner starts closing.</returns>
+    private async Task<string?> PickFolderAsync()
     {
-        var picker = new FolderPicker();
-        picker.FileTypeFilter.Add("*");
-        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(MainWindow.Instance));
-        var folder = await picker.PickSingleFolderAsync();
-        return folder?.Path;
+        var folder = await Workflow.Window.PickFolderAsync();
+        return _disposed || Workflow.IsClosing ? null : folder;
     }
 
     private sealed record ModelScanResult(

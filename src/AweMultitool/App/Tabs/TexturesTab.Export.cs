@@ -100,8 +100,8 @@ public sealed partial class TexturesTab
             // The preview already decoded these pixels, so write them rather than decoding again.
             if (_selectedImage is { } image)
             {
-                var folder = await TabChrome.PickFolderAsync();
-                if (folder is null)
+                var folder = await Workflow.Window.PickFolderAsync();
+                if (folder is null || _disposed || Workflow.IsClosing)
                 {
                     return;
                 }
@@ -117,7 +117,7 @@ public sealed partial class TexturesTab
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(TexturesTab), ex);
+            Workflow.Window.ReportFailure(nameof(TexturesTab), ex);
         }
     }
 
@@ -129,7 +129,7 @@ public sealed partial class TexturesTab
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(TexturesTab), ex);
+            Workflow.Window.ReportFailure(nameof(TexturesTab), ex);
         }
     }
 
@@ -141,7 +141,7 @@ public sealed partial class TexturesTab
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(TexturesTab), ex);
+            Workflow.Window.ReportFailure(nameof(TexturesTab), ex);
         }
     }
 
@@ -154,8 +154,8 @@ public sealed partial class TexturesTab
             return;
         }
 
-        var folder = await TabChrome.PickFolderAsync();
-        if (folder is null)
+        var folder = await Workflow.Window.PickFolderAsync();
+        if (folder is null || _disposed || Workflow.IsClosing)
         {
             return;
         }

@@ -20,6 +20,13 @@ namespace AweMultitool;
 /// </remarks>
 public sealed partial class ScenesTab : UserControl, IDisposable
 {
+    private FolderWorkflowContext? _workflowContext;
+
+    /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
+    /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
+    private FolderWorkflowContext Workflow => _workflowContext ??
+        throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
+
     private readonly ExportRun _export;
     private readonly ObservableCollection<SceneLayerRow> _layers = [];
     private readonly LatestOnlyJob _renderJob = new();
@@ -56,6 +63,22 @@ public sealed partial class ScenesTab : UserControl, IDisposable
         _constructed = true;
     }
 
+    /// <summary>Assigns the existing window owner without loading a source or rebuilding this pane.</summary>
+    /// <param name="context">The borrowed workspace and native window services.</param>
+    /// <exception cref="ArgumentNullException">The context is null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane is already disposed.</exception>
+    /// <exception cref="InvalidOperationException">A different window context was already assigned.</exception>
+    internal void BindWorkflow(FolderWorkflowContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (ReferenceEquals(_workflowContext, context)) return;
+        if (_workflowContext is not null)
+            throw new InvalidOperationException("The pane is already bound to another workflow owner.");
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
+        _workflowContext = context;
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -84,12 +107,12 @@ public sealed partial class ScenesTab : UserControl, IDisposable
             Preview.SetPlaceholderKey("Viewer.IdleScene");
 
             _folder = new SharedFolderBinding(
-                this, nameof(ScenesTab), path => FolderText.Text = path, LoadAsync);
+                Workflow, this, nameof(ScenesTab), path => FolderText.Text = path, LoadAsync);
             _folder.Sync();
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(ScenesTab), ex);
+            Workflow.Window.ReportFailure(nameof(ScenesTab), ex);
         }
     }
 
@@ -105,7 +128,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(ScenesTab), ex);
+            Workflow.Window.ReportFailure(nameof(ScenesTab), ex);
         }
     }
 
@@ -126,7 +149,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
         Preview.Clear();
         ResetDetails();
         ResetLayers();
-        TabChrome.SetStatusResource("Status.ScenesTabxaml.1");
+        Workflow.Window.SetStatusResource("Status.ScenesTabxaml.1");
 
         return _scanJob.RunAsync(
             token => SceneCatalog.Scan(root, token),
@@ -160,7 +183,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
 
         var gen3 = entries.Count(entry => entry.Generation == SceneGeneration.Generation3);
         var gen2 = entries.Count - gen3;
-        TabChrome.SetStatusResource("Status.ScenesTabxaml.2", entries.Count, gen2, gen3);
+        Workflow.Window.SetStatusResource("Status.ScenesTabxaml.2", entries.Count, gen2, gen3);
     }
 
     private async void FileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -225,7 +248,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
             Preview.Clear();
             ResetDetails();
             ResetLayers();
-            TabChrome.Report(nameof(ScenesTab), ex);
+            Workflow.Window.ReportFailure(nameof(ScenesTab), ex);
         }
     }
 

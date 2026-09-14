@@ -30,7 +30,7 @@ public sealed partial class AudioTab
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(AudioTab), ex);
+            Workflow.Window.ReportFailure(nameof(AudioTab), ex);
         }
     }
 
@@ -55,7 +55,7 @@ public sealed partial class AudioTab
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(AudioTab), ex);
+            Workflow.Window.ReportFailure(nameof(AudioTab), ex);
         }
     }
 
@@ -67,7 +67,7 @@ public sealed partial class AudioTab
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(AudioTab), ex);
+            Workflow.Window.ReportFailure(nameof(AudioTab), ex);
         }
     }
 
@@ -83,8 +83,8 @@ public sealed partial class AudioTab
         // A folder picker cannot itself be cancelled. Remember which catalogue opened it so an
         // old-root export cannot begin after a shared-folder change while the picker was visible.
         var rootGeneration = Volatile.Read(ref _rootGeneration);
-        var folder = await TabChrome.PickFolderAsync();
-        if (folder is null || rootGeneration != Volatile.Read(ref _rootGeneration))
+        var folder = await Workflow.Window.PickFolderAsync();
+        if (folder is null || _disposed || Workflow.IsClosing || rootGeneration != Volatile.Read(ref _rootGeneration))
         {
             return;
         }

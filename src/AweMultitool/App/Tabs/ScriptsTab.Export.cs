@@ -27,7 +27,7 @@ public sealed partial class ScriptsTab
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(ScriptsTab), ex);
+            Workflow.Window.ReportFailure(nameof(ScriptsTab), ex);
         }
     }
 
@@ -41,7 +41,7 @@ public sealed partial class ScriptsTab
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(ScriptsTab), ex);
+            Workflow.Window.ReportFailure(nameof(ScriptsTab), ex);
         }
     }
 
@@ -54,8 +54,8 @@ public sealed partial class ScriptsTab
 
         // The selected objects/tables are already parsed; preserve their root across the output picker.
         var root = _root;
-        var folder = await TabChrome.PickFolderAsync();
-        if (folder is null)
+        var folder = await Workflow.Window.PickFolderAsync();
+        if (folder is null || _disposed || Workflow.IsClosing)
         {
             return;
         }
@@ -79,7 +79,7 @@ public sealed partial class ScriptsTab
         }, CancellationToken.None); // Export owns captured data independently of the browsing source.
 
         ExportStatus.Text = $"Wrote {levels.Count} level(s) and {tables.Count} table(s) to {folder}.";
-        TabChrome.SetStatus(ExportStatus.Text);
+        Workflow.Window.SetStatus(ExportStatus.Text);
     }
 
     /// <summary>

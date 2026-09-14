@@ -43,6 +43,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         { ["data"] = "Scripts", ["maps"] = "Levels", ["assets"] = "Textures" };
     private bool _closed;
     private readonly Slfx77.Multitool.WinUI.Shell.WindowLifetime _lifetime;
+    private readonly FolderWorkflowContext _folderWorkflows;
     private Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics? _nativeGraphics;
     private Core.Diagnostics.ViewerParityTrace? _parityTrace;
     private readonly List<Exception> _parityStartupReportingFailures = [];
@@ -67,6 +68,10 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Instance = this;
         Localization = new LocalizationController(DisplayLanguage);
         InitializeComponent();
+        _folderWorkflows = new FolderWorkflowContext(Workspace,
+            new Slfx77.Multitool.WinUI.Workflows.WindowWorkflowServices(this, Localization,
+                SetStatus, SetStatusResource, ReportWorkflowFailure), () => _closed);
+        BindFolderWorkflows();
         TexturesTabContent.ConfigureThumbnailCache(ThumbnailCache);
         ApplicationFrame.BindLocalization(Localization);
         AppNavigation.SelectionChanged += OnNavigationSelectionChanged;
@@ -81,7 +86,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("AweMultitool"))!, "workflow.json");
         ArchiveTabContent.Bind(Workspace, Localization,
             new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Archive"), ThumbnailCache);
-        UiText.Language.Changed += OnDisplayLanguageChanged;
+        DisplayLanguage.Changed += OnDisplayLanguageChanged;
         RefreshDisplayLanguage();
 
         _lifetime = new Slfx77.Multitool.WinUI.Shell.WindowLifetime(this, ApplicationFrame,
@@ -93,28 +98,59 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <summary>The live window, so tabs can post status without threading a reference through.</summary>
     public static MainWindow? Instance { get; private set; }
 
+    /// <summary>Supplies borrowed window context without starting scans before each retained pane's Loaded setup.</summary>
+    private void BindFolderWorkflows()
+    {
+        ScriptsTabContent.BindWorkflow(_folderWorkflows);
+        LevelsTabContent.BindWorkflow(_folderWorkflows);
+        ScenesTabContent.BindWorkflow(_folderWorkflows);
+        Gen4TabContent.BindWorkflow(_folderWorkflows);
+        ModelsTabContent.BindWorkflow(_folderWorkflows);
+        TexturesTabContent.BindWorkflow(_folderWorkflows);
+        AudioTabContent.BindWorkflow(_folderWorkflows);
+    }
+
+    /// <summary>Reports a workflow failure to this window's console and live localized status.</summary>
+    /// <param name="workflow">The existing application diagnostic label.</param>
+    /// <param name="exception">The original operation failure.</param>
+    /// <exception cref="ArgumentNullException">The failure is null.</exception>
+    private void ReportWorkflowFailure(string workflow, Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        Console.WriteLine($"[AweMultitool] {workflow}: {exception}");
+        SetStatusResource("Status.TabChrome.1", exception.Message);
+    }
+
     /// <summary>Updates the shared status line on the window's dispatcher.</summary>
     /// <param name="text">The current operation or preview status.</param>
     public void SetStatus(string text)
     {
+        if (_closed) return;
         if (DispatcherQueue.HasThreadAccess)
         {
             UiText.SetValue(StatusText, TextBlock.TextProperty, text);
         }
         else
         {
-            DispatcherQueue.TryEnqueue(() => UiText.SetValue(StatusText, TextBlock.TextProperty, text));
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!_closed) UiText.SetValue(StatusText, TextBlock.TextProperty, text);
+            });
         }
     }
 
     /// <summary>Retains an operation message and arguments so its visible status follows language changes.</summary>
     public void SetStatusResource(string key, params object?[] arguments)
     {
+        if (_closed) return;
         if (DispatcherQueue.HasThreadAccess) UiText.Bind(StatusText, TextBlock.TextProperty, key, arguments);
         else
         {
             var snapshot = (object?[])arguments.Clone();
-            DispatcherQueue.TryEnqueue(() => UiText.Bind(StatusText, TextBlock.TextProperty, key, snapshot));
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!_closed) UiText.Bind(StatusText, TextBlock.TextProperty, key, snapshot);
+            });
         }
     }
 
@@ -170,7 +206,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         {
             if (App.ViewerParity is null)
             {
-                TabChrome.Report(nameof(MainWindow), ex);
+                ReportWorkflowFailure(nameof(MainWindow), ex);
                 return;
             }
 
@@ -196,7 +232,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         try { _parityTrace?.Record("startup-failure", new { failure = failure.ToString() }); }
         catch (Exception reportingFailure) { _parityStartupReportingFailures.Add(reportingFailure); }
 
-        try { TabChrome.Report(nameof(MainWindow), failure); }
+        try { ReportWorkflowFailure(nameof(MainWindow), failure); }
         catch (Exception reportingFailure) { _parityStartupReportingFailures.Add(reportingFailure); }
 
         if (_parityStartupReportingFailures.Count == 0) return;
@@ -354,7 +390,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         Title = _strings.GetString("Application.Title");
         ApplicationFrame.Title = Title;
-        var shared = SharedStrings.Create(UiText.Language.Culture, UiText.Language.IsPseudoLocalized);
+        var shared = SharedStrings.Create(DisplayLanguage.Culture, DisplayLanguage.IsPseudoLocalized);
         _shell?.RefreshLocalization(shared);
         ExploreNavigationItem.Content = shared.GetString("Explore.Title");
 
@@ -365,7 +401,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         try
         {
-            var folder = await TabChrome.PickFolderAsync();
+            var folder = await _folderWorkflows.Window.PickFolderAsync();
             if (folder is not null && !_closed) await Workspace.OpenFolderAsync(folder, refresh: true);
         }
         catch (Exception ex) { SetStatusResource("Source.Error", ex.Message); }
@@ -376,12 +412,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         try
         {
-            var picker = new Windows.Storage.Pickers.FileOpenPicker();
-            picker.FileTypeFilter.Add(".hdr");
-            picker.FileTypeFilter.Add(".cab");
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-            var file = await picker.PickSingleFileAsync();
-            if (file is not null && !_closed) await Workspace.OpenSourceAsync(file.Path, refresh: true);
+            var file = await _folderWorkflows.Window.PickFileAsync([".hdr", ".cab"]);
+            if (file is not null && !_closed) await Workspace.OpenSourceAsync(file, refresh: true);
         }
         catch (Exception ex) { SetStatusResource("Source.Error", ex.Message); }
     }
@@ -494,7 +526,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         try { SetViewerPresentation(null); }
         catch (Exception exception) { failures.Add(exception); }
         _closed = true;
-        UiText.Language.Changed -= OnDisplayLanguageChanged;
+        DisplayLanguage.Changed -= OnDisplayLanguageChanged;
         if (_shell is not null) _shell.SelectedViewChanged -= OnExploreViewChanged;
         AppNavigation.SelectionChanged -= OnNavigationSelectionChanged;
         Workspace.Changed -= OnSourceChanged;

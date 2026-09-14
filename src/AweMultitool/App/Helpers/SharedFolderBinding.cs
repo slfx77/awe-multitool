@@ -7,6 +7,7 @@ namespace AweMultitool;
 /// <summary>Loads a window's current source on demand and cancels scans when that source is replaced.</summary>
 internal sealed class SharedFolderBinding : IDisposable
 {
+    private readonly FolderWorkflowContext _context;
     private readonly ExploreWorkspace _workspace;
     private readonly Func<string, CancellationToken, Task> _load;
     private readonly FrameworkElement _owner;
@@ -18,15 +19,18 @@ internal sealed class SharedFolderBinding : IDisposable
     private bool _disposed;
 
     /// <summary>Binds an existing persistent pane to its owning window's source.</summary>
+    /// <param name="context">The source policy and services explicitly supplied by this pane's owning window.</param>
     /// <param name="owner">The retained pane supplying visibility notifications.</param>
     /// <param name="tabName">The existing diagnostic label for this pane.</param>
     /// <param name="showPath">Updates the pane's displayed source before loading.</param>
     /// <param name="load">Publishes the catalog under the source cancellation token.</param>
-    /// <exception cref="InvalidOperationException">The pane has no current owning window.</exception>
-    public SharedFolderBinding(FrameworkElement owner, string tabName, Action<string> showPath,
+    /// <exception cref="ArgumentNullException">The owning context is null.</exception>
+    public SharedFolderBinding(FolderWorkflowContext context, FrameworkElement owner, string tabName, Action<string> showPath,
         Func<string, CancellationToken, Task> load)
     {
-        _workspace = MainWindow.Instance?.Workspace ?? throw new InvalidOperationException("The pane has no owning window.");
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+        _workspace = context.Workspace;
         _owner = owner;
         _tabName = tabName;
         _showPath = showPath;
@@ -85,8 +89,10 @@ internal sealed class SharedFolderBinding : IDisposable
     /// <returns>Completion after a selected folder is published; dismissal leaves the source unchanged.</returns>
     public async Task PickAsync()
     {
-        var folder = await TabChrome.PickFolderAsync();
-        if (folder is not null) await _workspace.OpenFolderAsync(folder, refresh: true);
+        if (_disposed || _context.IsClosing) return;
+        var folder = await _context.Window.PickFolderAsync();
+        if (folder is not null && !_disposed && !_context.IsClosing)
+            await _workspace.OpenFolderAsync(folder, refresh: true);
     }
 
     /// <summary>Requests the newly published source without starting a duplicate generation scan.</summary>
@@ -117,7 +123,7 @@ internal sealed class SharedFolderBinding : IDisposable
     private void ReportFailure(BrowserSnapshot snapshot, Exception exception)
     {
         if (_disposed || !_workspace.Session.IsCurrent(snapshot)) return;
-        try { TabChrome.Report(_tabName, exception); }
+        try { _context.Window.ReportFailure(_tabName, exception); }
         catch (Exception reportingFailure)
         {
             try { System.Diagnostics.Debug.WriteLine(new AggregateException("Catalog failure reporting failed.", exception, reportingFailure)); }

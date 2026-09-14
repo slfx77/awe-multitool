@@ -12,6 +12,13 @@ namespace AweMultitool;
 /// </summary>
 public sealed partial class Gen4Tab : UserControl, IDisposable
 {
+    private FolderWorkflowContext? _workflowContext;
+
+    /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
+    /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
+    private FolderWorkflowContext Workflow => _workflowContext ??
+        throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
+
     private readonly ExportRun _export;
     private readonly LatestOnlyJob _renderJob = new();
     private readonly ObservableCollection<ListRow> _rows = [];
@@ -32,6 +39,22 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
 
         Loaded += OnLoaded;
         _constructed = true;
+    }
+
+    /// <summary>Assigns the existing window owner without loading a source or rebuilding this pane.</summary>
+    /// <param name="context">The borrowed workspace and native window services.</param>
+    /// <exception cref="ArgumentNullException">The context is null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane is already disposed.</exception>
+    /// <exception cref="InvalidOperationException">A different window context was already assigned.</exception>
+    internal void BindWorkflow(FolderWorkflowContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (ReferenceEquals(_workflowContext, context)) return;
+        if (_workflowContext is not null)
+            throw new InvalidOperationException("The pane is already bound to another workflow owner.");
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
+        _workflowContext = context;
     }
 
     public void Dispose()
@@ -59,12 +82,12 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
             Preview.SetPlaceholderKey("Viewer.IdleGrid");
 
             _folder = new SharedFolderBinding(
-                this, nameof(Gen4Tab), path => FolderText.Text = path, LoadAsync);
+                Workflow, this, nameof(Gen4Tab), path => FolderText.Text = path, LoadAsync);
             _folder.Sync();
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(Gen4Tab), ex);
+            Workflow.Window.ReportFailure(nameof(Gen4Tab), ex);
         }
     }
 
@@ -79,7 +102,7 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(Gen4Tab), ex);
+            Workflow.Window.ReportFailure(nameof(Gen4Tab), ex);
         }
     }
 
@@ -96,7 +119,7 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
         Preview.Clear();
         Preview.SetPlaceholderKey("Viewer.IdleGrid");
         ResetDetails();
-        TabChrome.SetStatusResource("Status.Gen4Tabxaml.1");
+        Workflow.Window.SetStatusResource("Status.Gen4Tabxaml.1");
 
         return _scanJob.RunAsync(
             token => Scan(root, token),
@@ -164,7 +187,7 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
 
         var marked = entries.Count(entry => entry.HasWalkGrid);
         ExportAllButton.IsEnabled = marked > 0;
-        TabChrome.SetStatusResource("Status.Gen4Tabxaml.2", entries.Count, marked, entries.Count - marked);
+        Workflow.Window.SetStatusResource("Status.Gen4Tabxaml.2", entries.Count, marked, entries.Count - marked);
     }
 
     private async void FileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -222,7 +245,7 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
 
             Preview.Clear();
             ResetDetails();
-            TabChrome.Report(nameof(Gen4Tab), ex);
+            Workflow.Window.ReportFailure(nameof(Gen4Tab), ex);
         }
     }
 

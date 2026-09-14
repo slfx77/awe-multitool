@@ -1,0 +1,572 @@
+{
+  "schemaVersion": 1,
+  "application": "AweMultitool",
+  "reviewDate": "2026-09-14",
+  "baselineCommit": "ef8e9791d7916dc609c4e321a42653887f310487",
+  "baselineSharedGitlink": "281c7ababbbcf8d6ae3a1b92e5488fd418a00f38",
+  "candidateSharedGitlink": "02ef90079c259f7d82b842757795b906e1ade311",
+  "sourceState": "Uncommitted AWT workflow-context slice; file and declaration hashes identify reviewed bytes. Root owns checkpoint, build and acceptance.",
+  "scope": "25 targeted declarations: 23 authored callables and two auto-properties. All nested callbacks are included. Other changed declarations receive service-redirection/language/lifecycle review only, not full complexity re-audit.",
+  "validation": {
+    "sourceReview": "complete for named scope",
+    "sdkRun": false,
+    "guiRun": false,
+    "testsRun": false,
+    "runtimeAcceptance": "pending",
+    "blockersFound": []
+  },
+  "hashDefinition": "Raw physical and CRLF-to-LF-normalized UTF-8 source SHA256. C# declarations parsed from physical source; declaration and lambda spans hashed after LF normalization. Attributes/signatures/bodies are included; preceding XML docs are covered by full source hashes.",
+  "variables": {
+    "A": "Status argument count; shallow references, not deep object copies.",
+    "B": "Live localization bindings affected by external controller operations.",
+    "E": "Total rendered exception/aggregate diagnostic characters and stack text.",
+    "H": "Existing source/display event handler count.",
+    "K": "Source/catalog size affecting existing publication and downstream scans; not traversed by composition itself.",
+    "P": "Retained pane count, currently seven.",
+    "Q": "Dispatcher scheduling backlog/latency; not synchronously traversed.",
+    "T": "Raw/formatted status characters retained or processed by external bindings."
+  },
+  "ownershipFindings": [
+    "WindowWorkflowServices and FolderWorkflowContext borrow the existing window, localization, callbacks and ExploreWorkspace; no new BrowserSession/source/disposal ownership.",
+    "All seven panes bind before Loaded scan setup; binding does not load, recreate or navigate. Existing constructor UiText bootstrap remains.",
+    "Input folders retain refresh/source policy. Outputs remain destinations. Model filters stay .grn/.gr2/.glb; explicit animation filter stays .gr2.",
+    "Audio/Textures and MainWindow retain exact language event ownership and matching unsubscription.",
+    "Status callbacks recheck _closed on UI dispatcher before changing localized controls.",
+    "Existing leases, jobs, playback, export and disposal remain outside this composition extraction and retain their separate acceptance obligations."
+  ],
+  "remainingSingletonScope": [
+    "ArchiveTab export still calls TabChrome.PickFolderAsync.",
+    "ModelViewerControl and AseNativeModelPresenter retain application global access.",
+    "UiText bootstrap Owner fallback remains. UiText.Label and TabChrome.AddLocalizedFact also bind newly detached labels through that fallback before insertion, including after construction.",
+    "This slice does not complete global-service removal, multi-window acceptance or full GUI migration."
+  ],
+  "files": [
+    {
+      "path": "src/AweMultitool/App/Helpers/SharedFolderBinding.cs",
+      "physicalSha256": "53f2bd7cbe2a99326b0a4423bec899afa3de0c6c08b75f4cb7282cc38448f172",
+      "lfSha256": "58894b27ac9d23b85d35a35c773fb16a230e6d9f6c1d57b5ec9f8144e59c08e1",
+      "parserPhysicalSourceHasError": false,
+      "otherChangedCallables": "Local service redirection, language subscription and closing checks reviewed. Prior whole-method complexity reviews for all other changed declarations in this file are invalidated; no complete complexity re-audit claimed.",
+      "baselineParserPhysicalSourceHasError": false
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "physicalSha256": "d2933b5be377c55bdd14e9b05525ed033b65e7ec8df5c6132c34efbfca94ab51",
+      "lfSha256": "f924510fb8c7a711193dae8a8b6370983316d7797c8d91cb955549852304ff0d",
+      "parserPhysicalSourceHasError": true,
+      "otherChangedCallables": "Local service redirection, language subscription and closing checks reviewed. Prior whole-method complexity reviews for all other changed declarations in this file are invalidated; no complete complexity re-audit claimed.",
+      "baselineParserPhysicalSourceHasError": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "physicalSha256": "b85242cbdacfd9646b992e698f608c52a5b8a1fa0fdda3e9a1618640be332c69",
+      "lfSha256": "3105c5d39e4467c7db2529d3c5dc610214c98da182ea24b722b32225a4a3565e",
+      "parserPhysicalSourceHasError": false,
+      "otherChangedCallables": "Local service redirection, language subscription and closing checks reviewed. Prior whole-method complexity reviews for all other changed declarations in this file are invalidated; no complete complexity re-audit claimed.",
+      "baselineParserPhysicalSourceHasError": false
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "physicalSha256": "e9b1144533d2d7584eab9ceaf72d3c5a4a0d3b9f8a8b5ebf2a972d4c2b4d3111",
+      "lfSha256": "5ba99f0d5d8ec23555b7afd94c7ee3440bf12e5d93714a03ed0a20111d9897a3",
+      "parserPhysicalSourceHasError": true,
+      "otherChangedCallables": "Local service redirection, language subscription and closing checks reviewed. Prior whole-method complexity reviews for all other changed declarations in this file are invalidated; no complete complexity re-audit claimed.",
+      "baselineParserPhysicalSourceHasError": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/Gen4Tab.Export.cs",
+      "physicalSha256": "31adc1055b47ff42cda273234f4edcf9b5280dbdb24824017648c7bdbd2cd0f7",
+      "lfSha256": "a46f6b7ee94750a6d7571f28de6ffa9cab26185d6a1920edb3f8f1d3346f8ad0",
+      "parserPhysicalSourceHasError": false,
+      "otherChangedCallables": "Local service redirection, language subscription and closing checks reviewed. Prior whole-method complexity reviews for all other changed declarations in this file are invalidated; no complete complexity re-audit claimed.",
+      "baselineParserPhysicalSourceHasError": false
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/Gen4Tab.xaml.cs",
+      "physicalSha256": "7d8e8d9e336b94f4a9c9fa57c1d9980406c5d6107ab694a1232d8e239be25f8d",
+      "lfSha256": "2677043764b04a9737abd0a160dc5a5d3f56f26f8e6000963640ba9a491d054e",
+      "parserPhysicalSourceHasError": true,
+      "otherChangedCallables": "Local service redirection, language subscription and closing checks reviewed. Prior whole-method complexity reviews for all other changed declarations in this file are invalidated; no complete complexity re-audit claimed.",
+      "baselineParserPhysicalSourceHasError": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "physicalSha256": "e02ec720b52bcf03dd98da5ba838755bd275c2eff3e0ebfb52703fb2c1896557",
+      "lfSha256": "c7f5238d0b4de3f6678bf5073af39f29ac990d4c90998f7ccff5aee969584828",
+      "parserPhysicalSourceHasError": true,
+      "otherChangedCallables": "Local service redirection, language subscription and closing checks reviewed. Prior whole-method complexity reviews for all other changed declarations in this file are invalidated; no complete complexity re-audit claimed.",
+      "baselineParserPhysicalSourceHasError": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "physicalSha256": "f40671ae1dad9e0cf1c94be9513857f12b70b6ffe1250e95fe1743c371981a3f",
+      "lfSha256": "4740ec4e32bfe357b0238dd475b77b193a3f2685c1541d427e1e613e3078cc57",
+      "parserPhysicalSourceHasError": true,
+      "otherChangedCallables": "Local service redirection, language subscription and closing checks reviewed. Prior whole-method complexity reviews for all other changed declarations in this file are invalidated; no complete complexity re-audit claimed.",
+      "baselineParserPhysicalSourceHasError": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScenesTab.Export.cs",
+      "physicalSha256": "573515ab32f216b4f735ee206f764af2974e7351e62af1ab52430df1600f1075",
+      "lfSha256": "ed70f125b2531cdc8df3d210c812074026ddbfa48d9e7603a74112a96101468d",
+      "parserPhysicalSourceHasError": false,
+      "otherChangedCallables": "Local service redirection, language subscription and closing checks reviewed. Prior whole-method complexity reviews for all other changed declarations in this file are invalidated; no complete complexity re-audit claimed.",
+      "baselineParserPhysicalSourceHasError": false
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScenesTab.Layers.cs",
+      "physicalSha256": "59eb95f74f29a9453e8a7442d9ad3f61701c5d5269397a16918b9bb50829b50d",
+      "lfSha256": "88f382d86ecb358c754541e6bc05ac688e12987b0460360d52d4f31c7437aaab",
+      "parserPhysicalSourceHasError": false,
+      "otherChangedCallables": "Local service redirection, language subscription and closing checks reviewed. Prior whole-method complexity reviews for all other changed declarations in this file are invalidated; no complete complexity re-audit claimed.",
+      "baselineParserPhysicalSourceHasError": false
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScenesTab.xaml.cs",
+      "physicalSha256": "a51561b79a18b934cbf27ed144585ed92dfe17240c9f1866318bbcc9222eefee",
+      "lfSha256": "ad8f17b01017af99e374475decfd1aac8ee58852fc708e61d14b38d1fb6bc6ee",
+      "parserPhysicalSourceHasError": true,
+      "otherChangedCallables": "Local service redirection, language subscription and closing checks reviewed. Prior whole-method complexity reviews for all other changed declarations in this file are invalidated; no complete complexity re-audit claimed.",
+      "baselineParserPhysicalSourceHasError": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.Export.cs",
+      "physicalSha256": "bc0636d307c571654864612d4cf4b7b88ca9a3238b6c225f12265cf070aca071",
+      "lfSha256": "a4313e8d08416f490cb3279f8100e77661960fcce2e9536da0c3cd2e182cc216",
+      "parserPhysicalSourceHasError": true,
+      "otherChangedCallables": "Local service redirection, language subscription and closing checks reviewed. Prior whole-method complexity reviews for all other changed declarations in this file are invalidated; no complete complexity re-audit claimed.",
+      "baselineParserPhysicalSourceHasError": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "physicalSha256": "bfa531a84839d920db47cd7e85d3f36b539f9704de71a3cc68533600dc4f9063",
+      "lfSha256": "bea105b6f1c78dec0cfe0c3ec0e01443ea9d5370fa01106f8965f5756fffd564",
+      "parserPhysicalSourceHasError": true,
+      "otherChangedCallables": "Local service redirection, language subscription and closing checks reviewed. Prior whole-method complexity reviews for all other changed declarations in this file are invalidated; no complete complexity re-audit claimed.",
+      "baselineParserPhysicalSourceHasError": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "physicalSha256": "41352e465edab5e3671c427a0262be5b540b4938446e6f46653e467c81119132",
+      "lfSha256": "b4241b723fe03b5370256301b253af9cf4666c98ec5159539d5be5fd8b914b1f",
+      "parserPhysicalSourceHasError": false,
+      "otherChangedCallables": "Local service redirection, language subscription and closing checks reviewed. Prior whole-method complexity reviews for all other changed declarations in this file are invalidated; no complete complexity re-audit claimed.",
+      "baselineParserPhysicalSourceHasError": false
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "physicalSha256": "1e26aba1aeba5db056c496d0372f6e9fc953662e0719fdb1b96c2e6474d2288c",
+      "lfSha256": "8f3344781bcaa1d164b8112623a3548ea87515f033c2201777090c19163b078e",
+      "parserPhysicalSourceHasError": true,
+      "otherChangedCallables": "Local service redirection, language subscription and closing checks reviewed. Prior whole-method complexity reviews for all other changed declarations in this file are invalidated; no complete complexity re-audit claimed.",
+      "baselineParserPhysicalSourceHasError": true
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/FolderWorkflowContext.cs",
+      "physicalSha256": "9104dfed36c6ba951d2ab3f6149af7e24097384d4318ab812a249b0fce7f257e",
+      "lfSha256": "9104dfed36c6ba951d2ab3f6149af7e24097384d4318ab812a249b0fce7f257e",
+      "parserPhysicalSourceHasError": false,
+      "otherChangedCallables": "Local service redirection, language subscription and closing checks reviewed. Prior whole-method complexity reviews for all other changed declarations in this file are invalidated; no complete complexity re-audit claimed.",
+      "baselineParserPhysicalSourceHasError": null
+    }
+  ],
+  "targetedDeclarationReviews": [
+    {
+      "path": "src/AweMultitool/App/Helpers/SharedFolderBinding.cs",
+      "name": "SharedFolderBinding",
+      "kind": "constructor_declaration",
+      "line": 28,
+      "lfDeclarationSha256": "15c2e3064bed11d946d97e2d972958af433851ae7f2875d4c14e4d6c5d1a73f3",
+      "anonymousCallbacks": [
+        {
+          "line": 39,
+          "lfSha256": "6ca289a78afcecef6378390366af49d0061dfc86ea8223e2ba543a7b2490efc0"
+        }
+      ],
+      "inputVariables": [
+        "H"
+      ],
+      "time": "O(1) assignments plus possible O(H) event-delegate copy and native property callback registration",
+      "auxiliarySpace": "O(1) local fields/closure plus event bookkeeping",
+      "assumptionsAndExternalCosts": "Borrows context.Workspace and retains existing shared BrowserSourceLoad. Valid owner/load/showPath are supplied by application as before. Constructor does not scan or replace sources.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/SharedFolderBinding.cs",
+      "name": "PickAsync",
+      "kind": "method_declaration",
+      "line": 90,
+      "lfDeclarationSha256": "510f9ac35b0173f9fb03ed4e6e7fdd2c512ec7696bd8f10d4d00aa1178a24917",
+      "anonymousCallbacks": [],
+      "inputVariables": [
+        "H",
+        "K"
+      ],
+      "time": "O(1) checks plus native picker user latency and existing source-publication/scanning costs",
+      "auxiliarySpace": "O(1) async state plus external picker/source state",
+      "assumptionsAndExternalCosts": "Checks disposed/closing before picker and after return. This input route calls existing OpenFolderAsync(refresh:true); output exports do not call it. Pending native picker is not canceled by this adapter.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/SharedFolderBinding.cs",
+      "name": "ReportFailure",
+      "kind": "method_declaration",
+      "line": 121,
+      "lfDeclarationSha256": "bba1fce36d845be6506c45da328c804dab8079c7014b04b1b61f573f383ad70f",
+      "anonymousCallbacks": [],
+      "inputVariables": [
+        "E",
+        "B",
+        "A"
+      ],
+      "time": "O(1) current/lifetime checks plus diagnostic sink; on secondary failure O(E) aggregate/debug formatting and listener costs",
+      "auxiliarySpace": "O(1) local state; O(E) possible formatted diagnostics",
+      "assumptionsAndExternalCosts": "Reports only current live binding. Original load task retains its original error; secondary reporting errors remain contained by existing nested listener policy. Session identity check uses existing lock.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "BindFolderWorkflows",
+      "kind": "method_declaration",
+      "line": 102,
+      "lfDeclarationSha256": "af157fe134e49f3ab8d2a32bfa9096adc123eb82479b7ede881201a1d723b9f9",
+      "anonymousCallbacks": [],
+      "inputVariables": [
+        "P",
+        "H"
+      ],
+      "time": "O(P) admissions plus BindWorkflow native-property/subscription costs",
+      "auxiliarySpace": "O(1) local",
+      "assumptionsAndExternalCosts": "P is exactly seven retained panes. Invoked after InitializeComponent and before Loaded scan setup; binding starts no scan.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "ReportWorkflowFailure",
+      "kind": "method_declaration",
+      "line": 117,
+      "lfDeclarationSha256": "29799a05d083a31cf5bec43051d000646975d45eefbd9a10b0e0417f40f29005",
+      "anonymousCallbacks": [],
+      "inputVariables": [
+        "E",
+        "B",
+        "A"
+      ],
+      "time": "O(E) exception formatting plus console I/O and status/localization costs",
+      "auxiliarySpace": "O(E) formatting plus downstream binding state",
+      "assumptionsAndExternalCosts": "Preserves workflow prefix and resource/error message. Original exception formatting and console callback may throw as under prior policy.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "SetStatus",
+      "kind": "method_declaration",
+      "line": 126,
+      "lfDeclarationSha256": "28545bae1f72350c9cd45b2bf915576284289086830e0d71ed9087ff69f107fe",
+      "anonymousCallbacks": [
+        {
+          "line": 135,
+          "lfSha256": "d7f9b898140085e2fc3eecbded78327a9f5470cc2dad2a8b1c28d0f75bc1bacc"
+        }
+      ],
+      "inputVariables": [
+        "B",
+        "T",
+        "Q"
+      ],
+      "time": "O(1) local checks/enqueue plus shared SetRaw binding/UI work and dispatcher latency",
+      "auxiliarySpace": "O(1) closure/references retaining existing T-character string; shared binding costs external",
+      "assumptionsAndExternalCosts": "Rechecks _closed before UI mutation on queued path. Does not translate raw data or wait synchronously for dispatcher. Existing TryEnqueue rejection behavior is preserved.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "SetStatusResource",
+      "kind": "method_declaration",
+      "line": 143,
+      "lfDeclarationSha256": "5a5cf18114ac73964aab62757bc51e073ef7e79428c92f43e4c187b82adaf4dd",
+      "anonymousCallbacks": [
+        {
+          "line": 150,
+          "lfSha256": "7a1dedc2132cf9d01de0a496b6dbfb63b08963c7090070250e7aea5600770f77"
+        }
+      ],
+      "inputVariables": [
+        "A",
+        "B",
+        "T",
+        "Q"
+      ],
+      "time": "O(1) local work on UI path; O(A) argument cloning on queued path, plus shared binding/formatting/UI latency",
+      "auxiliarySpace": "O(A) copied argument references plus closure and downstream formatted/binding state",
+      "assumptionsAndExternalCosts": "Preserves key/values. Background path captures shallow array copy and rechecks _closed on dispatcher. Shared controller retains capture/formatting policy; no deep argument copying.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "Workflow",
+      "kind": "property_declaration",
+      "line": 24,
+      "lfDeclarationSha256": "d06747926d5199f02804eae08a537e159af8e59b1e846bf66cd5091cab23a7d3",
+      "anonymousCallbacks": [],
+      "inputVariables": [],
+      "time": "O(1) null/reference check",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Must bind before workflow events. Returns borrowed context or throws a fixed-message InvalidOperationException; no global lookup.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 93,
+      "lfDeclarationSha256": "e370778212e19c2c6bc69adde58be2682d935e64ed3dc23650be2122248d0c85",
+      "anonymousCallbacks": [],
+      "inputVariables": [
+        "H"
+      ],
+      "time": "O(1) local work plus dependency-property assignment cost; subscription can copy O(H) existing handlers",
+      "auxiliarySpace": "O(1) retained fields; up to O(H) event-delegate copy",
+      "assumptionsAndExternalCosts": "Same owner is idempotent; different owner or disposed pane rejected. SetContext only assigns an attached property; no subtree traversal, callback, scan or navigation. Captures exact borrowed DisplayLanguage and subscribes once; matching pane disposal unsubscribes it.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/Gen4Tab.xaml.cs",
+      "name": "Workflow",
+      "kind": "property_declaration",
+      "line": 19,
+      "lfDeclarationSha256": "d06747926d5199f02804eae08a537e159af8e59b1e846bf66cd5091cab23a7d3",
+      "anonymousCallbacks": [],
+      "inputVariables": [],
+      "time": "O(1) null/reference check",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Must bind before workflow events. Returns borrowed context or throws a fixed-message InvalidOperationException; no global lookup.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/Gen4Tab.xaml.cs",
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 49,
+      "lfDeclarationSha256": "5e5e0312b5daab29566d592efef32fe37b6e97e961c7c14c9be2cb7863a1f5c3",
+      "anonymousCallbacks": [],
+      "inputVariables": [],
+      "time": "O(1) local work plus dependency-property assignment cost",
+      "auxiliarySpace": "O(1) retained fields",
+      "assumptionsAndExternalCosts": "Same owner is idempotent; different owner or disposed pane rejected. SetContext only assigns an attached property; no subtree traversal, callback, scan or navigation. No language subscription is introduced here.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "name": "Workflow",
+      "kind": "property_declaration",
+      "line": 71,
+      "lfDeclarationSha256": "d06747926d5199f02804eae08a537e159af8e59b1e846bf66cd5091cab23a7d3",
+      "anonymousCallbacks": [],
+      "inputVariables": [],
+      "time": "O(1) null/reference check",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Must bind before workflow events. Returns borrowed context or throws a fixed-message InvalidOperationException; no global lookup.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 108,
+      "lfDeclarationSha256": "5e5e0312b5daab29566d592efef32fe37b6e97e961c7c14c9be2cb7863a1f5c3",
+      "anonymousCallbacks": [],
+      "inputVariables": [],
+      "time": "O(1) local work plus dependency-property assignment cost",
+      "auxiliarySpace": "O(1) retained fields",
+      "assumptionsAndExternalCosts": "Same owner is idempotent; different owner or disposed pane rejected. SetContext only assigns an attached property; no subtree traversal, callback, scan or navigation. No language subscription is introduced here.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "Workflow",
+      "kind": "property_declaration",
+      "line": 93,
+      "lfDeclarationSha256": "d06747926d5199f02804eae08a537e159af8e59b1e846bf66cd5091cab23a7d3",
+      "anonymousCallbacks": [],
+      "inputVariables": [],
+      "time": "O(1) null/reference check",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Must bind before workflow events. Returns borrowed context or throws a fixed-message InvalidOperationException; no global lookup.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 142,
+      "lfDeclarationSha256": "5e5e0312b5daab29566d592efef32fe37b6e97e961c7c14c9be2cb7863a1f5c3",
+      "anonymousCallbacks": [],
+      "inputVariables": [],
+      "time": "O(1) local work plus dependency-property assignment cost",
+      "auxiliarySpace": "O(1) retained fields",
+      "assumptionsAndExternalCosts": "Same owner is idempotent; different owner or disposed pane rejected. SetContext only assigns an attached property; no subtree traversal, callback, scan or navigation. No language subscription is introduced here.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScenesTab.xaml.cs",
+      "name": "Workflow",
+      "kind": "property_declaration",
+      "line": 27,
+      "lfDeclarationSha256": "d06747926d5199f02804eae08a537e159af8e59b1e846bf66cd5091cab23a7d3",
+      "anonymousCallbacks": [],
+      "inputVariables": [],
+      "time": "O(1) null/reference check",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Must bind before workflow events. Returns borrowed context or throws a fixed-message InvalidOperationException; no global lookup.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScenesTab.xaml.cs",
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 71,
+      "lfDeclarationSha256": "5e5e0312b5daab29566d592efef32fe37b6e97e961c7c14c9be2cb7863a1f5c3",
+      "anonymousCallbacks": [],
+      "inputVariables": [],
+      "time": "O(1) local work plus dependency-property assignment cost",
+      "auxiliarySpace": "O(1) retained fields",
+      "assumptionsAndExternalCosts": "Same owner is idempotent; different owner or disposed pane rejected. SetContext only assigns an attached property; no subtree traversal, callback, scan or navigation. No language subscription is introduced here.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "name": "Workflow",
+      "kind": "property_declaration",
+      "line": 22,
+      "lfDeclarationSha256": "d06747926d5199f02804eae08a537e159af8e59b1e846bf66cd5091cab23a7d3",
+      "anonymousCallbacks": [],
+      "inputVariables": [],
+      "time": "O(1) null/reference check",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Must bind before workflow events. Returns borrowed context or throws a fixed-message InvalidOperationException; no global lookup.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 62,
+      "lfDeclarationSha256": "5e5e0312b5daab29566d592efef32fe37b6e97e961c7c14c9be2cb7863a1f5c3",
+      "anonymousCallbacks": [],
+      "inputVariables": [],
+      "time": "O(1) local work plus dependency-property assignment cost",
+      "auxiliarySpace": "O(1) retained fields",
+      "assumptionsAndExternalCosts": "Same owner is idempotent; different owner or disposed pane rejected. SetContext only assigns an attached property; no subtree traversal, callback, scan or navigation. No language subscription is introduced here.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "Workflow",
+      "kind": "property_declaration",
+      "line": 26,
+      "lfDeclarationSha256": "d06747926d5199f02804eae08a537e159af8e59b1e846bf66cd5091cab23a7d3",
+      "anonymousCallbacks": [],
+      "inputVariables": [],
+      "time": "O(1) null/reference check",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Must bind before workflow events. Returns borrowed context or throws a fixed-message InvalidOperationException; no global lookup.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 87,
+      "lfDeclarationSha256": "e370778212e19c2c6bc69adde58be2682d935e64ed3dc23650be2122248d0c85",
+      "anonymousCallbacks": [],
+      "inputVariables": [
+        "H"
+      ],
+      "time": "O(1) local work plus dependency-property assignment cost; subscription can copy O(H) existing handlers",
+      "auxiliarySpace": "O(1) retained fields; up to O(H) event-delegate copy",
+      "assumptionsAndExternalCosts": "Same owner is idempotent; different owner or disposed pane rejected. SetContext only assigns an attached property; no subtree traversal, callback, scan or navigation. Captures exact borrowed DisplayLanguage and subscribes once; matching pane disposal unsubscribes it.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/FolderWorkflowContext.cs",
+      "name": "FolderWorkflowContext",
+      "kind": "constructor_declaration",
+      "line": 17,
+      "lfDeclarationSha256": "6ce1ee693c4a991ac3e64784c9f23f6ae7693192d5079ccceb7a1807bcb503da",
+      "anonymousCallbacks": [],
+      "inputVariables": [],
+      "time": "O(1) validation and reference assignment",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Borrows workspace/window/closing callback. No session, source, job or subscription is created or disposed.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/FolderWorkflowContext.cs",
+      "name": "Workspace",
+      "kind": "property_declaration",
+      "line": 28,
+      "lfDeclarationSha256": "c8816c2a2cb0286476245d1abf764a6f93f797007e4d9391724f6725abf79802",
+      "anonymousCallbacks": [],
+      "inputVariables": [],
+      "time": "O(1) generated field read",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Auto-property declaration included for ownership coverage. The compiler-generated getter is not an authored explicit accessor.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/FolderWorkflowContext.cs",
+      "name": "Window",
+      "kind": "property_declaration",
+      "line": 31,
+      "lfDeclarationSha256": "760b371456b109d573a4290c31f0562c96fc7f3b1f25f20fd67f0118e023a9e0",
+      "anonymousCallbacks": [],
+      "inputVariables": [],
+      "time": "O(1) generated field read",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Auto-property declaration included for ownership coverage. The compiler-generated getter is not an authored explicit accessor.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/FolderWorkflowContext.cs",
+      "name": "IsClosing",
+      "kind": "property_declaration",
+      "line": 34,
+      "lfDeclarationSha256": "29a2020ca5c7a631f3c9e0546083ce16b8efa3dd9f3742a7b3c0cde19ca0443c",
+      "anonymousCallbacks": [],
+      "inputVariables": [],
+      "time": "O(1) local delegation plus closing callback cost",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Supplied application callback reads the owning MainWindow._closed field; any alternative callback cost is external.",
+      "status": "Reviewed current source statically; runtime acceptance pending.",
+      "anonymousCallbackPolicy": "All listed lambdas belong to this enclosing cost/lifetime review, including queued status callbacks and native visibility callback; they add no source ownership."
+    }
+  ],
+  "otherChangedCallablePolicy": "Every other changed callable in the listed files was reviewed only for local service redirection, language subscription or closing checks. Its previous whole-method complexity review is historical and invalidated by the change; this receipt does not restore complete review coverage. Unchanged bodies keep prior review eligibility.",
+  "invalidation": "Source changes invalidate matching physical/LF source evidence. Declaration/signature/body changes invalidate that callable review; XML changes invalidate file review evidence. SDK and actual GUI acceptance remain separate.",
+  "parserLimitations": "Whole-file tree-sitter error flags listed in files are also present in their unchanged baseline files; this parser is not compiler validation. All 25 targeted declaration nodes were checked and have no parser error. No SDK parse/build acceptance is inferred."
+}

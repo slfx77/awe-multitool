@@ -162,7 +162,7 @@ public sealed partial class ScenesTab
             _current = null;
             Preview.Clear();
             ResetDetails();
-            TabChrome.Report(nameof(ScenesTab), ex);
+            Workflow.Window.ReportFailure(nameof(ScenesTab), ex);
         }
     }
 

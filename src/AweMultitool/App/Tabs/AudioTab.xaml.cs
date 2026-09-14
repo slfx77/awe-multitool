@@ -17,6 +17,15 @@ namespace AweMultitool;
 /// </summary>
 public sealed partial class AudioTab : UserControl, IAsyncDisposable
 {
+    private FolderWorkflowContext? _workflowContext;
+
+    /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
+    /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
+    private FolderWorkflowContext Workflow => _workflowContext ??
+        throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
+
+    private Slfx77.Multitool.Core.Localization.DisplayLanguage? _displayLanguage;
+
     /// <summary>How much audio a looping preview should be able to play before it runs out.</summary>
     private static readonly TimeSpan LoopPreviewLength = TimeSpan.FromMinutes(5);
 
@@ -67,7 +76,6 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         AudioGallery.GroupExpansionRequested += OnGroupExpansionRequested;
         SearchToolbar.SearchChanged += Filter_TextChanged;
         SearchToolbar.SettingsFailed += OnViewSettingsFailed;
-        UiText.Language.Changed += OnDisplayLanguageChanged;
 
         _media = new NativeMediaSession(AudioPlayback);
         _media.Failed += OnPlayerFailed;
@@ -75,6 +83,24 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
 
         Loaded += OnLoaded;
         _constructed = true;
+    }
+
+    /// <summary>Assigns the existing window owner without loading a source or rebuilding this pane.</summary>
+    /// <param name="context">The borrowed workspace and native window services.</param>
+    /// <exception cref="ArgumentNullException">The context is null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane is already disposed.</exception>
+    /// <exception cref="InvalidOperationException">A different window context was already assigned.</exception>
+    internal void BindWorkflow(FolderWorkflowContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (ReferenceEquals(_workflowContext, context)) return;
+        if (_workflowContext is not null)
+            throw new InvalidOperationException("The pane is already bound to another workflow owner.");
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
+        _workflowContext = context;
+        _displayLanguage = context.Window.Localization.Language;
+        _displayLanguage.Changed += OnDisplayLanguageChanged;
     }
 
     /// <summary>Retires decoded and prepared audio when the window replaces its source, retaining native volume.</summary>
@@ -107,7 +133,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         SoundList.SelectionChanged -= SoundList_SelectionChanged;
         AudioGallery.GroupExpansionRequested -= OnGroupExpansionRequested;
         SearchToolbar.SearchChanged -= Filter_TextChanged;
-        UiText.Language.Changed -= OnDisplayLanguageChanged;
+        if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
         var toolbarDisposal = SearchToolbar.DisposeAsync();
         foreach (var group in _all) group.RecoveryCancellation?.Cancel();
         var mediaDisposal = _media.DisposeAsync();
@@ -180,18 +206,18 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         {
             PanelSelector.SelectedItem = DetailsPanelItem;
             var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("AweMultitool"))!, "workflow.json");
-            await SearchToolbar.InitializeAsync(AudioGallery, MainWindow.Instance!.Localization,
+            await SearchToolbar.InitializeAsync(AudioGallery, Workflow.Window.Localization,
                 new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Audio"));
             if (_disposed) return;
             _ = new PanelWidthClamp(ContentColumnsGrid, ListColumn, PlayerColumn, SidePanelColumn);
 
             _folder = new SharedFolderBinding(
-                this, nameof(AudioTab), path => FolderText.Text = path, LoadAsync);
+                Workflow, this, nameof(AudioTab), path => FolderText.Text = path, LoadAsync);
             _folder.Sync();
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(AudioTab), ex);
+            Workflow.Window.ReportFailure(nameof(AudioTab), ex);
         }
     }
 
@@ -210,7 +236,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(AudioTab), ex);
+            Workflow.Window.ReportFailure(nameof(AudioTab), ex);
         }
     }
 
@@ -223,7 +249,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         if (_disposed) return Task.CompletedTask;
         ResetForRootChange();
         _catalogueCancellation = cancellationToken;
-        TabChrome.SetStatusResource("Status.AudioTabxaml.1");
+        Workflow.Window.SetStatusResource("Status.AudioTabxaml.1");
         var scan = _scanJob.RunAsync(token => AudioCatalog.Scan(root, token), ShowCatalogue, cancellationToken);
         Track(scan);
         return scan;
@@ -235,7 +261,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     {
         if (_disposed || _catalogueCancellation.IsCancellationRequested) return;
         _catalogue = catalogue;
-        _all = catalogue.Select(source => new AudioContainerRow(source, UiText.Language.Catalog)).ToList();
+        _all = catalogue.Select(source => new AudioContainerRow(source, Workflow.Window.Localization.Language.Catalog)).ToList();
         foreach (var group in _all)
         {
             _groupRows.Add(group.Presentation, group);
@@ -244,7 +270,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         ApplyFilter(replaceGroups: true);
         var total = catalogue.Sum(source => source.Live.Count);
         ExportAllButton.IsEnabled = total > 0;
-        TabChrome.SetStatusResource("AudioBrowser.CatalogStatus", total, catalogue.Count);
+        Workflow.Window.SetStatusResource("AudioBrowser.CatalogStatus", total, catalogue.Count);
     }
 
     /// <summary>Invalidates old recovery and preview identities before clearing a replaced catalog's native presentation.</summary>
@@ -374,11 +400,11 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         try
         {
             _updatingProjection = true;
-            try { foreach (var group in _all) group.ResetRecovery(UiText.Language.Catalog); }
+            try { foreach (var group in _all) group.ResetRecovery(Workflow.Window.Localization.Language.Catalog); }
             finally { _updatingProjection = false; }
             ApplyFilter();
         }
-        catch (Exception ex) { TabChrome.Report(nameof(AudioTab), ex); }
+        catch (Exception ex) { Workflow.Window.ReportFailure(nameof(AudioTab), ex); }
     }
 
     /// <summary>Plays only an explicitly focused new leaf, retaining playback through search and layout changes.</summary>
@@ -396,7 +422,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             Track(selection);
             await selection;
         }
-        catch (Exception ex) { if (!_disposed) TabChrome.Report(nameof(AudioTab), ex); }
+        catch (Exception ex) { if (!_disposed) Workflow.Window.ReportFailure(nameof(AudioTab), ex); }
     }
 
     /// <summary>Expands or collapses one native group header independently of preview selection.</summary>
@@ -414,7 +440,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             ApplyFilter();
             StartRecovery(group);
         }
-        catch (Exception ex) { TabChrome.Report(nameof(AudioTab), ex); }
+        catch (Exception ex) { Workflow.Window.ReportFailure(nameof(AudioTab), ex); }
     }
 
     /// <summary>Starts at most one recovery operation per bank; later requests wait for canceled work to drain.</summary>
@@ -451,14 +477,14 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             {
                 recoveryToken.ThrowIfCancellationRequested();
                 if (!IsCurrentRecovery(group, generation, revision, snapshot)) return;
-                TabChrome.SetStatusResource("Status.AudioTabxaml.3", group.Source.DisplayName);
+                Workflow.Window.SetStatusResource("Status.AudioTabxaml.3", group.Source.DisplayName);
                 var references = await Task.Run(() => RecoverReferences(group.Source, recoveryToken), recoveryToken);
                 if (!IsCurrentRecovery(group, generation, revision, snapshot) || cancellation.IsCancellationRequested) return;
                 _updatingProjection = true;
-                try { group.SetRecovered(references, UiText.Language.Catalog); }
+                try { group.SetRecovered(references, Workflow.Window.Localization.Language.Catalog); }
                 finally { _updatingProjection = false; }
                 ApplyFilter();
-                TabChrome.SetStatusResource("Status.AudioTabxaml.4", group.Source.DisplayName,
+                Workflow.Window.SetStatusResource("Status.AudioTabxaml.4", group.Source.DisplayName,
                     group.LiveItems.Length + references.Count);
             }
             finally { _recoverySlot.Release(); }
@@ -468,7 +494,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         catch (Exception ex)
         {
             if (snapshot is not null && IsCurrentRecovery(group, generation, revision, snapshot))
-                TabChrome.Report(nameof(AudioTab), ex);
+                Workflow.Window.ReportFailure(nameof(AudioTab), ex);
         }
         finally
         {
@@ -527,14 +553,14 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     private void OnDisplayLanguageChanged(object? sender, EventArgs e)
     {
         if (_disposed) return;
-        foreach (var group in _all) group.RefreshMetadata(UiText.Language.Catalog);
-        _previewItem?.SetDisplayCatalog(UiText.Language.Catalog);
+        foreach (var group in _all) group.RefreshMetadata(Workflow.Window.Localization.Language.Catalog);
+        _previewItem?.SetDisplayCatalog(Workflow.Window.Localization.Language.Catalog);
     }
 
     /// <summary>Reports a failed workflow-preference write without resetting the chosen browser mode.</summary>
     /// <param name="sender">The retained shared toolbar.</param>
     /// <param name="error">The original settings failure.</param>
-    private void OnViewSettingsFailed(object? sender, Exception error) => TabChrome.Report(nameof(AudioTab), error);
+    private void OnViewSettingsFailed(object? sender, Exception error) => Workflow.Window.ReportFailure(nameof(AudioTab), error);
 
     /// <summary>Reads the selected WAVE while retaining its source snapshot and the original autoplay eligibility.</summary>
     /// <param name="reference">The selected row's source identity and payload extent.</param>
@@ -685,7 +711,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             Track(preparation);
             await preparation;
         }
-        catch (Exception ex) { TabChrome.Report(nameof(AudioTab), ex); }
+        catch (Exception ex) { Workflow.Window.ReportFailure(nameof(AudioTab), ex); }
     }
 
     /// <summary>Displays only the shared owner's current native playback failure.</summary>

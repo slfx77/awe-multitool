@@ -19,6 +19,15 @@ namespace AweMultitool;
 /// </summary>
 public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDisposable
 {
+    private FolderWorkflowContext? _workflowContext;
+
+    /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
+    /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
+    private FolderWorkflowContext Workflow => _workflowContext ??
+        throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
+
+    private Slfx77.Multitool.Core.Localization.DisplayLanguage? _displayLanguage;
+
     /// <summary>The shared native view retaining source binding and preview selection.</summary>
     private GridView Gallery => TextureGallery.ItemsView;
 
@@ -64,11 +73,28 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         TextureGallery.ThumbnailRequested += OnThumbnailRequested;
         SearchToolbar.SettingsFailed += OnViewSettingsFailed;
         SearchToolbar.SearchChanged += Filter_TextChanged;
-        UiText.Language.Changed += OnDisplayLanguageChanged;
         _export = new ExportRun(ExportProgress, ExportStatus);
 
         Loaded += OnLoaded;
         _constructed = true;
+    }
+
+    /// <summary>Assigns the existing window owner without loading a source or rebuilding this pane.</summary>
+    /// <param name="context">The borrowed workspace and native window services.</param>
+    /// <exception cref="ArgumentNullException">The context is null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane is already disposed.</exception>
+    /// <exception cref="InvalidOperationException">A different window context was already assigned.</exception>
+    internal void BindWorkflow(FolderWorkflowContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (ReferenceEquals(_workflowContext, context)) return;
+        if (_workflowContext is not null)
+            throw new InvalidOperationException("The pane is already bound to another workflow owner.");
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
+        _workflowContext = context;
+        _displayLanguage = context.Window.Localization.Language;
+        _displayLanguage.Changed += OnDisplayLanguageChanged;
     }
 
     /// <summary>Retires browser work and observers, and starts draining accepted view-preference writes.</summary>
@@ -86,7 +112,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         Gallery.SelectionChanged -= Gallery_SelectionChanged;
         SearchToolbar.SearchChanged -= Filter_TextChanged;
         TextureGallery.ThumbnailRequested -= OnThumbnailRequested;
-        UiText.Language.Changed -= OnDisplayLanguageChanged;
+        if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
         _folder?.Dispose();
         _containerJob.Dispose();
         _previewJob.Dispose();
@@ -109,14 +135,14 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     /// <summary>Reports a storage failure while preserving the browser's chosen layout.</summary>
     /// <param name="sender">The shared browser toolbar.</param>
     /// <param name="error">The original workflow-settings failure.</param>
-    private void OnViewSettingsFailed(object? sender, Exception error) => TabChrome.Report(nameof(TexturesTab), error);
+    private void OnViewSettingsFailed(object? sender, Exception error) => Workflow.Window.ReportFailure(nameof(TexturesTab), error);
 
     /// <summary>Refreshes retained tile labels and tooltips without decoding or replacing source items.</summary>
     /// <param name="sender">The window's display-language service.</param>
     /// <param name="args">The applied language change.</param>
     private void OnDisplayLanguageChanged(object? sender, EventArgs args)
     {
-        foreach (var item in _items) item.SetDisplayCatalog(UiText.Language.Catalog);
+        foreach (var item in _items) item.SetDisplayCatalog(Workflow.Window.Localization.Language.Catalog);
     }
 
     /// <summary>Uses the window's artwork cache without touching storage or replacing any source.</summary>
@@ -139,9 +165,9 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         try
         {
             await _cacheClearJob.RunAsync(token => cache.Clear(token),
-                cleared => TabChrome.SetStatusResource(cleared ? "ThumbnailCache.Cleared" : "ThumbnailCache.ClearFailed"));
+                cleared => Workflow.Window.SetStatusResource(cleared ? "ThumbnailCache.Cleared" : "ThumbnailCache.ClearFailed"));
         }
-        catch (Exception error) { TabChrome.Report(nameof(TexturesTab), error); }
+        catch (Exception error) { Workflow.Window.ReportFailure(nameof(TexturesTab), error); }
         finally { if (!_disposed) ClearThumbnailCacheButton.IsEnabled = true; }
     }
 
@@ -159,7 +185,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         {
             PanelSelector.SelectedItem = DetailsPanelItem;
             var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("AweMultitool"))!, "workflow.json");
-            await SearchToolbar.InitializeAsync(TextureGallery, MainWindow.Instance!.Localization,
+            await SearchToolbar.InitializeAsync(TextureGallery, Workflow.Window.Localization,
                 new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Textures"));
             if (_disposed) return;
             _ = new PanelWidthClamp(ContentColumnsGrid, ListColumn, GalleryColumn, SidePanelColumn);
@@ -173,12 +199,12 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             Preview.SetPlaceholderKey("Viewer.IdleImage");
 
             _folder = new SharedFolderBinding(
-                this, nameof(TexturesTab), path => FolderText.Text = path, LoadAsync);
+                Workflow, this, nameof(TexturesTab), path => FolderText.Text = path, LoadAsync);
             _folder.Sync();
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(TexturesTab), ex);
+            Workflow.Window.ReportFailure(nameof(TexturesTab), ex);
         }
     }
 
@@ -197,7 +223,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(TexturesTab), ex);
+            Workflow.Window.ReportFailure(nameof(TexturesTab), ex);
         }
     }
 
@@ -225,7 +251,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         ExportContainerButton.IsEnabled = false;
         ExportSelectedButton.IsEnabled = false;
         Preview.SetPlaceholderKey("Viewer.IdleImage");
-        TabChrome.SetStatusResource("Status.TexturesTabxaml.1");
+        Workflow.Window.SetStatusResource("Status.TexturesTabxaml.1");
 
         var catalogue = await Task.Run(() => CanvasCatalog.Scan(root, cancellationToken), cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
@@ -246,7 +272,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
 
         var total = catalogue.Sum(source => source.Live.Count);
         var containers = catalogue.Count(source => !source.IsLooseFiles);
-        TabChrome.SetStatusResource("Status.TexturesTabxaml.2", total, containers);
+        Workflow.Window.SetStatusResource("Status.TexturesTabxaml.2", total, containers);
 
         if (_sources.Count > 0)
         {
@@ -270,7 +296,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(TexturesTab), ex);
+            Workflow.Window.ReportFailure(nameof(TexturesTab), ex);
         }
     }
 
@@ -290,7 +316,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(TexturesTab), ex);
+            Workflow.Window.ReportFailure(nameof(TexturesTab), ex);
         }
     }
 
@@ -367,7 +393,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             {
                 Reference = item,
                 DisplayName = item.Origin == CanvasOrigin.LooseFile ? Path.GetFileName(item.SourcePath) : item.Name,
-                DisplayCatalog = UiText.Language.Catalog
+                DisplayCatalog = Workflow.Window.Localization.Language.Catalog
             })
         ];
 
@@ -390,7 +416,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         ApplyFilter();
 
         var recovered = result.Items.Count(item => item.Origin == CanvasOrigin.Recovered);
-        TabChrome.SetStatus(recovered > 0
+        Workflow.Window.SetStatus(recovered > 0
             ? $"{source.DisplayName}: {result.Items.Count} image(s), {recovered} recovered."
             : $"{source.DisplayName}: {result.Items.Count} image(s).");
     }
@@ -478,7 +504,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         catch (Exception ex)
         {
             Preview.SetLoading(false);
-            TabChrome.Report(nameof(TexturesTab), ex);
+            Workflow.Window.ReportFailure(nameof(TexturesTab), ex);
         }
     }
 

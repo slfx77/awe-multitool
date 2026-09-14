@@ -26,8 +26,8 @@ public sealed partial class ScenesTab
                 return;
             }
 
-            var folder = await TabChrome.PickFolderAsync();
-            if (folder is null)
+            var folder = await Workflow.Window.PickFolderAsync();
+            if (folder is null || _disposed || Workflow.IsClosing)
             {
                 return;
             }
@@ -47,11 +47,11 @@ public sealed partial class ScenesTab
             });
 
             ExportStatus.Text = $"Wrote {Path.GetFileName(path)}.";
-            TabChrome.SetStatus(ExportStatus.Text);
+            Workflow.Window.SetStatus(ExportStatus.Text);
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(ScenesTab), ex);
+            Workflow.Window.ReportFailure(nameof(ScenesTab), ex);
         }
     }
 
@@ -66,8 +66,8 @@ public sealed partial class ScenesTab
                 return;
             }
 
-            var folder = await TabChrome.PickFolderAsync();
-            if (folder is null)
+            var folder = await Workflow.Window.PickFolderAsync();
+            if (folder is null || _disposed || Workflow.IsClosing)
             {
                 return;
             }
@@ -88,7 +88,7 @@ public sealed partial class ScenesTab
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(ScenesTab), ex);
+            Workflow.Window.ReportFailure(nameof(ScenesTab), ex);
         }
     }
 

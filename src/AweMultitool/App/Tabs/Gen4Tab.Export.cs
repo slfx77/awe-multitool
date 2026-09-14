@@ -16,15 +16,15 @@ public sealed partial class Gen4Tab
                 return;
             }
 
-            var folder = await TabChrome.PickFolderAsync();
-            if (folder is not null)
+            var folder = await Workflow.Window.PickFolderAsync();
+            if (folder is not null && !_disposed && !Workflow.IsClosing)
             {
                 await ExportAsync([entry], folder);
             }
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(Gen4Tab), ex);
+            Workflow.Window.ReportFailure(nameof(Gen4Tab), ex);
         }
     }
 
@@ -38,15 +38,15 @@ public sealed partial class Gen4Tab
                 return;
             }
 
-            var folder = await TabChrome.PickFolderAsync();
-            if (folder is not null)
+            var folder = await Workflow.Window.PickFolderAsync();
+            if (folder is not null && !_disposed && !Workflow.IsClosing)
             {
                 await ExportAsync(entries, folder);
             }
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(Gen4Tab), ex);
+            Workflow.Window.ReportFailure(nameof(Gen4Tab), ex);
         }
     }
 
@@ -67,7 +67,7 @@ public sealed partial class Gen4Tab
                 entries,
                 "walk grid",
                 (entry, token) => WriteGrid(entry, folder, token));
-            TabChrome.SetStatus(ExportStatus.Text);
+            Workflow.Window.SetStatus(ExportStatus.Text);
         }
         finally
         {

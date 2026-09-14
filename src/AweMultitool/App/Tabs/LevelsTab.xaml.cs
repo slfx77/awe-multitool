@@ -64,6 +64,13 @@ public sealed class LevelEntry
 /// </summary>
 public sealed partial class LevelsTab : UserControl, IDisposable
 {
+    private FolderWorkflowContext? _workflowContext;
+
+    /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
+    /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
+    private FolderWorkflowContext Workflow => _workflowContext ??
+        throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
+
     /// <summary>
     ///     Jimmy's eye height in world units. Calibrated against the shipped art: a car measures 248
     ///     units tall and a house 1200, putting the scale near 165 units per metre.
@@ -93,6 +100,22 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         _constructed = true;
     }
 
+    /// <summary>Assigns the existing window owner without loading a source or rebuilding this pane.</summary>
+    /// <param name="context">The borrowed workspace and native window services.</param>
+    /// <exception cref="ArgumentNullException">The context is null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane is already disposed.</exception>
+    /// <exception cref="InvalidOperationException">A different window context was already assigned.</exception>
+    internal void BindWorkflow(FolderWorkflowContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (ReferenceEquals(_workflowContext, context)) return;
+        if (_workflowContext is not null)
+            throw new InvalidOperationException("The pane is already bound to another workflow owner.");
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
+        _workflowContext = context;
+    }
+
     /// <summary>The picked story progress, or <see langword="null" /> for the whole story.</summary>
     private int? SelectedStoryProgress =>
         StoryCombo.SelectedItem is string text &&
@@ -110,7 +133,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         try
         {
             _folder = new SharedFolderBinding(
-                this, nameof(LevelsTab), path => FolderText.Text = path, LoadLevelsAsync);
+                Workflow, this, nameof(LevelsTab), path => FolderText.Text = path, LoadLevelsAsync);
             _folder.Sync();
         }
         catch (Exception ex)
@@ -119,10 +142,12 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         }
     }
 
-    private static void Report(Exception ex)
+    /// <summary>Preserves this pane's diagnostic prefix and error resource on its owning window.</summary>
+    /// <param name="ex">The operation failure to report.</param>
+    private void Report(Exception ex)
     {
         Console.WriteLine($"[AweMultitool] LevelsTab: {ex}");
-        MainWindow.Instance?.SetStatusResource("Status.LevelsTabxaml.1", ex.Message);
+        Workflow.Window.SetStatusResource("Status.LevelsTabxaml.1", ex.Message);
     }
 
     /// <summary>Stops hidden level presentation without clearing its scene, camera or sampled animation pose.</summary>
@@ -163,7 +188,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
     private async Task LoadLevelsAsync(string openedRoot, CancellationToken cancellationToken)
     {
-        MainWindow.Instance?.SetStatusResource("Status.LevelsTabxaml.2");
+        Workflow.Window.SetStatusResource("Status.LevelsTabxaml.2");
 
         // Anchor on the installed game: the disc root also holds the installer payload, and
         // scanning it turns up duplicate containers as well as taking far longer.
@@ -214,7 +239,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             _levels.Add(entry);
         }
 
-        MainWindow.Instance?.SetStatusResource("Status.LevelsTabxaml.3", found.Count);
+        Workflow.Window.SetStatusResource("Status.LevelsTabxaml.3", found.Count);
     }
 
     /// <summary>
@@ -458,7 +483,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             ModelViewer.CaptureOptions = CaptureOptionsFor(entry, options);
             await ModelViewer.LoadGlbAsync(result.Glb, isLevel: true, preserveCamera, WalkEyeHeight);
 
-            MainWindow.Instance?.SetStatus(result.Warnings.Count > 0
+            Workflow.Window.SetStatus(result.Warnings.Count > 0
                 ? $"Loaded {entry.DisplayName}. {result.Warnings[0]}"
                 : $"Loaded {entry.DisplayName}.");
         }

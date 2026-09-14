@@ -15,6 +15,13 @@ namespace AweMultitool;
 /// </summary>
 public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
 {
+    private FolderWorkflowContext? _workflowContext;
+
+    /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
+    /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
+    private FolderWorkflowContext Workflow => _workflowContext ??
+        throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
+
     private static readonly string[] TablePatterns = ["*.sb2", "*.sb3", "*.sd2", "*.sbt"];
 
     /// <summary>Where each followed link came from, so Back can retrace a chain.</summary>
@@ -47,6 +54,22 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _constructed = true;
     }
 
+    /// <summary>Assigns the existing window owner without loading a source or rebuilding this pane.</summary>
+    /// <param name="context">The borrowed workspace and native window services.</param>
+    /// <exception cref="ArgumentNullException">The context is null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane is already disposed.</exception>
+    /// <exception cref="InvalidOperationException">A different window context was already assigned.</exception>
+    internal void BindWorkflow(FolderWorkflowContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (ReferenceEquals(_workflowContext, context)) return;
+        if (_workflowContext is not null)
+            throw new InvalidOperationException("The pane is already bound to another workflow owner.");
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
+        _workflowContext = context;
+    }
+
     /// <summary>Drains dialogue reads and native ownership before the window retires its source.</summary>
     /// <returns>The same asynchronous teardown for repeated disposal requests.</returns>
     public ValueTask DisposeAsync() => new(_dialogueDisposal ??= DisposeDialogueAudioAsync());
@@ -63,12 +86,12 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             _ = new PanelWidthClamp(ContentColumnsGrid, FilesColumn, DetailColumn, ItemsColumn);
 
             _folder = new SharedFolderBinding(
-                this, nameof(ScriptsTab), path => FolderText.Text = path, LoadAsync);
+                Workflow, this, nameof(ScriptsTab), path => FolderText.Text = path, LoadAsync);
             _folder.Sync();
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(ScriptsTab), ex);
+            Workflow.Window.ReportFailure(nameof(ScriptsTab), ex);
         }
     }
 
@@ -84,7 +107,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(ScriptsTab), ex);
+            Workflow.Window.ReportFailure(nameof(ScriptsTab), ex);
         }
     }
 
@@ -110,7 +133,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         using var scan = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _scriptsLifetime.Token);
         var token = scan.Token;
         BeginDialogueSource(cancellationToken);
-        TabChrome.SetStatusResource("Status.ScriptsTabxaml.1");
+        Workflow.Window.SetStatusResource("Status.ScriptsTabxaml.1");
 
         var (catalog, tables) = await Task.Run(() => Scan(root, token), token);
         token.ThrowIfCancellationRequested();
@@ -161,7 +184,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         ExportAllButton.IsEnabled = _files.Count > 0;
 
         var failures = catalog.Failures.Count > 0 ? $", {catalog.Failures.Count} unreadable" : "";
-        TabChrome.SetStatusResource("Status.ScriptsTabxaml.2", catalog.Levels.Count, tables.Count, catalog.Links.Count, failures);
+        Workflow.Window.SetStatusResource("Status.ScriptsTabxaml.2", catalog.Levels.Count, tables.Count, catalog.Links.Count, failures);
     }
 
     private static (GamScriptCatalog Catalog, List<ScriptTableRow> Tables) Scan(string root, CancellationToken cancellationToken)
@@ -237,7 +260,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(ScriptsTab), ex);
+            Workflow.Window.ReportFailure(nameof(ScriptsTab), ex);
         }
     }
 
@@ -345,7 +368,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(ScriptsTab), ex);
+            Workflow.Window.ReportFailure(nameof(ScriptsTab), ex);
         }
     }
 
@@ -364,7 +387,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(ScriptsTab), ex);
+            Workflow.Window.ReportFailure(nameof(ScriptsTab), ex);
         }
     }
 

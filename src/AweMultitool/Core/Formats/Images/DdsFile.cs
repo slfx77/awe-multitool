@@ -121,8 +121,8 @@ public static class DdsFile
         var shift = BitOperations.TrailingZeroCount(mask);
         var width = BitOperations.PopCount(mask);
         var value = (raw & mask) >> shift;
-        var maximum = (1u << width) - 1u;
-        return (byte)(value * 255u / maximum);
+        var maximum = (1UL << width) - 1UL;
+        return (byte)((ulong)value * 255UL / maximum);
     }
 
     private static uint ReadPixel(ReadOnlySpan<byte> payload, int offset, int bytesPerPixel)

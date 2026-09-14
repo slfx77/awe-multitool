@@ -19,7 +19,7 @@ namespace AweMultitool.Core.Browsing;
 public sealed class CabinetImageThumbnailProducer
 {
     /// <summary>The decoder, first-frame and CanvasThumbnailer fitting recipe; pixel changes require a new version.</summary>
-    public const string RecipeVersion = "awt-cabinet-image-first-frame-canvas-fit-v1";
+    public const string RecipeVersion = "awt-cabinet-image-first-frame-canvas-fit-v2";
     /// <summary>The independent maximum stored and expanded record lengths, checked before source reads.</summary>
     public const int MaximumPayloadBytes = 16 * 1024 * 1024;
     /// <summary>The maximum identified source pixel count before full image decoding.</summary>

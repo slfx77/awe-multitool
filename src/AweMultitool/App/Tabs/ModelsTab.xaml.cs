@@ -177,13 +177,17 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Uses the existing folder scan, companion resolution, selection conversion, and native presenter for one explicit fixture.</summary>
+    /// <param name="path">The ASE file in the current workspace folder to select and present.</param>
+    /// <exception cref="InvalidOperationException">The source has not been opened, its catalog did not load, or the explicit row cannot be selected.</exception>
     internal async Task OpenParitySourceAsync(string path)
     {
         EnsureFolderBinding();
         await using var lease = _folder!.AcquireCurrent() ?? throw new InvalidOperationException("Open the parity source's folder first.");
-        await LoadModelsAsync(Path.GetDirectoryName(path)!, lease.Snapshot.CancellationToken);
+        await _folder.EnsureLoadedAsync(lease.Snapshot);
         lease.Snapshot.CancellationToken.ThrowIfCancellationRequested();
         if (_disposed || !_folder.IsCurrent(lease.Snapshot)) return;
+        if (_modelSourceCancellation != lease.Snapshot.CancellationToken)
+            throw new InvalidOperationException("The parity source's catalog did not load.");
         var entry = new ModelEntry
         {
             Path = path, Source = ModelSource.Ase, DisplayName = Path.GetFileNameWithoutExtension(path), IsChild = false,
@@ -195,6 +199,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _selectingParitySource = true;
         try { ModelList.SelectedItem = entry; PopulateAnimations(); }
         finally { _selectingParitySource = false; }
+        if (!ReferenceEquals(ModelList.SelectedItem, entry))
+            throw new InvalidOperationException("The parity source could not be selected after its catalog loaded.");
         await ShowSelectedAsync(propagateFailure: true);
     }
 

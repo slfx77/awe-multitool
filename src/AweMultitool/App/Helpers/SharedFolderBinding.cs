@@ -13,10 +13,16 @@ internal sealed class SharedFolderBinding : IDisposable
     private readonly Action<string> _showPath;
     private readonly string _tabName;
     private readonly long _visibilityToken;
-    private long _loadedGeneration;
+    private readonly BrowserSourceLoad _sourceLoad = new();
+    private Task? _observedLoad;
     private bool _disposed;
 
     /// <summary>Binds an existing persistent pane to its owning window's source.</summary>
+    /// <param name="owner">The retained pane supplying visibility notifications.</param>
+    /// <param name="tabName">The existing diagnostic label for this pane.</param>
+    /// <param name="showPath">Updates the pane's displayed source before loading.</param>
+    /// <param name="load">Publishes the catalog under the source cancellation token.</param>
+    /// <exception cref="InvalidOperationException">The pane has no current owning window.</exception>
     public SharedFolderBinding(FrameworkElement owner, string tabName, Action<string> showPath,
         Func<string, CancellationToken, Task> load)
     {
@@ -29,8 +35,42 @@ internal sealed class SharedFolderBinding : IDisposable
         _visibilityToken = owner.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => Sync());
     }
 
-    /// <summary>Loads the current source only when this pane is visible.</summary>
-    public void Sync() => _ = SyncAsync();
+    /// <summary>Loads a visible pane through its shared attempt and attaches at most one ordinary error observer.</summary>
+    public void Sync()
+    {
+        if (_disposed || _owner.Visibility != Visibility.Visible || _workspace.Folder is null) return;
+        var snapshot = _workspace.Session.Current;
+        if (snapshot is null) return;
+        Task task;
+        try { task = EnsureLoadedAsync(snapshot); }
+        catch (Exception exception) { ReportFailure(snapshot, exception); return; }
+        if (ReferenceEquals(_observedLoad, task)) return;
+        _observedLoad = task;
+        _ = ObserveAsync(task, snapshot);
+    }
+
+    /// <summary>Joins the exact source's pending catalog publication, even for an explicitly opened retained pane.</summary>
+    /// <param name="snapshot">The caller-leased current source; generations from other sessions are not interchangeable.</param>
+    /// <returns>The complete load and lease cleanup, with failures preserved for explicit startup callers.</returns>
+    /// <exception cref="ObjectDisposedException">This binding is already disposed.</exception>
+    /// <exception cref="OperationCanceledException">The caller's source has been replaced.</exception>
+    /// <exception cref="InvalidOperationException">The source is not the window's current folder.</exception>
+    internal Task EnsureLoadedAsync(BrowserSnapshot snapshot)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        snapshot.CancellationToken.ThrowIfCancellationRequested();
+        if (!_workspace.Session.IsCurrent(snapshot) || _workspace.Folder is not { } folder)
+            throw new InvalidOperationException("The requested catalog source is not the current folder.");
+        return _sourceLoad.EnsureAsync(snapshot, token =>
+        {
+            token.ThrowIfCancellationRequested();
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            _showPath(folder);
+            token.ThrowIfCancellationRequested();
+            return _load(folder, token);
+        });
+    }
 
     /// <summary>Retains the window's current source for one read or prepared preview.</summary>
     /// <returns>A caller-owned lease, or null after disposal or before a source is opened.</returns>
@@ -42,30 +82,42 @@ internal sealed class SharedFolderBinding : IDisposable
     internal bool IsCurrent(BrowserSnapshot snapshot) => !_disposed && _workspace.Session.IsCurrent(snapshot);
 
     /// <summary>Routes legacy pane picker actions to the window's shared source.</summary>
+    /// <returns>Completion after a selected folder is published; dismissal leaves the source unchanged.</returns>
     public async Task PickAsync()
     {
         var folder = await TabChrome.PickFolderAsync();
         if (folder is not null) await _workspace.OpenFolderAsync(folder, refresh: true);
     }
 
+    /// <summary>Requests the newly published source without starting a duplicate generation scan.</summary>
+    /// <param name="sender">The owning Explore workspace.</param>
+    /// <param name="args">The source-publication notification.</param>
     private void OnSourceChanged(object? sender, EventArgs args) => Sync();
 
-    private async Task SyncAsync()
+    /// <summary>Reports ordinary background failures once while explicit callers independently await the original task.</summary>
+    /// <param name="task">The single complete load selected for observation.</param>
+    /// <param name="snapshot">The source that owns diagnostic authority.</param>
+    /// <returns>Completion of a contained observer; load and notification failures do not escape a fire-and-forget task.</returns>
+    private async Task ObserveAsync(Task task, BrowserSnapshot snapshot)
     {
-        if (_disposed || _owner.Visibility != Visibility.Visible || _workspace.Folder is not { } folder) return;
-        await using var lease = _workspace.Session.AcquireCurrent();
-        if (lease is null || lease.Snapshot.Generation == _loadedGeneration) return;
-        var snapshot = lease.Snapshot;
-        _loadedGeneration = snapshot.Generation;
-        _showPath(folder);
-        try { await _load(folder, snapshot.CancellationToken); }
-        catch (OperationCanceledException) when (snapshot.CancellationToken.IsCancellationRequested) { return; }
-        catch (Exception ex)
+        try { await task; }
+        catch (OperationCanceledException) when (task.IsCanceled && snapshot.CancellationToken.IsCancellationRequested) { }
+        catch (Exception exception) { ReportFailure(snapshot, exception); }
+    }
+
+    /// <summary>Reports a current source failure; secondary diagnostics cannot replace the explicit caller's original task failure.</summary>
+    /// <param name="snapshot">The source whose failure may still be shown.</param>
+    /// <param name="exception">The original catalog, acquisition, or cleanup failure.</param>
+    private void ReportFailure(BrowserSnapshot snapshot, Exception exception)
+    {
+        if (_disposed || !_workspace.Session.IsCurrent(snapshot)) return;
+        try { TabChrome.Report(_tabName, exception); }
+        catch (Exception reportingFailure)
         {
-            if (!_disposed && _workspace.Session.IsCurrent(snapshot))
+            try { System.Diagnostics.Debug.WriteLine(new AggregateException("Catalog failure reporting failed.", exception, reportingFailure)); }
+            catch (Exception)
             {
-                _loadedGeneration = 0;
-                TabChrome.Report(_tabName, ex);
+                // Debug listeners are external; failure to notify them must not fault this background observer.
             }
         }
     }

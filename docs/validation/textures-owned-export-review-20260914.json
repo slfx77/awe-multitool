@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewedUtc": "2026-09-14T21:15:46.356903+00:00",
+  "reviewedUtc": "2026-09-14T21:25:58.439133+00:00",
   "baselineCommit": "646a1f2493fb8f54469fbe6b7d1a7d5a185b02b7",
   "scope": "AWE texture operation adapter, six portable cases, and changed Textures admission/retirement callables. Existing unchanged methods are hashed separately. CLI CanvasCommand remains unchanged and broader GUI/CLI processing extraction is outstanding.",
   "hashDefinition": "SHA-256 physical UTF-8 files/exact callable spans with LF companions. Changed hashes invalidate affected reviews; whole-file hashes bind XML documentation.",
@@ -19,9 +19,9 @@
   "files": [
     {
       "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
-      "bytes": 8686,
-      "physicalSha256": "fe8526bf47121ae71d5c0289f50e5f5b47f1372d66ec056ec9d958b7b7dd5ee4",
-      "lfSha256": "7ddb1582905ec29b6e4eb56dec7f09132b4af584b8723fec0b893d93ea46d332",
+      "bytes": 8820,
+      "physicalSha256": "ff807cb38bcb88f33a625f9beaa95d9f99297af5ad7cd826ea23c2f98c1500ad",
+      "lfSha256": "eb0c7a6db96fd06fa9987db73934344b5e34df78e01e0ff0f6c0c1e5b29b3801",
       "baselineGitBlobLfSha256": "1412c80a78e6f3c21ea2713d37f19de4f6022d9c187459e616fbfc99c329b27c",
       "parserRootHasError": false,
       "syntaxErrorOrMissingLeaves": []
@@ -95,9 +95,9 @@
       "name": "ExportAsync",
       "kind": "method_declaration",
       "line": 157,
-      "endLine": 183,
-      "physicalSourceSha256": "4c75b3f7a669a53dd75a10e718e3568842a1641f7c8c5c7ef2386a17ed2c2d28",
-      "lfSourceSha256": "31362d559f387c40f3ea93e9c4d96fc75c90327398c144342e8fddd4b27c1ca2",
+      "endLine": 184,
+      "physicalSourceSha256": "c1b1db51501dfcded046b982125b731ff86e7655fb3d6873d9cbf1babf9313d3",
+      "lfSourceSha256": "f960617d639308026f67a1933a2f372f8ba55f72b87f33659db8e659114afcc7",
       "reviewStatus": "Source reviewed; actual compiler/tests/native execution remain separate pending gates.",
       "time": "O(n log n * L) source ordering and O(n) request snapshot; shared ordered processing X, PNG/decode I/O and picker U are external. Retired exceptions preserve original scope.",
       "auxiliarySpace": "O(n+L) planned references/collision names plus one-container decoder cache B and captured/decoded pixels P. No source or navigation owner is introduced.",

@@ -168,7 +168,8 @@ public sealed partial class TexturesTab
             .ThenBy(item => item.Offset)
             .Select(item => new TextureExportRequest(item, folder, cache, taken, preparedImage));
         var request = new SequentialOperationRequest<TextureExportRequest, bool>(ordered);
-        var presentation = await _export!.RunAsync(request, cancellationToken: CancellationToken.None);
+        var export = _export ?? throw new InvalidOperationException("The texture export presenter has not been bound to its window.");
+        var presentation = await export.RunAsync(request, cancellationToken: CancellationToken.None);
         if (_disposed || Workflow.IsClosing) return;
         var result = presentation.Operation;
         List<Exception> failures = [.. presentation.PresentationFailures, .. result.PresentationFailures];

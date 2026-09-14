@@ -13,6 +13,7 @@ using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Media;
 
 namespace AweMultitool;
 
@@ -41,9 +42,9 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private readonly Button _cancelExport = new();
     private readonly NativeMediaPreview _playback = new()
     {
-        IsAudioOnly = true, Height = 72, Volume = 0.8, Visibility = Visibility.Collapsed
+        IsAudioOnly = true, ShowAudioWaveform = true, Volume = 0.8, Visibility = Visibility.Collapsed
     };
-    private readonly ImagePreviewControl _image = new();
+    private readonly ImagePreviewControl _image = new() { Visibility = Visibility.Collapsed };
     private readonly Grid _preview = new() { RowSpacing = 8 };
     private AssetCheckSelection<CabinetCatalogEntry>? _selection;
     private readonly List<Task> _pending = [];
@@ -420,7 +421,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         if (_preview.Visibility == Visibility.Visible) Track(PreviewAsync(entry));
     }
 
-    /// <summary>Cancels obsolete reads and releases player/image state without affecting export selection.</summary>
+    /// <summary>Cancels obsolete reads, hides contextual image controls and releases preview state without affecting export selection.</summary>
     private void ClearPreview()
     {
         _previewVersion++;
@@ -431,6 +432,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             try { ReleaseWavePreview(); }
             finally
             {
+                _image.Visibility = Visibility.Collapsed;
                 _image.Clear();
                 UiText.SetValue(_previewStatus, TextBlock.TextProperty, string.Empty);
             }
@@ -447,7 +449,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Prepares one bounded original and retains a WAVE file with its source lease for stock native playback.</summary>
+    /// <summary>Prepares a bounded current image or leased WAVE file with shared streaming PCM waveforms and contextual controls.</summary>
     private async Task PreviewAsync(CabinetCatalogEntry entry)
     {
         var selection = _selection;
@@ -473,21 +475,31 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.Loading");
             materialized = await CabinetEntryMaterialization.CreateAsync(source, entry.Reference, token);
             var preparedPath = materialized.FilePath;
-            var result = await Task.Run(() =>
+            var result = await Task.Run(async () =>
             {
                 token.ThrowIfCancellationRequested();
-                var bytes = File.ReadAllBytes(preparedPath);
-                if (WaveFile.IsWave(bytes))
+                var header = new byte[12];
+                using (var probe = File.OpenRead(preparedPath))
+                    _ = await probe.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false, cancellationToken: token);
+                if (WaveFile.IsWave(header))
                 {
-                    _ = WaveFile.Read(bytes);
-                    return (Wave: true, Image: (AweMultitool.Core.Formats.Canvas.CanvasImage?)null);
+                    var waveform = await WavePcmSourceAdapter.TryCreateFileFactoryAsync(preparedPath, token);
+                    if (waveform is null)
+                    {
+                        // Preserve existing native-format admission for compressed and extended WAVE.
+                        // Only this legacy fallback retains its bounded whole-record metadata parser.
+                        var bytes = await File.ReadAllBytesAsync(preparedPath, token);
+                        _ = WaveFile.Read(bytes);
+                    }
+                    return (Wave: true, Image: (AweMultitool.Core.Formats.Canvas.CanvasImage?)null, Waveform: waveform);
                 }
                 var info = LooseImageFile.Identify(preparedPath);
                 if (info is null) throw new LocalizedPreviewException("Archive.NoPreview");
                 if (info.Width <= 0 || info.Height <= 0 || (long)info.Width * info.Height > MaximumPreviewPixels)
                     throw new LocalizedPreviewException("Archive.PixelLimit");
                 token.ThrowIfCancellationRequested();
-                return (Wave: false, Image: LooseImageFile.Decode(preparedPath));
+                return (Wave: false, Image: LooseImageFile.Decode(preparedPath),
+                    Waveform: (Func<CancellationToken, ValueTask<IAudioSource>>?)null);
             }, token);
             token.ThrowIfCancellationRequested();
             if (_disposed || version != _previewVersion || !ReferenceEquals(selection, _selection) ||
@@ -505,6 +517,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                         var prepared = PreparedMediaInput.FromFile(preparedFile.FilePath, preparedFile, preparedLease);
                         materialized = null;
                         lease = null;
+                        if (result.Waveform is { } waveform) prepared.WithWaveformSource(waveform);
                         return Task.FromResult(prepared);
                     }, cancellationToken: sourceToken);
                     if (!_disposed && version == _previewVersion && !_playbackFailed)
@@ -519,6 +532,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             else if (result.Image is { } image)
             {
                 _image.SetSource(BitmapHelper.CreateFromRgba(image.Width, image.Height, image.Rgba));
+                _image.Visibility = Visibility.Visible;
                 UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.ImageReady", image.Width, image.Height);
             }
         }

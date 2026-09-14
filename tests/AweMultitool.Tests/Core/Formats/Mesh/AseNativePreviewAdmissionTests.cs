@@ -28,11 +28,41 @@ public sealed class AseNativePreviewAdmissionTests
         Assert.Equal(new Vector3(3, 1, 0), bounds.Maximum);
     }
 
+    /// <summary>Supported alpha modes retain coverage, cutoff and face policy without flattening either placement.</summary>
+    [Theory]
+    [InlineData(ModelAlphaMode.Opaque, SceneAlphaMode.Opaque)]
+    [InlineData(ModelAlphaMode.Mask, SceneAlphaMode.Mask)]
+    [InlineData(ModelAlphaMode.Blend, SceneAlphaMode.Blend)]
+    public void SupportedAlphaModesRetainAuthoredMaterial(ModelAlphaMode sourceMode, SceneAlphaMode expectedMode)
+    {
+        var document = Fixture();
+        var authored = document.Materials[0];
+        authored.AlphaMode = sourceMode;
+        authored.AlphaCutoff = 0.25f;
+        authored.BaseColor = new Vector4(0.8f, 0.4f, 0.2f, 0.375f);
+        authored.DoubleSided = true;
+
+        Assert.True(AseNativePreviewAdmission.TryAdapt(document, out var scene, out var reason,
+            TestContext.Current.CancellationToken), reason);
+        var material = Assert.Single(scene.Materials);
+        Assert.Equal(expectedMode, material.AlphaMode);
+        Assert.Equal(0.25f, material.AlphaCutoff);
+        Assert.Equal(authored.BaseColor, material.BaseColor);
+        Assert.True(material.DoubleSided);
+        Assert.True(material.Unlit);
+        Assert.Equal(2, scene.Nodes.Count);
+        Assert.All(scene.Meshes, static mesh => Assert.Equal(0, Assert.Single(mesh.Primitives).MaterialIndex));
+
+        authored.AlphaMode = ModelAlphaMode.Add;
+        authored.BaseColor = Vector4.Zero;
+        Assert.Equal(expectedMode, material.AlphaMode);
+        Assert.Equal(0.375f, material.BaseColor.W);
+    }
+
     /// <summary>Policies requiring additional renderer or application parity remain explicit fallback decisions.</summary>
     [Theory]
     [InlineData("lit")]
-    [InlineData("mask")]
-    [InlineData("blend")]
+    [InlineData("unknown-alpha")]
     [InlineData("additive")]
     [InlineData("animation")]
     [InlineData("morph")]
@@ -46,8 +76,7 @@ public sealed class AseNativePreviewAdmissionTests
         switch (capability)
         {
             case "lit": document.Materials[0].Unlit = false; break;
-            case "mask": document.Materials[0].AlphaMode = ModelAlphaMode.Mask; break;
-            case "blend": document.Materials[0].AlphaMode = ModelAlphaMode.Blend; break;
+            case "unknown-alpha": document.Materials[0].AlphaMode = (ModelAlphaMode)99; break;
             case "additive": document.Materials[0].AlphaMode = ModelAlphaMode.Add; break;
             case "animation": document.Animation = new ModelMorphAnimation("clip", [0, 1]); break;
             case "morph":

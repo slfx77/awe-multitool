@@ -5,11 +5,15 @@ using Slfx77.Multitool.Core.Presentation;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Limits the first native Models integration to explicit static, opaque, unlit ASE content.</summary>
+/// <summary>Admits static unlit ASE materials supported by the shared native renderer.</summary>
+/// <remarks>Opaque, cutout and straight-alpha blended materials retain their authored mode and cutoff.
+/// Blended draws use the shared renderer's back-to-front primitive ordering, not per-triangle sorting;
+/// intersecting transparent geometry therefore retains that rendering limitation. Additive and lit
+/// materials still require the existing viewer.</remarks>
 internal static class AseNativePreviewAdmission
 {
     /// <summary>The versioned application admission policy, independent of renderer availability or visual parity.</summary>
-    internal const string Profile = "awt-ase-static-opaque-unlit-v1";
+    internal const string Profile = "awt-ase-static-unlit-alpha-v2";
 
     /// <summary>Copies the existing normalized ASE document without an interchange round trip.</summary>
     /// <param name="document">The existing game builder's output, including resolved texture bytes.</param>
@@ -29,8 +33,11 @@ internal static class AseNativePreviewAdmission
         else if (document.Animation is not null || document.SkeletalAnimations.Count != 0 || document.Skins.Count != 0 ||
                  document.Meshes.Any(static mesh => mesh.Primitives.Any(static primitive => primitive.MorphTargets.Count != 0)))
             reason = "Animation and skins remain on the existing viewer until native playback parity is verified.";
-        else if (document.Materials.Any(static material => !material.Unlit || material.AlphaMode != ModelAlphaMode.Opaque))
-            reason = "The first native Models profile requires opaque unlit materials.";
+        else if (document.Materials.Any(static material => !material.Unlit))
+            reason = "The native Models profile requires explicitly unlit materials.";
+        else if (document.Materials.Any(static material => material.AlphaMode is not
+                     (ModelAlphaMode.Opaque or ModelAlphaMode.Mask or ModelAlphaMode.Blend)))
+            reason = "Additive or unknown alpha modes require the existing material viewer.";
         else if (document.Meshes.Any(mesh => mesh.Primitives.Any(primitive =>
                      (uint)primitive.MaterialIndex >= (uint)document.Materials.Count)))
             reason = "Implicit fallback materials do not satisfy the native unlit admission policy.";

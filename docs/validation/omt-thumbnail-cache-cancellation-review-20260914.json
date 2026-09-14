@@ -17,9 +17,9 @@
     },
     {
       "path": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmtThumbnailProducerTests.cs",
-      "bytes": 21464,
-      "sha256": "aa9327d47ca734fbf29cd3c2da7e284df797828d50ef2ad5de5eae074b21ad96",
-      "lfSha256": "a3960b6cdf53cb18c6afc355b6bd7bc8789f433d2b452cb6c75bb53e829302b1",
+      "bytes": 21502,
+      "sha256": "ba2b42951334bcf3e13d746705fe05ad4a8e7182c599e5b707b62bcb4fa93692",
+      "lfSha256": "4819cb4167d8266fa6f14f28b440f14b1c95c33e34c67babb845dd63c451cebb",
       "baselineGitBlobLfSha256": "fd4d4536c02cea90b814352e9ebdd89a172bae59eee38c2a6d5598155fbf8c98",
       "encoding": "UTF-8 without BOM, CRLF"
     }
@@ -45,8 +45,8 @@
       "kind": "method_declaration",
       "line": 151,
       "endLine": 210,
-      "sourceSha256": "db85b3fef501b618a2e20c2fc0efbb5c493860e91fd4f9560c6f08db7ec6b4bd",
-      "lfSourceSha256": "93b94378089429c9022c02687a45f78bc3f5b12216a881bf04edfc558df3b276",
+      "sourceSha256": "d1d873a3e7b557123ddd164927d53910524917f2ca0ecff1c6b118fb5eda9084",
+      "lfSourceSha256": "44d8f87f94ba2d22fa4b6043a84d255f127929e1f13659c2789cdee4f7435f2a",
       "change": "added",
       "status": "Source reviewed; compiler and test execution pending root.",
       "time": "Fixed tiny fixture and thumbnail dimensions; O(E + P) assertion/enumeration work plus production, filesystem, scheduling and worker-drain costs.",
@@ -212,5 +212,29 @@
     "reviewer": "gallery_fixture_encoding",
     "mode": "Read-only source review; no execution",
     "result": "No blocking issue found in the exact root-lease contention, poisoned-owner/retry oracle, admitted token forwarding or cancel/release/observe/join cleanup. Private static CompleteProduction preserves an original outcome without introducing a production seam."
+  },
+  "cleanupRepair": {
+    "historicalCheckpoint": "1dd8392",
+    "historicalBuild1": {
+      "warnings": 25,
+      "retainedWarnings": 23,
+      "newCleanupFindings": [
+        "S6966: explicit held.Dispose()",
+        "RCS1075: empty catch(Exception)"
+      ],
+      "errors": 0,
+      "sdkSeconds": 28.92,
+      "wallSeconds": 32.2035771
+    },
+    "historicalTest1": {
+      "passed": 637,
+      "skipped": 191,
+      "total": 828,
+      "failed": 0,
+      "testSeconds": 9.298,
+      "wallSeconds": 14.7043635
+    },
+    "repair": "Only the new regression finally now awaits held.DisposeAsync() and observes completion.Task with ContinueOnCapturedContext | SuppressThrowing, then retains worker.Join(). The assertion still observes the original outcome. SuppressThrowing affects only this cleanup await; it neither changes task state nor skips completion/draining. Production and all assertions are unchanged.",
+    "currentVerification": "Source/hash refresh only; repair build/test execution pending root."
   }
 }

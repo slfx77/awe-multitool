@@ -190,9 +190,9 @@ public sealed class OmtThumbnailProducerTests
             // Release contention even if an assertion fails, then drain before fixture storage or
             // the worker's cancellation source can be disposed. The assertion observes the failure.
             await cancellation.CancelAsync();
-            held.Dispose();
-            try { await completion.Task; }
-            catch (Exception) { /* The assertion above owns the original result. */ }
+            await held.DisposeAsync();
+            await completion.Task.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext |
+                ConfigureAwaitOptions.SuppressThrowing);
             worker.Join();
         }
 

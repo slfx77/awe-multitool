@@ -322,6 +322,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
     }
 
+    /// <summary>Opens an independent model catalog and publishes it only if no newer catalog request or shutdown supersedes its preview cleanup.</summary>
+    /// <param name="sender">The direct model command.</param>
+    /// <param name="e">The native command event.</param>
+    /// <remarks>Current failures are reported while the window remains open. Direct files do not borrow the explored folder lifetime.</remarks>
     private async void OpenModel_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -363,22 +367,28 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 };
             }
 
-            // A direct file replaces the folder catalogue. Cancel its disk walk before publishing
-            // this row, or a slower folder scan could overwrite the explicitly opened model.
-            _scanJob.Cancel();
-            await ResetCatalogue();
-            _all = [entry];
-            FolderText.Text = filePath;
-            FolderText.Visibility = Visibility.Visible;
-            FilterBox.Text = "";
-            ApplyFilter();
-            ExportAllButton.IsEnabled = true;
-            ModelList.SelectedItem = entry;
-            Workflow.Window.SetStatusResource("Status.ModelsTabxaml.2", Path.GetFileName(filePath));
+            // Admission precedes preview cleanup so a later folder or direct-file request wins,
+            // even when the old viewer's asynchronous clear finishes last.
+            await _scanJob.RunOnContextAsync(async _ =>
+            {
+                await ResetCatalogue();
+                return entry;
+            }, current =>
+            {
+                if (_disposed || Workflow.IsClosing) return;
+                _all = [current];
+                FolderText.Text = filePath;
+                FolderText.Visibility = Visibility.Visible;
+                FilterBox.Text = "";
+                ApplyFilter();
+                ExportAllButton.IsEnabled = true;
+                ModelList.SelectedItem = current;
+                Workflow.Window.SetStatusResource("Status.ModelsTabxaml.2", Path.GetFileName(filePath));
+            });
         }
         catch (Exception ex)
         {
-            Report(ex);
+            if (!_disposed && !Workflow.IsClosing) Report(ex);
         }
     }
 

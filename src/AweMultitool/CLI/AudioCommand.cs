@@ -1,8 +1,8 @@
 using System.CommandLine;
 using System.Diagnostics;
-using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Audio;
 using AweMultitool.Core.Formats.Omt;
+using AweMultitool.Core.Operations;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -13,6 +13,8 @@ namespace AweMultitool.CLI;
 /// </summary>
 public static class AudioCommand
 {
+    /// <summary>Creates the audio command with its existing input, output, listing and metadata options.</summary>
+    /// <returns>The command whose action invokes the synchronous listing or extraction workflow.</returns>
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
@@ -49,6 +51,15 @@ public static class AudioCommand
         return command;
     }
 
+    /// <summary>Lists or extracts supported input sounds in their existing discovery and chunk order.</summary>
+    /// <param name="input">A direct file or directory of candidate sources.</param>
+    /// <param name="output">The root used by the existing loose and container output layout.</param>
+    /// <param name="list">Whether to report sounds without creating output files.</param>
+    /// <param name="metadata">Whether to print loop, cue and INFO metadata.</param>
+    /// <param name="cancellationToken">Checked before discovery and at existing source and chunk boundaries.</param>
+    /// <returns>Zero on success, or one for a missing or unrecognized direct input or a counted malformed sound.</returns>
+    /// <exception cref="OperationCanceledException">Cancellation is observed at a workflow boundary.</exception>
+    /// <exception cref="IOException">An uncaught source read or output write fails.</exception>
     internal static int Execute(
         string input, string output, bool list, bool metadata,
         CancellationToken cancellationToken = default)
@@ -155,6 +166,18 @@ public static class AudioCommand
         return failed > 0 ? 1 : 0;
     }
 
+    /// <summary>Validates and reports one sound, then delegates its optional raw write to the common operation.</summary>
+    /// <param name="payload">The already read complete RIFF payload.</param>
+    /// <param name="displayName">The unchanged diagnostic label.</param>
+    /// <param name="outputName">The caller's planned relative output name without .wav.</param>
+    /// <param name="output">The planned destination directory.</param>
+    /// <param name="list">Whether writing is disabled.</param>
+    /// <param name="metadata">Whether to print authored metadata.</param>
+    /// <param name="total">The running count of successfully parsed sounds.</param>
+    /// <param name="duration">The accumulated duration of parsed sounds.</param>
+    /// <param name="looping">The count of parsed sounds with loop metadata.</param>
+    /// <returns>One for the existing InvalidDataException parse failure; otherwise zero.</returns>
+    /// <exception cref="IOException">The common writer cannot complete the output.</exception>
     private static int Report(
         byte[] payload, string displayName, string outputName, string output, bool list, bool metadata,
         ref int total, ref TimeSpan duration, ref int looping)
@@ -194,12 +217,12 @@ public static class AudioCommand
             return 0;
         }
 
-        var destination = ArchiveExtractionPath.Resolve(output, outputName + ".wav");
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        File.WriteAllBytes(destination, payload);
+        AudioExportOperation.Execute(new AudioExportRequest(payload, output, outputName));
         return 0;
     }
 
+    /// <summary>Prints the parsed loop ranges, cue labels and INFO credits in their existing order.</summary>
+    /// <param name="wave">The already validated sound and authored metadata.</param>
     private static void WriteMetadata(WaveFile wave)
     {
         foreach (var loop in wave.Loops)

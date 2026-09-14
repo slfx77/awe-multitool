@@ -4,6 +4,8 @@ using System.Collections.Specialized;
 using Slfx77.Multitool.Core.Settings;
 using Microsoft.UI.Xaml.Automation;
 using AweMultitool.Core.Formats.Audio;
+using AweMultitool.Core.Operations;
+using Slfx77.Multitool.WinUI.Operations;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Browsing;
@@ -31,7 +33,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     /// <summary>How much audio a looping preview should be able to play before it runs out.</summary>
     private static readonly TimeSpan LoopPreviewLength = TimeSpan.FromMinutes(5);
 
-    private readonly ExportRun _export;
+    private ExportJobPresenter<AudioExportRequest>? _export;
     private readonly NativeMediaSession _media;
     private readonly List<Task> _pending = [];
     private readonly LatestOnlyJob _scanJob = new();
@@ -82,7 +84,6 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
 
         _media = new NativeMediaSession(AudioPlayback);
         _media.Failed += OnPlayerFailed;
-        _export = new ExportRun(ExportProgress, ExportStatus);
 
         Loaded += OnLoaded;
         _constructed = true;
@@ -102,6 +103,8 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             throw new InvalidOperationException("The pane is already bound to another workflow owner.");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
+        _export = new ExportJobPresenter<AudioExportRequest>(new AudioExportOperation(),
+            ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
         _displayLanguage = context.Window.Localization.Language;
         _displayLanguage.Changed += OnDisplayLanguageChanged;
         BrowserPanel.Initialize(ListColumn, BrowserSplitter, context.Window.Localization,
@@ -121,67 +124,86 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         Track(RetirePlaybackAsync());
     }
 
-    /// <summary>Cancels selection work and drains prepared source ownership before the window source is retired.</summary>
-    /// <returns>The shared asynchronous teardown, reused for repeated disposal requests.</returns>
-    public ValueTask DisposeAsync() => new(_disposeTask ??= DisposeCoreAsync());
-
-    /// <summary>Releases domain jobs and the shared player owner before disposing the native view.</summary>
-    /// <returns>Completion after tracked scans, recovery, preview work and accepted preference writes drain.</returns>
-    private async Task DisposeCoreAsync()
+    /// <summary>Publishes one shutdown task before retiring exports, previews and native controls.</summary>
+    /// <returns>The shared teardown task, including all accepted export input retirement.</returns>
+    public ValueTask DisposeAsync()
     {
-        if (_disposed)
+        if (_disposeTask is not null) return new ValueTask(_disposeTask);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _disposeTask = completion.Task;
+        _ = DisposeCoreAsync(completion);
+        return new ValueTask(_disposeTask);
+    }
+
+    /// <summary>Drains independent owners and preserves cleanup failures without skipping later resources.</summary>
+    /// <param name="completion">The shutdown marker already visible to reentrant callers.</param>
+    /// <returns>Completion after every attempted retirement and native detachment has settled.</returns>
+    private async Task DisposeCoreAsync(TaskCompletionSource completion)
+    {
+        _disposed = true;
+        List<Exception> failures = [];
+        List<Task> retirements = [];
+
+        /// <summary>Attempts one synchronous detachment while retaining its original failure.</summary>
+        void Detach(Action action)
         {
-            return;
+            try { action(); }
+            catch (Exception failure) { failures.Add(failure); }
         }
 
-        _disposed = true;
-        Loaded -= OnLoaded;
-        _panelClamp?.Dispose();
-        BrowserPanel.Dispose();
-        InspectorPanel.Dispose();
-        _media.Failed -= OnPlayerFailed;
-        SoundList.SelectionChanged -= SoundList_SelectionChanged;
-        AudioGallery.GroupExpansionRequested -= OnGroupExpansionRequested;
-        SearchToolbar.SearchChanged -= Filter_TextChanged;
-        if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
-        var toolbarDisposal = SearchToolbar.DisposeAsync();
-        foreach (var group in _all) group.RecoveryCancellation?.Cancel();
-        var mediaDisposal = _media.DisposeAsync();
+        /// <summary>Starts an independent owner's retirement even when another owner failed synchronously.</summary>
+        void Retire(Func<ValueTask> retirement)
+        {
+            try { retirements.Add(retirement().AsTask()); }
+            catch (Exception failure) { failures.Add(failure); }
+        }
+
         try
         {
-            try
-            {
-                _folder?.Dispose();
-                _scanJob.Dispose();
-                _selectionJob.Dispose();
-                _export.Dispose();
-            }
-            finally { await Task.WhenAll(_pending); }
+            Retire(() => _export?.DisposeAsync() ?? ValueTask.CompletedTask);
+            Retire(SearchToolbar.DisposeAsync);
+            Retire(_media.DisposeAsync);
+            Loaded -= OnLoaded;
+            _media.Failed -= OnPlayerFailed;
+            SoundList.SelectionChanged -= SoundList_SelectionChanged;
+            AudioGallery.GroupExpansionRequested -= OnGroupExpansionRequested;
+            SearchToolbar.SearchChanged -= Filter_TextChanged;
+            if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
+            Detach(() => _panelClamp?.Dispose());
+            Detach(BrowserPanel.Dispose);
+            Detach(InspectorPanel.Dispose);
+            foreach (var group in _all) Detach(() => group.RecoveryCancellation?.Cancel());
+            Detach(() => _folder?.Dispose());
+            Detach(_scanJob.Dispose);
+            Detach(_selectionJob.Dispose);
         }
-        finally
+        catch (Exception failure) { failures.Add(failure); }
+
+        try
         {
-            try { await mediaDisposal; }
-            finally
+            var drain = Task.WhenAll(retirements.Concat(_pending));
+            await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext |
+                ConfigureAwaitOptions.SuppressThrowing);
+            if (drain.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
+            else if (drain.IsCanceled) failures.Add(new TaskCanceledException(drain));
+
+            SearchToolbar.SettingsFailed -= OnViewSettingsFailed;
+            Detach(AudioPlayback.Dispose);
+            Detach(AudioGallery.Dispose);
+            ((INotifyCollectionChanged)_groups.VisibleItems).CollectionChanged -= OnProjectionChanged;
+            Detach(_groups.Dispose);
+            foreach (var group in _all)
             {
-                try { await toolbarDisposal; }
-                finally
-                {
-                    SearchToolbar.SettingsFailed -= OnViewSettingsFailed;
-                    AudioPlayback.Dispose();
-                    AudioGallery.Dispose();
-                    ((INotifyCollectionChanged)_groups.VisibleItems).CollectionChanged -= OnProjectionChanged;
-                    _groups.Dispose();
-                    foreach (var group in _all)
-                    {
-                        ((INotifyCollectionChanged)group.Filter.VisibleItems).CollectionChanged -= OnProjectionChanged;
-                        group.Dispose();
-                    }
-                    _all.Clear();
-                    _groupRows.Clear();
-                    _recoverySlot.Dispose();
-                }
+                ((INotifyCollectionChanged)group.Filter.VisibleItems).CollectionChanged -= OnProjectionChanged;
+                Detach(group.Dispose);
             }
+            _all.Clear();
+            _groupRows.Clear();
+            Detach(_recoverySlot.Dispose);
         }
+        catch (Exception failure) { failures.Add(failure); }
+        if (failures.Count == 0) completion.TrySetResult();
+        else completion.TrySetException(new AggregateException("Audio workflow cleanup failed.", failures));
     }
 
     /// <summary>Retains asynchronous read, preparation and cleanup work until window teardown drains it.</summary>
@@ -290,7 +312,8 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     {
         Interlocked.Increment(ref _rootGeneration);
         _selectionJob.Cancel();
-        _export.Cancel();
+        _export?.Cancel();
+        _export?.ClearPresentation();
 
         _selected = null;
         _catalogue = [];
@@ -314,9 +337,6 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         SetExportEnabled(false);
         ExportAllButton.IsEnabled = false;
         UiText.Bind(ExportContainerButton, ContentControl.ContentProperty, "Audio.ExportContainer");
-        CancelExportButton.Visibility = Visibility.Collapsed;
-        ExportProgress.Visibility = Visibility.Collapsed;
-        ExportStatus.Text = "";
 
         ClearSelectedPresentation(null);
     }

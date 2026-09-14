@@ -32,7 +32,9 @@ public sealed class Gen4GridExportOperationTests : IDisposable
         var input = Path.Combine(_root, "input");
         var source = Path.Combine(input, "area", "Levelfile", "room");
         Directory.CreateDirectory(Path.GetDirectoryName(source)!);
-        await File.WriteAllBytesAsync(source, LevelBytes(), token);
+        var bytes = LevelBytes();
+        Assert.True(LevelFile.IsLevelFile(bytes));
+        await File.WriteAllBytesAsync(source, bytes, token);
         var gui = Path.Combine(_root, "gui");
         var cli = Path.Combine(_root, "cli");
         var relative = Path.GetRelativePath(input, source);
@@ -98,7 +100,7 @@ public sealed class Gen4GridExportOperationTests : IDisposable
         await File.WriteAllBytesAsync(source, LevelBytes(), token);
         var rejectedOutput = Path.Combine(_root, "rejected");
         using var canceled = CancellationTokenSource.CreateLinkedTokenSource(token);
-        canceled.Cancel();
+        await canceled.CancelAsync();
         var operation = new Gen4GridExportOperation();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             operation.ExecuteAsync(new(source, rejectedOutput, "room"), canceled.Token));
@@ -115,19 +117,26 @@ public sealed class Gen4GridExportOperationTests : IDisposable
         Assert.False(File.Exists(Path.Combine(output, "second.png")));
     }
 
-    /// <summary>Builds a complete zero-object level with three independently specified nonzero cells.</summary>
+    /// <summary>Builds a complete one-object level admitted by CLI sniffing, with three independently specified nonzero cells.</summary>
     /// <param name="marked">Whether the grid contains the three categorical values.</param>
-    /// <returns>Header, trailer and the exact fixed-size grid accepted by the production reader.</returns>
+    /// <returns>Header, one zero-tail particle object, trailer and the exact fixed-size grid.</returns>
     private static byte[] LevelBytes(bool marked = true)
     {
-        var bytes = new byte[41 + LevelDocument.WalkGridBytes];
+        const int objectOffset = 40;
+        const int objectPrefixLength = 174;
+        const int gridOffset = objectOffset + objectPrefixLength + 1;
+        var bytes = new byte[gridOffset + LevelDocument.WalkGridBytes];
         BinaryPrimitives.WriteUInt32LittleEndian(bytes, LevelDocument.FormatVersion);
-        bytes[40] = 1;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(36), 1);
+        "PART"u8.CopyTo(bytes.AsSpan(objectOffset));
+        "CGAMEOBJECT_C3DPARTICLES"u8.CopyTo(bytes.AsSpan(objectOffset + 4));
+        "fixture"u8.CopyTo(bytes.AsSpan(objectOffset + 4 + 128));
+        bytes[gridOffset - 1] = 1;
         if (marked)
         {
-            bytes[41 + 4 * 512 + 3] = 1;
-            bytes[41 + 4 * 512 + 4] = 4;
-            bytes[41 + 8 * 512 + 7] = 255;
+            bytes[gridOffset + 4 * 512 + 3] = 1;
+            bytes[gridOffset + 4 * 512 + 4] = 4;
+            bytes[gridOffset + 8 * 512 + 7] = 255;
         }
         return bytes;
     }

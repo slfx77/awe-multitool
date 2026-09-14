@@ -119,20 +119,25 @@
                                       Checked="Background_Changed"
                                       Unchecked="Background_Changed" loc:UiText.Resources="Content=Gui.ScenesTab.BackgroundCheckBox.Content" />
 
-                            <Grid ColumnSpacing="8">
+                            <Grid ColumnSpacing="8" RowSpacing="8">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="LayerSummary"
+                                <TextBlock x:Name="LayerSummary" Grid.ColumnSpan="3"
+                                           TextWrapping="Wrap"
                                            VerticalAlignment="Center"
                                            Style="{StaticResource CaptionTextBlockStyle}"
                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" loc:UiText.Resources="Text=Scene.Select"
                                            />
-                                <Button x:Name="ShowAllLayersButton" Grid.Column="1"
+                                <Button x:Name="ShowAllLayersButton" Grid.Row="1" Grid.Column="1"
                                         IsEnabled="False" Click="ShowAllLayers_Click" loc:UiText.Resources="Content=Gui.ScenesTab.ShowAllLayersButton.Content" />
-                                <Button x:Name="HideAllLayersButton" Grid.Column="2"
+                                <Button x:Name="HideAllLayersButton" Grid.Row="1" Grid.Column="2"
                                         IsEnabled="False" Click="HideAllLayers_Click" loc:UiText.Resources="Content=Gui.ScenesTab.HideAllLayersButton.Content" />
                             </Grid>
 

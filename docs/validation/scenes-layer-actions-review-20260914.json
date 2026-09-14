@@ -1,0 +1,18 @@
+{
+  "schema": "awt-scenes-layer-actions-review-v1",
+  "baseCommit": "8b8791afc071ad2f752a26151d312c1421693d88",
+  "source": {
+    "path": "src/AweMultitool/App/Tabs/ScenesTab.xaml",
+    "sha256": "299dbafc4f33cc1695a19d0c2dec5c8ea26bda8dd89711120d08422da1ccfa80"
+  },
+  "scope": "XAML layout only; no authored callable changes. Parsed tree compared to prior committed source after reversing only specified layout attributes and the new row definitions.",
+  "namedControlsRetained": 35,
+  "changes": [
+    "Two Auto rows with 8 DIP gap",
+    "LayerSummary wraps across all three columns in row 0",
+    "Existing ShowAll/HideAll commands retain columns and move to row 1"
+  ],
+  "preserved": "All named elements, bindings, handlers, enabled defaults and unrelated parsed XML content match the committed baseline.",
+  "complexity": "Layout remains a constant number of controls; text measurement/wrapping cost belongs to WinUI. No new algorithm or source/selection ownership.",
+  "acceptance": "Pending committed Release build and actual 300 DIP English/pseudo GUI inspection. Static comparison does not establish visual acceptance."
+}

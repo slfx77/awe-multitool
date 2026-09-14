@@ -121,11 +121,11 @@
 
                     <images:ImagePreviewControl x:Name="Preview" Grid.Row="0" Margin="12" />
 
-                    <SelectorBar x:Name="PanelSelector" Grid.Row="1" Margin="4,0"
+                    <layout:ResponsiveSelectorBar x:Name="PanelSelector" Grid.Row="1" Margin="4,0"
                                  SelectionChanged="PanelSelector_SelectionChanged">
                         <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.TexturesTab.DetailsPanelItem.Text" />
                         <SelectorBarItem x:Name="ExportPanelItem" loc:UiText.Resources="Text=Gui.TexturesTab.ExportPanelItem.Text" />
-                    </SelectorBar>
+                    </layout:ResponsiveSelectorBar>
 
                     <ScrollViewer x:Name="DetailsPane" Grid.Row="2" VerticalScrollBarVisibility="Auto">
                         <StackPanel Padding="12,8,12,12" Spacing="10">

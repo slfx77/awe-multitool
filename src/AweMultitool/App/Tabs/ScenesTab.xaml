@@ -67,12 +67,12 @@
 
             <layout:CollapsiblePanel x:Name="InspectorPanel" Grid.Column="4">
                 <layout:CollapsiblePanel.HeaderContent>
-                    <SelectorBar x:Name="PanelSelector"
+                    <layout:ResponsiveSelectorBar x:Name="PanelSelector"
                                  SelectionChanged="PanelSelector_SelectionChanged">
                         <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.ScenesTab.DetailsPanelItem.Text" />
                         <SelectorBarItem x:Name="LayersPanelItem" loc:UiText.Resources="Text=Gui.ScenesTab.LayersPanelItem.Text" />
                         <SelectorBarItem x:Name="ExportPanelItem" loc:UiText.Resources="Text=Gui.ScenesTab.ExportPanelItem.Text" />
-                    </SelectorBar>
+                    </layout:ResponsiveSelectorBar>
                 </layout:CollapsiblePanel.HeaderContent>
                 <layout:CollapsiblePanel.PanelContent>
                 <Grid>
@@ -140,6 +140,8 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="local:SceneLayerRow">
                                         <CheckBox IsChecked="{x:Bind IsIncluded, Mode=TwoWay}"
+                                                  AutomationProperties.Name="{x:Bind DisplayName}"
+                                                  AutomationProperties.HelpText="{x:Bind Summary}"
                                                   Click="Layer_Changed"
                                                   Padding="0,5">
                                             <StackPanel>

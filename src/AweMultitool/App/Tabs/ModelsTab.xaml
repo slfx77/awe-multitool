@@ -108,11 +108,11 @@
 
             <layout:CollapsiblePanel x:Name="InspectorPanel" Grid.Column="4">
                 <layout:CollapsiblePanel.HeaderContent>
-                    <SelectorBar x:Name="PanelSelector"
+                    <layout:ResponsiveSelectorBar x:Name="PanelSelector"
                                  SelectionChanged="PanelSelector_SelectionChanged">
                         <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.ModelsTab.DetailsPanelItem.Text" />
                         <SelectorBarItem x:Name="ExportPanelItem" loc:UiText.Resources="Text=Gui.ModelsTab.ExportPanelItem.Text" />
-                    </SelectorBar>
+                    </layout:ResponsiveSelectorBar>
                 </layout:CollapsiblePanel.HeaderContent>
                 <layout:CollapsiblePanel.PanelContent>
                 <Grid>

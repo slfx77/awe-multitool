@@ -5,6 +5,8 @@ using AweMultitool.Core.CommandLine;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
+using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace AweMultitool;
 
@@ -27,7 +29,11 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 {
     private const string VirtualHost = "model-viewer-assets";
     private const string PayloadHost = "model-viewer-payload";
+    private static readonly string[] DisplayStringKeys =
+        ["Viewer.Title", "Viewer.Loading", "Viewer.Failed", "Viewer.ContextLost", "Viewer.Converting", "Viewer.HintLevel", "Viewer.HintModel"];
     private readonly ModelViewerPayloadNames _payloadNames = new();
+    private IWindowWorkflowServices? _windowServices;
+    private DisplayLanguage? _displayLanguage;
 
     /// <summary>
     ///     Brings the viewer back after the browser or GPU process dies, reloading the model that was on
@@ -71,13 +77,38 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         return ExecuteScriptSafeAsync($"setPresentationActive({Lower(active)})");
     }
 
+    /// <summary>Constructs the retained controls; window services are assigned separately.</summary>
     public ModelViewerControl()
     {
         InitializeComponent();
-        UiText.Bind(PlaceholderText, TextBlock.TextProperty, _idlePromptKey);
-        UiText.Language.Changed += OnDisplayLanguageChanged;
         UpdateModeUi(_controlMode);
         Unloaded += OnUnloaded;
+    }
+
+    /// <summary>Assigns the owning window's display and status services without initializing or replacing the viewer.</summary>
+    /// <param name="services">Borrowed services retained until this control is disposed.</param>
+    /// <exception cref="ArgumentNullException">The services are null.</exception>
+    /// <exception cref="ObjectDisposedException">The viewer is already disposed.</exception>
+    /// <exception cref="InvalidOperationException">A different window owner was already assigned.</exception>
+    /// <remarks>Detached camera menu items receive explicit localization ownership before the menu is first opened.</remarks>
+    internal void BindWindowServices(IWindowWorkflowServices services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (ReferenceEquals(_windowServices, services)) return;
+        if (_windowServices is not null)
+            throw new InvalidOperationException("The viewer is already bound to another window owner.");
+
+        var localization = services.Localization;
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, localization);
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(CameraViewsFlyout, localization);
+        foreach (var item in CameraViewsFlyout.Items)
+            Slfx77.Multitool.WinUI.Localization.Localization.SetContext(item, localization);
+        localization.Bind(PlaceholderText, TextBlock.TextProperty, _idlePromptKey);
+        _windowServices = services;
+        _displayLanguage = localization.Language;
+        _displayLanguage.Changed += OnDisplayLanguageChanged;
+        _ = RefreshDisplayStringsAsync();
     }
 
     /// <summary>
@@ -256,26 +287,33 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         UiText.Bind(InfoText, TextBlock.TextProperty, key, arguments);
 
     /// <summary>The prompt shown before anything is selected. Levels and models word it differently.</summary>
+    /// <param name="resourceKey">The nonblank resource key retained until window binding and page initialization.</param>
+    /// <exception cref="ArgumentNullException">The resource key is null.</exception>
+    /// <exception cref="ArgumentException">The resource key is empty or whitespace.</exception>
     /// <remarks>
     ///     Remembered as well as sent: tabs set this in their constructor, long before the page exists,
     ///     and a fresh page after a renderer crash starts from the HTML literal again.
     /// </remarks>
     public void SetIdlePromptKey(string resourceKey)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(resourceKey);
         _idlePromptKey = resourceKey;
-        UiText.Bind(PlaceholderText, TextBlock.TextProperty, resourceKey);
+        if (_disposed) return;
+        _windowServices?.Localization.Bind(PlaceholderText, TextBlock.TextProperty, resourceKey);
         _ = RefreshDisplayStringsAsync();
     }
 
     /// <summary>Sends display text only; the page keeps its model, camera, animation clock and selection.</summary>
     private void OnDisplayLanguageChanged(object? sender, EventArgs args) => _ = RefreshDisplayStringsAsync();
 
-    /// <summary>Updates the embedded page from the current catalog, including an already-visible status.</summary>
+    /// <summary>Updates an initialized page from one catalog snapshot owned by this viewer's injected window.</summary>
+    /// <returns>Completion of the display-only script, or completed work while unbound, uninitialized or disposed.</returns>
     private Task RefreshDisplayStringsAsync()
     {
-        var keys = new[] { "Viewer.Title", "Viewer.Loading", "Viewer.Failed", "Viewer.ContextLost", "Viewer.Converting", "Viewer.HintLevel", "Viewer.HintModel" };
-        var pairs = keys.Select(key => JsonSerializer.Serialize(key) + ":" + JsonSerializer.Serialize(UiText.Language.GetString(key)));
-        var payload = "{" + string.Join(",", pairs) + ",\"idle\":" + JsonSerializer.Serialize(UiText.Language.GetString(_idlePromptKey)) + "}";
+        if (_disposed || !_webViewInitialized || _displayLanguage is not { } language) return Task.CompletedTask;
+        var catalog = language.Catalog;
+        var pairs = DisplayStringKeys.Select(key => JsonSerializer.Serialize(key) + ":" + JsonSerializer.Serialize(catalog.GetString(key)));
+        var payload = "{" + string.Join(",", pairs) + ",\"idle\":" + JsonSerializer.Serialize(catalog.GetString(_idlePromptKey)) + "}";
         return ExecuteScriptSafeAsync($"setDisplayStrings({payload})");
     }
 
@@ -300,7 +338,9 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
         _disposed = true;
         Unloaded -= OnUnloaded;
-        UiText.Language.Changed -= OnDisplayLanguageChanged;
+        if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
+        _displayLanguage = null;
+        _windowServices = null;
 
         // The original this is modelled on never tears the WebView down, which leaks the browser
         // process and keeps the message handler alive past the control.
@@ -570,7 +610,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
         package.SetText(text);
         Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
-        MainWindow.Instance?.SetStatusResource("Status.ModelViewerControlxaml.1", text);
+        _windowServices?.SetStatusResource("Status.ModelViewerControlxaml.1", text);
     }
 
     private void UpdateModeUi(string mode)

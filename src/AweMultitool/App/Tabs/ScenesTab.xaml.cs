@@ -20,11 +20,11 @@ namespace AweMultitool;
 /// </remarks>
 public sealed partial class ScenesTab : UserControl, IDisposable
 {
-    private FolderWorkflowContext? _workflowContext;
+    private WindowWorkflowContext? _workflowContext;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
     /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
-    private FolderWorkflowContext Workflow => _workflowContext ??
+    private WindowWorkflowContext Workflow => _workflowContext ??
         throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
 
     private readonly ExportRun _export;
@@ -68,7 +68,7 @@ public sealed partial class ScenesTab : UserControl, IDisposable
     /// <exception cref="ArgumentNullException">The context is null.</exception>
     /// <exception cref="ObjectDisposedException">The pane is already disposed.</exception>
     /// <exception cref="InvalidOperationException">A different window context was already assigned.</exception>
-    internal void BindWorkflow(FolderWorkflowContext context)
+    internal void BindWorkflow(WindowWorkflowContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         ObjectDisposedException.ThrowIf(_disposed, this);

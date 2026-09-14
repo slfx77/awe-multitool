@@ -9,6 +9,7 @@ using Slfx77.Multitool.Core.Inspection;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace AweMultitool;
 
@@ -21,6 +22,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
     private readonly NativeSceneCameraInput _input;
     private readonly TextBlock _details;
     private readonly ViewerParityTrace? _trace;
+    private readonly IWindowWorkflowServices _window;
     private SceneDocument? _expectedDocument;
     private ModelDocument? _adoptedModel;
     private BrowserSnapshot? _adoptedSource;
@@ -41,17 +43,21 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
     /// <param name="view">The retained native Models view on its owning UI thread.</param>
     /// <param name="details">The shared-localized inspection text owned by the containing pane.</param>
     /// <param name="graphics">The borrowed graphics owner retained until this view retires.</param>
+    /// <param name="window">The containing window's borrowed localization and diagnostic services.</param>
     /// <param name="trace">Optional borrowed developer trace; ordinary previews perform no trace serialization.</param>
+    /// <exception cref="ArgumentNullException">The window services are null.</exception>
     internal AseNativeModelPresenter(NativeSceneView view, TextBlock details,
-        Direct3D12Graphics graphics, ViewerParityTrace? trace = null)
+        Direct3D12Graphics graphics, IWindowWorkflowServices window, ViewerParityTrace? trace = null)
     {
+        ArgumentNullException.ThrowIfNull(window);
+        _window = window;
         _view = view;
         _details = details;
         _trace = trace;
         _view.Configure(graphics);
         _view.ConfigureInspection(new SceneTriangleInspectionLimits(16_384, 65_536, 2_000_000, 16_384), 64);
         // Complete fallible localization before registering an input owner that the containing pane has not received yet.
-        UiText.Bind(_details, TextBlock.TextProperty, "NativeModels.InspectionPrompt");
+        _window.Localization.Bind(_details, TextBlock.TextProperty, "NativeModels.InspectionPrompt");
         _input = new NativeSceneCameraInput(view, new NativeSceneCameraInputOptions(Vector3.UnitY,
             Math.PI / 12, 11 * Math.PI / 12, 2 * Math.PI, 0.8, 4, true));
         _input.StateChanged += OnCameraChanged;
@@ -202,7 +208,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
         _input.ClearBinding();
         _expectedDocument = null;
         _view.Visibility = Visibility.Collapsed;
-        UiText.Bind(_details, TextBlock.TextProperty, "NativeModels.InspectionPrompt");
+        _window.Localization.Bind(_details, TextBlock.TextProperty, "NativeModels.InspectionPrompt");
         await _view.ClearAsync();
         if (_disposed || operation != _operation) return;
         RecordState("native-cleared");
@@ -239,14 +245,20 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
                 visibilityPolicy = "geometric-both-faces; no material-visibility or pixel-parity assertion"
             });
             if (result.SelectedNodeIndex is { } node && _view.Snapshot.Document is { } document)
-                UiText.Bind(_details, TextBlock.TextProperty, "NativeModels.InspectionResult",
+                _window.Localization.Bind(_details, TextBlock.TextProperty, "NativeModels.InspectionResult",
                     document.Nodes[node].Name, node, result.CurrentResult?.PrimitiveIndex, result.CurrentResult?.TriangleIndex);
-            else UiText.Bind(_details, TextBlock.TextProperty, "NativeModels.InspectionPrompt");
+            else _window.Localization.Bind(_details, TextBlock.TextProperty, "NativeModels.InspectionPrompt");
         }
         catch (Exception exception)
         {
-            _trace?.Record("inspection-failure", new { failure = exception.ToString() });
-            TabChrome.Report(nameof(AseNativeModelPresenter), exception);
+            try { _trace?.Record("inspection-failure", new { failure = exception.ToString() }); }
+            catch (Exception traceFailure)
+            {
+                _window.ReportFailure(nameof(AseNativeModelPresenter),
+                    new AggregateException("Inspection failure reporting failed.", exception, traceFailure));
+                return;
+            }
+            _window.ReportFailure(nameof(AseNativeModelPresenter), exception);
         }
     }
 

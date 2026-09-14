@@ -30,6 +30,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private readonly CheckBox _readableOnly = new();
     private readonly CheckBox _renamedOnly = new();
     private LocalizationController? _localization;
+    private WindowWorkflowContext? _workflowContext;
     private ApplicationThumbnailCache? _thumbnailCache;
     private ThumbnailLoader<AssetReference>? _thumbnails;
     private BrowserLease? _thumbnailLease;
@@ -144,19 +145,24 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Binds retained presentation to its existing window source, localization and workflow preference owners.</summary>
-    /// <param name="workspace">The window's existing source session.</param>
-    /// <param name="localization">The window's existing live display binding owner.</param>
+    /// <param name="context">The existing source policy and borrowed services belonging to this pane's window.</param>
     /// <param name="viewSettings">The archive workflow's layout preference in the common settings store.</param>
     /// <param name="thumbnailCache">The window's existing bounded persistent artwork cache.</param>
-    public void Bind(ExploreWorkspace workspace, LocalizationController localization, BrowserViewSettings viewSettings,
+    /// <exception cref="ArgumentNullException">A required owner or workflow preference is null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane is already disposed.</exception>
+    /// <exception cref="InvalidOperationException">The pane was previously bound.</exception>
+    internal void Bind(WindowWorkflowContext context, BrowserViewSettings viewSettings,
         ApplicationThumbnailCache thumbnailCache)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        ArgumentNullException.ThrowIfNull(workspace);
-        ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(viewSettings);
         ArgumentNullException.ThrowIfNull(thumbnailCache);
         if (_workspace is not null) throw new InvalidOperationException("Archive pane is already bound.");
+        var workspace = context.Workspace;
+        var localization = context.Window.Localization;
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, localization);
+        _workflowContext = context;
         _workspace = workspace;
         _localization = localization;
         _thumbnailCache = thumbnailCache;
@@ -550,9 +556,11 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Captures selected identities and source ownership before the output picker opens.</summary>
+    /// <returns>Completion after dismissal, cancellation or export and release of the captured source lease.</returns>
     private async Task ExportAsync()
     {
-        if (_exportWork is not null || _selection is not { SelectedCount: > 0 } selection) return;
+        if (_disposed || _workflowContext is not { } context || context.IsClosing ||
+            _exportWork is not null || _selection is not { SelectedCount: > 0 } selection) return;
         await using var lease = _workspace?.Session.AcquireCurrent();
         if (lease?.Snapshot.Source is not InstallShieldAssetSource source || !ReferenceEquals(source, _source) ||
             !ReferenceEquals(lease.Snapshot, selection.Snapshot)) return;
@@ -563,8 +571,9 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _cancelExport.IsEnabled = true;
         try
         {
-            var output = await TabChrome.PickFolderAsync();
-            if (output is null) return;
+            var output = await context.Window.PickFolderAsync();
+            if (output is null || _disposed || context.IsClosing) return;
+            work.Token.ThrowIfCancellationRequested();
             var complete = 0;
             var failures = new List<string>();
             foreach (var reference in entries)
@@ -583,8 +592,11 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         finally
         {
             _exportWork = null;
-            _cancelExport.IsEnabled = false;
-            UpdateSelectionStatus();
+            if (!_disposed)
+            {
+                _cancelExport.IsEnabled = false;
+                UpdateSelectionStatus();
+            }
         }
     }
 
@@ -666,6 +678,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                                     _workspace = null;
                                     _thumbnailCache = null;
                                     _localization = null;
+                                    _workflowContext = null;
                                 }
                             }
                         }

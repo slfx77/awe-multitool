@@ -3,9 +3,9 @@ using Slfx77.Multitool.WinUI.Workflows;
 
 namespace AweMultitool;
 
-/// <summary>Supplies the existing source policy and borrowed window services to persistent folder panes.</summary>
+/// <summary>Supplies the existing source policy and borrowed window services to persistent application panes.</summary>
 /// <remarks>This composition creates no source session, navigation state or resource lifetime.</remarks>
-internal sealed class FolderWorkflowContext
+internal sealed class WindowWorkflowContext
 {
     private readonly Func<bool> _isClosing;
 
@@ -14,7 +14,7 @@ internal sealed class FolderWorkflowContext
     /// <param name="window">The same window's native pickers, display catalog and status callbacks.</param>
     /// <param name="isClosing">Reads the existing window lifetime's shutdown state.</param>
     /// <exception cref="ArgumentNullException">A required borrowed owner or callback is null.</exception>
-    internal FolderWorkflowContext(ExploreWorkspace workspace, IWindowWorkflowServices window, Func<bool> isClosing)
+    internal WindowWorkflowContext(ExploreWorkspace workspace, IWindowWorkflowServices window, Func<bool> isClosing)
     {
         ArgumentNullException.ThrowIfNull(workspace);
         ArgumentNullException.ThrowIfNull(window);

@@ -43,7 +43,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         { ["data"] = "Scripts", ["maps"] = "Levels", ["assets"] = "Textures" };
     private bool _closed;
     private readonly Slfx77.Multitool.WinUI.Shell.WindowLifetime _lifetime;
-    private readonly FolderWorkflowContext _folderWorkflows;
+    private readonly WindowWorkflowContext _workflows;
     private Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics? _nativeGraphics;
     private Core.Diagnostics.ViewerParityTrace? _parityTrace;
     private readonly List<Exception> _parityStartupReportingFailures = [];
@@ -57,18 +57,17 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <summary>The window-owned application artwork cache, opened only by background workers.</summary>
     public ApplicationThumbnailCache ThumbnailCache { get; } = new("AweMultitool");
 
-    /// <summary>Creates one persistent Explore workspace and the native application navigation.</summary>
     /// <summary>The display language owned by this window.</summary>
     public DisplayLanguage DisplayLanguage { get; } = new(AweMultitool.Core.Localization.AppStrings.Create);
     /// <summary>The common binding owner for this window's retained controls.</summary>
     public LocalizationController Localization { get; }
 
+    /// <summary>Creates persistent panes and binds them to this window's existing source and presentation owners.</summary>
     public MainWindow()
     {
-        Instance = this;
         Localization = new LocalizationController(DisplayLanguage);
         InitializeComponent();
-        _folderWorkflows = new FolderWorkflowContext(Workspace,
+        _workflows = new WindowWorkflowContext(Workspace,
             new Slfx77.Multitool.WinUI.Workflows.WindowWorkflowServices(this, Localization,
                 SetStatus, SetStatusResource, ReportWorkflowFailure), () => _closed);
         BindFolderWorkflows();
@@ -84,7 +83,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         SizeAndCenter();
         BuildShell(CultureInfo.CurrentUICulture);
         var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("AweMultitool"))!, "workflow.json");
-        ArchiveTabContent.Bind(Workspace, Localization,
+        ArchiveTabContent.Bind(_workflows,
             new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Archive"), ThumbnailCache);
         DisplayLanguage.Changed += OnDisplayLanguageChanged;
         RefreshDisplayLanguage();
@@ -95,19 +94,16 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         WindowRoot.Loaded += OnLoaded;
     }
 
-    /// <summary>The live window, so tabs can post status without threading a reference through.</summary>
-    public static MainWindow? Instance { get; private set; }
-
     /// <summary>Supplies borrowed window context without starting scans before each retained pane's Loaded setup.</summary>
     private void BindFolderWorkflows()
     {
-        ScriptsTabContent.BindWorkflow(_folderWorkflows);
-        LevelsTabContent.BindWorkflow(_folderWorkflows);
-        ScenesTabContent.BindWorkflow(_folderWorkflows);
-        Gen4TabContent.BindWorkflow(_folderWorkflows);
-        ModelsTabContent.BindWorkflow(_folderWorkflows);
-        TexturesTabContent.BindWorkflow(_folderWorkflows);
-        AudioTabContent.BindWorkflow(_folderWorkflows);
+        ScriptsTabContent.BindWorkflow(_workflows);
+        LevelsTabContent.BindWorkflow(_workflows);
+        ScenesTabContent.BindWorkflow(_workflows);
+        Gen4TabContent.BindWorkflow(_workflows);
+        ModelsTabContent.BindWorkflow(_workflows);
+        TexturesTabContent.BindWorkflow(_workflows);
+        AudioTabContent.BindWorkflow(_workflows);
     }
 
     /// <summary>Reports a workflow failure to this window's console and live localized status.</summary>
@@ -401,7 +397,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         try
         {
-            var folder = await _folderWorkflows.Window.PickFolderAsync();
+            var folder = await _workflows.Window.PickFolderAsync();
             if (folder is not null && !_closed) await Workspace.OpenFolderAsync(folder, refresh: true);
         }
         catch (Exception ex) { SetStatusResource("Source.Error", ex.Message); }
@@ -412,7 +408,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         try
         {
-            var file = await _folderWorkflows.Window.PickFileAsync([".hdr", ".cab"]);
+            var file = await _workflows.Window.PickFileAsync([".hdr", ".cab"]);
             if (file is not null && !_closed) await Workspace.OpenSourceAsync(file, refresh: true);
         }
         catch (Exception ex) { SetStatusResource("Source.Error", ex.Message); }
@@ -554,7 +550,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         await ReleaseAsync(_sharedSettings, failures);
         Release(_windowChrome, failures);
         Release(Localization, failures);
-        Instance = null;
         _parityTrace?.Record("window-owners-released", new { failures = failures.Select(static exception => exception.ToString()).ToArray() });
         await ReleaseAsync(_parityTrace, failures);
         if (failures.Count > 0) throw new AggregateException("Window resource cleanup failed.", failures);

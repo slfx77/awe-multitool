@@ -7,7 +7,7 @@ namespace AweMultitool;
 /// <summary>Loads a window's current source on demand and cancels scans when that source is replaced.</summary>
 internal sealed class SharedFolderBinding : IDisposable
 {
-    private readonly FolderWorkflowContext _context;
+    private readonly WindowWorkflowContext _context;
     private readonly ExploreWorkspace _workspace;
     private readonly Func<string, CancellationToken, Task> _load;
     private readonly FrameworkElement _owner;
@@ -25,7 +25,7 @@ internal sealed class SharedFolderBinding : IDisposable
     /// <param name="showPath">Updates the pane's displayed source before loading.</param>
     /// <param name="load">Publishes the catalog under the source cancellation token.</param>
     /// <exception cref="ArgumentNullException">The owning context is null.</exception>
-    public SharedFolderBinding(FolderWorkflowContext context, FrameworkElement owner, string tabName, Action<string> showPath,
+    public SharedFolderBinding(WindowWorkflowContext context, FrameworkElement owner, string tabName, Action<string> showPath,
         Func<string, CancellationToken, Task> load)
     {
         ArgumentNullException.ThrowIfNull(context);

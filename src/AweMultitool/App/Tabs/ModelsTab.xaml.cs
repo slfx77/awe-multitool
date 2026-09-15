@@ -912,14 +912,15 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         var serial = ++_thumbnailSerial;
         var retirement = RetireModelThumbnails();
-        ObserveDeferredPreview(TrackPreview(_ => StartModelThumbnailsAsync(root, cancellationToken, serial, retirement)), null);
+        ObserveDeferredPreview(TrackPreview(_ => StartModelThumbnailsAsync(root, serial, retirement, cancellationToken)), null);
     }
 
     /// <summary>Acquires source retention only after prior readers drain and the intended catalog is still current.</summary>
-    /// <param name="root">The captured source directory.</param><param name="token">Source cancellation.</param>
+    /// <param name="root">The captured source directory.</param>
     /// <param name="serial">This pane's thumbnail request identity.</param><param name="retirement">Prior decoder/native drainage.</param>
+    /// <param name="token">Source cancellation.</param>
     /// <returns>Completion after the bounded loader is ready or its source becomes obsolete.</returns>
-    private async Task StartModelThumbnailsAsync(string root, CancellationToken token, long serial, Task retirement)
+    private async Task StartModelThumbnailsAsync(string root, long serial, Task retirement, CancellationToken token)
     {
         await retirement;
         if (_disposed || serial != _thumbnailSerial || token.IsCancellationRequested) return;

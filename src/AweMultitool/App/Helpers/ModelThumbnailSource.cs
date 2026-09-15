@@ -63,7 +63,8 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _stopping = true;
-        await _gate.WaitAsync().ConfigureAwait(false);
+        // Retirement must drain the active capture even after its source has been canceled.
+        await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         try
         {
             if (_disposed) return;

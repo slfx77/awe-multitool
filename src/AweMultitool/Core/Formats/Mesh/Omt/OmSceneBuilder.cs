@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Omt;
@@ -129,10 +130,11 @@ public static class OmSceneBuilder
 
             var vertices = new List<ModelVertex>();
             var indices = new List<int>();
+            var normalFallbackVertices = new List<int>();
 
             foreach (var polygon in group)
             {
-                AppendPolygon(polygon, shape, vertices, indices);
+                AppendPolygon(polygon, shape, vertices, indices, normalFallbackVertices);
             }
 
             if (indices.Count == 0)
@@ -145,7 +147,8 @@ public static class OmSceneBuilder
                 Name = $"{shape.Name}_mat{group.Key}",
                 MaterialIndex = materialIndex,
                 Vertices = [.. vertices],
-                Indices = [.. indices]
+                Indices = [.. indices],
+                ExtrasJson = NormalFallbackMetadata(normalFallbackVertices)
             });
         }
 
@@ -160,7 +163,8 @@ public static class OmSceneBuilder
     ///     <see cref="Conversion.GltfNormalSmoother" /> repairs the resulting faceted shading later.
     /// </remarks>
     private static void AppendPolygon(
-        OmPolygon polygon, OmShape shape, List<ModelVertex> vertices, List<int> indices)
+        OmPolygon polygon, OmShape shape, List<ModelVertex> vertices, List<int> indices,
+        List<int> normalFallbackVertices)
     {
         if (polygon.Vertices.Length < 3)
         {
@@ -177,6 +181,15 @@ public static class OmSceneBuilder
             var normal = (uint)corner.NormalIndex < (uint)shape.Normals.Length
                 ? shape.Normals[corner.NormalIndex]
                 : polygon.Normal;
+
+            // Some shipped OMT corners author NaN normal components while their polygon
+            // still carries a finite direction. Reuse that authored direction, as for a
+            // missing normal index; the polygon winding must not be used to invent its sign.
+            if (!IsFinite(normal) && IsFinite(polygon.Normal) && polygon.Normal.LengthSquared() >= 1e-12f)
+            {
+                normal = polygon.Normal;
+                normalFallbackVertices.Add(vertices.Count);
+            }
 
             if (normal.LengthSquared() < 1e-12f)
             {
@@ -206,6 +219,31 @@ public static class OmSceneBuilder
             indices.Add(baseIndex + i + 1);
         }
     }
+
+    /// <summary>Records the exact converted corners that used an authored polygon direction instead of a nonfinite corner normal.</summary>
+    /// <param name="indices">Vertex indices in one primitive, in emitted order.</param>
+    /// <returns>Object-shaped provenance, or null when no corner needed this fallback.</returns>
+    private static string? NormalFallbackMetadata(IReadOnlyList<int> indices)
+    {
+        if (indices.Count == 0) return null;
+        var vertices = new JsonArray();
+        foreach (var index in indices) vertices.Add(index);
+        return new JsonObject
+        {
+            ["aweOmtNormalFallback"] = new JsonObject
+            {
+                ["version"] = 1,
+                ["policy"] = "authored-polygon-normal-for-nonfinite-corner",
+                ["vertexIndices"] = vertices
+            }
+        }.ToJsonString();
+    }
+
+    /// <summary>Distinguishes unavailable authored normals from finite source directions before normalization.</summary>
+    /// <param name="value">The source corner or polygon direction.</param>
+    /// <returns>Whether every component is finite.</returns>
+    private static bool IsFinite(Vector3 value) =>
+        float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
 
     /// <summary>
     ///     Converts an engine-space vector to glTF space.

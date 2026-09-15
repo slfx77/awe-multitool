@@ -53,11 +53,13 @@ public sealed class NativeFlipbookAdmissionTests
             Assert.Equal(time, pose.SampleTimeSeconds);
             Assert.True(presentation.IsVisible(0));
             for (var group = 0; group < 2; group++)
-            for (var member = 0; member < FrameCount; member++)
             {
-                var node = 1 + group * FrameCount + member;
-                Assert.True(presentation.IsFlipbook(node));
-                Assert.Equal(member == frame, presentation.IsVisible(node));
+                for (var member = 0; member < FrameCount; member++)
+                {
+                    var node = 1 + group * FrameCount + member;
+                    Assert.True(presentation.IsFlipbook(node));
+                    Assert.Equal(member == frame, presentation.IsVisible(node));
+                }
             }
         }
     }
@@ -199,15 +201,17 @@ public sealed class NativeFlipbookAdmissionTests
         var scene = new ModelScene { Name = "world", RootNodeIndices = { 0 } };
         document.Scenes.Add(scene);
         for (var group = 0; group < 2; group++)
-        for (var frame = 0; frame < FrameCount; frame++)
         {
-            scene.RootNodeIndices.Add(document.Nodes.Count);
-            document.Nodes.Add(new ModelNode
+            for (var frame = 0; frame < FrameCount; frame++)
             {
-                Name = "atom", MeshIndex = 0, Billboard = ModelBillboard.Axial,
-                Transform = Matrix4x4.CreateTranslation(1000 * (group + 1), frame, 0),
-                Flipbook = new ModelFlipbook(group == 0 ? 7 : -12, frame, FrameCount, AtomPeriodMs)
-            });
+                scene.RootNodeIndices.Add(document.Nodes.Count);
+                document.Nodes.Add(new ModelNode
+                {
+                    Name = "atom", MeshIndex = 0, Billboard = ModelBillboard.Axial,
+                    Transform = Matrix4x4.CreateTranslation(1000 * (group + 1), frame, 0),
+                    Flipbook = new ModelFlipbook(group == 0 ? 7 : -12, frame, FrameCount, AtomPeriodMs)
+                });
+            }
         }
         document.RecomputeTriangleCount();
         return document;

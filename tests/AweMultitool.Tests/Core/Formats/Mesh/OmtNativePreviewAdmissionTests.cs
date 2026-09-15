@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Text;
+using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Omt;
@@ -54,6 +55,56 @@ public sealed class OmtNativePreviewAdmissionTests
             TestContext.Current.CancellationToken), reason);
         Assert.Equal("source:17/shape:2", single.SourceIdentity);
         Assert.Equal("repeated_2", Assert.Single(single.Nodes).Name);
+    }
+
+    /// <summary>Authored polygon directions repair only nonfinite corners while source bytes and valid per-corner directions remain intact.</summary>
+    [Fact]
+    public void NonfiniteCornerNormalsRetainAuthoredPolygonDirectionAndProvenance()
+    {
+        var bytes = Container([], new Vector3(float.NaN), new Vector3(0, -3, 0));
+        var source = (byte[])bytes.Clone();
+        var entry = OmtFile.GetFileList(bytes).First(static entry => entry.Directory == OmtFile.ShapeType);
+        var parsed = OmShapeFile.Parse(bytes.AsSpan((int)entry.Offset, (int)entry.Size), entry.Name);
+        Assert.True(float.IsNaN(parsed.Normals[1].X));
+        Assert.Equal(new Vector3(0, -3, 0), parsed.Polygons[0].Normal);
+        var document = OmSceneBuilder.BuildScene(bytes, "corner normals", sourceIdentity: "fixture:normal-fallback");
+        Assert.Equal(source, bytes);
+        var primitive = Assert.Single(document.Meshes[0].Primitives);
+        Assert.Equal(Vector3.UnitZ, primitive.Vertices[0].Normal);
+        Assert.Equal(-Vector3.UnitY, primitive.Vertices[1].Normal);
+        Assert.Equal(Vector3.UnitZ, primitive.Vertices[2].Normal);
+        Assert.Equal(ExpectedTriangle, primitive.Indices);
+        Assert.Equal(new Vector3(3, 2, -6), primitive.Vertices[1].Position);
+        Assert.Equal(new Vector2(2, 0), primitive.Vertices[1].TexCoord);
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
+            TestContext.Current.CancellationToken), reason);
+        var converted = Assert.Single(scene.Meshes[0].Primitives);
+        Assert.Equal(primitive.ExtrasJson, converted.ExtrasJson);
+        Assert.Equal(-Vector3.UnitY, converted.Vertices[1].Normal);
+        var provenance = JsonNode.Parse(converted.ExtrasJson!)!["aweOmtNormalFallback"]!;
+        Assert.Equal("authored-polygon-normal-for-nonfinite-corner", provenance["policy"]!.GetValue<string>());
+        Assert.Equal(1, Assert.Single(provenance["vertexIndices"]!.AsArray())!.GetValue<int>());
+        Assert.True(float.IsNaN(parsed.Normals[1].X));
+    }
+
+    /// <summary>An unavailable corner with no finite nonzero polygon direction stays explicit and cannot publish invalid native geometry.</summary>
+    /// <param name="polygonUnavailable">Whether the polygon normal is nonfinite rather than zero.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UnrecoverableNormalsRequireExplicitNativeFallback(bool polygonUnavailable)
+    {
+        var polygonNormal = polygonUnavailable ? new Vector3(float.NaN) : Vector3.Zero;
+        var document = OmSceneBuilder.BuildScene(Container([], new Vector3(float.NaN), polygonNormal), "unavailable normals");
+        var primitive = Assert.Single(document.Meshes[0].Primitives);
+        Assert.True(float.IsNaN(primitive.Vertices[1].Normal.X));
+        Assert.Null(primitive.ExtrasJson);
+        Assert.False(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
+            TestContext.Current.CancellationToken));
+        Assert.Null(scene);
+        Assert.Contains("repeated_1", reason);
+        Assert.Contains("vertex 1", reason);
+        Assert.Contains("nonfinite normal", reason);
     }
 
     /// <summary>Both null and deleted material links remain hidden unless collision geometry is explicitly requested.</summary>
@@ -139,14 +190,15 @@ public sealed class OmtNativePreviewAdmissionTests
     }
 
     /// <summary>Encodes a small version-two container with duplicate names, shared material links and optional canvas data.</summary>
-    private static byte[] Container(byte[] canvas)
+    private static byte[] Container(byte[] canvas, Vector3? alternateNormal = null, Vector3? polygonNormal = null)
     {
         using var stream = new MemoryStream();
         stream.Write("0MF2"u8);
         Word(stream, 0);
         var chunks = new List<(string Type, int Id, string Name, byte[] Bytes)>
         {
-            ("3DSh", 1, "repeated", Shape(10)), ("3DSh", 2, "repeated", Shape(10)),
+            ("3DSh", 1, "repeated", Shape(10, alternateNormal, polygonNormal)),
+            ("3DSh", 2, "repeated", Shape(10, alternateNormal, polygonNormal)),
             ("3DSh", 3, "collision", Shape(-1)), ("3DSh", 4, "deleted", Shape(99)),
             ("3DMa", 10, "surface", Material())
         };
@@ -180,7 +232,7 @@ public sealed class OmtNativePreviewAdmissionTests
     }
 
     /// <summary>Encodes one version-two triangle with a real optional material stream link and out-of-unit U coordinates.</summary>
-    private static byte[] Shape(int materialId)
+    private static byte[] Shape(int materialId, Vector3? alternateNormal = null, Vector3? polygonNormal = null)
     {
         using var stream = new MemoryStream();
         stream.Write("3DSP"u8);
@@ -198,9 +250,10 @@ public sealed class OmtNativePreviewAdmissionTests
             Word(stream, corner);
             Float(stream, corner == 1 ? 2 : 0);
             Float(stream, corner == 2 ? 0 : -1);
-            Word(stream, 0);
+            Word(stream, corner == 1 && alternateNormal.HasValue ? 1 : 0);
         }
-        Vector(stream, 0, 0, -1);
+        var polygon = polygonNormal ?? -Vector3.UnitZ;
+        Vector(stream, polygon.X, polygon.Y, polygon.Z);
         HalfWord(stream, materialId < 0 ? (short)0 : (short)1);
         if (materialId >= 0)
         {
@@ -209,8 +262,9 @@ public sealed class OmtNativePreviewAdmissionTests
             Word(stream, materialId);
         }
         Word(stream, 0);
-        Word(stream, 1);
+        Word(stream, alternateNormal.HasValue ? 2 : 1);
         Vector(stream, 0, 0, -1);
+        if (alternateNormal is { } alternate) Vector(stream, alternate.X, alternate.Y, alternate.Z);
         return stream.ToArray();
     }
 

@@ -30,5 +30,9 @@ public sealed class ModelPrimitive
     /// </remarks>
     public IReadOnlyList<Vector3[]> MorphTargets { get; init; } = [];
 
+    /// <summary>Optional object-shaped source provenance retained by the shared scene adapter.</summary>
+    /// <remarks>The legacy game-specific GLB writer does not yet copy this metadata.</remarks>
+    public string? ExtrasJson { get; init; }
+
     public int TriangleCount => Indices.Length / 3;
 }

@@ -80,7 +80,8 @@ internal static class ModelNeutralSceneAdapter
                 var material = (uint)primitive.MaterialIndex < (uint)document.Materials.Count
                     ? primitive.MaterialIndex : fallbackIndex;
                 primitives.Add(new ScenePrimitive(primitive.Name, vertices, primitive.Indices, material,
-                    SceneColorEncoding.UnsignedByteNormalized, targets, skinInfluences: SkinInfluences(primitive, cancellationToken)));
+                    SceneColorEncoding.UnsignedByteNormalized, targets, primitive.ExtrasJson,
+                    skinInfluences: SkinInfluences(primitive, cancellationToken)));
             }
             meshes.Add(new SceneMesh(mesh.Name, primitives, PoseTiming(mesh, document.Animation)));
         }
@@ -163,6 +164,19 @@ internal static class ModelNeutralSceneAdapter
                 return "Empty primitives retain the native empty-result behavior.";
             if (document.SourceKind == ModelSourceKind.Ase && mesh.Primitives.Any(static primitive => primitive.VertexSkin is not null))
                 return "Per-vertex skin bindings retain the native writer.";
+            if (includePresentation)
+            {
+                foreach (var primitive in mesh.Primitives)
+                {
+                    for (var vertex = 0; vertex < primitive.Vertices.Length; vertex++)
+                    {
+                        if ((vertex & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
+                        var normal = primitive.Vertices[vertex].Normal;
+                        if (!float.IsFinite(normal.X) || !float.IsFinite(normal.Y) || !float.IsFinite(normal.Z))
+                            return $"Mesh '{mesh.Name}', primitive '{primitive.Name}', vertex {vertex} has a nonfinite normal after source normal resolution; native rendering retains its existing viewer.";
+                    }
+                }
+            }
             var targets = mesh.Primitives[0].MorphTargets.Count;
             if (mesh.Primitives.Any(primitive => primitive.MorphTargets.Count != targets))
                 return "Mixed per-primitive morph domains require the native writer.";
@@ -192,7 +206,9 @@ internal static class ModelNeutralSceneAdapter
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (node.Flipbook is not { } frame) continue;
+#pragma warning disable S1244 // Authored periods are identities; approximate equality could merge distinct source clocks.
             if (periodMs is { } previous && previous != frame.PeriodMs)
+#pragma warning restore S1244
                 return "Mixed flipbook periods require a common playback interval that this native profile does not infer.";
             periodMs = frame.PeriodMs;
         }

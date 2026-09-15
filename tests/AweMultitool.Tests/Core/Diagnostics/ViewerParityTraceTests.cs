@@ -6,6 +6,34 @@ namespace AweMultitool.Tests.Core.Diagnostics;
 /// <summary>Verifies evidence preservation, bounded overload accounting, and explicit unassessed visual results.</summary>
 public sealed class ViewerParityTraceTests
 {
+    /// <summary>A paused scene's final observation is readable before the report owner shuts down.</summary>
+    [Fact]
+    public async Task IdleReportFlushesBeforeDisposal()
+    {
+        var directory = Directory.CreateTempSubdirectory("awt-native-live-trace-").FullName;
+        try
+        {
+            var path = Path.Combine(directory, "report.jsonl");
+            await using var trace = new ViewerParityTrace(path);
+            trace.Record("native-state", new { state = "Presented", wireframe = true });
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            string content;
+            do
+            {
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                using var reader = new StreamReader(stream);
+                content = await reader.ReadToEndAsync(timeout.Token);
+                if (!content.EndsWith('\n')) await Task.Delay(20, timeout.Token);
+            } while (!content.EndsWith('\n'));
+
+            var row = JsonDocument.Parse(content).RootElement.Clone();
+            Assert.Equal("native-state", row.GetProperty("kind").GetString());
+            Assert.Equal("Presented", row.GetProperty("data").GetProperty("state").GetString());
+            Assert.True(row.GetProperty("data").GetProperty("wireframe").GetBoolean());
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
     /// <summary>Runtime observations cannot replace prior evidence and never automatically assert visual success.</summary>
     [Fact]
     public async Task ReportIsFreshAndDoesNotClaimParity()

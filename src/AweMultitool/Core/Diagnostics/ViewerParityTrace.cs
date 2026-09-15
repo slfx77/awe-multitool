@@ -54,13 +54,18 @@ internal sealed class ViewerParityTrace : IAsyncDisposable
         await _writer.ConfigureAwait(false);
     }
 
-    /// <summary>Serializes file access on one worker and preserves write failures for window cleanup.</summary>
+    /// <summary>Flushes bounded event batches for live observers and preserves write failures for window cleanup.</summary>
     /// <param name="stream">The exclusively owned fresh evidence file.</param>
     private async Task WriteAsync(FileStream stream)
     {
         await using var writer = new StreamWriter(stream, new UTF8Encoding(false));
-        await foreach (var line in _queue.Reader.ReadAllAsync().ConfigureAwait(false))
-            await writer.WriteLineAsync(line).ConfigureAwait(false);
+        while (await _queue.Reader.WaitToReadAsync().ConfigureAwait(false))
+        {
+            // Limit each batch so continuous playback cannot postpone live visibility indefinitely.
+            for (var count = 0; count < 256 && _queue.Reader.TryRead(out var line); count++)
+                await writer.WriteLineAsync(line).ConfigureAwait(false);
+            await writer.FlushAsync().ConfigureAwait(false);
+        }
         await writer.WriteLineAsync(JsonSerializer.Serialize(new
         {
             kind = "trace-closed", droppedEvents = Interlocked.Read(ref _dropped),

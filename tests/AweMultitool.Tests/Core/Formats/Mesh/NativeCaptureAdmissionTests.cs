@@ -19,17 +19,22 @@ public sealed class NativeCaptureAdmissionTests
         Assert.Equal(clipCount, scene.Animations.Count);
     }
 
-    /// <summary>The interactive clip selector remains usable, but capture cannot silently discard simultaneous clips.</summary>
+    /// <summary>Capture retains simultaneous clips and samples their shared blend without affecting interactive selection.</summary>
     [Fact]
-    public void MultipleClipsRequireTheExistingCaptureBackend()
+    public void MultipleClipsUseTheSharedCaptureBlend()
     {
         var document = Fixture(2);
         var token = TestContext.Current.CancellationToken;
         Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var interactive, out var reason, token), reason);
         Assert.Equal(2, interactive.Animations.Count);
-        Assert.False(NativeCaptureAdmission.TryAdapt(document, out var capture, out reason, token));
-        Assert.Null(capture);
-        Assert.Contains("simultaneous clips", reason);
+        Assert.True(NativeCaptureAdmission.TryAdapt(document, out var capture, out reason, token), reason);
+        Assert.Equal(2, capture.Animations.Count);
+        var evaluator = new ScenePoseEvaluator(capture, token);
+        var pose = evaluator.CreateWorkspace(0, cancellationToken: token);
+        evaluator.EvaluateLayers(pose, CaptureAnimationPolicy.CreateLayers(capture, 1, token), 1, token);
+        Assert.True(pose.IsLayeredPose);
+        Assert.Equal(2, pose.AnimationLayers.Count);
+        Assert.Equal(new Vector3(100, 0, 0), pose.GetWorldPositions(0).Span[1]);
     }
 
     /// <summary>Capture retains distant sprites and hidden flipbook members while inherited sky remains excluded.</summary>

@@ -16,9 +16,17 @@ internal static class NativeCaptureAdmission
         out string? reason, CancellationToken cancellationToken)
     {
         if (!NativeModelPreviewAdmission.TryAdapt(document, out scene, out reason, cancellationToken)) return false;
-        if (scene.Animations.Count <= 1) return true;
-        scene = null;
-        reason = "Capture plays all animation clips together; native capture does not yet support simultaneous clips.";
-        return false;
+        try
+        {
+            ScenePoseEvaluator.ValidateLayers(scene, CaptureAnimationPolicy.CreateLayers(scene, 0, cancellationToken),
+                cancellationToken);
+            return true;
+        }
+        catch (NotSupportedException failure)
+        {
+            scene = null;
+            reason = failure.Message;
+            return false;
+        }
     }
 }

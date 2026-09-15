@@ -12,8 +12,8 @@ namespace AweMultitool;
 /// <summary>Renders an admitted scene to a PNG through Shared's native offscreen capture.</summary>
 /// <remarks>
 ///     <see cref="NativeCaptureAdmission"/> preserves capture-specific capability requirements, and
-///     <see cref="CaptureCameraPolicy"/> reproduces the viewer's cameras. An admitted single clip is
-///     sampled at the requested absolute time, looping at its authored duration like the viewer's mixer.
+///     <see cref="CaptureCameraPolicy"/> reproduces the viewer's cameras. All admitted clips are
+///     blended through Shared at their independently looping times, like the existing capture viewer.
 /// </remarks>
 internal static class NativeCapture
 {
@@ -41,7 +41,7 @@ internal static class NativeCapture
         var boundsPolicy = new CaptureSceneBounds(scene, 0, cancellationToken);
         var request = new NativeSceneCaptureRequest(width, height, appearance)
         {
-            ClipIndex = scene.Animations.Count > 0 ? 0 : null,
+            AnimationLayers = CaptureAnimationPolicy.CreateLayers(scene, animationTime, cancellationToken),
             TimeSeconds = animationTime,
             MeasureBounds = boundsPolicy.Measure,
             FrameFromRestPose = pose is not null,

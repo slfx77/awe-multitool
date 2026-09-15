@@ -74,15 +74,15 @@ internal static class GrnExternalAnimationBinding
     /// <param name="bones">The source file's complete 0506 array in authored order.</param>
     /// <returns>A new parent array containing minus one only for authored roots.</returns>
     /// <exception cref="InvalidDataException">A parent word is truncated, outside its source array, or participates in a cycle.</exception>
-    private static int[] ReadParents(IReadOnlyList<GrannyRecord> bones)
+    private static int[] ReadParents(GrannyRecord[] bones)
     {
-        var parents = new int[bones.Count];
-        for (var bone = 0; bone < bones.Count; bone++)
+        var parents = new int[bones.Length];
+        for (var bone = 0; bone < bones.Length; bone++)
         {
             if (bones[bone].Payload.Length < sizeof(uint))
                 throw new InvalidDataException("A Granny 1 bone has a truncated parent reference.");
             var parent = LittleEndian.U32(bones[bone].Payload.Span, 0);
-            if (parent >= bones.Count)
+            if (parent >= bones.Length)
                 throw new InvalidDataException("A Granny 1 bone parent reference is outside its source skeleton.");
             parents[bone] = parent == bone ? -1 : (int)parent;
         }

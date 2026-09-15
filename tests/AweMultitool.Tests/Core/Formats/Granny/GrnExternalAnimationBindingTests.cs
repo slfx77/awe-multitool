@@ -84,9 +84,10 @@ public sealed class GrnExternalAnimationBindingTests
     public void InvalidParentReferencesAndCyclesAreRejected(bool targetInvalid, string kind)
     {
         var valid = File(["root", "arm"], [1, 2], [0, 0]);
+        var invalidParent = kind == "range" ? Words(uint.MaxValue) : [0, 0, 0];
         var invalid = kind == "cycle"
             ? File(["root", "arm"], [1, 2], [1, 0])
-            : RewriteFirst(valid, 0x0506, kind == "range" ? Words(uint.MaxValue) : [0, 0, 0]);
+            : RewriteFirst(valid, 0x0506, invalidParent);
         Assert.Throws<InvalidDataException>(() => GrnExternalAnimationBinding.Resolve(
             targetInvalid ? invalid : valid, targetInvalid ? valid : invalid, Clip(1, 2)));
     }

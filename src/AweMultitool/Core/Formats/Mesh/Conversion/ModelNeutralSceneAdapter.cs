@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Nodes;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Media.Models;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
@@ -274,15 +275,22 @@ internal static class ModelNeutralSceneAdapter
         return images;
     }
 
-    /// <summary>Copies original vertex order and observes cancellation during large source enumerations.</summary>
-    private static IEnumerable<SceneVertex> Vertices(ModelPrimitive primitive, CancellationToken cancellationToken)
+    /// <summary>Copies original vertex order and resolves missing normal directions through the shared geometry helper.</summary>
+    /// <param name="primitive">The source vertices and exact triangle indices; its arrays remain unchanged.</param>
+    /// <param name="cancellationToken">Cancellation during copying and incident-triangle reconstruction.</param>
+    /// <returns>Owned normalized vertices; existing unit normals and render-vertex seams are preserved.</returns>
+    /// <exception cref="InvalidDataException">Invalid geometry cannot supply a finite direction for a missing normal.</exception>
+    private static SceneVertex[] Vertices(ModelPrimitive primitive, CancellationToken cancellationToken)
     {
+        var vertices = new SceneVertex[primitive.Vertices.Length];
         for (var index = 0; index < primitive.Vertices.Length; index++)
         {
             if ((index & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
             var vertex = primitive.Vertices[index];
-            yield return new SceneVertex(vertex.Position, vertex.Normal, vertex.Color, vertex.TexCoord);
+            vertices[index] = new SceneVertex(vertex.Position, vertex.Normal, vertex.Color, vertex.TexCoord);
         }
+        SceneVertexNormals.NormalizeAndRepair(vertices, primitive.Indices, cancellationToken);
+        return vertices;
     }
 
     /// <summary>Copies each complete pose delta domain without dropping or resampling targets.</summary>

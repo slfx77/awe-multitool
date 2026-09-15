@@ -1,7 +1,5 @@
 using System.Numerics;
 using System.Text;
-using AweMultitool.Core.Formats.Granny;
-using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
@@ -16,14 +14,14 @@ namespace AweMultitool;
 /// <remarks>The caller retains its source lease through loader/source retirement. Every preparation owns
 /// separate resolver contexts, released after that preparation instead of accumulating their unbounded
 /// internal payload caches across gallery entries. The shared loader supplies the bounded queue and
-/// session image cache. Only exact self-contained GLB inputs currently have persistent content identities;
-/// other formats use the same native renderer with session-only caching until companion manifests exist.</remarks>
+/// session image cache. The portable builder fingerprints the same primary and companion bytes it parses;
+/// preparations exceeding the bounded identity profile retain session-only caching.</remarks>
 internal sealed class ModelThumbnailSource : IAsyncDisposable
 {
     private const long Mebibyte = 1024L * 1024;
     private const int MaximumPixels = 2048;
     /// <summary>Changes whenever native renderer, import, framing or fixed appearance behavior changes produced pixels.</summary>
-    private const string Recipe = "awt-native-model-thumbnail-full-rest-isometric-v1";
+    private const string Recipe = "awt-native-model-thumbnail-full-rest-isometric-v2";
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
     private readonly string _root;
     private readonly BrowserSnapshot? _snapshot;
@@ -92,8 +90,8 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         {
             ObjectDisposedException.ThrowIf(_stopping, this);
             token.ThrowIfCancellationRequested();
-            var prepared = Prepare(request, token);
-            var scene = Admit(prepared, token);
+            var prepared = ModelPreviewBuilder.PrepareThumbnail(request, _root, token);
+            var scene = Admit(prepared.Model, token);
             if (scene is null) return null;
             var key = CreateKey(request, prepared, pixels);
             var capture = CreateCaptureRequest(pixels);
@@ -101,20 +99,6 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 .ConfigureAwait(false);
         }
         finally { _gate.Release(); }
-    }
-
-    /// <summary>Scopes existing mutable texture and companion caches to this one preparation, never to a UI resolver or the whole gallery.</summary>
-    /// <param name="request">The model whose source determines which private contexts are necessary.</param>
-    /// <param name="token">Cancellation checked before construction and by the shared preparation entry point.</param>
-    /// <returns>Completed source-independent model data, with no retained resolver context.</returns>
-    private ModelPreviewPreparation Prepare(ModelPreviewRequest request, CancellationToken token)
-    {
-        token.ThrowIfCancellationRequested();
-        var textures = request.Source == ModelSource.Ase ? new GameTextureLibrary(_root) : null;
-        var grannyTextures = request.Source is ModelSource.Granny1 or ModelSource.Granny2 ? new GrannyTextureLibrary(_root) : null;
-        var companions = request.Source == ModelSource.Ase
-            ? new AseCompanionIndex(Path.GetDirectoryName(Path.GetFullPath(request.Path))!, AseClassTable.Default) : null;
-        return ModelPreviewBuilder.Prepare(request with { PrepareNativeGlb = true }, textures, grannyTextures, companions, token);
     }
 
     /// <summary>Uses the same complete model and imported-GLB capability admission as the real native Models preview.</summary>
@@ -192,17 +176,17 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         PortraitFraming.Create(bounds ?? throw new InvalidDataException("The native model has no frameable indexed geometry."),
             -Vector3.UnitZ, Vector3.UnitY, aspect, .01, region: null);
 
-    /// <summary>Builds bounded persistent identity only when exact self-contained source bytes were retained and fingerprinted.</summary>
+    /// <summary>Builds bounded persistent identity from exact primary/companion reads and the complete rendering recipe.</summary>
     /// <param name="request">Invariant model source/occurrence and preparation choices.</param>
-    /// <param name="prepared">Same-read GLB fingerprint; missing companion coverage disables persistence.</param>
+    /// <param name="prepared">Same-read model and companion fingerprint; exceeding its bounds disables persistence.</param>
     /// <param name="pixels">The output size included with the static camera/appearance recipe.</param>
-    /// <returns>A complete key, or null for non-GLB and unrepresentable identity inputs.</returns>
-    private ThumbnailCacheKey? CreateKey(ModelPreviewRequest request, ModelPreviewPreparation prepared, int pixels)
+    /// <returns>A complete key, or null for unavailable and unrepresentable identity inputs.</returns>
+    private ThumbnailCacheKey? CreateKey(ModelPreviewRequest request, ModelThumbnailPreparation prepared, int pixels)
     {
-        if (request.Source != ModelSource.Glb || prepared.SourceGlbSha256.Length != 32) return null;
+        if (prepared.ContentHash is not { Length: 32 }) return null;
         string[] fields = [Recipe, NativeModelPreviewAdmission.Profile, _snapshot?.Source.Id ?? _root,
             Path.GetFullPath(request.Path), request.AnimationPath is { } clip ? Path.GetFullPath(clip) : "",
-            "companions:self-contained-glb", "front:-Z;up:+Y;full-model;rest:0;transparent;light:+Y,1;ambient:1;region:none"];
+            "companions:same-read-v1", "front:-Z;up:+Y;full-model;rest:0;transparent;light:+Y,1;ambient:1;region:none"];
         try
         {
             long length = 128;
@@ -217,7 +201,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 writer.Write(request.IncludeCollision);
                 writer.Write(request.AnimateOwnAnimation);
                 writer.Write(pixels);
-                writer.Write(prepared.SourceGlbSha256.Span);
+                writer.Write(prepared.ContentHash);
             }
             return new ThumbnailCacheKey(identity.GetBuffer().AsSpan(0, checked((int)identity.Length)));
         }

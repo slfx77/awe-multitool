@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using Slfx77.Multitool.Media.IO;
 
 namespace AweMultitool.Core.Formats.Mesh.Ase;
 
@@ -29,11 +30,14 @@ public static class AseParser
     }
 
     /// <summary>Reads a scene from disc, remembering the file name the class table keys on.</summary>
-    public static AseScene ParseFile(string path)
+    /// <param name="path">The source file retaining its physical basename and absolute identity.</param>
+    /// <param name="content">Optional same-read fingerprint, borrowed only during decoding.</param>
+    /// <returns>The original parsed scene and source identity.</returns>
+    public static AseScene ParseFile(string path, SourceReadFingerprint? content = null)
     {
         ArgumentNullException.ThrowIfNull(path);
         var absolutePath = Path.GetFullPath(path);
-        return ParseCore(File.ReadAllText(absolutePath), Path.GetFileNameWithoutExtension(absolutePath),
+        return ParseCore(SourceFileRead.ReadAllText(absolutePath, content), Path.GetFileNameWithoutExtension(absolutePath),
             Path.GetFileName(absolutePath), new Uri(absolutePath).AbsoluteUri);
     }
 

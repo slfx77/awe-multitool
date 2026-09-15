@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Media.IO;
 
 namespace AweMultitool.Core.Formats.Granny;
 
@@ -18,10 +19,15 @@ namespace AweMultitool.Core.Formats.Granny;
 public sealed class GrannyTextureLibrary
 {
     private readonly Lazy<Dictionary<string, ImmutableArray<string>>> _loose;
+    private readonly SourceReadFingerprint? _content;
 
-    public GrannyTextureLibrary(string installRoot)
+    /// <summary>Creates a source-art resolver whose optional fingerprint observes all bytes consumed by this instance.</summary>
+    /// <param name="installRoot">The installed game root used for existing companion precedence.</param>
+    /// <param name="content">Optional exact-read identity owner; use a fresh resolver for each fingerprint.</param>
+    public GrannyTextureLibrary(string installRoot, SourceReadFingerprint? content = null)
     {
         ArgumentNullException.ThrowIfNull(installRoot);
+        _content = content;
         _loose = new Lazy<Dictionary<string, ImmutableArray<string>>>(() =>
             Directory.Exists(installRoot) ? LooseImageIndex.CandidatesByStem(installRoot) : []);
     }
@@ -69,7 +75,7 @@ public sealed class GrannyTextureLibrary
 
                 try
                 {
-                    return CanvasTexture.From(LooseImageFile.Encode(loosePath), stem);
+                    return CanvasTexture.From(LooseImageFile.Encode(loosePath, _content), stem);
                 }
                 catch (Exception ex) when (LooseImageFile.IsDecodeFailure(ex))
                 {
@@ -142,12 +148,12 @@ public sealed class GrannyTextureLibrary
                 Path.GetFileName(file), wanted, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static ModelTexture? FromContainer(string omtPath, string stem, bool allowFallback)
+    private ModelTexture? FromContainer(string omtPath, string stem, bool allowFallback)
     {
         byte[] data;
         try
         {
-            data = File.ReadAllBytes(omtPath);
+            data = SourceFileRead.ReadAllBytes(omtPath, _content);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

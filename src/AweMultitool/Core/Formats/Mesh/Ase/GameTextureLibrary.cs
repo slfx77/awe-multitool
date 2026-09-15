@@ -1,6 +1,7 @@
 using AweMultitool.Core.Formats.Images;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Omt;
+using Slfx77.Multitool.Media.IO;
 
 namespace AweMultitool.Core.Formats.Mesh.Ase;
 
@@ -30,6 +31,7 @@ public sealed class GameTextureLibrary
     private readonly Dictionary<string, ModelTexture> _cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly AseClassTable _classes;
     private readonly string _root;
+    private readonly SourceReadFingerprint? _content;
     private List<ContainerNames>? _containers;
     private Dictionary<string, string>? _looseFiles;
 
@@ -40,10 +42,12 @@ public sealed class GameTextureLibrary
     ///     <c>DATA1</c>.
     /// </param>
     /// <param name="classes">The class table to consult; defaults to the shipped one.</param>
-    public GameTextureLibrary(string root, AseClassTable? classes = null)
+    /// <param name="content">Optional exact-read identity owner; use a fresh library for each fingerprint.</param>
+    public GameTextureLibrary(string root, AseClassTable? classes = null, SourceReadFingerprint? content = null)
     {
         _root = FindInstalledRoot(root);
         _classes = classes ?? AseClassTable.Default;
+        _content = content;
     }
 
     /// <summary>Names that were asked for and could not be found.</summary>
@@ -159,7 +163,7 @@ public sealed class GameTextureLibrary
             // Transparency is read rather than assumed. Every loose texture in the first game turns
             // out to be fully opaque, and marking one transparent costs it alpha testing, which
             // cannot anti-alias and leaves jagged edges wherever a mesh overlaps itself.
-            return CanvasTexture.From(LooseImageFile.Encode(path), stem);
+            return CanvasTexture.From(LooseImageFile.Encode(path, _content), stem);
         }
         catch (Exception ex) when (LooseImageFile.IsDecodeFailure(ex))
         {
@@ -203,7 +207,7 @@ public sealed class GameTextureLibrary
 
         try
         {
-            var data = File.ReadAllBytes(home.Path);
+            var data = SourceFileRead.ReadAllBytes(home.Path, _content);
             var entry = OmtFile.GetFileList(data).FirstOrDefault(e =>
                 e.Directory == OmtFile.CanvasType &&
                 string.Equals(e.Name, bitmapStem, StringComparison.OrdinalIgnoreCase));
@@ -234,7 +238,7 @@ public sealed class GameTextureLibrary
             {
                 try
                 {
-                    var data = File.ReadAllBytes(file);
+                    var data = SourceFileRead.ReadAllBytes(file, _content);
                     if (!OmtFile.IsOmt(data))
                     {
                         continue;

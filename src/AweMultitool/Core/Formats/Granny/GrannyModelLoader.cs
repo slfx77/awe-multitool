@@ -1,4 +1,5 @@
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Media.IO;
 
 namespace AweMultitool.Core.Formats.Granny;
 
@@ -24,30 +25,37 @@ public static class GrannyModelLoader
     /// <param name="animationPath">
     ///     An explicitly selected Granny 2 animation file. No sibling is discovered or guessed.
     /// </param>
+    /// <param name="modelPath">The exact model to parse.</param>
+    /// <param name="content">Optional fingerprint of the exact model, animation and companion reads.</param>
     public static ModelDocument? Load(
         string modelPath,
         bool animateOwnAnimation = false,
-        string? animationPath = null)
+        string? animationPath = null, SourceReadFingerprint? content = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
-        var textureLibrary = new GrannyTextureLibrary(FindInstallRoot(modelPath));
-        return Load(modelPath, textureLibrary, animateOwnAnimation, animationPath);
+        var textureLibrary = new GrannyTextureLibrary(FindInstallRoot(modelPath), content);
+        return Load(modelPath, textureLibrary, animateOwnAnimation, animationPath, content);
     }
 
     /// <summary>
     ///     Loads a model while reusing an installed game's texture index across multiple selections.
     /// </summary>
+    /// <param name="modelPath">The exact model to parse.</param>
+    /// <param name="textureLibrary">The existing source-art resolver; tracked callers supply a fresh resolver using the same fingerprint.</param>
+    /// <param name="animateOwnAnimation">Whether Granny 1 uses its self-contained animation.</param>
+    /// <param name="animationPath">Explicit Granny 2 animation path, or null for the base pose.</param>
+    /// <param name="content">Optional exact-read fingerprint shared with the texture resolver.</param>
     public static ModelDocument? Load(
         string modelPath,
         GrannyTextureLibrary textureLibrary,
         bool animateOwnAnimation = false,
-        string? animationPath = null)
+        string? animationPath = null, SourceReadFingerprint? content = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ArgumentNullException.ThrowIfNull(textureLibrary);
         ValidateAnimationSelection(animateOwnAnimation, animationPath);
 
-        var modelData = File.ReadAllBytes(modelPath);
+        var modelData = SourceFileRead.ReadAllBytes(modelPath, content);
         var modelName = Path.GetFileNameWithoutExtension(modelPath);
         if (Gr2Container.IsGranny2(modelData))
         {
@@ -66,7 +74,7 @@ public static class GrannyModelLoader
                     textureName => textureLibrary.Resolve(
                         modelPath, textureName, false), sourceIdentity: Path.GetFullPath(modelPath))
                 : BuildAnimatedGranny2(
-                    modelTree, modelPath, modelName, animationPath, textureLibrary);
+                    modelTree, modelPath, modelName, animationPath, textureLibrary, content);
 
             if (animationPath is not null &&
                 (document is null || !HasAnimationChannels(document)))
@@ -144,12 +152,20 @@ public static class GrannyModelLoader
             hasModel && tracks == bones);
     }
 
+    /// <summary>Applies one explicitly selected Granny 2 source to its model using existing skeleton matching.</summary>
+    /// <param name="modelTree">The parsed model whose geometry and skeleton remain authoritative.</param>
+    /// <param name="modelPath">Physical model source identity.</param>
+    /// <param name="modelName">Existing display label.</param>
+    /// <param name="animationPath">Exact selected clip source.</param>
+    /// <param name="textureLibrary">Borrowed source-art resolver.</param>
+    /// <param name="content">Optional same-read fingerprint.</param>
+    /// <returns>The existing composed model, or null when no renderable model is available.</returns>
     private static ModelDocument? BuildAnimatedGranny2(
         Gr2TypeTree modelTree,
         string modelPath,
         string modelName,
         string animationPath,
-        GrannyTextureLibrary textureLibrary)
+        GrannyTextureLibrary textureLibrary, SourceReadFingerprint? content)
     {
         if (!File.Exists(animationPath))
         {
@@ -157,7 +173,7 @@ public static class GrannyModelLoader
                 "The selected Granny 2 animation file was not found.", animationPath);
         }
 
-        var animationData = File.ReadAllBytes(animationPath);
+        var animationData = SourceFileRead.ReadAllBytes(animationPath, content);
         if (!Gr2Container.IsGranny2(animationData))
         {
             throw new InvalidDataException(

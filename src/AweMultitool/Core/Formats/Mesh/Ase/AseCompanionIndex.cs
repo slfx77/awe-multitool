@@ -1,4 +1,5 @@
 using System.Globalization;
+using Slfx77.Multitool.Media.IO;
 
 namespace AweMultitool.Core.Formats.Mesh.Ase;
 
@@ -18,7 +19,10 @@ namespace AweMultitool.Core.Formats.Mesh.Ase;
 ///         pairing they render as untextured white, which is what they literally contain.
 ///     </para>
 /// </remarks>
-public sealed class AseCompanionIndex(string directory, AseClassTable? classes = null)
+/// <param name="directory">The source directory whose unique ASE siblings may supply surfaces.</param>
+/// <param name="classes">Optional engine membership table; defaults to the shipped binding table.</param>
+/// <param name="content">Optional exact-read identity owner; use one fresh index per preparation.</param>
+public sealed class AseCompanionIndex(string directory, AseClassTable? classes = null, SourceReadFingerprint? content = null)
 {
     /// <summary>How much of a filename two files must share before they can be one character.</summary>
     private const int MinimumSharedPrefix = 3;
@@ -358,7 +362,7 @@ public sealed class AseCompanionIndex(string directory, AseClassTable? classes =
         {
             try
             {
-                var text = File.ReadAllText(file);
+                var text = SourceFileRead.ReadAllText(file, content);
                 var signature = ScanSignature(text);
                 if (signature.Count > 0)
                 {
@@ -439,7 +443,7 @@ public sealed class AseCompanionIndex(string directory, AseClassTable? classes =
             return cached;
         }
 
-        var scene = AseParser.ParseFile(path);
+        var scene = AseParser.ParseFile(path, content);
         _parsed[path] = scene;
         return scene;
     }

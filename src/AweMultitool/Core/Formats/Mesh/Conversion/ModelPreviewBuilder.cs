@@ -3,6 +3,7 @@ using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Omt;
+using Slfx77.Multitool.Media.IO;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
@@ -24,6 +25,44 @@ internal static class ModelPreviewBuilder
     internal static ModelPreviewPreparation Prepare(ModelPreviewRequest request,
         GameTextureLibrary? textures = null, GrannyTextureLibrary? grannyTextures = null,
         AseCompanionIndex? companions = null, CancellationToken cancellationToken = default)
+        => PrepareCore(request, textures, grannyTextures, companions, null, cancellationToken);
+
+    /// <summary>Prepares cached artwork using private resolver state and fingerprints the exact bytes read before decoding.</summary>
+    /// <param name="request">The captured model occurrence and options.</param>
+    /// <param name="root">Installed root used by the existing texture resolvers.</param>
+    /// <param name="cancellationToken">Cancellation checked around source reads, hashing and preparation.</param>
+    /// <returns>Prepared content and its complete read digest, or a null digest when persistence exceeds its bound.</returns>
+    /// <remarks>Every call re-resolves companions before cache lookup, including missing or corrupt candidates.
+    /// Resolver caches are scoped to this call. No input bytes or parsed donors survive except the owned model.
+    /// Hashing captures exact consumed bytes; it does not claim an atomic snapshot of concurrent external writes.</remarks>
+    internal static ModelThumbnailPreparation PrepareThumbnail(ModelPreviewRequest request, string root,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(root);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var content = new SourceReadFingerprint(cancellationToken);
+        var textures = request.Source == ModelSource.Ase ? new GameTextureLibrary(root, content: content) : null;
+        var grannyTextures = request.Source is ModelSource.Granny1 or ModelSource.Granny2
+            ? new GrannyTextureLibrary(root, content) : null;
+        var companions = request.Source == ModelSource.Ase
+            ? new AseCompanionIndex(Path.GetDirectoryName(Path.GetFullPath(request.Path))!, content: content) : null;
+        var prepared = PrepareCore(request with { PrepareNativeGlb = true }, textures, grannyTextures,
+            companions, content, cancellationToken);
+        return new ModelThumbnailPreparation(prepared, content.Complete());
+    }
+
+    /// <summary>Runs the unchanged format interpretation with optional shared same-read identity tracking.</summary>
+    /// <param name="request">The captured source and format options.</param>
+    /// <param name="textures">Borrowed ASE texture resolver.</param>
+    /// <param name="grannyTextures">Borrowed Granny texture resolver.</param>
+    /// <param name="companions">Borrowed ASE donor resolver.</param>
+    /// <param name="content">Optional fingerprint shared by every resolver in this preparation.</param>
+    /// <param name="cancellationToken">Existing source and operation cancellation.</param>
+    /// <returns>Owned model content or validated raw GLB with the original writer deferred.</returns>
+    private static ModelPreviewPreparation PrepareCore(ModelPreviewRequest request,
+        GameTextureLibrary? textures, GrannyTextureLibrary? grannyTextures,
+        AseCompanionIndex? companions, SourceReadFingerprint? content, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
@@ -33,12 +72,12 @@ internal static class ModelPreviewBuilder
         switch (request.Source)
         {
             case ModelSource.Ase:
-                var scene = AseParser.ParseFile(path);
+                var scene = AseParser.ParseFile(path, content);
                 document = AseSceneBuilder.Build(scene, textures, companions?.FindDonor(scene, path));
                 frames = document.Animation?.FrameTimes.Count ?? 1;
                 break;
             case ModelSource.Shape:
-                var data = File.ReadAllBytes(path);
+                var data = SourceFileRead.ReadAllBytes(path, content);
                 var shape = OmtFile.GetFileList(data)
                     .FirstOrDefault(entry => entry.Directory == OmtFile.ShapeType && entry.Id == request.ChunkId);
                 if (shape is null)
@@ -52,8 +91,8 @@ internal static class ModelPreviewBuilder
             case ModelSource.Granny1:
             case ModelSource.Granny2:
                 document = grannyTextures is null
-                    ? GrannyModelLoader.Load(path, request.AnimateOwnAnimation, request.AnimationPath)
-                    : GrannyModelLoader.Load(path, grannyTextures, request.AnimateOwnAnimation, request.AnimationPath);
+                    ? GrannyModelLoader.Load(path, request.AnimateOwnAnimation, request.AnimationPath, content)
+                    : GrannyModelLoader.Load(path, grannyTextures, request.AnimateOwnAnimation, request.AnimationPath, content);
                 if (document is null)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -62,7 +101,7 @@ internal static class ModelPreviewBuilder
                 frames = AnimationFrameCount(document);
                 break;
             case ModelSource.Glb:
-                var sourceGlb = File.ReadAllBytes(path);
+                var sourceGlb = SourceFileRead.ReadAllBytes(path, content);
                 ValidateGlb(sourceGlb, path);
                 cancellationToken.ThrowIfCancellationRequested();
                 return request.PrepareNativeGlb

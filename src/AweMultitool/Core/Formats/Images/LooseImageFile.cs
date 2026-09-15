@@ -4,6 +4,7 @@ using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Formats.Tga;
 using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Media.IO;
 
 namespace AweMultitool.Core.Formats.Images;
 
@@ -122,11 +123,13 @@ public static class LooseImageFile
     }
 
     /// <summary>PNG bytes, passed through untouched when the file already is one.</summary>
-    public static EncodedTexture Encode(string path)
+    /// <param name="path">The source image whose exact bytes are decoded.</param>
+    /// <param name="content">Optional same-read fingerprint, borrowed without retention.</param>
+    public static EncodedTexture Encode(string path, SourceReadFingerprint? content = null)
     {
         ArgumentNullException.ThrowIfNull(path);
         var name = Path.GetFileName(path);
-        var bytes = File.ReadAllBytes(path);
+        var bytes = SourceFileRead.ReadAllBytes(path, content);
 
         if (ImageWriter.IsPng(bytes))
         {

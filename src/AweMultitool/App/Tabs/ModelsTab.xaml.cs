@@ -1871,7 +1871,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                             grannyTextures,
                             companions,
                             animateOwnAnimation: false,
-                            animationPath: null, prepareNativeGlb: false).GetGlb(CancellationToken.None),
+                            animationPath: null, prepareNativeGlb: false,
+                            cancellationToken: CancellationToken.None).GetGlb(CancellationToken.None),
                         CancellationToken.None);
                     if (result.Glb is not null)
                     {

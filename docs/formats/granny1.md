@@ -116,10 +116,18 @@ rotationMatrix(t) = bindMatrix * inverse(trackStartMatrix) * trackMatrix(t)
 translation(t)    = bindPosition + trackPosition(t) - trackPosition(0)
 ```
 
-No self-contained corpus clip animates scale/shear, so no speculative matrix order is assigned to
-that absent case. The test gate samples all authored keys plus 61 uniform times, measures skinned
-edge deformation per frame, and keeps a dedicated `jimmyscratch` cap so its historical hair-tip
-tear cannot hide in a percentile.
+Scale/shear controls are full row-major 3x3 matrices. `jimmyscratch.grn` carries 29 two-key
+scale/shear channels, including reflected scale and small off-diagonal terms; the old unsigned row
+lengths are retained for inspection only. Native playback and the existing `aweMatrixAnimations`
+GLB sidecar now retain the raw controls on each bone's scale/shear child. Constant controls are exact
+regardless of degree. Varying degree-zero/one controls use the existing next-knot matrix policies;
+varying higher degrees remain an explicit native limitation. Header word five as the scale degree
+is inferred from the observed 2/2/1 position/orientation/scale layout, not verified against the
+Granny 1 runtime. The two scale knots in `jimmyscratch` span its complete playback interval.
+
+The existing RT deformation gate samples authored keys plus 61 uniform times and keeps a dedicated
+`jimmyscratch` edge cap. Separate focused tests exercise signed scale/shear decoding, native matrix
+child deformation, and exact exported matrix controls; that does not establish engine parity.
 
 ### Why separate Granny 1 clips are not retargeted
 

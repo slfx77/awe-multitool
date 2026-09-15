@@ -836,11 +836,14 @@ public static class GrnModelBuilder
     ///     bone <c>k</c>. Each track's first transform is its bone's bind fingerprint (usually exact, with a
     ///     few small authored gaps), so every bone is matched to the closest track start. Rotation alone is
     ///     often ambiguous (many helper bones use the identity quaternion), so the first translation
-    ///     participates and the complete one-to-one assignment is solved globally. The curves are applied
-    ///     relative to their first key so a clip that starts just off bind remains continuous with the
-    ///     mesh's authored pose.
+    ///     participates and the complete one-to-one assignment is solved globally. Rotation and translation
+    ///     are applied relative to their first key; full scale/shear controls target the existing raw child.
     /// </summary>
-    private static void AttachSelfAnimation(ModelDocument document, ModelTrs[] rest, GrannyFile grn, string name)
+    /// <param name="document">The skinned model with the builder's RT-parent and matrix-child hierarchy.</param>
+    /// <param name="rest">The bind TRS values indexed by source bone.</param>
+    /// <param name="grn">The self-contained source supplying one track per bone.</param>
+    /// <param name="name">The clip name retained for native playback and export.</param>
+    internal static void AttachSelfAnimation(ModelDocument document, ModelTrs[] rest, GrannyFile grn, string name)
     {
         var clip = GrnAnimation.Decode(grn, name);
         if (clip is null || clip.Tracks.Count != rest.Length)
@@ -849,8 +852,6 @@ public static class GrnModelBuilder
         }
 
         var trackOfBone = MatchTracksToBones(rest, clip.Tracks);
-        if (clip.Tracks.Any(static track => track.Scales.Count > 0))
-            document.NativePreviewLimitations.Add("Granny 1 scale/shear animation is not represented by the current game builder.");
         var animation = new ModelSkeletalAnimation { Name = name, Duration = clip.Duration };
         for (var bone = 0; bone < rest.Length; bone++)
         {
@@ -885,15 +886,45 @@ public static class GrnModelBuilder
                     bone, curves.PositionTimes, translations, null, null));
             }
 
-            // Scale keys are full 3x3 scale/shear matrices, not independent XYZ scale. None of the
-            // self-contained corpus tracks carries them; do not flatten a future shearing curve into
-            // a glTF scale channel until its matrix order and representation are established.
+            AddScaleShearTrack(document, animation, curves, document.Skins[0].JointNodeIndices[bone]);
         }
 
-        if (animation.Tracks.Count > 0)
+        if (animation.Tracks.Count > 0 || animation.MatrixTracks.Count > 0)
         {
             document.SkeletalAnimations.Add(animation);
         }
+    }
+
+    /// <summary>Retains full scale/shear controls on the existing matrix child of an animated bone.</summary>
+    /// <param name="document">The model receiving explicit unsupported-curve diagnostics.</param>
+    /// <param name="animation">The clip receiving a native and exportable matrix track.</param>
+    /// <param name="curves">Decoded controls and their independent source timeline.</param>
+    /// <param name="matrixNode">The skin palette's raw scale/shear child, never its TRS parent.</param>
+    /// <remarks>
+    ///     Constants are exact regardless of degree. Nonconstant degree-zero and degree-one curves
+    ///     use the existing next-knot matrix policies; higher-degree curves remain unsupported.
+    ///     The Granny 1 degree-field interpretation is source-inferred, not a runtime parity claim.
+    ///     Matrices are authored absolute scale/shear, unlike the bind-relative RT channels above.
+    /// </remarks>
+    private static void AddScaleShearTrack(
+        ModelDocument document, ModelSkeletalAnimation animation, GrnBoneCurves curves, int matrixNode)
+    {
+        var matrices = curves.ScaleShearMatrices;
+        if (matrices.Count == 0)
+            return;
+        var first = matrices[0];
+        var constant = matrices.All(matrix => matrix.Equals(first));
+        if (!constant && curves.ScaleShearDegree > 1)
+        {
+            document.NativePreviewLimitations.Add(
+                $"Granny 1 varying degree-{curves.ScaleShearDegree} scale/shear curve at node {matrixNode} is unsupported.");
+            return;
+        }
+        animation.MatrixTracks.Add(new ModelMatrixTrack(
+            matrixNode, curves.ScaleTimes, matrices,
+            constant || curves.ScaleShearDegree == 0
+                ? ModelKeyframeInterpolation.StepNext
+                : ModelKeyframeInterpolation.Linear));
     }
 
     /// <summary>
@@ -1327,7 +1358,8 @@ public static class GrnModelBuilder
     /// <summary>Normalizes the complete mapped binding before the legacy exporter selects four joints.</summary>
     /// <param name="influences">All finite positive, merged palette entries in first-occurrence order.</param>
     /// <returns>An owned read-only binding whose full weight sum is one.</returns>
-    private static IReadOnlyList<ModelVertexInfluence> CompleteInfluences((int Bone, float Weight)[] influences)
+    private static System.Collections.ObjectModel.ReadOnlyCollection<ModelVertexInfluence> CompleteInfluences(
+        (int Bone, float Weight)[] influences)
     {
         var total = influences.Sum(static influence => (double)influence.Weight);
         return Array.AsReadOnly(influences.Select(influence =>

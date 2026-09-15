@@ -314,6 +314,8 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="binding">The original four-slot reader result.</param>
     /// <param name="slot">A slot from zero through three.</param>
     /// <returns>The integral palette index and unchanged weight.</returns>
+    [SuppressMessage("Major Code Smell", "S1244:Floating point numbers should not be tested for equality",
+        Justification = "Serialized joint identifiers must be exactly integral; an approximate comparison would admit a different palette index.")]
     private static ModelVertexInfluence LegacyInfluence(ModelVertexSkin binding, int slot)
     {
         var joint = binding.Joints[slot];

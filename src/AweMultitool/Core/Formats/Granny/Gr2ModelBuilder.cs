@@ -1,3 +1,4 @@
+using Slfx77.Multitool.Core.Models;
 using System.Buffers.Binary;
 using System.Numerics;
 using AweMultitool.Core.Formats.Mesh.Conversion;
@@ -627,14 +628,9 @@ public static class Gr2ModelBuilder
         var inverse = new Matrix4x4[bones.Length];
         for (var index = 0; index < bones.Length; index++)
         {
-            var stored = bones[index].StoredInverse;
-            if (IsFinite(stored) && ApproximatelyIdentity(world[index] * stored))
+            if (!TryResolveInverseBind(world[index], bones[index].StoredInverse, out inverse[index]))
             {
-                inverse[index] = stored;
-            }
-            else if (!Matrix4x4.Invert(world[index], out inverse[index]) || !IsFinite(inverse[index]))
-            {
-                throw Invalid(skeleton.Tree, $"bone '{bones[index].Name}' has a singular bind matrix");
+                throw Invalid(skeleton.Tree, $"bone '{bones[index].Name}' has a singular or non-affine bind matrix");
             }
         }
 
@@ -661,6 +657,25 @@ public static class Gr2ModelBuilder
             state[index] = 2;
             return world[index];
         }
+    }
+
+    /// <summary>Retains a valid authored inverse or rebuilds it from the actual affine bone world transform.</summary>
+    /// <param name="world">Composed bind transform from the bone's explicit local transforms.</param>
+    /// <param name="stored">Authored inverse candidate, retained only when exactly affine and consistent with the bind.</param>
+    /// <param name="inverse">The accepted or structurally computed affine inverse.</param>
+    /// <returns>False when the actual bind is invalid, singular or cannot produce a finite inverse.</returns>
+    /// <remarks>The existing inverse-consistency tolerance is unchanged. It never authorizes erasing
+    /// projective terms: an invalid stored candidate takes the existing rebuild path from the valid world.</remarks>
+    internal static bool TryResolveInverseBind(Matrix4x4 world, Matrix4x4 stored, out Matrix4x4 inverse)
+    {
+        inverse = default;
+        if (!SceneAffineTransform.IsFiniteAffine(world)) return false;
+        if (SceneAffineTransform.IsFiniteAffine(stored) && ApproximatelyIdentity(world * stored))
+        {
+            inverse = stored;
+            return true;
+        }
+        return SceneAffineTransform.TryInvert(world, out inverse);
     }
 
     private static SkeletonNodes AppendSkeleton(

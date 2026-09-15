@@ -88,9 +88,10 @@ public static class GrnAnimation
         }
 
         var scales = new Vector3[ks];
+        var scaleShearMatrices = new Matrix4x4[ks];
         for (var i = 0; i < ks; i++, offset += 36)
         {
-            // The 3x3 scale-shear, row-major; its per-axis scale is the length of each row.
+            // Keep the legacy unsigned magnitudes for inspection, alongside the exact signed matrix.
             var row0 = new Vector3(LittleEndian.F32(span, offset), LittleEndian.F32(span, offset + 4),
                 LittleEndian.F32(span, offset + 8));
             var row1 = new Vector3(LittleEndian.F32(span, offset + 12), LittleEndian.F32(span, offset + 16),
@@ -98,6 +99,11 @@ public static class GrnAnimation
             var row2 = new Vector3(LittleEndian.F32(span, offset + 24), LittleEndian.F32(span, offset + 28),
                 LittleEndian.F32(span, offset + 32));
             scales[i] = new Vector3(row0.Length(), row1.Length(), row2.Length());
+            scaleShearMatrices[i] = new Matrix4x4(
+                row0.X, row0.Y, row0.Z, 0,
+                row1.X, row1.Y, row1.Z, 0,
+                row2.X, row2.Y, row2.Z, 0,
+                0, 0, 0, 1);
         }
 
         return new GrnBoneCurves
@@ -107,7 +113,11 @@ public static class GrnAnimation
             OrientationTimes = orientationTimes,
             Orientations = orientations,
             ScaleTimes = scaleTimes,
-            Scales = scales
+            Scales = scales,
+            ScaleShearMatrices = scaleShearMatrices,
+            // Header words 3/4/5 match the observed position/orientation/scale degrees 2/2/1.
+            // The offset is inferred from source bytes, not verified against a Granny 1 runtime.
+            ScaleShearDegree = LittleEndian.U32(span, 5 * 4)
         };
     }
 

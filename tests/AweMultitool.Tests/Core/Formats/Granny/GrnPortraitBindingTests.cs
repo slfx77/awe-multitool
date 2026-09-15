@@ -3,6 +3,7 @@ using System.Text.Json;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
@@ -32,7 +33,7 @@ public sealed class GrnPortraitBindingTests(TestPaths paths)
             Assert.DoesNotContain(nodes[name], binding.RegionNodeIndices);
         foreach (var name in nodes.Keys.Where(name => name.StartsWith("hair", StringComparison.Ordinal) ||
                      name.StartsWith("Bip01 Ponytail", StringComparison.Ordinal)))
-            Assert.Contains(nodes[name], binding.RegionNodeIndices);
+            Assert.DoesNotContain(nodes[name], binding.RegionNodeIndices);
 
         var token = TestContext.Current.CancellationToken;
         var evaluator = new ScenePoseEvaluator(scene, token);
@@ -48,6 +49,7 @@ public sealed class GrnPortraitBindingTests(TestPaths paths)
         {
             evaluator.EvaluateClip(pose, 0, time, token);
             var frame = binding.MeasureFrame(pose, token);
+            AssertFaceCropRetainsGeometry(pose, binding, frame);
             var world = pose.WorldMatrices.Span;
             var expectedAnchor = (world[nodes["left-eyelid01"]].Translation * 0.5f +
                                   world[nodes["right-eyelid"]].Translation * 0.5f) * 0.5f +
@@ -156,5 +158,50 @@ public sealed class GrnPortraitBindingTests(TestPaths paths)
             Name = old.Name, JointNodeIndices = old.JointNodeIndices, JointNames = names,
             InverseBindMatrices = old.InverseBindMatrices, SkeletonRootNodeIndex = old.SkeletonRootNodeIndex
         };
+    }
+
+    /// <summary>Fits actual face/shoulder pixels without imaginary box corners while preserving all hair and body depth.</summary>
+    /// <param name="pose">The complete published actor pose.</param>
+    /// <param name="binding">The source-resolved anatomy used only to size the crop.</param>
+    /// <param name="measured">The independently measured face, axes and crop region.</param>
+    private static void AssertFaceCropRetainsGeometry(ScenePoseWorkspace pose, GrnPortraitBinding binding,
+        (PortraitRegion Region, Vector3 Facing, Vector3 Up) measured)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var full = new ScenePresentationWorkspace(pose.Document, pose.SceneIndex, token).MeasureBounds(pose, token)!;
+        var camera = PortraitFraming.Create(full, measured.Facing, measured.Up, 1, .01, measured.Region);
+        var selected = binding.RegionNodeIndices.ToHashSet();
+        var occupiedExtent = 0f;
+        var outsideCrop = false;
+        for (var instanceIndex = 0; instanceIndex < pose.Instances.Count; instanceIndex++)
+        {
+            var instance = pose.Instances[instanceIndex];
+            var primitive = pose.Document.Meshes[instance.MeshIndex].Primitives[instance.PrimitiveIndex];
+            var skin = pose.Document.Skins[instance.SkinIndex!.Value];
+            var positions = pose.GetWorldPositions(instanceIndex).ToArray();
+            var influences = primitive.SkinInfluences!;
+            foreach (var vertex in primitive.Indices)
+            {
+                var clip = Vector4.Transform(new Vector4(positions[vertex], 1), camera.ViewProjection);
+                Assert.InRange(clip.Z, 0, 1);
+                var extent = MathF.Max(MathF.Abs(clip.X), MathF.Abs(clip.Y));
+                outsideCrop |= extent > 1;
+                var offset = vertex * influences.InfluencesPerVertex;
+                for (var slot = 0; slot < influences.InfluencesPerVertex; slot++)
+                {
+                    if (influences.Weights[offset + slot] <= 0 ||
+                        !selected.Contains(skin.JointNodeIndices[influences.JointIndices[offset + slot]])) continue;
+                    occupiedExtent = MathF.Max(occupiedExtent, extent);
+                    Assert.InRange(extent, 0, 1);
+                    break;
+                }
+            }
+            Assert.Equal(positions, pose.GetWorldPositions(instanceIndex).ToArray());
+        }
+        // Real indexed geometry, rather than an empty AABB corner, reaches the ten-percent padded image edge.
+        Assert.InRange(occupiedExtent, 1 / 1.1f - .0001f, 1 / 1.1f + .0001f);
+        Assert.True(camera.Lens.VerticalExtent < full.Maximum.Y - full.Minimum.Y,
+            "The face crop must be closer than the complete actor's height.");
+        Assert.True(outsideCrop, "The complete model must remain present beyond the head-and-shoulders crop.");
     }
 }

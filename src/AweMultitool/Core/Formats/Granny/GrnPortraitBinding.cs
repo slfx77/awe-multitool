@@ -22,7 +22,7 @@ internal sealed class GrnPortraitBinding
     /// <summary>Retains privately resolved semantic indices and their exact immutable scene.</summary>
     /// <param name="scene">The normalized document whose indices are used by this binding.</param>
     /// <param name="joints">Privately owned authored-name to joint-node mapping.</param>
-    /// <param name="regionNodes">Privately owned head descendants and selected shoulder joint indices.</param>
+    /// <param name="regionNodes">Privately owned facial/head and selected shoulder joint indices used for framing.</param>
     private GrnPortraitBinding(SceneDocument scene, Dictionary<string, int> joints, int[] regionNodes)
     {
         _scene = scene;
@@ -30,7 +30,8 @@ internal sealed class GrnPortraitBinding
         RegionNodeIndices = Array.AsReadOnly(regionNodes);
     }
 
-    /// <summary>Gets exact head-descendant and shoulder node identities used for posed vertex measurement.</summary>
+    /// <summary>Gets exact facial/head and shoulder identities used to size the crop, excluding extended hair branches.</summary>
+    /// <remarks>Hair remains in the rendered scene and full-depth bounds; long tips may extend beyond the face-centered crop.</remarks>
     internal IReadOnlyCollection<int> RegionNodeIndices { get; }
 
     /// <summary>Resolves available anatomical metadata after verifying model-to-scene joint and hierarchy correspondence.</summary>
@@ -65,11 +66,13 @@ internal sealed class GrnPortraitBinding
             RequireDescendant(joints[$"Bip01 {side} UpperArm"], joints[$"Bip01 {side} Clavicle"], parents);
         }
 
+        var hair = joints.Where(pair => IsExtendedHair(pair.Key)).Select(pair => pair.Value).ToHashSet();
         var region = new HashSet<int>();
         var pending = new Stack<int>();
         pending.Push(joints["Bip01 Head"]);
         while (pending.TryPop(out var node))
         {
+            if (hair.Contains(node)) continue;
             if (!region.Add(node)) continue;
             foreach (var child in scene.Nodes[node].Children) pending.Push(child);
         }
@@ -77,6 +80,12 @@ internal sealed class GrnPortraitBinding
             region.Add(joints[name]);
         return new GrnPortraitBinding(scene, joints, region.Order().ToArray());
     }
+
+    /// <summary>Identifies authored extended-hair branches that must not force a distant full-body portrait fit.</summary>
+    /// <param name="name">An exact source joint name, independent of the generated scene labels.</param>
+    /// <returns>Whether this is a hair or ponytail joint in the supported Granny anatomy.</returns>
+    private static bool IsExtendedHair(string name) =>
+        name.StartsWith("hair", StringComparison.Ordinal) || name.StartsWith("Bip01 Ponytail", StringComparison.Ordinal);
 
     /// <summary>Measures a facial-feature center, anatomical axes and all posed vertices in the resolved head-and-shoulders region.</summary>
     /// <param name="pose">A coherent published pose belonging to the exact bound scene, read without concurrent evaluation.</param>
@@ -105,7 +114,7 @@ internal sealed class GrnPortraitBinding
         var headToFace = Unit(anchor - world[_joints["Bip01 Head"]].Translation);
         if (Vector3.Dot(facing, headToFace) <= 0)
             throw new InvalidDataException("The authored portrait face axes point inward from the head.");
-        return (PortraitRegion.FromPose(pose, anchor, RegionNodeIndices, cancellationToken), facing, up);
+        return (PortraitRegion.FromPose(pose, anchor, RegionNodeIndices, facing, up, cancellationToken), facing, up);
     }
 
     /// <summary>Verifies that the shared adapter preserved every index and hierarchy edge required by the source skin.</summary>

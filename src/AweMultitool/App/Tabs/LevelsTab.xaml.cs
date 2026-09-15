@@ -660,11 +660,8 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     {
         var key = progress.HasValue ? "Levels.Story.Progress" : "Levels.Story.Whole";
         object?[] arguments = progress.HasValue ? [progress.Value] : [];
-        var label = new TextBlock();
-        var item = new ComboBoxItem { Tag = progress, Content = label };
-        var localization = Workflow.Window.Localization;
-        localization.Bind(label, TextBlock.TextProperty, key, arguments);
-        localization.Bind(item, AutomationProperties.NameProperty, key, arguments);
+        var item = new ComboBoxItem { Tag = progress };
+        Workflow.Window.Localization.BindChoice(item, key, arguments);
         AutomationProperties.SetAutomationId(item,
             "Levels.Story." + (progress?.ToString(CultureInfo.InvariantCulture) ?? "Whole"));
         return item;

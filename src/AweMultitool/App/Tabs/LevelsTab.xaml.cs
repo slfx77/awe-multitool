@@ -215,8 +215,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     internal void EnableNativePreview(Direct3D12Graphics graphics, Core.Diagnostics.ViewerParityTrace? trace = null)
     {
         if (_nativePresenter is not null) throw new InvalidOperationException("Native Levels was already configured.");
-        _nativePresenter = new NativeModelPresenter(NativeLevelHost.View, NativeLevelHost.InspectionText,
-            NativeLevelHost.AnimationControls, NativeLevelHost.CameraControls, graphics, Workflow.Window, trace);
+        _nativePresenter = new NativeModelPresenter(NativeLevelHost, graphics, Workflow.Window, trace);
         _nativePresenter.PresentationFailed += OnNativePresentationFailed;
         _nativePresenter.SetPresentationActive(_presentationActive);
     }
@@ -327,6 +326,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
             if (_nativePresenter is not null) await _nativePresenter.DisposeAsync();
             else
             {
+                CollectCleanupFailure(NativeLevelHost.InspectionControls.Dispose, failures);
                 CollectCleanupFailure(NativeLevelHost.CameraControls.Dispose, failures);
                 CollectCleanupFailure(NativeLevelHost.AnimationControls.Dispose, failures);
                 await NativeLevelHost.View.DisposeAsync();

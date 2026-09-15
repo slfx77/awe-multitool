@@ -98,9 +98,6 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <summary>The shared composition's animation controls bound to the native clock.</summary>
     private NativeSceneAnimationControls NativeAnimationControls => NativeModelHost.AnimationControls;
 
-    /// <summary>The shared composition's localized inspection display.</summary>
-    private TextBlock NativeInspectionText => NativeModelHost.InspectionText;
-
     private WindowWorkflowContext? _workflowContext;
     private PanelWidthClamp? _panelClamp;
 
@@ -246,8 +243,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         if (_nativePresenter is not null) throw new InvalidOperationException("Native Models was already configured.");
         _parityTrace = trace;
-        _nativePresenter = new NativeModelPresenter(NativeModelView, NativeInspectionText, NativeAnimationControls, NativeCameraControls,
-            graphics, Workflow.Window, trace);
+        _nativePresenter = new NativeModelPresenter(NativeModelHost, graphics, Workflow.Window, trace);
         _nativePresenter.PresentationFailed += OnNativePresentationFailed;
     }
 
@@ -360,6 +356,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             if (_nativePresenter is not null) await _nativePresenter.DisposeAsync();
             else
             {
+                try { NativeModelHost.InspectionControls.Dispose(); }
+                catch (Exception exception) { failures.Add(exception); }
                 try { NativeCameraControls.Dispose(); }
                 catch (Exception exception) { failures.Add(exception); }
                 try { NativeAnimationControls.Dispose(); }

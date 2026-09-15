@@ -1,6 +1,5 @@
 using AweMultitool.Core.Diagnostics;
 using AweMultitool.Core.Formats.Mesh.Conversion;
-using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
@@ -20,19 +19,15 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     internal event Action<ModelDocument, BrowserSnapshot?, long, Exception>? PresentationFailed;
 
     /// <summary>Creates the shared presenter around the pane's retained native controls and borrowed window services.</summary>
-    /// <param name="view">The pane's existing native viewport.</param>
-    /// <param name="details">The retained shared-localized inspection display.</param>
-    /// <param name="animationControls">The shared animation controls retired by the presenter.</param>
-    /// <param name="cameraControls">The shared camera controls retired by the presenter.</param>
+    /// <param name="preview">The retained shared viewport, camera, animation and inspection composition.</param>
     /// <param name="graphics">The window graphics owner retained through native retirement.</param>
     /// <param name="window">Borrowed localization and failure services.</param>
     /// <param name="trace">Optional existing application diagnostic writer.</param>
-    internal NativeModelPresenter(NativeSceneView view, TextBlock details,
-        NativeSceneAnimationControls animationControls, NativeSceneCameraControls cameraControls,
-        Direct3D12Graphics graphics, IWindowWorkflowServices window, ViewerParityTrace? trace = null)
+    internal NativeModelPresenter(NativeScenePreview preview, Direct3D12Graphics graphics,
+        IWindowWorkflowServices window, ViewerParityTrace? trace = null)
     {
         _trace = trace;
-        _presenter = new NativeScenePresenter(view, details, animationControls, cameraControls, graphics, window,
+        _presenter = new NativeScenePresenter(preview, graphics, window,
             trace is null ? null : trace.Record);
         _presenter.PresentationFailed += OnPresentationFailed;
     }

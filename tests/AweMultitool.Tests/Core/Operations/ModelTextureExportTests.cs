@@ -47,8 +47,8 @@ public sealed class ModelTextureExportTests
         await File.WriteAllTextAsync(blocker, "existing destination blocker", token);
         var png = ImageWriter.WritePngToMemory(1, 1, [10, 20, 30, 255]);
         var failures = new List<(string Source, Exception Error)>();
-        var relativeSources = new[] { "first", "blocked", "last" }
-            .Select(directory => Path.Combine(directory, "same.grn")).ToArray();
+        string[] directories = ["first", "blocked", "last"];
+        var relativeSources = directories.Select(directory => Path.Combine(directory, "same.grn")).ToArray();
         var requests = relativeSources.Select(relative => new ModelExportJobRequest(
             new ModelTextureExportRequest(Item(3, "surface.bmp", png), outputRoot, relative),
             error => failures.Add((relative, error)))).ToArray();

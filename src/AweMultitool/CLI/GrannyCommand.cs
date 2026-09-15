@@ -219,7 +219,7 @@ public static class GrannyCommand
                             GrannyTextureExporter.FromGranny2(modelTree),
                             textureOutput,
                             relativeSource,
-                            verbose);
+                            verbose, cancellationToken);
                         texturesExported += textureCounts.Exported;
                         proprietaryBinkSkipped += textureCounts.ProprietaryBinkSkipped;
                         unsupportedTexturesSkipped += textureCounts.UnsupportedSkipped;
@@ -246,7 +246,7 @@ public static class GrannyCommand
                             GrannyTextureExporter.FromDocument(document),
                             textureOutput,
                             relativeSource,
-                            verbose);
+                            verbose, cancellationToken);
                         texturesExported += textureCounts.Exported;
                     }
                 }
@@ -335,21 +335,31 @@ public static class GrannyCommand
         return failed > 0 ? 1 : 0;
     }
 
+    /// <summary>Exports decoded textures in source order while retaining unsupported-slot accounting and per-source failures.</summary>
+    /// <param name="items">Original reflected ordinals or compact document ordinals, selected by the existing format path.</param>
+    /// <param name="textureOutput">The explicit texture output root.</param>
+    /// <param name="relativeSource">The original model's relative identity.</param>
+    /// <param name="verbose">Whether each confirmed output is printed.</param>
+    /// <param name="cancellationToken">The command token propagated to the shared writer.</param>
+    /// <returns>Existing written, proprietary and unsupported counts; write failures propagate to the per-source caller.</returns>
     private static TextureExportCounts ExportTextures(
         IReadOnlyList<GrannyTextureExportItem> items,
         string textureOutput,
         string relativeSource,
-        bool verbose)
+        bool verbose, CancellationToken cancellationToken)
     {
         var exported = 0;
         var proprietaryBinkSkipped = 0;
         var unsupportedSkipped = 0;
         foreach (var item in items)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             switch (item.Kind)
             {
                 case GrannyTextureExportKind.Decoded:
-                    var output = GrannyTextureExporter.Write(item, textureOutput, relativeSource);
+                    var output = AweOperations.ExportModelTextureAsync(
+                        new ModelTextureExportRequest(item, textureOutput, relativeSource), cancellationToken)
+                        .GetAwaiter().GetResult();
                     exported++;
                     if (verbose)
                     {

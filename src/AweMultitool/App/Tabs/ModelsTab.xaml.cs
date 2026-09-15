@@ -1942,7 +1942,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Captures prepared texture bytes and naming before the picker and retains all writes through shutdown.</summary>
-    /// <returns>Completion after writing the captured texture set or reporting an existing write failure.</returns>
+    /// <returns>Completion after the shared job retires and each captured texture succeeds, fails or is canceled.</returns>
     /// <param name="status">Independent pane authority captured before the export picker; source replacement does not cancel the export.</param>
     private async Task ExportTexturesAsync(IWindowWorkflowServices status)
     {
@@ -1954,6 +1954,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             }
 
             var relativeSource = _lastTextureRelativeSource;
+            var textures = GrannyTextureExporter.FromDocument(document);
 
             var folder = await PickFolderAsync();
             if (folder is null)
@@ -1961,16 +1962,18 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 return;
             }
 
-            for (var index = 0; index < document.Textures.Count; index++)
+            var failures = new List<Exception>();
+            var requests = textures.Select(texture =>
             {
-                var texture = document.Textures[index];
-                var target = GrannyExportLayout.TexturePath(
-                    folder, relativeSource, index + 1, texture.Name);
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                await File.WriteAllBytesAsync(target, texture.PngBytes, CancellationToken.None);
+                var request = new ModelTextureExportRequest(texture, folder, relativeSource);
+                return new ModelExportJobRequest(request, failure => failures.Add(new IOException(
+                    $"Texture {texture.Ordinal} from '{relativeSource}' failed: {failure.Message}", failure)));
+            }).ToArray();
+            try { await RunModelExportAsync(requests); }
+            finally
+            {
+                foreach (var failure in failures) Report(failure, status);
             }
-
-            ExportStatus.Text = $"Wrote {document.Textures.Count} texture(s).";
         }
         catch (Exception ex)
         {

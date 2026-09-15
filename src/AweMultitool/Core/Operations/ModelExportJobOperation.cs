@@ -2,7 +2,7 @@ using Slfx77.Multitool.Core.Operations;
 
 namespace AweMultitool.Core.Operations;
 
-/// <summary>Adapts the registered model operation to Shared's confirmed-write accounting without another writer or batch loop.</summary>
+/// <summary>Adapts registered model and texture operations to one shared job's confirmed-write accounting.</summary>
 internal sealed class ModelExportJobOperation : IExecutableOperation<ModelExportJobRequest, bool>
 {
     /// <summary>Executes the same GUI/CLI handler and optionally records a batch failure without discarding earlier outputs.</summary>
@@ -15,7 +15,12 @@ internal sealed class ModelExportJobOperation : IExecutableOperation<ModelExport
         ArgumentNullException.ThrowIfNull(request);
         try
         {
-            var result = await AweOperations.ExportModelAsync(request.Export, cancellationToken).ConfigureAwait(false);
+            if (request.Texture is { } texture)
+            {
+                await AweOperations.ExportModelTextureAsync(texture, cancellationToken).ConfigureAwait(false);
+                return true;
+            }
+            var result = await AweOperations.ExportModelAsync(request.Export!, cancellationToken).ConfigureAwait(false);
             return result.OutputPath is not null;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

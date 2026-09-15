@@ -8,6 +8,7 @@ internal static class AweOperations
     private const string OriginalAssetExportId = "asset.export-original";
     private const string OriginalAssetBatchExportId = "asset.export-original.batch";
     private const string ModelExportId = "model.export-glb";
+    private const string ModelTextureExportId = "model.export-texture";
     private static readonly string[] AssetInputs = ["asset"];
     private static readonly string[] ModelInputs = ["ase", "omt", "grn", "gr2", "glb"];
     private static readonly string[] PortablePlatforms = ["windows", "linux", "macos"];
@@ -30,6 +31,14 @@ internal static class AweOperations
         CancellationToken cancellationToken = default) =>
         Registry.ExecuteAsync<ModelExportRequest, ModelExportResult>(ModelExportId, request, cancellationToken);
 
+    /// <summary>Executes prepared model-texture output for both GUI and CLI callers.</summary>
+    /// <param name="request">The retained texture occurrence and source-relative destination.</param>
+    /// <param name="cancellationToken">Independent operation cancellation.</param>
+    /// <returns>The shared writer's committed PNG path.</returns>
+    internal static Task<string> ExportModelTextureAsync(ModelTextureExportRequest request,
+        CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<ModelTextureExportRequest, string>(ModelTextureExportId, request, cancellationToken);
+
     /// <summary>Executes an immutable cabinet selection through the shared ordered runner and the common item-failure adapter.</summary>
     /// <param name="request">The copied plan and synchronous observers; its caller retains every borrowed source owner until termination.</param>
     /// <param name="cancellationToken">The independent job token, including cancellation at shared observer boundaries.</param>
@@ -48,6 +57,9 @@ internal static class AweOperations
     private static CapabilityRegistry CreateRegistry()
     {
         var registry = new CapabilityRegistry();
+        registry.Register<ModelTextureExportRequest, string>(
+            new OperationCapability(ModelTextureExportId, "Operation.Export", ModelInputs, PortablePlatforms, []),
+            new ModelTextureExportOperation());
         registry.Register<ModelExportRequest, ModelExportResult>(
             new OperationCapability(ModelExportId, "Operation.Export", ModelInputs, PortablePlatforms, []),
             new ModelExportOperation());

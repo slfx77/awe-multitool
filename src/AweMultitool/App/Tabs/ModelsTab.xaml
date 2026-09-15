@@ -158,6 +158,7 @@
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportGlb_Click" Style="{StaticResource AccentButtonStyle}" loc:UiText.Resources="Content=Gui.ModelsTab.ExportGlbButton.Content" />
                             <Button x:Name="ExportTexturesButton"
+                                    AutomationProperties.AutomationId="Models.ExportTextures"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportTextures_Click" loc:UiText.Resources="Content=Gui.ModelsTab.ExportTexturesButton.Content" />
                             <Button x:Name="ExportAllButton"

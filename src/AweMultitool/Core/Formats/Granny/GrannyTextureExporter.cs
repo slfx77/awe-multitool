@@ -1,4 +1,5 @@
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Core.Formats.Granny;
 
@@ -69,7 +70,17 @@ public static class GrannyTextureExporter
     public static string Write(
         GrannyTextureExportItem item,
         string textureRoot,
-        string relativeSourcePath)
+        string relativeSourcePath) =>
+        WriteAsync(item, textureRoot, relativeSourcePath, CancellationToken.None).GetAwaiter().GetResult();
+
+    /// <summary>Publishes one prepared texture through the shared PNG writer, retaining its ordinal and source-relative name.</summary>
+    /// <param name="item">A decoded texture whose PNG memory remains stable through completion.</param>
+    /// <param name="textureRoot">The explicit output root.</param>
+    /// <param name="relativeSourcePath">The captured model identity used by existing output planning.</param>
+    /// <param name="cancellationToken">The independent job token, checked before publication.</param>
+    /// <returns>The committed PNG path; unsupported textures remain errors for the caller's existing classification.</returns>
+    internal static async Task<string> WriteAsync(GrannyTextureExportItem item, string textureRoot,
+        string relativeSourcePath, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(item);
         if (item.Kind != GrannyTextureExportKind.Decoded || item.Texture is not { } texture)
@@ -79,8 +90,8 @@ public static class GrannyTextureExporter
 
         var output = GrannyExportLayout.TexturePath(
             textureRoot, relativeSourcePath, item.Ordinal, item.SourceName);
-        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-        File.WriteAllBytes(output, texture.PngBytes);
+        await PngExporter.SaveEncodedAsync(texture.PngBytes, output, overwrite: true, cancellationToken)
+            .ConfigureAwait(false);
         return output;
     }
 }

@@ -47,7 +47,7 @@ public sealed class ModelExportJobTests
         Assert.Equal(OperationJobOutcome.Completed, result.Outcome);
         Assert.Null(result.ExecutionFailure);
         Assert.Equal<bool>([true, false, true], result.Results.Select(item => item.Result));
-        Assert.Equal(sources, result.Results.Select(item => item.Input.Export.Source!.Path));
+        Assert.Equal(sources, result.Results.Select(item => item.Input.Export!.Source!.Path));
         var failure = Assert.Single(failures);
         Assert.Equal(Path.Combine("broken", "model.glb"), failure.RelativePath);
         Assert.IsType<InvalidDataException>(failure.Error);

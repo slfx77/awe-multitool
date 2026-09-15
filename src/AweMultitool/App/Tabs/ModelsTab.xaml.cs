@@ -739,14 +739,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                var data = File.ReadAllBytes(file);
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!OmtFile.IsOmt(data))
-                {
-                    continue;
-                }
-
-                var shapes = OmtFile.GetFileList(data).Count(e => e.Directory == OmtFile.ShapeType);
+                using var source = File.OpenRead(file);
+                var shapes = OmtFile.Read(source, cancellationToken).Entries
+                    .Count(e => e.Directory == OmtFile.ShapeType);
                 if (shapes > 0)
                 {
                     entries.Add(new ContainerEntry
@@ -793,8 +788,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         var children = new List<ModelEntry>();
         try
         {
-            var data = File.ReadAllBytes(container.Path);
-            children.AddRange(OmtFile.GetFileList(data)
+            using var source = File.OpenRead(container.Path);
+            children.AddRange(OmtFile.Read(source).Entries
                 .Where(e => e.Directory == OmtFile.ShapeType)
                 .OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(shape => new ModelEntry

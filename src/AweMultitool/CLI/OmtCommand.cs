@@ -64,8 +64,11 @@ public static class OmtCommand
 
             try
             {
-                var data = File.ReadAllBytes(file);
-                var entries = OmtFile.GetFileList(data);
+                using var source = File.OpenRead(file);
+                var entries = OmtFile.Read(source, cancellationToken).Entries;
+                // The directory reader restores the stream position and already validates this header.
+                var header = new byte[8];
+                source.ReadExactly(header);
                 var byType = entries
                     .GroupBy(e => e.Directory, StringComparer.Ordinal)
                     .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
@@ -79,7 +82,7 @@ public static class OmtCommand
                     .Select(kv => $"{kv.Key}={kv.Value}"));
                 AnsiConsole.MarkupLine(
                     $"[green]{Markup.Escape(Path.GetFileName(file))}[/] " +
-                    $"v{OmtFile.GetVersion(data)} [grey]{new FileInfo(file).Length:N0} bytes[/]  {summary}");
+                    $"v{OmtFile.GetVersion(header)} [grey]{source.Length:N0} bytes[/]  {summary}");
 
                 if (list)
                 {

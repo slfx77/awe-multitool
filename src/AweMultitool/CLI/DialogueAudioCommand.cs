@@ -106,6 +106,6 @@ public static class DialogueAudioCommand
         var result = AweOperations.PrepareDialogueAudioAsync(new(candidate, destination), cancellationToken)
             .GetAwaiter().GetResult();
         try { return result.FilePath; }
-        finally { result.DisposeAsync().GetAwaiter().GetResult(); }
+        finally { result.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
     }
 }

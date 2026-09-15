@@ -1,4 +1,5 @@
 using AweMultitool.Core.Diagnostics;
+using AweMultitool.Core.CommandLine;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Direct3D12;
@@ -40,6 +41,15 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     internal Task<bool> TryShowAsync(ModelDocument document, BrowserSnapshot? snapshot, CancellationToken cancellationToken) =>
         TryShowAsync(document, snapshot, false, null, cancellationToken);
 
+    /// <summary>Retains this preparation's source recipe through native adoption and command copying.</summary>
+    /// <param name="document">The exact application-prepared scene.</param><param name="snapshot">Its source snapshot.</param>
+    /// <param name="captureCommand">The immutable source options matching this preparation.</param>
+    /// <param name="cancellationToken">The source and selection lifetime.</param>
+    /// <returns>The shared adoption task.</returns>
+    internal Task<bool> TryShowAsync(ModelDocument document, BrowserSnapshot? snapshot,
+        NativeCaptureCommand captureCommand, CancellationToken cancellationToken) =>
+        TryShowAsync(document, snapshot, false, null, null, captureCommand, cancellationToken);
+
     /// <summary>Adapts the application document inside the shared current-request boundary, then presents its owned scene.</summary>
     /// <param name="document">The existing game builder's model and resolved images.</param>
     /// <param name="snapshot">The exact source snapshot, or null for an independent prepared file.</param>
@@ -61,6 +71,18 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <returns>The existing shared admission, binding and source-retention operation.</returns>
     internal Task<bool> TryShowAsync(ModelDocument document, BrowserSnapshot? snapshot,
         bool preserveCamera, float? eyeHeight, NativeSceneCameraState? retainedCamera, CancellationToken cancellationToken)
+        => TryShowAsync(document, snapshot, preserveCamera, eyeHeight, retainedCamera, null, cancellationToken);
+
+    /// <summary>Adopts a model or level with captured source switches and optional same-world camera retention.</summary>
+    /// <param name="document">The prepared application document.</param><param name="snapshot">The exact source snapshot.</param>
+    /// <param name="preserveCamera">Whether the same world's camera is retained.</param><param name="eyeHeight">Optional walk height.</param>
+    /// <param name="retainedCamera">A camera captured before old-source cancellation.</param>
+    /// <param name="captureCommand">Immutable source options, or null when command replay is unavailable.</param>
+    /// <param name="cancellationToken">The replacement selection and source lifetime.</param>
+    /// <returns>The existing shared adoption operation.</returns>
+    internal Task<bool> TryShowAsync(ModelDocument document, BrowserSnapshot? snapshot,
+        bool preserveCamera, float? eyeHeight, NativeSceneCameraState? retainedCamera,
+        NativeCaptureCommand? captureCommand, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
         return _presenter.TryShowAsync(async token =>
@@ -84,6 +106,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
             });
             return admitted.Accepted
                 ? new NativeScenePresentation(admitted.Scene!, admitted.Bounds!, document, NativeModelPreviewAdmission.Frame)
+                { CreateCaptureCommand = captureCommand is null ? null : captureCommand.Format }
                 : null;
         }, snapshot, preserveCamera, eyeHeight, retainedCamera, cancellationToken);
     }

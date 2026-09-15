@@ -1270,7 +1270,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             // ASE animation choices are separate source files, unlike Granny 2 where the selected
             // clip is an explicit option applied to the model. Point P/capture at what was actually
             // converted so the copied command reproduces the preview.
-            ModelViewer.CaptureSource = entry.Source == ModelSource.Ase ? path : entry.Path;
+            var captureSource = entry.Source == ModelSource.Ase ? path : entry.Path;
+            ModelViewer.CaptureSource = captureSource;
             string? captureOptions;
             if (entry.Source == ModelSource.Shape)
             {
@@ -1304,7 +1305,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 ModelViewer.Visibility = Visibility.Collapsed;
                 try
                 {
-                    if (await _nativePresenter.TryShowAsync(nativeDocument, snapshot, token))
+                    if (await _nativePresenter.TryShowAsync(nativeDocument, snapshot,
+                            new NativeCaptureCommand(captureSource, captureOptions), token))
                     {
                         token.ThrowIfCancellationRequested();
                         if (!ReferenceEquals(Volatile.Read(ref _previewCts), cts)) return;

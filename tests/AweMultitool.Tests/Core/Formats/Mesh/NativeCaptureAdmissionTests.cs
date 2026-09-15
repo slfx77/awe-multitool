@@ -1,12 +1,51 @@
 using System.Numerics;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
 /// <summary>Protects capture-specific animation admission and framing without reducing interactive viewer capabilities.</summary>
 public sealed class NativeCaptureAdmissionTests
 {
+    /// <summary>Copying one native clip or rest does not ask incompatible unused clips to blend together.</summary>
+    /// <param name="clipIndex">The selected matrix clip, component clip, or rest pose.</param>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void SelectedViewportStateIgnoresUnusedCrossClipBlendConflicts(int? clipIndex)
+    {
+        var document = Fixture(1);
+        document.Nodes[0] = new ModelNode
+        {
+            Name = "world", MeshIndex = 0,
+            LocalTrs = new ModelTrs(Vector3.Zero, Quaternion.Identity, Vector3.One)
+        };
+        var components = new ModelSkeletalAnimation { Name = "translation", Duration = 2 };
+        components.Tracks.Add(new ModelBoneTrack(0, [0, 2], [Vector3.Zero, new Vector3(10, 0, 0)], null, null));
+        document.SkeletalAnimations.Add(components);
+        var token = TestContext.Current.CancellationToken;
+        Assert.False(NativeCaptureAdmission.TryAdapt(document, out _, out var blendFailure, token));
+        Assert.NotNull(blendFailure);
+        var state = CaptureState(0, clipIndex);
+        Assert.True(NativeCaptureAdmission.TryAdapt(document, state, out var scene, out var reason, token), reason);
+        Assert.Equal(2, scene.Animations.Count);
+        Assert.Null(NativeCaptureAdmission.ValidateState(scene, state));
+    }
+
+    /// <summary>Copied scene and animation indices are checked against the actual reconstructed source.</summary>
+    [Fact]
+    public void CopiedStateRejectsMissingSourceIdentities()
+    {
+        var token = TestContext.Current.CancellationToken;
+        Assert.False(NativeCaptureAdmission.TryAdapt(Fixture(1), CaptureState(1, null), out _, out var sceneError, token));
+        Assert.Contains("scene index 1", sceneError);
+        Assert.False(NativeCaptureAdmission.TryAdapt(Fixture(1), CaptureState(0, 1), out _, out var clipError, token));
+        Assert.Contains("clip index 1", clipError);
+        Assert.Contains("--animation", clipError);
+    }
+
     /// <summary>A static scene or a single clip preserves the existing native path.</summary>
     /// <param name="clipCount">The number of independently authored clips.</param>
     [Theory]
@@ -124,4 +163,13 @@ public sealed class NativeCaptureAdmissionTests
         }
         return document;
     }
+
+    /// <summary>Creates a valid copied camera carrying the selected source identities.</summary>
+    /// <param name="sceneIndex">The original scene index being checked.</param>
+    /// <param name="clipIndex">The selected clip, or null for authored rest.</param>
+    /// <returns>A portable native capture specification.</returns>
+    private static SceneCaptureState CaptureState(int sceneIndex, int? clipIndex) => new(sceneIndex, 320, 200,
+        CameraPose.LookAt(new Vector3(0, 0, -10), Vector3.Zero, Vector3.UnitY),
+        CameraLens.Orthographic(8, 0.1f, 100), Vector3.Zero, Vector3.UnitY, Vector3.One, 1, false,
+        clipIndex, clipIndex.HasValue ? 1 : 0, 7);
 }

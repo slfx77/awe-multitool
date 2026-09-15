@@ -1,11 +1,13 @@
 using System.Buffers.Binary;
 using System.CommandLine;
+using System.CommandLine.Parsing;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Omt;
+using Slfx77.Multitool.Core.Presentation;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -19,6 +21,9 @@ namespace AweMultitool.CLI;
 ///     spot found interactively replays from a script. Without them the capture uses the viewer's
 ///     automatic framing. <c>--renderer auto</c> uses the native renderer for scenes it supports and
 ///     falls back to the web viewer, reporting why on standard error.
+///     <c>--view-state</c> instead replays the native viewport's complete JSON state and requires the
+///     native renderer. Camera, output-size and animation-time overrides cannot be combined with it;
+///     source-selection options such as scenario, layers and explicit animation input remain applicable.
 /// </remarks>
 public static class CaptureCommand
 {
@@ -94,6 +99,13 @@ public static class CaptureCommand
             Description = "Freeze every animation at this absolute time in seconds",
             DefaultValueFactory = _ => 0
         };
+        var viewStateOption = new Option<SceneCaptureState?>("--view-state")
+        {
+            Description = "Replay literal native viewport JSON, including camera, size, lighting and selected animation; " +
+                          "requires native rendering and excludes camera, width/height and animation-time overrides",
+            Arity = ArgumentArity.ExactlyOne,
+            CustomParser = ParseViewState
+        };
         var forceOption = new Option<bool>("--force")
         {
             Description = "Replace an existing PNG output"
@@ -128,8 +140,20 @@ public static class CaptureCommand
         command.Options.Add(animateOption);
         command.Options.Add(animationOption);
         command.Options.Add(animationTimeOption);
+        command.Options.Add(viewStateOption);
         command.Options.Add(forceOption);
         command.Options.Add(rendererOption);
+        Option[] viewOverrides = [cameraX, cameraY, cameraZ, yawOption, pitchOption, fovOption,
+            widthOption, heightOption, animationTimeOption];
+        command.Validators.Add(result =>
+        {
+            if (result.GetResult(viewStateOption) is not { Implicit: false }) return;
+            foreach (var option in viewOverrides)
+                if (result.GetResult(option) is { Implicit: false })
+                    result.AddError($"--view-state cannot be combined with {option.Name}.");
+            if (result.GetValue(rendererOption) == WebRenderer)
+                result.AddError("--view-state requires native rendering and cannot be combined with --renderer web.");
+        });
 
         command.SetAction((parseResult, cancellationToken) =>
         {
@@ -159,10 +183,25 @@ public static class CaptureCommand
                     parseResult.GetValue(animationTimeOption)),
                 parseResult.GetValue(forceOption),
                 parseResult.GetValue(rendererOption)!,
+                parseResult.GetValue(viewStateOption),
                 cancellationToken));
         });
 
         return command;
+    }
+
+    /// <summary>Parses the literal state argument through Shared's strict versioned JSON boundary.</summary>
+    /// <param name="result">The parser-owned single JSON token.</param>
+    /// <returns>The validated portable state, or null with a command-line error for invalid input.</returns>
+    private static SceneCaptureState? ParseViewState(ArgumentResult result)
+    {
+        if (result.Tokens.Count != 1) return null;
+        try { return SceneCaptureStateJson.FromJson(result.Tokens[0].Value); }
+        catch (FormatException exception)
+        {
+            result.AddError($"Invalid --view-state JSON: {exception.Message}");
+            return null;
+        }
     }
 
     /// <summary>Which layers of a level the capture includes.</summary>
@@ -199,15 +238,16 @@ public static class CaptureCommand
         double? cameraX, double? cameraY, double? cameraZ,
         double yaw, double pitch, double fov,
         int width, int height, CaptureLayers layers, CaptureAnimation animation,
-        bool force, string renderer, CancellationToken cancellationToken)
+        bool force, string renderer, SceneCaptureState? viewState, CancellationToken cancellationToken)
     {
         if (ValidateRequest(
                 input, output, cameraX, cameraY, cameraZ, yaw, pitch, fov,
-                width, height, layers, animation, force, renderer) is { } requestError)
+                width, height, layers, animation, force, renderer, viewState) is { } requestError)
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(requestError)}");
             return 1;
         }
+        if (viewState is not null) renderer = NativeRenderer;
 
 #if !WINDOWS_GUI
         _ = input;
@@ -261,7 +301,10 @@ public static class CaptureCommand
 
         if (renderer != WebRenderer && source.Document is { } document)
         {
-            if (!NativeCaptureAdmission.TryAdapt(document, out var scene, out var reason, cancellationToken))
+            var admitted = viewState is null
+                ? NativeCaptureAdmission.TryAdapt(document, out var scene, out var reason, cancellationToken)
+                : NativeCaptureAdmission.TryAdapt(document, viewState, out scene, out reason, cancellationToken);
+            if (!admitted)
             {
                 if (renderer == NativeRenderer)
                 {
@@ -275,8 +318,10 @@ public static class CaptureCommand
             {
                 // Admission fallback happens before acquiring native owners or opening output. Once
                 // native execution starts, a render, output or retirement failure ends this command.
-                return ExecuteNativeCapture(() => NativeCapture.RunAsync(scene, source.IsLevel, pose,
-                    width, height, output, animation.TimeSeconds, force, cancellationToken).GetAwaiter().GetResult(),
+                return ExecuteNativeCapture(() => (viewState is null
+                    ? NativeCapture.RunAsync(scene!, source.IsLevel, pose, width, height,
+                        output, animation.TimeSeconds, force, cancellationToken)
+                    : NativeCapture.RunAsync(scene!, viewState, output, force, cancellationToken)).GetAwaiter().GetResult(),
                     output, Console.Out, Console.Error);
             }
         }
@@ -327,7 +372,7 @@ public static class CaptureCommand
         double? cameraX, double? cameraY, double? cameraZ,
         double yaw, double pitch, double fov,
         int width, int height, CaptureLayers layers, CaptureAnimation animation,
-        bool force, string renderer = AutoRenderer)
+        bool force, string renderer = AutoRenderer, SceneCaptureState? viewState = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(input);
         ArgumentException.ThrowIfNullOrWhiteSpace(output);
@@ -335,6 +380,12 @@ public static class CaptureCommand
         if (renderer is not (AutoRenderer or NativeRenderer or WebRenderer))
         {
             return "--renderer must be auto, native, or web.";
+        }
+        if (viewState is not null)
+        {
+            if (renderer == WebRenderer) return "--view-state requires native rendering; --renderer web cannot replay it.";
+            if (Path.GetExtension(input).Equals(".glb", StringComparison.OrdinalIgnoreCase))
+                return "--view-state needs a source model supported by the native renderer; a .glb cannot replay native state.";
         }
 
         var cameraComponents = (cameraX is null ? 0 : 1) +
@@ -360,8 +411,10 @@ public static class CaptureCommand
 
         const int maximumDimension = 8192;
         const long maximumPixels = 33_554_432;
-        if (width <= 0 || height <= 0 || width > maximumDimension || height > maximumDimension ||
-            (long)width * height > maximumPixels)
+        // Copied native state already enforces Shared's native image budget. Keep legacy numeric
+        // options at their existing limits without rejecting an otherwise valid native viewport size.
+        if (viewState is null && (width <= 0 || height <= 0 || width > maximumDimension || height > maximumDimension ||
+            (long)width * height > maximumPixels))
         {
             return
                 $"--width and --height must be positive, at most {maximumDimension}, and total at most {maximumPixels:N0} pixels.";

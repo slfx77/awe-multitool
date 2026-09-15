@@ -733,7 +733,8 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
             var preparation = new ModelPreviewPreparation(result.Document, frames: 1);
             ModelViewer.SetLoading(false);
             ModelViewer.CaptureSource = entry.Path;
-            ModelViewer.CaptureOptions = CaptureOptionsFor(entry, options);
+            var captureOptions = CaptureOptionsFor(entry, options);
+            ModelViewer.CaptureOptions = captureOptions;
             if (_nativePresenter is not null)
             {
                 _nativeFailureFallback = (document, failedSource, request, failure) =>
@@ -745,7 +746,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
                 if (!IsCurrent(entry, cts, snapshot, token)) return;
                 _nativePresenter.SetPresentationActive(_presentationActive);
                 if (await _nativePresenter.TryShowAsync(result.Document, snapshot, preserveCamera,
-                    (float)WalkEyeHeight, retainedCamera, token))
+                    (float)WalkEyeHeight, retainedCamera, new NativeCaptureCommand(entry.Path, captureOptions), token))
                 {
                     if (!IsCurrent(entry, cts, snapshot, token)) return;
                     _presentedEntry = entry;

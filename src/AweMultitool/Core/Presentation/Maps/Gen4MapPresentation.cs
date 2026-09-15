@@ -103,8 +103,8 @@ internal sealed class Gen4MapPresentation : IInspectionProvider<MapInspectionCon
         };
         if (marker is not null)
         {
-            properties.Add(new("World position", FormattableString.Invariant($"{marker.WorldPosition.X:G9}, {marker.WorldPosition.Y:G9}, {marker.WorldPosition.Z:G9}")));
-            properties.Add(new("Stored cell", FormattableString.Invariant($"{marker.Cell.Column}, {marker.Cell.Row}")));
+            properties.Add(new("World position", string.Create(CultureInfo.InvariantCulture, $"{marker.WorldPosition.X:G9}, {marker.WorldPosition.Y:G9}, {marker.WorldPosition.Z:G9}")));
+            properties.Add(new("Stored cell", string.Create(CultureInfo.InvariantCulture, $"{marker.Cell.Column}, {marker.Cell.Row}")));
         }
         var available = MapLimits.MaximumProperties - properties.Count;
         var truncated = entity.Properties.Count > available;
@@ -116,7 +116,7 @@ internal sealed class Gen4MapPresentation : IInspectionProvider<MapInspectionCon
         }
         if (truncated)
         {
-            properties.Add(new("Metadata limit", FormattableString.Invariant(
+            properties.Add(new("Metadata limit", string.Create(CultureInfo.InvariantCulture,
                 $"{entity.Properties.Count - included} authored properties omitted from inspection; source data is unchanged.")));
         }
         return new MapInspectionDetails(entity.Name.Length == 0 ? $"object 0x{entity.Offset:X}" : entity.Name,
@@ -132,12 +132,18 @@ internal sealed class Gen4MapPresentation : IInspectionProvider<MapInspectionCon
         var row = index / LevelDocument.WalkGridSide;
         var value = _source.WalkGrid[index];
         var world = Gen4WalkGridRenderer.GridToWorld(new Vector2(column + 0.5f, row + 0.5f));
-        return new MapInspectionDetails(FormattableString.Invariant($"Cell ({column}, {row})"),
+        var interpretation = value switch
+        {
+            0 => "empty",
+            <= 4 => "collision group; scripts control activation",
+            _ => "unknown stored value"
+        };
+        return new MapInspectionDetails(string.Create(CultureInfo.InvariantCulture, $"Cell ({column}, {row})"),
         [
             new("Column", column.ToString(CultureInfo.InvariantCulture)), new("Row", row.ToString(CultureInfo.InvariantCulture)),
-            new("Stored index", index.ToString(CultureInfo.InvariantCulture)), new("Raw value", FormattableString.Invariant($"{value} (0x{value:X2})")),
-            new("Interpretation", value == 0 ? "empty" : value <= 4 ? "collision group; scripts control activation" : "unknown stored value"),
-            new("World center (X, Y)", FormattableString.Invariant($"{world.X:G9}, {world.Y:G9}"))
+            new("Stored index", index.ToString(CultureInfo.InvariantCulture)), new("Raw value", string.Create(CultureInfo.InvariantCulture, $"{value} (0x{value:X2})")),
+            new("Interpretation", interpretation),
+            new("World center (X, Y)", string.Create(CultureInfo.InvariantCulture, $"{world.X:G9}, {world.Y:G9}"))
         ], new MapRectangle(column, row, 1, 1));
     }
 

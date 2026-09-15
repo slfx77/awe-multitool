@@ -84,15 +84,21 @@ internal sealed class SceneMapPresentation : IInspectionProvider<MapInspectionCo
         var body = _bodies[target.OccurrenceIndex];
         var placement = _placements.FirstOrDefault(item => item.Occurrence == target.OccurrenceIndex).Placement;
         var bounds = placement is null ? null : VisibleBounds(placement);
+        var visibility = placement switch
+        {
+            null => "hidden",
+            { Resolved: true } => "included",
+            _ => "missing art"
+        };
         return new MapInspectionDetails(body.Art.Length == 0 ? $"record 0x{body.Record.Offset:X}" : body.Art,
         [
             new("Record", $"{body.Record.Code} @ 0x{body.Record.Offset:X}"),
             new("Occurrence", target.OccurrenceIndex.ToString(CultureInfo.InvariantCulture)),
             new("Version", body.Record.Version.ToString(CultureInfo.InvariantCulture)),
             new("Art", body.Art),
-            new("Position", FormattableString.Invariant($"{body.X:G9}, {body.Y:G9}")),
+            new("Position", string.Create(CultureInfo.InvariantCulture, $"{body.X:G9}, {body.Y:G9}")),
             new("Depth", body.Depth.ToString("G9", CultureInfo.InvariantCulture)),
-            new("Visibility", placement is null ? "hidden" : placement.Resolved ? "included" : "missing art"),
+            new("Visibility", visibility),
             new("Hit evidence", "placement bounds; transparent pixels and occlusion are not tested")
         ], bounds);
     }

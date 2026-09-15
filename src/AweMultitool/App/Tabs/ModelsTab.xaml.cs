@@ -463,7 +463,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 throw new InvalidDataException($"{Path.GetFileName(filePath)} does not contain a renderable model.");
             }
 
-            var character = info.IsGranny2 ? null : GamClassTable.FindVerifiedIdleForModel(filePath);
+            // Direct-file admission is independent of the previous preview and Explore source.
+            var character = info.IsGranny2 ? null : GamClassTable.FindVerifiedIdleForModel(filePath,
+                cancellationToken: CancellationToken.None);
             entry = new ModelEntry
             {
                 Path = filePath,

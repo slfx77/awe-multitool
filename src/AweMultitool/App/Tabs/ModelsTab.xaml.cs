@@ -1751,10 +1751,11 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             case ModelSource.Granny1:
                 Fact("ModelFact.File", Path.GetFileName(entry.Path));
                 Fact("ModelFact.Format", "Granny 1");
-                Fact("ModelFact.Animation", result.Document?.AnimationSourceIdentity is { } grnClip
-                    ? Path.GetFileName(grnClip)
-                    : (AnimationCombo.SelectedItem as ComboBoxItem)?.Tag as string == "Models.Animation.Own"
-                        ? "own file" : "bind pose");
+                var grnAnimation = (AnimationCombo.SelectedItem as ComboBoxItem)?.Tag as string == "Models.Animation.Own"
+                    ? "own file" : "bind pose";
+                if (result.Document?.AnimationSourceIdentity is { } grnClip)
+                    grnAnimation = Path.GetFileName(grnClip);
+                Fact("ModelFact.Animation", grnAnimation);
                 break;
             case ModelSource.Granny2:
                 Fact("ModelFact.File", Path.GetFileName(entry.Path));

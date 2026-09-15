@@ -2,6 +2,7 @@ using System.Numerics;
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Bink;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Core.Formats.Granny;
 
@@ -731,7 +732,8 @@ public static class GrnModelBuilder
         for (var b = 0; b < bones.Length; b++)
         {
             joints[b] = scaleShearNode[b];
-            inverseBind[b] = Matrix4x4.Invert(world[b], out var inverse) ? inverse : Matrix4x4.Identity;
+            // Preserve the exact affine column rather than rounding M44 through a 4x4 cofactor inverse.
+            inverseBind[b] = SceneAffineTransform.TryInvert(world[b], out var inverse) ? inverse : Matrix4x4.Identity;
         }
 
         var rootBone = Array.FindIndex(parent, p => p < 0);

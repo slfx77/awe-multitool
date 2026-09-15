@@ -92,7 +92,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
         _lifetime = new Slfx77.Multitool.WinUI.Shell.WindowLifetime(this, ApplicationFrame,
             DisposeCoreAsync, static exception => System.Diagnostics.Trace.TraceError("Window cleanup failed: {0}", exception),
-            () => ModelsTabContent.NativeResourcesRetired && _nativeGraphics is null);
+            () => ModelsTabContent.NativeResourcesRetired && LevelsTabContent.NativeResourcesRetired && _nativeGraphics is null);
         WindowRoot.Loaded += OnLoaded;
     }
 
@@ -205,9 +205,12 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                     Path.GetExtension(parity.SourcePath).Equals(".omt", StringComparison.OrdinalIgnoreCase))
                     await Workspace.OpenFolderAsync(Path.GetDirectoryName(parity.SourcePath)!);
                 if (_closed) return;
-                _shell!.SelectRoute("Models");
+                _shell!.SelectRoute(parity.LevelOptions is null ? "Models" : "Levels");
                 SynchronizeExploreNavigation();
-                await ModelsTabContent.OpenParitySourceAsync(parity.SourcePath, parity.AnimateOwnAnimation, parity.AnimationPath, parity.ShapeId);
+                if (parity.LevelOptions is { } levelOptions)
+                    await LevelsTabContent.OpenParitySourceAsync(parity.SourcePath, levelOptions, parity.ShapeId, parity.ScenarioName);
+                else
+                    await ModelsTabContent.OpenParitySourceAsync(parity.SourcePath, parity.AnimateOwnAnimation, parity.AnimationPath, parity.ShapeId);
             }
             else if (App.StartupSource is { } source) await Workspace.OpenSourceAsync(source);
         }
@@ -281,7 +284,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             });
         }
         _nativeGraphics = new Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics();
-        ModelsTabContent.EnableNativePreview(_nativeGraphics, _parityTrace);
+        ModelsTabContent.EnableNativePreview(_nativeGraphics, parity?.LevelOptions is null ? _parityTrace : null);
+        LevelsTabContent.EnableNativePreview(_nativeGraphics, parity?.LevelOptions is not null ? _parityTrace : null);
     }
 
     /// <summary>Mounts shared Explore destinations once in native left navigation and retains every preview control.</summary>
@@ -538,11 +542,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         failures.AddRange(_levelPresentationFailures);
         await ReleaseAsync(ArchiveTabContent, failures);
         await ReleaseAsync(AudioTabContent, failures);
-        Release(LevelsTabContent, failures);
+        await ReleaseAsync(LevelsTabContent, failures);
         await ReleaseAsync(ScenesTabContent, failures);
         await ReleaseAsync(Gen4TabContent, failures);
         await ReleaseAsync(ModelsTabContent, failures);
-        if (ModelsTabContent.NativeResourcesRetired)
+        if (ModelsTabContent.NativeResourcesRetired && LevelsTabContent.NativeResourcesRetired)
         {
             try
             {

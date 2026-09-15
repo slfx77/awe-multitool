@@ -12,6 +12,10 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Exercises real OMT directory, shape, material and canvas parsing before native admission.</summary>
 public sealed class OmtNativePreviewAdmissionTests
 {
+    private static readonly string[] ExpectedNodeNames = ["repeated_1", "repeated_2"];
+    private static readonly int[] ExpectedRoots = [0, 1];
+    private static readonly int[] ExpectedTriangle = [0, 1, 2];
+
     /// <summary>Duplicate names keep distinct roots while coordinates, winding, UVs and shared texture identity survive adaptation.</summary>
     [Fact]
     public void ParsedShapesPreserveGeometryTextureAndSourceIdentity()
@@ -24,11 +28,11 @@ public sealed class OmtNativePreviewAdmissionTests
             TestContext.Current.CancellationToken), reason);
         Assert.Equal("OMT", scene.SourceFormat);
         Assert.Equal("source:17/container", scene.SourceIdentity);
-        Assert.Equal(new[] { "repeated_1", "repeated_2" }, scene.Nodes.Select(static node => node.Name));
-        Assert.Equal(new[] { 0, 1 }, scene.Scenes[0].RootNodeIndices);
+        Assert.Equal(ExpectedNodeNames, scene.Nodes.Select(static node => node.Name));
+        Assert.Equal(ExpectedRoots, scene.Scenes[0].RootNodeIndices);
         Assert.NotEqual(scene.Nodes[0].MeshIndex, scene.Nodes[1].MeshIndex);
         var primitive = Assert.Single(scene.Meshes[0].Primitives);
-        Assert.Equal(new[] { 0, 1, 2 }, primitive.Indices);
+        Assert.Equal(ExpectedTriangle, primitive.Indices);
         Assert.Equal(new Vector3(1, 2, -6), primitive.Vertices[0].Position);
         Assert.Equal(new Vector3(3, 2, -6), primitive.Vertices[1].Position);
         Assert.Equal(Vector3.UnitZ, primitive.Vertices[0].Normal);

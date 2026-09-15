@@ -25,22 +25,6 @@ internal static class NativeCaptureAdmission
         return false;
     }
 
-    /// <summary>Rejects a copied scene or selected clip identity that does not exist in the admitted source.</summary>
-    /// <param name="scene">The complete adopted source document.</param>
-    /// <param name="state">The validated portable viewport state.</param>
-    /// <returns>A diagnostic for an invalid identity, otherwise null.</returns>
-    internal static string? ValidateState(SceneDocument scene, SceneCaptureState state)
-    {
-        ArgumentNullException.ThrowIfNull(scene);
-        ArgumentNullException.ThrowIfNull(state);
-        if ((uint)state.SceneIndex >= (uint)scene.Scenes.Count)
-            return $"--view-state scene index {state.SceneIndex} does not exist in the source ({scene.Scenes.Count} scenes).";
-        if (state.ClipIndex is { } clip && (uint)clip >= (uint)scene.Animations.Count)
-            return $"--view-state clip index {clip} does not exist in the selected source ({scene.Animations.Count} clips). " +
-                   "Retain the original --animate or --animation input when replaying an animated model.";
-        return null;
-    }
-
     /// <summary>Adapts a scene without replacing the legacy capture's simultaneous clips with a single selected clip.</summary>
     /// <param name="document">The game builder's normalized source.</param>
     /// <param name="scene">The owned native scene on success, otherwise null.</param>
@@ -63,5 +47,21 @@ internal static class NativeCaptureAdmission
             reason = failure.Message;
             return false;
         }
+    }
+
+    /// <summary>Rejects a copied scene or selected clip identity that does not exist in the admitted source.</summary>
+    /// <param name="scene">The complete adopted source document.</param>
+    /// <param name="state">The validated portable viewport state.</param>
+    /// <returns>A diagnostic for an invalid identity, otherwise null.</returns>
+    internal static string? ValidateState(SceneDocument scene, SceneCaptureState state)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(state);
+        if ((uint)state.SceneIndex >= (uint)scene.Scenes.Count)
+            return $"--view-state scene index {state.SceneIndex} does not exist in the source ({scene.Scenes.Count} scenes).";
+        if (state.ClipIndex is { } clip && (uint)clip >= (uint)scene.Animations.Count)
+            return $"--view-state clip index {clip} does not exist in the selected source ({scene.Animations.Count} clips). " +
+                   "Retain the original --animate or --animation input when replaying an animated model.";
+        return null;
     }
 }

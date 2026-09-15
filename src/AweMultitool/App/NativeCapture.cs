@@ -21,7 +21,7 @@ internal static class NativeCapture
     private static readonly Vector3 Background = new(SrgbToLinear(0x12), SrgbToLinear(0x16), SrgbToLinear(0x1f));
 
     /// <summary>Captures one admitted scene and writes the PNG.</summary>
-    /// <param name="scene">A scene accepted by <see cref="NativeCaptureAdmission.TryAdapt"/>.</param>
+    /// <param name="scene">A scene accepted by <see cref="NativeCaptureAdmission"/>.</param>
     /// <param name="isLevel">Whether automatic framing uses the level view.</param>
     /// <param name="pose">An explicit copied camera, or null for automatic framing at the sampled pose.</param>
     /// <param name="width">Validated output width.</param>

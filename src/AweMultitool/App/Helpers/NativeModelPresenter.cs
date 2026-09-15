@@ -104,10 +104,9 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
                 documentFlow = "ModelDocument -> ModelNeutralSceneAdapter -> NativeSceneInput",
                 producer = document.SourceKind.ToString(), visualParity = "not-assessed"
             });
-            return admitted.Accepted
-                ? new NativeScenePresentation(admitted.Scene!, admitted.Bounds!, document, NativeModelPreviewAdmission.Frame)
-                { CreateCaptureCommand = captureCommand is null ? null : captureCommand.Format }
-                : null;
+            if (!admitted.Accepted) return null;
+            return new NativeScenePresentation(admitted.Scene!, admitted.Bounds!, document, NativeModelPreviewAdmission.Frame)
+                { CreateCaptureCommand = captureCommand is null ? null : captureCommand.Format };
         }, snapshot, preserveCamera, eyeHeight, retainedCamera, cancellationToken);
     }
 

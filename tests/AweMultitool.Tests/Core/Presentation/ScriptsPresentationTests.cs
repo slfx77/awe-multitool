@@ -12,6 +12,13 @@ namespace AweMultitool.Tests.Core.Presentation;
 /// <summary>Checks original script detail content and exact reference identities through the portable shared adapter.</summary>
 public sealed class ScriptsPresentationTests : IDisposable
 {
+    private static readonly string[] ExpectedDoorLinks =
+    [
+        "LevelName → level2.gam", "StartPoint → landing · level2 (+1 other level(s))",
+        "Next → missing — no entity holds this tag", "AIPatrol → turn — engine keyword (suspected)",
+        "FaceObject → c3dgoddard — C3DGoddard, spawned by the engine"
+    ];
+    private static readonly string[] ExpectedFieldLabels = ["Field 0", "Field 1", "Field 2"];
     private readonly string _root = Path.Combine(Path.GetTempPath(), "AweMultitool.ScriptDetails." + Guid.NewGuid().ToString("N"));
 
     /// <summary>Creates an isolated directory for small authored GAM sources read by the real catalog.</summary>
@@ -39,12 +46,7 @@ public sealed class ScriptsPresentationTests : IDisposable
         var door = presentation.Object(level1, 0);
         Assert.Equal("door", door.Title.Resolve(strings));
         Assert.Equal("ZZZZ · unregistered · object #0 · level1.gam", door.Caption!.Resolve(strings));
-        Assert.Equal(new[]
-        {
-            "LevelName → level2.gam", "StartPoint → landing · level2 (+1 other level(s))",
-            "Next → missing — no entity holds this tag", "AIPatrol → turn — engine keyword (suspected)",
-            "FaceObject → c3dgoddard — C3DGoddard, spawned by the engine"
-        }, door.Links.Select(link => link.Label.Resolve(strings)));
+        Assert.Equal(ExpectedDoorLinks, door.Links.Select(link => link.Label.Resolve(strings)));
         Assert.All(door.Links.Skip(2), link => Assert.Null(link.Target));
         Assert.True(presentation.TryResolveLevel(door.Links[0].Target!, out var destination, out var index));
         Assert.Same(level2, destination);
@@ -93,7 +95,7 @@ public sealed class ScriptsPresentationTests : IDisposable
         Assert.Equal(document.Text.Resolve(strings), document.Text.Resolve(pseudo));
         Assert.Equal(line.Text, details.Facts[0].Value.Resolve(pseudo));
         Assert.Equal("17", details.Facts[1].Value.Resolve(strings));
-        Assert.Equal(new[] { "Field 0", "Field 1", "Field 2" }, details.Properties.Select(property => property.Name.Resolve(strings)));
+        Assert.Equal(ExpectedFieldLabels, details.Properties.Select(property => property.Name.Resolve(strings)));
         Assert.Equal(line.Fields, details.Properties.Select(property => property.Value.Resolve(pseudo)));
         Assert.NotEqual(details.Title.Resolve(strings), details.Title.Resolve(pseudo));
         Assert.NotEqual(document.Target, presentation.Table(other).Target);

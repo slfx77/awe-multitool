@@ -3,6 +3,7 @@ using System.Text;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
@@ -21,7 +22,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     private const long Mebibyte = 1024L * 1024;
     private const int MaximumPixels = 2048;
     /// <summary>Changes whenever native renderer, import, framing or fixed appearance behavior changes produced pixels.</summary>
-    private const string Recipe = "awt-native-model-thumbnail-full-rest-isometric-v2";
+    private const string Recipe = "awt-native-model-thumbnail-isometric-v3";
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
     private readonly string _root;
     private readonly BrowserSnapshot? _snapshot;
@@ -94,10 +95,11 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
             var scene = Admit(prepared.Model, token);
             if (scene is null) return null;
             var key = CreateKey(request, prepared, pixels);
-            var capture = CreateCaptureRequest(pixels);
+            var capture = CreateCaptureRequest(pixels, prepared.CaptureClipIndex);
             var image = await _producer.GetAsync(key, captureToken => AcquireAsync(scene, captureToken), capture, token)
                 .ConfigureAwait(false);
-            return new ThumbnailContent(image, scene.Diagnostics.Select(static diagnostic => diagnostic.Message));
+            return new ThumbnailContent(image, new[] { PoseDescription(prepared) }
+                .Concat(scene.Diagnostics.Select(static diagnostic => diagnostic.Message)));
         }
         finally { _gate.Release(); }
     }
@@ -147,17 +149,18 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         }
     }
 
-    /// <summary>Creates transparent, full-model, rest-pose isometric artwork with the native preview's fixed lighting.</summary>
+    /// <summary>Creates transparent full-model isometric artwork at a verified idle clip's first instant or the authored rest pose.</summary>
     /// <param name="pixels">The admitted square output edge.</param>
+    /// <param name="clipIndex">The verified self-contained idle clip, or null for the existing rest fallback.</param>
     /// <returns>The complete versioned pixel recipe, with explicit native payload limits.</returns>
-    private static NativeSceneCaptureRequest CreateCaptureRequest(int pixels)
+    private static NativeSceneCaptureRequest CreateCaptureRequest(int pixels, int? clipIndex)
     {
         var appearance = new NativeSceneAppearance(new CameraPose(new(0, 0, -5), Vector3.UnitZ, Vector3.UnitY),
             CameraLens.Orthographic(2, .01f, 100), new Vector3(.04f), Vector3.UnitY, 1, Vector3.One);
         return new NativeSceneCaptureRequest(pixels, pixels, appearance)
         {
             BackgroundAlpha = 0,
-            ClipIndex = null,
+            ClipIndex = clipIndex,
             TimeSeconds = 0,
             LoopClip = false,
             FrameCamera = FrameFullModel,
@@ -168,7 +171,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         };
     }
 
-    /// <summary>Uses the shared portrait camera's explicit full-model fallback, without inventing a face anchor or idle binding.</summary>
+    /// <summary>Uses the shared portrait camera's full-model fallback over the sampled pose without inventing a face anchor.</summary>
     /// <param name="bounds">The actual rest-pose framing bounds produced by native capture.</param>
     /// <param name="aspect">The physical output aspect ratio.</param>
     /// <returns>A Y-up orthographic isometric camera facing the model's explicit -Z front.</returns>
@@ -176,6 +179,18 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     private static CameraFrame FrameFullModel(Bounds3? bounds, float aspect) =>
         PortraitFraming.Create(bounds ?? throw new InvalidDataException("The native model has no frameable indexed geometry."),
             -Vector3.UnitZ, Vector3.UnitY, aspect, .01, region: null);
+
+    /// <summary>Explains the actual sampled pose with immutable engine provenance and live localized labels.</summary>
+    /// <param name="prepared">The exact preparation whose bytes and pose were submitted to native capture.</param>
+    /// <returns>A verified idle description or an explicit rest-pose fallback, without claiming an anatomical anchor.</returns>
+    private static DocumentText PoseDescription(ModelThumbnailPreparation prepared)
+    {
+        if (prepared.IdleBinding is not { } idle) return DocumentText.Resource("Models.Thumbnail.RestPose");
+        return DocumentText.Resource("Models.Thumbnail.RegisteredIdle", DocumentText.Raw(idle.Class),
+            DocumentText.Raw(idle.Code), DocumentText.Raw(idle.Registration.Tag),
+            DocumentText.Raw(idle.Registration.File), DocumentText.Raw(idle.Registration.Site),
+            DocumentText.Raw(idle.ExecutableSha256));
+    }
 
     /// <summary>Builds bounded persistent identity from exact primary/companion reads and the complete rendering recipe.</summary>
     /// <param name="request">Invariant model source/occurrence and preparation choices.</param>
@@ -187,7 +202,9 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         if (prepared.ContentHash is not { Length: 32 }) return null;
         string[] fields = [Recipe, NativeModelPreviewAdmission.Profile, _snapshot?.Source.Id ?? _root,
             Path.GetFullPath(request.Path), request.AnimationPath is { } clip ? Path.GetFullPath(clip) : "",
-            "companions:same-read-v1", "front:-Z;up:+Y;full-model;rest:0;transparent;light:+Y,1;ambient:1;region:none"];
+            "companions:same-read-v1", "front:-Z;up:+Y;full-model;time:0;transparent;light:+Y,1;ambient:1;region:none",
+            prepared.IdleBinding?.Code ?? "", prepared.IdleBinding?.Registration.Tag ?? "",
+            prepared.IdleBinding?.Registration.Site ?? "", prepared.IdleBinding?.ExecutableSha256 ?? ""];
         try
         {
             long length = 128;
@@ -201,6 +218,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 writer.Write(request.ChunkId);
                 writer.Write(request.IncludeCollision);
                 writer.Write(request.AnimateOwnAnimation);
+                writer.Write(prepared.CaptureClipIndex ?? -1);
                 writer.Write(pixels);
                 writer.Write(prepared.ContentHash);
             }

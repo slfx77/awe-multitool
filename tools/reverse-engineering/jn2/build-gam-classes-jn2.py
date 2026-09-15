@@ -27,7 +27,7 @@ Corrections applied here, each from the adversarial verification pass (see READM
     1 into `CLocalGameObject+8`. Recorded here so the viewer can put those objects in its editor
     layer instead of the world.
 """
-import json, os, re, struct
+import hashlib, json, os, re, struct
 import omtdir
 
 OUT = os.path.dirname(os.path.abspath(__file__))
@@ -37,6 +37,14 @@ JN2 = os.path.join(
     "The Adventures of Jimmy Neutron vs Jimmy Negatron (2002-8-28, PC - Final)", "DATA1")
 ASSET = os.path.join(
     OUT, "..", "..", "..", "src", "AweMultitool", "Assets", "gam-classes-jn2.json")
+
+# Exact Neutron2.exe revision and constructor argument pairs independently read
+# from the staged retail executable. Other extracted tags remain unverified.
+VERIFIED_EXECUTABLE_SHA256 = "67ae58738ac508e7ec81ba4f25c8d4538ec34647383a70449c317faceefd4ceb"
+VERIFIED_IDLE_REGISTRATIONS = {
+    "3AIJ": ("jimmyidle.grn", "0x416f4e", "0x416af0"),
+    "3CIN": ("cindyidle.grn", "0x42799f", "0x427600"),
+}
 
 # --- correction 1: the shared helper at 0x49c6a0 that fetches nothing ----------------------------
 BOGUS_SHAPE_SITES = {"0x49d028"}
@@ -123,10 +131,34 @@ def rest_pose(files, suffixes):
     return sorted(files, key=rank)[0]
 
 
+def verified_idle_registrations(code, art_entry, executable_sha256):
+    """Retain only independently verified IDLE argument pairs from the exact executable revision.
+
+    This preserves the extractor's tag/file/site evidence without deriving roles
+    from filenames or treating every recovered registration as verified.
+    """
+    expected = VERIFIED_IDLE_REGISTRATIONS.get(code)
+    if executable_sha256 != VERIFIED_EXECUTABLE_SHA256 or expected is None:
+        return []
+    mesh, site, function = expected
+    matches = [row for row in art_entry.get("animations", [])
+               if (row.get("anim"), row.get("mesh"), row.get("site"), row.get("fn")) ==
+               ("IDLE", mesh, site, function) and not row.get("sharedWith")]
+    if len(matches) != 1:
+        raise ValueError(f"{code}: verified IDLE registration is missing or ambiguous in art.json")
+    row = matches[0]
+    return [{"tag": row["anim"], "file": row["mesh"], "site": row["site"],
+             "function": row["fn"], "verified": True}]
+
+
 def main():
     factory = json.load(open(os.path.join(OUT, "factory.json")))
     art = json.load(open(os.path.join(OUT, "art.json")))
     skies = json.load(open(os.path.join(OUT, "skies.json")))
+    executable = os.path.join(JN2, "Neutron2.exe")
+    with open(executable, "rb") as source:
+        executable_length = os.fstat(source.fileno()).st_size
+        executable_sha256 = hashlib.file_digest(source, "sha256").hexdigest()
     have = containers()
 
     editor_only = set(EDITOR_ONLY)
@@ -165,6 +197,12 @@ def main():
         if (grn := rest_pose(a.get("granny", []), ("base", "stop"))) is not None:
             entry["grn"] = grn
             entry["grnFiles"] = sorted(a["granny"], key=str.lower)
+
+        registrations = verified_idle_registrations(code, a, executable_sha256)
+        if registrations:
+            if any(registration["function"] != entry["ctor"] for registration in registrations):
+                raise ValueError(f"{code}: verified animation constructor differs from the class table")
+            entry["animationRegistrations"] = registrations
 
         # The compiled-in sprite default, corrected.
         sprite = None
@@ -213,6 +251,8 @@ def main():
         "game": "jn2",
         "title": "Jimmy Neutron vs. Jimmy Negatron",
         "executable": "Neutron2.exe",
+        "executableSha256": executable_sha256,
+        "executableLength": executable_length,
         "classes": classes,
         "levelSkies": level_skies,
         "levelContainers": level_containers,

@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.Json;
+using Slfx77.Multitool.Media.IO;
 
 namespace AweMultitool.Core.Formats.Level;
 
@@ -41,6 +43,9 @@ public sealed class GamClassTable
     {
         Game = game;
         Title = data.Title;
+        Executable = data.Executable;
+        ExecutableSha256 = data.ExecutableSha256;
+        ExecutableLength = data.ExecutableLength;
 
         // A property the asset omits deserialises as null rather than as its initialiser, and only
         // the sequel's table carries levelContainers.
@@ -61,6 +66,87 @@ public sealed class GamClassTable
 
     /// <summary>The game's title, for display.</summary>
     public string Title { get; }
+
+    /// <summary>The executable filename identifying this catalog's game.</summary>
+    public string Executable { get; }
+
+    /// <summary>The exact revision supplying verified animation evidence, or null for historical catalogs.</summary>
+    public string? ExecutableSha256 { get; }
+
+    /// <summary>The verified executable's expected byte length, or null without revision evidence.</summary>
+    public long? ExecutableLength { get; }
+
+    /// <summary>Finds an authored IDLE role only for the selected registered file and a byte-verified installation.</summary>
+    /// <param name="modelPath">The selected source itself, directly inside the installation's grn directory.</param>
+    /// <param name="content">Optional shared transcript receiving the exact executable bytes used as evidence.</param>
+    /// <param name="cancellationToken">Cancellation checked around evidence lookup, reading and hashing.</param>
+    /// <returns>Immutable role and revision evidence, or null for absent, unreadable, changed or unverified evidence.</returns>
+    /// <exception cref="OperationCanceledException">Cancellation is requested before the result is returned.</exception>
+    /// <remarks>This does not select a sibling animation, establish anatomy or bypass the loader's own-animation checks.</remarks>
+    public static GamAnimationBinding? FindVerifiedIdle(string modelPath, SourceReadFingerprint? content = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
+        cancellationToken.ThrowIfCancellationRequested();
+        var candidate = IdleCandidate(modelPath);
+        if (candidate is null) return null;
+        try
+        {
+            // Only the small, identified executable revision is eligible. A different-sized file
+            // cannot verify these instruction addresses and need not be buffered.
+            if (new FileInfo(candidate.ExecutablePath).Length != Negatron.Value.ExecutableLength) return null;
+            var evidence = SourceFileRead.ReadAllBytes(candidate.ExecutablePath, content);
+            cancellationToken.ThrowIfCancellationRequested();
+            var hash = SHA256.HashData(evidence);
+            cancellationToken.ThrowIfCancellationRequested();
+            return MatchVerifiedIdle(modelPath, hash);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return null;
+        }
+    }
+
+    /// <summary>Matches an already observed executable digest against the selected source's exact catalog role.</summary>
+    /// <param name="modelPath">The source path retaining its containing installation and grn-directory identity.</param>
+    /// <param name="executableSha256">SHA-256 of that installation's executable bytes.</param>
+    /// <returns>The independently verified role, or null when the source or executable differs.</returns>
+    internal static GamAnimationBinding? MatchVerifiedIdle(string modelPath, ReadOnlySpan<byte> executableSha256)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
+        var candidate = IdleCandidate(modelPath);
+        return candidate is not null && executableSha256.Length == 32 &&
+            string.Equals(Convert.ToHexString(executableSha256), candidate.ExecutableSha256,
+                StringComparison.OrdinalIgnoreCase) ? candidate : null;
+    }
+
+    /// <summary>Finds a unique verified registration for the selected file without reading or substituting model bytes.</summary>
+    /// <param name="modelPath">The source occurrence to match against an exact grn child of its installation.</param>
+    /// <returns>The candidate with its installation-local evidence path, or null for unknown or ambiguous roles.</returns>
+    private static GamAnimationBinding? IdleCandidate(string modelPath)
+    {
+        var model = new FileInfo(Path.GetFullPath(modelPath));
+        var directory = model.Directory;
+        if (directory?.Parent is not { } install ||
+            !string.Equals(directory.Name, "grn", StringComparison.OrdinalIgnoreCase)) return null;
+        var table = Negatron.Value;
+        if (table.ExecutableSha256 is not { Length: 64 } revision || table.ExecutableLength is not > 0) return null;
+        GamAnimationBinding? result = null;
+        foreach (var entry in table.Entries)
+        {
+            foreach (var registration in entry.AnimationRegistrations ?? [])
+            {
+                if (!registration.Verified || registration.Tag != "IDLE" ||
+                    !string.Equals(registration.File, model.Name, StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(Path.GetExtension(registration.File), ".grn", StringComparison.OrdinalIgnoreCase)) continue;
+                if (result is not null) return null;
+                result = new GamAnimationBinding(table.Game, entry.Code, entry.Class, registration,
+                    table.Executable, Path.Combine(install.FullName, table.Executable), revision);
+            }
+        }
+        return result;
+    }
 
     /// <summary>All known classes.</summary>
     public IReadOnlyCollection<GamClassEntry> Entries => _byCode.Values;

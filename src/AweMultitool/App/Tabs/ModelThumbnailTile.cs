@@ -60,7 +60,7 @@ public sealed class ModelThumbnailTile : ThumbnailItem<ModelPreviewRequest>
                     lines.Add(Field("Models.Thumbnail.Chunk", Reference.ChunkId.ToString(CultureInfo.InvariantCulture)));
                 lines.Add(Field("Models.Thumbnail.Animations", model.AnimationPaths.Count.ToString(CultureInfo.InvariantCulture)));
                 if (Reference.AnimationPath is { } clip) lines.Add(Field("Models.Thumbnail.ExplicitClip", clip));
-                lines.Add(_text("Models.Thumbnail.FullModelFallback"));
+                lines.Add(_text("Models.Thumbnail.FullModelFraming"));
             }
             else lines.Add(_text("Models.Thumbnail.Container"));
             return string.Join(Environment.NewLine, lines);

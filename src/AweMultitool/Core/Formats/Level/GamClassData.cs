@@ -15,6 +15,14 @@ public sealed class GamClassData
     [JsonPropertyName("executable")]
     public string Executable { get; init; } = "";
 
+    /// <summary>SHA-256 of the executable revision supplying independently verified animation registrations.</summary>
+    [JsonPropertyName("executableSha256")]
+    public string? ExecutableSha256 { get; init; }
+
+    /// <summary>The verified executable's byte length, used to reject unrelated evidence before buffering it.</summary>
+    [JsonPropertyName("executableLength")]
+    public long? ExecutableLength { get; init; }
+
     [JsonPropertyName("classes")] public List<GamClassEntry>? Classes { get; init; }
 
     /// <summary>Level container stem (lower case) to sky container file name.</summary>

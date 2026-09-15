@@ -45,7 +45,10 @@ public sealed class TestPaths
     public TestPaths()
     {
         RepoRoot = FindUpwards("AweMultitool.slnx");
-        SampleBuildsDir = RepoRoot is null ? null : Path.Combine(RepoRoot, "Sample", "Builds");
+        var configuredSample = Environment.GetEnvironmentVariable("AWT_SAMPLE_DIRECTORY");
+        SampleDirectory = string.IsNullOrWhiteSpace(configuredSample)
+            ? Combine(RepoRoot, "Sample") : Path.GetFullPath(configuredSample);
+        SampleBuildsDir = Combine(SampleDirectory, "Builds");
         BuildDir = SampleBuildsDir is null ? null : Path.Combine(SampleBuildsDir, BuildName);
         InstalledDir = BuildDir is null ? null : Path.Combine(BuildDir, "DATA1");
 
@@ -61,6 +64,9 @@ public sealed class TestPaths
     }
 
     public string? RepoRoot { get; }
+
+    /// <summary>The existing external corpus selected by AWT_SAMPLE_DIRECTORY, or the checkout's Sample directory.</summary>
+    public string? SampleDirectory { get; }
 
     public string? SampleBuildsDir { get; }
 
@@ -111,7 +117,7 @@ public sealed class TestPaths
     ///     Pristine copies of the executables, kept beside the corpus. Tests that patch bytes work from
     ///     these rather than the installed copies, which may already be patched.
     /// </summary>
-    public string? BackupsDir => RepoRoot is null ? null : Path.Combine(RepoRoot, "Sample", "Backups");
+    public string? BackupsDir => Combine(SampleDirectory, "Backups");
 
     public bool HasBackups => BackupsDir is not null && Directory.Exists(BackupsDir);
 

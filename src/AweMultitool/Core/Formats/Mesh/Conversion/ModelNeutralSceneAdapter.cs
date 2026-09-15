@@ -152,7 +152,9 @@ internal static class ModelNeutralSceneAdapter
         if (document.Nodes.Any(static node => node.Billboard is not (null or ModelBillboard.Axial or ModelBillboard.Spherical)))
             return "An unknown billboard mode cannot be represented by native presentation.";
         if (document.Materials.Any(static material => material.AlphaMode is not
-            (ModelAlphaMode.Opaque or ModelAlphaMode.Mask or ModelAlphaMode.Blend)))
+            (ModelAlphaMode.Opaque or ModelAlphaMode.Mask or ModelAlphaMode.Blend or ModelAlphaMode.Add)))
+            return "An unknown alpha mode cannot be represented by the shared material contract.";
+        if (!includePresentation && document.Materials.Any(static material => material.AlphaMode == ModelAlphaMode.Add))
             return "Additive viewer/interchange policy retains the native material writer.";
         if (document.Textures.Any(static texture => texture.PngBytes.Length == 0))
             return "An unresolved encoded image retains the native texture fallback.";
@@ -363,13 +365,14 @@ internal static class ModelNeutralSceneAdapter
         });
     }
 
-    /// <summary>Maps only standard alpha policies; additive data never reaches this conversion.</summary>
+    /// <summary>Maps source blend semantics after admission; additive is available only to the native presentation route.</summary>
     private static SceneAlphaMode Alpha(ModelAlphaMode mode) => mode switch
     {
         ModelAlphaMode.Opaque => SceneAlphaMode.Opaque,
         ModelAlphaMode.Mask => SceneAlphaMode.Mask,
         ModelAlphaMode.Blend => SceneAlphaMode.Blend,
-        _ => throw new InvalidDataException("Unsupported ASE portable alpha mode.")
+        ModelAlphaMode.Add => SceneAlphaMode.Additive,
+        _ => throw new InvalidDataException("Unsupported portable alpha mode.")
     };
 
     /// <summary>Retains hierarchy, skin identity, transforms and explicitly requested camera-dependent presentation.</summary>

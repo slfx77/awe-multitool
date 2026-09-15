@@ -33,6 +33,7 @@ public sealed class NativeModelPreviewAdmissionTests
     [InlineData(ModelAlphaMode.Opaque, SceneAlphaMode.Opaque)]
     [InlineData(ModelAlphaMode.Mask, SceneAlphaMode.Mask)]
     [InlineData(ModelAlphaMode.Blend, SceneAlphaMode.Blend)]
+    [InlineData(ModelAlphaMode.Add, SceneAlphaMode.Additive)]
     public void SupportedAlphaModesRetainAuthoredMaterial(ModelAlphaMode sourceMode, SceneAlphaMode expectedMode)
     {
         var document = Fixture();
@@ -63,7 +64,6 @@ public sealed class NativeModelPreviewAdmissionTests
     [Theory]
     [InlineData("lit")]
     [InlineData("unknown-alpha")]
-    [InlineData("additive")]
     [InlineData("animation")]
     [InlineData("morph")]
     [InlineData("skeletal")]
@@ -79,7 +79,6 @@ public sealed class NativeModelPreviewAdmissionTests
         {
             case "lit": document.Materials[0].Unlit = false; break;
             case "unknown-alpha": document.Materials[0].AlphaMode = (ModelAlphaMode)99; break;
-            case "additive": document.Materials[0].AlphaMode = ModelAlphaMode.Add; break;
             case "animation": document.Animation = new ModelMorphAnimation("clip", [0, 1]); break;
             case "skeletal": document.SkeletalAnimations.Add(new ModelSkeletalAnimation { Name = "clip" }); break;
             case "active-skin":

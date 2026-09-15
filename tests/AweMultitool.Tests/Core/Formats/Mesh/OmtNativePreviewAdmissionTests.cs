@@ -2,10 +2,14 @@ using System.Buffers.Binary;
 using System.Numerics;
 using System.Text;
 using System.Text.Json.Nodes;
+using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Omt;
 using AweMultitool.Tests.Core.Formats.Canvas;
+using SharpGLTF.Schema2;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
@@ -163,12 +167,58 @@ public sealed class OmtNativePreviewAdmissionTests
         Assert.NotNull(reason);
     }
 
+    /// <summary>The real OMT builder and class effect policy retain source alpha and art natively while legacy viewer/export conventions remain distinct.</summary>
+    /// <param name="className">An actual game class whose constructor applies additive blending.</param>
+    /// <param name="strength">The independent expected source-alpha factor.</param>
+    [Theory]
+    [InlineData("C3DTractorBeam", 0.5f)]
+    [InlineData("C3DHydrant", 0.3f)]
+    [InlineData("C3DLightCone", 0.5f)]
+    public void AdditiveEffectsRetainNativeArtAndExistingExportPolicy(string className, float strength)
+    {
+        using var artwork = new OmtThumbnailFixture();
+        var document = OmSceneBuilder.BuildScene(Container(artwork.Payload), "effect", sourceIdentity: "fixture:additive");
+        Assert.Equal(strength, AdditiveEffects.StrengthFor(className));
+        AdditiveEffects.Apply(document.Materials, strength);
+        var sourceImage = Assert.Single(document.Textures).PngBytes;
+        var originalImage = (byte[])sourceImage.Clone();
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
+            TestContext.Current.CancellationToken), reason);
+        var material = Assert.Single(scene.Materials);
+        Assert.Equal(SceneAlphaMode.Additive, material.AlphaMode);
+        Assert.Equal(new Vector4(1, 1, 1, strength), material.BaseColor);
+        Assert.True(material.Unlit);
+        Assert.Equal(sourceImage, Assert.Single(scene.Images).CopyContent());
+        Assert.Equal(SceneTextureWrap.Repeat, Assert.Single(scene.Samplers).WrapU);
+        Assert.Equal(2, scene.Nodes.Count);
+        Assert.False(ModelNeutralSceneAdapter.TryAdapt(document, out _, out reason,
+            TestContext.Current.CancellationToken));
+        Assert.Contains("Additive", reason);
+
+        var (viewerBytes, viewerTriangles) = GltfModelExporter.BuildGlbBytes(document);
+        Assert.Equal(2, viewerTriangles);
+        var viewer = ModelRoot.ParseGLB(viewerBytes!);
+        Assert.Equal("add", Assert.Single(viewer.LogicalMaterials).Extras!["blend"]!.GetValue<string>());
+        Assert.Equal(originalImage, Assert.Single(viewer.LogicalImages).Content.Content.ToArray());
+        var (path, exportedTriangles) = GltfModelExporter.Save(document, artwork.Root, "effect");
+        Assert.NotNull(path);
+        Assert.Equal(2, exportedTriangles);
+        var exported = ModelRoot.Load(path);
+        Assert.Null(Assert.Single(exported.LogicalMaterials).Extras?["blend"]);
+        using var baked = Image.Load<Rgba32>(Assert.Single(exported.LogicalImages).Content.Content.Span);
+        Assert.Equal((byte)0x33, baked[1, 0].A);
+        Assert.Equal((byte)0x11, baked[1, 0].R);
+        Assert.Equal(originalImage, sourceImage);
+        Assert.Equal(ModelAlphaMode.Add, document.Materials[0].AlphaMode);
+        Assert.Equal(new Vector4(1, 1, 1, strength), document.Materials[0].BaseColor);
+    }
+
     /// <summary>OMT provenance does not bypass unsupported game extensions or lighting and texture admission.</summary>
     /// <param name="capability">The unsupported behavior introduced after ordinary shape conversion.</param>
     [Theory]
     [InlineData("flipbook")]
     [InlineData("lit")]
-    [InlineData("additive")]
+    [InlineData("unknown-alpha")]
     [InlineData("missing-image")]
     public void UnsupportedContentStillRequiresExistingViewer(string capability)
     {
@@ -180,7 +230,7 @@ public sealed class OmtNativePreviewAdmissionTests
                 document.Scenes[0].RootNodeIndices.Add(document.Nodes.Count - 1);
                 break;
             case "lit": document.Materials[0].Unlit = false; break;
-            case "additive": document.Materials[0].AlphaMode = ModelAlphaMode.Add; break;
+            case "unknown-alpha": document.Materials[0].AlphaMode = (ModelAlphaMode)99; break;
             case "missing-image": document.Materials[0].TextureIndex = 0; break;
         }
         Assert.False(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,

@@ -1,10 +1,9 @@
 using System.Numerics;
 using System.Runtime.ExceptionServices;
-using System.Runtime.InteropServices;
-using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Media.Images;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 
 namespace AweMultitool;
@@ -73,16 +72,7 @@ internal static class NativeCapture
 
         // Complete native retirement before opening output, and keep rendering failures visible if
         // cleanup also fails. The returned pixels own their memory independently of the renderer.
-        var pixels = MemoryMarshal.TryGetArray(image!.Pixels, out var segment) &&
-                     segment.Offset == 0 && segment.Count == segment.Array!.Length
-            ? segment.Array
-            : image.Pixels.ToArray();
-        var png = ImageWriter.WritePngToMemory(image.Width, image.Height, pixels);
-        var fullOutputPath = Path.GetFullPath(outputPath);
-        Directory.CreateDirectory(Path.GetDirectoryName(fullOutputPath)!);
-        await using var output = new FileStream(fullOutputPath, overwrite ? FileMode.Create : FileMode.CreateNew,
-            FileAccess.Write, FileShare.None, bufferSize: 81920, useAsync: true);
-        await output.WriteAsync(png, cancellationToken).ConfigureAwait(false);
+        await PngExporter.SavePngAsync(image!, outputPath, overwrite, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Decodes one sRGB byte.</summary>

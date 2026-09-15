@@ -5,7 +5,7 @@ namespace AweMultitool.Core.Formats.Granny;
 
 /// <summary>
 ///     Loads one Granny model into the shared renderer-neutral document, with animation only when the
-///     caller asks for the model's own Granny 1 clip or supplies one exact Granny 2 source file.
+///     caller asks for the model's own Granny 1 clip or supplies one exact same-generation animation file.
 /// </summary>
 public static class GrannyModelLoader
 {
@@ -23,7 +23,7 @@ public static class GrannyModelLoader
     ///     animation selection is always an explicit file path.
     /// </param>
     /// <param name="animationPath">
-    ///     An explicitly selected Granny 2 animation file. No sibling is discovered or guessed.
+    ///     An explicitly selected animation file of the model's Granny generation. No sibling is discovered or guessed.
     /// </param>
     /// <param name="modelPath">The exact model to parse.</param>
     /// <param name="content">Optional fingerprint of the exact model, animation and companion reads.</param>
@@ -43,7 +43,7 @@ public static class GrannyModelLoader
     /// <param name="modelPath">The exact model to parse.</param>
     /// <param name="textureLibrary">The existing source-art resolver; tracked callers supply a fresh resolver using the same fingerprint.</param>
     /// <param name="animateOwnAnimation">Whether Granny 1 uses its self-contained animation.</param>
-    /// <param name="animationPath">Explicit Granny 2 animation path, or null for the base pose.</param>
+    /// <param name="animationPath">Explicit same-generation Granny animation path, or null for the base pose.</param>
     /// <param name="content">Optional exact-read fingerprint shared with the texture resolver.</param>
     public static ModelDocument? Load(
         string modelPath,
@@ -93,26 +93,37 @@ public static class GrannyModelLoader
                 $"{Path.GetFileName(modelPath)} is not a Granny 1 or Granny 2 file.");
         }
 
-        if (animationPath is not null)
-        {
-            throw new ArgumentException(
-                "Separate Granny 1 animation binding has not been validated and is unsupported.",
-                nameof(animationPath));
-        }
-
-        var granny1Document = GrnModelBuilder.Build(
-            GrannyFile.Parse(modelData, Path.GetFileName(modelPath)),
-            modelName,
-            textureName => textureLibrary.Resolve(modelPath, textureName),
-            animateOwnAnimation, sourceIdentity: Path.GetFullPath(modelPath));
-        if (animateOwnAnimation &&
+        var modelFile = GrannyFile.Parse(modelData, Path.GetFileName(modelPath));
+        var granny1Document = animationPath is null
+            ? GrnModelBuilder.Build(modelFile, modelName,
+                textureName => textureLibrary.Resolve(modelPath, textureName),
+                animateOwnAnimation, sourceIdentity: Path.GetFullPath(modelPath))
+            : GrnModelBuilder.Build(modelFile, ReadGranny1Animation(animationPath, content), modelName,
+                textureName => textureLibrary.Resolve(modelPath, textureName),
+                sourceIdentity: Path.GetFullPath(modelPath), animationSourceIdentity: Path.GetFullPath(animationPath));
+        if ((animateOwnAnimation || animationPath is not null) &&
             (granny1Document is null || !HasAnimationChannels(granny1Document)))
         {
             throw new InvalidDataException(
-                $"{Path.GetFileName(modelPath)} does not contain a usable self-contained animation.");
+                animationPath is null
+                    ? $"{Path.GetFileName(modelPath)} does not contain a usable self-contained animation."
+                    : $"Animation '{Path.GetFileName(animationPath)}' has no usable channels matching model '{Path.GetFileName(modelPath)}'.");
         }
 
         return granny1Document;
+    }
+
+    /// <summary>Reads the explicitly selected Granny 1 animation through the existing source fingerprint owner.</summary>
+    /// <param name="path">The selected source; no nearby file is substituted.</param>
+    /// <param name="content">Optional shared fingerprint and cancellation for exact companion reads.</param>
+    /// <returns>The parsed same-generation source; clip validation belongs to the model builder.</returns>
+    /// <exception cref="InvalidDataException">The selected bytes are not a Granny 1 container.</exception>
+    private static GrannyFile ReadGranny1Animation(string path, SourceReadFingerprint? content)
+    {
+        var data = SourceFileRead.ReadAllBytes(path, content);
+        if (!GrannyFile.IsGranny(data))
+            throw new InvalidDataException($"{Path.GetFileName(path)} is not a Granny 1 file.");
+        return GrannyFile.Parse(data, Path.GetFileName(path));
     }
 
     /// <summary>
@@ -213,7 +224,7 @@ public static class GrannyModelLoader
         if (animateOwnAnimation && animationPath is not null)
         {
             throw new ArgumentException(
-                "A model cannot use its own Granny 1 animation and a Granny 2 animation file together.");
+                "A model cannot use its own Granny 1 animation and a separate animation file together.");
         }
     }
 

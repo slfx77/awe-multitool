@@ -7,7 +7,7 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 /// <param name="ChunkId">The OMT shape occurrence, or -1 for a standalone source.</param>
 /// <param name="IncludeCollision">Whether the selected OMT shape includes collision geometry.</param>
 /// <param name="AnimateOwnAnimation">Whether the selected Granny 1 file uses its own animation.</param>
-/// <param name="AnimationPath">An explicitly selected Granny 2 animation, never inferred from nearby files.</param>
+/// <param name="AnimationPath">An explicitly selected same-generation Granny animation, never inferred from nearby files.</param>
 /// <param name="PrepareNativeGlb">Whether direct GLB bytes also need shared scene import; false preserves raw batch export.</param>
 public sealed record ModelPreviewRequest(ModelSource Source, string Path, string DisplayName,
     int ChunkId = -1, bool IncludeCollision = false, bool AnimateOwnAnimation = false,

@@ -4,10 +4,10 @@ using AweMultitool.Core.Formats.Mesh.Conversion;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
-/// <summary>Checks registered animation-only sources without claiming unfinished cross-file idle portraits.</summary>
+/// <summary>Checks registered animation-only sources and explicit binding without substituting them for model-bearing files.</summary>
 public sealed class GrannyIdleThumbnailTests(TestPaths paths)
 {
-    /// <summary>The registered clips have exact track identities but no model; base thumbnails stay at rest until separate binding is supported.</summary>
+    /// <summary>Registered clips have exact track identities but no mesh; base thumbnails stay at rest unless a separate clip is selected.</summary>
     [CorpusFact]
     public void RegisteredIdleSourcesDoNotImplySelfContainedCharacterModels()
     {
@@ -38,8 +38,11 @@ public sealed class GrannyIdleThumbnailTests(TestPaths paths)
             var thumbnail = ModelPreviewBuilder.PrepareThumbnail(request, build.InstalledDir, token);
             Assert.True(thumbnail.Model.HasContent);
             Assert.Empty(thumbnail.Model.Document!.SkeletalAnimations);
-            Assert.Throws<ArgumentException>(() => ModelPreviewBuilder.Prepare(
-                request with { AnimationPath = idlePath }, cancellationToken: token));
+            var paired = ModelPreviewBuilder.Prepare(
+                request with { AnimationPath = idlePath }, cancellationToken: token);
+            Assert.True(paired.HasContent);
+            Assert.Equal(Path.GetFullPath(idlePath), paired.Document!.AnimationSourceIdentity);
+            Assert.Equal(actor + "idle", Assert.Single(paired.Document.SkeletalAnimations).Name);
         }
     }
 }

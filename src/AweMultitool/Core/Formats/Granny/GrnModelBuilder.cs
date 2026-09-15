@@ -76,8 +76,7 @@ public static class GrnModelBuilder
     /// <param name="animate">
     ///     When set and the file is self-contained — it carries its own animation tracks, one per bone
     ///     alongside the mesh — the model plays that animation. A model whose animations live in separate
-    ///     sibling files stays at its bind pose. File-local identities are decoded, but cross-file bind-space
-    ///     and curve compatibility have not been validated, so separate animation is not applied.
+    ///     sibling files stays at its bind pose unless the explicit two-file overload is used.
     /// </param>
     /// <param name="sourceIdentity">Optional exact source identity supplied by a file/session owner.</param>
     public static ModelDocument? Build(
@@ -85,7 +84,34 @@ public static class GrnModelBuilder
         string name,
         Func<string, ModelTexture?>? resolveTexture = null,
         bool animate = false,
-        string? sourceIdentity = null)
+        string? sourceIdentity = null) =>
+        BuildCore(grn, name, resolveTexture, animate, sourceIdentity, null, null);
+
+    /// <summary>Builds the model with one explicitly selected Granny 1 clip using authored bone identities and absolute channels.</summary>
+    /// <param name="grn">The source of geometry, hierarchy, skin palettes and inverse binds.</param>
+    /// <param name="animation">The separately selected source of animation controls and bone metadata.</param>
+    /// <param name="name">The model display name, independent of the selected clip label.</param>
+    /// <param name="resolveTexture">The existing model texture resolver; animation files do not replace model art.</param>
+    /// <param name="sourceIdentity">The exact model identity retained for inspection.</param>
+    /// <param name="animationSourceIdentity">The exact separate animation identity retained for inspection and export.</param>
+    /// <returns>The skinned animated model, or null when the model has no drawable geometry.</returns>
+    /// <exception cref="InvalidDataException">The clip or its name/hierarchy binding is malformed or incompatible.</exception>
+    public static ModelDocument? Build(GrannyFile grn, GrannyFile animation, string name,
+        Func<string, ModelTexture?>? resolveTexture = null, string? sourceIdentity = null,
+        string? animationSourceIdentity = null)
+    {
+        ArgumentNullException.ThrowIfNull(animation);
+        return BuildCore(grn, name, resolveTexture, false, sourceIdentity, animation, animationSourceIdentity);
+    }
+
+    /// <summary>Builds existing geometry and bind transforms before attaching the selected self-contained or external clip.</summary>
+    /// <param name="grn">The model's parsed source.</param><param name="name">The model label.</param>
+    /// <param name="resolveTexture">The model's external art resolver.</param><param name="animate">Whether to use the model's own clip.</param>
+    /// <param name="sourceIdentity">The model provenance.</param><param name="animation">An explicit external clip, or null.</param>
+    /// <param name="animationSourceIdentity">The separate clip provenance.</param>
+    /// <returns>A fully prepared document, or null when geometry is absent.</returns>
+    private static ModelDocument? BuildCore(GrannyFile grn, string name, Func<string, ModelTexture?>? resolveTexture,
+        bool animate, string? sourceIdentity, GrannyFile? animation, string? animationSourceIdentity)
     {
         ArgumentNullException.ThrowIfNull(grn);
         var body = grn.Body;
@@ -100,7 +126,11 @@ public static class GrnModelBuilder
             return null;
         }
 
-        var document = new ModelDocument { Name = name, SourceKind = ModelSourceKind.Granny1, SourceIdentity = sourceIdentity };
+        var document = new ModelDocument
+        {
+            Name = name, SourceKind = ModelSourceKind.Granny1, SourceIdentity = sourceIdentity,
+            AnimationSourceIdentity = animationSourceIdentity
+        };
         var identities = GrnSkeletonIdentityMap.Read(body, bones.Length);
         var (skin, rootBone, restTrs) = BuildSkeleton(document, bones);
         document.Skins.Add(skin);
@@ -145,7 +175,14 @@ public static class GrnModelBuilder
         document.Scenes.Add(scene);
         document.ApplyTextureWrapFromUvBounds();
 
-        if (animate)
+        if (animation is not null)
+        {
+            var clip = GrnAnimation.Decode(animation, Path.GetFileNameWithoutExtension(animation.Name))
+                ?? throw new InvalidDataException("The selected Granny 1 source has no usable animation clip.");
+            var mapping = GrnExternalAnimationBinding.Resolve(grn, animation, clip);
+            AttachAnimation(document, restTrs, clip, mapping, bindRelative: false);
+        }
+        else if (animate)
         {
             AttachSelfAnimation(document, restTrs, grn, name, identities);
         }
@@ -865,7 +902,19 @@ public static class GrnModelBuilder
         }
 
         var trackOfBone = identities?.MatchTracks(clip) ?? MatchTracksToBones(rest, clip.Tracks);
-        var animation = new ModelSkeletalAnimation { Name = name, Duration = clip.Duration };
+        AttachAnimation(document, rest, clip, trackOfBone, bindRelative: true);
+    }
+
+    /// <summary>Publishes resolved channels on the existing split joints without changing skin weights, hierarchy or inverse binds.</summary>
+    /// <param name="document">The model owning the original RT-parent and raw scale/shear-child nodes.</param>
+    /// <param name="rest">Model rest values in source bone order.</param><param name="clip">The decoded selected clip.</param>
+    /// <param name="trackOfBone">Validated track indices, with -1 retaining an unmatched model bone's rest channels.</param>
+    /// <param name="bindRelative">The historical self-contained policy; external clips instead retain absolute authored controls.</param>
+    /// <remarks>External first keys define the selected pose and are never subtracted or replaced with the model bind pose.</remarks>
+    private static void AttachAnimation(ModelDocument document, ModelTrs[] rest, GrnClip clip,
+        int[] trackOfBone, bool bindRelative)
+    {
+        var animation = new ModelSkeletalAnimation { Name = clip.Name, Duration = clip.Duration };
         for (var bone = 0; bone < rest.Length; bone++)
         {
             if (trackOfBone[bone] < 0)
@@ -879,20 +928,23 @@ public static class GrnModelBuilder
                 var rotations = new Quaternion[curves.Orientations.Count];
                 for (var k = 0; k < rotations.Length; k++)
                 {
-                    rotations[k] = BindRelativeRotation(
-                        rest[bone].Rotation, curves.Orientations[0], curves.Orientations[k]);
+                    rotations[k] = bindRelative
+                        ? BindRelativeRotation(rest[bone].Rotation, curves.Orientations[0], curves.Orientations[k])
+                        : NormalizeOrIdentity(curves.Orientations[k]);
                 }
 
                 animation.Tracks.Add(new ModelBoneTrack(
                     bone, curves.OrientationTimes, null, rotations, null));
             }
 
-            if (curves.Positions.Count > 0 && HasVectorMotion(curves.Positions))
+            if (curves.Positions.Count > 0 && (!bindRelative || HasVectorMotion(curves.Positions)))
             {
                 var translations = new Vector3[curves.Positions.Count];
                 for (var k = 0; k < translations.Length; k++)
                 {
-                    translations[k] = rest[bone].Translation + (curves.Positions[k] - curves.Positions[0]);
+                    translations[k] = bindRelative
+                        ? rest[bone].Translation + (curves.Positions[k] - curves.Positions[0])
+                        : curves.Positions[k];
                 }
 
                 animation.Tracks.Add(new ModelBoneTrack(

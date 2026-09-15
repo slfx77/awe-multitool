@@ -25,6 +25,7 @@
   "Models.Animation.BindPose": "Bind pose",
   "Models.Animation.Own": "Own animation",
   "Models.Animation.Clip": "Clip: {0}",
+  "Models.Animation.ChooseNote": "Choose an animation file from the same Granny version as the model.",
   "Canvas.HeaderUnreadable": "Unreadable header",
   "Canvas.Caption": "{0}×{1} · {2}-bit",
   "Canvas.Recovered": "Recovered",

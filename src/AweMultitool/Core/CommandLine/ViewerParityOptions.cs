@@ -15,7 +15,7 @@ internal sealed record ViewerParityOptions(string SourcePath, string ReportPath,
     internal static ViewerParityOptions Parse(string[] args)
     {
         ArgumentNullException.ThrowIfNull(args);
-        const string usage = "Usage: --viewer-parity source.ase|source.grn|source.gr2|source.omt|source.glb --report fresh-report.jsonl [--animate | --animation clip.gr2 | --shape-id chunk-id | --levels [--shape-id chunk-id | --scenario name] [--no-entities] [--no-sky] [--collision] [--icons] [--story 0-550]]";
+        const string usage = "Usage: --viewer-parity source.ase|source.grn|source.gr2|source.omt|source.glb --report fresh-report.jsonl [--animate | --animation clip.grn|clip.gr2 | --shape-id chunk-id | --levels [--shape-id chunk-id | --scenario name] [--no-entities] [--no-sky] [--collision] [--icons] [--story 0-550]]";
         if (args.Length < 4 || args[0] != "--viewer-parity" || args[2] != "--report" ||
             string.IsNullOrWhiteSpace(args[1]) || string.IsNullOrWhiteSpace(args[3]))
             throw new ArgumentException(usage);

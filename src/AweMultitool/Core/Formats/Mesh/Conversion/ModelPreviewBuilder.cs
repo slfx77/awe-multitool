@@ -35,8 +35,8 @@ internal static class ModelPreviewBuilder
     /// <remarks>Every call re-resolves companions before cache lookup, including missing or corrupt candidates.
     /// Resolver caches are scoped to this call. No input bytes or parsed donors survive except the owned model.
     /// Hashing captures exact consumed bytes; it does not claim an atomic snapshot of concurrent external writes.</remarks>
-    /// <remarks>Engine idle registrations identify animation roles, not model-bearing files. Separate Granny 1
-    /// clip binding remains unsupported; thumbnail preparation never substitutes or automatically animates a source.</remarks>
+    /// <remarks>Engine idle registrations identify animation roles, not model-bearing files.
+    /// Thumbnail preparation retains explicit clip binding but never substitutes or automatically animates a source.</remarks>
     internal static ModelThumbnailPreparation PrepareThumbnail(ModelPreviewRequest request, string? root,
         CancellationToken cancellationToken = default)
     {

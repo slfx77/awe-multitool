@@ -47,7 +47,7 @@ public sealed class ModelEntry : ListRow
     /// <summary>Whether this Granny 1 file contains one usable track per anonymous bone.</summary>
     public bool HasOwnAnimation { get; init; }
 
-    /// <summary>The Granny 2 clip the user explicitly picked; never populated by discovery.</summary>
+    /// <summary>The same-generation Granny clip the user explicitly picked; never populated by discovery.</summary>
     internal string? ExplicitAnimationPath { get; set; }
 
     /// <summary>The engine class that owns this mesh, when one does.</summary>
@@ -130,7 +130,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
 
     private static readonly string[] ModelFileExtensions = [".grn", ".gr2", ".glb"];
-    private static readonly string[] AnimationFileExtensions = [".gr2"];
+    private static readonly string[] GrnAnimationFileExtensions = [".grn"];
+    private static readonly string[] Gr2AnimationFileExtensions = [".gr2"];
     private readonly LatestOnlyJob _scanJob = new();
     private object _catalogStatusRequest = new();
     private IWindowWorkflowServices? _catalogStatus;
@@ -514,8 +515,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
         if (animateOwnAnimation && (entry.Source != ModelSource.Granny1 || !entry.HasOwnAnimation || animationPath is not null))
             throw new ArgumentException("Own animation requires a Granny 1 model with a self-contained clip.");
-        if (animationPath is not null && entry.Source != ModelSource.Granny2)
-            throw new ArgumentException("An explicit animation file requires a Granny 2 model.");
+        if (animationPath is not null && entry.Source is not (ModelSource.Granny1 or ModelSource.Granny2))
+            throw new ArgumentException("An explicit animation file requires a Granny model.");
         entry.ExplicitAnimationPath = animationPath;
         var selected = false;
 
@@ -544,8 +545,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             try
             {
                 SelectedRow = current;
-                PopulateAnimations();
-                if (animateOwnAnimation || animationPath is not null) AnimationCombo.SelectedIndex = 1;
+                PopulateAnimations(selectExplicit: animationPath is not null);
+                if (animateOwnAnimation) AnimationCombo.SelectedIndex = 1;
             }
             finally { _selectingModelSource = false; }
             selected = true;
@@ -1168,17 +1169,13 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                     AnimationCombo.Items.Add(label);
                 }
             }
-            else if (entry?.Source == ModelSource.Granny1)
+            else if (entry?.Source is ModelSource.Granny1 or ModelSource.Granny2)
             {
                 AddAnimationOption("Models.Animation.BindPose");
-                if (entry.HasOwnAnimation)
+                if (entry.Source == ModelSource.Granny1 && entry.HasOwnAnimation)
                 {
                     AddAnimationOption("Models.Animation.Own");
                 }
-            }
-            else if (entry?.Source == ModelSource.Granny2)
-            {
-                AddAnimationOption("Models.Animation.BindPose");
                 if (entry.ExplicitAnimationPath is { } animationPath)
                 {
                     AddAnimationOption("Models.Animation.Clip", Path.GetFileNameWithoutExtension(animationPath));
@@ -1187,7 +1184,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
             if (AnimationCombo.Items.Count > 0)
             {
-                AnimationCombo.SelectedIndex = selectExplicit && AnimationCombo.Items.Count > 1 ? 1 : 0;
+                AnimationCombo.SelectedIndex = selectExplicit && AnimationCombo.Items.Count > 1
+                    ? AnimationCombo.Items.Count - 1 : 0;
             }
         }
         finally
@@ -1196,25 +1194,18 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
 
         var showAse = entry?.Source == ModelSource.Ase && entry.AnimationPaths.Count > 1;
-        var showGranny1 = entry is { Source: ModelSource.Granny1, HasOwnAnimation: true };
-        var showGranny2 = entry?.Source == ModelSource.Granny2;
-        AnimationSection.Visibility = showAse || showGranny1 || showGranny2
+        var showGranny = entry?.Source is ModelSource.Granny1 or ModelSource.Granny2;
+        AnimationSection.Visibility = showAse || showGranny
             ? Visibility.Visible
             : Visibility.Collapsed;
-        ExplicitAnimationButtons.Visibility = showGranny2
+        ExplicitAnimationButtons.Visibility = showGranny
             ? Visibility.Visible
             : Visibility.Collapsed;
-        ClearAnimationButton.Visibility = showGranny2 && entry?.ExplicitAnimationPath is not null
+        ClearAnimationButton.Visibility = showGranny && entry?.ExplicitAnimationPath is not null
             ? Visibility.Visible
             : Visibility.Collapsed;
-        AnimationNote.Text = entry?.Source switch
-        {
-            ModelSource.Granny1 =>
-                "Granny 1 bones are anonymous, so only this file's own animation can be used.",
-            ModelSource.Granny2 =>
-                "Choose the exact Granny 2 clip to apply. Nearby files are never guessed or attached automatically.",
-            _ => ""
-        };
+        UiText.Bind(AnimationNote, TextBlock.TextProperty, "Models.Animation.ChooseNote");
+        AnimationNote.Visibility = showGranny ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Adds one localized native option while preserving the selector's index-based animation identity.</summary>
@@ -1224,7 +1215,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private void AddAnimationOption(string resourceKey, params object?[] arguments)
     {
         var label = new TextBlock();
-        var item = new ComboBoxItem { Content = label };
+        var item = new ComboBoxItem { Content = label, Tag = resourceKey };
         var localization = Workflow.Window.Localization;
         localization.Bind(label, TextBlock.TextProperty, resourceKey, arguments);
         localization.Bind(item, AutomationProperties.NameProperty, resourceKey, arguments);
@@ -1240,21 +1231,22 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         IWindowWorkflowServices? status = null;
         try
         {
-            if (SelectedRow is not ModelEntry { Source: ModelSource.Granny2 } entry)
+            if (SelectedRow is not ModelEntry { Source: ModelSource.Granny1 or ModelSource.Granny2 } entry)
             {
                 return;
             }
 
             status = CaptureSelectionStatus();
-            var filePath = await Workflow.Window.PickFileAsync(AnimationFileExtensions);
-            if (filePath is null || _disposed || Workflow.IsClosing)
+            var filePath = await Workflow.Window.PickFileAsync(entry.Source == ModelSource.Granny1
+                ? GrnAnimationFileExtensions : Gr2AnimationFileExtensions);
+            if (filePath is null || _disposed || Workflow.IsClosing || !ReferenceEquals(SelectedRow, entry))
             {
                 return;
             }
 
-            if (!GrannyModelLoader.Inspect(filePath).IsGranny2)
+            if (GrannyModelLoader.Inspect(filePath).IsGranny2 != (entry.Source == ModelSource.Granny2))
             {
-                throw new InvalidDataException($"{Path.GetFileName(filePath)} is not a Granny 2 file.");
+                throw new InvalidDataException("The animation must use the same Granny generation as the selected model.");
             }
 
             entry.ExplicitAnimationPath = filePath;
@@ -1276,7 +1268,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         IWindowWorkflowServices? status = null;
         try
         {
-            if (SelectedRow is not ModelEntry { Source: ModelSource.Granny2 } entry)
+            if (SelectedRow is not ModelEntry { Source: ModelSource.Granny1 or ModelSource.Granny2 } entry)
             {
                 return;
             }
@@ -1437,10 +1429,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             path = entry.AnimationPaths[AnimationCombo.SelectedIndex];
         }
 
-        var animateOwnAnimation = entry.Source == ModelSource.Granny1 &&
-                                  AnimationCombo.SelectedIndex == 1;
-        var animationPath = entry.Source == ModelSource.Granny2 &&
-                            AnimationCombo.SelectedIndex == 1
+        var animationOption = (AnimationCombo.SelectedItem as ComboBoxItem)?.Tag as string;
+        var animateOwnAnimation = entry.Source == ModelSource.Granny1 && animationOption == "Models.Animation.Own";
+        var animationPath = entry.Source is ModelSource.Granny1 or ModelSource.Granny2 &&
+                            animationOption == "Models.Animation.Clip"
             ? entry.ExplicitAnimationPath
             : null;
 
@@ -1759,7 +1751,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             case ModelSource.Granny1:
                 Fact("ModelFact.File", Path.GetFileName(entry.Path));
                 Fact("ModelFact.Format", "Granny 1");
-                Fact("ModelFact.Animation", AnimationCombo.SelectedIndex == 1 ? "own file" : "bind pose");
+                Fact("ModelFact.Animation", result.Document?.AnimationSourceIdentity is { } grnClip
+                    ? Path.GetFileName(grnClip)
+                    : (AnimationCombo.SelectedItem as ComboBoxItem)?.Tag as string == "Models.Animation.Own"
+                        ? "own file" : "bind pose");
                 break;
             case ModelSource.Granny2:
                 Fact("ModelFact.File", Path.GetFileName(entry.Path));

@@ -93,7 +93,7 @@ public static class CaptureCommand
         };
         var animationOption = new Option<string?>("--animation")
         {
-            Description = "Apply this explicit Granny 2 .gr2 animation file"
+            Description = "Apply an explicit same-generation Granny .grn/.gr2 animation file"
         };
         var animationTimeOption = new Option<double>("--animation-time")
         {
@@ -454,7 +454,7 @@ public static class CaptureCommand
         if (animation.AnimationPath is not null &&
             string.IsNullOrWhiteSpace(animation.AnimationPath))
         {
-            return "--animation must name a Granny 2 .gr2 file.";
+            return "--animation must name a Granny .grn/.gr2 file.";
         }
 
         var extension = Path.GetExtension(input);
@@ -487,9 +487,10 @@ public static class CaptureCommand
             return "--animate can only be used with a self-contained Granny 1 .grn model.";
         }
 
-        if (animation.AnimationPath is not null && !isGr2)
+        if (animation.AnimationPath is not null && (!isGr2 && !isGrn ||
+            !Path.GetExtension(animation.AnimationPath).Equals(extension, StringComparison.OrdinalIgnoreCase)))
         {
-            return "--animation can only be used with a Granny 2 .gr2 model.";
+            return "--animation requires matching generations: Granny 1 .grn or Granny 2 .gr2 model and clip.";
         }
 
         try

@@ -141,10 +141,9 @@ public sealed partial class ScenesTab
             _current = null;
             UpdateLayerSummary();
             Preview.SetLoading(true);
-            await Track(_renderJob.RunAsync(
-                token => SceneComposition.Compose(entry, root, options, token),
-                render => ShowComposite(render)));
+            await Track(RenderMapAsync(entry, root, options));
         }
+        catch (OperationCanceledException) when (_disposed || _mapSource?.CancellationToken.IsCancellationRequested == true) { return; }
         catch (Exception ex)
         {
             if (_disposed || Workflow.IsClosing || !ReferenceEquals(_selected, entry))

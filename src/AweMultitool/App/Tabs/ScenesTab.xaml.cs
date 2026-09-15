@@ -1,8 +1,9 @@
 using Slfx77.Multitool.WinUI.Layout;
-using Slfx77.Multitool.WinUI.Images;
+using Slfx77.Multitool.Core.Browsing;
 using System.Collections.ObjectModel;
 using AweMultitool.Core.Formats.Scene;
 using AweMultitool.Core.Operations;
+using AweMultitool.Core.Presentation.Maps;
 using Slfx77.Multitool.WinUI.Operations;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -24,6 +25,9 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
 {
     private WindowWorkflowContext? _workflowContext;
     private PanelWidthClamp? _panelClamp;
+    private BrowserSnapshot? _mapSource;
+    private SceneMapPresentation? _mapPresentation;
+    private readonly long _mapVisibilityToken;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
     /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
@@ -65,6 +69,10 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         InitializeComponent();
         FileList.ItemsSource = _scenes;
         LayerList.ItemsSource = _layers;
+        MapInspectionHost.Content = Preview.InspectionPanel;
+        _mapVisibilityToken = RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
+            Preview.SetPresentationActive(Visibility == Visibility.Visible));
+        Preview.SetPresentationActive(Visibility == Visibility.Visible);
 
         Loaded += OnLoaded;
         _constructed = true;
@@ -115,12 +123,16 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         try { exportRetirement = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
         catch (Exception exception) { exportRetirement = Task.FromException(exception); }
         Loaded -= OnLoaded;
+        TryDetach(() => UnregisterPropertyChangedCallback(VisibilityProperty, _mapVisibilityToken), failures);
         TryDetach(() => _folder?.Dispose(), failures);
         TryDetach(_scanJob.Dispose, failures);
         TryDetach(_renderJob.Dispose, failures);
         TryDetach(() => _panelClamp?.Dispose(), failures);
         TryDetach(BrowserPanel.Dispose, failures);
         TryDetach(InspectorPanel.Dispose, failures);
+        TryDetach(Preview.Dispose, failures);
+        _mapPresentation = null;
+        _mapSource = null;
         var drain = Task.WhenAll(_pending.Append(exportRetirement));
         await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (drain.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
@@ -203,6 +215,8 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     {
         if (_disposed || Workflow.IsClosing) return Task.CompletedTask;
         _catalogRevision++;
+        _mapSource = Workflow.Workspace.Session.Current;
+        _mapPresentation = null;
         // A folder change invalidates every path-backed piece of state immediately. The scan is
         // latest-only because two folder picks can overlap; only the newest folder may repopulate
         // the tab even if an older disk walk finishes last.
@@ -284,6 +298,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
                 _renderJob.Cancel();
                 _selected = null;
                 _current = null;
+                _mapPresentation = null;
                 ExportSelectedButton.IsEnabled = false;
                 Preview.Clear();
                 ResetDetails();
@@ -294,6 +309,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
             requested = row.Entry;
             _selected = requested;
             _current = null;
+            _mapPresentation = null;
             ExportSelectedButton.IsEnabled = true;
             Preview.Clear();
             ResetDetails();
@@ -308,13 +324,9 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
                 return;
             }
 
-            // Parse, resolve the art, and composite off the UI thread — the compositor returns a plain
-            // CanvasImage and records, no XAML types — then wrap the pixels into a bitmap on the UI
-            // thread in ShowComposite. LatestOnlyJob drops a superseded room's result.
-            await Track(_renderJob.RunAsync(
-                token => SceneComposition.Compose(entry, root, new SceneCompositorOptions(), token),
-                render => ShowComposite(render)));
+            await Track(RenderMapAsync(entry, root, new SceneCompositorOptions()));
         }
+        catch (OperationCanceledException) when (_disposed || _mapSource?.CancellationToken.IsCancellationRequested == true) { return; }
         catch (Exception ex)
         {
             // A superseded handler can finish after a newer selection. It owns neither the current
@@ -332,18 +344,37 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         }
     }
 
+    /// <summary>Retains the existing source through composition and includes lease retirement in the tracked render task.</summary>
+    /// <param name="entry">Selected source occurrence.</param>
+    /// <param name="root">Its captured art-resolution root.</param>
+    /// <param name="options">Current background, body and drawing-order choices.</param>
+    /// <returns>Completion after current publication, supersession and source-lease release.</returns>
+    private async Task RenderMapAsync(SceneEntry entry, string root, SceneCompositorOptions options)
+    {
+        if (_mapSource is not { } snapshot || !Workflow.Workspace.Session.IsCurrent(snapshot)) return;
+        await using var lease = snapshot.AcquireLease();
+        await _renderJob.RunAsync(token => SceneComposition.Compose(entry, root, options, token),
+            ShowComposite, snapshot.CancellationToken);
+    }
+
     /// <summary>Publishes the current composed pixels and corresponding details without rebuilding unchanged layer choices.</summary>
     /// <param name="render">The latest source-owned composition accepted by the render job.</param>
     private void ShowComposite(SceneRender render)
     {
+        if (_disposed || _mapSource is not { } snapshot || !Workflow.Workspace.Session.IsCurrent(snapshot)) return;
         _current = render;
         if (!ReferenceEquals(_layerEntry, render.Entry))
         {
             PopulateLayers(render);
         }
 
-        var image = render.Composite.Image;
-        Preview.SetSource(BitmapHelper.CreateFromRgba(image.Width, image.Height, image.Rgba));
+        var previous = _mapPresentation;
+        var presentation = new SceneMapPresentation(render.Document, render.Composite, snapshot, snapshot.Generation,
+            render.Entry, render.Entry.RelativePath, previous);
+        _mapPresentation = presentation;
+        Preview.SetDocument(presentation.Document, presentation, presentation.Describe,
+            preserveView: previous is not null && ReferenceEquals(previous.Domain, presentation.Domain),
+            sourceCancellation: snapshot.CancellationToken);
         ShowDetails(render);
     }
 

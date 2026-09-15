@@ -4,7 +4,7 @@
     x:Class="AweMultitool.ScenesTab"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:images="using:Slfx77.Multitool.WinUI.Images"
+    xmlns:maps="using:Slfx77.Multitool.WinUI.Maps"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:loc="using:AweMultitool"
     xmlns:local="using:AweMultitool"
@@ -58,7 +58,7 @@
                                    Style="{StaticResource MultitoolColumnSplitterStyle}" />
 
             <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
-                <images:ImagePreviewControl x:Name="Preview" Margin="12" />
+                <maps:MapPreviewControl x:Name="Preview" Margin="12" AutomationProperties.AutomationId="Scenes.Map" />
             </Border>
 
             <controls:GridSplitter x:Name="InspectorSplitter" Grid.Column="3"
@@ -78,6 +78,7 @@
                 <Grid>
                     <ScrollViewer x:Name="DetailsPane" VerticalScrollBarVisibility="Auto">
                         <StackPanel Padding="12,8,12,12" Spacing="10">
+                            <ContentControl x:Name="MapInspectionHost" />
                             <TextBlock x:Name="DetailsName" Style="{StaticResource BodyStrongTextBlockStyle}"
                                        TextWrapping="Wrap" loc:UiText.Resources="Text=Common.NothingSelected" />
                             <TextBlock x:Name="DetailsCaption"

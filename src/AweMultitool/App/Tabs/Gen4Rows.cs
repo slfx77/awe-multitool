@@ -23,9 +23,8 @@ internal sealed class Gen4LevelRow : ListRow
     public required Gen4LevelEntry Entry { get; init; }
 }
 
-/// <summary>One selected level's parsed data and UI-ready walk-grid pixels.</summary>
+/// <summary>One selected level's parsed data and unchanged managed walk-grid pixels.</summary>
 internal sealed record Gen4LevelRender(
     Gen4LevelEntry Entry,
     LevelDocument Document,
-    Gen4WalkGridRender Grid,
-    byte[] PremultipliedBgra);
+    Gen4WalkGridRender Grid);

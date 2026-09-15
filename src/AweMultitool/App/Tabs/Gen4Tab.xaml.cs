@@ -1,8 +1,9 @@
 using Slfx77.Multitool.WinUI.Layout;
-using Slfx77.Multitool.WinUI.Images;
+using Slfx77.Multitool.Core.Browsing;
 using System.Collections.ObjectModel;
 using AweMultitool.Core.Formats.Gen4;
 using AweMultitool.Core.Operations;
+using AweMultitool.Core.Presentation.Maps;
 using Slfx77.Multitool.WinUI.Operations;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -16,6 +17,9 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
 {
     private WindowWorkflowContext? _workflowContext;
     private PanelWidthClamp? _panelClamp;
+    private BrowserSnapshot? _mapSource;
+    private Gen4MapPresentation? _mapPresentation;
+    private readonly long _mapVisibilityToken;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
     /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
@@ -45,6 +49,10 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
     {
         InitializeComponent();
         FileList.ItemsSource = _rows;
+        MapInspectionHost.Content = Preview.InspectionPanel;
+        _mapVisibilityToken = RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
+            Preview.SetPresentationActive(Visibility == Visibility.Visible));
+        Preview.SetPresentationActive(Visibility == Visibility.Visible);
 
         Loaded += OnLoaded;
         _constructed = true;
@@ -104,6 +112,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         }
 
         Detach(() => Loaded -= OnLoaded);
+        Detach(() => UnregisterPropertyChangedCallback(VisibilityProperty, _mapVisibilityToken));
         Detach(() => _folder?.Dispose());
         Detach(_scanJob.Dispose);
         Detach(_renderJob.Dispose);
@@ -118,7 +127,9 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
             else if (drain.IsCanceled) failures.Add(new TaskCanceledException(drain));
         }
         catch (Exception error) { failures.Add(error); }
-        Detach(Preview.Clear);
+        Detach(Preview.Dispose);
+        _mapPresentation = null;
+        _mapSource = null;
         if (failures.Count == 0) completion.TrySetResult();
         else completion.TrySetException(new AggregateException("Grid workflow cleanup failed.", failures));
     }
@@ -194,6 +205,8 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
     {
         if (_disposed) return Task.CompletedTask;
         _catalogGeneration++;
+        _mapSource = Workflow.Workspace.Session.Current;
+        _mapPresentation = null;
         _exportRevision++;
         _exportUiActive = false;
         _renderJob.Cancel();
@@ -321,6 +334,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
             {
                 _renderJob.Cancel();
                 _selected = null;
+                _mapPresentation = null;
                 ExportSelectedButton.IsEnabled = false;
                 Preview.Clear();
                 Preview.SetPlaceholderKey("Viewer.IdleGrid");
@@ -329,17 +343,25 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
             }
 
             requested = row.Entry;
+            var sameEntry = ReferenceEquals(_selected, requested);
             _selected = requested;
             ExportSelectedButton.IsEnabled = requested.HasWalkGrid && !_exportUiActive;
-            Preview.Clear();
+            if (!sameEntry)
+            {
+                _mapPresentation = null;
+                Preview.Clear();
+            }
             ResetDetails();
             Preview.SetLoading(true);
 
             var includeObjectMarkers = ObjectMarkersCheckBox.IsChecked == true;
+            if (_mapSource is not { } snapshot || !Workflow.Workspace.Session.IsCurrent(snapshot)) return;
+            await using var lease = snapshot.AcquireLease();
             await _renderJob.RunAsync(
                 token => Render(requested, includeObjectMarkers, token),
-                ShowRender);
+                ShowRender, snapshot.CancellationToken);
         }
+        catch (OperationCanceledException) when (_disposed || _mapSource?.CancellationToken.IsCancellationRequested == true) { return; }
         catch (Exception ex)
         {
             if (_disposed || revision != _renderStatusRevision || requested is null || !ReferenceEquals(_selected, requested))
@@ -362,23 +384,20 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         var document = LevelFile.Parse(data, Path.GetFileName(entry.Path));
         cancellationToken.ThrowIfCancellationRequested();
         var grid = Gen4WalkGridRenderer.Render(document, includeObjectMarkers, cancellationToken);
-        var bgra = BitmapHelper.ToPremultipliedBgra(grid.Image.Rgba);
         cancellationToken.ThrowIfCancellationRequested();
-        return new Gen4LevelRender(entry, document, grid, bgra);
+        return new Gen4LevelRender(entry, document, grid);
     }
 
     private void ShowRender(Gen4LevelRender render)
     {
-        if (render.Grid.MarkedCells == 0 && render.Grid.ObjectMarkers.Count == 0)
-        {
-            Preview.Clear();
-            Preview.SetPlaceholderKey("Viewer.EmptyGrid");
-        }
-        else
-        {
-            Preview.SetSource(BitmapHelper.CreateFromBgra(
-                render.Grid.Image.Width, render.Grid.Image.Height, render.PremultipliedBgra));
-        }
+        if (_disposed || _mapSource is not { } snapshot || !Workflow.Workspace.Session.IsCurrent(snapshot)) return;
+        var previous = _mapPresentation;
+        var presentation = new Gen4MapPresentation(render.Document, render.Grid, snapshot, snapshot.Generation,
+            render.Entry, render.Entry.RelativePath, previous);
+        _mapPresentation = presentation;
+        Preview.SetDocument(presentation.Document, presentation, presentation.Describe,
+            preserveView: previous is not null && ReferenceEquals(previous.Domain, presentation.Domain),
+            sourceCancellation: snapshot.CancellationToken);
 
         ShowDetails(render);
     }

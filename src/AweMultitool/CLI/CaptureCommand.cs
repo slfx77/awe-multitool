@@ -51,6 +51,10 @@ public static class CaptureCommand
         {
             Description = "Skip the sprites and entity meshes the level's .gam file places"
         };
+        var noSkyOption = new Option<bool>("--no-sky")
+        {
+            Description = "Skip the sky selected by the level's loader"
+        };
         var storyOption = new Option<int?>("--story")
         {
             Description = "Show the level at this story progress (the scene task's counter, " +
@@ -100,6 +104,7 @@ public static class CaptureCommand
         command.Options.Add(heightOption);
         command.Options.Add(collisionOption);
         command.Options.Add(noEntitiesOption);
+        command.Options.Add(noSkyOption);
         command.Options.Add(storyOption);
         command.Options.Add(iconsOption);
         command.Options.Add(scenarioOption);
@@ -129,7 +134,8 @@ public static class CaptureCommand
                     parseResult.GetValue(storyOption),
                     parseResult.GetValue(shapeIdOption),
                     parseResult.GetValue(iconsOption),
-                    parseResult.GetValue(scenarioOption)),
+                    parseResult.GetValue(scenarioOption),
+                    parseResult.GetValue(noSkyOption)),
                 new CaptureAnimation(
                     parseResult.GetValue(animateOption),
                     parseResult.GetValue(animationOption),
@@ -147,7 +153,21 @@ public static class CaptureCommand
         int? StoryProgress,
         int? ShapeId,
         bool IncludeEditorIcons = false,
-        string? Scenario = null);
+        string? Scenario = null,
+        bool NoSky = false)
+    {
+        /// <summary>Applies capture switches to the ordinary level defaults without changing unspecified layers.</summary>
+        /// <returns>The exact layer and story selection used by the level assembler.</returns>
+        internal LevelAssemblyOptions ToLevelAssemblyOptions() => new()
+        {
+            IncludeCollision = IncludeCollision,
+            IncludeSprites = !NoEntities,
+            IncludeEntityMeshes = !NoEntities,
+            IncludeSky = !NoSky,
+            IncludeEditorIcons = IncludeEditorIcons,
+            StoryProgress = StoryProgress
+        };
+    }
 
     /// <summary>How a model's animation is selected and sampled for a deterministic capture.</summary>
     internal readonly record struct CaptureAnimation(
@@ -295,20 +315,20 @@ public static class CaptureCommand
         var isOmt = extension.Equals(".omt", StringComparison.OrdinalIgnoreCase);
         var isGrn = extension.Equals(".grn", StringComparison.OrdinalIgnoreCase);
         var isGr2 = extension.Equals(".gr2", StringComparison.OrdinalIgnoreCase);
-        var hasLevelOptions = layers.IncludeCollision || layers.NoEntities || layers.IncludeEditorIcons ||
+        var hasLevelOptions = layers.IncludeCollision || layers.NoEntities || layers.NoSky || layers.IncludeEditorIcons ||
                               layers.StoryProgress is not null || layers.ShapeId is not null ||
                               layers.Scenario is not null;
         if (!isOmt && hasLevelOptions)
         {
             return
-                "--collision, --no-entities, --icons, --story, --shape-id, and --scenario can only be used with an OMT container.";
+                "--collision, --no-entities, --no-sky, --icons, --story, --shape-id, and --scenario can only be used with an OMT container.";
         }
 
         if (isOmt && layers.ShapeId is not null &&
-            (layers.NoEntities || layers.IncludeEditorIcons || layers.StoryProgress is not null ||
+            (layers.NoEntities || layers.NoSky || layers.IncludeEditorIcons || layers.StoryProgress is not null ||
              layers.Scenario is not null))
         {
-            return "--no-entities, --icons, --story, and --scenario apply to assembled levels, not an OMT --shape-id.";
+            return "--no-entities, --no-sky, --icons, --story, and --scenario apply to assembled levels, not an OMT --shape-id.";
         }
 
         if (layers.Scenario is not null && string.IsNullOrWhiteSpace(layers.Scenario))
@@ -467,14 +487,7 @@ public static class CaptureCommand
             }
         }
 
-        var levelOptions = new LevelAssemblyOptions
-        {
-            IncludeCollision = layers.IncludeCollision,
-            IncludeSprites = !layers.NoEntities,
-            IncludeEntityMeshes = !layers.NoEntities,
-            IncludeEditorIcons = layers.IncludeEditorIcons,
-            StoryProgress = layers.StoryProgress,
-        };
+        var levelOptions = layers.ToLevelAssemblyOptions();
         var assembly = scenario is null
             ? LevelAssembler.Build(input, levelOptions)
             : LevelAssembler.Build(scenario, levelOptions);

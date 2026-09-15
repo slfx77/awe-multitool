@@ -60,6 +60,48 @@ public sealed class CaptureCommandTests
         Assert.NotEmpty(command.Parse(["level5.omt", "--scenario"]).Errors);
     }
 
+    /// <summary>Copied Levels capture switches can disable the sky while an omitted switch preserves existing sky inclusion.</summary>
+    [Fact]
+    public void SkyOverrideIsExplicitAndPreservesOtherAssemblyOptions()
+    {
+        var command = CaptureCommand.Create();
+        var noSky = Option<bool>(command, "--no-sky");
+        var ordinary = command.Parse(["level.omt"]);
+        Assert.Empty(ordinary.Errors);
+        Assert.False(ordinary.GetValue(noSky));
+        Assert.True(default(CaptureCommand.CaptureLayers).ToLevelAssemblyOptions().IncludeSky);
+
+        var parsed = command.Parse(["level5.omt", "--scenario", "Level5d", "--no-entities", "--no-sky", "--icons", "--collision", "--story", "108"]);
+        Assert.Empty(parsed.Errors);
+        var layers = new CaptureCommand.CaptureLayers(
+            parsed.GetValue(Option<bool>(command, "--collision")),
+            parsed.GetValue(Option<bool>(command, "--no-entities")),
+            parsed.GetValue(Option<int?>(command, "--story")),
+            parsed.GetValue(Option<int?>(command, "--shape-id")),
+            parsed.GetValue(Option<bool>(command, "--icons")),
+            parsed.GetValue(Option<string?>(command, "--scenario")),
+            parsed.GetValue(noSky));
+        Assert.Null(Validate("level5.omt", layers: layers));
+        var assembly = layers.ToLevelAssemblyOptions();
+        Assert.False(assembly.IncludeSky);
+        Assert.False(assembly.IncludeSprites);
+        Assert.False(assembly.IncludeEntityMeshes);
+        Assert.True(assembly.IncludeCollision);
+        Assert.True(assembly.IncludeEditorIcons);
+        Assert.Equal(108, assembly.StoryProgress);
+        Assert.Equal("Level5d", layers.Scenario);
+    }
+
+    /// <summary>A sky switch is rejected where there is no assembled sky to suppress.</summary>
+    [Fact]
+    public void SkyOverrideCannotBeIgnoredByModelOrPropCapture()
+    {
+        var layers = new CaptureCommand.CaptureLayers(false, false, null, null, NoSky: true);
+        Assert.Contains("OMT", Validate("model.ase", layers: layers));
+        Assert.Contains("assembled levels", Validate("props.omt", layers: layers with { ShapeId = 2 }));
+        Assert.Null(Validate("props.omt", layers: new CaptureCommand.CaptureLayers(true, false, null, 2)));
+    }
+
     [Fact]
     public void GlbHeaderValidationPinsMagicVersionAndDeclaredLength()
     {

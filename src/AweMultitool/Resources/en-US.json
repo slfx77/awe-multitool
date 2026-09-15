@@ -123,6 +123,8 @@
   "Gui.LevelsTab.IconsCheckBox.ToolTip": "Show the markers logic objects carry — cameras, patrol points, triggers and sounds. These were never visible in the game.",
   "Gui.LevelsTab.CollisionCheckBox.Content": "Collision",
   "Gui.LevelsTab.CollisionCheckBox.ToolTip": "Draw the BLOCKING_* volumes the engine never renders. They enclose the level, so this hides everything from outside.",
+  "Gui.LevelsTab.SkyCheckBox.Content": "Sky",
+  "Gui.LevelsTab.SkyCheckBox.ToolTip": "Include the sky selected by the level's loader.",
   "Gui.LevelsTab.StoryCombo.ToolTip": "Show the level as it stands at one moment of the story. The game tracks a single progress number (1–550 across the whole game), and each entity declares when it appears and disappears; the steps listed are the values at which this level's population changes.",
   "Gui.LevelsTab.Levels.Text": "Levels",
   "Gui.ModelsTab.BrowseButton.Content": "Open game folder…",

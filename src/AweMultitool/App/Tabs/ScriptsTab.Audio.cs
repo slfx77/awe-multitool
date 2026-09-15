@@ -1,4 +1,6 @@
 using AweMultitool.Core.Formats.Script;
+using AweMultitool.Core.Formats.Audio;
+using AweMultitool.Core.Operations;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Browsing;
@@ -53,7 +55,7 @@ public sealed partial class ScriptsTab
         DialogueAudioPath.Text = "";
     }
 
-    /// <summary>Resolves a row and prepares verified bytes without automatically starting its voice.</summary>
+    /// <summary>Resolves a row and prepares a verified source without automatically starting its voice.</summary>
     /// <param name="line">The authored row selected in the current dialogue table.</param>
     private async Task ShowDialogueAudioAsync(ScriptLineRow line)
     {
@@ -121,7 +123,7 @@ public sealed partial class ScriptsTab
         => !_disposed && version == _dialogueVersion && ReferenceEquals(snapshot, _dialogueRowsSnapshot) &&
            _folder?.IsCurrent(snapshot) == true;
 
-    /// <summary>Transfers a fresh source lease to the prepared voice only after verified reading and file creation succeed.</summary>
+    /// <summary>Transfers a source lease and verified file to native playback with an independent bounded waveform cursor.</summary>
     /// <param name="candidate">The single voice identity and hash accepted by the game-specific resolver.</param>
     /// <param name="snapshot">The source whose table selected this voice.</param>
     /// <param name="version">The selected row revision.</param>
@@ -132,19 +134,26 @@ public sealed partial class ScriptsTab
         BrowserSnapshot snapshot, int version, CancellationToken cancellationToken)
     {
         var lease = _folder?.AcquireCurrent();
+        DialogueAudioResult? prepared = null;
         try
         {
             if (lease is null || !ReferenceEquals(lease.Snapshot, snapshot) || !IsDialogueCurrent(version, snapshot))
                 throw new OperationCanceledException("The dialogue source or row was replaced.", cancellationToken);
-            var bytes = await Task.Run(() => DialogueAudioResolver.ReadAudio(candidate, cancellationToken), cancellationToken);
+            prepared = await AweOperations.PrepareDialogueAudioAsync(new(candidate), cancellationToken);
+            var waveform = await WavePcmSourceAdapter.TryCreateFileFactoryAsync(prepared.FilePath, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            var input = await PreparedMediaInput.FromWaveAsync(bytes, cancellationToken, lease);
+            if (!IsDialogueCurrent(version, snapshot))
+                throw new OperationCanceledException("The dialogue source or row was replaced.", cancellationToken);
+            var input = PreparedMediaInput.FromFile(prepared.FilePath, prepared, lease);
+            if (waveform is not null) input.WithWaveformSource(waveform);
+            prepared = null;
             lease = null;
             return input;
         }
         finally
         {
-            if (lease is not null) await lease.DisposeAsync();
+            try { if (prepared is not null) await prepared.DisposeAsync(); }
+            finally { if (lease is not null) await lease.DisposeAsync(); }
         }
     }
 

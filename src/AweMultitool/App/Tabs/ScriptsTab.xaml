@@ -149,7 +149,7 @@
                                 <TextBlock x:Name="DialogueAudioPath" TextWrapping="Wrap" IsTextSelectionEnabled="True"
                                            Style="{StaticResource CaptionTextBlockStyle}" />
                                 <playback:NativeMediaPreview x:Name="DialoguePlayback"
-                                    IsAudioOnly="True" Height="72" Volume="0.8" Visibility="Collapsed"
+                                    IsAudioOnly="True" ShowAudioWaveform="True" Volume="0.8" Visibility="Collapsed"
                                     AutomationProperties.AutomationId="Dialogue.Playback" />
                             </StackPanel>
                         </documents:StructuredDetailsView.WorkflowContent>

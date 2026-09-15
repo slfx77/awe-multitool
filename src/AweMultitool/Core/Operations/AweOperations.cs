@@ -9,10 +9,20 @@ internal static class AweOperations
     private const string OriginalAssetBatchExportId = "asset.export-original.batch";
     private const string ModelExportId = "model.export-glb";
     private const string ModelTextureExportId = "model.export-texture";
+    private const string DialogueAudioId = "dialogue.prepare-audio";
     private static readonly string[] AssetInputs = ["asset"];
     private static readonly string[] ModelInputs = ["ase", "omt", "grn", "gr2", "glb"];
+    private static readonly string[] DialogueInputs = ["sbv"];
     private static readonly string[] PortablePlatforms = ["windows", "linux", "macos"];
     private static readonly CapabilityRegistry Registry = CreateRegistry();
+
+    /// <summary>Prepares or exports one verified voice through the same registered portable implementation.</summary>
+    /// <param name="request">The captured voice identity and optional independent export destination.</param>
+    /// <param name="cancellationToken">The caller's preparation or job cancellation.</param>
+    /// <returns>A result whose temporary preview ownership transfers to the native session, or a permanent export.</returns>
+    internal static Task<DialogueAudioResult> PrepareDialogueAudioAsync(DialogueAudioRequest request,
+        CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<DialogueAudioRequest, DialogueAudioResult>(DialogueAudioId, request, cancellationToken);
 
     /// <summary>Executes original-byte export without retaining application sources or linking preview cancellation.</summary>
     /// <param name="request">The planned output and borrowed source; the caller retains its source owner until completion.</param>
@@ -57,6 +67,9 @@ internal static class AweOperations
     private static CapabilityRegistry CreateRegistry()
     {
         var registry = new CapabilityRegistry();
+        registry.Register<DialogueAudioRequest, DialogueAudioResult>(
+            new OperationCapability(DialogueAudioId, "Dialogue.AudioResolving", DialogueInputs, PortablePlatforms, []),
+            new DialogueAudioOperation());
         registry.Register<ModelTextureExportRequest, string>(
             new OperationCapability(ModelTextureExportId, "Operation.Export", ModelInputs, PortablePlatforms, []),
             new ModelTextureExportOperation());

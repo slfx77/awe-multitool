@@ -12,13 +12,15 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 /// retain source-alpha/one blending in the shared effect pass without depth writes. Lit materials
 /// still require the existing viewer. ASE playback retains absolute pose times and position
 /// deltas; Granny playback retains complete skin bindings and selected skeletal or matrix clips.
-/// Sky, camera-facing sprites and complete flipbooks use typed shared presentation and the existing clip clock.
-/// Mixed flipbook periods and incompatible source animation intervals retain their existing viewer.
+/// Sky, camera-facing sprites and complete flipbooks use typed shared presentation and one playback owner.
+/// Independent flipbook periods retain absolute presentation time across automatic clip-local loops;
+/// authored animation intervals remain unchanged. Flipbook-only seek bars span the largest authored cycle,
+/// an explicit control range that does not claim a common period for all groups.
 /// Shared admission rejects transforms and deformation that cannot preserve these camera-dependent effects.</remarks>
 internal static class NativeModelPreviewAdmission
 {
     /// <summary>The versioned application admission policy, independent of renderer availability or visual parity.</summary>
-    internal const string Profile = "awt-unlit-ase-granny-omt-v8";
+    internal const string Profile = "awt-unlit-ase-granny-omt-v9";
 
     /// <summary>Copies the existing normalized model document without an interchange round trip.</summary>
     /// <param name="document">The existing game builder's output, including resolved texture bytes.</param>

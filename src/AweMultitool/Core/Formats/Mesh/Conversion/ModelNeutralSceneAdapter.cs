@@ -194,39 +194,41 @@ internal static class ModelNeutralSceneAdapter
         return null;
     }
 
-    /// <summary>Fits complete source flipbooks to the existing single clip clock without changing any source animation interval.</summary>
+    /// <summary>Retains independent flipbook cycles on absolute presentation time without rewriting source clip intervals.</summary>
     /// <param name="document">The normalized source retaining the original millisecond periods.</param>
     /// <param name="animations">Owned converted clips; receives one presentation-only clip when the source has no animation.</param>
     /// <param name="hasMorphTracks">Whether an authored morph animation was actually represented.</param>
     /// <param name="cancellationToken">Cancellation checked while inspecting source frames and clip intervals.</param>
-    /// <returns>A timing limitation requiring fallback, or null when every selectable clip preserves the common cycle.</returns>
+    /// <returns>A missing animation or interval limitation, or null when the existing playback owner can present the source.</returns>
+    /// <remarks>A flipbook-only document uses its maximum period as a compact seek-bar interval, not a common
+    /// cycle. Automatic transport wrapping changes clip-local time only; absolute presentation time keeps
+    /// every group's independently authored phase advancing.</remarks>
     private static string? PrepareFlipbookPlayback(ModelDocument document, List<SceneAnimation> animations,
         bool hasMorphTracks, CancellationToken cancellationToken)
     {
-        float? periodMs = null;
+        var maximumPeriodMs = 0f;
         foreach (var node in document.Nodes)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (node.Flipbook is not { } frame) continue;
-#pragma warning disable S1244 // Authored periods are identities; approximate equality could merge distinct source clocks.
-            if (periodMs is { } previous && previous != frame.PeriodMs)
-#pragma warning restore S1244
-                return "Mixed flipbook periods require a common playback interval that this native profile does not infer.";
-            periodMs = frame.PeriodMs;
+            if (node.Flipbook is { } frame) maximumPeriodMs = Math.Max(maximumPeriodMs, frame.PeriodMs);
         }
-        if (periodMs is not { } authoredPeriod) return null;
+        if (maximumPeriodMs <= 0) return null;
         if (document.Animation is not null && !hasMorphTracks)
             return "A flipbook clock cannot replace an authored morph animation without instantiated channels.";
-        // Retain original period precision in node metadata. The native pose and interval are
-        // Float32 seconds, so both animation transport and shared visibility use this same rounding.
-        var interval = (float)(authoredPeriod / 1000d);
+        // Node metadata retains each original period. The Float32 seek-bar interval is only
+        // a presentation control range and never resets the shared absolute effects clock.
+        var interval = (float)(maximumPeriodMs / 1000d);
         if (animations.Count == 0)
         {
             animations.Add(new SceneAnimation(document.Name, [], SceneJson.Serialize(new JsonObject
             {
                 ["aweFlipbookPlayback"] = new JsonObject
                 {
-                    ["version"] = 1, ["periodMs"] = authoredPeriod, ["clock"] = "float32-seconds"
+                    ["version"] = 2,
+                    ["maximumPeriodMs"] = maximumPeriodMs,
+                    ["intervalPolicy"] = "maximum-authored-flipbook-period",
+                    ["clock"] = "absolute-presentation-seconds",
+                    ["intervalWrap"] = "clip-local-only"
                 }
             }), durationSeconds: interval));
             return null;
@@ -234,9 +236,8 @@ internal static class ModelNeutralSceneAdapter
         foreach (var animation in animations)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (animation.DurationSeconds is not { } duration || !float.IsFinite(duration) || duration <= 0 ||
-                (double)duration % interval != 0)
-                return "An existing animation interval is not an exact common flipbook cycle; changing it would reset source phases.";
+            if (animation.DurationSeconds is not { } duration || !float.IsFinite(duration) || duration <= 0)
+                return "An existing animation requires a finite positive authored interval for native playback.";
         }
         return null;
     }

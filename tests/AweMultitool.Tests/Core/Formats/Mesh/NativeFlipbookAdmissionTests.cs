@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using SharpGLTF.Schema2;
 using Slfx77.Multitool.Core.Models;
@@ -106,7 +107,7 @@ public sealed class NativeFlipbookAdmissionTests
     [InlineData("missing")]
     [InlineData("duplicate")]
     [InlineData("count")]
-    [InlineData("mixed-period")]
+    [InlineData("inconsistent-group-period")]
     public void InvalidGroupsAreRejectedBeforePublication(string fault)
     {
         var document = Fixture();
@@ -117,7 +118,7 @@ public sealed class NativeFlipbookAdmissionTests
             case "missing": document.Scenes[0].RootNodeIndices.Remove(1); break;
             case "duplicate": frame = frame with { Frame = 1 }; break;
             case "count": frame = frame with { Count = 9 }; break;
-            case "mixed-period": frame = frame with { PeriodMs = 1000 }; break;
+            case "inconsistent-group-period": frame = frame with { PeriodMs = 1000 }; break;
         }
         document.Nodes[1] = new ModelNode { Name = old.Name, MeshIndex = old.MeshIndex, Transform = old.Transform, Flipbook = frame };
         Assert.False(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason, TestContext.Current.CancellationToken));
@@ -142,32 +143,100 @@ public sealed class NativeFlipbookAdmissionTests
         Assert.NotNull(reason);
     }
 
-    /// <summary>Existing clips keep their exact source duration only when looping ends on a common flipbook cycle.</summary>
-    /// <param name="compatible">Whether the authored interval spans exactly two native flipbook cycles.</param>
+    /// <summary>Existing clips keep their exact authored duration even when it is not a common flipbook cycle.</summary>
+    /// <param name="commonCycle">Whether the authored interval happens to span exactly two flipbook cycles.</param>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void ExistingAnimationIntervalsAreNeverRewritten(bool compatible)
+    public void ExistingAnimationIntervalsAreNeverRewritten(bool commonCycle)
     {
         var document = Fixture();
-        var duration = compatible ? 2 * (float)(AtomPeriodMs / 1000d) : 1f;
+        var duration = commonCycle ? 2 * (float)(AtomPeriodMs / 1000d) : 1f;
         var clip = new ModelSkeletalAnimation { Name = "world motion", Duration = duration };
         clip.MatrixTracks.Add(new ModelMatrixTrack(0, [0, duration], [Matrix4x4.Identity, Matrix4x4.Identity], ModelKeyframeInterpolation.StepNext));
         document.SkeletalAnimations.Add(clip);
-        var accepted = NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason, TestContext.Current.CancellationToken);
-        Assert.Equal(compatible, accepted);
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
+            TestContext.Current.CancellationToken), reason);
         Assert.Equal(duration, document.SkeletalAnimations[0].Duration);
-        if (compatible)
+        Assert.Equal(duration, Assert.Single(scene.Animations).DurationSeconds);
+        Assert.Single(scene.Animations[0].MatrixTracks);
+    }
+
+    /// <summary>Independent groups retain original periods while the synthetic seek-bar range is explicitly identified as a UI interval.</summary>
+    [Fact]
+    public void MixedPeriodsRetainIndependentCyclesAndExplicitTransportRange()
+    {
+        var document = Fixture(secondPeriodMs: 1500);
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
+            TestContext.Current.CancellationToken), reason);
+        var clip = Assert.Single(scene.Animations);
+        Assert.Equal(1.5f, clip.DurationSeconds);
+        Assert.Empty(clip.MorphTracks);
+        Assert.Empty(clip.TransformTracks);
+        Assert.Empty(clip.MatrixTracks);
+        Assert.Null(document.Animation);
+        Assert.Empty(document.SkeletalAnimations);
+        Assert.Equal(AtomPeriodMs / 1000d, scene.Nodes[1].Presentation!.Flipbook!.PeriodSeconds);
+        Assert.Equal(1.5d, scene.Nodes[1 + FrameCount].Presentation!.Flipbook!.PeriodSeconds);
+        var policy = JsonNode.Parse(clip.ExtrasJson!)!["aweFlipbookPlayback"]!;
+        Assert.Equal(2, policy["version"]!.GetValue<int>());
+        Assert.Equal(1500f, policy["maximumPeriodMs"]!.GetValue<float>());
+        Assert.Equal("maximum-authored-flipbook-period", policy["intervalPolicy"]!.GetValue<string>());
+        Assert.Equal("absolute-presentation-seconds", policy["clock"]!.GetValue<string>());
+        Assert.Equal("clip-local-only", policy["intervalWrap"]!.GetValue<string>());
+        Assert.False(ModelNeutralSceneAdapter.TryAdapt(document, out _, out reason,
+            TestContext.Current.CancellationToken));
+        Assert.Contains("Flipbook", reason);
+    }
+
+    /// <summary>Automatic local wraps never reset independent flipbook phases; absolute seeks deterministically restore both effects and geometry.</summary>
+    /// <param name="authoredAnimation">Whether the source has a one-second matrix clip instead of a synthetic 1.5-second UI interval.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AbsolutePresentationTimeSurvivesUnrelatedClipWraps(bool authoredAnimation)
+    {
+        var document = Fixture(secondPeriodMs: 1500);
+        if (authoredAnimation)
         {
-            Assert.NotNull(scene);
-            Assert.Equal(duration, Assert.Single(scene.Animations).DurationSeconds);
-            Assert.Single(scene.Animations[0].MatrixTracks);
+            var clip = new ModelSkeletalAnimation { Name = "one-second motion", Duration = 1 };
+            clip.MatrixTracks.Add(new ModelMatrixTrack(0, [0, 1],
+                [Matrix4x4.Identity, Matrix4x4.CreateTranslation(8, 0, 0)], ModelKeyframeInterpolation.Linear));
+            document.SkeletalAnimations.Add(clip);
         }
-        else
+        var token = TestContext.Current.CancellationToken;
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason, token), reason);
+        Assert.Equal(authoredAnimation ? 1f : 1.5f, Assert.Single(scene.Animations).DurationSeconds);
+        var bounds = NativeModelPreviewAdmission.Measure(scene, token);
+        var camera = NativeModelPreviewAdmission.Frame(bounds, 1).CreateFrame(1, 1);
+        var evaluator = new ScenePoseEvaluator(scene, token);
+        var pose = evaluator.CreateWorkspace(0, 1024 * 1024, token);
+        var presentation = new ScenePresentationWorkspace(scene, 0, token);
+        (float Local, double Absolute, int First, int Second)[] samples =
+        [
+            (0.1f, 0.1, 0, 0),
+            (authoredAnimation ? 0.1f : 1.1f, 1.1, 2, 5),
+            (0.1f, 3.1, 6, 0),
+            (0.1f, 0.1, 0, 0),
+            (authoredAnimation ? 0.1f : 1.1f, 1.1, 2, 5),
+            (0, 0, 0, 0)
+        ];
+        foreach (var sample in samples)
         {
-            Assert.Null(scene);
-            Assert.Contains("interval", reason);
+            evaluator.EvaluateClip(pose, 0, sample.Local, sample.Absolute, token);
+            presentation.Update(pose, camera, token);
+            Assert.Equal(sample.Local, pose.SampleTimeSeconds);
+            Assert.Equal(sample.Absolute, pose.PresentationTimeSeconds);
+            Assert.True(presentation.IsVisible(0));
+            var first = Assert.Single(Enumerable.Range(1, FrameCount), presentation.IsVisible);
+            var second = Assert.Single(Enumerable.Range(1 + FrameCount, FrameCount), presentation.IsVisible);
+            Assert.Equal(1 + sample.First, first);
+            Assert.Equal(1 + FrameCount + sample.Second, second);
+            var expectedPosition = authoredAnimation ? new Vector3(sample.Local * 8, 0, 0) : Vector3.Zero;
+            Assert.InRange(Vector3.Distance(expectedPosition, pose.GetWorldPositions(0).Span[0]), 0, 0.00001f);
         }
+        Assert.Equal(AtomPeriodMs / 1000d, scene.Nodes[1].Presentation!.Flipbook!.PeriodSeconds);
+        Assert.Equal(1.5d, scene.Nodes[1 + FrameCount].Presentation!.Flipbook!.PeriodSeconds);
     }
 
     /// <summary>A synthetic presentation clip cannot hide an authored morph domain that failed to produce channels.</summary>
@@ -181,7 +250,8 @@ public sealed class NativeFlipbookAdmissionTests
     }
 
     /// <summary>Creates ordinary frameable geometry and two complete atom sequences with identical labels but independent source groups.</summary>
-    private static ModelDocument Fixture()
+    /// <param name="secondPeriodMs">Optional independent period for the second source group.</param>
+    private static ModelDocument Fixture(float secondPeriodMs = AtomPeriodMs)
     {
         var document = new ModelDocument { Name = "atom scene", SourceKind = ModelSourceKind.Omt, SourceIdentity = "fixture:atoms" };
         document.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
@@ -209,7 +279,7 @@ public sealed class NativeFlipbookAdmissionTests
                 {
                     Name = "atom", MeshIndex = 0, Billboard = ModelBillboard.Axial,
                     Transform = Matrix4x4.CreateTranslation(1000 * (group + 1), frame, 0),
-                    Flipbook = new ModelFlipbook(group == 0 ? 7 : -12, frame, FrameCount, AtomPeriodMs)
+                    Flipbook = new ModelFlipbook(group == 0 ? 7 : -12, frame, FrameCount, group == 0 ? AtomPeriodMs : secondPeriodMs)
                 });
             }
         }

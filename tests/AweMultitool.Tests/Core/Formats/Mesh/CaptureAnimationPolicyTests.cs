@@ -38,7 +38,7 @@ public sealed class CaptureAnimationPolicyTests
     private static SceneDocument Fixture(float? firstDuration, float secondDuration) => new("fixture", "capture",
         [new SceneDefinition("scene", [0])], [new SceneNode("node", Matrix4x4.Identity)], [], animations:
         [new SceneAnimation("same", [], matrixTracks:
-            [new SceneMatrixTrack(0, [0, 1], [Matrix4x4.Identity, Matrix4x4.CreateTranslation(1, 0, 0)], SceneMatrixInterpolation.Linear)], durationSeconds: firstDuration),
+            [new SceneMatrixTrack(0, [0, 1], [Matrix4x4.Identity, Matrix4x4.CreateTranslation(1, 0, 0)], SceneMatrixInterpolation.LinearClamped)], durationSeconds: firstDuration),
          new SceneAnimation("same", [], matrixTracks:
-            [new SceneMatrixTrack(0, [0, 1], [Matrix4x4.Identity, Matrix4x4.CreateTranslation(0, 1, 0)], SceneMatrixInterpolation.Linear)], durationSeconds: secondDuration)]);
+            [new SceneMatrixTrack(0, [0, 1], [Matrix4x4.Identity, Matrix4x4.CreateTranslation(0, 1, 0)], SceneMatrixInterpolation.LinearClamped)], durationSeconds: secondDuration)]);
 }

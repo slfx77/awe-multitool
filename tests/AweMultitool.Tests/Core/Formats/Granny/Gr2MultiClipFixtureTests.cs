@@ -31,7 +31,9 @@ public sealed class Gr2MultiClipFixtureTests
             Assert.True(track.ScaleShearCurve.IsEmpty);
             var position = new float[3];
             Assert.True(track.PositionCurve.TryEvaluate(1f, position));
-            Assert.Equal(index == 0 ? new[] { 20f, 0f, 0f } : new[] { 0f, 20f, 0f }, position);
+            Assert.Equal(index == 0 ? 20f : 0f, position[0]);
+            Assert.Equal(index == 1 ? 20f : 0f, position[1]);
+            Assert.Equal(0f, position[2]);
         }
         var wrapped = new float[3];
         var longClip = new float[3];

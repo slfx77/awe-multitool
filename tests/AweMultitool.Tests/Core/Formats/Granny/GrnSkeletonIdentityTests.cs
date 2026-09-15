@@ -12,10 +12,10 @@ public sealed class GrnSkeletonIdentityTests
     public void TrackOrderAndTransformSimilarityDoNotDetermineBoneIdentity()
     {
         var map = Assert.IsType<GrnSkeletonIdentityMap>(GrnSkeletonIdentityMap.Read(Body([2, 1]), 2));
-        Assert.Equal(new uint[] { 2, 1 }, map.BoneObjectIds);
-        Assert.Equal(new[] { "child", "root" }, map.BoneNames);
-        Assert.Equal(new[] { 1, 0 }, map.MatchTracks(Clip(1, 2)));
-        Assert.Equal(new[] { 0, 1 }, map.MatchTracks(Clip(2, 1)));
+        Assert.Equal<uint>([2, 1], map.BoneObjectIds);
+        Assert.Equal<string>(["child", "root"], map.BoneNames);
+        Assert.Equal<int>([1, 0], map.MatchTracks(Clip(1, 2)));
+        Assert.Equal<int>([0, 1], map.MatchTracks(Clip(2, 1)));
     }
 
     /// <summary>Missing, repeated and out-of-range track IDs cannot silently select a similar bind transform.</summary>

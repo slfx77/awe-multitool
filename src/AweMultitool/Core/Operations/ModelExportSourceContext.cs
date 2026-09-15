@@ -35,10 +35,15 @@ internal sealed class ModelExportSourceContext
             var directory = Path.GetDirectoryName(Path.GetFullPath(source.Path))!;
             var textureRoot = Root ?? directory;
             if (!_textures.TryGetValue(textureRoot, out textures))
-                _textures.Add(textureRoot, textures = Root is null
-                    ? GameTextureLibrary.ForFile(source.Path) : new GameTextureLibrary(Root));
+            {
+                textures = Root is null ? GameTextureLibrary.ForFile(source.Path) : new GameTextureLibrary(Root);
+                _textures.Add(textureRoot, textures);
+            }
             if (!_companions.TryGetValue(directory, out companions))
-                _companions.Add(directory, companions = new AseCompanionIndex(directory));
+            {
+                companions = new AseCompanionIndex(directory);
+                _companions.Add(directory, companions);
+            }
         }
         else if (Root is not null && source.Source is ModelSource.Granny1 or ModelSource.Granny2)
             grannyTextures = _grannyTextures ??= new GrannyTextureLibrary(Root);

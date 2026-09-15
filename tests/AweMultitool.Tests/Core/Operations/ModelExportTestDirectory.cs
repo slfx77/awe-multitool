@@ -12,7 +12,11 @@ internal sealed class ModelExportTestDirectory : IDisposable
     internal string Root { get; }
 
     /// <summary>Deletes only an existing fixture subtree after verifying containment in the dedicated temporary root.</summary>
-    public void Dispose()
+    public void Dispose() => RemoveOwnedDirectory();
+
+    /// <summary>Rejects any escaped cleanup path before recursively removing this fixture's unique directory.</summary>
+    /// <exception cref="InvalidOperationException">The resolved fixture path leaves its dedicated temporary parent.</exception>
+    private void RemoveOwnedDirectory()
     {
         if (!Path.GetFullPath(Root).StartsWith(_ownedRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Model export fixture escaped its owned temporary root.");

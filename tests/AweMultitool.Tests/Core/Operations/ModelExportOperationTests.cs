@@ -99,7 +99,7 @@ public sealed class ModelExportOperationTests
     {
         using var fixture = new ModelExportTestDirectory();
         using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         var prepared = new ModelPreviewPreparation(Model(), 1,
             export: _ => throw new InvalidOperationException("Canceled export must not encode."));
         var failure = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => AweOperations.ExportModelAsync(

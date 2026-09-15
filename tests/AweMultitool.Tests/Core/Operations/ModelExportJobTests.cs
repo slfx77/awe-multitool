@@ -19,7 +19,8 @@ public sealed class ModelExportJobTests
         var sourceRoot = Path.Combine(fixture.Root, "sources");
         var outputRoot = Path.Combine(fixture.Root, "export");
         var bytes = ModelBytes();
-        var sources = new[] { "first", "broken", "last" }
+        string[] directories = ["first", "broken", "last"];
+        var sources = directories
             .Select(directory => Path.Combine(sourceRoot, directory, "model.glb")).ToArray();
         for (var index = 0; index < sources.Length; index++)
         {
@@ -45,7 +46,7 @@ public sealed class ModelExportJobTests
 
         Assert.Equal(OperationJobOutcome.Completed, result.Outcome);
         Assert.Null(result.ExecutionFailure);
-        Assert.Equal(new[] { true, false, true }, result.Results.Select(item => item.Result));
+        Assert.Equal<bool>([true, false, true], result.Results.Select(item => item.Result));
         Assert.Equal(sources, result.Results.Select(item => item.Input.Export.Source!.Path));
         var failure = Assert.Single(failures);
         Assert.Equal(Path.Combine("broken", "model.glb"), failure.RelativePath);

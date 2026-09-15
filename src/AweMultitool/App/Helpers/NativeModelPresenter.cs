@@ -76,6 +76,9 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
             {
                 profile = NativeModelPreviewAdmission.Profile, admitted.Accepted, admitted.Reason,
                 document.SourceIdentity, sourceGeneration = snapshot?.Generation,
+                additiveMaterials = document.Materials.Count(static material => material.AlphaMode == ModelAlphaMode.Add),
+                nativeAdditiveMaterials = admitted.Scene?.Materials.Count(static material =>
+                    material.AlphaMode == Slfx77.Multitool.Core.Models.SceneAlphaMode.Additive),
                 documentFlow = "ModelDocument -> ModelNeutralSceneAdapter -> NativeSceneInput",
                 producer = document.SourceKind.ToString(), visualParity = "not-assessed"
             });

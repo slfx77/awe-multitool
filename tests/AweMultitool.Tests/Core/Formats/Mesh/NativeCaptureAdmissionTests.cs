@@ -1,0 +1,122 @@
+using System.Numerics;
+using AweMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Models;
+
+namespace AweMultitool.Tests.Core.Formats.Mesh;
+
+/// <summary>Protects capture-specific animation admission and framing without reducing interactive viewer capabilities.</summary>
+public sealed class NativeCaptureAdmissionTests
+{
+    /// <summary>A static scene or a single clip preserves the existing native path.</summary>
+    /// <param name="clipCount">The number of independently authored clips.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void StaticAndSingleClipCapturesRemainAdmitted(int clipCount)
+    {
+        Assert.True(NativeCaptureAdmission.TryAdapt(Fixture(clipCount), out var scene, out var reason,
+            TestContext.Current.CancellationToken), reason);
+        Assert.Equal(clipCount, scene.Animations.Count);
+    }
+
+    /// <summary>The interactive clip selector remains usable, but capture cannot silently discard simultaneous clips.</summary>
+    [Fact]
+    public void MultipleClipsRequireTheExistingCaptureBackend()
+    {
+        var document = Fixture(2);
+        var token = TestContext.Current.CancellationToken;
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var interactive, out var reason, token), reason);
+        Assert.Equal(2, interactive.Animations.Count);
+        Assert.False(NativeCaptureAdmission.TryAdapt(document, out var capture, out reason, token));
+        Assert.Null(capture);
+        Assert.Contains("simultaneous clips", reason);
+    }
+
+    /// <summary>Capture retains distant sprites and hidden flipbook members while inherited sky remains excluded.</summary>
+    [Fact]
+    public void CaptureBoundsIncludeSpritesAndEveryFlipbookFrameWithoutChangingGuiBounds()
+    {
+        var document = Fixture(0);
+        document.Nodes.Add(new ModelNode
+        {
+            Name = "sprite", MeshIndex = 0, Billboard = ModelBillboard.Axial,
+            Transform = Matrix4x4.CreateTranslation(20, 0, 0)
+        });
+        for (var frame = 0; frame < 2; frame++)
+            document.Nodes.Add(new ModelNode
+            {
+                Name = "frame", MeshIndex = 0, Flipbook = new ModelFlipbook(7, frame, 2, 100),
+                Transform = Matrix4x4.CreateTranslation(40 * (frame + 1), 0, 0)
+            });
+        document.Nodes.Add(new ModelNode { Name = "sky parent", Sky = true, ChildNodeIndices = { 5 } });
+        document.Nodes.Add(new ModelNode
+        {
+            Name = "sky geometry", MeshIndex = 0, Transform = Matrix4x4.CreateTranslation(1000, 0, 0)
+        });
+        document.Scenes[0].RootNodeIndices.AddRange([1, 2, 3, 4]);
+
+        var token = TestContext.Current.CancellationToken;
+        Assert.True(NativeCaptureAdmission.TryAdapt(document, out var scene, out var reason, token), reason);
+        var evaluator = new ScenePoseEvaluator(scene, token);
+        var pose = evaluator.CreateWorkspace(0, 1024 * 1024, token);
+        evaluator.EvaluateClip(pose, 0, 0, token);
+        var bounds = new CaptureSceneBounds(scene, 0, token).Measure(pose, token);
+        Assert.NotNull(bounds);
+        Assert.Equal(Vector3.Zero, bounds.Minimum);
+        Assert.Equal(new Vector3(81, 1, 0), bounds.Maximum);
+        Assert.Equal(new Vector3(1, 1, 0), NativeModelPreviewAdmission.Measure(scene, token).Maximum);
+    }
+
+    /// <summary>Bounds follow animated geometry, while a copied camera keeps the lens established at load time.</summary>
+    [Fact]
+    public void ExplicitCameraRetainsRestClippingWhileAutomaticCameraUsesTheSampledGeometry()
+    {
+        var token = TestContext.Current.CancellationToken;
+        Assert.True(NativeCaptureAdmission.TryAdapt(Fixture(1), out var scene, out var reason, token), reason);
+        var evaluator = new ScenePoseEvaluator(scene, token);
+        var pose = evaluator.CreateWorkspace(0, 1024 * 1024, token);
+        var boundsPolicy = new CaptureSceneBounds(scene, 0, token);
+        evaluator.EvaluateRest(pose, token);
+        var restBounds = boundsPolicy.Measure(pose, token);
+        var explicitFrame = CaptureCameraPolicy.Explicit(0, 0, -10, 180, 0, 50, restBounds, 1);
+        evaluator.EvaluateClip(pose, 0, 1, token);
+        var animatedBounds = boundsPolicy.Measure(pose, token);
+        Assert.NotNull(animatedBounds);
+        Assert.Equal(new Vector3(100, 100, 0), animatedBounds.Maximum);
+        var automaticFrame = CaptureCameraPolicy.Framed(animatedBounds, false, 1);
+        Assert.Equal((float)(restBounds!.Radius * 100), explicitFrame.Lens.Far);
+        Assert.Equal((float)(animatedBounds.Radius * 100), automaticFrame.Lens.Far);
+        Assert.True(automaticFrame.Lens.Far > explicitFrame.Lens.Far * 90);
+    }
+
+    /// <summary>Creates frameable OMT geometry with complete independent matrix clips.</summary>
+    /// <param name="clipCount">The number of clips to construct.</param>
+    /// <returns>A model accepted by the ordinary native preview adapter.</returns>
+    private static ModelDocument Fixture(int clipCount)
+    {
+        var document = new ModelDocument { Name = "capture fixture", SourceKind = ModelSourceKind.Omt };
+        document.Materials.Add(new RenderMaterial { Name = "unlit", Unlit = true });
+        var mesh = new ModelMesh { Name = "triangle" };
+        mesh.Primitives.Add(new ModelPrimitive
+        {
+            Name = "face", MaterialIndex = 0, Indices = [0, 1, 2],
+            Vertices =
+            [
+                new ModelVertex(Vector3.Zero, Vector3.UnitZ, Vector4.One, Vector2.Zero),
+                new ModelVertex(Vector3.UnitX, Vector3.UnitZ, Vector4.One, Vector2.UnitX),
+                new ModelVertex(Vector3.UnitY, Vector3.UnitZ, Vector4.One, Vector2.UnitY)
+            ]
+        });
+        document.Meshes.Add(mesh);
+        document.Nodes.Add(new ModelNode { Name = "world", MeshIndex = 0 });
+        document.Scenes.Add(new ModelScene { Name = "world", RootNodeIndices = { 0 } });
+        for (var clipIndex = 0; clipIndex < clipCount; clipIndex++)
+        {
+            var clip = new ModelSkeletalAnimation { Name = "motion", Duration = 2 };
+            clip.MatrixTracks.Add(new ModelMatrixTrack(0, [0, 1, 2],
+                [Matrix4x4.Identity, Matrix4x4.CreateScale(100), Matrix4x4.Identity], ModelKeyframeInterpolation.Linear));
+            document.SkeletalAnimations.Add(clip);
+        }
+        return document;
+    }
+}

@@ -44,7 +44,7 @@ internal static class CaptureCameraPolicy
     /// <param name="yawDegrees">Rotation about +Y; zero looks along -Z.</param>
     /// <param name="pitchDegrees">Rotation about the camera's X axis; positive looks up.</param>
     /// <param name="fieldOfViewDegrees">Vertical field of view in (0,180).</param>
-    /// <param name="bounds">Posed bounds that set the clipping interval, as the viewer's load framing does.</param>
+    /// <param name="bounds">Rest bounds that retain the clipping interval from the viewer's initial load framing.</param>
     /// <param name="aspect">Output width divided by height.</param>
     /// <returns>A perspective frame with the copied position and orientation.</returns>
     internal static CameraFrame Explicit(double x, double y, double z, double yawDegrees, double pitchDegrees,

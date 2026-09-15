@@ -261,7 +261,7 @@ public static class CaptureCommand
 
         if (renderer != WebRenderer && source.Document is { } document)
         {
-            if (!NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason, cancellationToken))
+            if (!NativeCaptureAdmission.TryAdapt(document, out var scene, out var reason, cancellationToken))
             {
                 if (renderer == NativeRenderer)
                 {
@@ -273,23 +273,11 @@ public static class CaptureCommand
             }
             else
             {
-                try
-                {
-                    NativeCapture.RunAsync(scene, source.IsLevel, pose, width, height, output,
-                        animation.TimeSeconds, force, cancellationToken).GetAwaiter().GetResult();
-                    Console.WriteLine($"Captured {Path.GetFullPath(output)}");
-                    return 0;
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    if (renderer == NativeRenderer)
-                    {
-                        Console.Error.WriteLine($"Capture failed: {ex}");
-                        return 1;
-                    }
-
-                    Console.Error.WriteLine($"Native capture failed: {ex.Message} Using the web viewer.");
-                }
+                // Admission fallback happens before acquiring native owners or opening output. Once
+                // native execution starts, a render, output or retirement failure ends this command.
+                return ExecuteNativeCapture(() => NativeCapture.RunAsync(scene, source.IsLevel, pose,
+                    width, height, output, animation.TimeSeconds, force, cancellationToken).GetAwaiter().GetResult(),
+                    output, Console.Out, Console.Error);
             }
         }
 
@@ -309,6 +297,28 @@ public static class CaptureCommand
         return HeadlessCapture.Run(
             glb, source.IsLevel, pose, width, height, output, animation.TimeSeconds, force);
 #endif
+    }
+
+    /// <summary>Runs an admitted native capture once, preserving failure exit codes without retrying another renderer.</summary>
+    /// <param name="capture">The complete native render, PNG write and owner retirement operation.</param>
+    /// <param name="output">The output path reported only after the operation succeeds.</param>
+    /// <param name="standardOutput">The successful capture message destination.</param>
+    /// <param name="standardError">The failure message destination.</param>
+    /// <returns>Zero on success, or one for an observed render, output or cleanup failure.</returns>
+    /// <exception cref="OperationCanceledException">The capture was canceled.</exception>
+    internal static int ExecuteNativeCapture(Action capture, string output, TextWriter standardOutput, TextWriter standardError)
+    {
+        try
+        {
+            capture();
+            standardOutput.WriteLine($"Captured {Path.GetFullPath(output)}");
+            return 0;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            standardError.WriteLine($"Capture failed: {exception}");
+            return 1;
+        }
     }
 
     /// <summary>Validates options before conversion or any output file is opened.</summary>

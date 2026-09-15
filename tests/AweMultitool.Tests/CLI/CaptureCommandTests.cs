@@ -6,6 +6,43 @@ namespace AweMultitool.Tests.CLI;
 
 public sealed class CaptureCommandTests
 {
+    /// <summary>Once native work starts, output and retirement failures remain command failures without a second renderer.</summary>
+    /// <param name="retirementFailure">Whether the failure comes from owner retirement instead of the output writer.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NativeExecutionFailuresRemainFailures(bool retirementFailure)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var failure = retirementFailure
+            ? (Exception)new InvalidOperationException("GPU retirement remains uncertain")
+            : new IOException("Output PNG cannot be written");
+
+        var exitCode = CaptureCommand.ExecuteNativeCapture(() => throw failure, "capture.png", output, error);
+
+        Assert.Equal(1, exitCode);
+        Assert.Empty(output.ToString());
+        Assert.Contains(failure.Message, error.ToString());
+        Assert.DoesNotContain("Using the web viewer", error.ToString());
+    }
+
+    /// <summary>Command cancellation is propagated instead of becoming an ordinary failure or a fallback request.</summary>
+    [Fact]
+    public void NativeExecutionPreservesCancellation()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() => CaptureCommand.ExecuteNativeCapture(
+            cancellation.Token.ThrowIfCancellationRequested, "capture.png", output, error));
+
+        Assert.Empty(output.ToString());
+        Assert.Empty(error.ToString());
+    }
+
     [Fact]
     public void GrannyAnimationOptionsAreExplicitAndTimeDefaultsToZero()
     {

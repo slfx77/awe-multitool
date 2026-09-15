@@ -1,7 +1,9 @@
 using System.Numerics;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 
@@ -9,10 +11,9 @@ namespace AweMultitool;
 
 /// <summary>Renders an admitted scene to a PNG through Shared's native offscreen capture.</summary>
 /// <remarks>
-///     Admission, framing and pose conventions match the GUI's native viewer and the web capture it
-///     replaces: <see cref="NativeModelPreviewAdmission"/> decides what the native renderer supports, and
-///     <see cref="CaptureCameraPolicy"/> reproduces the viewer's cameras. The first clip is sampled at the
-///     requested absolute time, looping at its authored duration like the viewer's animation mixer.
+///     <see cref="NativeCaptureAdmission"/> preserves capture-specific capability requirements, and
+///     <see cref="CaptureCameraPolicy"/> reproduces the viewer's cameras. An admitted single clip is
+///     sampled at the requested absolute time, looping at its authored duration like the viewer's mixer.
 /// </remarks>
 internal static class NativeCapture
 {
@@ -20,7 +21,7 @@ internal static class NativeCapture
     private static readonly Vector3 Background = new(SrgbToLinear(0x12), SrgbToLinear(0x16), SrgbToLinear(0x1f));
 
     /// <summary>Captures one admitted scene and writes the PNG.</summary>
-    /// <param name="scene">A scene accepted by <see cref="NativeModelPreviewAdmission.TryAdapt"/>.</param>
+    /// <param name="scene">A scene accepted by <see cref="NativeCaptureAdmission.TryAdapt"/>.</param>
     /// <param name="isLevel">Whether automatic framing uses the level view.</param>
     /// <param name="pose">An explicit copied camera, or null for automatic framing at the sampled pose.</param>
     /// <param name="width">Validated output width.</param>
@@ -37,10 +38,13 @@ internal static class NativeCapture
         // Lighting and background only; the frame policy below supplies the rendered camera.
         var initial = CaptureCameraPolicy.Framed(null, isLevel, aspect);
         var appearance = new NativeSceneAppearance(initial.Pose, initial.Lens, Background, Vector3.UnitY, 1, Vector3.One);
+        var boundsPolicy = new CaptureSceneBounds(scene, 0, cancellationToken);
         var request = new NativeSceneCaptureRequest(width, height, appearance)
         {
             ClipIndex = scene.Animations.Count > 0 ? 0 : null,
             TimeSeconds = animationTime,
+            MeasureBounds = boundsPolicy.Measure,
+            FrameFromRestPose = pose is not null,
             FrameCamera = pose is null
                 ? (bounds, frameAspect) => CaptureCameraPolicy.Framed(bounds, isLevel, frameAspect)
                 : (bounds, frameAspect) => CaptureCameraPolicy.Explicit(
@@ -48,21 +52,37 @@ internal static class NativeCapture
         };
 
         var capture = new NativeSceneCapture();
-        await using (capture.ConfigureAwait(false))
+        DecodedImage? image = null;
+        Exception? captureFailure = null;
+        try
         {
-            var image = await capture.CaptureAsync(_ => Task.FromResult(new NativeSceneInput(scene, 0)), request,
+            image = await capture.CaptureAsync(_ => Task.FromResult(new NativeSceneInput(scene, 0)), request,
                 cancellationToken).ConfigureAwait(false);
-            var pixels = MemoryMarshal.TryGetArray(image.Pixels, out var segment) &&
-                         segment.Offset == 0 && segment.Count == segment.Array!.Length
-                ? segment.Array
-                : image.Pixels.ToArray();
-            var png = ImageWriter.WritePngToMemory(image.Width, image.Height, pixels);
-            var fullOutputPath = Path.GetFullPath(outputPath);
-            Directory.CreateDirectory(Path.GetDirectoryName(fullOutputPath)!);
-            await using var output = new FileStream(fullOutputPath, overwrite ? FileMode.Create : FileMode.CreateNew,
-                FileAccess.Write, FileShare.None, bufferSize: 81920, useAsync: true);
-            await output.WriteAsync(png, cancellationToken).ConfigureAwait(false);
         }
+        catch (Exception failure)
+        {
+            captureFailure = failure;
+        }
+        try { await capture.DisposeAsync().ConfigureAwait(false); }
+        catch (Exception cleanupFailure)
+        {
+            if (captureFailure is null) throw;
+            throw new AggregateException("Native capture and owner retirement both failed.", captureFailure, cleanupFailure);
+        }
+        if (captureFailure is not null) ExceptionDispatchInfo.Capture(captureFailure).Throw();
+
+        // Complete native retirement before opening output, and keep rendering failures visible if
+        // cleanup also fails. The returned pixels own their memory independently of the renderer.
+        var pixels = MemoryMarshal.TryGetArray(image!.Pixels, out var segment) &&
+                     segment.Offset == 0 && segment.Count == segment.Array!.Length
+            ? segment.Array
+            : image.Pixels.ToArray();
+        var png = ImageWriter.WritePngToMemory(image.Width, image.Height, pixels);
+        var fullOutputPath = Path.GetFullPath(outputPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullOutputPath)!);
+        await using var output = new FileStream(fullOutputPath, overwrite ? FileMode.Create : FileMode.CreateNew,
+            FileAccess.Write, FileShare.None, bufferSize: 81920, useAsync: true);
+        await output.WriteAsync(png, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Decodes one sRGB byte.</summary>

@@ -53,7 +53,19 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <param name="eyeHeight">Optional explicit world-space walk eye height; null retains model defaults.</param>
     /// <returns>Whether native admission and binding succeeded; real frame acknowledgement remains separate.</returns>
     internal Task<bool> TryShowAsync(ModelDocument document, BrowserSnapshot? snapshot,
-        bool preserveCamera, float? eyeHeight, CancellationToken cancellationToken)
+        bool preserveCamera, float? eyeHeight, CancellationToken cancellationToken) =>
+        TryShowAsync(document, snapshot, preserveCamera, eyeHeight, null, cancellationToken);
+
+    /// <summary>Adapts a recomposed scene while optionally restoring a camera captured before old selection cancellation.</summary>
+    /// <param name="document">The same-world recomposition's prepared game model.</param>
+    /// <param name="snapshot">The exact borrowed source snapshot, or null for an independent prepared file.</param>
+    /// <param name="preserveCamera">Whether to restore the captured or still-current native camera.</param>
+    /// <param name="eyeHeight">Optional explicit world-space walk eye height.</param>
+    /// <param name="retainedCamera">The immutable camera captured before cancellation; ignored when preservation is false.</param>
+    /// <param name="cancellationToken">The replacement selection and source lifetime.</param>
+    /// <returns>The existing shared admission, binding and source-retention operation.</returns>
+    internal Task<bool> TryShowAsync(ModelDocument document, BrowserSnapshot? snapshot,
+        bool preserveCamera, float? eyeHeight, NativeSceneCameraState? retainedCamera, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
         return _presenter.TryShowAsync(async token =>
@@ -75,8 +87,12 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
             return admitted.Accepted
                 ? new NativeScenePresentation(admitted.Scene!, admitted.Bounds!, document, NativeModelPreviewAdmission.Frame)
                 : null;
-        }, snapshot, preserveCamera, eyeHeight, cancellationToken);
+        }, snapshot, preserveCamera, eyeHeight, retainedCamera, cancellationToken);
     }
+
+    /// <summary>Captures the current shared camera before the caller cancels a same-world recomposition request.</summary>
+    /// <returns>The exact immutable camera and mode, or null when no live binding remains.</returns>
+    internal NativeSceneCameraState? CaptureCameraState() => _presenter.CaptureCameraState();
 
     /// <summary>Delegates exact model, snapshot and request authority to the sole shared presenter.</summary>
     /// <param name="document">The original model identity from the failure event.</param>

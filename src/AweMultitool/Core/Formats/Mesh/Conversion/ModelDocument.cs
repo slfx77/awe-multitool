@@ -1,3 +1,5 @@
+using Slfx77.Multitool.Core.Models;
+
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
@@ -22,6 +24,9 @@ public sealed class ModelDocument
 
     /// <summary>Source behaviors not represented by this document's normalized channels; native admission must report them.</summary>
     public List<string> NativePreviewLimitations { get; } = [];
+
+    /// <summary>Source-content warnings retained by native previews without rejecting usable geometry or animation.</summary>
+    public List<SceneDiagnostic> Diagnostics { get; } = [];
 
     public List<ModelScene> Scenes { get; } = [];
 

@@ -3,10 +3,10 @@ using System.Text;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
-using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
+using Slfx77.Multitool.WinUI.Images;
 
 namespace AweMultitool;
 
@@ -46,12 +46,12 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     /// <param name="request">The immutable model occurrence and preparation choices, independent of mutable UI selection.</param>
     /// <param name="pixels">The square output size in device pixels, at most 2048.</param>
     /// <param name="cancellationToken">The worker/source cancellation token.</param>
-    /// <returns>Owned RGBA artwork, or null when the model has no admitted native geometry.</returns>
+    /// <returns>Owned RGBA artwork and source warnings, or null when the model has no admitted native geometry.</returns>
     /// <exception cref="OperationCanceledException">The worker or source was retired.</exception>
     /// <exception cref="ObjectDisposedException">Source retirement has begun.</exception>
     /// <remarks>Call only on a background worker. Native capture, acquisition and cleanup never require
     /// UI dispatch; failures retain their original source/native context for the loader's failure handling.</remarks>
-    internal DecodedImage? Produce(ModelPreviewRequest request, int pixels, CancellationToken cancellationToken) =>
+    internal ThumbnailContent? Produce(ModelPreviewRequest request, int pixels, CancellationToken cancellationToken) =>
         ProduceAsync(request, pixels, cancellationToken).ConfigureAwait(false).GetAwaiter().GetResult();
 
     /// <summary>Stops new preparations, drains active capture and releases the shared native producer.</summary>
@@ -76,8 +76,8 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     /// <param name="request">The exact model and source options to prepare.</param>
     /// <param name="pixels">The bounded output edge.</param>
     /// <param name="cancellationToken">The caller's worker lifetime, linked with the retained snapshot when applicable.</param>
-    /// <returns>Complete native pixels or an explicit unsupported-model result.</returns>
-    private async Task<DecodedImage?> ProduceAsync(ModelPreviewRequest request, int pixels, CancellationToken cancellationToken)
+    /// <returns>Complete native pixels with current source warnings, or an explicit unsupported-model result.</returns>
+    private async Task<ThumbnailContent?> ProduceAsync(ModelPreviewRequest request, int pixels, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (pixels is <= 0 or > MaximumPixels) throw new ArgumentOutOfRangeException(nameof(pixels));
@@ -95,8 +95,9 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
             if (scene is null) return null;
             var key = CreateKey(request, prepared, pixels);
             var capture = CreateCaptureRequest(pixels);
-            return await _producer.GetAsync(key, captureToken => AcquireAsync(scene, captureToken), capture, token)
+            var image = await _producer.GetAsync(key, captureToken => AcquireAsync(scene, captureToken), capture, token)
                 .ConfigureAwait(false);
+            return new ThumbnailContent(image, scene.Diagnostics.Select(static diagnostic => diagnostic.Message));
         }
         finally { _gate.Release(); }
     }

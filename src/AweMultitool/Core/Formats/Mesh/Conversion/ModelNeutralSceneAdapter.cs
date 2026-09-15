@@ -104,7 +104,7 @@ internal static class ModelNeutralSceneAdapter
             extrasJson: document.AnimationSourceIdentity is { } animationSource ? SceneJson.Serialize(new JsonObject
             {
                 ["aweAnimationSource"] = animationSource
-            }) : null);
+            }) : null, diagnostics: document.Diagnostics);
         SceneValidation.Validate(candidate, cancellationToken);
         if (includePresentation)
         {

@@ -53,7 +53,7 @@
                             <DataTemplate x:DataType="local:ModelThumbnailTile">
                                 <Grid Padding="{x:Bind Row.Indent}" ColumnSpacing="6"
                                       ToolTipService.ToolTip="{x:Bind Metadata, Mode=OneWay}"
-                                      AutomationProperties.Name="{x:Bind Metadata, Mode=OneWay}">
+                                      AutomationProperties.Name="{x:Bind PresentationMetadata, Mode=OneWay}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />

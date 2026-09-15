@@ -102,8 +102,11 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
     /// <summary>Resolves thumbnail captions through the owning window's current shared language.</summary>
     /// <param name="key">The invariant shared catalog key.</param><returns>The current display text.</returns>
-    private string ThumbnailText(string key) => SharedStrings.Create(Workflow.Window.Localization.Language.Culture,
-        Workflow.Window.Localization.Language.IsPseudoLocalized).GetString(key);
+    private string ThumbnailText(string key) => ThumbnailStrings.GetString(key);
+
+    /// <summary>Gets a shared catalog snapshot for the window's current display language.</summary>
+    private IStringCatalog ThumbnailStrings => SharedStrings.Create(Workflow.Window.Localization.Language.Culture,
+        Workflow.Window.Localization.Language.IsPseudoLocalized);
 
     /// <summary>The shared composition's retained viewport, retired by the existing presenter.</summary>
     private NativeSceneView NativeModelView => NativeModelHost.View;
@@ -850,6 +853,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             ? new ModelPreviewRequest(model.Source, model.Path, model.DisplayName, model.ChunkId)
             : new ModelPreviewRequest(ModelSource.Shape, ((ContainerEntry)row).Path, row.DisplayName);
         tile = new ModelThumbnailTile(row, request, ThumbnailText);
+        tile.RefreshMetadata(ThumbnailStrings);
         _tiles.Add(row, tile);
         return tile;
     }
@@ -897,7 +901,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="sender">The existing window language owner.</param><param name="args">The committed language change.</param>
     private void ModelThumbnailLanguageChanged(object? sender, EventArgs args)
     {
-        foreach (var tile in _tiles.Values) tile.RefreshMetadata();
+        var strings = ThumbnailStrings;
+        foreach (var tile in _tiles.Values) tile.RefreshMetadata(strings);
     }
 
     /// <summary>Reports persistence failures through the owning workflow without changing its selected mode.</summary>
@@ -957,6 +962,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         if (!_tiles.TryGetValue(entry, out var previous) || previous.Reference == request) return;
         var next = new ModelThumbnailTile(entry, request, ThumbnailText);
+        next.RefreshMetadata(ThumbnailStrings);
         _tiles[entry] = next;
         var index = _visibleTiles.IndexOf(previous);
         if (index < 0) return;

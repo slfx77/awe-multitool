@@ -28,7 +28,7 @@ internal sealed class ModelThumbnailSession : IAsyncDisposable
         _source = new ModelThumbnailSource(root, cache, lease?.Snapshot);
         _loader = new ThumbnailLoader<ModelPreviewRequest>(dispatcher,
             (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale), scale);
-        _loader.BeginSession(_source.Produce, cancellationToken);
+        _loader.BeginContentSession(_source.Produce, cancellationToken);
         _lease = lease;
     }
 

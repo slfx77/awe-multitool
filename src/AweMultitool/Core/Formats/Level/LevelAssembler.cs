@@ -300,6 +300,7 @@ public static class LevelAssembler
 
         var textureOffset = target.Textures.Count;
         target.Textures.AddRange(source.Textures);
+        target.Diagnostics.AddRange(source.Diagnostics);
 
         var materialOffset = target.Materials.Count;
         foreach (var material in source.Materials)

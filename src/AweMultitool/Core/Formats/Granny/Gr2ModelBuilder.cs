@@ -1,4 +1,5 @@
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Documents;
 using System.Buffers.Binary;
 using System.Numerics;
 using AweMultitool.Core.Formats.Mesh.Conversion;
@@ -1482,6 +1483,10 @@ public static class Gr2ModelBuilder
             return result;
         }
 
+        /// <summary>Resolves a texture once by its exact reflected address and records unsupported source encodings.</summary>
+        /// <param name="textureObject">The material's embedded texture, including its original source name.</param>
+        /// <returns>The decoded texture index, or null with a diagnostic when no decoder or companion is available.</returns>
+        /// <exception cref="InvalidDataException">A supported encoding contains malformed data.</exception>
         private int? TextureIndex(Gr2Object textureObject)
         {
             if (textures.TryGetValue(textureObject.Address, out var cached))
@@ -1502,6 +1507,16 @@ public static class Gr2ModelBuilder
             {
                 result = Document.Textures.Count;
                 Document.Textures.Add(decoded);
+            }
+            else
+            {
+                object subformat = DocumentText.Resource("SceneDiagnostics.Unknown");
+                if (FindMember(textureObject, "SubFormat") is { } member) subformat = member.ReadInt32();
+                Document.Diagnostics.Add(new SceneDiagnostic("granny.texture.unsupported-encoding",
+                    DocumentText.Resource("SceneDiagnostics.TextureUnavailable",
+                        DocumentText.Raw(string.IsNullOrWhiteSpace(sourceName) ? fallback : sourceName),
+                        DocumentText.Resource("SceneDiagnostics.Encoding", DocumentText.Raw("Granny 2"),
+                            textureObject["Encoding"].ReadInt32(), subformat))));
             }
 
             textures.Add(textureObject.Address, result);

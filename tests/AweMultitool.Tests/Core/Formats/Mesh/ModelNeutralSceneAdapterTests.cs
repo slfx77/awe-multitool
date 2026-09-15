@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Documents;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
@@ -12,6 +13,27 @@ public sealed class ModelNeutralSceneAdapterTests
 {
     private static readonly float[] ClipTimes = [0, 2];
     private static readonly float[] MatrixTimes = [-1, 1, 1];
+
+    /// <summary>Content warnings survive native conversion without disabling the existing skeletal playback path.</summary>
+    [Fact]
+    public void ContentWarningsRetainAnimationAndAreSnapshotted()
+    {
+        var document = Skinned(new ModelVertexSkin(Vector4.Zero, new Vector4(1, 0, 0, 0)));
+        var warning = new SceneDiagnostic("fixture.texture.unavailable", DocumentText.Raw("Missing source texture"));
+        document.Diagnostics.Add(warning);
+
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
+            TestContext.Current.CancellationToken), reason);
+        Assert.Same(warning, Assert.Single(scene.Diagnostics));
+        Assert.Single(scene.Skins);
+        Assert.Single(scene.Animations);
+        document.Diagnostics.Clear();
+        Assert.Same(warning, Assert.Single(scene.Diagnostics));
+        document.NativePreviewLimitations.Add("unsupported deformation");
+        Assert.False(NativeModelPreviewAdmission.TryAdapt(document, out _, out reason,
+            TestContext.Current.CancellationToken));
+        Assert.Contains("unsupported deformation", reason);
+    }
 
     /// <summary>A real five-joint binding retains all influence, hierarchy and clip timing while legacy slots remain unchanged.</summary>
     [Fact]

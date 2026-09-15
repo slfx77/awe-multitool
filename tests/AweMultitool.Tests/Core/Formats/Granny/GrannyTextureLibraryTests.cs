@@ -160,5 +160,23 @@ public sealed class GrannyTextureLibraryTests(TestPaths paths)
         var material = Assert.Single(document.Materials);
         Assert.Null(material.TextureIndex);
         Assert.Equal(ModelAlphaMode.Opaque, material.AlphaMode);
+        var diagnostic = Assert.Single(document.Diagnostics);
+        Assert.Equal("granny.texture.unsupported-encoding", diagnostic.Code);
+        var message = diagnostic.Message.Resolve(Slfx77.Multitool.Core.Localization.SharedStrings.Create(
+            System.Globalization.CultureInfo.GetCultureInfo("en-US")));
+        Assert.Contains("biologist.bmp", message);
+        Assert.Contains("Granny 2 encoding 3", message);
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
+            TestContext.Current.CancellationToken), reason);
+        Assert.Same(diagnostic, Assert.Single(scene.Diagnostics));
+
+        var resolved = Gr2ModelBuilder.Build(tree, "resolved", resolveTexture: _ => new ModelTexture
+        {
+            Name = "explicit-material-companion", Width = 1, Height = 1,
+            PngBytes = ImageWriter.WritePngToMemory(1, 1, [255, 0, 0, 255])
+        });
+        Assert.NotNull(resolved);
+        Assert.Single(resolved.Textures);
+        Assert.Empty(resolved.Diagnostics);
     }
 }

@@ -97,7 +97,10 @@ public sealed class NativeModelPreviewAdmissionTests
             case "multiple-scenes": document.Scenes.Add(new ModelScene { Name = "other" }); break;
             case "missing-material": document.Materials.Clear(); break;
             case "missing-image": document.Materials[0].TextureIndex = 12; break;
-            case "flipbook": document.Nodes.Add(new ModelNode { Name = "extension", Flipbook = new ModelFlipbook(1, 0, 2, 100) }); break;
+            case "flipbook":
+                document.Nodes.Add(new ModelNode { Name = "extension", Flipbook = new ModelFlipbook(1, 0, 2, 100) });
+                document.Scenes[0].RootNodeIndices.Add(document.Nodes.Count - 1);
+                break;
         }
         Assert.False(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason, TestContext.Current.CancellationToken));
         Assert.Null(scene);

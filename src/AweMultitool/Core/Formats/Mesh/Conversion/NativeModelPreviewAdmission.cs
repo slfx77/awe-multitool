@@ -11,12 +11,13 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 /// intersecting transparent geometry therefore retains that rendering limitation. Additive and lit
 /// materials still require the existing viewer. ASE playback retains absolute pose times and position
 /// deltas; Granny playback retains complete skin bindings and selected skeletal or matrix clips.
-/// Sky and camera-facing sprites use typed shared presentation; flipbooks retain their existing viewer.
+/// Sky, camera-facing sprites and complete flipbooks use typed shared presentation and the existing clip clock.
+/// Mixed flipbook periods and incompatible source animation intervals retain their existing viewer.
 /// Shared admission rejects transforms and deformation that cannot preserve these camera-dependent effects.</remarks>
 internal static class NativeModelPreviewAdmission
 {
     /// <summary>The versioned application admission policy, independent of renderer availability or visual parity.</summary>
-    internal const string Profile = "awt-unlit-ase-granny-omt-v6";
+    internal const string Profile = "awt-unlit-ase-granny-omt-v7";
 
     /// <summary>Copies the existing normalized model document without an interchange round trip.</summary>
     /// <param name="document">The existing game builder's output, including resolved texture bytes.</param>
@@ -60,7 +61,7 @@ internal static class NativeModelPreviewAdmission
         return true;
     }
 
-    /// <summary>Measures the indexed rest pose while excluding inherited sky and billboard subtrees from initial framing.</summary>
+    /// <summary>Measures indexed rest geometry while excluding sky, billboard and flipbook subtrees from initial framing.</summary>
     /// <param name="scene">The exact shared document submitted to rendering.</param>
     /// <param name="cancellationToken">Cancellation checked while validating, sampling, and measuring.</param>
     /// <returns>Finite world bounds in the existing model builder's right-handed Y-up coordinates.</returns>
@@ -71,7 +72,7 @@ internal static class NativeModelPreviewAdmission
         var pose = evaluator.CreateWorkspace(0, 128L * 1024 * 1024, cancellationToken);
         evaluator.EvaluateRest(pose, cancellationToken);
         return new ScenePresentationWorkspace(scene, 0, cancellationToken).MeasureBounds(pose, cancellationToken) ??
-            throw new InvalidDataException("The native model scene has no indexed world geometry outside sky and billboard subtrees.");
+            throw new InvalidDataException("The native model scene has no indexed world geometry outside sky, billboard and flipbook subtrees.");
     }
 
     /// <summary>Frames model coordinates using shared camera mathematics and an explicit application orbit policy.</summary>

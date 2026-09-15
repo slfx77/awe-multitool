@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Nodes;
 using Slfx77.Multitool.Core.Models;
@@ -92,6 +93,11 @@ internal static class ModelNeutralSceneAdapter
         var animations = SkeletalAnimations(document, cancellationToken);
         if (tracks.Count > 0) animations.Insert(0, new SceneAnimation(document.Animation?.Name ?? "idle", tracks,
             durationSeconds: durationSeconds));
+        if (includePresentation)
+        {
+            unsupportedReason = PrepareFlipbookPlayback(document, animations, tracks.Count > 0, cancellationToken);
+            if (unsupportedReason is not null) return false;
+        }
         var candidate = new SceneDocument(SourceFormat(document.SourceKind), document.Name, scenes, nodes, meshes,
             materials, images, samplers, animations, sourceIdentity: document.SourceIdentity, skins: skins,
             extrasJson: document.AnimationSourceIdentity is { } animationSource ? SceneJson.Serialize(new JsonObject
@@ -106,7 +112,7 @@ internal static class ModelNeutralSceneAdapter
                 var presentation = new ScenePresentationWorkspace(candidate, 0, cancellationToken);
                 if (!presentation.HasFrameableGeometry)
                 {
-                    unsupportedReason = "The selected scene has no indexed world geometry outside sky and billboard subtrees; standalone effect framing retains its existing viewer.";
+                    unsupportedReason = "The selected scene has no indexed world geometry outside sky, billboard and flipbook subtrees; standalone effect framing retains its existing viewer.";
                     return false;
                 }
             }
@@ -134,8 +140,12 @@ internal static class ModelNeutralSceneAdapter
         if (document.SourceKind == ModelSourceKind.Ase &&
             document.Nodes.Any(static node => node.SkinIndex.HasValue || node.LocalTrs.HasValue))
             return "ASE skeletal node semantics retain their existing writer.";
-        if (document.Nodes.Any(static node => node.Flipbook is not null))
+        if (!includePresentation && document.Nodes.Any(static node => node.Flipbook is not null))
             return "Flipbook behavior requires an explicit rendering extension.";
+        if (includePresentation && document.Nodes.Any(static node => node.Flipbook is { } frame &&
+                (frame.Count <= 0 || frame.Frame < 0 || frame.Frame >= frame.Count ||
+                 !float.IsFinite(frame.PeriodMs) || frame.PeriodMs <= 0 || (float)(frame.PeriodMs / 1000d) <= 0)))
+            return "Flipbook frame indices and periods must be valid and representable by the native clock.";
         if (!includePresentation && document.Nodes.Any(static node => node.Billboard.HasValue || node.Sky))
             return "Billboard or sky behavior retains its existing exporter.";
         if (document.Nodes.Any(static node => node.Billboard is not (null or ModelBillboard.Axial or ModelBillboard.Spherical)))
@@ -165,6 +175,51 @@ internal static class ModelNeutralSceneAdapter
                     return "Descending or non-finite pose times cannot be represented by the neutral morph contract.";
         }
         cancellationToken.ThrowIfCancellationRequested();
+        return null;
+    }
+
+    /// <summary>Fits complete source flipbooks to the existing single clip clock without changing any source animation interval.</summary>
+    /// <param name="document">The normalized source retaining the original millisecond periods.</param>
+    /// <param name="animations">Owned converted clips; receives one presentation-only clip when the source has no animation.</param>
+    /// <param name="hasMorphTracks">Whether an authored morph animation was actually represented.</param>
+    /// <param name="cancellationToken">Cancellation checked while inspecting source frames and clip intervals.</param>
+    /// <returns>A timing limitation requiring fallback, or null when every selectable clip preserves the common cycle.</returns>
+    private static string? PrepareFlipbookPlayback(ModelDocument document, List<SceneAnimation> animations,
+        bool hasMorphTracks, CancellationToken cancellationToken)
+    {
+        float? periodMs = null;
+        foreach (var node in document.Nodes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (node.Flipbook is not { } frame) continue;
+            if (periodMs is { } previous && previous != frame.PeriodMs)
+                return "Mixed flipbook periods require a common playback interval that this native profile does not infer.";
+            periodMs = frame.PeriodMs;
+        }
+        if (periodMs is not { } authoredPeriod) return null;
+        if (document.Animation is not null && !hasMorphTracks)
+            return "A flipbook clock cannot replace an authored morph animation without instantiated channels.";
+        // Retain original period precision in node metadata. The native pose and interval are
+        // Float32 seconds, so both animation transport and shared visibility use this same rounding.
+        var interval = (float)(authoredPeriod / 1000d);
+        if (animations.Count == 0)
+        {
+            animations.Add(new SceneAnimation(document.Name, [], SceneJson.Serialize(new JsonObject
+            {
+                ["aweFlipbookPlayback"] = new JsonObject
+                {
+                    ["version"] = 1, ["periodMs"] = authoredPeriod, ["clock"] = "float32-seconds"
+                }
+            }), durationSeconds: interval));
+            return null;
+        }
+        foreach (var animation in animations)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (animation.DurationSeconds is not { } duration || !float.IsFinite(duration) || duration <= 0 ||
+                (double)duration % interval != 0)
+                return "An existing animation interval is not an exact common flipbook cycle; changing it would reset source phases.";
+        }
         return null;
     }
 
@@ -320,7 +375,7 @@ internal static class ModelNeutralSceneAdapter
     /// <returns>Immutable typed presentation, or null for an ordinary node.</returns>
     private static SceneNodePresentation? Presentation(ModelNode node)
     {
-        if (!node.Sky && node.Billboard is null) return null;
+        if (!node.Sky && node.Billboard is null && node.Flipbook is null) return null;
         var mode = node.Billboard switch
         {
             null => SceneBillboardMode.None,
@@ -328,7 +383,10 @@ internal static class ModelNeutralSceneAdapter
             ModelBillboard.Spherical => SceneBillboardMode.CameraPlane,
             _ => throw new InvalidDataException("Unknown source billboard mode.")
         };
-        return new SceneNodePresentation(node.Sky, mode);
+        var flipbook = node.Flipbook is { } frame
+            ? new SceneFlipbookFrame(frame.Group.ToString(CultureInfo.InvariantCulture), frame.Frame, frame.Count, frame.PeriodMs / 1000d)
+            : null;
+        return new SceneNodePresentation(node.Sky, mode, flipbook);
     }
 
     /// <summary>Copies every positive influence, merging repeated palette entries instead of pruning them.</summary>

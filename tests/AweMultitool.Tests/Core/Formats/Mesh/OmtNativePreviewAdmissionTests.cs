@@ -124,7 +124,10 @@ public sealed class OmtNativePreviewAdmissionTests
         var document = OmSceneBuilder.BuildScene(Container([]), "extended");
         switch (capability)
         {
-            case "flipbook": document.Nodes.Add(new ModelNode { Name = "extra", Flipbook = new ModelFlipbook(1, 0, 2, 100) }); break;
+            case "flipbook":
+                document.Nodes.Add(new ModelNode { Name = "extra", Flipbook = new ModelFlipbook(1, 0, 2, 100) });
+                document.Scenes[0].RootNodeIndices.Add(document.Nodes.Count - 1);
+                break;
             case "lit": document.Materials[0].Unlit = false; break;
             case "additive": document.Materials[0].AlphaMode = ModelAlphaMode.Add; break;
             case "missing-image": document.Materials[0].TextureIndex = 0; break;

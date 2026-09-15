@@ -277,8 +277,8 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         _recompositionCamera = null;
         ++_browserLoadSerial;
         _browserLoading = false;
-        previous?.Cancel();
-        previous?.Dispose();
+        try { previous?.Cancel(); }
+        finally { previous?.Dispose(); }
     }
 
     /// <summary>Retires both backends without initializing the browser or allocating an interchange payload.</summary>
@@ -304,15 +304,16 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     private async Task DisposeCoreAsync()
     {
         _disposed = true;
-        Loaded -= OnLoaded;
-        if (_workflowContext is { } context) context.Workspace.Changed -= OnSourceChanged;
-        _panelClamp?.Dispose();
-        BrowserPanel.Dispose();
-        _folder?.Dispose();
-        if (_nativePresenter is not null) _nativePresenter.PresentationFailed -= OnNativePresentationFailed;
         List<Exception> failures = [];
-        try { CancelPreview(); }
-        catch (Exception exception) { failures.Add(exception); }
+        CollectCleanupFailure(() => Loaded -= OnLoaded, failures);
+        if (_workflowContext is { } context)
+            CollectCleanupFailure(() => context.Workspace.Changed -= OnSourceChanged, failures);
+        CollectCleanupFailure(() => _panelClamp?.Dispose(), failures);
+        CollectCleanupFailure(BrowserPanel.Dispose, failures);
+        CollectCleanupFailure(() => _folder?.Dispose(), failures);
+        if (_nativePresenter is not null)
+            CollectCleanupFailure(() => _nativePresenter.PresentationFailed -= OnNativePresentationFailed, failures);
+        CollectCleanupFailure(CancelPreview, failures);
         var pending = _pendingPreviews.ToArray();
         try { await Task.WhenAll(pending); }
         catch (Exception)
@@ -326,16 +327,24 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
             if (_nativePresenter is not null) await _nativePresenter.DisposeAsync();
             else
             {
-                NativeLevelHost.CameraControls.Dispose();
-                NativeLevelHost.AnimationControls.Dispose();
+                CollectCleanupFailure(NativeLevelHost.CameraControls.Dispose, failures);
+                CollectCleanupFailure(NativeLevelHost.AnimationControls.Dispose, failures);
                 await NativeLevelHost.View.DisposeAsync();
             }
             NativeResourcesRetired = true;
         }
         catch (Exception exception) { failures.Add(exception); }
-        try { ModelViewer.Dispose(); }
-        catch (Exception exception) { failures.Add(exception); }
+        CollectCleanupFailure(ModelViewer.Dispose, failures);
         if (failures.Count > 0) throw new AggregateException("Levels preview retirement failed.", failures);
+    }
+
+    /// <summary>Retains an independent cleanup failure so remaining work and source owners still retire.</summary>
+    /// <param name="cleanup">The synchronous cleanup to attempt.</param>
+    /// <param name="failures">The ordered failures reported after all retirement steps finish.</param>
+    private static void CollectCleanupFailure(Action cleanup, List<Exception> failures)
+    {
+        try { cleanup(); }
+        catch (Exception exception) { failures.Add(exception); }
     }
 
     /// <summary>Registers complete work before invoking callbacks that can yield or admit a replacement.</summary>

@@ -7,6 +7,7 @@
     xmlns:loc="using:AweMultitool"
     xmlns:local="using:AweMultitool"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
+    xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:playback="using:Slfx77.Multitool.WinUI.Playback"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
@@ -138,18 +139,9 @@
                         <SelectorBarItem x:Name="ExportPanelItem" loc:UiText.Resources="Text=Gui.ScriptsTab.ExportPanelItem.Text" />
                     </SelectorBar>
 
-                    <ScrollViewer x:Name="DetailsPane" Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                        <StackPanel Padding="12,8,12,12" Spacing="10">
-                            <TextBlock x:Name="DetailsName" Style="{StaticResource BodyStrongTextBlockStyle}"
-                                       TextWrapping="Wrap" loc:UiText.Resources="Text=Common.NothingSelected" />
-                            <TextBlock x:Name="DetailsCaption"
-                                       Style="{StaticResource CaptionTextBlockStyle}"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       TextWrapping="Wrap"
-                                       Visibility="Collapsed" />
-
-                            <StackPanel x:Name="DetailsFacts" Spacing="2" />
-
+                    <documents:StructuredDetailsView x:Name="DetailsPane" Grid.Row="1"
+                        AutomationProperties.AutomationId="Scripts.Details">
+                        <documents:StructuredDetailsView.WorkflowContent>
                             <StackPanel x:Name="DialogueAudioSection" Spacing="6" Visibility="Collapsed">
                                 <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Gui.ScriptsTab.Dialogueaudio.Text" />
                                 <TextBlock x:Name="DialogueAudioStatus" TextWrapping="Wrap"
@@ -160,42 +152,8 @@
                                     IsAudioOnly="True" Height="72" Volume="0.8" Visibility="Collapsed"
                                     AutomationProperties.AutomationId="Dialogue.Playback" />
                             </StackPanel>
-
-                            <StackPanel x:Name="LinksSection" Spacing="2" Visibility="Collapsed">
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" loc:UiText.Resources="Text=Gui.ScriptsTab.Links.Text" />
-                                <StackPanel x:Name="LinksPanel" Spacing="2" />
-                            </StackPanel>
-
-                            <StackPanel x:Name="IncomingSection" Spacing="2" Visibility="Collapsed">
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" loc:UiText.Resources="Text=Gui.ScriptsTab.Referencedby.Text" />
-                                <StackPanel x:Name="IncomingPanel" Spacing="2" />
-                            </StackPanel>
-
-                            <StackPanel x:Name="PropertiesSection" Spacing="2" Visibility="Collapsed">
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" loc:UiText.Resources="Text=Gui.ScriptsTab.Properties.Text" />
-                                <StackPanel x:Name="PropertiesPanel" Spacing="2" />
-                            </StackPanel>
-
-                            <StackPanel x:Name="TextSection" Spacing="2" Visibility="Collapsed">
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" loc:UiText.Resources="Text=Gui.ScriptsTab.Text.Text" />
-                                <TextBlock x:Name="TableText"
-                                           FontFamily="Consolas"
-                                           FontSize="12"
-                                           IsTextSelectionEnabled="True"
-                                           TextWrapping="Wrap" />
-                            </StackPanel>
-
-                            <TextBlock x:Name="DetailsNote"
-                                       Style="{StaticResource CaptionTextBlockStyle}"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       TextWrapping="Wrap"
-                                       Visibility="Collapsed" />
-                        </StackPanel>
-                    </ScrollViewer>
+                        </documents:StructuredDetailsView.WorkflowContent>
+                    </documents:StructuredDetailsView>
 
                     <ScrollViewer x:Name="ExportPane" Grid.Row="1" Visibility="Collapsed"
                                   VerticalScrollBarVisibility="Auto">

@@ -26,12 +26,16 @@ public sealed partial class ScriptsTab
     {
         _dialogueRetired.Dispose();
         _dialogueRowsSnapshot = null;
+        _scriptPresentation = null;
+        DetailsPane.Clear();
         ResetDialogueAudio();
         _dialogueReports.Clear();
         _dialogueSourceCancellation = cancellationToken;
         _dialogueRetired = cancellationToken.Register(() => DispatcherQueue.TryEnqueue(() =>
         {
             if (_disposed || !cancellationToken.IsCancellationRequested || cancellationToken != _dialogueSourceCancellation) return;
+            _scriptPresentation = null;
+            DetailsPane.Clear();
             ResetDialogueAudio();
         }));
     }
@@ -180,6 +184,8 @@ public sealed partial class ScriptsTab
         Loaded -= OnLoaded;
         _dialogueMedia.Failed -= DialogueFailed;
         List<Exception> failures = [];
+        try { UnregisterPropertyChangedCallback(VisibilityProperty, _detailsVisibilityToken); }
+        catch (Exception ex) { failures.Add(ex); }
         try { _itemFilter.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }
         try { _panelClamp?.Dispose(); }
@@ -187,6 +193,8 @@ public sealed partial class ScriptsTab
         try { FilesPanel.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }
         try { ItemsPanel.Dispose(); }
+        catch (Exception ex) { failures.Add(ex); }
+        try { DetailsPane.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }
         try { await _dialogueRetired.DisposeAsync(); }
         catch (Exception ex) { failures.Add(ex); }

@@ -6,6 +6,7 @@ using Slfx77.Multitool.Core.Browsing;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Script;
 using AweMultitool.Core.Operations;
+using AweMultitool.Core.Presentation.Scripts;
 using Slfx77.Multitool.WinUI.Operations;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -37,6 +38,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     private readonly BrowserFilterController<ListRow> _itemFilter = new(ItemSearchFields);
     private bool _updatingItemProjection;
     private readonly CancellationTokenSource _scriptsLifetime = new();
+    private readonly long _detailsVisibilityToken;
 
     private GamScriptCatalog? _catalog;
     private bool _constructed;
@@ -54,6 +56,8 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         InitializeComponent();
         _dialogueMedia = new Slfx77.Multitool.WinUI.Playback.NativeMediaSession(DialoguePlayback);
         _dialogueMedia.Failed += DialogueFailed;
+        _detailsVisibilityToken = RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
+            DetailsPane.SetPresentationActive(Visibility == Visibility.Visible && DetailsPane.Visibility == Visibility.Visible));
         FileList.ItemsSource = _files;
         ItemList.ItemsSource = _itemFilter.VisibleItems;
 
@@ -190,6 +194,9 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _root = root;
         _catalog = catalog;
         _dialogueRowsSnapshot = lease.Snapshot;
+        _scriptPresentation = new ScriptsPresentation(catalog,
+            tables.Select(table => new ScriptTablePresentationSource(table.Path, table.DisplayName, table.Table)),
+            lease.Snapshot, lease.Snapshot.Generation);
 
         _back.Clear();
         BackButton.IsEnabled = false;
@@ -532,6 +539,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
 
         var showingDetails = ReferenceEquals(sender.SelectedItem, DetailsPanelItem);
         DetailsPane.Visibility = showingDetails ? Visibility.Visible : Visibility.Collapsed;
+        DetailsPane.SetPresentationActive(showingDetails && Visibility == Visibility.Visible);
         ExportPane.Visibility = showingDetails ? Visibility.Collapsed : Visibility.Visible;
     }
 }

@@ -37,6 +37,48 @@ public sealed class ViewerParityOptionsTests
         Assert.True(Program.IsCliMode(["ase", "fixture.ASE"]));
     }
 
+    /// <summary>GLB diagnostics enter the existing independent Models opening path without inventing source assembly options.</summary>
+    /// <param name="source">A case-insensitive direct GLB path.</param>
+    [Theory]
+    [InlineData("fixture.glb")]
+    [InlineData("fixture.GLB")]
+    public void DirectGlbSelectsModelsWithEmbeddedAnimation(string source)
+    {
+        var options = ViewerParityOptions.Parse(["--viewer-parity", source, "--report", "fresh.jsonl"]);
+        Assert.Equal(Path.GetFullPath(source), options.SourcePath);
+        Assert.Equal(Path.GetFullPath("fresh.jsonl"), options.ReportPath);
+        Assert.False(options.AnimateOwnAnimation);
+        Assert.Null(options.AnimationPath);
+        Assert.Null(options.ShapeId);
+        Assert.Null(options.LevelOptions);
+        Assert.Null(options.ScenarioName);
+        Assert.Throws<ArgumentException>(() => ViewerParityOptions.Parse(["--viewer-parity", source, "--report", source]));
+    }
+
+    /// <summary>GLB diagnostics reject every game-specific option instead of discarding it before native adoption.</summary>
+    /// <param name="option">An inapplicable source-selection or assembly option.</param>
+    /// <param name="value">An optional value supplied with that option.</param>
+    [Theory]
+    [InlineData("--animate", null)]
+    [InlineData("--animation", "clip.gr2")]
+    [InlineData("--shape-id", "0")]
+    [InlineData("--levels", null)]
+    [InlineData("--scenario", "level1")]
+    [InlineData("--collision", null)]
+    [InlineData("--no-entities", null)]
+    [InlineData("--no-sky", null)]
+    [InlineData("--icons", null)]
+    [InlineData("--story", "0")]
+    [InlineData("--unknown", null)]
+    public void DirectGlbRejectsGameSourceOptions(string option, string? value)
+    {
+        string[] arguments = value is null
+            ? ["--viewer-parity", "fixture.glb", "--report", "fresh.jsonl", option]
+            : ["--viewer-parity", "fixture.glb", "--report", "fresh.jsonl", option, value];
+        Assert.Contains("GLB", Assert.Throws<ArgumentException>(() => ViewerParityOptions.Parse(arguments)).Message,
+            StringComparison.Ordinal);
+    }
+
     /// <summary>Granny animation selection remains explicit and normalizes only the supplied clip.</summary>
     [Fact]
     public void GrannyAnimationOptionsAreExplicit()
@@ -68,7 +110,7 @@ public sealed class ViewerParityOptionsTests
 
     /// <summary>Malformed routes cannot accidentally become ordinary startup sources or overwrite inputs.</summary>
     [Theory]
-    [InlineData("fixture.glb", "--report", "fresh.jsonl")]
+    [InlineData("fixture.nif", "--report", "fresh.jsonl")]
     [InlineData("fixture.ase", "--output", "fresh.jsonl")]
     [InlineData("fixture.ase", "--report", "fixture.ase")]
     [InlineData("", "--report", "fresh.jsonl")]
@@ -180,6 +222,7 @@ public sealed class ViewerParityOptionsTests
     [InlineData("model.ase")]
     [InlineData("model.grn")]
     [InlineData("model.gr2")]
+    [InlineData("model.glb")]
     public void LevelsRequiresAnOmtContainer(string source) =>
         Assert.Throws<ArgumentException>(() => ViewerParityOptions.Parse(
             ["--viewer-parity", source, "--report", "fresh.jsonl", "--levels"]));

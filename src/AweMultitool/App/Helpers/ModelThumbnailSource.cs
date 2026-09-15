@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
@@ -22,7 +23,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     private const long Mebibyte = 1024L * 1024;
     private const int MaximumPixels = 2048;
     /// <summary>Changes whenever native renderer, import, framing or fixed appearance behavior changes produced pixels.</summary>
-    private const string Recipe = "awt-native-model-thumbnail-isometric-rest-v4";
+    private const string Recipe = "awt-native-model-thumbnail-registered-idle-face-v5";
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
     private readonly string _root;
     private readonly BrowserSnapshot? _snapshot;
@@ -95,10 +96,13 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
             var scene = Admit(prepared.Model, token);
             if (scene is null) return null;
             var key = CreateKey(request, prepared, pixels);
-            var capture = CreateCaptureRequest(pixels);
+            var portrait = prepared.IdleBinding is not null && prepared.Model.Document is { } model
+                ? GrnPortraitBinding.TryCreate(model, scene) : null;
+            var capture = CreateCaptureRequest(pixels, scene, prepared.IdleBinding is not null, portrait);
             var image = await _producer.GetAsync(key, captureToken => AcquireAsync(scene, captureToken), capture, token)
                 .ConfigureAwait(false);
-            return new ThumbnailContent(image, scene.Diagnostics.Select(static diagnostic => diagnostic.Message));
+            return new ThumbnailContent(image, PoseMessages(prepared, portrait is not null)
+                .Concat(scene.Diagnostics.Select(static diagnostic => diagnostic.Message)));
         }
         finally { _gate.Release(); }
     }
@@ -148,19 +152,35 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         }
     }
 
-    /// <summary>Creates transparent full-model isometric artwork at the authored rest pose, without claiming a verified idle.</summary>
+    /// <summary>Creates transparent native artwork at a registered idle with an explicit face region, or the source rest fallback.</summary>
     /// <param name="pixels">The admitted square output edge.</param>
+    /// <param name="scene">The exact normalized document used by the capture and optional anatomical binding.</param>
+    /// <param name="idle">Whether the single prepared clip has a verified idle registration.</param>
+    /// <param name="portrait">An optional source-resolved facial and shoulder binding for that exact scene.</param>
     /// <returns>The complete versioned pixel recipe, with explicit native payload limits.</returns>
-    private static NativeSceneCaptureRequest CreateCaptureRequest(int pixels)
+    private static NativeSceneCaptureRequest CreateCaptureRequest(int pixels, SceneDocument scene, bool idle,
+        GrnPortraitBinding? portrait)
     {
+        if (idle && scene.Animations.Count != 1)
+            throw new InvalidDataException("A registered Granny idle must prepare one exact clip.");
+        (PortraitRegion Region, Vector3 Facing, Vector3 Up)? measured = null;
         var appearance = new NativeSceneAppearance(new CameraPose(new(0, 0, -5), Vector3.UnitZ, Vector3.UnitY),
             CameraLens.Orthographic(2, .01f, 100), new Vector3(.04f), Vector3.UnitY, 1, Vector3.One);
         return new NativeSceneCaptureRequest(pixels, pixels, appearance)
         {
             BackgroundAlpha = 0,
+            ClipIndex = idle ? 0 : null,
             TimeSeconds = 0,
             LoopClip = false,
-            FrameCamera = FrameFullModel,
+            MeasureBounds = portrait is null ? null : (pose, token) =>
+            {
+                measured = portrait.MeasureFrame(pose, token);
+                return new ScenePresentationWorkspace(scene, pose.SceneIndex, token).MeasureBounds(pose, token);
+            },
+            FrameCamera = (bounds, aspect) => measured is { } region
+                ? PortraitFraming.Create(bounds ?? throw new InvalidDataException("The actor has no frameable geometry."),
+                    region.Facing, region.Up, aspect, .01, region.Region)
+                : FrameFullModel(bounds, aspect),
             Preparation = new NativeScenePreparationOptions(256 * Mebibyte, 16 * (int)Mebibyte, 256 * Mebibyte),
             Limits = new NativeSceneLimits(256 * (ulong)Mebibyte, 512 * (ulong)Mebibyte, 32 * (ulong)Mebibyte),
             MaximumTargetBytes = 32 * Mebibyte,
@@ -177,6 +197,22 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         PortraitFraming.Create(bounds ?? throw new InvalidDataException("The native model has no frameable indexed geometry."),
             -Vector3.UnitZ, Vector3.UnitY, aspect, .01, region: null);
 
+    /// <summary>Publishes the actual sampled pose and crop with the pixels, including bounded live-localizable registration evidence.</summary>
+    /// <param name="prepared">The source reads and idle outcome represented by the cache identity.</param>
+    /// <param name="portrait">Whether the native capture uses the resolved facial region.</param>
+    /// <returns>Immutable display expressions consumed by the existing shared thumbnail metadata lifecycle.</returns>
+    private static IEnumerable<DocumentText> PoseMessages(ModelThumbnailPreparation prepared, bool portrait)
+    {
+        if (prepared.IdleBinding is { } idle)
+            yield return DocumentText.Resource("Models.Thumbnail.RegisteredIdle", idle.Registration.File,
+                idle.Code, idle.Class, idle.Registration.Tag, idle.Registration.Site, idle.ExecutableSha256);
+        else
+            yield return DocumentText.Resource("Models.Thumbnail.RestPose");
+        if (prepared.UnavailableIdlePath is { } unavailable)
+            yield return DocumentText.Resource("Models.Thumbnail.IdleUnavailable", unavailable);
+        yield return DocumentText.Resource(portrait ? "Models.Thumbnail.FaceFraming" : "Models.Thumbnail.FullModelFraming");
+    }
+
     /// <summary>Builds bounded persistent identity from exact primary/companion reads and the complete rendering recipe.</summary>
     /// <param name="request">Invariant model source/occurrence and preparation choices.</param>
     /// <param name="prepared">Same-read model and companion fingerprint; exceeding its bounds disables persistence.</param>
@@ -187,7 +223,9 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         if (prepared.ContentHash is not { Length: 32 }) return null;
         string[] fields = [Recipe, NativeModelPreviewAdmission.Profile, _snapshot?.Source.Id ?? _root,
             Path.GetFullPath(request.Path), request.AnimationPath is { } clip ? Path.GetFullPath(clip) : "",
-            "companions:same-read-v1", "front:-Z;up:+Y;full-model;pose:rest;time:0;transparent;light:+Y,1;ambient:1;region:none"];
+            prepared.IdleBinding?.Registration.File ?? "", prepared.IdleBinding?.Code ?? "",
+            prepared.IdleBinding?.ExecutableSha256 ?? "", "companions:same-read-v1",
+            "time:0;transparent;light:+Y,1;ambient:1;registered-idle:facial-axes-and-region;fallback:rest,front:-Z,up:+Y,full-model"];
         try
         {
             long length = 128;

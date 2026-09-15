@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using AweMultitool.Core.Formats.Granny;
+using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Omt;
@@ -31,12 +32,13 @@ internal static class ModelPreviewBuilder
     /// <param name="request">The captured model occurrence and options.</param>
     /// <param name="root">Installed catalog root, or null to use the existing independently opened model's source-root policy.</param>
     /// <param name="cancellationToken">Cancellation checked around source reads, hashing and preparation.</param>
-    /// <returns>Prepared content and the complete read digest, retaining explicit caller animation choices.</returns>
+    /// <returns>Prepared content and complete read identity, with a verified idle role when available.</returns>
     /// <remarks>Every call re-resolves companions before cache lookup, including missing or corrupt candidates.
     /// Resolver caches are scoped to this call. No input bytes or parsed donors survive except the owned model.
     /// Hashing captures exact consumed bytes; it does not claim an atomic snapshot of concurrent external writes.</remarks>
-    /// <remarks>Engine idle registrations identify animation roles, not model-bearing files.
-    /// Thumbnail preparation retains explicit clip binding but never substitutes or automatically animates a source.</remarks>
+    /// <remarks>Verified idle registrations supply a separate animation only for a selected model in the same
+    /// authored class. They never substitute animation-only geometry for the selected source. An unavailable
+    /// automatic clip retains the source rest model with explicit metadata; explicit caller errors still propagate.</remarks>
     internal static ModelThumbnailPreparation PrepareThumbnail(ModelPreviewRequest request, string? root,
         CancellationToken cancellationToken = default)
     {
@@ -51,9 +53,33 @@ internal static class ModelPreviewBuilder
             ? new GrannyTextureLibrary(root, content) : null;
         var companions = request.Source == ModelSource.Ase
             ? new AseCompanionIndex(Path.GetDirectoryName(Path.GetFullPath(request.Path))!, content: content) : null;
-        var prepared = PrepareCore(request with { PrepareNativeGlb = true }, textures, grannyTextures,
-            companions, content, cancellationToken);
-        return new ModelThumbnailPreparation(prepared, content.Complete());
+        GamAnimationBinding? idle = null;
+        var selected = request with { PrepareNativeGlb = true };
+        if (request.Source == ModelSource.Granny1 && !request.AnimateOwnAnimation)
+        {
+            idle = request.AnimationPath is { } explicitClip
+                ? GamClassTable.FindVerifiedIdle(explicitClip, content, cancellationToken)
+                : GamClassTable.FindVerifiedIdleForModel(request.Path, content, cancellationToken);
+            if (idle is not null && request.AnimationPath is null)
+                selected = selected with { AnimationPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(request.Path))!, idle.Registration.File) };
+        }
+        var automaticIdle = idle is not null && request.AnimationPath is null;
+        ModelPreviewPreparation prepared;
+        string? unavailable = null;
+        try
+        {
+            prepared = PrepareCore(selected, textures, grannyTextures, companions, content, cancellationToken);
+        }
+        catch (Exception exception) when (automaticIdle && exception is IOException or InvalidDataException or
+            UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            unavailable = selected.AnimationPath;
+            idle = null;
+            prepared = PrepareCore(request with { PrepareNativeGlb = true }, textures, grannyTextures,
+                companions, content, cancellationToken);
+        }
+        return new ModelThumbnailPreparation(prepared, content.Complete(), idle, unavailable);
     }
 
     /// <summary>Runs the unchanged format interpretation with optional shared same-read identity tracking.</summary>

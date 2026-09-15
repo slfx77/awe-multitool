@@ -43,7 +43,7 @@ public sealed class ModelThumbnailTile : ThumbnailItem<ModelPreviewRequest>
         _ => "\uE7F4"
     };
 
-    /// <summary>Gets complete row identity and an explicit full-model/base-pose fallback for native tooltips and accessibility.</summary>
+    /// <summary>Gets complete row identity; prepared pose and framing messages arrive with the cached artwork.</summary>
     public override string Metadata
     {
         get
@@ -60,8 +60,6 @@ public sealed class ModelThumbnailTile : ThumbnailItem<ModelPreviewRequest>
                     lines.Add(Field("Models.Thumbnail.Chunk", Reference.ChunkId.ToString(CultureInfo.InvariantCulture)));
                 lines.Add(Field("Models.Thumbnail.Animations", model.AnimationPaths.Count.ToString(CultureInfo.InvariantCulture)));
                 if (Reference.AnimationPath is { } clip) lines.Add(Field("Models.Thumbnail.ExplicitClip", clip));
-                lines.Add(_text("Models.Thumbnail.RestPose"));
-                lines.Add(_text("Models.Thumbnail.FullModelFraming"));
             }
             else lines.Add(_text("Models.Thumbnail.Container"));
             return string.Join(Environment.NewLine, lines);

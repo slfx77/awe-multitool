@@ -132,7 +132,7 @@ public static class GrnModelBuilder
             AnimationSourceIdentity = animationSourceIdentity
         };
         var identities = GrnSkeletonIdentityMap.Read(body, bones.Length);
-        var (skin, rootBone, restTrs) = BuildSkeleton(document, bones);
+        var (skin, rootBone, restTrs) = BuildSkeleton(document, bones, identities?.BoneNames);
         document.Skins.Add(skin);
 
         BuildMaterials(document, sources.Materials, sources.Textures, resolveTexture);
@@ -732,8 +732,13 @@ public static class GrnModelBuilder
         return [.. result];
     }
 
+    /// <summary>Preserves authored binds with split rotation/translation and scale/shear nodes, retaining optional source joint names.</summary>
+    /// <param name="document">The owned model receiving indexed skeleton nodes.</param>
+    /// <param name="bones">The source's complete ordered 0506 records.</param>
+    /// <param name="jointNames">Optional authored names parallel to the source bone palette; copied independently.</param>
+    /// <returns>The skin palette, selected root and authored transform components used by animation binding.</returns>
     private static (ModelSkin Skin, int RootBone, ModelTrs[] Trs) BuildSkeleton(
-        ModelDocument document, GrannyRecord[] bones)
+        ModelDocument document, GrannyRecord[] bones, IReadOnlyList<string>? jointNames)
     {
         var (scaleShear, world, parent, trs) = ReadBones(bones);
 
@@ -778,6 +783,7 @@ public static class GrnModelBuilder
         var skin = new ModelSkin
         {
             Name = "skeleton",
+            JointNames = jointNames is null ? null : Array.AsReadOnly(jointNames.ToArray()),
             JointNodeIndices = joints,
             InverseBindMatrices = inverseBind,
             SkeletonRootNodeIndex = rootBone < 0 ? 0 : rootBone

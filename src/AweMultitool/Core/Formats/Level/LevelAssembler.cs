@@ -1039,6 +1039,7 @@ public static class LevelAssembler
                 {
                     Name = skin.Name,
                     JointNodeIndices = skin.JointNodeIndices.Select(index => nodeOffset + index).ToArray(),
+                    JointNames = skin.JointNames is null ? null : Array.AsReadOnly(skin.JointNames.ToArray()),
                     InverseBindMatrices = [.. skin.InverseBindMatrices],
                     SkeletonRootNodeIndex = skin.SkeletonRootNodeIndex is { } root
                         ? nodeOffset + root

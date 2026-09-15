@@ -10,6 +10,10 @@ public sealed class ModelSkin
     /// <summary>The nodes that are joints, in the order the vertices' joint indices address them.</summary>
     public required int[] JointNodeIndices { get; init; }
 
+    /// <summary>Optional authored joint names parallel to the palette, retained separately from generated presentation-node names.</summary>
+    /// <remarks>Absent names do not imply anatomy. Consumers must reject ambiguous names before semantic binding.</remarks>
+    public IReadOnlyList<string>? JointNames { get; init; }
+
     /// <summary>The inverse bind matrix for each joint, parallel to <see cref="JointNodeIndices" />.</summary>
     public required Matrix4x4[] InverseBindMatrices { get; init; }
 

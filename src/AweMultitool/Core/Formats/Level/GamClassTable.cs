@@ -88,18 +88,57 @@ public sealed class GamClassTable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         cancellationToken.ThrowIfCancellationRequested();
-        var candidate = IdleCandidate(modelPath);
+        return VerifyIdleCandidate(IdleCandidate(modelPath), content, cancellationToken);
+    }
+
+    /// <summary>Finds a registered IDLE source for a selected model through exact authored class membership.</summary>
+    /// <param name="modelPath">The selected model directly inside its installation's grn directory.</param>
+    /// <param name="content">Optional transcript receiving the exact executable bytes used to verify the registration.</param>
+    /// <param name="cancellationToken">Cancellation checked during evidence reading and around matching and hashing.</param>
+    /// <returns>The unique verified class registration, or null for absent, ambiguous, same-file or changed evidence.</returns>
+    /// <remarks>Only GrnFiles membership and verified IDLE registrations establish this association. The heuristic
+    /// Grn property, neighboring filenames and other installations cannot supply a clip. Model and animation
+    /// decoding remain the caller's responsibility.</remarks>
+    /// <exception cref="OperationCanceledException">Cancellation is requested before the result is returned.</exception>
+    public static GamAnimationBinding? FindVerifiedIdleForModel(string modelPath, SourceReadFingerprint? content = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
+        cancellationToken.ThrowIfCancellationRequested();
+        return VerifyIdleCandidate(IdleForModelCandidate(modelPath, Negatron.Value.Entries), content, cancellationToken);
+    }
+
+    /// <summary>Reads the identified executable once with a fixed revision-sized buffer before verifying a candidate.</summary>
+    /// <param name="candidate">The installation-local registration, or null when matching found no unique candidate.</param>
+    /// <param name="content">Optional exact-read transcript.</param>
+    /// <param name="cancellationToken">Cancellation checked between bounded read chunks and around hashing.</param>
+    /// <returns>The candidate only when the observed executable matches its verified revision.</returns>
+    private static GamAnimationBinding? VerifyIdleCandidate(GamAnimationBinding? candidate, SourceReadFingerprint? content,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         if (candidate is null) return null;
         try
         {
-            // Only the small, identified executable revision is eligible. A different-sized file
-            // cannot verify these instruction addresses and need not be buffered.
-            if (new FileInfo(candidate.ExecutablePath).Length != Negatron.Value.ExecutableLength) return null;
-            var evidence = SourceFileRead.ReadAllBytes(candidate.ExecutablePath, content);
+            content?.ThrowIfCancellationRequested();
+            using var executable = new FileStream(candidate.ExecutablePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            var expectedLength = Negatron.Value.ExecutableLength!.Value;
+            if (executable.Length != expectedLength) return null;
+            var evidence = new byte[checked((int)expectedLength)];
+            for (var offset = 0; offset < evidence.Length;)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                content?.ThrowIfCancellationRequested();
+                var count = Math.Min(64 * 1024, evidence.Length - offset);
+                executable.ReadExactly(evidence.AsSpan(offset, count));
+                offset += count;
+            }
+            if (executable.ReadByte() != -1) return null;
+            content?.Record(Path.GetFullPath(candidate.ExecutablePath), evidence);
             cancellationToken.ThrowIfCancellationRequested();
             var hash = SHA256.HashData(evidence);
             cancellationToken.ThrowIfCancellationRequested();
-            return MatchVerifiedIdle(modelPath, hash);
+            return HasVerifiedDigest(candidate, hash) ? candidate : null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -116,9 +155,60 @@ public sealed class GamClassTable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         var candidate = IdleCandidate(modelPath);
-        return candidate is not null && executableSha256.Length == 32 &&
-            string.Equals(Convert.ToHexString(executableSha256), candidate.ExecutableSha256,
-                StringComparison.OrdinalIgnoreCase) ? candidate : null;
+        return candidate is not null && HasVerifiedDigest(candidate, executableSha256) ? candidate : null;
+    }
+
+    /// <summary>Matches a model's exact authored membership against an already observed executable digest.</summary>
+    /// <param name="modelPath">The model occurrence within its own installation's grn directory.</param>
+    /// <param name="executableSha256">SHA-256 of the containing installation's observed executable bytes.</param>
+    /// <param name="entries">Optional isolated catalog entries; null uses the embedded verified catalog.</param>
+    /// <returns>The unique verified registered IDLE, or null when any required evidence is absent or ambiguous.</returns>
+    internal static GamAnimationBinding? MatchVerifiedIdleForModel(string modelPath, ReadOnlySpan<byte> executableSha256,
+        IEnumerable<GamClassEntry>? entries = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
+        var candidate = IdleForModelCandidate(modelPath, entries ?? Negatron.Value.Entries);
+        return candidate is not null && HasVerifiedDigest(candidate, executableSha256) ? candidate : null;
+    }
+
+    /// <summary>Checks the exact digest without retaining evidence bytes or treating a partial hash as a revision.</summary>
+    /// <param name="candidate">The catalog's immutable registration and revision evidence.</param>
+    /// <param name="digest">The observed full SHA-256 digest.</param>
+    /// <returns>Whether the supplied digest identifies the verified executable revision.</returns>
+    private static bool HasVerifiedDigest(GamAnimationBinding candidate, ReadOnlySpan<byte> digest) =>
+        digest.Length == 32 && string.Equals(Convert.ToHexString(digest), candidate.ExecutableSha256,
+            StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Finds a unique registered IDLE through exact model filename membership without decoding either source.</summary>
+    /// <param name="modelPath">The selected model in a direct grn child of its installation.</param>
+    /// <param name="entries">The class catalog whose authored GrnFiles lists supply membership.</param>
+    /// <returns>The candidate with local evidence identity, or null for missing or ambiguous associations.</returns>
+    private static GamAnimationBinding? IdleForModelCandidate(string modelPath, IEnumerable<GamClassEntry> entries)
+    {
+        var model = new FileInfo(Path.GetFullPath(modelPath));
+        var directory = model.Directory;
+        if (directory?.Parent is not { } install ||
+            !string.Equals(directory.Name, "grn", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(model.Extension, ".grn", StringComparison.OrdinalIgnoreCase)) return null;
+        var table = Negatron.Value;
+        if (table.ExecutableSha256 is not { Length: 64 } revision || table.ExecutableLength is not > 0) return null;
+        GamAnimationBinding? result = null;
+        foreach (var entry in entries)
+        {
+            if (entry.GrnFiles?.Any(file => string.Equals(file, model.Name, StringComparison.OrdinalIgnoreCase)) != true)
+                continue;
+            foreach (var registration in entry.AnimationRegistrations ?? [])
+            {
+                if (!registration.Verified || registration.Tag != "IDLE") continue;
+                if (string.Equals(registration.File, model.Name, StringComparison.OrdinalIgnoreCase)) return null;
+                if (!string.Equals(Path.GetExtension(registration.File), ".grn", StringComparison.OrdinalIgnoreCase) ||
+                    registration.File.IndexOfAny(['/', '\\', ':']) >= 0) continue;
+                if (result is not null) return null;
+                result = new GamAnimationBinding(table.Game, entry.Code, entry.Class, registration,
+                    table.Executable, Path.Combine(install.FullName, table.Executable), revision);
+            }
+        }
+        return result;
     }
 
     /// <summary>Finds a unique verified registration for the selected file without reading or substituting model bytes.</summary>

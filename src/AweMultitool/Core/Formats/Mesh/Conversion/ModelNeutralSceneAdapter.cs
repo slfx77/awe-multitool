@@ -89,7 +89,7 @@ internal static class ModelNeutralSceneAdapter
 
         var nodes = document.Nodes.Select(node => Node(node, includePresentation)).ToArray();
         var skins = document.Skins.Select(static skin => new SceneSkin(skin.Name, skin.JointNodeIndices,
-            skin.InverseBindMatrices, skin.SkeletonRootNodeIndex)).ToArray();
+            skin.InverseBindMatrices, skin.SkeletonRootNodeIndex, JointNames(skin.JointNames))).ToArray();
         var scenes = Scenes(document);
         var tracks = MorphTracks(document, out var durationSeconds, cancellationToken);
         var animations = SkeletalAnimations(document, cancellationToken);
@@ -354,6 +354,17 @@ internal static class ModelNeutralSceneAdapter
             tracks.Add(new SceneMorphTrack(node, targets, keys.Select(static entry => entry.Key), weights));
         }
         return tracks;
+    }
+
+    /// <summary>Retains optional authored palette names separately from generated scene-node labels.</summary>
+    /// <param name="names">Source names in exact skin-palette order, or null when unavailable.</param>
+    /// <returns>Owned object-shaped source metadata, or null without authored names.</returns>
+    private static string? JointNames(IReadOnlyList<string>? names)
+    {
+        if (names is null) return null;
+        var array = new JsonArray();
+        foreach (var name in names) array.Add(name);
+        return new JsonObject { ["aweJointNames"] = array }.ToJsonString();
     }
 
     /// <summary>Retains the complete native pose-time domain and its coincident-key playback rule.</summary>

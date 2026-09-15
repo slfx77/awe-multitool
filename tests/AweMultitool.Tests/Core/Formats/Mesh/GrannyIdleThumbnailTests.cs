@@ -4,10 +4,10 @@ using AweMultitool.Core.Formats.Mesh.Conversion;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
-/// <summary>Checks registered animation-only sources and explicit binding without substituting them for model-bearing files.</summary>
+/// <summary>Checks registered idle binding without substituting animation-only sources for model-bearing files.</summary>
 public sealed class GrannyIdleThumbnailTests(TestPaths paths)
 {
-    /// <summary>Registered clips have exact track identities but no mesh; base thumbnails stay at rest unless a separate clip is selected.</summary>
+    /// <summary>Verified class registrations supply an idle while preserving the selected base model and its source-read identity.</summary>
     [CorpusFact]
     public void RegisteredIdleSourcesDoNotImplySelfContainedCharacterModels()
     {
@@ -37,7 +37,14 @@ public sealed class GrannyIdleThumbnailTests(TestPaths paths)
             var request = new ModelPreviewRequest(ModelSource.Granny1, basePath, actor);
             var thumbnail = ModelPreviewBuilder.PrepareThumbnail(request, build.InstalledDir, token);
             Assert.True(thumbnail.Model.HasContent);
-            Assert.Empty(thumbnail.Model.Document!.SkeletalAnimations);
+            Assert.Equal(Path.GetFullPath(basePath), thumbnail.Model.Document!.SourceIdentity);
+            Assert.Equal(Path.GetFullPath(idlePath), thumbnail.Model.Document.AnimationSourceIdentity);
+            Assert.Equal(actor + "idle", Assert.Single(thumbnail.Model.Document.SkeletalAnimations).Name);
+            Assert.Equal(binding, thumbnail.IdleBinding);
+            Assert.Null(thumbnail.UnavailableIdlePath);
+            var explicitThumbnail = ModelPreviewBuilder.PrepareThumbnail(
+                request with { AnimationPath = idlePath }, build.InstalledDir, token);
+            Assert.Equal(thumbnail.ContentHash, explicitThumbnail.ContentHash);
             var paired = ModelPreviewBuilder.Prepare(
                 request with { AnimationPath = idlePath }, cancellationToken: token);
             Assert.True(paired.HasContent);

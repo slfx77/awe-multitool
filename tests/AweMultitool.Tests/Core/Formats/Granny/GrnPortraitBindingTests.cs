@@ -1,0 +1,160 @@
+using System.Numerics;
+using System.Text.Json;
+using AweMultitool.Core.Formats.Granny;
+using AweMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Models;
+
+namespace AweMultitool.Tests.Core.Formats.Granny;
+
+/// <summary>Checks authored facial anchors and posed portrait regions for the two verified Granny actor models.</summary>
+public sealed class GrnPortraitBindingTests(TestPaths paths)
+{
+    /// <summary>Source anatomy determines the face center and front even though the two models face different source axes.</summary>
+    /// <param name="actor">The exact known model and idle prefix.</param>
+    [CorpusTheory]
+    [InlineData("jimmy")]
+    [InlineData("cindy")]
+    public void AuthoredFaceAndShouldersFollowTheEvaluatedPose(string actor)
+    {
+        var model = Load(actor);
+        var scene = Normalize(model);
+        var binding = Assert.IsType<GrnPortraitBinding>(GrnPortraitBinding.TryCreate(model, scene));
+        var skin = Assert.Single(model.Skins);
+        Assert.NotNull(skin.JointNames);
+        using var metadata = JsonDocument.Parse(Assert.IsType<string>(scene.Skins[0].ExtrasJson));
+        Assert.Equal(skin.JointNames, metadata.RootElement.GetProperty("aweJointNames")
+            .EnumerateArray().Select(value => value.GetString()));
+        var nodes = skin.JointNames.Select((name, index) => (Name: name, Node: skin.JointNodeIndices[index]))
+            .ToDictionary(item => item.Name, item => item.Node, StringComparer.Ordinal);
+        foreach (var name in new[] { "Bip01 Head", "Bip01 Neck", "Bip01 L UpperArm", "Bip01 R UpperArm" })
+            Assert.Contains(nodes[name], binding.RegionNodeIndices);
+        foreach (var name in new[] { "Bip01 Spine", "Bip01 L Thigh", "Bip01 R Thigh", "Bip01 L Forearm", "Bip01 R Forearm" })
+            Assert.DoesNotContain(nodes[name], binding.RegionNodeIndices);
+        foreach (var name in nodes.Keys.Where(name => name.StartsWith("hair", StringComparison.Ordinal) ||
+                     name.StartsWith("Bip01 Ponytail", StringComparison.Ordinal)))
+            Assert.Contains(nodes[name], binding.RegionNodeIndices);
+
+        var token = TestContext.Current.CancellationToken;
+        var evaluator = new ScenePoseEvaluator(scene, token);
+        var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, 8 * 1024 * 1024, token);
+        evaluator.EvaluateRest(pose, token);
+        var rest = binding.MeasureFrame(pose, token);
+        // These directions are measured from each source's named facial features, then converted by its Y-up root.
+        var sourceFacing = actor == "jimmy" ? -Vector3.UnitY : Vector3.UnitX;
+        var expectedFacing = Vector3.TransformNormal(sourceFacing, Matrix4x4.CreateRotationX(-MathF.PI / 2));
+        Assert.True(Vector3.Dot(rest.Facing, expectedFacing) > 0.99f);
+        var duration = Assert.IsType<float>(Assert.Single(scene.Animations).DurationSeconds);
+        foreach (var time in new[] { 0f, duration * 0.25f })
+        {
+            evaluator.EvaluateClip(pose, 0, time, token);
+            var frame = binding.MeasureFrame(pose, token);
+            var world = pose.WorldMatrices.Span;
+            var expectedAnchor = (world[nodes["left-eyelid01"]].Translation * 0.5f +
+                                  world[nodes["right-eyelid"]].Translation * 0.5f) * 0.5f +
+                                 (world[nodes["upper-lip"]].Translation * 0.5f +
+                                  world[nodes["lower-lip"]].Translation * 0.5f) * 0.5f;
+            Assert.Equal(expectedAnchor, frame.Region.FaceAnchor);
+            Assert.NotEqual(world[nodes["Bip01 Head"]].Translation, frame.Region.FaceAnchor);
+            Assert.InRange(frame.Facing.LengthSquared(), 0.9999f, 1.0001f);
+            Assert.InRange(frame.Up.LengthSquared(), 0.9999f, 1.0001f);
+            Assert.InRange(MathF.Abs(Vector3.Dot(frame.Facing, frame.Up)), 0, 0.0001f);
+            Assert.True(Vector3.Dot(frame.Facing, frame.Region.FaceAnchor - world[nodes["Bip01 Head"]].Translation) > 0);
+            var bounds = frame.Region.HeadAndShouldersBounds;
+            Assert.True(bounds.Maximum.X > bounds.Minimum.X && bounds.Maximum.Y > bounds.Minimum.Y &&
+                        bounds.Maximum.Z > bounds.Minimum.Z);
+            var allPositions = Enumerable.Range(0, pose.Instances.Count)
+                .SelectMany(index => pose.GetWorldPositions(index).ToArray()).ToArray();
+            var fullHeight = allPositions.Max(position => position.Y) - allPositions.Min(position => position.Y);
+            Assert.True(bounds.Maximum.Y - bounds.Minimum.Y < fullHeight,
+                "The semantic portrait region must exclude the actor's lower body.");
+        }
+    }
+
+    /// <summary>A binding cannot consume another scene's identical indices, and cancellation prevents measurement.</summary>
+    /// <param name="actor">The exact known model and idle prefix.</param>
+    [CorpusTheory]
+    [InlineData("jimmy")]
+    [InlineData("cindy")]
+    public void BindingRejectsForeignPosesAndHonorsCancellation(string actor)
+    {
+        var model = Load(actor);
+        var scene = Normalize(model);
+        var binding = Assert.IsType<GrnPortraitBinding>(GrnPortraitBinding.TryCreate(model, scene));
+        var token = TestContext.Current.CancellationToken;
+        var foreign = new ScenePoseEvaluator(Normalize(model), token);
+        var foreignPose = foreign.CreateWorkspace(0, token);
+        foreign.EvaluateRest(foreignPose, token);
+        Assert.Throws<ArgumentException>(() => binding.MeasureFrame(foreignPose, token));
+        var evaluator = new ScenePoseEvaluator(scene, token);
+        var pose = evaluator.CreateWorkspace(0, token);
+        evaluator.EvaluateClip(pose, 0, 0, token);
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+        Assert.Throws<OperationCanceledException>(() => binding.MeasureFrame(pose, canceled.Token));
+        var before = binding.MeasureFrame(pose, token);
+        evaluator.EvaluateClip(pose, 0, 1, token);
+        evaluator.EvaluateClip(pose, 0, 0, token);
+        var after = binding.MeasureFrame(pose, token);
+        Assert.Equal(before.Region.FaceAnchor, after.Region.FaceAnchor);
+        Assert.Equal(before.Region.HeadAndShouldersBounds.Minimum, after.Region.HeadAndShouldersBounds.Minimum);
+        Assert.Equal(before.Region.HeadAndShouldersBounds.Maximum, after.Region.HeadAndShouldersBounds.Maximum);
+        Assert.Equal(before.Facing, after.Facing);
+        Assert.Equal(before.Up, after.Up);
+    }
+
+    /// <summary>Absent anatomy falls back explicitly while contradictory authored metadata is rejected.</summary>
+    /// <param name="actor">The exact known model and idle prefix.</param>
+    [CorpusTheory]
+    [InlineData("jimmy")]
+    [InlineData("cindy")]
+    public void MissingAndAmbiguousNamesNeverInventAnatomy(string actor)
+    {
+        var model = Load(actor);
+        var scene = Normalize(model);
+        var skin = Assert.Single(model.Skins);
+        Assert.NotNull(skin.JointNames);
+        ReplaceNames(model, null);
+        Assert.Null(GrnPortraitBinding.TryCreate(model, scene));
+        ReplaceNames(model, skin.JointNames.Select(name => name == "Bip01 Head" ? "unidentified" : name).ToArray());
+        Assert.Null(GrnPortraitBinding.TryCreate(model, scene));
+        var ambiguous = skin.JointNames.ToArray();
+        ambiguous[0] = ambiguous[1];
+        ReplaceNames(model, ambiguous);
+        Assert.Throws<InvalidDataException>(() => GrnPortraitBinding.TryCreate(model, scene));
+    }
+
+    /// <summary>Loads only the explicitly named known pair from the existing external corpus.</summary>
+    /// <param name="actor">The verified actor prefix.</param>
+    /// <returns>The prepared original model with its separately authored idle animation.</returns>
+    private ModelDocument Load(string actor)
+    {
+        var build = paths.Build(AweGame.JimmyVsNegatron);
+        Assert.SkipUnless(build is not null, "Jimmy versus Negatron is not staged.");
+        var model = build!.File($"grn/{actor}base.grn");
+        var idle = build.File($"grn/{actor}idle.grn");
+        Assert.SkipUnless(model is not null && idle is not null, $"The {actor} portrait fixtures are unavailable.");
+        return Assert.IsType<ModelDocument>(GrannyModelLoader.Load(model!, animationPath: idle));
+    }
+
+    /// <summary>Adopts the prepared document through production portable native admission.</summary>
+    /// <param name="model">The original prepared model.</param>
+    /// <returns>A new immutable normalized scene.</returns>
+    private static SceneDocument Normalize(ModelDocument model)
+    {
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(model, out var scene, out var reason,
+            TestContext.Current.CancellationToken), reason);
+        return scene;
+    }
+
+    /// <summary>Changes only optional semantic metadata to test absent and ambiguous bindings against unchanged geometry.</summary>
+    /// <param name="model">The private test model.</param><param name="names">The replacement metadata.</param>
+    private static void ReplaceNames(ModelDocument model, IReadOnlyList<string>? names)
+    {
+        var old = model.Skins[0];
+        model.Skins[0] = new ModelSkin
+        {
+            Name = old.Name, JointNodeIndices = old.JointNodeIndices, JointNames = names,
+            InverseBindMatrices = old.InverseBindMatrices, SkeletonRootNodeIndex = old.SkeletonRootNodeIndex
+        };
+    }
+}

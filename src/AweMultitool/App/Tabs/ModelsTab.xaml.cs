@@ -118,12 +118,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private bool _updatingAnimations;
     private readonly HashSet<Task> _pendingPreviews = [];
     private CancellationToken _modelSourceCancellation;
-    private AseNativeModelPresenter? _nativePresenter;
+    private NativeModelPresenter? _nativePresenter;
     private Core.Diagnostics.ViewerParityTrace? _parityTrace;
-    private bool _selectingParitySource;
+    private bool _selectingModelSource;
     private Task? _disposeTask;
     private bool _presentationActive = true;
-    private Func<ModelDocument, BrowserSnapshot, long, Exception, Task>? _nativeFailureFallback;
+    private Func<ModelDocument, BrowserSnapshot?, long, Exception, Task>? _nativeFailureFallback;
     private Func<Task>? _resumeBrowserPreview;
     private long _browserFallbackSerial;
     private bool _browserFallbackLoading;
@@ -233,16 +233,23 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         if (_nativePresenter is not null) throw new InvalidOperationException("Native Models was already configured.");
         _parityTrace = trace;
-        _nativePresenter = new AseNativeModelPresenter(NativeModelView, NativeInspectionText, NativeAnimationControls, NativeCameraControls,
+        _nativePresenter = new NativeModelPresenter(NativeModelView, NativeInspectionText, NativeAnimationControls, NativeCameraControls,
             graphics, Workflow.Window, trace);
         _nativePresenter.PresentationFailed += OnNativePresentationFailed;
     }
 
     /// <summary>Uses the existing folder scan, companion resolution, selection conversion, and native presenter for one explicit fixture.</summary>
-    /// <param name="path">The ASE file in the current workspace folder to select and present.</param>
+    /// <param name="path">The model file in the current workspace folder to select and present.</param>
     /// <exception cref="InvalidOperationException">The source has not been opened, its catalog did not load, or the explicit row cannot be selected.</exception>
-    internal async Task OpenParitySourceAsync(string path)
+    /// <param name="animateOwnAnimation">Explicitly selects this Granny 1 file's own clip.</param>
+    /// <param name="animationPath">Explicit Granny 2 clip; never inferred from nearby files.</param>
+    internal async Task OpenParitySourceAsync(string path, bool animateOwnAnimation = false, string? animationPath = null)
     {
+        if (!Path.GetExtension(path).Equals(".ase", StringComparison.OrdinalIgnoreCase))
+        {
+            await OpenModelFileAsync(path, animateOwnAnimation, animationPath, propagateFailure: true);
+            return;
+        }
         EnsureFolderBinding();
         await using var lease = _folder!.AcquireCurrent() ?? throw new InvalidOperationException("Open the parity source's folder first.");
         await _folder.EnsureLoadedAsync(lease.Snapshot);
@@ -263,9 +270,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
         FilterBox.Text = "";
         ApplyFilter();
-        _selectingParitySource = true;
+        _selectingModelSource = true;
         try { ModelList.SelectedItem = entry; PopulateAnimations(); }
-        finally { _selectingParitySource = false; }
+        finally { _selectingModelSource = false; }
         if (!ReferenceEquals(ModelList.SelectedItem, entry))
             throw new InvalidOperationException("The parity source could not be selected after its catalog loaded.");
         await ShowSelectedAsync(propagateFailure: true);
@@ -372,65 +379,95 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 return;
             }
 
-            ModelEntry entry;
-            if (Path.GetExtension(filePath).Equals(".glb", StringComparison.OrdinalIgnoreCase))
-            {
-                entry = new ModelEntry
-                {
-                    Path = filePath,
-                    DisplayName = Path.GetFileNameWithoutExtension(filePath),
-                    Source = ModelSource.Glb,
-                    IsChild = false,
-                    Summary = "glTF binary"
-                };
-            }
-            else
-            {
-                var info = GrannyModelLoader.Inspect(filePath);
-                if (!info.HasModel)
-                {
-                    throw new InvalidDataException($"{Path.GetFileName(filePath)} does not contain a renderable model.");
-                }
-
-                entry = new ModelEntry
-                {
-                    Path = filePath,
-                    DisplayName = Path.GetFileNameWithoutExtension(filePath),
-                    Source = info.IsGranny2 ? ModelSource.Granny2 : ModelSource.Granny1,
-                    HasOwnAnimation = info.HasOwnAnimation,
-                    IsChild = false,
-                    Summary = GrannySummary(info)
-                };
-            }
-
-            // Admission precedes preview cleanup so a later folder or direct-file request wins,
-            // even when the old viewer's asynchronous clear finishes last.
-            // _scanJob owns cancellation; direct files are independent of Explore and preview lifetimes.
-            await _scanJob.RunOnContextAsync(async _ =>
-            {
-                var request = new object();
-                _catalogStatusRequest = request;
-                status = Workflow.CaptureStatus(() => !_disposed && ReferenceEquals(_catalogStatusRequest, request));
-                _catalogStatus = status;
-                await ResetCatalogue();
-                return entry;
-            }, current =>
-            {
-                if (_disposed || Workflow.IsClosing) return;
-                _all = [current];
-                FolderText.Text = filePath;
-                FolderText.Visibility = Visibility.Visible;
-                FilterBox.Text = "";
-                ApplyFilter();
-                ExportAllButton.IsEnabled = true;
-                ModelList.SelectedItem = current;
-                status.SetStatusResource("Status.ModelsTabxaml.2", Path.GetFileName(filePath));
-            }, CancellationToken.None);
+            await OpenModelFileAsync(filePath);
         }
         catch (Exception ex)
         {
             if (!_disposed && !Workflow.IsClosing) Report(ex, status);
         }
+    }
+
+    /// <summary>Opens one independent prepared model through the same picker and diagnostic-route workflow.</summary>
+    /// <param name="filePath">An explicit Granny or GLB file; the owning Explore source remains independent.</param>
+    /// <param name="animateOwnAnimation">Whether this Granny 1 source's own clip was explicitly requested.</param>
+    /// <param name="animationPath">An explicitly selected Granny 2 clip, never guessed from adjacent files.</param>
+    /// <param name="propagateFailure">Whether a failed initial presentation must fail the diagnostic route.</param>
+    /// <returns>Completion after the latest admitted selection has prepared and adopted its preview.</returns>
+    private async Task OpenModelFileAsync(string filePath, bool animateOwnAnimation = false,
+        string? animationPath = null, bool propagateFailure = false)
+    {
+        var status = Workflow.CaptureStatus(() => !_disposed);
+        ModelEntry entry;
+        if (Path.GetExtension(filePath).Equals(".glb", StringComparison.OrdinalIgnoreCase))
+        {
+            entry = new ModelEntry
+            {
+                Path = filePath,
+                DisplayName = Path.GetFileNameWithoutExtension(filePath),
+                Source = ModelSource.Glb,
+                IsChild = false,
+                Summary = "glTF binary"
+            };
+        }
+        else
+        {
+            var info = GrannyModelLoader.Inspect(filePath);
+            if (!info.HasModel)
+            {
+                throw new InvalidDataException($"{Path.GetFileName(filePath)} does not contain a renderable model.");
+            }
+
+            entry = new ModelEntry
+            {
+                Path = filePath,
+                DisplayName = Path.GetFileNameWithoutExtension(filePath),
+                Source = info.IsGranny2 ? ModelSource.Granny2 : ModelSource.Granny1,
+                HasOwnAnimation = info.HasOwnAnimation,
+                IsChild = false,
+                Summary = GrannySummary(info)
+            };
+        }
+
+        if (animateOwnAnimation && (entry.Source != ModelSource.Granny1 || !entry.HasOwnAnimation || animationPath is not null))
+            throw new ArgumentException("Own animation requires a Granny 1 model with a self-contained clip.");
+        if (animationPath is not null && entry.Source != ModelSource.Granny2)
+            throw new ArgumentException("An explicit animation file requires a Granny 2 model.");
+        entry.ExplicitAnimationPath = animationPath;
+        var selected = false;
+
+        // Admission precedes preview cleanup so a later folder or direct-file request wins,
+        // even when the old viewer's asynchronous clear finishes last.
+        // _scanJob owns cancellation; direct files are independent of Explore and preview lifetimes.
+        await _scanJob.RunOnContextAsync(async _ =>
+        {
+            var request = new object();
+            _catalogStatusRequest = request;
+            status = Workflow.CaptureStatus(() => !_disposed && ReferenceEquals(_catalogStatusRequest, request));
+            _catalogStatus = status;
+            await ResetCatalogue();
+            return entry;
+        }, current =>
+        {
+            if (_disposed || Workflow.IsClosing) return;
+            _all = [current];
+            FolderText.Text = filePath;
+            FolderText.Visibility = Visibility.Visible;
+            FilterBox.Text = "";
+            ApplyFilter();
+            ExportAllButton.IsEnabled = true;
+            _selectingModelSource = true;
+            try
+            {
+                ModelList.SelectedItem = current;
+                PopulateAnimations();
+                if (animateOwnAnimation || animationPath is not null) AnimationCombo.SelectedIndex = 1;
+            }
+            finally { _selectingModelSource = false; }
+            selected = true;
+            status.SetStatusResource("Status.ModelsTabxaml.2", Path.GetFileName(filePath));
+        }, CancellationToken.None);
+        if (selected && !_disposed && !Workflow.IsClosing && ReferenceEquals(ModelList.SelectedItem, entry))
+            await ShowSelectedAsync(propagateFailure);
     }
 
     /// <summary>Admits one folder catalog with its captured source and stable request authority before yielding to preview cleanup.</summary>
@@ -785,7 +822,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="sender">The selection or preview option control.</param><param name="e">The native control event.</param>
     private async void ModelList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_selectingParitySource || _disposed) return;
+        if (_selectingModelSource || _disposed) return;
         IWindowWorkflowServices? status = null;
         try
         {
@@ -816,7 +853,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         IWindowWorkflowServices? status = null;
         try
         {
-            if (!_updatingAnimations && !_selectingParitySource && !_disposed)
+            if (!_updatingAnimations && !_selectingModelSource && !_disposed)
             {
                 var preview = ShowSelectedAsync();
                 status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
@@ -1085,7 +1122,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <summary>Transfers one exact presenter failure to the current selection's tracked fallback callback.</summary>
     /// <param name="document">Original prepared model.</param><param name="snapshot">Original retained source.</param>
     /// <param name="request">Exact shared native request.</param><param name="failure">Observed presentation failure.</param>
-    private void OnNativePresentationFailed(ModelDocument document, BrowserSnapshot snapshot, long request, Exception failure)
+    private void OnNativePresentationFailed(ModelDocument document, BrowserSnapshot? snapshot, long request, Exception failure)
     {
         if (_disposed || _nativeFailureFallback is not { } fallback) return;
         var owner = Volatile.Read(ref _previewCts);
@@ -1230,9 +1267,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             }
 
             ModelViewer.CaptureOptions = captureOptions;
-            if (_nativePresenter is not null && result.Document is { } nativeDocument && sourceLease is not null)
+            if (_nativePresenter is not null && result.Document is { } nativeDocument)
             {
-                var snapshot = sourceLease.Snapshot;
+                var snapshot = sourceLease?.Snapshot;
                 _nativeFailureFallback = (failedDocument, failedSource, request, failure) =>
                     HandleNativeFailureAsync(result, entry, path, cts, snapshot, completion,
                         failedDocument, failedSource, request, failure, status, token);
@@ -1240,7 +1277,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 ModelViewer.Visibility = Visibility.Collapsed;
                 try
                 {
-                    if (await _nativePresenter.TryShowAsync(nativeDocument, sourceLease.Snapshot, token))
+                    if (await _nativePresenter.TryShowAsync(nativeDocument, snapshot, token))
                     {
                         token.ThrowIfCancellationRequested();
                         if (!ReferenceEquals(Volatile.Read(ref _previewCts), cts)) return;
@@ -1314,14 +1351,14 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <returns>Full fallback or deferred-inactive completion, including release of its fresh source lease.</returns>
     /// <param name="status">The original preview status authority retained through native fallback and inactive deferral.</param>
     private async Task HandleNativeFailureAsync(ModelPreviewPreparation result, ModelEntry entry, string path,
-        CancellationTokenSource cts, BrowserSnapshot snapshot, Task initialCompletion,
-        ModelDocument failedDocument, BrowserSnapshot failedSource, long request, Exception failure,
+        CancellationTokenSource cts, BrowserSnapshot? snapshot, Task initialCompletion,
+        ModelDocument failedDocument, BrowserSnapshot? failedSource, long request, Exception failure,
         IWindowWorkflowServices status, CancellationToken token)
     {
         if (!IsCurrentPreparation(result, entry, cts, token, snapshot) ||
             !ReferenceEquals(result.Document, failedDocument) || !ReferenceEquals(snapshot, failedSource) ||
             _nativePresenter?.IsCurrent(failedDocument, snapshot, request) != true) return;
-        await using var lease = snapshot.AcquireLease();
+        await using var lease = snapshot?.AcquireLease();
         try { await initialCompletion; }
         catch (Exception) { return; } // Initial failure already belongs to the existing selection diagnostic boundary.
         if (!IsCurrentPreparation(result, entry, cts, token, snapshot) ||

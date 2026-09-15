@@ -7,14 +7,14 @@ using Slfx77.Multitool.Core.Presentation;
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
 /// <summary>Tests the actual ASE parser/builder/adapter boundary, without asserting native visual parity.</summary>
-public sealed class AseNativePreviewAdmissionTests
+public sealed class NativeModelPreviewAdmissionTests
 {
     /// <summary>The committed fixture retains duplicate placement names and exact Y-up geometry without GLB serialization.</summary>
     [Fact]
     public void RealAseFixtureRetainsGeometryAndDistinctPlacements()
     {
         var document = Fixture();
-        Assert.True(AseNativePreviewAdmission.TryAdapt(document, out var scene, out var reason, TestContext.Current.CancellationToken), reason);
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason, TestContext.Current.CancellationToken), reason);
         Assert.Equal(2, scene.Nodes.Count);
         Assert.Equal(scene.Nodes[0].Name, scene.Nodes[1].Name);
         Assert.Equal(2, scene.Scenes[0].RootNodeIndices.Count);
@@ -23,7 +23,7 @@ public sealed class AseNativePreviewAdmissionTests
         Assert.All(scene.Materials, static material => Assert.Equal(SceneAlphaMode.Opaque, material.AlphaMode));
         Assert.Empty(scene.Animations);
         Assert.Equal(document.SourceIdentity, scene.SourceIdentity);
-        var bounds = AseNativePreviewAdmission.Measure(scene, TestContext.Current.CancellationToken);
+        var bounds = NativeModelPreviewAdmission.Measure(scene, TestContext.Current.CancellationToken);
         Assert.Equal(new Vector3(-3, -1, 0), bounds.Minimum);
         Assert.Equal(new Vector3(3, 1, 0), bounds.Maximum);
     }
@@ -42,7 +42,7 @@ public sealed class AseNativePreviewAdmissionTests
         authored.BaseColor = new Vector4(0.8f, 0.4f, 0.2f, 0.375f);
         authored.DoubleSided = true;
 
-        Assert.True(AseNativePreviewAdmission.TryAdapt(document, out var scene, out var reason,
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
             TestContext.Current.CancellationToken), reason);
         var material = Assert.Single(scene.Materials);
         Assert.Equal(expectedMode, material.AlphaMode);
@@ -99,7 +99,7 @@ public sealed class AseNativePreviewAdmissionTests
             case "missing-image": document.Materials[0].TextureIndex = 12; break;
             case "sky": document.Nodes.Add(new ModelNode { Name = "extension", Sky = true }); break;
         }
-        Assert.False(AseNativePreviewAdmission.TryAdapt(document, out var scene, out var reason, TestContext.Current.CancellationToken));
+        Assert.False(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason, TestContext.Current.CancellationToken));
         Assert.Null(scene);
         Assert.False(string.IsNullOrWhiteSpace(reason));
     }
@@ -110,7 +110,7 @@ public sealed class AseNativePreviewAdmissionTests
     {
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        Assert.Throws<OperationCanceledException>(() => AseNativePreviewAdmission.TryAdapt(
+        Assert.Throws<OperationCanceledException>(() => NativeModelPreviewAdmission.TryAdapt(
             new ModelDocument { Name = "other-format" }, out _, out _, cancellation.Token));
     }
 
@@ -119,7 +119,7 @@ public sealed class AseNativePreviewAdmissionTests
     public void AdaptedGeometryDoesNotBorrowMutableBuilderBuffers()
     {
         var document = Fixture();
-        Assert.True(AseNativePreviewAdmission.TryAdapt(document, out var scene, out _, TestContext.Current.CancellationToken));
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out _, TestContext.Current.CancellationToken));
         var original = scene.Meshes[0].Primitives[0].Vertices[0].Position;
         document.Meshes[0].Primitives[0].Vertices[0] = new ModelVertex(new Vector3(999), Vector3.UnitZ, Vector4.One, Vector2.Zero);
         Assert.Equal(original, scene.Meshes[0].Primitives[0].Vertices[0].Position);
@@ -132,9 +132,9 @@ public sealed class AseNativePreviewAdmissionTests
     [InlineData(2.5f)]
     public void SharedFramingContainsTheActualFixture(float aspect)
     {
-        Assert.True(AseNativePreviewAdmission.TryAdapt(Fixture(), out var scene, out _, TestContext.Current.CancellationToken));
-        var bounds = AseNativePreviewAdmission.Measure(scene, TestContext.Current.CancellationToken);
-        var camera = AseNativePreviewAdmission.Frame(bounds, aspect);
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(Fixture(), out var scene, out _, TestContext.Current.CancellationToken));
+        var bounds = NativeModelPreviewAdmission.Measure(scene, TestContext.Current.CancellationToken);
+        var camera = NativeModelPreviewAdmission.Frame(bounds, aspect);
         var frame = camera.CreateFrame(aspect, 1);
         foreach (var vertex in scene.Meshes.SelectMany(static mesh => mesh.Primitives).SelectMany(static primitive => primitive.Vertices))
         {

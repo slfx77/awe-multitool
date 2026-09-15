@@ -5,18 +5,19 @@ using Slfx77.Multitool.Core.Presentation;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Admits unlit rigid and exact-pose morph ASE scenes supported by the shared native renderer.</summary>
+/// <summary>Admits unlit ASE and Granny scenes whose deformation is represented by the shared native renderer.</summary>
 /// <remarks>Opaque, cutout and straight-alpha blended materials retain their authored mode and cutoff.
 /// Blended draws use the shared renderer's back-to-front primitive ordering, not per-triangle sorting;
 /// intersecting transparent geometry therefore retains that rendering limitation. Additive and lit
-/// materials still require the existing viewer. Morph playback retains absolute ASE pose times and
-/// position deltas; skeletal deformation and native node extensions remain separate capabilities.</remarks>
-internal static class AseNativePreviewAdmission
+/// materials still require the existing viewer. ASE playback retains absolute pose times and position
+/// deltas; Granny playback retains complete skin bindings and selected skeletal or matrix clips.
+/// Billboard, sky, flipbook and other game-specific node behavior remain separate capabilities.</remarks>
+internal static class NativeModelPreviewAdmission
 {
     /// <summary>The versioned application admission policy, independent of renderer availability or visual parity.</summary>
-    internal const string Profile = "awt-ase-unlit-morph-alpha-v3";
+    internal const string Profile = "awt-unlit-ase-granny-v4";
 
-    /// <summary>Copies the existing normalized ASE document without an interchange round trip.</summary>
+    /// <summary>Copies the existing normalized model document without an interchange round trip.</summary>
     /// <param name="document">The existing game builder's output, including resolved texture bytes.</param>
     /// <param name="scene">Owned shared document only when the entire pilot policy is admitted.</param>
     /// <param name="reason">An explicit fallback reason, or null when admitted.</param>
@@ -29,10 +30,12 @@ internal static class AseNativePreviewAdmission
         cancellationToken.ThrowIfCancellationRequested();
         scene = null;
         reason = null;
-        if (document.SourceKind != ModelSourceKind.Ase) reason = "Only ASE is admitted by this native pilot.";
+        if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Granny1 or ModelSourceKind.Granny2))
+            reason = "This producer has no integrated native Models adapter.";
         else if (document.Scenes.Count > 1) reason = "Multiple scene selection is not integrated in the native pilot.";
-        else if (document.SkeletalAnimations.Count != 0 || document.Skins.Count != 0)
-            reason = "Skins and skeletal animation remain on the existing viewer until native playback parity is verified.";
+        else if (document.SourceKind == ModelSourceKind.Ase &&
+                 (document.SkeletalAnimations.Count != 0 || document.Skins.Count != 0))
+            reason = "The ASE producer does not define skeletal bindings.";
         else if (document.Materials.Any(static material => !material.Unlit))
             reason = "The native Models profile requires explicitly unlit materials.";
         else if (document.Materials.Any(static material => material.AlphaMode is not
@@ -45,7 +48,7 @@ internal static class AseNativePreviewAdmission
                      (uint)index >= (uint)document.Textures.Count))
             reason = "An unresolved texture reference cannot be silently omitted by the native pilot.";
         if (reason is not null) return false;
-        if (!AseNeutralSceneAdapter.TryAdapt(document, out scene, out reason, cancellationToken)) return false;
+        if (!ModelNeutralSceneAdapter.TryAdapt(document, out scene, out reason, cancellationToken)) return false;
         if (document.Animation is not null && scene.Animations.Count == 0)
         {
             scene = null;
@@ -58,7 +61,7 @@ internal static class AseNativePreviewAdmission
     /// <summary>Measures the selected indexed rest pose through the shared evaluator with a bounded scratch payload.</summary>
     /// <param name="scene">The exact shared document submitted to rendering.</param>
     /// <param name="cancellationToken">Cancellation checked while validating, sampling, and measuring.</param>
-    /// <returns>Finite world bounds in the existing ASE builder's right-handed Y-up coordinates.</returns>
+    /// <returns>Finite world bounds in the existing model builder's right-handed Y-up coordinates.</returns>
     /// <exception cref="InvalidDataException">The selected scene contains no drawable indexed geometry.</exception>
     internal static Bounds3 Measure(SceneDocument scene, CancellationToken cancellationToken)
     {
@@ -66,10 +69,10 @@ internal static class AseNativePreviewAdmission
         var pose = evaluator.CreateWorkspace(0, 128L * 1024 * 1024, cancellationToken);
         evaluator.EvaluateRest(pose, cancellationToken);
         return ScenePoseBounds.Measure(pose, cancellationToken) ??
-            throw new InvalidDataException("The native ASE scene has no indexed geometry.");
+            throw new InvalidDataException("The native model scene has no indexed geometry.");
     }
 
-    /// <summary>Frames ASE coordinates using shared camera mathematics and an explicit application orbit policy.</summary>
+    /// <summary>Frames model coordinates using shared camera mathematics and an explicit application orbit policy.</summary>
     /// <param name="bounds">Measured indexed geometry bounds, without an inferred game-unit conversion.</param>
     /// <param name="aspect">Positive actual viewport width divided by height.</param>
     /// <returns>The initial camera consumed unchanged by the shared native mouse controller.</returns>

@@ -64,7 +64,7 @@ public static class GrannyModelLoader
                     modelTree,
                     modelName,
                     textureName => textureLibrary.Resolve(
-                        modelPath, textureName, false))
+                        modelPath, textureName, false), sourceIdentity: Path.GetFullPath(modelPath))
                 : BuildAnimatedGranny2(
                     modelTree, modelPath, modelName, animationPath, textureLibrary);
 
@@ -96,7 +96,7 @@ public static class GrannyModelLoader
             GrannyFile.Parse(modelData, Path.GetFileName(modelPath)),
             modelName,
             textureName => textureLibrary.Resolve(modelPath, textureName),
-            animateOwnAnimation);
+            animateOwnAnimation, sourceIdentity: Path.GetFullPath(modelPath));
         if (animateOwnAnimation &&
             (granny1Document is null || !HasAnimationChannels(granny1Document)))
         {
@@ -176,7 +176,8 @@ public static class GrannyModelLoader
             animationTree,
             modelName,
             textureName => textureLibrary.Resolve(
-                modelPath, textureName, false));
+                modelPath, textureName, false), sourceIdentity: Path.GetFullPath(modelPath),
+            animationSourceIdentity: Path.GetFullPath(animationPath));
     }
 
     private static Gr2TypeTree ParseGranny2(byte[] data, string path)

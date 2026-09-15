@@ -15,25 +15,42 @@ public static class Gr2ModelBuilder
         Vector3.One);
 
     /// <summary>Builds the canonical model instances carried by a Granny 2 file.</summary>
+    /// <param name="tree">The parsed model type tree.</param>
+    /// <param name="name">The document's display name.</param>
+    /// <param name="resolveTexture">Optional application texture lookup.</param>
+    /// <param name="decodeProprietaryTexture">Optional game-specific embedded texture decoder.</param>
+    /// <param name="sourceIdentity">Optional exact identity supplied by the source owner.</param>
+    /// <returns>The converted model, or null when no renderable meshes exist.</returns>
     public static ModelDocument? Build(
         Gr2TypeTree tree,
         string name,
         Func<string, ModelTexture?>? resolveTexture = null,
-        Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture = null)
+        Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture = null,
+        string? sourceIdentity = null)
     {
-        return BuildCore(tree, name, resolveTexture, decodeProprietaryTexture, null);
+        return BuildCore(tree, name, resolveTexture, decodeProprietaryTexture, null, sourceIdentity);
     }
 
     /// <summary>
     ///     Builds the canonical model instances and binds animations from an explicitly supplied
     ///     Granny 2 file by exact track-group/skeleton and transform-track/bone names.
     /// </summary>
+    /// <param name="modelTree">The parsed model type tree.</param>
+    /// <param name="animationTree">The explicitly selected animation type tree.</param>
+    /// <param name="name">The document's display name.</param>
+    /// <param name="resolveTexture">Optional application texture lookup.</param>
+    /// <param name="decodeProprietaryTexture">Optional game-specific embedded texture decoder.</param>
+    /// <param name="sourceIdentity">Optional exact model identity.</param>
+    /// <param name="animationSourceIdentity">Optional exact identity of the selected animation source.</param>
+    /// <returns>The converted model and matched channels, or null when no renderable meshes exist.</returns>
     public static ModelDocument? Build(
         Gr2TypeTree modelTree,
         Gr2TypeTree animationTree,
         string name,
         Func<string, ModelTexture?>? resolveTexture = null,
-        Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture = null)
+        Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture = null,
+        string? sourceIdentity = null,
+        string? animationSourceIdentity = null)
     {
         ArgumentNullException.ThrowIfNull(animationTree);
         return BuildCore(
@@ -41,7 +58,7 @@ public static class Gr2ModelBuilder
             name,
             resolveTexture,
             decodeProprietaryTexture,
-            Gr2AnimationReader.Read(animationTree));
+            Gr2AnimationReader.Read(animationTree), sourceIdentity, animationSourceIdentity);
     }
 
     /// <summary>Test seam for already validated semantic animation records.</summary>
@@ -53,12 +70,23 @@ public static class Gr2ModelBuilder
         return BuildCore(modelTree, name, null, null, sourceAnimations);
     }
 
+    /// <summary>Builds canonical instances while retaining explicit producer and supplied source identities.</summary>
+    /// <param name="tree">Parsed model objects.</param>
+    /// <param name="name">Document label.</param>
+    /// <param name="resolveTexture">Optional external texture lookup.</param>
+    /// <param name="decodeProprietaryTexture">Optional embedded texture decoder.</param>
+    /// <param name="sourceAnimations">Optional explicitly selected semantic clips.</param>
+    /// <param name="sourceIdentity">Exact model identity, when supplied by the owner.</param>
+    /// <param name="animationSourceIdentity">Exact selected animation identity, when available.</param>
+    /// <returns>The normalized model or null without renderable geometry.</returns>
     private static ModelDocument? BuildCore(
         Gr2TypeTree tree,
         string name,
         Func<string, ModelTexture?>? resolveTexture,
         Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture,
-        IReadOnlyList<Gr2AnimationClip>? sourceAnimations)
+        IReadOnlyList<Gr2AnimationClip>? sourceAnimations,
+        string? sourceIdentity = null,
+        string? animationSourceIdentity = null)
     {
         ArgumentNullException.ThrowIfNull(tree);
         ArgumentNullException.ThrowIfNull(name);
@@ -75,7 +103,11 @@ public static class Gr2ModelBuilder
             return null;
         }
 
-        var document = new ModelDocument { Name = name };
+        var document = new ModelDocument
+        {
+            Name = name, SourceKind = ModelSourceKind.Granny2, SourceIdentity = sourceIdentity,
+            AnimationSourceIdentity = animationSourceIdentity
+        };
         var context = new BuildContext(
             tree, document, resolveTexture, decodeProprietaryTexture, sourceAnimations);
         var placements = new List<int>();

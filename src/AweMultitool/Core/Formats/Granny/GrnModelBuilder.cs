@@ -78,11 +78,13 @@ public static class GrnModelBuilder
     ///     sibling files stays at its bind pose: retargeting one skeleton's clip onto another cannot be done
     ///     correctly without the bone names this format does not record, so it is not attempted.
     /// </param>
+    /// <param name="sourceIdentity">Optional exact source identity supplied by a file/session owner.</param>
     public static ModelDocument? Build(
         GrannyFile grn,
         string name,
         Func<string, ModelTexture?>? resolveTexture = null,
-        bool animate = false)
+        bool animate = false,
+        string? sourceIdentity = null)
     {
         ArgumentNullException.ThrowIfNull(grn);
         var body = grn.Body;
@@ -97,7 +99,7 @@ public static class GrnModelBuilder
             return null;
         }
 
-        var document = new ModelDocument { Name = name };
+        var document = new ModelDocument { Name = name, SourceKind = ModelSourceKind.Granny1, SourceIdentity = sourceIdentity };
         var (skin, rootBone, restTrs) = BuildSkeleton(document, bones);
         document.Skins.Add(skin);
 
@@ -847,6 +849,8 @@ public static class GrnModelBuilder
         }
 
         var trackOfBone = MatchTracksToBones(rest, clip.Tracks);
+        if (clip.Tracks.Any(static track => track.Scales.Count > 0))
+            document.NativePreviewLimitations.Add("Granny 1 scale/shear animation is not represented by the current game builder.");
         var animation = new ModelSkeletalAnimation { Name = name, Duration = clip.Duration };
         for (var bone = 0; bone < rest.Length; bone++)
         {
@@ -1286,10 +1290,12 @@ public static class GrnModelBuilder
                 }
             }
 
-            var strongest = decoded
+            var complete = decoded
                 .GroupBy(static influence => influence.Bone)
                 .Select(static group => (Bone: group.Key, Weight: group.Sum(static influence => influence.Weight)))
                 .Where(static influence => float.IsFinite(influence.Weight) && influence.Weight > 0f)
+                .ToArray();
+            var strongest = complete
                 .OrderByDescending(static influence => influence.Weight)
                 .Take(4)
                 .ToArray();
@@ -1309,10 +1315,23 @@ public static class GrnModelBuilder
 
             bindings[v] = new ModelVertexSkin(
                 new Vector4(joints[0], joints[1], joints[2], joints[3]),
-                new Vector4(weights[0], weights[1], weights[2], weights[3]));
+                new Vector4(weights[0], weights[1], weights[2], weights[3]))
+            {
+                AllInfluences = complete.Length > 4 ? CompleteInfluences(complete) : null
+            };
         }
 
         return bindings;
+    }
+
+    /// <summary>Normalizes the complete mapped binding before the legacy exporter selects four joints.</summary>
+    /// <param name="influences">All finite positive, merged palette entries in first-occurrence order.</param>
+    /// <returns>An owned read-only binding whose full weight sum is one.</returns>
+    private static IReadOnlyList<ModelVertexInfluence> CompleteInfluences((int Bone, float Weight)[] influences)
+    {
+        var total = influences.Sum(static influence => (double)influence.Weight);
+        return Array.AsReadOnly(influences.Select(influence =>
+            new ModelVertexInfluence(influence.Bone, (float)(influence.Weight / total))).ToArray());
     }
 
     private static int MapSkinBone(int paletteSlot, int boneCount, IReadOnlyList<int>? bonePalette)

@@ -21,7 +21,7 @@ public sealed class AseNativeAnimationTests
         var document = Build(Object("moving-apex",
             (0, new Vector3(0, 0, 2)), (4800, new Vector3(-1.5f, 0, 1)),
             (9600, new Vector3(1.5f, 0, 0.5f))));
-        Assert.True(AseNativePreviewAdmission.TryAdapt(document, out var scene, out var reason,
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
             TestContext.Current.CancellationToken), reason);
         var clip = Assert.Single(scene.Animations);
         Assert.Equal("pose-fixture", clip.Name);
@@ -58,7 +58,7 @@ public sealed class AseNativeAnimationTests
         Assert.Equal(2f, document.Animation!.FrameTimes[^1]);
         document.Nodes.Add(new ModelNode { Name = "same", MeshIndex = 0 });
         document.Scenes[0].RootNodeIndices.Add(2);
-        Assert.True(AseNativePreviewAdmission.TryAdapt(document, out var scene, out var reason,
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
             TestContext.Current.CancellationToken), reason);
         var clip = Assert.Single(scene.Animations);
         Assert.Equal(5f, clip.DurationSeconds);
@@ -97,7 +97,7 @@ public sealed class AseNativeAnimationTests
             Assert.Equal(index, parsedFrames[index + 1].Vertices[2].X);
         }
         var document = AseSceneBuilder.Build(parsed);
-        Assert.True(AseNativePreviewAdmission.TryAdapt(document, out var scene, out var reason,
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
             TestContext.Current.CancellationToken), reason);
         var clip = Assert.Single(scene.Animations);
         Assert.Equal(2f, clip.DurationSeconds);

@@ -16,7 +16,7 @@ public sealed class ModelPreviewPreparationTests
         Assert.Same(document, preparation.Document);
         Assert.True(preparation.HasContent);
         Assert.Equal(document.TriangleCount, preparation.Triangles);
-        Assert.True(AseNativePreviewAdmission.TryAdapt(preparation.Document!, out var scene, out var reason,
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(preparation.Document!, out var scene, out var reason,
             TestContext.Current.CancellationToken), reason);
         Assert.Equal(2, scene.Nodes.Count);
         Assert.Equal(2, scene.Scenes[0].RootNodeIndices.Count);

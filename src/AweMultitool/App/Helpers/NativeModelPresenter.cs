@@ -14,10 +14,10 @@ using Slfx77.Multitool.WinUI.Workflows;
 
 namespace AweMultitool;
 
-/// <summary>Connects AWT's ASE adapter to the shared native view, mouse controller, and exact scene inspection.</summary>
+/// <summary>Connects AWE's normalized model adapter to the shared native view, mouse controller, and exact scene inspection.</summary>
 /// <remarks>This capability-admitted presenter supplies application policy only. Rendering, camera gestures, picking,
 /// source retirement, and stale click rejection remain shared implementations.</remarks>
-internal sealed class AseNativeModelPresenter : IAsyncDisposable
+internal sealed class NativeModelPresenter : IAsyncDisposable
 {
     private readonly NativeSceneView _view;
     private readonly NativeSceneCameraInput _input;
@@ -40,7 +40,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
     /// <summary>Reports one current adopted request's rendering failure on the UI dispatcher.</summary>
     /// <remarks>The observer owns and tracks fallback work. The model, snapshot and request identify the failed attempt;
     /// no source lease transfers through this event, and cancellation or retirement does not raise it.</remarks>
-    internal event Action<ModelDocument, BrowserSnapshot, long, Exception>? PresentationFailed;
+    internal event Action<ModelDocument, BrowserSnapshot?, long, Exception>? PresentationFailed;
 
     /// <summary>Binds window-owned graphics to a persistent Models viewport without opening a device yet.</summary>
     /// <param name="view">The retained native Models view on its owning UI thread.</param>
@@ -51,7 +51,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
     /// <param name="window">The containing window's borrowed localization and diagnostic services.</param>
     /// <param name="trace">Optional borrowed developer trace; ordinary previews perform no trace serialization.</param>
     /// <exception cref="ArgumentNullException">Required controls or window services are null.</exception>
-    internal AseNativeModelPresenter(NativeSceneView view, TextBlock details,
+    internal NativeModelPresenter(NativeSceneView view, TextBlock details,
         NativeSceneAnimationControls animationControls, NativeSceneCameraControls cameraControls, Direct3D12Graphics graphics, IWindowWorkflowServices window, ViewerParityTrace? trace = null)
     {
         ArgumentNullException.ThrowIfNull(window);
@@ -77,11 +77,11 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
     }
 
     /// <summary>Admits and prepares the exact shared document, retaining the existing Explore generation inside its factory.</summary>
-    /// <param name="document">The existing ASE conversion output; GLB bytes are never an input to this presenter.</param>
-    /// <param name="snapshot">The exact Explore source retained during conversion.</param>
+    /// <param name="document">The existing ASE or Granny conversion output; GLB bytes are never an input to this presenter.</param>
+    /// <param name="snapshot">The exact Explore source retained during conversion, or null for a fully prepared independent file.</param>
     /// <param name="cancellationToken">Linked selection and source-generation cancellation.</param>
     /// <returns>True after native adoption and mouse binding; presentation acknowledgement is recorded separately.</returns>
-    internal async Task<bool> TryShowAsync(ModelDocument document, BrowserSnapshot snapshot,
+    internal async Task<bool> TryShowAsync(ModelDocument document, BrowserSnapshot? snapshot,
         CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -93,17 +93,18 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
         _layoutCompletion?.TrySetCanceled();
         var admitted = await Task.Run(() =>
         {
-            var accepted = AseNativePreviewAdmission.TryAdapt(document, out var scene, out var reason, cancellationToken);
-            var bounds = accepted ? AseNativePreviewAdmission.Measure(scene!, cancellationToken) : null;
+            var accepted = NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason, cancellationToken);
+            var bounds = accepted ? NativeModelPreviewAdmission.Measure(scene!, cancellationToken) : null;
             return (Accepted: accepted, Scene: scene, Reason: reason, Bounds: bounds);
         }, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         RequireCurrent(operation, cancellationToken);
         _trace?.Record("admission", new
         {
-            profile = AseNativePreviewAdmission.Profile, admitted.Accepted, admitted.Reason,
-            document.SourceIdentity, sourceGeneration = snapshot.Generation,
-            documentFlow = "AseSceneBuilder -> AseNeutralSceneAdapter -> NativeSceneInput",
+            profile = NativeModelPreviewAdmission.Profile, admitted.Accepted, admitted.Reason,
+            document.SourceIdentity, sourceGeneration = snapshot?.Generation,
+            documentFlow = "ModelDocument -> ModelNeutralSceneAdapter -> NativeSceneInput",
+            producer = document.SourceKind.ToString(),
             visualParity = "not-assessed"
         });
         if (!admitted.Accepted) return false;
@@ -113,7 +114,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
         // The mounted Models grid supplies its actual layout aspect. Resize thereafter is handled
         // by the shared view; it does not regenerate the camera or discard the orbit pivot.
         var aspect = await WaitForAspectAsync(operation, cancellationToken);
-        var camera = AseNativePreviewAdmission.Frame(admitted.Bounds!, aspect);
+        var camera = NativeModelPreviewAdmission.Frame(admitted.Bounds!, aspect);
         var appearance = new NativeSceneAppearance(camera.Pose, camera.Lens, new Vector3(0.04f),
             Vector3.UnitY, 1, Vector3.One);
         var sceneDocument = admitted.Scene!;
@@ -130,7 +131,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
             return false;
         }
         var radius = (float)Math.Max(admitted.Bounds!.Radius, 0.01);
-        var eyeHeight = radius * 0.034f; // Existing standalone ASE preview policy; levels supply game body units.
+        var eyeHeight = radius * 0.034f; // Existing standalone model preview policy; levels supply game body units.
         var unitScale = eyeHeight / 112f;
         var motion = new CameraMotionOptions(Vector3.UnitY, unitScale,
             flySpeed: radius * 0.6f / unitScale, walkSpeed: eyeHeight * 3.5f / unitScale,
@@ -174,9 +175,12 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
     }
 
     /// <summary>Acquires source retention only after shared preparation actually invokes this factory.</summary>
-    private async Task<NativeSceneInput> AcquireAsync(SceneDocument document, BrowserSnapshot snapshot, CancellationToken token)
+    private async Task<NativeSceneInput> AcquireAsync(SceneDocument document, BrowserSnapshot? snapshot, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        // Direct files have already been decoded into owned scene/image arrays. Their selection
+        // cancellation remains authoritative; no unrelated Explore source is acquired.
+        if (snapshot is null) return new NativeSceneInput(document, 0);
         var lease = snapshot.AcquireLease();
         ObservedNativeSourceLease? observed = null;
         try
@@ -304,11 +308,11 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
             try { _trace?.Record("inspection-failure", new { failure = exception.ToString() }); }
             catch (Exception traceFailure)
             {
-                _window.ReportFailure(nameof(AseNativeModelPresenter),
+                _window.ReportFailure(nameof(NativeModelPresenter),
                     new AggregateException("Inspection failure reporting failed.", exception, traceFailure));
                 return;
             }
-            _window.ReportFailure(nameof(AseNativeModelPresenter), exception);
+            _window.ReportFailure(nameof(NativeModelPresenter), exception);
         }
     }
 
@@ -321,13 +325,13 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
 
     /// <summary>Checks exact adopted model, source, attempt and renderer authority before deferred fallback starts.</summary>
     /// <param name="document">The original normalized application model from the failure event.</param>
-    /// <param name="snapshot">The exact Explore source snapshot, not just its display name or generation.</param>
+    /// <param name="snapshot">The exact Explore snapshot, or null for this independently prepared file selection.</param>
     /// <param name="requestIdentity">The shared renderer request captured after native adoption.</param>
     /// <returns>Whether this uncanceled attempt still owns the matching native document on the UI thread.</returns>
-    internal bool IsCurrent(ModelDocument document, BrowserSnapshot snapshot, long requestIdentity)
+    internal bool IsCurrent(ModelDocument document, BrowserSnapshot? snapshot, long requestIdentity)
     {
         if (_disposed || _adoptedOperation != _operation || _adoptedCancellation.IsCancellationRequested ||
-            snapshot.CancellationToken.IsCancellationRequested || !ReferenceEquals(document, _adoptedModel) ||
+            snapshot?.CancellationToken.IsCancellationRequested == true || !ReferenceEquals(document, _adoptedModel) ||
             !ReferenceEquals(snapshot, _adoptedSource) || requestIdentity != _adoptedRequest)
         {
             return false;
@@ -341,8 +345,8 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
     /// <summary>Signals at most once for a failed adopted request; normal cancellation and retired scenes have no authority.</summary>
     private void ObservePresentationFailure()
     {
-        if (_failureReported || _adoptedModel is not { } model || _adoptedSource is not { } source ||
-            !IsCurrent(model, source, _adoptedRequest))
+        if (_failureReported || _adoptedModel is not { } model ||
+            !IsCurrent(model, _adoptedSource, _adoptedRequest))
         {
             return;
         }
@@ -354,7 +358,7 @@ internal sealed class AseNativeModelPresenter : IAsyncDisposable
         }
 
         _failureReported = true;
-        PresentationFailed?.Invoke(model, source, _adoptedRequest, failure);
+        PresentationFailed?.Invoke(model, _adoptedSource, _adoptedRequest, failure);
     }
 
     /// <summary>Revokes the prior event's borrowed identities before a new attempt or retirement can invoke callbacks.</summary>

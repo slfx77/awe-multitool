@@ -17,6 +17,12 @@ public sealed class ModelDocument
     /// <summary>The exact source identity supplied by the parser, when available; no filename inference is performed.</summary>
     public string? SourceIdentity { get; init; }
 
+    /// <summary>An explicitly selected external animation source, distinct from the model's identity.</summary>
+    public string? AnimationSourceIdentity { get; init; }
+
+    /// <summary>Source behaviors not represented by this document's normalized channels; native admission must report them.</summary>
+    public List<string> NativePreviewLimitations { get; } = [];
+
     public List<ModelScene> Scenes { get; } = [];
 
     public List<ModelNode> Nodes { get; } = [];

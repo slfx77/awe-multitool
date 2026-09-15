@@ -201,11 +201,12 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             }
             if (App.ViewerParity is { } parity)
             {
-                await Workspace.OpenFolderAsync(Path.GetDirectoryName(parity.SourcePath)!);
+                if (Path.GetExtension(parity.SourcePath).Equals(".ase", StringComparison.OrdinalIgnoreCase))
+                    await Workspace.OpenFolderAsync(Path.GetDirectoryName(parity.SourcePath)!);
                 if (_closed) return;
                 _shell!.SelectRoute("Models");
                 SynchronizeExploreNavigation();
-                await ModelsTabContent.OpenParitySourceAsync(parity.SourcePath);
+                await ModelsTabContent.OpenParitySourceAsync(parity.SourcePath, parity.AnimateOwnAnimation, parity.AnimationPath);
             }
             else if (App.StartupSource is { } source) await Workspace.OpenSourceAsync(source);
         }
@@ -273,7 +274,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 schema = "awt-viewer-parity-v1", parity.SourcePath,
                 sharedCommit = Core.Diagnostics.ViewerParityTrace.ReadSourceCommit(
                     typeof(Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics).Assembly),
-                admissionProfile = Core.Formats.Mesh.Conversion.AseNativePreviewAdmission.Profile,
+                admissionProfile = Core.Formats.Mesh.Conversion.NativeModelPreviewAdmission.Profile,
                 nativeRendering = "interactive-candidate", visualParity = "not-assessed",
                 nativeReadback = "not-integrated", captureBackend = "existing-WebView2-command-preserved"
             });

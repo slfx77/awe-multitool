@@ -72,9 +72,9 @@ internal static class NativeModelPreviewAdmission
     internal static Bounds3 Measure(SceneDocument scene, CancellationToken cancellationToken)
     {
         var evaluator = new ScenePoseEvaluator(scene, cancellationToken);
-        var pose = evaluator.CreateWorkspace(0, 128L * 1024 * 1024, cancellationToken);
+        var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, 128L * 1024 * 1024, cancellationToken);
         evaluator.EvaluateRest(pose, cancellationToken);
-        return new ScenePresentationWorkspace(scene, 0, cancellationToken).MeasureBounds(pose, cancellationToken) ??
+        return new ScenePresentationWorkspace(scene, scene.DefaultSceneIndex, cancellationToken).MeasureBounds(pose, cancellationToken) ??
             throw new InvalidDataException("The native model scene has no indexed world geometry outside sky, billboard and flipbook subtrees.");
     }
 

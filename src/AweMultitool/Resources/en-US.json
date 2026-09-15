@@ -1,4 +1,6 @@
 {
+  "NativeModels.GlbUnsupported": "This GLB uses the existing viewer because native rendering does not support: {0} Original GLB bytes are preserved for export.",
+  "NativeModels.GlbDirect": "The GLB is imported directly into the shared scene viewer. Original GLB bytes are preserved for export.",
   "Scripts.Details.LevelCaption": "level id '{0}'",
   "Scripts.Details.Count": "{0:N0}",
   "Scripts.Details.LevelNote": "Select an object to see its wiring: the links it makes, and who points back at it.",

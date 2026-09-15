@@ -2,6 +2,7 @@ using AweMultitool.Core.Diagnostics;
 using AweMultitool.Core.CommandLine;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.WinUI.Workflows;
@@ -18,6 +19,10 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <summary>Reports the exact adopted application model, browser snapshot and native request that failed.</summary>
     /// <remarks>Observers track their fallback work; no source lease transfers through this notification.</remarks>
     internal event Action<ModelDocument, BrowserSnapshot?, long, Exception>? PresentationFailed;
+    /// <summary>Reports a failed imported GLB without substituting an application model identity.</summary>
+    internal event Action<SceneDocument, BrowserSnapshot?, long, Exception>? SharedPresentationFailed;
+    /// <summary>Gets the explicit capability reason when the most recent imported GLB was not admitted.</summary>
+    internal string? ImportedUnsupportedReason { get; private set; }
 
     /// <summary>Creates the shared presenter around the pane's retained native controls and borrowed window services.</summary>
     /// <param name="preview">The retained shared viewport, camera, animation and inspection composition.</param>
@@ -49,6 +54,42 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     internal Task<bool> TryShowAsync(ModelDocument document, BrowserSnapshot? snapshot,
         NativeCaptureCommand captureCommand, CancellationToken cancellationToken) =>
         TryShowAsync(document, snapshot, false, null, null, captureCommand, cancellationToken);
+
+    /// <summary>Feeds a retained GLB scene directly into Shared while preserving its source lease, clips and capture recipe.</summary>
+    /// <param name="scene">The complete imported shared scene.</param>
+    /// <param name="snapshot">The existing browser source, or null for an independently opened GLB.</param>
+    /// <param name="captureCommand">The exact original GLB input for copied native state replay.</param>
+    /// <param name="cancellationToken">Source and selected-row lifetime.</param>
+    /// <returns>Whether native binding succeeded; ImportedUnsupportedReason distinguishes capability rejection from resource failure.</returns>
+    internal Task<bool> TryShowAsync(SceneDocument scene, BrowserSnapshot? snapshot,
+        NativeCaptureCommand captureCommand, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        ImportedUnsupportedReason = null;
+        return _presenter.TryShowAsync(async token =>
+        {
+            var admitted = await Task.Run(() =>
+            {
+                if (!NativeGlbAdmission.TryAdmit(scene, null, false, out var reason, token))
+                    return (Bounds: (Slfx77.Multitool.Core.Presentation.Bounds3?)null, Reason: reason);
+                try { NativeCapture.ValidateImportedMaterials(scene, null, token); }
+                catch (NotSupportedException failure) { return (Bounds: (Slfx77.Multitool.Core.Presentation.Bounds3?)null, Reason: failure.Message); }
+                return (Bounds: NativeModelPreviewAdmission.Measure(scene, token), Reason: (string?)null);
+            }, token);
+            token.ThrowIfCancellationRequested();
+            ImportedUnsupportedReason = admitted.Reason;
+            _trace?.Record("admission", new
+            {
+                profile = "awt-imported-glb", Accepted = admitted.Bounds is not null, admitted.Reason,
+                scene.SourceIdentity, sourceGeneration = snapshot?.Generation,
+                documentFlow = "GLB -> SceneGlbImporter -> SceneDocument -> NativeSceneInput",
+                scene.DefaultSceneIndex, clips = scene.Animations.Count, visualParity = "not-assessed"
+            });
+            return admitted.Bounds is null ? null :
+                new NativeScenePresentation(scene, admitted.Bounds, scene, NativeModelPreviewAdmission.Frame)
+                    { CreateCaptureCommand = captureCommand.Format };
+        }, snapshot, false, null, null, cancellationToken);
+    }
 
     /// <summary>Adapts the application document inside the shared current-request boundary, then presents its owned scene.</summary>
     /// <param name="document">The existing game builder's model and resolved images.</param>
@@ -122,13 +163,25 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     internal bool IsCurrent(ModelDocument document, BrowserSnapshot? snapshot, long requestIdentity) =>
         _presenter.IsCurrent(document, snapshot, requestIdentity);
 
+    /// <summary>Checks exact imported-document identity against the existing shared request and source owner.</summary>
+    /// <param name="scene">The imported document supplied to the presentation.</param>
+    /// <param name="snapshot">Its original source snapshot.</param>
+    /// <param name="requestIdentity">The failed native request identity.</param>
+    /// <returns>Whether this imported scene still owns the live presentation.</returns>
+    internal bool IsCurrent(SceneDocument scene, BrowserSnapshot? snapshot, long requestIdentity) =>
+        _presenter.IsCurrent(scene, snapshot, requestIdentity);
+
     /// <summary>Stops playback on departure while retaining the prepared scene and camera.</summary>
     /// <param name="active">Whether the existing pane is being presented.</param>
     internal void SetPresentationActive(bool active) => _presenter.SetPresentationActive(active);
 
     /// <summary>Delegates cancellation, control clearing and native-source retirement to Shared.</summary>
     /// <returns>The observed shared clear operation.</returns>
-    internal Task ClearAsync() => _presenter.ClearAsync();
+    internal Task ClearAsync()
+    {
+        ImportedUnsupportedReason = null;
+        return _presenter.ClearAsync();
+    }
 
     /// <summary>Forwards only this adapter's model identity without changing failure or source ownership.</summary>
     /// <param name="identity">The exact model supplied by this adapter's preparation callback.</param>
@@ -138,6 +191,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     private void OnPresentationFailed(object identity, BrowserSnapshot? snapshot, long requestIdentity, Exception failure)
     {
         if (identity is ModelDocument model) PresentationFailed?.Invoke(model, snapshot, requestIdentity, failure);
+        else if (identity is SceneDocument scene) SharedPresentationFailed?.Invoke(scene, snapshot, requestIdentity, failure);
     }
 
     /// <summary>Detaches the application event bridge and drains the existing shared native owner.</summary>

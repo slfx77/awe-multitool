@@ -58,7 +58,7 @@ public sealed class CaptureViewStateTests
 
     /// <summary>Malformed JSON and incompatible backends fail before source or output access.</summary>
     [Fact]
-    public void InvalidStateAndWebOnlyInputsCannotFallBackSilently()
+    public void InvalidStateAndExplicitWebRendererCannotFallBackSilently()
     {
         var command = CaptureCommand.Create();
         Assert.NotEmpty(command.Parse(["model.ase", "--view-state"]).Errors);
@@ -66,7 +66,7 @@ public sealed class CaptureViewStateTests
             error => error.Message.Contains("Invalid --view-state JSON", StringComparison.Ordinal));
         Assert.Contains(command.Parse(["model.ase", "--view-state", SceneCaptureStateJson.ToJson(State()),
             "--renderer", "web"]).Errors, error => error.Message.Contains("requires native", StringComparison.Ordinal));
-        Assert.Contains("source model", Validate("model.glb", State()));
+        Assert.Null(Validate("model.glb", State()));
         Assert.Contains("native", Validate("model.ase", State(), renderer: "web"));
     }
 

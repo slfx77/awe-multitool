@@ -245,6 +245,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _parityTrace = trace;
         _nativePresenter = new NativeModelPresenter(NativeModelHost, graphics, Workflow.Window, trace);
         _nativePresenter.PresentationFailed += OnNativePresentationFailed;
+        _nativePresenter.SharedPresentationFailed += OnSharedNativePresentationFailed;
     }
 
     /// <summary>Uses the existing folder scan, companion resolution, selection conversion, and native presenter for one explicit fixture.</summary>
@@ -340,6 +341,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         _disposed = true;
         if (_nativePresenter is not null) _nativePresenter.PresentationFailed -= OnNativePresentationFailed;
+        if (_nativePresenter is not null) _nativePresenter.SharedPresentationFailed -= OnSharedNativePresentationFailed;
         Loaded -= OnLoaded;
         _panelClamp?.Dispose();
         BrowserPanel.Dispose();
@@ -1253,7 +1255,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                     grannyTextures,
                     companions,
                     animateOwnAnimation,
-                    animationPath),
+                    animationPath, cancellationToken: token),
                 token);
 
             if (token.IsCancellationRequested || !ReferenceEquals(Volatile.Read(ref _previewCts), cts))
@@ -1295,6 +1297,28 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             }
 
             ModelViewer.CaptureOptions = captureOptions;
+            if (result.SharedScene is { } importedScene && _nativePresenter is not null)
+            {
+                _nativeFailureFallback = null;
+                NativeModelHost.Visibility = Visibility.Visible;
+                ModelViewer.Visibility = Visibility.Collapsed;
+                var adopted = await _nativePresenter.TryShowAsync(importedScene, sourceLease?.Snapshot,
+                    new NativeCaptureCommand(captureSource, captureOptions), token);
+                token.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(Volatile.Read(ref _previewCts), cts)) return;
+                if (adopted)
+                {
+                    _nativePresenter.SetPresentationActive(_presentationActive && Visibility == Visibility.Visible);
+                    status.SetStatusResource("NativeModels.Loaded", entry.DisplayName);
+                    return;
+                }
+                // A real native resource failure is not a capability fallback and must remain visible.
+                if (_nativePresenter.ImportedUnsupportedReason is not { } unsupported)
+                    throw new InvalidDataException("The native renderer could not prepare the imported GLB. See diagnostics for the native failure.");
+                _parityTrace?.Record("native-fallback", new { reason = unsupported, source = "glb-admission" });
+                await ShowPreparedBrowserAsync(result, entry, path, cts, sourceLease?.Snapshot, propagateFailure, status, token);
+                return;
+            }
             if (_nativePresenter is not null && result.Document is { } nativeDocument)
             {
                 var snapshot = sourceLease?.Snapshot;
@@ -1348,15 +1372,35 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             }
 
             ModelViewer.SetLoading(false);
+            if (entry.Source == ModelSource.Glb)
+            {
+                NativeModelHost.Visibility = Visibility.Collapsed;
+                ModelViewer.Visibility = Visibility.Visible;
+            }
             ModelViewer.SetError($"{entry.DisplayName}: {ex.Message}");
             ModelViewer.SetInfo("");
-            _lastPreparation = null;
+            // A native renderer failure does not invalidate an already imported GLB's original export bytes.
+            _lastPreparation = entry.Source == ModelSource.Glb ? _lastPreparation : null;
             _lastDocument = null;
             ModelViewer.CaptureSource = null;
             ModelViewer.CaptureOptions = null;
-            SetExportEnabled(false);
+            SetExportEnabled(_lastPreparation?.HasContent == true);
             if (propagateFailure) throw;
         }
+    }
+
+    /// <summary>Reports a current imported GLB's native failure without reopening it in a different renderer.</summary>
+    /// <param name="scene">The exact imported scene reported by the shared owner.</param>
+    /// <param name="snapshot">Its original optional browser source.</param>
+    /// <param name="request">The adopted native request identity.</param>
+    /// <param name="failure">The actual native render failure.</param>
+    private void OnSharedNativePresentationFailed(Slfx77.Multitool.Core.Models.SceneDocument scene,
+        BrowserSnapshot? snapshot, long request, Exception failure)
+    {
+        if (_disposed || !ReferenceEquals(_lastPreparation?.SharedScene, scene) ||
+            _nativePresenter?.IsCurrent(scene, snapshot, request) != true) return;
+        WritePreviewDiagnostic(failure);
+        Workflow.Window.ReportFailure(nameof(ModelsTab), failure);
     }
 
     /// <summary>Checks source, selected row, preparation and cancellation identity before any deferred publication.</summary>
@@ -1526,6 +1570,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                     document.SkeletalAnimations.Count.ToString(CultureInfo.InvariantCulture));
             }
         }
+        else if (result.SharedScene is { } importedScene)
+        {
+            Fact("ModelFact.Textures", importedScene.Images.Count.ToString(CultureInfo.InvariantCulture));
+            Fact("ModelFact.Clips", importedScene.Animations.Count.ToString(CultureInfo.InvariantCulture));
+            Fact("ModelFact.Bones", importedScene.Skins.Sum(skin => skin.JointNodeIndices.Count).ToString(CultureInfo.InvariantCulture));
+        }
 
         if (result.Frames > 1)
         {
@@ -1560,7 +1610,14 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
         if (entry.Source == ModelSource.Glb)
         {
-            notes.Add("This existing GLB is passed to the viewer and exported without rebuilding it.");
+            var unsupported = result.NativeUnsupportedReason ??
+                (ReferenceEquals(_lastPreparation, result) ? _nativePresenter?.ImportedUnsupportedReason : null);
+            if (unsupported is not null)
+                UiText.Bind(DetailsNote, TextBlock.TextProperty, "NativeModels.GlbUnsupported", unsupported);
+            else
+                UiText.Bind(DetailsNote, TextBlock.TextProperty, "NativeModels.GlbDirect");
+            DetailsNote.Visibility = Visibility.Visible;
+            return;
         }
 
         DetailsNote.Text = string.Join(" ", notes);
@@ -1593,6 +1650,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="grannyTextures">Source-bound Granny texture resolver used during preparation.</param>
     /// <param name="companions">Captured ASE companion index.</param><param name="animateOwnAnimation">Selected Granny 1 animation flag.</param>
     /// <param name="animationPath">Explicit selected Granny 2 clip, when present.</param>
+    /// <param name="prepareNativeGlb">Whether direct GLB bytes need native import; raw batch export leaves this false.</param>
+    /// <param name="cancellationToken">Source and selected-row cancellation observed during shared GLB import.</param>
     /// <returns>Completed in-memory model data or validated direct GLB bytes, with the original writer deferred.</returns>
     private static ModelPreviewPreparation Prepare(
         ModelEntry entry, string path, bool includeCollision,
@@ -1600,7 +1659,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         GrannyTextureLibrary? grannyTextures,
         AseCompanionIndex? companions,
         bool animateOwnAnimation,
-        string? animationPath)
+        string? animationPath, bool prepareNativeGlb = true, CancellationToken cancellationToken = default)
     {
         ModelDocument? document;
         var frames = 1;
@@ -1639,7 +1698,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             case ModelSource.Glb:
                 var sourceGlb = File.ReadAllBytes(path);
                 ValidateGlb(sourceGlb, path);
-                return new ModelPreviewPreparation(null, 1, sourceGlb);
+                return prepareNativeGlb
+                    ? ModelPreviewPreparation.FromGlb(sourceGlb, entry.DisplayName, path, cancellationToken)
+                    : new ModelPreviewPreparation(null, 1, sourceGlb);
             default:
                 throw new InvalidOperationException($"Unsupported model source {entry.Source}.");
         }
@@ -1810,7 +1871,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                             grannyTextures,
                             companions,
                             animateOwnAnimation: false,
-                            animationPath: null).GetGlb(CancellationToken.None),
+                            animationPath: null, prepareNativeGlb: false).GetGlb(CancellationToken.None),
                         CancellationToken.None);
                     if (result.Glb is not null)
                     {

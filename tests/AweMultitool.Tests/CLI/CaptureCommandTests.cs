@@ -259,11 +259,11 @@ public sealed class CaptureCommandTests
         Assert.Contains("--renderer", Validate("model.ase", renderer: "gpu"));
     }
 
-    /// <summary>A GLB carries no source model for native admission, so requiring the native renderer is rejected up front.</summary>
+    /// <summary>GLB renderer selection is admitted before format and GPU capability checks inspect the actual source.</summary>
     [Fact]
-    public void NativeRendererCannotBeRequiredForAGlb()
+    public void NativeRendererCanBeRequiredForAGlb()
     {
-        Assert.Contains("web viewer", Validate("model.glb", renderer: "native"));
+        Assert.Null(Validate("model.glb", renderer: "native"));
         Assert.Null(Validate("model.glb", renderer: "auto"));
         Assert.Null(Validate("model.glb", renderer: "web"));
     }

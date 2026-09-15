@@ -1,3 +1,6 @@
+using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Media.Models.Import;
+
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>Retains prepared model data while deferring the existing GLB writer until a viewer or export requests it.</summary>
@@ -35,12 +38,44 @@ internal sealed class ModelPreviewPreparation
 
     /// <summary>Gets the complete prepared document for native admission and texture export.</summary>
     internal ModelDocument? Document { get; }
+    /// <summary>Gets an imported GLB's retained shared scene without constructing an application model or re-exporting.</summary>
+    internal SceneDocument? SharedScene { get; private init; }
+    /// <summary>Gets the explicit import capability requiring the original-byte browser fallback, if any.</summary>
+    internal string? NativeUnsupportedReason { get; private init; }
     /// <summary>Gets the selected animation frame count without serializing it.</summary>
     internal int Frames { get; }
     /// <summary>Gets whether preparation produced a document or direct GLB, before backend-specific geometry admission.</summary>
     internal bool HasContent => Document is not null || _glb is not null;
     /// <summary>Gets the prepared scene count, updated to the existing writer's exact count after successful export.</summary>
     internal int Triangles => Volatile.Read(ref _triangles);
+
+    /// <summary>Imports a self-contained GLB once while preserving its exact bytes for existing export and explicit fallback.</summary>
+    /// <param name="bytes">Validated source bytes retained unchanged by this preparation.</param>
+    /// <param name="name">The original display name.</param>
+    /// <param name="sourceIdentity">The source identity used by inspection and capture.</param>
+    /// <param name="cancellationToken">The selected source and preparation lifetime.</param>
+    /// <returns>A native shared scene, or original bytes with an explicit unsupported-capability reason.</returns>
+    /// <exception cref="InvalidDataException">The GLB is malformed or exceeds import limits.</exception>
+    /// <exception cref="OperationCanceledException">The source or selection was replaced.</exception>
+    internal static ModelPreviewPreparation FromGlb(byte[] bytes, string name, string? sourceIdentity,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            var scene = SceneGlbImporter.Read(bytes, name, sourceIdentity, cancellationToken: cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            var result = new ModelPreviewPreparation(null, 1, bytes) { SharedScene = scene };
+            result._triangles = scene.Meshes.Sum(mesh => mesh.Primitives.Sum(primitive => primitive.Indices.Count / 3));
+            return result;
+        }
+        catch (NotSupportedException failure)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return new ModelPreviewPreparation(null, 1, bytes) { NativeUnsupportedReason = failure.Message };
+        }
+    }
 
     /// <summary>Runs the existing viewer GLB writer only when requested and retains successful output for this selection.</summary>
     /// <param name="cancellationToken">Checked before entry and around the synchronous writer, including cached reads.</param>

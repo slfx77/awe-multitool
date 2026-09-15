@@ -8,6 +8,7 @@ using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Omt;
 using Slfx77.Multitool.Core.Presentation;
+using Slfx77.Multitool.Core.Models;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -276,7 +277,7 @@ public static class CaptureCommand
         CaptureSource source;
         try
         {
-            source = BuildSource(input, layers, animation);
+            source = BuildSource(input, layers, animation, renderer != WebRenderer, cancellationToken);
         }
         catch (Exception ex) when (
             ex is InvalidDataException or InvalidOperationException or NotSupportedException or
@@ -298,11 +299,26 @@ public static class CaptureCommand
             ? new CapturePose(x, y, z, yaw, pitch, fov)
             : null;
 
-        if (renderer != WebRenderer && source.Document is { } document)
+        if (renderer != WebRenderer)
         {
-            var admitted = viewState is null
-                ? NativeCaptureAdmission.TryAdapt(document, out var scene, out var reason, cancellationToken)
-                : NativeCaptureAdmission.TryAdapt(document, viewState, out scene, out reason, cancellationToken);
+            SceneDocument? scene;
+            string? reason;
+            bool admitted;
+            if (source.Document is { } document)
+                admitted = viewState is null
+                    ? NativeCaptureAdmission.TryAdapt(document, out scene, out reason, cancellationToken)
+                    : NativeCaptureAdmission.TryAdapt(document, viewState, out scene, out reason, cancellationToken);
+            else
+            {
+                scene = source.SharedScene;
+                reason = source.NativeUnsupportedReason;
+                admitted = scene is not null && NativeGlbAdmission.TryAdmit(scene, viewState, true, out reason, cancellationToken);
+                if (admitted)
+                {
+                    try { NativeCapture.ValidateImportedMaterials(scene!, viewState, cancellationToken); }
+                    catch (NotSupportedException failure) { admitted = false; reason = failure.Message; }
+                }
+            }
             if (!admitted)
             {
                 if (renderer == NativeRenderer)
@@ -383,8 +399,6 @@ public static class CaptureCommand
         if (viewState is not null)
         {
             if (renderer == WebRenderer) return "--view-state requires native rendering; --renderer web cannot replay it.";
-            if (Path.GetExtension(input).Equals(".glb", StringComparison.OrdinalIgnoreCase))
-                return "--view-state needs a source model supported by the native renderer; a .glb cannot replay native state.";
         }
 
         var cameraComponents = (cameraX is null ? 0 : 1) +
@@ -480,11 +494,6 @@ public static class CaptureCommand
             return "--animation can only be used with a Granny 2 .gr2 model.";
         }
 
-        if (renderer == NativeRenderer && extension.Equals(".glb", StringComparison.OrdinalIgnoreCase))
-        {
-            return "--renderer native needs a source model; a .glb renders only through the web viewer.";
-        }
-
         try
         {
             if (SamePath(input, output))
@@ -529,18 +538,22 @@ public static class CaptureCommand
     }
 
 #if WINDOWS_GUI
-    /// <summary>A capture input: a normalized model for either renderer, or a GLB for the web viewer only.</summary>
+    /// <summary>A capture input retaining either game-normalized data or original GLB bytes and its shared native scene.</summary>
     /// <param name="Document">The builder's model, when the input is a source format.</param>
     /// <param name="Glb">The caller's glTF binary, when the input is already one.</param>
     /// <param name="IsLevel">Whether automatic framing uses the level view.</param>
     /// <param name="Detail">The summary line printed before rendering.</param>
     /// <param name="Error">An input error that ends the command.</param>
+    /// <param name="SharedScene">The directly imported GLB scene, without an application model round trip.</param>
+    /// <param name="NativeUnsupportedReason">An explicit importer capability requiring the original-byte viewer.</param>
     private sealed record CaptureSource(
-        ModelDocument? Document, byte[]? Glb, bool IsLevel, string Detail, string? Error = null);
+        ModelDocument? Document, byte[]? Glb, bool IsLevel, string Detail, string? Error = null,
+        SceneDocument? SharedScene = null, string? NativeUnsupportedReason = null);
 
     private static CaptureSource Failure(string error, bool isLevel = false) => new(null, null, isLevel, "", error);
 
-    private static CaptureSource BuildSource(string input, CaptureLayers layers, CaptureAnimation animation)
+    private static CaptureSource BuildSource(string input, CaptureLayers layers, CaptureAnimation animation,
+        bool prepareNativeGlb, CancellationToken cancellationToken)
     {
         var extension = Path.GetExtension(input);
         if (layers.ShapeId is not null &&
@@ -562,7 +575,9 @@ public static class CaptureCommand
                 return Failure($"{Path.GetFileName(input)}: {error}");
             }
 
-            return new CaptureSource(null, glb, false, $"{Path.GetFileName(input)}: {glb.Length:N0} bytes");
+            var prepared = prepareNativeGlb ? ModelPreviewPreparation.FromGlb(glb, Path.GetFileName(input), input, cancellationToken) : null;
+            return new CaptureSource(null, glb, false, $"{Path.GetFileName(input)}: {glb.Length:N0} bytes",
+                SharedScene: prepared?.SharedScene, NativeUnsupportedReason: prepared?.NativeUnsupportedReason);
         }
 
         if (extension.Equals(".grn", StringComparison.OrdinalIgnoreCase) ||

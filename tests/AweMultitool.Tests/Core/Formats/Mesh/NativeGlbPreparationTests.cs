@@ -1,0 +1,153 @@
+using System.Buffers.Binary;
+using System.Numerics;
+using System.Text;
+using System.Text.Json.Nodes;
+using AweMultitool.Core.CommandLine;
+using AweMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
+
+namespace AweMultitool.Tests.Core.Formats.Mesh;
+
+/// <summary>Checks direct GLB adoption, native identity and unchanged original export bytes at the application seam.</summary>
+public sealed class NativeGlbPreparationTests
+{
+    /// <summary>Original bytes remain byte-identical while the imported shared scene retains its actual animation.</summary>
+    [Fact]
+    public void NativeGlbPreparationRetainsBytesAnimationAndCaptureIdentity()
+    {
+        var bytes = Fixture();
+        var token = TestContext.Current.CancellationToken;
+        const string source = "C:/games/model's $(literal)`name.glb";
+        var prepared = ModelPreviewPreparation.FromGlb(bytes, "model", source, token);
+        Assert.Null(prepared.Document);
+        Assert.NotNull(prepared.SharedScene);
+        Assert.Null(prepared.NativeUnsupportedReason);
+        Assert.Same(bytes, prepared.GetGlb(token).Glb);
+        Assert.Equal(1, prepared.Triangles);
+        var scene = prepared.SharedScene;
+        Assert.Equal(source, scene.SourceIdentity);
+        Assert.Single(scene.Animations);
+        Assert.True(NativeGlbAdmission.TryAdmit(scene, null, true, out var reason, token), reason);
+        var evaluator = new ScenePoseEvaluator(scene, token);
+        var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, 1024 * 1024, token);
+        evaluator.EvaluateLayers(pose, CaptureAnimationPolicy.CreateLayers(scene, 1, token), 1, token);
+        Assert.Equal(5f, pose.WorldMatrices.Span[0].M41, 5);
+        var state = State(scene.DefaultSceneIndex, 0);
+        Assert.True(NativeGlbAdmission.TryAdmit(scene, state, false, out reason, token), reason);
+        var command = new NativeCaptureCommand(source, null).Format(state);
+        Assert.Contains("--renderer native --view-state", command, StringComparison.Ordinal);
+        Assert.Contains("model''s $(literal)`name.glb", command, StringComparison.Ordinal);
+    }
+
+    /// <summary>Original scene order is retained and native framing uses the declared default rather than assuming zero.</summary>
+    [Fact]
+    public void NonzeroDefaultSceneControlsFramingAndCopiedStateValidation()
+    {
+        var bytes = RewriteJson(Fixture(), json =>
+        {
+            var scenes = json["scenes"]!.AsArray();
+            scenes.Insert(0, new JsonObject { ["name"] = "empty", ["nodes"] = new JsonArray() });
+            json["scene"] = 1;
+        });
+        var token = TestContext.Current.CancellationToken;
+        var scene = ModelPreviewPreparation.FromGlb(bytes, "multiple", "multiple.glb", token).SharedScene!;
+        Assert.Equal(2, scene.Scenes.Count);
+        Assert.Equal("empty", scene.Scenes[0].Name);
+        Assert.Equal(1, scene.DefaultSceneIndex);
+        Assert.True(NativeGlbAdmission.TryAdmit(scene, null, false, out var reason, token), reason);
+        var bounds = NativeModelPreviewAdmission.Measure(scene, token);
+        Assert.Equal(new Vector3(0.5f, 0.5f, 0), bounds.Center);
+        Assert.False(NativeGlbAdmission.TryAdmit(scene, State(0, null), false, out reason, token));
+        Assert.Contains("geometry", reason, StringComparison.Ordinal);
+        Assert.False(NativeGlbAdmission.TryAdmit(scene, State(2, null), false, out reason, token));
+        Assert.Contains("scene index", reason, StringComparison.Ordinal);
+        Assert.False(NativeGlbAdmission.TryAdmit(scene, State(1, 1), false, out reason, token));
+        Assert.Contains("clip index", reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>Unsupported fidelity retains a reason and original bytes; malformed or canceled input never becomes fallback.</summary>
+    [Fact]
+    public void CapabilityFallbackIsDistinctFromMalformedInputAndCancellation()
+    {
+        var bytes = RewriteJson(Fixture(), json =>
+        {
+            var used = json["extensionsUsed"] as JsonArray ?? new JsonArray();
+            if (used.Parent is null) json["extensionsUsed"] = used;
+            used.Add("MULTITOOL_unknown_required");
+            var required = json["extensionsRequired"] as JsonArray ?? new JsonArray();
+            if (required.Parent is null) json["extensionsRequired"] = required;
+            required.Add("MULTITOOL_unknown_required");
+            json["extensions"] = new JsonObject { ["MULTITOOL_unknown_required"] = new JsonObject() };
+        });
+        var token = TestContext.Current.CancellationToken;
+        var unsupported = ModelPreviewPreparation.FromGlb(bytes, "unsupported", null, token);
+        Assert.Null(unsupported.SharedScene);
+        Assert.NotNull(unsupported.NativeUnsupportedReason);
+        Assert.Contains("MULTITOOL_unknown_required", unsupported.NativeUnsupportedReason, StringComparison.Ordinal);
+        Assert.Same(bytes, unsupported.GetGlb(token).Glb);
+        Assert.Throws<InvalidDataException>(() => ModelPreviewPreparation.FromGlb([0, 1, 2], "bad", null, token));
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+        var failure = Assert.Throws<OperationCanceledException>(() =>
+            ModelPreviewPreparation.FromGlb(bytes, "canceled", null, canceled.Token));
+        Assert.Equal(canceled.Token, failure.CancellationToken);
+    }
+
+    /// <summary>Creates actual exporter output containing one triangle and a two-second native translation channel.</summary>
+    /// <returns>Self-contained original GLB bytes with no external resources.</returns>
+    private static byte[] Fixture()
+    {
+        var document = new ModelDocument { Name = "GLB fixture", SourceKind = ModelSourceKind.Granny2 };
+        document.Materials.Add(new RenderMaterial { Name = "unlit", Unlit = true });
+        var mesh = new ModelMesh { Name = "triangle" };
+        mesh.Primitives.Add(new ModelPrimitive
+        {
+            Name = "triangle", MaterialIndex = 0, Indices = [0, 1, 2],
+            Vertices =
+            [
+                new ModelVertex(Vector3.Zero, Vector3.UnitZ, Vector4.One, Vector2.Zero),
+                new ModelVertex(Vector3.UnitX, Vector3.UnitZ, Vector4.One, Vector2.UnitX),
+                new ModelVertex(Vector3.UnitY, Vector3.UnitZ, Vector4.One, Vector2.UnitY)
+            ]
+        });
+        document.Meshes.Add(mesh);
+        document.Nodes.Add(new ModelNode { Name = "root", MeshIndex = 0,
+            LocalTrs = new ModelTrs(Vector3.Zero, Quaternion.Identity, Vector3.One) });
+        document.Scenes.Add(new ModelScene { Name = "model", RootNodeIndices = { 0 } });
+        var clip = new ModelSkeletalAnimation { Name = "move", Duration = 2 };
+        clip.Tracks.Add(new ModelBoneTrack(0, [0, 2], [Vector3.Zero, new Vector3(10, 0, 0)], null, null));
+        document.SkeletalAnimations.Add(clip);
+        return GltfModelExporter.BuildGlbBytes(document).GlbBytes!;
+    }
+
+    /// <summary>Changes only a fixture's JSON chunk and keeps all original binary views and accessor payloads intact.</summary>
+    /// <param name="bytes">A GLB produced by the application's actual writer.</param>
+    /// <param name="change">The bounded metadata mutation being exercised.</param>
+    /// <returns>A valid aligned GLB container with updated declared lengths.</returns>
+    private static byte[] RewriteJson(byte[] bytes, Action<JsonObject> change)
+    {
+        var previousLength = (int)BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(12));
+        var json = JsonNode.Parse(Encoding.UTF8.GetString(bytes, 20, previousLength))!.AsObject();
+        change(json);
+        var encoded = Encoding.UTF8.GetBytes(json.ToJsonString());
+        var alignedLength = (encoded.Length + 3) & ~3;
+        var result = new byte[bytes.Length - previousLength + alignedLength];
+        bytes.AsSpan(0, 20).CopyTo(result);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), (uint)result.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), (uint)alignedLength);
+        encoded.CopyTo(result.AsSpan(20));
+        result.AsSpan(20 + encoded.Length, alignedLength - encoded.Length).Fill(0x20);
+        bytes.AsSpan(20 + previousLength).CopyTo(result.AsSpan(20 + alignedLength));
+        return result;
+    }
+
+    /// <summary>Creates copied native state with independent effect time and explicit scene/clip identity.</summary>
+    /// <param name="sceneIndex">The original glTF scene index.</param>
+    /// <param name="clipIndex">The original animation index, or rest.</param>
+    /// <returns>A valid orthographic viewport capture state.</returns>
+    private static SceneCaptureState State(int sceneIndex, int? clipIndex) => new(sceneIndex, 320, 200,
+        CameraPose.LookAt(new Vector3(0, 0, -10), Vector3.Zero, Vector3.UnitY),
+        CameraLens.Orthographic(8, 0.1f, 100), Vector3.Zero, Vector3.UnitY, Vector3.One, 1, false,
+        clipIndex, clipIndex.HasValue ? 1 : 0, 7);
+}

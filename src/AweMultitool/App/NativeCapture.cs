@@ -38,7 +38,7 @@ internal static class NativeCapture
         // Lighting and background only; the frame policy below supplies the rendered camera.
         var initial = CaptureCameraPolicy.Framed(null, isLevel, aspect);
         var appearance = new NativeSceneAppearance(initial.Pose, initial.Lens, Background, Vector3.UnitY, 1, Vector3.One);
-        var boundsPolicy = new CaptureSceneBounds(scene, 0, cancellationToken);
+        var boundsPolicy = new CaptureSceneBounds(scene, scene.DefaultSceneIndex, cancellationToken);
         var request = new NativeSceneCaptureRequest(width, height, appearance)
         {
             AnimationLayers = CaptureAnimationPolicy.CreateLayers(scene, animationTime, cancellationToken),
@@ -51,7 +51,7 @@ internal static class NativeCapture
                     pose.X, pose.Y, pose.Z, pose.Yaw, pose.Pitch, pose.Fov, bounds, frameAspect)
         };
 
-        return CaptureAsync(scene, 0, request, outputPath, overwrite, cancellationToken);
+        return CaptureAsync(scene, scene.DefaultSceneIndex, request, outputPath, overwrite, cancellationToken);
     }
 
     /// <summary>Replays the exact camera, selected clip and independent effects clock copied from a native viewport.</summary>
@@ -69,6 +69,19 @@ internal static class NativeCapture
             throw new ArgumentException(failure, nameof(state));
         return CaptureAsync(scene, state.SceneIndex, NativeSceneCaptureRequest.FromState(state), outputPath,
             overwrite, cancellationToken);
+    }
+
+    /// <summary>Checks the native shader's imported material capabilities before auto capture commits to a renderer.</summary>
+    /// <param name="scene">The imported shared document.</param>
+    /// <param name="state">An optional copied scene selection.</param>
+    /// <param name="cancellationToken">The command or source preparation lifetime.</param>
+    /// <exception cref="NotSupportedException">An authored material capability requires the existing viewer.</exception>
+    internal static void ValidateImportedMaterials(SceneDocument scene, SceneCaptureState? state, CancellationToken cancellationToken)
+    {
+        var evaluator = new ScenePoseEvaluator(scene, cancellationToken);
+        var pose = evaluator.CreateWorkspace(state?.SceneIndex ?? scene.DefaultSceneIndex, 128L * 1024 * 1024, cancellationToken);
+        evaluator.EvaluateRest(pose, cancellationToken);
+        NativeSceneMaterialAdmission.Validate(pose, cancellationToken);
     }
 
     /// <summary>Shares GPU ownership, failure propagation and PNG commit for legacy framing and copied native state.</summary>

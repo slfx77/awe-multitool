@@ -2036,7 +2036,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private async Task RunModelExportAsync(IEnumerable<ModelExportJobRequest> requests)
     {
         var export = _export ?? throw new InvalidOperationException("The model export presenter is not bound to a window.");
-        var presentation = await export.RunAsync(new SequentialOperationRequest<ModelExportJobRequest, bool>(requests));
+        var presentation = await export.RunAsync(new SequentialOperationRequest<ModelExportJobRequest, bool>(requests),
+            cancellationToken: CancellationToken.None);
         presentation.ThrowIfUnreportedFailure();
     }
 

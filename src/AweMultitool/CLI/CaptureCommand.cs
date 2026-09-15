@@ -396,10 +396,8 @@ public static class CaptureCommand
         {
             return "--renderer must be auto, native, or web.";
         }
-        if (viewState is not null)
-        {
-            if (renderer == WebRenderer) return "--view-state requires native rendering; --renderer web cannot replay it.";
-        }
+        if (viewState is not null && renderer == WebRenderer)
+            return "--view-state requires native rendering; --renderer web cannot replay it.";
 
         var cameraComponents = (cameraX is null ? 0 : 1) +
                                (cameraY is null ? 0 : 1) +

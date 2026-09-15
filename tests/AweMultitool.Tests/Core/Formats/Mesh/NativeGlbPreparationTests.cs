@@ -32,7 +32,9 @@ public sealed class NativeGlbPreparationTests
         var evaluator = new ScenePoseEvaluator(scene, token);
         var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, 1024 * 1024, token);
         evaluator.EvaluateLayers(pose, CaptureAnimationPolicy.CreateLayers(scene, 1, token), 1, token);
-        Assert.Equal(5f, pose.WorldMatrices.Span[0].M41, 5);
+        var animatedNode = Assert.Single(scene.Animations[0].TransformTracks).NodeIndex;
+        Assert.Equal(5f, pose.WorldMatrices.Span[animatedNode].M41, 5);
+        Assert.Equal(5f, pose.GetWorldPositions(0).ToArray().Min(position => position.X), 5);
         var state = State(scene.DefaultSceneIndex, 0);
         Assert.True(NativeGlbAdmission.TryAdmit(scene, state, false, out reason, token), reason);
         var command = new NativeCaptureCommand(source, null).Format(state);
@@ -47,7 +49,7 @@ public sealed class NativeGlbPreparationTests
         var bytes = RewriteJson(Fixture(), json =>
         {
             var scenes = json["scenes"]!.AsArray();
-            scenes.Insert(0, new JsonObject { ["name"] = "empty", ["nodes"] = new JsonArray() });
+            scenes.Insert(0, new JsonObject { ["name"] = "empty" });
             json["scene"] = 1;
         });
         var token = TestContext.Current.CancellationToken;
@@ -94,7 +96,7 @@ public sealed class NativeGlbPreparationTests
         Assert.Equal(canceled.Token, failure.CancellationToken);
     }
 
-    /// <summary>Creates actual exporter output containing one triangle and a two-second native translation channel.</summary>
+    /// <summary>Creates actual skinned exporter output containing one triangle and a two-second joint translation.</summary>
     /// <returns>Self-contained original GLB bytes with no external resources.</returns>
     private static byte[] Fixture()
     {
@@ -104,6 +106,7 @@ public sealed class NativeGlbPreparationTests
         mesh.Primitives.Add(new ModelPrimitive
         {
             Name = "triangle", MaterialIndex = 0, Indices = [0, 1, 2],
+            VertexSkin = Enumerable.Repeat(new ModelVertexSkin(Vector4.Zero, new Vector4(1, 0, 0, 0)), 3).ToArray(),
             Vertices =
             [
                 new ModelVertex(Vector3.Zero, Vector3.UnitZ, Vector4.One, Vector2.Zero),
@@ -112,9 +115,12 @@ public sealed class NativeGlbPreparationTests
             ]
         });
         document.Meshes.Add(mesh);
-        document.Nodes.Add(new ModelNode { Name = "root", MeshIndex = 0,
+        document.Nodes.Add(new ModelNode { Name = "joint",
             LocalTrs = new ModelTrs(Vector3.Zero, Quaternion.Identity, Vector3.One) });
-        document.Scenes.Add(new ModelScene { Name = "model", RootNodeIndices = { 0 } });
+        document.Nodes.Add(new ModelNode { Name = "mesh", MeshIndex = 0, SkinIndex = 0 });
+        document.Skins.Add(new ModelSkin { Name = "skin", JointNodeIndices = [0],
+            InverseBindMatrices = [Matrix4x4.Identity], SkeletonRootNodeIndex = 0 });
+        document.Scenes.Add(new ModelScene { Name = "model", RootNodeIndices = { 0, 1 } });
         var clip = new ModelSkeletalAnimation { Name = "move", Duration = 2 };
         clip.Tracks.Add(new ModelBoneTrack(0, [0, 2], [Vector3.Zero, new Vector3(10, 0, 0)], null, null));
         document.SkeletalAnimations.Add(clip);

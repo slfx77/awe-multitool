@@ -27,7 +27,8 @@ public sealed class NativeGlbPreparationTests
         Assert.Equal(1, prepared.Triangles);
         var scene = prepared.SharedScene;
         Assert.Equal(source, scene.SourceIdentity);
-        Assert.Single(scene.Animations);
+        var animation = Assert.Single(scene.Animations);
+        Assert.Equal(2f, animation.DurationSeconds);
         Assert.True(NativeGlbAdmission.TryAdmit(scene, null, true, out var reason, token), reason);
         var evaluator = new ScenePoseEvaluator(scene, token);
         var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, 1024 * 1024, token);

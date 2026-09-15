@@ -28,7 +28,7 @@ public enum ContainerKind
 
     /// <summary>
     ///     One prop out of an art kit. A container without a <c>.gam</c> is not a scene: each of its
-    ///     shapes is modelled about its own origin and placed independently by whichever entity uses
+    ///     shapes is modeled about its own origin and placed independently by whichever entity uses
     ///     it, so drawing them together stacks unrelated props on top of each other.
     /// </summary>
     Prop,
@@ -53,7 +53,7 @@ public sealed class LevelEntry
     /// <summary>The explicit entity population for a level entry; null for props and skies.</summary>
     public LevelScenario? Scenario { get; init; }
 
-    /// <summary>The chunk id of the one shape to draw, or âˆ’1 for the whole container.</summary>
+    /// <summary>The chunk id of the one shape to draw, or -1 for the whole container.</summary>
     public int ShapeId { get; init; } = -1;
 
     /// <summary>Heading this entry sits under in the grouped list.</summary>
@@ -80,7 +80,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
 
     /// <summary>
     ///     Jimmy's eye height in world units. Calibrated against the shipped art: a car measures 248
-    ///     units tall and a house 1200, putting the scale near 165 units per metre.
+    ///     units tall and a house 1200, putting the scale near 165 units per meter.
     /// </summary>
     private const double WalkEyeHeight = 200;
 
@@ -480,8 +480,8 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// </summary>
     /// <remarks>
     ///     A container with a sibling <c>.gam</c> is a level: the entity file places its shapes in a
-    ///     world. Without one there is no scene to assemble â€” each shape is modelled about its own
-    ///     origin and positioned by whichever entity loads it â€” so listing the container as a level and
+    ///     world. Without one there is no scene to assemble: each shape is modeled about its own
+    ///     origin and positioned by whichever entity loads it, so listing the container as a level and
     ///     drawing all of it at once stacks unrelated props inside each other. <c>jeep.omt</c> is the
     ///     clearest case: its lawnmower sits entirely within the truck's bounds.
     /// </remarks>
@@ -503,7 +503,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
                 Kind = ContainerKind.Level,
                 Summary = string.Equals(scenario.EntityStem, stem, StringComparison.OrdinalIgnoreCase)
                     ? $"{shapeChunks.Count} shape(s), {textures} texture(s)"
-                    : $"scenario on {stem}.omt Â· {shapeChunks.Count} shape(s), {textures} texture(s)"
+                    : $"scenario on {stem}.omt · {shapeChunks.Count} shape(s), {textures} texture(s)"
             });
         }
 
@@ -517,7 +517,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
                     DisplayName = stem,
                     ShapeCount = shapeChunks.Count,
                     Kind = ContainerKind.Sky,
-                    Summary = $"sky Â· {textures} texture(s)"
+                    Summary = $"sky · {textures} texture(s)"
                 }
             ];
         }
@@ -525,7 +525,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         return shapeChunks.Select(shape => new LevelEntry
         {
             Path = file,
-            DisplayName = $"{stem} Â· {shape.Name}",
+            DisplayName = $"{stem} · {shape.Name}",
             ShapeCount = 1,
             Kind = ContainerKind.Prop,
             ShapeId = shape.Id,

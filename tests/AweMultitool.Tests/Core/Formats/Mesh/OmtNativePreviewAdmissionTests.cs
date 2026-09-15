@@ -115,8 +115,6 @@ public sealed class OmtNativePreviewAdmissionTests
     /// <summary>OMT provenance does not bypass unsupported game extensions or lighting and texture admission.</summary>
     /// <param name="capability">The unsupported behavior introduced after ordinary shape conversion.</param>
     [Theory]
-    [InlineData("billboard")]
-    [InlineData("sky")]
     [InlineData("flipbook")]
     [InlineData("lit")]
     [InlineData("additive")]
@@ -126,8 +124,6 @@ public sealed class OmtNativePreviewAdmissionTests
         var document = OmSceneBuilder.BuildScene(Container([]), "extended");
         switch (capability)
         {
-            case "billboard": document.Nodes.Add(new ModelNode { Name = "extra", Billboard = ModelBillboard.Axial }); break;
-            case "sky": document.Nodes.Add(new ModelNode { Name = "extra", Sky = true }); break;
             case "flipbook": document.Nodes.Add(new ModelNode { Name = "extra", Flipbook = new ModelFlipbook(1, 0, 2, 100) }); break;
             case "lit": document.Materials[0].Unlit = false; break;
             case "additive": document.Materials[0].AlphaMode = ModelAlphaMode.Add; break;

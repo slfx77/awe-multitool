@@ -15,12 +15,33 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="cancellationToken">Cancellation checked during copying and final shared validation.</param>
     /// <returns>Whether all declared source capabilities can be represented by the shared scene.</returns>
     internal static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
-        out string? unsupportedReason, CancellationToken cancellationToken)
+        out string? unsupportedReason, CancellationToken cancellationToken) =>
+        TryAdapt(document, out scene, out unsupportedReason, includePresentation: false, cancellationToken);
+
+    /// <summary>Copies native presentation metadata while preserving the existing export adapter's capability boundary.</summary>
+    /// <param name="document">The normalized source with explicit game presentation flags.</param>
+    /// <param name="scene">The owned scene only after shared presentation admission succeeds.</param>
+    /// <param name="unsupportedReason">An explicit unsupported source or camera-dependent transform behavior.</param>
+    /// <param name="cancellationToken">Cancellation checked during normalization and shared admission.</param>
+    /// <returns>Whether the source can retain every declared effect in the native scene.</returns>
+    internal static bool TryAdaptForNative(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
+        out string? unsupportedReason, CancellationToken cancellationToken) =>
+        TryAdapt(document, out scene, out unsupportedReason, includePresentation: true, cancellationToken);
+
+    /// <summary>Shares geometry, material and animation conversion between the existing exporter and native presentation.</summary>
+    /// <param name="document">The source whose buffers are copied.</param>
+    /// <param name="scene">The validated result, or null for unsupported capabilities.</param>
+    /// <param name="unsupportedReason">The capability that requires the retained viewer or exporter.</param>
+    /// <param name="includePresentation">Whether typed sky and billboard behavior is admitted for native rendering.</param>
+    /// <param name="cancellationToken">Cancellation checked through both conversion and presentation validation.</param>
+    /// <returns>Whether every admitted source behavior was represented.</returns>
+    private static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
+        out string? unsupportedReason, bool includePresentation, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
         scene = null;
-        unsupportedReason = UnsupportedReason(document, cancellationToken);
+        unsupportedReason = UnsupportedReason(document, includePresentation, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (unsupportedReason is not null) return false;
 
@@ -63,7 +84,7 @@ internal static class ModelNeutralSceneAdapter
             meshes.Add(new SceneMesh(mesh.Name, primitives, PoseTiming(mesh, document.Animation)));
         }
 
-        var nodes = document.Nodes.Select(Node).ToArray();
+        var nodes = document.Nodes.Select(node => Node(node, includePresentation)).ToArray();
         var skins = document.Skins.Select(static skin => new SceneSkin(skin.Name, skin.JointNodeIndices,
             skin.InverseBindMatrices, skin.SkeletonRootNodeIndex)).ToArray();
         var scenes = Scenes(document);
@@ -78,12 +99,29 @@ internal static class ModelNeutralSceneAdapter
                 ["aweAnimationSource"] = animationSource
             }) : null);
         SceneValidation.Validate(candidate, cancellationToken);
+        if (includePresentation)
+        {
+            try
+            {
+                var presentation = new ScenePresentationWorkspace(candidate, 0, cancellationToken);
+                if (!presentation.HasFrameableGeometry)
+                {
+                    unsupportedReason = "The selected scene has no indexed world geometry outside sky and billboard subtrees; standalone effect framing retains its existing viewer.";
+                    return false;
+                }
+            }
+            catch (NotSupportedException exception)
+            {
+                unsupportedReason = exception.Message;
+                return false;
+            }
+        }
         scene = candidate;
         return true;
     }
 
     /// <summary>Identifies unsupported semantics before any source arrays are copied or discarded.</summary>
-    private static string? UnsupportedReason(ModelDocument document, CancellationToken cancellationToken)
+    private static string? UnsupportedReason(ModelDocument document, bool includePresentation, CancellationToken cancellationToken)
     {
         if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Granny1 or ModelSourceKind.Granny2 or ModelSourceKind.Omt))
             return "The document has no supported explicit model producer.";
@@ -96,8 +134,12 @@ internal static class ModelNeutralSceneAdapter
         if (document.SourceKind == ModelSourceKind.Ase &&
             document.Nodes.Any(static node => node.SkinIndex.HasValue || node.LocalTrs.HasValue))
             return "ASE skeletal node semantics retain their existing writer.";
-        if (document.Nodes.Any(static node => node.Billboard.HasValue || node.Sky || node.Flipbook is not null))
-            return "Billboard, sky or flipbook behavior requires an explicit rendering extension.";
+        if (document.Nodes.Any(static node => node.Flipbook is not null))
+            return "Flipbook behavior requires an explicit rendering extension.";
+        if (!includePresentation && document.Nodes.Any(static node => node.Billboard.HasValue || node.Sky))
+            return "Billboard or sky behavior retains its existing exporter.";
+        if (document.Nodes.Any(static node => node.Billboard is not (null or ModelBillboard.Axial or ModelBillboard.Spherical)))
+            return "An unknown billboard mode cannot be represented by native presentation.";
         if (document.Materials.Any(static material => material.AlphaMode is not
             (ModelAlphaMode.Opaque or ModelAlphaMode.Mask or ModelAlphaMode.Blend)))
             return "Additive viewer/interchange policy retains the native material writer.";
@@ -259,13 +301,35 @@ internal static class ModelNeutralSceneAdapter
         _ => throw new InvalidDataException("Unsupported ASE portable alpha mode.")
     };
 
-    /// <summary>Retains hierarchy, exact skin identity and authored transform components without decomposing matrix nodes.</summary>
+    /// <summary>Retains hierarchy, skin identity, transforms and explicitly requested camera-dependent presentation.</summary>
     /// <param name="node">The game builder's indexed node.</param>
+    /// <param name="includePresentation">Whether native sky and billboard metadata is retained.</param>
     /// <returns>An independently owned shared node with the same children and instance binding.</returns>
-    private static SceneNode Node(ModelNode node) => node.LocalTrs is { } trs
-        ? new SceneNode(node.Name, new SceneTrs(trs.Translation, trs.Rotation, trs.Scale),
-            node.ChildNodeIndices, node.MeshIndex, skinIndex: node.SkinIndex)
-        : new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex, skinIndex: node.SkinIndex);
+    private static SceneNode Node(ModelNode node, bool includePresentation)
+    {
+        var presentation = includePresentation ? Presentation(node) : null;
+        return node.LocalTrs is { } trs
+            ? new SceneNode(node.Name, new SceneTrs(trs.Translation, trs.Rotation, trs.Scale),
+                node.ChildNodeIndices, node.MeshIndex, skinIndex: node.SkinIndex, presentation: presentation)
+            : new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex, skinIndex: node.SkinIndex,
+                presentation: presentation);
+    }
+
+    /// <summary>Maps only the game's known camera-facing conventions; sky inheritance remains a shared graph responsibility.</summary>
+    /// <param name="node">The source node, whose transform and label are retained separately.</param>
+    /// <returns>Immutable typed presentation, or null for an ordinary node.</returns>
+    private static SceneNodePresentation? Presentation(ModelNode node)
+    {
+        if (!node.Sky && node.Billboard is null) return null;
+        var mode = node.Billboard switch
+        {
+            null => SceneBillboardMode.None,
+            ModelBillboard.Axial => SceneBillboardMode.AxialY,
+            ModelBillboard.Spherical => SceneBillboardMode.CameraPlane,
+            _ => throw new InvalidDataException("Unknown source billboard mode.")
+        };
+        return new SceneNodePresentation(node.Sky, mode);
+    }
 
     /// <summary>Copies every positive influence, merging repeated palette entries instead of pruning them.</summary>
     /// <param name="primitive">The exact vertex domain and complete or legacy binding list.</param>

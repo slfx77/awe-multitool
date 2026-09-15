@@ -71,7 +71,7 @@ public sealed class NativeModelPreviewAdmissionTests
     [InlineData("multiple-scenes")]
     [InlineData("missing-material")]
     [InlineData("missing-image")]
-    [InlineData("sky")]
+    [InlineData("flipbook")]
     public void UnsupportedContentIsNotSilentlySimplified(string capability)
     {
         var document = Fixture();
@@ -97,7 +97,7 @@ public sealed class NativeModelPreviewAdmissionTests
             case "multiple-scenes": document.Scenes.Add(new ModelScene { Name = "other" }); break;
             case "missing-material": document.Materials.Clear(); break;
             case "missing-image": document.Materials[0].TextureIndex = 12; break;
-            case "sky": document.Nodes.Add(new ModelNode { Name = "extension", Sky = true }); break;
+            case "flipbook": document.Nodes.Add(new ModelNode { Name = "extension", Flipbook = new ModelFlipbook(1, 0, 2, 100) }); break;
         }
         Assert.False(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason, TestContext.Current.CancellationToken));
         Assert.Null(scene);

@@ -148,9 +148,8 @@ public static class CaptureCommand
         command.Validators.Add(result =>
         {
             if (result.GetResult(viewStateOption) is not { Implicit: false }) return;
-            foreach (var option in viewOverrides)
-                if (result.GetResult(option) is { Implicit: false })
-                    result.AddError($"--view-state cannot be combined with {option.Name}.");
+            foreach (var option in viewOverrides.Where(option => result.GetResult(option) is { Implicit: false }))
+                result.AddError($"--view-state cannot be combined with {option.Name}.");
             if (result.GetValue(rendererOption) == WebRenderer)
                 result.AddError("--view-state requires native rendering and cannot be combined with --renderer web.");
         });

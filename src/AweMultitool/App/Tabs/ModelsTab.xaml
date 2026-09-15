@@ -6,6 +6,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:loc="using:AweMultitool"
     xmlns:local="using:AweMultitool"
+    xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes"
@@ -61,7 +62,7 @@
                                     <FontIcon FontSize="12" Glyph="{x:Bind Row.ChevronGlyph, Mode=OneWay}"
                                               Visibility="{x:Bind Row.ChevronVisibility}" VerticalAlignment="Center" />
                                     <StackPanel Grid.Column="1">
-                                        <TextBlock Text="{x:Bind DisplayName}" />
+                                        <TextBlock Text="{x:Bind DisplayName, Mode=OneWay}" />
                                         <TextBlock Text="{x:Bind Caption, Mode=OneWay}"
                                                    Style="{StaticResource CaptionTextBlockStyle}"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -100,10 +101,10 @@
                 </layout:CollapsiblePanel.HeaderContent>
                 <layout:CollapsiblePanel.PanelContent>
                 <Grid>
-                    <ScrollViewer x:Name="DetailsPane" VerticalScrollBarVisibility="Auto">
-                        <StackPanel Padding="12,8,12,12" Spacing="10">
-                            <TextBlock x:Name="DetailsName" Style="{StaticResource BodyStrongTextBlockStyle}"
-                                       TextWrapping="Wrap" loc:UiText.Resources="Text=Common.NothingSelected" />
+                    <documents:StructuredDetailsView x:Name="DetailsPane"
+                        AutomationProperties.AutomationId="Models.Details">
+                        <documents:StructuredDetailsView.WorkflowContent>
+                        <StackPanel Spacing="10">
 
                             <StackPanel x:Name="AnimationSection" Spacing="4" Visibility="Collapsed">
                                 <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
@@ -128,7 +129,6 @@
                                            TextWrapping="Wrap" />
                             </StackPanel>
 
-                            <StackPanel x:Name="DetailsFacts" Spacing="2" />
 
                             <CheckBox x:Name="CollisionCheckBox"
                                      
@@ -137,13 +137,9 @@
                                       Unchecked="Collision_Changed" loc:UiText.Resources="Content=Gui.ModelsTab.CollisionCheckBox.Content;ToolTip=Gui.ModelsTab.CollisionCheckBox.ToolTip"
                                       />
 
-                            <TextBlock x:Name="DetailsNote"
-                                       Style="{StaticResource CaptionTextBlockStyle}"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       TextWrapping="Wrap"
-                                       Visibility="Collapsed" />
                         </StackPanel>
-                    </ScrollViewer>
+                        </documents:StructuredDetailsView.WorkflowContent>
+                    </documents:StructuredDetailsView>
 
                     <ScrollViewer x:Name="ExportPane" Visibility="Collapsed"
                                   VerticalScrollBarVisibility="Auto">

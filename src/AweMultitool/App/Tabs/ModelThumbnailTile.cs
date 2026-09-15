@@ -23,13 +23,15 @@ public sealed class ModelThumbnailTile : ThumbnailItem<ModelPreviewRequest>
         Row = row;
         Reference = request;
         DisplayName = row.DisplayName;
+        DisplayNameText = row is ModelEntry model ? model.PresentationLabel : null;
         _text = text;
     }
 
     /// <summary>Gets the original row used for list selection and container expansion.</summary>
     public ListRow Row { get; }
-    /// <summary>Gets the original list summary beneath the cached image.</summary>
-    public override string Caption => Row.Summary;
+    /// <summary>Gets the list summary, retaining the source filename beside a character's identifier label.</summary>
+    public override string Caption => Row is ModelEntry { CharacterBinding: not null } model
+        ? $"{System.IO.Path.GetFileName(model.Path)} · {Row.Summary}" : Row.Summary;
     /// <summary>Gets the existing provenance marker without creating a second interpretation.</summary>
     public override string Badge => Row.Badge;
     /// <summary>Requests geometry only for concrete models; container placeholders never reach a decoder.</summary>
@@ -55,6 +57,8 @@ public sealed class ModelThumbnailTile : ThumbnailItem<ModelPreviewRequest>
             if (Row is ModelEntry model)
             {
                 lines.Add(Field("Models.Thumbnail.Source", Reference.Source.ToString()));
+                if (model.CharacterBinding is { } character)
+                    lines.Add(Field("Models.Thumbnail.NativeId", character.Code));
                 lines.Add(Field("Models.Thumbnail.EngineClass", model.EngineClass ?? _text("Models.Thumbnail.Unknown")));
                 if (Reference.Source == ModelSource.Shape)
                     lines.Add(Field("Models.Thumbnail.Chunk", Reference.ChunkId.ToString(CultureInfo.InvariantCulture)));

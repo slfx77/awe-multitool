@@ -7,6 +7,9 @@ using System.Runtime.CompilerServices;
 using AweMultitool.Core.CommandLine;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Granny;
+using AweMultitool.Core.Formats.Level;
+using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Inspection;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
@@ -27,51 +30,6 @@ using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.WinUI.Operations;
 
 namespace AweMultitool;
-
-/// <summary>One selectable model.</summary>
-public sealed class ModelEntry : ListRow
-{
-    public required string Path { get; init; }
-
-    public required ModelSource Source { get; init; }
-
-    /// <summary>Chunk id of the shape, for <see cref="ModelSource.Shape" /> entries.</summary>
-    public int ChunkId { get; init; } = -1;
-
-    /// <summary>
-    ///     The character's animations, base mesh first. Each is a separate file that borrows this one's
-    ///     surface, so they are listed under the character rather than beside it.
-    /// </summary>
-    public IReadOnlyList<string> AnimationPaths { get; init; } = [];
-
-    /// <summary>Whether this Granny 1 file contains one usable track per anonymous bone.</summary>
-    public bool HasOwnAnimation { get; init; }
-
-    /// <summary>The same-generation Granny clip the user explicitly picked; never populated by discovery.</summary>
-    internal string? ExplicitAnimationPath { get; set; }
-
-    /// <summary>The engine class that owns this mesh, when one does.</summary>
-    public string? EngineClass { get; init; }
-
-    /// <summary>Set for a shape that sits under its container row.</summary>
-    public required bool IsChild { get; init; }
-
-    public override bool IsChildEntry => IsChild;
-}
-
-/// <summary>An OMT container, whose shapes appear beneath it when expanded.</summary>
-public sealed class ContainerEntry : ContainerRow
-{
-    public required string Path { get; init; }
-
-    public required int ShapeCount { get; init; }
-
-    /// <summary>Built on first expansion; a level container can hold hundreds of shapes.</summary>
-    internal List<ModelEntry>? CachedChildren { get; set; }
-
-    /// <summary>A container with no shapes has nothing to expand into.</summary>
-    public override int ChildCount => ShapeCount;
-}
 
 /// <summary>
 ///     Browses individual models: the animated <c>.ASE</c> characters and every <c>3DSh</c> prop.
@@ -144,6 +102,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private GrannyTextureLibrary? _grannyTextures;
     private ModelDocument? _lastDocument;
     private ModelPreviewPreparation? _lastPreparation;
+    private ModelPreviewRequest? _lastDetailsRequest;
     private string _lastStem = "model";
     private string _lastTextureRelativeSource = "model.source";
     private string? _modelRoot;
@@ -350,6 +309,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         if (_disposed) return;
         _presentationActive = active;
         _nativePresenter?.SetPresentationActive(active);
+        DetailsPane.SetPresentationActive(active);
         var presentationOwner = Volatile.Read(ref _previewCts);
         ObserveDeferredPreview(TrackPreview(_ => ModelViewer.SetPresentationActiveAsync(active)), presentationOwner);
         if (!active && _browserFallbackLoading)
@@ -393,6 +353,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _panelClamp?.Dispose();
         BrowserPanel.Dispose();
         InspectorPanel.Dispose();
+        DetailsPane.Dispose();
         _folder?.Dispose();
         _scanJob.Dispose();
         CancelPreview();
@@ -502,10 +463,13 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 throw new InvalidDataException($"{Path.GetFileName(filePath)} does not contain a renderable model.");
             }
 
+            var character = info.IsGranny2 ? null : GamClassTable.FindVerifiedIdleForModel(filePath);
             entry = new ModelEntry
             {
                 Path = filePath,
                 DisplayName = Path.GetFileNameWithoutExtension(filePath),
+                CharacterBinding = character,
+                EngineClass = character?.Class,
                 Source = info.IsGranny2 ? ModelSource.Granny2 : ModelSource.Granny1,
                 HasOwnAnimation = info.HasOwnAnimation,
                 IsChild = false,
@@ -629,9 +593,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ExportAllButton.IsEnabled = false;
         var clearTask = ClearPreviewAndExportAsync();
 
-        UiText.Bind(DetailsName, TextBlock.TextProperty, "Common.NothingSelected");
-        DetailsFacts.Children.Clear();
-        DetailsNote.Visibility = Visibility.Collapsed;
+        DetailsPane.Clear();
         PopulateAnimations();
         return Task.WhenAll(clearTask, thumbnails);
     }
@@ -650,6 +612,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private Task ClearPreviewAndExportAsync()
     {
         _lastPreparation = null;
+        _lastDetailsRequest = null;
         _lastDocument = null;
         _nativeFailureFallback = null;
         _resumeBrowserPreview = null;
@@ -731,10 +694,14 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                         continue;
                     }
 
+                    var character = info.IsGranny2 ? null : GamClassTable.FindVerifiedIdleForModel(file,
+                        cancellationToken: cancellationToken);
                     entries.Add(new ModelEntry
                     {
                         Path = file,
                         DisplayName = Path.GetFileNameWithoutExtension(file),
+                        CharacterBinding = character,
+                        EngineClass = character?.Class,
                         Source = info.IsGranny2 ? ModelSource.Granny2 : ModelSource.Granny1,
                         HasOwnAnimation = info.HasOwnAnimation,
                         IsChild = false,
@@ -1029,6 +996,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         {
             ModelEntry model => model.Path.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 (model.EngineClass?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (model.CharacterBinding?.Code.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 (model.ChunkId >= 0 && model.ChunkId.ToString(CultureInfo.InvariantCulture).Contains(query, StringComparison.Ordinal)),
             ContainerEntry container => container.Path.Contains(query, StringComparison.OrdinalIgnoreCase),
             _ => false
@@ -1377,9 +1345,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         if (SelectedRow is not ModelEntry entry)
         {
             CancelPreview();
-            UiText.Bind(DetailsName, TextBlock.TextProperty, "Common.NothingSelected");
-            DetailsFacts.Children.Clear();
-            DetailsNote.Visibility = Visibility.Collapsed;
+            DetailsPane.Clear();
             await ClearPreviewAndExportAsync();
             return;
         }
@@ -1398,9 +1364,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         // Clear every artifact from the prior selection before cancellation or viewer setup can
         // yield. In particular, an export click during conversion must never receive the old GLB.
         var clearTask = ClearPreviewAndExportAsync();
-        UiText.SetValue(DetailsName, TextBlock.TextProperty, entry.DisplayName);
-        DetailsFacts.Children.Clear();
-        DetailsNote.Visibility = Visibility.Collapsed;
+        DetailsPane.SetDocument(new StructuredDocument(DetailsDomain(entry), entry.PresentationLabel),
+            sourceCancellation: token);
         ModelViewer.SetLoading(true);
         ModelViewer.SetInfoResource("Viewer.ConvertingModel", entry.DisplayName);
 
@@ -1436,8 +1401,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             ? entry.ExplicitAnimationPath
             : null;
 
-        RefreshModelThumbnail(entry, new ModelPreviewRequest(entry.Source, path, entry.DisplayName,
-            entry.ChunkId, includeCollision, animateOwnAnimation, animationPath));
+        var presentationRequest = new ModelPreviewRequest(entry.Source, path, entry.DisplayName,
+            entry.ChunkId, includeCollision, animateOwnAnimation, animationPath);
+        RefreshModelThumbnail(entry, presentationRequest);
 
         _lastStem = entry.Source == ModelSource.Ase
             ? Path.GetFileNameWithoutExtension(path)
@@ -1478,6 +1444,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
             ModelViewer.SetLoading(false);
             _lastPreparation = result;
+            _lastDetailsRequest = presentationRequest;
             _lastDocument = result.Document;
             SetExportEnabled(result.HasContent);
             UpdateDetails(entry, path, result);
@@ -1735,124 +1702,19 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="result">Prepared data and available triangle metadata, independent of GLB availability.</param>
     private void UpdateDetails(ModelEntry entry, string path, ModelPreviewPreparation result)
     {
-        UiText.SetValue(DetailsName, TextBlock.TextProperty, entry.DisplayName);
-        DetailsFacts.Children.Clear();
-
-        switch (entry.Source)
-        {
-            case ModelSource.Ase:
-                Fact("ModelFact.File", Path.GetFileName(path));
-                Fact("ModelFact.Engineclass", entry.EngineClass ?? "none — nothing in the game loads this file");
-                break;
-            case ModelSource.Shape:
-                Fact("ModelFact.Container", Path.GetFileName(entry.Path));
-                Fact("ModelFact.Chunk", entry.ChunkId.ToString(CultureInfo.InvariantCulture));
-                break;
-            case ModelSource.Granny1:
-                Fact("ModelFact.File", Path.GetFileName(entry.Path));
-                Fact("ModelFact.Format", "Granny 1");
-                var grnAnimation = (AnimationCombo.SelectedItem as ComboBoxItem)?.Tag as string == "Models.Animation.Own"
-                    ? "own file" : "bind pose";
-                if (result.Document?.AnimationSourceIdentity is { } grnClip)
-                    grnAnimation = Path.GetFileName(grnClip);
-                Fact("ModelFact.Animation", grnAnimation);
-                break;
-            case ModelSource.Granny2:
-                Fact("ModelFact.File", Path.GetFileName(entry.Path));
-                Fact("ModelFact.Format", "Granny 2");
-                Fact(
-                    "ModelFact.Animation",
-                    AnimationCombo.SelectedIndex == 1 && entry.ExplicitAnimationPath is { } clipPath
-                        ? Path.GetFileName(clipPath)
-                        : "bind pose");
-                break;
-            case ModelSource.Glb:
-                Fact("ModelFact.File", Path.GetFileName(entry.Path));
-                Fact("ModelFact.Format", "glTF binary (loaded directly)");
-                break;
-        }
-
-        Fact("ModelFact.Triangles", result.Triangles.ToString("N0", CultureInfo.InvariantCulture));
-        if (result.Document is { } document)
-        {
-            Fact("ModelFact.Textures", document.Textures.Count.ToString(CultureInfo.InvariantCulture));
-            if (entry.Source is ModelSource.Granny1 or ModelSource.Granny2)
-            {
-                Fact(
-                    "ModelFact.Bones",
-                    document.Skins.Sum(skin => skin.JointNodeIndices.Length)
-                        .ToString(CultureInfo.InvariantCulture));
-                Fact(
-                    "ModelFact.Clips",
-                    document.SkeletalAnimations.Count.ToString(CultureInfo.InvariantCulture));
-            }
-        }
-        else if (result.SharedScene is { } importedScene)
-        {
-            Fact("ModelFact.Textures", importedScene.Images.Count.ToString(CultureInfo.InvariantCulture));
-            Fact("ModelFact.Clips", importedScene.Animations.Count.ToString(CultureInfo.InvariantCulture));
-            Fact("ModelFact.Bones", importedScene.Skins.Sum(skin => skin.JointNodeIndices.Count).ToString(CultureInfo.InvariantCulture));
-        }
-
-        if (result.Frames > 1)
-        {
-            Fact("ModelFact.Frames", result.Frames.ToString(CultureInfo.InvariantCulture));
-        }
-
-        var notes = new List<string>();
-        if (entry.Source == ModelSource.Ase && entry.EngineClass is null)
-        {
-            notes.Add("Nothing in the game references this file; it is left over from authoring.");
-        }
-
-        if (result.Document is { Textures.Count: 0 })
-        {
-            notes.Add(entry.Source switch
-            {
-                ModelSource.Ase =>
-                    "No game texture was resolved for this ASE surface; any authored texture " +
-                    "coordinates are preserved.",
-                ModelSource.Shape =>
-                    "This OMT shape did not yield a decodable texture; any authored texture " +
-                    "coordinates are preserved.",
-                ModelSource.Granny1 =>
-                    "No decodable internal or external texture was resolved for this Granny 1 " +
-                    "model; any authored texture coordinates are preserved.",
-                ModelSource.Granny2 =>
-                    "No decodable internal or external texture was resolved for this Granny 2 " +
-                    "model; any authored texture coordinates are preserved.",
-                _ => "No decoded texture was attached to this model."
-            });
-        }
-
-        if (entry.Source == ModelSource.Glb)
-        {
-            var unsupported = result.NativeUnsupportedReason ??
-                (ReferenceEquals(_lastPreparation, result) ? _nativePresenter?.ImportedUnsupportedReason : null);
-            if (unsupported is not null)
-                UiText.Bind(DetailsNote, TextBlock.TextProperty, "NativeModels.GlbUnsupported", unsupported);
-            else
-                UiText.Bind(DetailsNote, TextBlock.TextProperty, "NativeModels.GlbDirect");
-            DetailsNote.Visibility = Visibility.Visible;
-            return;
-        }
-
-        DetailsNote.Text = string.Join(" ", notes);
-        DetailsNote.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        return;
-
-        // The label key is authored UI text; the value retains its source identity.
-        void Fact(string labelKey, string value)
-        {
-            var text = new TextBlock
-            {
-                Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
-                TextWrapping = TextWrapping.Wrap
-            };
-            UiText.Bind(text, TextBlock.TextProperty, labelKey, value);
-            DetailsFacts.Children.Add(text);
-        }
+        var request = _lastDetailsRequest ?? new ModelPreviewRequest(entry.Source, path, entry.DisplayName, entry.ChunkId);
+        var unsupported = result.NativeUnsupportedReason ??
+            (ReferenceEquals(_lastPreparation, result) ? _nativePresenter?.ImportedUnsupportedReason : null);
+        DetailsPane.SetDocument(ModelDetailsPresentation.Create(DetailsDomain(entry), request, result,
+            entry.EngineClass, entry.CharacterBinding, unsupported),
+            sourceCancellation: Volatile.Read(ref _previewCts)?.Token ?? CancellationToken.None);
     }
+
+    /// <summary>Creates a detail-only binding for an exact row occurrence without inventing navigable model targets.</summary>
+    /// <param name="entry">The retained row from the current catalog or independent file opening.</param>
+    /// <returns>A new immutable detail binding; the existing preview cancellation owns its lifetime.</returns>
+    private static InspectionDomain DetailsDomain(ModelEntry entry) =>
+        new(entry, 0, new object(), typeof(ModelDetailsPresentation), typeof(ModelEntry), 0);
 
     private void SetExportEnabled(bool enabled)
     {

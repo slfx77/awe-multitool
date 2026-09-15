@@ -20,7 +20,7 @@ public sealed class ModelNativePresentationTests
         Assert.All(scene.Nodes, static node => Assert.Equal("same", node.Name));
         Assert.Null(scene.Nodes[0].Presentation);
         Assert.True(scene.Nodes[1].Presentation!.IsSky);
-        Assert.Equal(new[] { 2 }, scene.Nodes[1].Children);
+        Assert.Equal(2, Assert.Single(scene.Nodes[1].Children));
         Assert.Null(scene.Nodes[2].Presentation);
         Assert.Equal(SceneBillboardMode.AxialY, scene.Nodes[3].Presentation!.Billboard);
         Assert.Equal(SceneBillboardMode.CameraPlane, scene.Nodes[4].Presentation!.Billboard);

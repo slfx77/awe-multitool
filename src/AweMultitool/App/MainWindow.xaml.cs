@@ -201,12 +201,13 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             }
             if (App.ViewerParity is { } parity)
             {
-                if (Path.GetExtension(parity.SourcePath).Equals(".ase", StringComparison.OrdinalIgnoreCase))
+                if (Path.GetExtension(parity.SourcePath).Equals(".ase", StringComparison.OrdinalIgnoreCase) ||
+                    Path.GetExtension(parity.SourcePath).Equals(".omt", StringComparison.OrdinalIgnoreCase))
                     await Workspace.OpenFolderAsync(Path.GetDirectoryName(parity.SourcePath)!);
                 if (_closed) return;
                 _shell!.SelectRoute("Models");
                 SynchronizeExploreNavigation();
-                await ModelsTabContent.OpenParitySourceAsync(parity.SourcePath, parity.AnimateOwnAnimation, parity.AnimationPath);
+                await ModelsTabContent.OpenParitySourceAsync(parity.SourcePath, parity.AnimateOwnAnimation, parity.AnimationPath, parity.ShapeId);
             }
             else if (App.StartupSource is { } source) await Workspace.OpenSourceAsync(source);
         }

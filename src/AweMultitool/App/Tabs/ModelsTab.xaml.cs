@@ -16,6 +16,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Workflows;
+using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 
 namespace AweMultitool;
 
@@ -88,6 +89,18 @@ public sealed class ContainerEntry : ContainerRow
 /// </summary>
 public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 {
+    /// <summary>The shared composition's retained viewport, retired by the existing presenter.</summary>
+    private NativeSceneView NativeModelView => NativeModelHost.View;
+
+    /// <summary>The shared composition's camera controls; navigation never recreates them.</summary>
+    private NativeSceneCameraControls NativeCameraControls => NativeModelHost.CameraControls;
+
+    /// <summary>The shared composition's animation controls bound to the native clock.</summary>
+    private NativeSceneAnimationControls NativeAnimationControls => NativeModelHost.AnimationControls;
+
+    /// <summary>The shared composition's localized inspection display.</summary>
+    private TextBlock NativeInspectionText => NativeModelHost.InspectionText;
+
     private WindowWorkflowContext? _workflowContext;
     private PanelWidthClamp? _panelClamp;
 
@@ -243,9 +256,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <exception cref="InvalidOperationException">The source has not been opened, its catalog did not load, or the explicit row cannot be selected.</exception>
     /// <param name="animateOwnAnimation">Explicitly selects this Granny 1 file's own clip.</param>
     /// <param name="animationPath">Explicit Granny 2 clip; never inferred from nearby files.</param>
-    internal async Task OpenParitySourceAsync(string path, bool animateOwnAnimation = false, string? animationPath = null)
+    /// <param name="shapeId">The explicitly selected OMT shape chunk; containers are not combined into one prop.</param>
+    internal async Task OpenParitySourceAsync(string path, bool animateOwnAnimation = false, string? animationPath = null,
+        int? shapeId = null)
     {
-        if (!Path.GetExtension(path).Equals(".ase", StringComparison.OrdinalIgnoreCase))
+        var omt = Path.GetExtension(path).Equals(".omt", StringComparison.OrdinalIgnoreCase);
+        if (!omt && !Path.GetExtension(path).Equals(".ase", StringComparison.OrdinalIgnoreCase))
         {
             await OpenModelFileAsync(path, animateOwnAnimation, animationPath, propagateFailure: true);
             return;
@@ -257,16 +273,29 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         if (_disposed || !_folder.IsCurrent(lease.Snapshot)) return;
         if (_modelSourceCancellation != lease.Snapshot.CancellationToken)
             throw new InvalidOperationException("The parity source's catalog did not load.");
-        var entry = _all.OfType<ModelEntry>().FirstOrDefault(model =>
-            model.Source == ModelSource.Ase && StringComparer.OrdinalIgnoreCase.Equals(model.Path, path));
-        if (entry is null)
+        ModelEntry? entry;
+        if (omt)
         {
-            entry = new ModelEntry
+            var container = _all.OfType<ContainerEntry>().FirstOrDefault(candidate =>
+                StringComparer.OrdinalIgnoreCase.Equals(candidate.Path, path)) ??
+                throw new InvalidOperationException("The explicit OMT container is absent from its loaded catalog.");
+            entry = LoadChildren(container).SingleOrDefault(model => model.ChunkId == shapeId) ??
+                throw new InvalidOperationException("The explicit OMT shape is absent from its container.");
+            container.IsExpanded = true;
+        }
+        else
+        {
+            entry = _all.OfType<ModelEntry>().FirstOrDefault(model =>
+                model.Source == ModelSource.Ase && StringComparer.OrdinalIgnoreCase.Equals(model.Path, path));
+            if (entry is null)
             {
-                Path = path, Source = ModelSource.Ase, DisplayName = Path.GetFileNameWithoutExtension(path), IsChild = false,
-                Summary = ""
-            };
-            _all.Add(entry);
+                entry = new ModelEntry
+                {
+                    Path = path, Source = ModelSource.Ase, DisplayName = Path.GetFileNameWithoutExtension(path), IsChild = false,
+                    Summary = ""
+                };
+                _all.Add(entry);
+            }
         }
         FilterBox.Text = "";
         ApplyFilter();
@@ -1592,7 +1621,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                     return new ModelPreviewPreparation(null, 1);
                 }
 
-                document = OmSceneBuilder.BuildShape(data, shape, entry.DisplayName, includeCollision);
+                document = OmSceneBuilder.BuildShape(data, shape, entry.DisplayName, includeCollision, sourceIdentity: path);
                 break;
             case ModelSource.Granny1:
             case ModelSource.Granny2:

@@ -175,7 +175,7 @@ public static class LevelAssembler
 
         var name = Path.GetFileNameWithoutExtension(omtPath);
         var data = File.ReadAllBytes(omtPath);
-        var document = OmSceneBuilder.BuildScene(data, name, options.IncludeCollision);
+        var document = OmSceneBuilder.BuildScene(data, name, options.IncludeCollision, sourceIdentity: Path.GetFullPath(omtPath));
         var warnings = new List<string>();
 
         string? sky = null;

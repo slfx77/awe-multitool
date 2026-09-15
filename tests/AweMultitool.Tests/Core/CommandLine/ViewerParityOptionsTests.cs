@@ -5,6 +5,25 @@ namespace AweMultitool.Tests.Core.CommandLine;
 /// <summary>Preserves existing command routing while requiring an explicit native diagnostic invocation.</summary>
 public sealed class ViewerParityOptionsTests
 {
+    /// <summary>OMT fixtures select a chunk explicitly; model kits never collapse into a guessed whole scene.</summary>
+    [Fact]
+    public void OmtRequiresAnExplicitShape()
+    {
+        var options = ViewerParityOptions.Parse(
+            ["--viewer-parity", "kit.omt", "--report", "fresh.jsonl", "--shape-id", "42"]);
+        Assert.Equal(42, options.ShapeId);
+        Assert.False(options.AnimateOwnAnimation);
+        Assert.Null(options.AnimationPath);
+        Assert.Throws<ArgumentException>(() => ViewerParityOptions.Parse(
+            ["--viewer-parity", "kit.omt", "--report", "fresh.jsonl"]));
+        Assert.Throws<ArgumentException>(() => ViewerParityOptions.Parse(
+            ["--viewer-parity", "kit.omt", "--report", "fresh.jsonl", "--animate"]));
+        Assert.Throws<ArgumentException>(() => ViewerParityOptions.Parse(
+            ["--viewer-parity", "kit.omt", "--report", "fresh.jsonl", "--shape-id", "unknown"]));
+        Assert.Throws<ArgumentException>(() => ViewerParityOptions.Parse(
+            ["--viewer-parity", "kit.ase", "--report", "fresh.jsonl", "--shape-id", "42"]));
+    }
+
     /// <summary>Valid options bind absolute source and report paths without touching the filesystem.</summary>
     [Fact]
     public void ExplicitRouteNormalizesPaths()

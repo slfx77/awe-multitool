@@ -90,7 +90,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         {
             ObjectDisposedException.ThrowIf(_stopping, this);
             token.ThrowIfCancellationRequested();
-            var prepared = ModelPreviewBuilder.PrepareThumbnail(request, _root, token);
+            var prepared = ModelPreviewBuilder.PrepareThumbnail(request, _snapshot is null ? null : _root, token);
             var scene = Admit(prepared.Model, token);
             if (scene is null) return null;
             var key = CreateKey(request, prepared, pixels);

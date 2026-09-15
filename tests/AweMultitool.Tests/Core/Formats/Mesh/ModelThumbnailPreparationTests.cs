@@ -86,6 +86,21 @@ public sealed class ModelThumbnailPreparationTests : IDisposable
             new ModelPreviewRequest(ModelSource.Ase, Path.Combine(_root, "missing.ASE"), "missing"), _root, canceled.Token));
     }
 
+    /// <summary>Independently opened sources use the inspector's installed-root resolution instead of limiting art to the model directory.</summary>
+    [Fact]
+    public void DirectSourceKeepsInstalledTextureLookup()
+    {
+        var path = WriteAse(Path.Combine("ase", "bennystop.ASE"), true);
+        var png = Path.Combine(Directory.CreateDirectory(Path.Combine(_root, "png")).FullName, "benny.png");
+        File.WriteAllBytes(png, ImageWriter.WritePngToMemory(1, 1, [255, 0, 0, 255]));
+        var request = new ModelPreviewRequest(ModelSource.Ase, path, "Benny");
+        var direct = ModelPreviewBuilder.PrepareThumbnail(request, null, TestContext.Current.CancellationToken);
+        var catalog = Prepare(path);
+        Assert.Single(direct.Model.Document!.Textures);
+        Assert.Equal(catalog.ContentHash, direct.ContentHash);
+        Assert.Equal(catalog.Model.Document!.Textures[0].PngBytes, direct.Model.Document.Textures[0].PngBytes);
+    }
+
     /// <summary>Invokes the same private-context builder used by the actual Models gallery.</summary>
     /// <param name="path">The exact model or selected animation file.</param>
     /// <returns>A renderable triangle and complete bounded same-read identity.</returns>
@@ -119,6 +134,7 @@ public sealed class ModelThumbnailPreparationTests : IDisposable
             }
             """ : "";
         var path = Path.Combine(_root, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, $$"""
             *3DSMAX_ASCIIEXPORT 200
             *GEOMOBJECT {

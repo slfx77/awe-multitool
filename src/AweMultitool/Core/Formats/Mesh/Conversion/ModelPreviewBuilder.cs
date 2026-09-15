@@ -29,21 +29,23 @@ internal static class ModelPreviewBuilder
 
     /// <summary>Prepares cached artwork using private resolver state and fingerprints the exact bytes read before decoding.</summary>
     /// <param name="request">The captured model occurrence and options.</param>
-    /// <param name="root">Installed root used by the existing texture resolvers.</param>
+    /// <param name="root">Installed catalog root, or null to use the existing independently opened model's source-root policy.</param>
     /// <param name="cancellationToken">Cancellation checked around source reads, hashing and preparation.</param>
     /// <returns>Prepared content and its complete read digest, or a null digest when persistence exceeds its bound.</returns>
     /// <remarks>Every call re-resolves companions before cache lookup, including missing or corrupt candidates.
     /// Resolver caches are scoped to this call. No input bytes or parsed donors survive except the owned model.
     /// Hashing captures exact consumed bytes; it does not claim an atomic snapshot of concurrent external writes.</remarks>
-    internal static ModelThumbnailPreparation PrepareThumbnail(ModelPreviewRequest request, string root,
+    internal static ModelThumbnailPreparation PrepareThumbnail(ModelPreviewRequest request, string? root,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentException.ThrowIfNullOrWhiteSpace(root);
+        if (root is not null) ArgumentException.ThrowIfNullOrWhiteSpace(root);
         cancellationToken.ThrowIfCancellationRequested();
         using var content = new SourceReadFingerprint(cancellationToken);
-        var textures = request.Source == ModelSource.Ase ? new GameTextureLibrary(root, content: content) : null;
-        var grannyTextures = request.Source is ModelSource.Granny1 or ModelSource.Granny2
+        var textures = request.Source == ModelSource.Ase
+            ? root is null ? GameTextureLibrary.ForFile(request.Path, content) : new GameTextureLibrary(root, content: content)
+            : null;
+        var grannyTextures = root is not null && request.Source is ModelSource.Granny1 or ModelSource.Granny2
             ? new GrannyTextureLibrary(root, content) : null;
         var companions = request.Source == ModelSource.Ase
             ? new AseCompanionIndex(Path.GetDirectoryName(Path.GetFullPath(request.Path))!, content: content) : null;

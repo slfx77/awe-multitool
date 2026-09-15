@@ -54,11 +54,14 @@ public sealed class GameTextureLibrary
     public HashSet<string> Missing { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Builds a library for a file somewhere inside an installed game.</summary>
-    public static GameTextureLibrary ForFile(string path)
+    /// <param name="path">The model source used by the existing installed-root policy.</param>
+    /// <param name="content">Optional exact-read fingerprint for the new private resolver.</param>
+    /// <returns>A resolver rooted beside the model's media directory.</returns>
+    public static GameTextureLibrary ForFile(string path, SourceReadFingerprint? content = null)
     {
         var directory = Path.GetDirectoryName(Path.GetFullPath(path));
         var parent = directory is null ? null : Path.GetDirectoryName(directory);
-        return new GameTextureLibrary(parent ?? directory ?? ".");
+        return new GameTextureLibrary(parent ?? directory ?? ".", content: content);
     }
 
     /// <summary>

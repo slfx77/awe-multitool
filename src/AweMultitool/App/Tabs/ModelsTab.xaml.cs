@@ -11,6 +11,7 @@ using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Omt;
+using AweMultitool.Core.Operations;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
@@ -22,6 +23,8 @@ using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Images;
+using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.WinUI.Operations;
 
 namespace AweMultitool;
 
@@ -118,6 +121,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private NativeSceneAnimationControls NativeAnimationControls => NativeModelHost.AnimationControls;
 
     private WindowWorkflowContext? _workflowContext;
+    private ExportJobPresenter<ModelExportJobRequest>? _export;
     private PanelWidthClamp? _panelClamp;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
@@ -191,6 +195,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         ModelViewer.BindWindowServices(context.Window);
         _workflowContext = context;
+        _export = new ExportJobPresenter<ModelExportJobRequest>(new ModelExportJobOperation(),
+            ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
         _thumbnailLanguage = context.Window.Localization.Language;
         _thumbnailLanguage.Changed += ModelThumbnailLanguageChanged;
         BrowserPanel.Initialize(ListColumn, BrowserSplitter, context.Window.Localization,
@@ -390,6 +396,11 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _scanJob.Dispose();
         CancelPreview();
         List<Exception> failures = [];
+        Task exportRetirement;
+        try { exportRetirement = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
+        catch (Exception exception) { failures.Add(exception); exportRetirement = Task.CompletedTask; }
+        try { await exportRetirement; }
+        catch (Exception exception) { failures.Add(exception); }
         try { await thumbnailRetirement; }
         catch (Exception exception) { failures.Add(exception); }
         try { await SearchToolbar.DisposeAsync(); ModelGallery.Dispose(); }
@@ -1919,11 +1930,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 return;
             }
 
-            var (glb, _) = await Task.Run(() => preparation.GetGlb(CancellationToken.None));
-            if (glb is null) return;
             var target = ArchiveExtractionPath.Resolve(folder, stem + ".glb");
-            await File.WriteAllBytesAsync(target, glb, CancellationToken.None);
-            ExportStatus.Text = $"Wrote {Path.GetFileName(target)}.";
+            var request = new ModelExportRequest(preparation, Path.GetDirectoryName(target)!,
+                Path.GetFileNameWithoutExtension(target));
+            await RunModelExportAsync([new ModelExportJobRequest(request)]);
         }
         catch (Exception ex)
         {
@@ -1970,7 +1980,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
     /// <summary>Exports each captured model with the existing viewer GLB intent and batch naming/default options.</summary>
     /// <returns>Completion after all captured models and their source lease finish, including individual failure reporting.</returns>
-    /// <remarks>The source lease and input list are captured before the picker. Each model is prepared and serialized in the same worker task; existing per-file success/failure reporting is retained.</remarks>
+    /// <remarks>The source lease and input list are captured before the picker. The shared job serializes source preparation and writes, retaining successful outputs and per-file failures through cancellation.</remarks>
     /// <param name="status">Independent pane authority captured before the export picker; source replacement does not cancel the export.</param>
     private async Task ExportAllAsync(IWindowWorkflowServices status)
     {
@@ -1980,9 +1990,6 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             if (_modelRoot is not null && (sourceLease is null ||
                 sourceLease.Snapshot.CancellationToken != _modelSourceCancellation)) return;
             var models = _all.OfType<ModelEntry>().ToList();
-            var textures = _textures;
-            var grannyTextures = _grannyTextures;
-            var companions = _companions;
             var modelRoot = _modelRoot;
             var folder = await PickFolderAsync();
             if (folder is null)
@@ -1997,61 +2004,45 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 plan => plan.RelativeSourcePath,
                 StringComparer.Ordinal);
 
-            ExportProgress.Visibility = Visibility.Visible;
-            ExportProgress.Maximum = models.Count;
-            ExportProgress.Value = 0;
-            ExportStatus.Text = "Exporting…";
-
-            var written = 0;
-            var failed = 0;
-            foreach (var model in models)
+            var failures = new List<Exception>();
+            var sourceContext = new ModelExportSourceContext(modelRoot);
+            var requests = models.Select(model =>
             {
-                try
-                {
-                    var result = await Task.Run(
-                        () => Prepare(
-                            model,
-                            model.Path,
-                            includeCollision: false,
-                            textures,
-                            grannyTextures,
-                            companions,
-                            animateOwnAnimation: false,
-                            animationPath: null, prepareNativeGlb: false,
-                            cancellationToken: CancellationToken.None).GetGlb(CancellationToken.None),
-                        CancellationToken.None);
-                    if (result.Glb is not null)
-                    {
-                        var target = GrannyExportLayout.ModelPath(
-                            folder, relativeSources[model.Path]);
-                        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                        await File.WriteAllBytesAsync(target, result.Glb, CancellationToken.None);
-                        written++;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    failed++;
-                    Report(ex, status);
-                }
-                finally
-                {
-                    ExportProgress.Value += 1;
-                }
+                var relative = relativeSources[model.Path];
+                var target = GrannyExportLayout.ModelPath(folder, relative);
+                var source = new ModelPreviewRequest(model.Source, model.Path, model.DisplayName,
+                    model.ChunkId, PrepareNativeGlb: false);
+                var request = new ModelExportRequest(source, modelRoot, Path.GetDirectoryName(target)!,
+                    Path.GetFileNameWithoutExtension(target), sourceContext);
+                return new ModelExportJobRequest(request, failure => failures.Add(
+                    new IOException($"Export failed for '{relative}': {failure.Message}", failure)));
+            }).ToArray();
+            try { await RunModelExportAsync(requests); }
+            finally
+            {
+                // Worker observations are complete before the native status service is used.
+                foreach (var failure in failures) Report(failure, status);
             }
-
-            ExportProgress.Visibility = Visibility.Collapsed;
-            ExportStatus.Text = failed == 0
-                ? $"Wrote {written} of {models.Count} model(s)."
-                : $"Wrote {written} of {models.Count} model(s); {failed} failed.";
         }
         catch (Exception ex)
         {
-            ExportProgress.Visibility = Visibility.Collapsed;
-            ExportStatus.Text = $"Export failed: {ex.Message}";
             Report(ex, status);
         }
     }
+
+    /// <summary>Admits captured model exports to the existing shared progress, cancellation and retirement owner.</summary>
+    /// <param name="requests">The ordered input snapshot, whose caller retains any source lease through this await.</param>
+    /// <returns>Completion after all admitted work retires and unexpected processing or presentation failures are observed.</returns>
+    private async Task RunModelExportAsync(IEnumerable<ModelExportJobRequest> requests)
+    {
+        var export = _export ?? throw new InvalidOperationException("The model export presenter is not bound to a window.");
+        var presentation = await export.RunAsync(new SequentialOperationRequest<ModelExportJobRequest, bool>(requests));
+        presentation.ThrowIfUnreportedFailure();
+    }
+
+    /// <summary>Requests export cancellation without releasing prepared input or source leases before work retires.</summary>
+    /// <param name="sender">The native cancel command.</param><param name="e">The click event.</param>
+    private void CancelExport_Click(object sender, RoutedEventArgs e) => _export?.Cancel();
 
     /// <summary>Chooses an export directory without replacing the Explore source.</summary>
     /// <returns>The selected path, or null on dismissal or after this owner starts closing.</returns>

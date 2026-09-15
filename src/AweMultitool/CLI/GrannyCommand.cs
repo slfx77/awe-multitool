@@ -1,6 +1,7 @@
 using System.CommandLine;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Operations;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -287,10 +288,9 @@ public static class GrannyCommand
                 if (output is not null)
                 {
                     var target = GrannyExportLayout.ModelPath(output, relativeSource);
-                    if (GltfModelExporter.Save(
-                            document,
-                            Path.GetDirectoryName(target)!,
-                            Path.GetFileNameWithoutExtension(target)).OutputPath is not null)
+                    if (AweOperations.ExportModelAsync(new ModelExportRequest(
+                            document, Path.GetDirectoryName(target)!, Path.GetFileNameWithoutExtension(target)),
+                            cancellationToken).GetAwaiter().GetResult().OutputPath is not null)
                     {
                         exported++;
                     }

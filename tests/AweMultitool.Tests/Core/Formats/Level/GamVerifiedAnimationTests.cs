@@ -71,8 +71,9 @@ public sealed class GamVerifiedAnimationTests
     {
         var source = Path.Combine(Path.GetTempPath(), "awt-verified-catalog-" + Guid.NewGuid().ToString("N"),
             "grn", "jimmyidle.grn");
-        using var content = new SourceReadFingerprint();
-        Assert.Null(GamClassTable.FindVerifiedIdle(source, content));
+        var token = TestContext.Current.CancellationToken;
+        using var content = new SourceReadFingerprint(token);
+        Assert.Null(GamClassTable.FindVerifiedIdle(source, content, token));
         Assert.Equal(0, content.Count);
         Assert.Throws<OperationCanceledException>(() =>
             GamClassTable.FindVerifiedIdle(source, content, new CancellationToken(true)));

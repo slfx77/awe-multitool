@@ -5,6 +5,9 @@ namespace AweMultitool.Core.Formats.Granny;
 /// <summary>The three keyframed curves of one bone in a Granny clip, each with its own times.</summary>
 public sealed class GrnBoneCurves
 {
+    /// <summary>The authored one-based B00 object identity in 1204 header word zero; zero is retained for legacy unmapped inputs.</summary>
+    public uint ObjectId { get; init; }
+
     public required IReadOnlyList<float> PositionTimes { get; init; }
 
     public required IReadOnlyList<Vector3> Positions { get; init; }

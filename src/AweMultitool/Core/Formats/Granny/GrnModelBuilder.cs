@@ -76,8 +76,8 @@ public static class GrnModelBuilder
     /// <param name="animate">
     ///     When set and the file is self-contained — it carries its own animation tracks, one per bone
     ///     alongside the mesh — the model plays that animation. A model whose animations live in separate
-    ///     sibling files stays at its bind pose: retargeting one skeleton's clip onto another cannot be done
-    ///     correctly without the bone names this format does not record, so it is not attempted.
+    ///     sibling files stays at its bind pose. File-local identities are decoded, but cross-file bind-space
+    ///     and curve compatibility have not been validated, so separate animation is not applied.
     /// </param>
     /// <param name="sourceIdentity">Optional exact source identity supplied by a file/session owner.</param>
     public static ModelDocument? Build(
@@ -101,6 +101,7 @@ public static class GrnModelBuilder
         }
 
         var document = new ModelDocument { Name = name, SourceKind = ModelSourceKind.Granny1, SourceIdentity = sourceIdentity };
+        var identities = GrnSkeletonIdentityMap.Read(body, bones.Length);
         var (skin, rootBone, restTrs) = BuildSkeleton(document, bones);
         document.Skins.Add(skin);
 
@@ -146,7 +147,7 @@ public static class GrnModelBuilder
 
         if (animate)
         {
-            AttachSelfAnimation(document, restTrs, grn, name);
+            AttachSelfAnimation(document, restTrs, grn, name, identities);
         }
 
         document.RecomputeTriangleCount();
@@ -583,7 +584,7 @@ public static class GrnModelBuilder
         return true;
     }
 
-    private static string? ReadMetadataString(
+    internal static string? ReadMetadataString(
         GrannySection body, int objectIndex, string[] strings, string key)
     {
         var properties = DescendantIndices(body, objectIndex, MetadataProperty);
@@ -621,7 +622,7 @@ public static class GrnModelBuilder
         return result;
     }
 
-    private static bool TryDirectChildrenOfCode(
+    internal static bool TryDirectChildrenOfCode(
         GrannySection body, int parentCode, int childCode, out int[] children)
     {
         children = [];
@@ -632,7 +633,7 @@ public static class GrnModelBuilder
         return parents.Length == 1 && TryDirectChildren(body, parents[0].index, childCode, out children);
     }
 
-    private static bool TryDirectChildren(
+    internal static bool TryDirectChildren(
         GrannySection body, int parentIndex, int childCode, out int[] children)
     {
         children = [];
@@ -835,17 +836,27 @@ public static class GrnModelBuilder
     /// <summary>
     ///     Plays a self-contained file's own animation: such a file carries one <c>0x1204</c> track per bone
     ///     beside the mesh. The tracks are <em>not</em> in bone order, though — track <c>k</c> does not drive
-    ///     bone <c>k</c>. Each track's first transform is its bone's bind fingerprint (usually exact, with a
-    ///     few small authored gaps), so every bone is matched to the closest track start. Rotation alone is
-    ///     often ambiguous (many helper bones use the identity quaternion), so the first translation
-    ///     participates and the complete one-to-one assignment is solved globally. Rotation and translation
-    ///     are applied relative to their first key; full scale/shear controls target the existing raw child.
+    ///     bone <c>k</c>. Valid C02 and B00 references resolve track header IDs to exact bone identities.
+    ///     Sources with no C02 table retain the existing global first-transform fingerprint assignment as
+    ///     a compatibility fallback. Malformed present tables never select that fallback. Rotation and
+    ///     translation remain bind-relative; scale/shear targets the existing raw child.
     /// </summary>
     /// <param name="document">The skinned model with the builder's RT-parent and matrix-child hierarchy.</param>
     /// <param name="rest">The bind TRS values indexed by source bone.</param>
     /// <param name="grn">The self-contained source supplying one track per bone.</param>
     /// <param name="name">The clip name retained for native playback and export.</param>
     internal static void AttachSelfAnimation(ModelDocument document, ModelTrs[] rest, GrannyFile grn, string name)
+        => AttachSelfAnimation(document, rest, grn, name,
+            grn.Body is { } body ? GrnSkeletonIdentityMap.Read(body, rest.Length) : null);
+
+    /// <summary>Attaches the source's own clip using object identities or the preserved absent-table compatibility path.</summary>
+    /// <param name="document">The existing split-joint model.</param>
+    /// <param name="rest">Bind transforms in source bone order.</param>
+    /// <param name="grn">The same file supplying animation channels.</param>
+    /// <param name="name">The retained clip label.</param>
+    /// <param name="identities">The decoded map, or null only when the file contains no C02 table.</param>
+    private static void AttachSelfAnimation(ModelDocument document, ModelTrs[] rest, GrannyFile grn, string name,
+        GrnSkeletonIdentityMap? identities)
     {
         var clip = GrnAnimation.Decode(grn, name);
         if (clip is null || clip.Tracks.Count != rest.Length)
@@ -853,7 +864,7 @@ public static class GrnModelBuilder
             return; // not self-contained — the tracks do not line up one per bone with this skeleton
         }
 
-        var trackOfBone = MatchTracksToBones(rest, clip.Tracks);
+        var trackOfBone = identities?.MatchTracks(clip) ?? MatchTracksToBones(rest, clip.Tracks);
         var animation = new ModelSkeletalAnimation { Name = name, Duration = clip.Duration };
         for (var bone = 0; bone < rest.Length; bone++)
         {

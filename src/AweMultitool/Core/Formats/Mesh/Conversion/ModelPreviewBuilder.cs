@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using AweMultitool.Core.Formats.Granny;
-using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Omt;
@@ -32,13 +31,12 @@ internal static class ModelPreviewBuilder
     /// <param name="request">The captured model occurrence and options.</param>
     /// <param name="root">Installed catalog root, or null to use the existing independently opened model's source-root policy.</param>
     /// <param name="cancellationToken">Cancellation checked around source reads, hashing and preparation.</param>
-    /// <returns>Prepared content, an optional verified self-contained idle binding, and the complete read digest.</returns>
+    /// <returns>Prepared content and the complete read digest, retaining explicit caller animation choices.</returns>
     /// <remarks>Every call re-resolves companions before cache lookup, including missing or corrupt candidates.
     /// Resolver caches are scoped to this call. No input bytes or parsed donors survive except the owned model.
     /// Hashing captures exact consumed bytes; it does not claim an atomic snapshot of concurrent external writes.</remarks>
-    /// <remarks>Only exact engine-registered Granny 1 idle sources gain their own animation for artwork.
-    /// Executable evidence is fingerprinted with decoder inputs; other model sources keep their rest-pose policy.
-    /// No file is substituted and ordinary inspector preparation retains the caller's explicit animation choices.</remarks>
+    /// <remarks>Engine idle registrations identify animation roles, not model-bearing files. Separate Granny 1
+    /// clip binding remains unsupported; thumbnail preparation never substitutes or automatically animates a source.</remarks>
     internal static ModelThumbnailPreparation PrepareThumbnail(ModelPreviewRequest request, string? root,
         CancellationToken cancellationToken = default)
     {
@@ -46,8 +44,6 @@ internal static class ModelPreviewBuilder
         if (root is not null) ArgumentException.ThrowIfNullOrWhiteSpace(root);
         cancellationToken.ThrowIfCancellationRequested();
         using var content = new SourceReadFingerprint(cancellationToken);
-        var idle = request.Source == ModelSource.Granny1 && request.AnimationPath is null
-            ? GamClassTable.FindVerifiedIdle(request.Path, content, cancellationToken) : null;
         GameTextureLibrary? textures = null;
         if (request.Source == ModelSource.Ase)
             textures = root is null ? GameTextureLibrary.ForFile(request.Path, content) : new GameTextureLibrary(root, content: content);
@@ -55,16 +51,9 @@ internal static class ModelPreviewBuilder
             ? new GrannyTextureLibrary(root, content) : null;
         var companions = request.Source == ModelSource.Ase
             ? new AseCompanionIndex(Path.GetDirectoryName(Path.GetFullPath(request.Path))!, content: content) : null;
-        var prepared = PrepareCore(request with
-        {
-            PrepareNativeGlb = true,
-            AnimateOwnAnimation = request.AnimateOwnAnimation || idle is not null
-        }, textures, grannyTextures,
+        var prepared = PrepareCore(request with { PrepareNativeGlb = true }, textures, grannyTextures,
             companions, content, cancellationToken);
-        if (idle is not null && prepared.Document is not
-            { SourceKind: ModelSourceKind.Granny1, Animation: null, SkeletalAnimations.Count: 1 })
-            throw new InvalidDataException("The registered idle source did not produce exactly one self-contained Granny 1 clip.");
-        return new ModelThumbnailPreparation(prepared, content.Complete(), idle);
+        return new ModelThumbnailPreparation(prepared, content.Complete());
     }
 
     /// <summary>Runs the unchanged format interpretation with optional shared same-read identity tracking.</summary>

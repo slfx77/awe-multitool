@@ -96,7 +96,7 @@ public static class GrannyModelLoader
         if (animationPath is not null)
         {
             throw new ArgumentException(
-                "A separate animation cannot be applied to an anonymous-bone Granny 1 model.",
+                "Separate Granny 1 animation binding has not been validated and is unsupported.",
                 nameof(animationPath));
         }
 

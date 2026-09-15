@@ -95,7 +95,7 @@
                     <layout:ResponsiveSelectorBar x:Name="PanelSelector"
                                  SelectionChanged="PanelSelector_SelectionChanged">
                         <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.ModelsTab.DetailsPanelItem.Text" />
-                        <SelectorBarItem x:Name="ExportPanelItem" loc:UiText.Resources="Text=Gui.ModelsTab.ExportPanelItem.Text" />
+                        <SelectorBarItem x:Name="ExportPanelItem" AutomationProperties.AutomationId="Models.ExportPanel" loc:UiText.Resources="Text=Gui.ModelsTab.ExportPanelItem.Text" />
                     </layout:ResponsiveSelectorBar>
                 </layout:CollapsiblePanel.HeaderContent>
                 <layout:CollapsiblePanel.PanelContent>
@@ -154,16 +154,24 @@
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                        TextWrapping="Wrap" loc:UiText.Resources="Text=Gui.ModelsTab.glTFbinarycarriesthegeometrytexturesandanimation.Text" />
                             <Button x:Name="ExportGlbButton"
+                                    AutomationProperties.AutomationId="Models.ExportSelected"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportGlb_Click" Style="{StaticResource AccentButtonStyle}" loc:UiText.Resources="Content=Gui.ModelsTab.ExportGlbButton.Content" />
                             <Button x:Name="ExportTexturesButton"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportTextures_Click" loc:UiText.Resources="Content=Gui.ModelsTab.ExportTexturesButton.Content" />
                             <Button x:Name="ExportAllButton"
+                                    AutomationProperties.AutomationId="Models.ExportAll"
                                     HorizontalAlignment="Stretch"
                                     Click="ExportAll_Click" loc:UiText.Resources="Content=Gui.ModelsTab.ExportAllButton.Content" />
-                            <ProgressBar x:Name="ExportProgress" Visibility="Collapsed" />
+                            <Button x:Name="CancelExportButton" Visibility="Collapsed"
+                                    AutomationProperties.AutomationId="Models.CancelExport"
+                                    HorizontalAlignment="Stretch" Click="CancelExport_Click"
+                                    loc:UiText.Resources="Content=Gui.ScenesTab.CancelExportButton.Content" />
+                            <ProgressBar x:Name="ExportProgress" Visibility="Collapsed"
+                                         AutomationProperties.AutomationId="Models.ExportProgress" />
                             <TextBlock x:Name="ExportStatus"
+                                       AutomationProperties.AutomationId="Models.ExportStatus"
                                        Style="{StaticResource CaptionTextBlockStyle}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                        TextWrapping="Wrap" />

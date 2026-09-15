@@ -7,7 +7,9 @@ internal static class AweOperations
 {
     private const string OriginalAssetExportId = "asset.export-original";
     private const string OriginalAssetBatchExportId = "asset.export-original.batch";
+    private const string ModelExportId = "model.export-glb";
     private static readonly string[] AssetInputs = ["asset"];
+    private static readonly string[] ModelInputs = ["ase", "omt", "grn", "gr2", "glb"];
     private static readonly string[] PortablePlatforms = ["windows", "linux", "macos"];
     private static readonly CapabilityRegistry Registry = CreateRegistry();
 
@@ -19,6 +21,14 @@ internal static class AweOperations
         CancellationToken cancellationToken = default) =>
         Registry.ExecuteAsync<OriginalAssetExportRequest, OriginalAssetExportResult>(
             OriginalAssetExportId, request, cancellationToken);
+
+    /// <summary>Executes the same model GLB operation for CLI documents and retained GUI preparations.</summary>
+    /// <param name="request">The captured input, encoding intent and destination retained by the caller through completion.</param>
+    /// <param name="cancellationToken">The independent job token, without implicit browser or selection cancellation.</param>
+    /// <returns>The committed GLB path and writer triangle count, including the existing no-geometry result.</returns>
+    internal static Task<ModelExportResult> ExportModelAsync(ModelExportRequest request,
+        CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<ModelExportRequest, ModelExportResult>(ModelExportId, request, cancellationToken);
 
     /// <summary>Executes an immutable cabinet selection through the shared ordered runner and the common item-failure adapter.</summary>
     /// <param name="request">The copied plan and synchronous observers; its caller retains every borrowed source owner until termination.</param>
@@ -38,6 +48,9 @@ internal static class AweOperations
     private static CapabilityRegistry CreateRegistry()
     {
         var registry = new CapabilityRegistry();
+        registry.Register<ModelExportRequest, ModelExportResult>(
+            new OperationCapability(ModelExportId, "Operation.Export", ModelInputs, PortablePlatforms, []),
+            new ModelExportOperation());
         registry.Register<OriginalAssetExportRequest, OriginalAssetExportResult>(
             new OperationCapability(OriginalAssetExportId, "Archive.Export", AssetInputs, PortablePlatforms, []),
             new OriginalAssetExportOperation());

@@ -56,20 +56,28 @@ public static class GltfModelExporter
     /// <summary>
     ///     Writes a GLB to disk. The output directory is only created once the model is valid.
     /// </summary>
+    /// <param name="document">The completed application model, retained without mutation during encoding.</param>
+    /// <param name="outputDirectory">The selected output directory.</param>
+    /// <param name="stem">The existing portable output filename stem.</param>
+    /// <param name="cancellationToken">Cancellation checked around model construction and at the shared publication boundary.</param>
+    /// <returns>The committed path and exact exported triangle count, or no path when geometry is absent.</returns>
     /// <remarks>
     ///     A file has to stand on its own in Blender or a web viewer, none of which know this tool's
     ///     tags, so additive effects have their transparency baked into the image here.
     /// </remarks>
-    public static (string? OutputPath, int Triangles) Save(ModelDocument document, string outputDirectory, string stem)
+    public static (string? OutputPath, int Triangles) Save(ModelDocument document, string outputDirectory, string stem,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var (model, triangles) = BuildModel(document, true);
+        cancellationToken.ThrowIfCancellationRequested();
         if (model is null)
         {
             return (null, 0);
         }
 
         var intermediate = new GltfDocument(model, "Awe", document.Name, GltfExportIntent.Interchange);
-        var outputPath = GltfExporter.Save(intermediate, outputDirectory, stem, overwrite: true);
+        var outputPath = GltfExporter.Save(intermediate, outputDirectory, stem, overwrite: true, cancellationToken);
         return (outputPath, triangles);
     }
 

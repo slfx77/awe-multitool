@@ -131,11 +131,18 @@ child deformation, and exact exported matrix controls; that does not establish e
 
 ### Why separate Granny 1 clips are not retargeted
 
-Cross-file retargeting is intentionally unsupported. Granny 1 provides no stable bone names or
-track-to-bone identity across files; strings in its hash-ordered metadata do not link to the `0506`
-array. Separate files can also use different arm bind poses. Orientation, hierarchy, subtree, and
-spatial heuristics have all produced mirrored limbs, torn meshes, or discarded real motion. The
-safe contract is therefore self-contained animation only—there is no sibling guessing.
+The `0C02` table maps `0506` bone slots to one-based `0B00` object references. Each object's
+`0F04` reference reaches its `0F00.__ObjectName` metadata. Track `1204` header word zero
+uses the same file-local object identity. Self-contained animation uses this explicit join,
+independent of track order or first-transform similarities. Files without `0C02` retain the
+existing first-transform compatibility assignment; malformed present tables are rejected.
+
+Cross-file playback remains unsupported. Jimmy and Cindy's executable registrations pair
+`jimmybase.grn` / `cindybase.grn` with separate `IDLE` clips through Granny's runtime;
+the idle files contain skeletons and animation without meshes. Shared authored names and
+parent relationships are available, but separate files can use different bind poses.
+Cross-file bind-space and curve behavior still require validation before those registrations
+can drive character playback or cached idle portraits. No nearby file is substituted.
 
 ## Materials and textures
 

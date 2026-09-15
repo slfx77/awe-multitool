@@ -12,6 +12,7 @@ using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Omt;
+using AweMultitool.Core.Presentation.Maps;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
@@ -745,8 +746,11 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
                 await ModelViewer.SetPresentationActiveAsync(false);
                 if (!IsCurrent(entry, cts, snapshot, token)) return;
                 _nativePresenter.SetPresentationActive(_presentationActive);
+                var mapCoordinates = entry is { Kind: ContainerKind.Level, Scenario: { } scenario }
+                    ? LevelMapCoordinates.Create(scenario)
+                    : null;
                 if (await _nativePresenter.TryShowAsync(result.Document, snapshot, preserveCamera,
-                    (float)WalkEyeHeight, retainedCamera, new NativeCaptureCommand(entry.Path, captureOptions), token))
+                    (float)WalkEyeHeight, retainedCamera, new NativeCaptureCommand(entry.Path, captureOptions), mapCoordinates, token))
                 {
                     if (!IsCurrent(entry, cts, snapshot, token)) return;
                     _presentedEntry = entry;

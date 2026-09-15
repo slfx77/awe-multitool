@@ -2,6 +2,7 @@ using AweMultitool.Core.Diagnostics;
 using AweMultitool.Core.CommandLine;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Maps;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
@@ -124,6 +125,19 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     internal Task<bool> TryShowAsync(ModelDocument document, BrowserSnapshot? snapshot,
         bool preserveCamera, float? eyeHeight, NativeSceneCameraState? retainedCamera,
         NativeCaptureCommand? captureCommand, CancellationToken cancellationToken)
+        => TryShowAsync(document, snapshot, preserveCamera, eyeHeight, retainedCamera, captureCommand, null, cancellationToken);
+
+    /// <summary>Admits an optional level overview into the same shared scene, inspection and source lifetime.</summary>
+    /// <param name="document">The prepared application document.</param><param name="snapshot">The exact source snapshot.</param>
+    /// <param name="preserveCamera">Whether the same world's camera is retained.</param><param name="eyeHeight">Optional walk height.</param>
+    /// <param name="retainedCamera">A camera captured before old-source cancellation.</param>
+    /// <param name="captureCommand">Immutable source options, or null when command replay is unavailable.</param>
+    /// <param name="mapCoordinates">The selected level scenario's normalized coordinates, or null to omit the overview.</param>
+    /// <param name="cancellationToken">The replacement selection and source lifetime.</param>
+    /// <returns>The existing shared adoption operation, including the optional shared map presentation.</returns>
+    internal Task<bool> TryShowAsync(ModelDocument document, BrowserSnapshot? snapshot,
+        bool preserveCamera, float? eyeHeight, NativeSceneCameraState? retainedCamera,
+        NativeCaptureCommand? captureCommand, MapCoordinateSpace? mapCoordinates, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
         return _presenter.TryShowAsync(async token =>
@@ -147,7 +161,10 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
             });
             if (!admitted.Accepted) return null;
             return new NativeScenePresentation(admitted.Scene!, admitted.Bounds!, document, NativeModelPreviewAdmission.Frame)
-                { CreateCaptureCommand = captureCommand is null ? null : captureCommand.Format };
+            {
+                CreateCaptureCommand = captureCommand is null ? null : captureCommand.Format,
+                MapCoordinates = mapCoordinates
+            };
         }, snapshot, preserveCamera, eyeHeight, retainedCamera, cancellationToken);
     }
 

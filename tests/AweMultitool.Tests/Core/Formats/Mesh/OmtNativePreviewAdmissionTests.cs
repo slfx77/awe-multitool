@@ -205,7 +205,7 @@ public sealed class OmtNativePreviewAdmissionTests
         Assert.Equal(2, exportedTriangles);
         var exported = ModelRoot.Load(path);
         Assert.Null(Assert.Single(exported.LogicalMaterials).Extras?["blend"]);
-        using var baked = Image.Load<Rgba32>(Assert.Single(exported.LogicalImages).Content.Content.Span);
+        using var baked = SixLabors.ImageSharp.Image.Load<Rgba32>(Assert.Single(exported.LogicalImages).Content.Content.Span);
         Assert.Equal((byte)0x33, baked[1, 0].A);
         Assert.Equal((byte)0x11, baked[1, 0].R);
         Assert.Equal(originalImage, sourceImage);

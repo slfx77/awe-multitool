@@ -131,7 +131,7 @@ public sealed class GrnExternalAnimationTests(TestPaths paths)
         var rest = Positions(pose);
         evaluator.EvaluateClip(pose, 0, 0, cancellationToken);
         Assert.False(rest.SequenceEqual(Positions(pose)), "Time zero must retain the authored idle pose.");
-        var duration = Assert.Single(scene.Animations).DurationSeconds;
+        var duration = Assert.IsType<float>(Assert.Single(scene.Animations).DurationSeconds);
         evaluator.EvaluateClip(pose, 0, duration * 0.25f, cancellationToken);
         var firstQuarter = Positions(pose);
         foreach (var time in new[] { duration * 0.75f, duration, 0f, duration * 0.5f })

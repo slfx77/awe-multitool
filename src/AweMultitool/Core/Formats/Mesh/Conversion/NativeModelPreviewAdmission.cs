@@ -5,7 +5,7 @@ using Slfx77.Multitool.Core.Presentation;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Admits unlit ASE and Granny scenes whose deformation is represented by the shared native renderer.</summary>
+/// <summary>Admits unlit ASE, Granny and OMT scenes represented by the shared native renderer.</summary>
 /// <remarks>Opaque, cutout and straight-alpha blended materials retain their authored mode and cutoff.
 /// Blended draws use the shared renderer's back-to-front primitive ordering, not per-triangle sorting;
 /// intersecting transparent geometry therefore retains that rendering limitation. Additive and lit
@@ -15,7 +15,7 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 internal static class NativeModelPreviewAdmission
 {
     /// <summary>The versioned application admission policy, independent of renderer availability or visual parity.</summary>
-    internal const string Profile = "awt-unlit-ase-granny-v4";
+    internal const string Profile = "awt-unlit-ase-granny-omt-v5";
 
     /// <summary>Copies the existing normalized model document without an interchange round trip.</summary>
     /// <param name="document">The existing game builder's output, including resolved texture bytes.</param>
@@ -30,7 +30,7 @@ internal static class NativeModelPreviewAdmission
         cancellationToken.ThrowIfCancellationRequested();
         scene = null;
         reason = null;
-        if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Granny1 or ModelSourceKind.Granny2))
+        if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Granny1 or ModelSourceKind.Granny2 or ModelSourceKind.Omt))
             reason = "This producer has no integrated native Models adapter.";
         else if (document.Scenes.Count > 1) reason = "Multiple scene selection is not integrated in the native pilot.";
         else if (document.SourceKind == ModelSourceKind.Ase &&
@@ -42,7 +42,8 @@ internal static class NativeModelPreviewAdmission
                      (ModelAlphaMode.Opaque or ModelAlphaMode.Mask or ModelAlphaMode.Blend)))
             reason = "Additive or unknown alpha modes require the existing material viewer.";
         else if (document.Meshes.Any(mesh => mesh.Primitives.Any(primitive =>
-                     (uint)primitive.MaterialIndex >= (uint)document.Materials.Count)))
+                     (uint)primitive.MaterialIndex >= (uint)document.Materials.Count &&
+                     !(document.SourceKind == ModelSourceKind.Omt && primitive.MaterialIndex == -1))))
             reason = "Implicit fallback materials do not satisfy the native unlit admission policy.";
         else if (document.Materials.Any(material => material.TextureIndex is { } index &&
                      (uint)index >= (uint)document.Textures.Count))

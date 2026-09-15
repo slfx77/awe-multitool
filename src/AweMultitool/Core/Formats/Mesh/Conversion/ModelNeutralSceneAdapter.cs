@@ -44,7 +44,7 @@ internal static class ModelNeutralSceneAdapter
         var fallbackIndex = materials.Count;
         if (document.Meshes.SelectMany(static mesh => mesh.Primitives)
             .Any(primitive => (uint)primitive.MaterialIndex >= (uint)materials.Count))
-            materials.Add(new SceneMaterial("default", Vector4.One, doubleSided: true));
+            materials.Add(new SceneMaterial("default", Vector4.One, doubleSided: true, unlit: true));
         var meshes = new List<SceneMesh>(document.Meshes.Count);
         foreach (var mesh in document.Meshes)
         {
@@ -85,8 +85,11 @@ internal static class ModelNeutralSceneAdapter
     /// <summary>Identifies unsupported semantics before any source arrays are copied or discarded.</summary>
     private static string? UnsupportedReason(ModelDocument document, CancellationToken cancellationToken)
     {
-        if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Granny1 or ModelSourceKind.Granny2))
+        if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Granny1 or ModelSourceKind.Granny2 or ModelSourceKind.Omt))
             return "The document has no supported explicit model producer.";
+        if (document.SourceKind == ModelSourceKind.Omt && document.Meshes.Any(mesh => mesh.Primitives.Any(primitive =>
+                primitive.MaterialIndex != -1 && (uint)primitive.MaterialIndex >= (uint)document.Materials.Count)))
+            return "Only explicitly included OMT collision geometry may use a missing-material fallback.";
         if (document.NativePreviewLimitations.Count > 0) return string.Join("; ", document.NativePreviewLimitations);
         if (document.SourceKind == ModelSourceKind.Ase && (document.Skins.Count > 0 || document.SkeletalAnimations.Count > 0))
             return "Skins and skeletal/native matrix animation retain the native writer.";
@@ -407,6 +410,7 @@ internal static class ModelNeutralSceneAdapter
         ModelSourceKind.Ase => "ASE",
         ModelSourceKind.Granny1 => "Granny1",
         ModelSourceKind.Granny2 => "Granny2",
+        ModelSourceKind.Omt => "OMT",
         _ => throw new InvalidDataException("The model has no supported producer identity.")
     };
 }

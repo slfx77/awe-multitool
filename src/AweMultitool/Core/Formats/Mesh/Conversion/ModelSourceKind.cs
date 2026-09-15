@@ -13,5 +13,8 @@ public enum ModelSourceKind
     Granny1,
 
     /// <summary>A Granny 2 document built through its reflected model and animation reader.</summary>
-    Granny2
+    Granny2,
+
+    /// <summary>OMT shapes converted with their container material, texture and collision policy.</summary>
+    Omt
 }

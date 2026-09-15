@@ -1,0 +1,263 @@
+using System.Buffers.Binary;
+using System.Numerics;
+using System.Text;
+using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Formats.Mesh.Omt;
+using AweMultitool.Core.Formats.Omt;
+using AweMultitool.Tests.Core.Formats.Canvas;
+using Slfx77.Multitool.Core.Models;
+
+namespace AweMultitool.Tests.Core.Formats.Mesh;
+
+/// <summary>Exercises real OMT directory, shape, material and canvas parsing before native admission.</summary>
+public sealed class OmtNativePreviewAdmissionTests
+{
+    /// <summary>Duplicate names keep distinct roots while coordinates, winding, UVs and shared texture identity survive adaptation.</summary>
+    [Fact]
+    public void ParsedShapesPreserveGeometryTextureAndSourceIdentity()
+    {
+        using var artwork = new OmtThumbnailFixture();
+        var bytes = Container(artwork.Payload);
+        var document = OmSceneBuilder.BuildScene(bytes, "scene", sourceIdentity: "source:17/container");
+        Assert.Equal(ModelSourceKind.Omt, document.SourceKind);
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
+            TestContext.Current.CancellationToken), reason);
+        Assert.Equal("OMT", scene.SourceFormat);
+        Assert.Equal("source:17/container", scene.SourceIdentity);
+        Assert.Equal(new[] { "repeated_1", "repeated_2" }, scene.Nodes.Select(static node => node.Name));
+        Assert.Equal(new[] { 0, 1 }, scene.Scenes[0].RootNodeIndices);
+        Assert.NotEqual(scene.Nodes[0].MeshIndex, scene.Nodes[1].MeshIndex);
+        var primitive = Assert.Single(scene.Meshes[0].Primitives);
+        Assert.Equal(new[] { 0, 1, 2 }, primitive.Indices);
+        Assert.Equal(new Vector3(1, 2, -6), primitive.Vertices[0].Position);
+        Assert.Equal(new Vector3(3, 2, -6), primitive.Vertices[1].Position);
+        Assert.Equal(Vector3.UnitZ, primitive.Vertices[0].Normal);
+        Assert.Equal(Vector2.Zero, primitive.Vertices[0].TexCoord);
+        Assert.Equal(new Vector2(2, 0), primitive.Vertices[1].TexCoord);
+        Assert.Equal(new Vector2(0, 1), primitive.Vertices[2].TexCoord);
+        var material = Assert.Single(scene.Materials);
+        Assert.True(material.Unlit);
+        Assert.False(material.DoubleSided);
+        Assert.Equal(SceneAlphaMode.Mask, material.AlphaMode);
+        Assert.Equal(0, material.Texture!.Value.ImageIndex);
+        Assert.Equal(SceneTextureWrap.Repeat, Assert.Single(scene.Samplers).WrapU);
+        Assert.Equal(42, Assert.Single(document.Textures).SourceChunkId);
+        Assert.Equal(document.Textures[0].PngBytes, Assert.Single(scene.Images).CopyContent());
+
+        var selected = OmtFile.GetFileList(bytes).Single(static entry => entry.Directory == OmtFile.ShapeType && entry.Id == 2);
+        var shape = OmSceneBuilder.BuildShape(bytes, selected, "same display", sourceIdentity: "source:17/shape:2");
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(shape, out var single, out reason,
+            TestContext.Current.CancellationToken), reason);
+        Assert.Equal("source:17/shape:2", single.SourceIdentity);
+        Assert.Equal("repeated_2", Assert.Single(single.Nodes).Name);
+    }
+
+    /// <summary>Both null and deleted material links remain hidden unless collision geometry is explicitly requested.</summary>
+    [Fact]
+    public void CollisionOptInUsesOneExplicitUnlitFallback()
+    {
+        using var artwork = new OmtThumbnailFixture();
+        var bytes = Container(artwork.Payload);
+        Assert.Equal(2, OmSceneBuilder.BuildScene(bytes, "visible").Meshes.Count);
+        var document = OmSceneBuilder.BuildScene(bytes, "collision", includeCollision: true);
+        Assert.Equal(4, document.Meshes.Count);
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
+            TestContext.Current.CancellationToken), reason);
+        Assert.Equal(2, scene.Materials.Count);
+        var fallback = scene.Materials[1];
+        Assert.True(fallback.Unlit);
+        Assert.True(fallback.DoubleSided);
+        Assert.Equal(Vector4.One, fallback.BaseColor);
+        Assert.Null(fallback.Texture);
+        Assert.Equal(1, Assert.Single(scene.Meshes[2].Primitives).MaterialIndex);
+        Assert.Equal(1, Assert.Single(scene.Meshes[3].Primitives).MaterialIndex);
+    }
+
+    /// <summary>A removed canvas keeps the builder's untextured diffuse tint instead of inventing a texture or dropping geometry.</summary>
+    [Fact]
+    public void MissingCanvasPreservesExistingUntexturedMaterialPolicy()
+    {
+        var document = OmSceneBuilder.BuildScene(Container([]), "missing canvas");
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
+            TestContext.Current.CancellationToken), reason);
+        Assert.Empty(scene.Images);
+        var material = Assert.Single(scene.Materials);
+        Assert.Null(material.Texture);
+        Assert.Equal(new Vector4(1, 0, 0, 1), material.BaseColor);
+        Assert.Equal(SceneAlphaMode.Opaque, material.AlphaMode);
+    }
+
+    /// <summary>Only the builder's explicit minus-one sentinel is accepted; malformed references are not converted to collision materials.</summary>
+    /// <param name="materialIndex">An invalid normalized material index distinct from the collision sentinel.</param>
+    [Theory]
+    [InlineData(-2)]
+    [InlineData(1)]
+    public void OtherInvalidMaterialReferencesAreRejected(int materialIndex)
+    {
+        var document = OmSceneBuilder.BuildScene(Container([]), "invalid");
+        var original = document.Meshes[0].Primitives[0];
+        document.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = original.Name, Vertices = original.Vertices, Indices = original.Indices,
+            MaterialIndex = materialIndex
+        };
+        Assert.False(NativeModelPreviewAdmission.TryAdapt(document, out _, out var reason,
+            TestContext.Current.CancellationToken));
+        Assert.NotNull(reason);
+        Assert.False(ModelNeutralSceneAdapter.TryAdapt(document, out _, out reason, TestContext.Current.CancellationToken));
+        Assert.NotNull(reason);
+    }
+
+    /// <summary>OMT provenance does not bypass unsupported game extensions or lighting and texture admission.</summary>
+    /// <param name="capability">The unsupported behavior introduced after ordinary shape conversion.</param>
+    [Theory]
+    [InlineData("billboard")]
+    [InlineData("sky")]
+    [InlineData("flipbook")]
+    [InlineData("lit")]
+    [InlineData("additive")]
+    [InlineData("missing-image")]
+    public void UnsupportedContentStillRequiresExistingViewer(string capability)
+    {
+        var document = OmSceneBuilder.BuildScene(Container([]), "extended");
+        switch (capability)
+        {
+            case "billboard": document.Nodes.Add(new ModelNode { Name = "extra", Billboard = ModelBillboard.Axial }); break;
+            case "sky": document.Nodes.Add(new ModelNode { Name = "extra", Sky = true }); break;
+            case "flipbook": document.Nodes.Add(new ModelNode { Name = "extra", Flipbook = new ModelFlipbook(1, 0, 2, 100) }); break;
+            case "lit": document.Materials[0].Unlit = false; break;
+            case "additive": document.Materials[0].AlphaMode = ModelAlphaMode.Add; break;
+            case "missing-image": document.Materials[0].TextureIndex = 0; break;
+        }
+        Assert.False(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
+            TestContext.Current.CancellationToken));
+        Assert.Null(scene);
+        Assert.False(string.IsNullOrWhiteSpace(reason));
+    }
+
+    /// <summary>Encodes a small version-two container with duplicate names, shared material links and optional canvas data.</summary>
+    private static byte[] Container(byte[] canvas)
+    {
+        using var stream = new MemoryStream();
+        stream.Write("0MF2"u8);
+        Word(stream, 0);
+        var chunks = new List<(string Type, int Id, string Name, byte[] Bytes)>
+        {
+            ("3DSh", 1, "repeated", Shape(10)), ("3DSh", 2, "repeated", Shape(10)),
+            ("3DSh", 3, "collision", Shape(-1)), ("3DSh", 4, "deleted", Shape(99)),
+            ("3DMa", 10, "surface", Material())
+        };
+        if (canvas.Length > 0) chunks.Add(("Canv", 42, "artwork", canvas));
+        var offsets = new List<int>();
+        foreach (var chunk in chunks)
+        {
+            offsets.Add((int)stream.Position);
+            stream.Write(chunk.Bytes);
+        }
+        var directory = (int)stream.Position;
+        Word(stream, canvas.Length > 0 ? 3 : 2);
+        foreach (var group in chunks.Select((chunk, index) => (chunk, index)).GroupBy(static item => item.chunk.Type))
+        {
+            stream.Write(Encoding.ASCII.GetBytes(group.Key));
+            Word(stream, group.Count());
+            foreach (var (chunk, index) in group)
+            {
+                Word(stream, chunk.Id);
+                Word(stream, offsets[index]);
+                Word(stream, chunk.Bytes.Length);
+                var name = Encoding.ASCII.GetBytes(chunk.Name);
+                stream.WriteByte((byte)name.Length);
+                stream.Write(name);
+            }
+        }
+        Word(stream, 0);
+        var bytes = stream.ToArray();
+        BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(4), directory);
+        return bytes;
+    }
+
+    /// <summary>Encodes one version-two triangle with a real optional material stream link and out-of-unit U coordinates.</summary>
+    private static byte[] Shape(int materialId)
+    {
+        using var stream = new MemoryStream();
+        stream.Write("3DSP"u8);
+        Word(stream, 2);
+        stream.Write(new byte[38]);
+        Word(stream, 3);
+        Vector(stream, 1, 2, 6);
+        Vector(stream, 3, 2, 6);
+        Vector(stream, 1, 4, 6);
+        Word(stream, 1);
+        stream.Write(new byte[20]);
+        HalfWord(stream, 3);
+        for (var corner = 0; corner < 3; corner++)
+        {
+            Word(stream, corner);
+            Float(stream, corner == 1 ? 2 : 0);
+            Float(stream, corner == 2 ? 0 : -1);
+            Word(stream, 0);
+        }
+        Vector(stream, 0, 0, -1);
+        HalfWord(stream, materialId < 0 ? (short)0 : (short)1);
+        if (materialId >= 0)
+        {
+            HalfWord(stream, 1);
+            stream.Write("3DMa"u8);
+            Word(stream, materialId);
+        }
+        Word(stream, 0);
+        Word(stream, 1);
+        Vector(stream, 0, 0, -1);
+        return stream.ToArray();
+    }
+
+    /// <summary>Encodes a version-one textured material with red diffuse tint and an explicit canvas link.</summary>
+    private static byte[] Material()
+    {
+        using var stream = new MemoryStream();
+        HalfWord(stream, 1);
+        HalfWord(stream, 2);
+        Float(stream, 0);
+        HalfWord(stream, 0);
+        stream.Write(new byte[6]);
+        HalfWord(stream, -1);
+        HalfWord(stream, 0);
+        HalfWord(stream, 0);
+        stream.Write(new byte[12]);
+        HalfWord(stream, 0);
+        HalfWord(stream, 0);
+        HalfWord(stream, 1);
+        HalfWord(stream, 1);
+        stream.Write("Canv"u8);
+        Word(stream, 42);
+        stream.Write(new byte[8]);
+        return stream.ToArray();
+    }
+
+    /// <summary>Writes a source-space vector without invoking the production coordinate converter.</summary>
+    private static void Vector(Stream stream, float x, float y, float z)
+    {
+        Float(stream, x);
+        Float(stream, y);
+        Float(stream, z);
+    }
+
+    /// <summary>Writes one IEEE single in the independently specified big-endian source format.</summary>
+    private static void Float(Stream stream, float value) => Word(stream, BitConverter.SingleToInt32Bits(value));
+
+    /// <summary>Writes a signed field whose bits also represent unsigned OMT counts and identities.</summary>
+    private static void Word(Stream stream, int value)
+    {
+        Span<byte> bytes = stackalloc byte[4];
+        BinaryPrimitives.WriteInt32BigEndian(bytes, value);
+        stream.Write(bytes);
+    }
+
+    /// <summary>Writes a two-byte flag, color channel or version value in source byte order.</summary>
+    private static void HalfWord(Stream stream, short value)
+    {
+        Span<byte> bytes = stackalloc byte[2];
+        BinaryPrimitives.WriteInt16BigEndian(bytes, value);
+        stream.Write(bytes);
+    }
+}

@@ -16,33 +16,48 @@ namespace AweMultitool.Core.Formats.Mesh.Omt;
 public static class OmSceneBuilder
 {
     /// <summary>Builds a document containing every shape in the container.</summary>
+    /// <param name="omt">The borrowed complete OMT container.</param>
+    /// <param name="name">The scene's display name.</param>
     /// <param name="includeCollision">
     ///     Include polygons with no material. The engine skips these — a null material means "not drawn" —
     ///     and in this game they are the <c>BLOCKING_*</c> collision volumes, which enclose the level and
     ///     would hide it if rendered.
     /// </param>
-    public static ModelDocument BuildScene(ReadOnlySpan<byte> omt, string name, bool includeCollision = false)
+    /// <param name="sourceIdentity">The caller's exact container identity, independent of the display name.</param>
+    /// <returns>The converted scene with its explicit OMT producer and source identity.</returns>
+    public static ModelDocument BuildScene(ReadOnlySpan<byte> omt, string name, bool includeCollision = false,
+        string? sourceIdentity = null)
     {
         var entries = OmtFile.GetFileList(omt);
-        return Build(omt, entries, entries.Where(e => e.Directory == OmtFile.ShapeType), name, includeCollision);
+        return Build(omt, entries, entries.Where(e => e.Directory == OmtFile.ShapeType), name, includeCollision,
+            sourceIdentity);
     }
 
     /// <summary>Builds a document containing a single named shape.</summary>
+    /// <param name="omt">The borrowed complete OMT container, including companions.</param>
+    /// <param name="shapeEntry">The exact shape occurrence selected from this container.</param>
+    /// <param name="name">The document's display name.</param>
+    /// <param name="includeCollision">Whether unresolved-material polygons are included explicitly.</param>
+    /// <param name="sourceIdentity">The caller's container and shape-occurrence identity.</param>
+    /// <returns>The selected shape with the same material and coordinate policy as whole-scene conversion.</returns>
     public static ModelDocument BuildShape(
-        ReadOnlySpan<byte> omt, ArchiveEntry shapeEntry, string name, bool includeCollision = false)
+        ReadOnlySpan<byte> omt, ArchiveEntry shapeEntry, string name, bool includeCollision = false,
+        string? sourceIdentity = null)
     {
         ArgumentNullException.ThrowIfNull(shapeEntry);
-        return Build(omt, OmtFile.GetFileList(omt), [shapeEntry], name, includeCollision);
+        return Build(omt, OmtFile.GetFileList(omt), [shapeEntry], name, includeCollision, sourceIdentity);
     }
 
+    /// <summary>Converts selected occurrences while sharing only container-local material and texture identities.</summary>
     private static ModelDocument Build(
         ReadOnlySpan<byte> omt,
         IReadOnlyList<ArchiveEntry> entries,
         IEnumerable<ArchiveEntry> shapeEntries,
         string name,
-        bool includeCollision)
+        bool includeCollision,
+        string? sourceIdentity)
     {
-        var document = new ModelDocument { Name = name };
+        var document = new ModelDocument { Name = name, SourceKind = ModelSourceKind.Omt, SourceIdentity = sourceIdentity };
         var scene = new ModelScene { Name = name };
         document.Scenes.Add(scene);
 

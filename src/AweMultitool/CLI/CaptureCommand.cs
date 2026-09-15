@@ -11,15 +11,24 @@ using Spectre.Console;
 namespace AweMultitool.CLI;
 
 /// <summary>
-///     Renders a level or mesh to a PNG headlessly, through the same three.js viewer the GUI uses.
+///     Renders a level or mesh to a PNG headlessly, through the native Direct3D 12 scene renderer or the
+///     three.js viewer the GUI previously used.
 /// </summary>
 /// <remarks>
 ///     The camera options match what pressing <c>P</c> in the GUI viewer copies to the clipboard, so a
 ///     spot found interactively replays from a script. Without them the capture uses the viewer's
-///     automatic framing.
+///     automatic framing. <c>--renderer auto</c> uses the native renderer for scenes it supports and
+///     falls back to the web viewer, reporting why on standard error.
 /// </remarks>
 public static class CaptureCommand
 {
+    /// <summary>Selects the native renderer when the scene is supported, otherwise the web viewer.</summary>
+    internal const string AutoRenderer = "auto";
+    /// <summary>Requires the native Direct3D 12 renderer.</summary>
+    internal const string NativeRenderer = "native";
+    /// <summary>Requires the bundled three.js viewer.</summary>
+    internal const string WebRenderer = "web";
+
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
@@ -89,6 +98,13 @@ public static class CaptureCommand
         {
             Description = "Replace an existing PNG output"
         };
+        var rendererOption = new Option<string>("--renderer")
+        {
+            Description = "auto: native Direct3D 12 when the scene is supported, otherwise the web viewer; " +
+                          "native or web: require that renderer",
+            DefaultValueFactory = _ => AutoRenderer
+        };
+        rendererOption.AcceptOnlyFromAmong(AutoRenderer, NativeRenderer, WebRenderer);
 
         var command = new Command(
             "capture", "Render a level, source model, or glTF binary to a PNG without the GUI");
@@ -113,6 +129,7 @@ public static class CaptureCommand
         command.Options.Add(animationOption);
         command.Options.Add(animationTimeOption);
         command.Options.Add(forceOption);
+        command.Options.Add(rendererOption);
 
         command.SetAction((parseResult, cancellationToken) =>
         {
@@ -140,7 +157,9 @@ public static class CaptureCommand
                     parseResult.GetValue(animateOption),
                     parseResult.GetValue(animationOption),
                     parseResult.GetValue(animationTimeOption)),
-                parseResult.GetValue(forceOption)));
+                parseResult.GetValue(forceOption),
+                parseResult.GetValue(rendererOption)!,
+                cancellationToken));
         });
 
         return command;
@@ -180,11 +199,11 @@ public static class CaptureCommand
         double? cameraX, double? cameraY, double? cameraZ,
         double yaw, double pitch, double fov,
         int width, int height, CaptureLayers layers, CaptureAnimation animation,
-        bool force)
+        bool force, string renderer, CancellationToken cancellationToken)
     {
         if (ValidateRequest(
                 input, output, cameraX, cameraY, cameraZ, yaw, pitch, fov,
-                width, height, layers, animation, force) is { } requestError)
+                width, height, layers, animation, force, renderer) is { } requestError)
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(requestError)}");
             return 1;
@@ -204,7 +223,9 @@ public static class CaptureCommand
         _ = layers;
         _ = animation;
         _ = force;
-        AnsiConsole.MarkupLine("[red]Error:[/] capture renders through WebView2 and needs the Windows build.");
+        _ = renderer;
+        _ = cancellationToken;
+        AnsiConsole.MarkupLine("[red]Error:[/] capture renders through Direct3D 12 or WebView2 and needs the Windows build.");
         return 2;
 #else
         if (!File.Exists(input))
@@ -213,12 +234,10 @@ public static class CaptureCommand
             return 1;
         }
 
-        byte[]? glb;
-        bool isLevel;
-        string detail;
+        CaptureSource source;
         try
         {
-            (glb, isLevel, detail) = BuildGlb(input, layers, animation);
+            source = BuildSource(input, layers, animation);
         }
         catch (Exception ex) when (
             ex is InvalidDataException or InvalidOperationException or NotSupportedException or
@@ -228,19 +247,67 @@ public static class CaptureCommand
             return 1;
         }
 
-        if (glb is null)
+        if (source.Error is { } sourceError)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(detail)}");
+            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(sourceError)}");
             return 1;
         }
 
-        AnsiConsole.MarkupLine($"[grey]{Markup.Escape(detail)}[/]");
+        AnsiConsole.MarkupLine($"[grey]{Markup.Escape(source.Detail)}[/]");
 
         var pose = cameraX is { } x && cameraY is { } y && cameraZ is { } z
             ? new CapturePose(x, y, z, yaw, pitch, fov)
             : null;
+
+        if (renderer != WebRenderer && source.Document is { } document)
+        {
+            if (!NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason, cancellationToken))
+            {
+                if (renderer == NativeRenderer)
+                {
+                    Console.Error.WriteLine($"Capture failed: the native renderer does not support this scene. {reason}");
+                    return 1;
+                }
+
+                Console.Error.WriteLine($"Native capture unavailable: {reason} Using the web viewer.");
+            }
+            else
+            {
+                try
+                {
+                    NativeCapture.RunAsync(scene, source.IsLevel, pose, width, height, output,
+                        animation.TimeSeconds, force, cancellationToken).GetAwaiter().GetResult();
+                    Console.WriteLine($"Captured {Path.GetFullPath(output)}");
+                    return 0;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    if (renderer == NativeRenderer)
+                    {
+                        Console.Error.WriteLine($"Capture failed: {ex}");
+                        return 1;
+                    }
+
+                    Console.Error.WriteLine($"Native capture failed: {ex.Message} Using the web viewer.");
+                }
+            }
+        }
+
+        var glb = source.Glb;
+        if (glb is null)
+        {
+            (glb, _) = GltfModelExporter.BuildGlbBytes(source.Document!);
+            if (glb is null)
+            {
+                AnsiConsole.MarkupLine(source.IsLevel
+                    ? "[red]Error:[/] The container has no drawable geometry."
+                    : "[red]Error:[/] The model has no drawable geometry.");
+                return 1;
+            }
+        }
+
         return HeadlessCapture.Run(
-            glb, isLevel, pose, width, height, output, animation.TimeSeconds, force);
+            glb, source.IsLevel, pose, width, height, output, animation.TimeSeconds, force);
 #endif
     }
 
@@ -250,10 +317,15 @@ public static class CaptureCommand
         double? cameraX, double? cameraY, double? cameraZ,
         double yaw, double pitch, double fov,
         int width, int height, CaptureLayers layers, CaptureAnimation animation,
-        bool force)
+        bool force, string renderer = AutoRenderer)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(input);
         ArgumentException.ThrowIfNullOrWhiteSpace(output);
+
+        if (renderer is not (AutoRenderer or NativeRenderer or WebRenderer))
+        {
+            return "--renderer must be auto, native, or web.";
+        }
 
         var cameraComponents = (cameraX is null ? 0 : 1) +
                                (cameraY is null ? 0 : 1) +
@@ -346,6 +418,11 @@ public static class CaptureCommand
             return "--animation can only be used with a Granny 2 .gr2 model.";
         }
 
+        if (renderer == NativeRenderer && extension.Equals(".glb", StringComparison.OrdinalIgnoreCase))
+        {
+            return "--renderer native needs a source model; a .glb renders only through the web viewer.";
+        }
+
         try
         {
             if (SamePath(input, output))
@@ -390,31 +467,40 @@ public static class CaptureCommand
     }
 
 #if WINDOWS_GUI
-    private static (byte[]? Glb, bool IsLevel, string Detail) BuildGlb(
-        string input, CaptureLayers layers, CaptureAnimation animation)
+    /// <summary>A capture input: a normalized model for either renderer, or a GLB for the web viewer only.</summary>
+    /// <param name="Document">The builder's model, when the input is a source format.</param>
+    /// <param name="Glb">The caller's glTF binary, when the input is already one.</param>
+    /// <param name="IsLevel">Whether automatic framing uses the level view.</param>
+    /// <param name="Detail">The summary line printed before rendering.</param>
+    /// <param name="Error">An input error that ends the command.</param>
+    private sealed record CaptureSource(
+        ModelDocument? Document, byte[]? Glb, bool IsLevel, string Detail, string? Error = null);
+
+    private static CaptureSource Failure(string error, bool isLevel = false) => new(null, null, isLevel, "", error);
+
+    private static CaptureSource BuildSource(string input, CaptureLayers layers, CaptureAnimation animation)
     {
         var extension = Path.GetExtension(input);
         if (layers.ShapeId is not null &&
             !extension.Equals(".omt", StringComparison.OrdinalIgnoreCase))
         {
-            return (null, false, "--shape-id can only be used with an OMT container.");
+            return Failure("--shape-id can only be used with an OMT container.");
         }
 
         if (extension.Equals(".glb", StringComparison.OrdinalIgnoreCase))
         {
             if (animation.AnimateOwn || animation.AnimationPath is not null)
             {
-                return (null, false,
-                    "--animate and --animation select source animations and cannot be used with a GLB.");
+                return Failure("--animate and --animation select source animations and cannot be used with a GLB.");
             }
 
             var glb = File.ReadAllBytes(input);
             if (ValidateGlbHeader(glb) is { } error)
             {
-                return (null, false, $"{Path.GetFileName(input)}: {error}");
+                return Failure($"{Path.GetFileName(input)}: {error}");
             }
 
-            return (glb, false, $"{Path.GetFileName(input)}: {glb.Length:N0} bytes");
+            return new CaptureSource(null, glb, false, $"{Path.GetFileName(input)}: {glb.Length:N0} bytes");
         }
 
         if (extension.Equals(".grn", StringComparison.OrdinalIgnoreCase) ||
@@ -422,18 +508,14 @@ public static class CaptureCommand
         {
             var document = GrannyModelLoader.Load(
                 input, animation.AnimateOwn, animation.AnimationPath);
-            if (document is null)
-            {
-                return (null, false, "The Granny file contains no drawable model.");
-            }
-
-            return BuildModelGlb(input, document);
+            return document is null
+                ? Failure("The Granny file contains no drawable model.")
+                : Model(input, document);
         }
 
         if (animation.AnimateOwn || animation.AnimationPath is not null)
         {
-            return (null, false,
-                "--animate and --animation can only be used with Granny .grn/.gr2 models.");
+            return Failure("--animate and --animation can only be used with Granny .grn/.gr2 models.");
         }
 
         if (extension.Equals(".ase", StringComparison.OrdinalIgnoreCase))
@@ -442,14 +524,12 @@ public static class CaptureCommand
             var directory = Path.GetDirectoryName(Path.GetFullPath(input)) ?? ".";
             var donor = new AseCompanionIndex(directory).FindDonor(scene, input);
             var textures = GameTextureLibrary.ForFile(input);
-            var document = AseSceneBuilder.Build(scene, textures, donor);
-            return BuildModelGlb(input, document);
+            return Model(input, AseSceneBuilder.Build(scene, textures, donor));
         }
 
         if (!extension.Equals(".omt", StringComparison.OrdinalIgnoreCase))
         {
-            return (null, false,
-                "Unsupported input. Expected .omt, .ASE, .grn, .gr2, or .glb.");
+            return Failure("Unsupported input. Expected .omt, .ASE, .grn, .gr2, or .glb.");
         }
 
         if (layers.ShapeId is { } shapeId)
@@ -457,20 +537,17 @@ public static class CaptureCommand
             var data = File.ReadAllBytes(input);
             if (!OmtFile.IsOmt(data))
             {
-                return (null, false, $"{Path.GetFileName(input)} is not an OMT container.");
+                return Failure($"{Path.GetFileName(input)} is not an OMT container.");
             }
 
             var shape = OmtFile.GetFileList(data).FirstOrDefault(entry =>
                 entry.Directory == OmtFile.ShapeType && entry.Id == shapeId);
             if (shape is null)
             {
-                return (null, false,
-                    $"{Path.GetFileName(input)} has no 3DSh chunk with id {shapeId}.");
+                return Failure($"{Path.GetFileName(input)} has no 3DSh chunk with id {shapeId}.");
             }
 
-            var document = OmSceneBuilder.BuildShape(
-                data, shape, shape.Name, layers.IncludeCollision);
-            return BuildModelGlb(input, document);
+            return Model(input, OmSceneBuilder.BuildShape(data, shape, shape.Name, layers.IncludeCollision));
         }
 
         LevelScenario? scenario = null;
@@ -483,7 +560,7 @@ public static class CaptureCommand
                 var suffix = available.Count == 0
                     ? "this container has no entity scenarios"
                     : $"available: {string.Join(", ", available.Select(static item => item.EntityStem))}";
-                return (null, true, $"Unknown scenario '{requestedScenario}' for {Path.GetFileName(input)}; {suffix}.");
+                return Failure($"Unknown scenario '{requestedScenario}' for {Path.GetFileName(input)}; {suffix}.", true);
             }
         }
 
@@ -491,28 +568,30 @@ public static class CaptureCommand
         var assembly = scenario is null
             ? LevelAssembler.Build(input, levelOptions)
             : LevelAssembler.Build(scenario, levelOptions);
-        var (levelGlb, levelTriangles) = GltfModelExporter.BuildGlbBytes(assembly.Document);
-        if (levelGlb is null)
+        var levelTriangles = TriangleCount(assembly.Document);
+        if (levelTriangles == 0)
         {
-            return (null, true, "The container has no drawable geometry.");
+            return Failure("The container has no drawable geometry.", true);
         }
 
         var sky = assembly.SkyContainer is { } skyName ? $", sky {skyName}" : "";
-        return (levelGlb, true,
+        return new CaptureSource(assembly.Document, null, true,
             $"{Path.GetFileName(input)}" +
             (assembly.Scenario is { } selected ? $" [{selected.EntityStem}]" : "") +
             $": {levelTriangles:N0} triangles, " +
             $"{assembly.SpriteCount} sprite(s), {assembly.MeshCount} entity mesh(es){sky}");
     }
 
-    private static (byte[]? Glb, bool IsLevel, string Detail) BuildModelGlb(
-        string input, ModelDocument document)
+    private static CaptureSource Model(string input, ModelDocument document)
     {
-        var (glb, triangles) = GltfModelExporter.BuildGlbBytes(document);
-        return glb is null
-            ? (null, false, "The model has no drawable geometry.")
-            : (glb, false, $"{Path.GetFileName(input)}: {triangles:N0} triangles");
+        var triangles = TriangleCount(document);
+        return triangles == 0
+            ? Failure("The model has no drawable geometry.")
+            : new CaptureSource(document, null, false, $"{Path.GetFileName(input)}: {triangles:N0} triangles");
     }
+
+    private static int TriangleCount(ModelDocument document) =>
+        document.Meshes.Sum(static mesh => mesh.Primitives.Sum(static primitive => primitive.TriangleCount));
 #endif
 
     /// <summary>Checks the fixed GLB header without parsing or rewriting the caller's payload.</summary>

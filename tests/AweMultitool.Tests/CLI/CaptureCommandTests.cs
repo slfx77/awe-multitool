@@ -207,6 +207,30 @@ public sealed class CaptureCommandTests
         }
     }
 
+    /// <summary>Existing scripts keep working: the renderer defaults to auto and accepts only the three documented choices.</summary>
+    [Fact]
+    public void RendererDefaultsToAutoAndAcceptsOnlyKnownChoices()
+    {
+        var command = CaptureCommand.Create();
+        var renderer = Option<string>(command, "--renderer");
+
+        Assert.Equal("auto", command.Parse(["model.ase"]).GetValue(renderer));
+        Assert.Equal("native", command.Parse(["model.ase", "--renderer", "native"]).GetValue(renderer));
+        Assert.Equal("web", command.Parse(["model.ase", "--renderer", "web"]).GetValue(renderer));
+        Assert.NotEmpty(command.Parse(["model.ase", "--renderer", "vulkan"]).Errors);
+        Assert.Null(Validate("model.ase", renderer: "native"));
+        Assert.Contains("--renderer", Validate("model.ase", renderer: "gpu"));
+    }
+
+    /// <summary>A GLB carries no source model for native admission, so requiring the native renderer is rejected up front.</summary>
+    [Fact]
+    public void NativeRendererCannotBeRequiredForAGlb()
+    {
+        Assert.Contains("web viewer", Validate("model.glb", renderer: "native"));
+        Assert.Null(Validate("model.glb", renderer: "auto"));
+        Assert.Null(Validate("model.glb", renderer: "web"));
+    }
+
     private static string? Validate(
         string input = "model.glb",
         string? output = null,
@@ -220,14 +244,15 @@ public sealed class CaptureCommandTests
         int height = 800,
         CaptureCommand.CaptureLayers layers = default,
         CaptureCommand.CaptureAnimation animation = default,
-        bool force = false)
+        bool force = false,
+        string renderer = "auto")
     {
         return CaptureCommand.ValidateRequest(
             input,
             output ?? Path.Combine(
                 Path.GetTempPath(), $"awe-capture-{Guid.NewGuid():N}.png"),
             cameraX, cameraY, cameraZ, yaw, pitch, fov, width, height,
-            layers, animation, force);
+            layers, animation, force, renderer);
     }
 
     private static Option<T> Option<T>(Command command, string name)

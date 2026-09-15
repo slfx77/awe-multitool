@@ -340,7 +340,8 @@ public static class LevelAssembler
                     Vertices = primitive.Vertices,
                     Indices = primitive.Indices,
                     VertexSkin = primitive.VertexSkin,
-                    MorphTargets = primitive.MorphTargets
+                    MorphTargets = primitive.MorphTargets,
+                    ExtrasJson = primitive.ExtrasJson
                 });
             }
 

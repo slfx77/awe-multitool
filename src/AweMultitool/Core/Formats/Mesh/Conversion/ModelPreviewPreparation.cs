@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Media.Models.Import;
 
@@ -40,6 +41,8 @@ internal sealed class ModelPreviewPreparation
     internal ModelDocument? Document { get; }
     /// <summary>Gets an imported GLB's retained shared scene without constructing an application model or re-exporting.</summary>
     internal SceneDocument? SharedScene { get; private init; }
+    /// <summary>Gets the SHA-256 of the exact retained GLB bytes passed to import; other preparations expose no content fingerprint.</summary>
+    internal ReadOnlyMemory<byte> SourceGlbSha256 { get; private init; }
     /// <summary>Gets the explicit import capability requiring the original-byte browser fallback, if any.</summary>
     internal string? NativeUnsupportedReason { get; private init; }
     /// <summary>Gets the selected animation frame count without serializing it.</summary>
@@ -62,18 +65,21 @@ internal sealed class ModelPreviewPreparation
     {
         ArgumentNullException.ThrowIfNull(bytes);
         cancellationToken.ThrowIfCancellationRequested();
+        var fingerprint = SHA256.HashData(bytes);
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var scene = SceneGlbImporter.Read(bytes, name, sourceIdentity, cancellationToken: cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            var result = new ModelPreviewPreparation(null, 1, bytes) { SharedScene = scene };
+            var result = new ModelPreviewPreparation(null, 1, bytes) { SharedScene = scene, SourceGlbSha256 = fingerprint };
             result._triangles = scene.Meshes.Sum(mesh => mesh.Primitives.Sum(primitive => primitive.Indices.Count / 3));
             return result;
         }
         catch (NotSupportedException failure)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return new ModelPreviewPreparation(null, 1, bytes) { NativeUnsupportedReason = failure.Message };
+            return new ModelPreviewPreparation(null, 1, bytes)
+                { NativeUnsupportedReason = failure.Message, SourceGlbSha256 = fingerprint };
         }
     }
 

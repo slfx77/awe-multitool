@@ -1,0 +1,101 @@
+using System.Buffers.Binary;
+using AweMultitool.Core.Formats.Granny;
+using AweMultitool.Core.Formats.Mesh.Ase;
+using AweMultitool.Core.Formats.Mesh.Omt;
+using AweMultitool.Core.Formats.Omt;
+
+namespace AweMultitool.Core.Formats.Mesh.Conversion;
+
+/// <summary>Prepares existing model formats once for native previews, thumbnails and deferred export.</summary>
+/// <remarks>Source leases, resolver ownership and worker scheduling remain with the caller.
+/// Preparation neither creates a browser/session nor changes discovery or animation selection policy.</remarks>
+internal static class ModelPreviewBuilder
+{
+    /// <summary>Runs the selected parser and existing companion resolution without requiring a GLB writer.</summary>
+    /// <param name="request">Immutable source identity, display label and format-specific choices.</param>
+    /// <param name="textures">Borrowed source-bound game texture resolver.</param>
+    /// <param name="grannyTextures">Borrowed source-bound Granny texture resolver.</param>
+    /// <param name="companions">Borrowed ASE companion index used to select the existing texture donor.</param>
+    /// <param name="cancellationToken">Source/request cancellation checked around parsing and during shared GLB import.</param>
+    /// <returns>Owned in-memory model data or validated direct GLB bytes, with the original writer deferred.</returns>
+    /// <exception cref="InvalidDataException">A parser rejects the source or the GLB header is invalid.</exception>
+    /// <exception cref="InvalidOperationException">The requested model source is unsupported.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled before publication.</exception>
+    internal static ModelPreviewPreparation Prepare(ModelPreviewRequest request,
+        GameTextureLibrary? textures = null, GrannyTextureLibrary? grannyTextures = null,
+        AseCompanionIndex? companions = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+        ModelDocument? document;
+        var frames = 1;
+        var path = request.Path;
+        switch (request.Source)
+        {
+            case ModelSource.Ase:
+                var scene = AseParser.ParseFile(path);
+                document = AseSceneBuilder.Build(scene, textures, companions?.FindDonor(scene, path));
+                frames = document.Animation?.FrameTimes.Count ?? 1;
+                break;
+            case ModelSource.Shape:
+                var data = File.ReadAllBytes(path);
+                var shape = OmtFile.GetFileList(data)
+                    .FirstOrDefault(entry => entry.Directory == OmtFile.ShapeType && entry.Id == request.ChunkId);
+                if (shape is null)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    return new ModelPreviewPreparation(null, 1);
+                }
+                document = OmSceneBuilder.BuildShape(data, shape, request.DisplayName, request.IncludeCollision,
+                    sourceIdentity: path);
+                break;
+            case ModelSource.Granny1:
+            case ModelSource.Granny2:
+                document = grannyTextures is null
+                    ? GrannyModelLoader.Load(path, request.AnimateOwnAnimation, request.AnimationPath)
+                    : GrannyModelLoader.Load(path, grannyTextures, request.AnimateOwnAnimation, request.AnimationPath);
+                if (document is null)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    return new ModelPreviewPreparation(null, 1);
+                }
+                frames = AnimationFrameCount(document);
+                break;
+            case ModelSource.Glb:
+                var sourceGlb = File.ReadAllBytes(path);
+                ValidateGlb(sourceGlb, path);
+                cancellationToken.ThrowIfCancellationRequested();
+                return request.PrepareNativeGlb
+                    ? ModelPreviewPreparation.FromGlb(sourceGlb, request.DisplayName, path, cancellationToken)
+                    : new ModelPreviewPreparation(null, 1, sourceGlb);
+            default:
+                throw new InvalidOperationException($"Unsupported model source {request.Source}.");
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return new ModelPreviewPreparation(document, frames);
+    }
+
+    /// <summary>Preserves the longest existing skeletal TRS or matrix track count, with one frame when no tracks exist.</summary>
+    /// <param name="document">The model returned by the existing Granny reader.</param>
+    /// <returns>The original animation frame-count convention used by preview details.</returns>
+    private static int AnimationFrameCount(ModelDocument document) =>
+        document.SkeletalAnimations
+            .SelectMany(clip => clip.Tracks.Select(track => track.Times.Count)
+                .Concat(clip.MatrixTracks.Select(track => track.Times.Count)))
+            .DefaultIfEmpty(1)
+            .Max();
+
+    /// <summary>Checks the existing glTF 2 binary header contract before retaining original bytes.</summary>
+    /// <param name="data">Complete source bytes, without rewriting chunks or padding.</param>
+    /// <param name="path">The source path used only to identify a rejected file.</param>
+    /// <exception cref="InvalidDataException">The header, version or declared length is invalid.</exception>
+    private static void ValidateGlb(byte[] data, string path)
+    {
+        const uint Magic = 0x46546c67;
+        if (data.Length < 12 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(data) != Magic ||
+            BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4)) != 2 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(8)) != data.Length)
+            throw new InvalidDataException($"{Path.GetFileName(path)} is not a valid glTF 2 binary.");
+    }
+}

@@ -74,6 +74,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 SetStatus, SetStatusResource, ReportWorkflowFailure), () => _closed);
         BindFolderWorkflows();
         TexturesTabContent.ConfigureThumbnailCache(ThumbnailCache);
+        ModelsTabContent.ConfigureThumbnailCache(ThumbnailCache);
         ApplicationFrame.BindLocalization(Localization);
         AppNavigation.SelectionChanged += OnNavigationSelectionChanged;
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext((FrameworkElement)Content, Localization);

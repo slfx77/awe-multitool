@@ -12,6 +12,40 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Checks direct GLB adoption, native identity and unchanged original export bytes at the application seam.</summary>
 public sealed class NativeGlbPreparationTests
 {
+    /// <summary>The portable builder preserves original exports and optional native animation import, including legacy header rejection.</summary>
+    /// <param name="prepareNativeGlb">Whether the source is being prepared for a native preview or raw batch export.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FilePreparationRetainsRawExportAndOptionalNativeImport(bool prepareNativeGlb)
+    {
+        var bytes = Fixture();
+        var path = Path.GetTempFileName();
+        var token = TestContext.Current.CancellationToken;
+        try
+        {
+            File.WriteAllBytes(path, bytes);
+            var request = new ModelPreviewRequest(ModelSource.Glb, path, "prepared model",
+                PrepareNativeGlb: prepareNativeGlb);
+            var prepared = ModelPreviewBuilder.Prepare(request, cancellationToken: token);
+            Assert.Null(prepared.Document);
+            Assert.Equal(1, prepared.Frames);
+            Assert.Equal(bytes, prepared.GetGlb(token).Glb);
+            if (prepareNativeGlb)
+            {
+                Assert.NotNull(prepared.SharedScene);
+                Assert.Equal(path, prepared.SharedScene.SourceIdentity);
+                Assert.Equal(2f, Assert.Single(prepared.SharedScene.Animations).DurationSeconds);
+            }
+            else Assert.Null(prepared.SharedScene);
+
+            File.WriteAllBytes(path, bytes[..11]);
+            var failure = Assert.Throws<InvalidDataException>(() => ModelPreviewBuilder.Prepare(request, cancellationToken: token));
+            Assert.Equal($"{Path.GetFileName(path)} is not a valid glTF 2 binary.", failure.Message);
+        }
+        finally { File.Delete(path); }
+    }
+
     /// <summary>Original bytes remain byte-identical while the imported shared scene retains its actual animation.</summary>
     [Fact]
     public void NativeGlbPreparationRetainsBytesAnimationAndCaptureIdentity()

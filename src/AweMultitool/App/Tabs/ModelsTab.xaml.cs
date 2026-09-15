@@ -1,6 +1,6 @@
 using Slfx77.Multitool.WinUI.Layout;
-using System.Buffers.Binary;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -17,27 +17,13 @@ using Microsoft.UI.Xaml.Automation;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
+using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.Core.Settings;
+using Slfx77.Multitool.WinUI.Browsing;
+using Slfx77.Multitool.WinUI.Images;
 
 namespace AweMultitool;
-
-/// <summary>Where a model comes from, which decides how it is converted.</summary>
-public enum ModelSource
-{
-    /// <summary>A single <c>3DSh</c> shape inside an OMT container.</summary>
-    Shape,
-
-    /// <summary>A 3ds Max ASCII export — the game's characters and animated props.</summary>
-    Ase,
-
-    /// <summary>An older, uncompressed Granny 1 model.</summary>
-    Granny1,
-
-    /// <summary>A reflected and Oodle-compressed Granny 2 model.</summary>
-    Granny2,
-
-    /// <summary>An already converted glTF binary, loaded without rebuilding it.</summary>
-    Glb
-}
 
 /// <summary>One selectable model.</summary>
 public sealed class ModelEntry : ListRow
@@ -89,6 +75,36 @@ public sealed class ContainerEntry : ContainerRow
 /// </summary>
 public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 {
+    private readonly ObservableCollection<ModelThumbnailTile> _visibleTiles = [];
+    private readonly Dictionary<ListRow, ModelThumbnailTile> _tiles = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<ListRow> _visibleRows = new(ReferenceEqualityComparer.Instance);
+    private ListRow? _selectedRow;
+    private bool _updatingModelProjection;
+    private ApplicationThumbnailCache? _thumbnailCache;
+    private ModelThumbnailSession? _thumbnailSession;
+    private Task _thumbnailRetirement = Task.CompletedTask;
+    private long _thumbnailSerial;
+    private DisplayLanguage? _thumbnailLanguage;
+
+    /// <summary>The shared native list/gallery surface; the row remains the preview identity in either mode.</summary>
+    private GridView ModelList => ModelGallery.ItemsView;
+
+    /// <summary>Retains preview focus while a visibility-only search removes its native list container.</summary>
+    private ListRow? SelectedRow
+    {
+        get => _selectedRow;
+        set
+        {
+            _selectedRow = value;
+            ModelList.SelectedItem = value is not null && _visibleRows.Contains(value) ? GetThumbnailTile(value) : null;
+        }
+    }
+
+    /// <summary>Resolves thumbnail captions through the owning window's current shared language.</summary>
+    /// <param name="key">The invariant shared catalog key.</param><returns>The current display text.</returns>
+    private string ThumbnailText(string key) => SharedStrings.Create(Workflow.Window.Localization.Language.Culture,
+        Workflow.Window.Localization.Language.IsPseudoLocalized).GetString(key);
+
     /// <summary>The shared composition's retained viewport, retired by the existing presenter.</summary>
     private NativeSceneView NativeModelView => NativeModelHost.View;
 
@@ -142,7 +158,14 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     public ModelsTab()
     {
         InitializeComponent();
-        ModelList.ItemsSource = _visible;
+        ModelGallery.ViewMode = BrowserViewMode.List;
+        ModelList.ItemsSource = _visibleTiles;
+        AutomationProperties.SetAutomationId(ModelList, "ModelList");
+        ModelList.SelectionChanged += ModelList_SelectionChanged;
+        _visible.CollectionChanged += ModelProjectionChanged;
+        ModelGallery.ThumbnailRequested += ModelThumbnailRequested;
+        SearchToolbar.SearchChanged += Filter_TextChanged;
+        SearchToolbar.SettingsFailed += ModelViewSettingsFailed;
         ModelViewer.SetIdlePromptKey("Viewer.IdleModel");
 
         Loaded += OnLoaded;
@@ -165,6 +188,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         ModelViewer.BindWindowServices(context.Window);
         _workflowContext = context;
+        _thumbnailLanguage = context.Window.Localization.Language;
+        _thumbnailLanguage.Changed += ModelThumbnailLanguageChanged;
         BrowserPanel.Initialize(ListColumn, BrowserSplitter, context.Window.Localization,
             "Gui.ModelsTab.Models.Text", "Models.BrowserPanel");
         InspectorPanel.Initialize(SidePanelColumn, InspectorSplitter, context.Window.Localization,
@@ -186,6 +211,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             // Both of these want the control in the visual tree: a SelectorBar rejects a selection
             // before it is loaded, and the clamp measures against the window.
             PanelSelector.SelectedItem = DetailsPanelItem;
+            var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("AweMultitool"))!, "workflow.json");
+            await SearchToolbar.InitializeAsync(ModelGallery, Workflow.Window.Localization,
+                new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Models"));
+            if (_disposed) return;
             _panelClamp = new PanelWidthClamp(ContentColumnsGrid, ListColumn, ViewerColumn, SidePanelColumn);
 
             EnsureFolderBinding();
@@ -210,10 +239,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <returns>A publisher that cannot become authoritative for a replacement catalog or selection.</returns>
     private IWindowWorkflowServices CaptureSelectionStatus()
     {
-        var entry = ModelList.SelectedItem;
+        var entry = SelectedRow;
         var catalog = _catalogStatus ?? Workflow.CaptureStatus(() => false);
         return WindowWorkflowContext.CaptureStatus(catalog,
-            () => !_disposed && ReferenceEquals(ModelList.SelectedItem, entry));
+            () => !_disposed && ReferenceEquals(SelectedRow, entry));
     }
 
     /// <summary>Captures the exact admitted preview owner while retaining the catalog's original source or direct-file authority.</summary>
@@ -294,12 +323,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 _all.Add(entry);
             }
         }
-        FilterBox.Text = "";
+        SearchToolbar.Query = "";
         ApplyFilter();
         _selectingModelSource = true;
-        try { ModelList.SelectedItem = entry; PopulateAnimations(); }
+        try { SelectedRow = entry; PopulateAnimations(); }
         finally { _selectingModelSource = false; }
-        if (!ReferenceEquals(ModelList.SelectedItem, entry))
+        if (!ReferenceEquals(SelectedRow, entry))
             throw new InvalidOperationException("The parity source could not be selected after its catalog loaded.");
         await ShowSelectedAsync(propagateFailure: true);
     }
@@ -340,6 +369,14 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private async Task DisposeCoreAsync()
     {
         _disposed = true;
+        ++_thumbnailSerial;
+        ModelList.SelectionChanged -= ModelList_SelectionChanged;
+        _visible.CollectionChanged -= ModelProjectionChanged;
+        ModelGallery.ThumbnailRequested -= ModelThumbnailRequested;
+        SearchToolbar.SearchChanged -= Filter_TextChanged;
+        SearchToolbar.SettingsFailed -= ModelViewSettingsFailed;
+        if (_thumbnailLanguage is not null) _thumbnailLanguage.Changed -= ModelThumbnailLanguageChanged;
+        var thumbnailRetirement = RetireModelThumbnails();
         if (_nativePresenter is not null) _nativePresenter.PresentationFailed -= OnNativePresentationFailed;
         if (_nativePresenter is not null) _nativePresenter.SharedPresentationFailed -= OnSharedNativePresentationFailed;
         Loaded -= OnLoaded;
@@ -350,6 +387,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _scanJob.Dispose();
         CancelPreview();
         List<Exception> failures = [];
+        try { await thumbnailRetirement; }
+        catch (Exception exception) { failures.Add(exception); }
+        try { await SearchToolbar.DisposeAsync(); ModelGallery.Dispose(); }
+        catch (Exception exception) { failures.Add(exception); }
         try { await Task.WhenAll(_pendingPreviews.ToArray()); }
         catch (Exception exception) { failures.Add(exception); }
         failures.AddRange(_previewDiagnosticFailures);
@@ -479,15 +520,16 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         {
             if (_disposed || Workflow.IsClosing) return;
             _all = [current];
+            BeginModelThumbnails(Path.GetDirectoryName(current.Path)!, CancellationToken.None);
             FolderText.Text = filePath;
             FolderText.Visibility = Visibility.Visible;
-            FilterBox.Text = "";
+            SearchToolbar.Query = "";
             ApplyFilter();
             ExportAllButton.IsEnabled = true;
             _selectingModelSource = true;
             try
             {
-                ModelList.SelectedItem = current;
+                SelectedRow = current;
                 PopulateAnimations();
                 if (animateOwnAnimation || animationPath is not null) AnimationCombo.SelectedIndex = 1;
             }
@@ -495,7 +537,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             selected = true;
             status.SetStatusResource("Status.ModelsTabxaml.2", Path.GetFileName(filePath));
         }, CancellationToken.None);
-        if (selected && !_disposed && !Workflow.IsClosing && ReferenceEquals(ModelList.SelectedItem, entry))
+        if (selected && !_disposed && !Workflow.IsClosing && ReferenceEquals(SelectedRow, entry))
             await ShowSelectedAsync(propagateFailure);
     }
 
@@ -549,6 +591,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _grannyTextures = new GrannyTextureLibrary(scan.Root);
         _companions = scan.Companions;
         _modelRoot = scan.Root;
+        BeginModelThumbnails(scan.Root, _modelSourceCancellation);
         ApplyFilter();
         ExportAllButton.IsEnabled = scan.Entries.OfType<ModelEntry>().Any();
 
@@ -558,13 +601,16 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private Task ResetCatalogue()
     {
         CancelPreview();
+        ++_thumbnailSerial;
+        var thumbnails = RetireModelThumbnails();
         _all = [];
         _textures = null;
         _grannyTextures = null;
         _companions = null;
         _modelRoot = null;
-        ModelList.SelectedItem = null;
+        SelectedRow = null;
         _visible.Clear();
+        _tiles.Clear();
         ExportAllButton.IsEnabled = false;
         var clearTask = ClearPreviewAndExportAsync();
 
@@ -572,7 +618,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         DetailsFacts.Children.Clear();
         DetailsNote.Visibility = Visibility.Collapsed;
         PopulateAnimations();
-        return clearTask;
+        return Task.WhenAll(clearTask, thumbnails);
     }
 
     private void CancelPreview()
@@ -786,7 +832,145 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         return children;
     }
 
-    private void Filter_TextChanged(object sender, TextChangedEventArgs e)
+    /// <summary>Uses the existing application-wide cache without opening storage during pane construction.</summary>
+    /// <param name="cache">The shared per-application 512 MiB artwork owner.</param>
+    public void ConfigureThumbnailCache(ApplicationThumbnailCache cache)
+    {
+        ArgumentNullException.ThrowIfNull(cache);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _thumbnailCache = cache;
+    }
+
+    /// <summary>Creates one tile per original row without replacing its preview or container identity.</summary>
+    /// <param name="row">The existing source or container row.</param><returns>The retained native gallery tile.</returns>
+    private ModelThumbnailTile GetThumbnailTile(ListRow row)
+    {
+        if (_tiles.TryGetValue(row, out var tile)) return tile;
+        var request = row is ModelEntry model
+            ? new ModelPreviewRequest(model.Source, model.Path, model.DisplayName, model.ChunkId)
+            : new ModelPreviewRequest(ModelSource.Shape, ((ContainerEntry)row).Path, row.DisplayName);
+        tile = new ModelThumbnailTile(row, request, ThumbnailText);
+        _tiles.Add(row, tile);
+        return tile;
+    }
+
+    /// <summary>Projects only changed rows into the shared gallery, preserving focus when search hides its tile.</summary>
+    /// <param name="sender">The retained visible-row projection.</param><param name="args">One ordered collection change.</param>
+    private void ModelProjectionChanged(object? sender, NotifyCollectionChangedEventArgs args)
+    {
+        _updatingModelProjection = true;
+        try
+        {
+            if (args.Action == NotifyCollectionChangedAction.Reset) { _visibleTiles.Clear(); _visibleRows.Clear(); }
+            else if (args.Action == NotifyCollectionChangedAction.Move)
+                _visibleTiles.Move(args.OldStartingIndex, args.NewStartingIndex);
+            else
+            {
+                if (args.OldItems is not null)
+                    for (var i = 0; i < args.OldItems.Count; i++)
+                    {
+                        _visibleRows.Remove((ListRow)args.OldItems[i]!);
+                        _visibleTiles.RemoveAt(args.OldStartingIndex);
+                    }
+                if (args.NewItems is not null)
+                    for (var i = 0; i < args.NewItems.Count; i++)
+                    {
+                        var row = (ListRow)args.NewItems[i]!;
+                        _visibleRows.Add(row);
+                        _visibleTiles.Insert(args.NewStartingIndex + i, GetThumbnailTile(row));
+                    }
+            }
+            ModelList.SelectedItem = _selectedRow is not null && _visibleRows.Contains(_selectedRow)
+                ? GetThumbnailTile(_selectedRow) : null;
+        }
+        finally { _updatingModelProjection = false; }
+    }
+
+    /// <summary>Queues only currently realized thumbnail artwork; list mode does not create a renderer per row.</summary>
+    /// <param name="sender">The shared gallery.</param><param name="tile">The exact realized adapter item.</param>
+    private void ModelThumbnailRequested(object? sender, ThumbnailTile tile)
+    {
+        if (!_disposed && tile is ModelThumbnailTile model) _thumbnailSession?.Request(model);
+    }
+
+    /// <summary>Refreshes display-only text without replacing artwork, selection, source or playback.</summary>
+    /// <param name="sender">The existing window language owner.</param><param name="args">The committed language change.</param>
+    private void ModelThumbnailLanguageChanged(object? sender, EventArgs args)
+    {
+        foreach (var tile in _tiles.Values) tile.RefreshMetadata();
+    }
+
+    /// <summary>Reports persistence failures through the owning workflow without changing its selected mode.</summary>
+    /// <param name="sender">The shared view selector.</param><param name="failure">The storage failure.</param>
+    private void ModelViewSettingsFailed(object? sender, Exception failure) =>
+        Workflow.Window.ReportFailure(nameof(ModelsTab), failure);
+
+    /// <summary>Retires the preceding renderer before starting thumbnail work for a newly published catalog.</summary>
+    /// <param name="root">The installed game or direct source directory.</param>
+    /// <param name="cancellationToken">The catalog's existing source lifetime.</param>
+    private void BeginModelThumbnails(string root, CancellationToken cancellationToken)
+    {
+        var serial = ++_thumbnailSerial;
+        var retirement = RetireModelThumbnails();
+        ObserveDeferredPreview(TrackPreview(_ => StartModelThumbnailsAsync(root, cancellationToken, serial, retirement)), null);
+    }
+
+    /// <summary>Acquires source retention only after prior readers drain and the intended catalog is still current.</summary>
+    /// <param name="root">The captured source directory.</param><param name="token">Source cancellation.</param>
+    /// <param name="serial">This pane's thumbnail request identity.</param><param name="retirement">Prior decoder/native drainage.</param>
+    /// <returns>Completion after the bounded loader is ready or its source becomes obsolete.</returns>
+    private async Task StartModelThumbnailsAsync(string root, CancellationToken token, long serial, Task retirement)
+    {
+        await retirement;
+        if (_disposed || serial != _thumbnailSerial || token.IsCancellationRequested) return;
+        BrowserLease? lease = null;
+        try
+        {
+            if (_modelRoot is not null)
+            {
+                lease = _folder?.AcquireCurrent();
+                if (lease is null || lease.Snapshot.CancellationToken != token) return;
+            }
+            var scale = XamlRoot is { RasterizationScale: > 0 } xaml ? xaml.RasterizationScale : 1;
+            _thumbnailSession = new ModelThumbnailSession(DispatcherQueue, scale, root, _thumbnailCache, lease, token);
+            lease = null;
+            if (ModelGallery.ViewMode == BrowserViewMode.Thumbnails)
+                foreach (var tile in _visibleTiles)
+                    if (tile.IsRealized) _thumbnailSession.Request(tile);
+        }
+        finally { if (lease is not null) await lease.DisposeAsync(); }
+    }
+
+    /// <summary>Detaches obsolete work synchronously and retains every prior native/source retirement.</summary>
+    /// <returns>Completion after all detached sessions have drained, including a previously observed failure.</returns>
+    private Task RetireModelThumbnails()
+    {
+        var previous = Interlocked.Exchange(ref _thumbnailSession, null);
+        if (previous is not null) _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, previous.DisposeAsync().AsTask());
+        return _thumbnailRetirement;
+    }
+
+    /// <summary>Invalidates only the selected tile when its immutable source recipe changes.</summary>
+    /// <param name="entry">The existing selected source row.</param><param name="request">Captured preparation options.</param>
+    private void RefreshModelThumbnail(ModelEntry entry, ModelPreviewRequest request)
+    {
+        if (!_tiles.TryGetValue(entry, out var previous) || previous.Reference == request) return;
+        var next = new ModelThumbnailTile(entry, request, ThumbnailText);
+        _tiles[entry] = next;
+        var index = _visibleTiles.IndexOf(previous);
+        if (index < 0) return;
+        _updatingModelProjection = true;
+        try
+        {
+            _visibleTiles[index] = next;
+            if (ReferenceEquals(_selectedRow, entry)) ModelList.SelectedItem = next;
+        }
+        finally { _updatingModelProjection = false; }
+    }
+
+    /// <summary>Changes source visibility without changing the selected model's preview or export preparation.</summary>
+    /// <param name="sender">The shared search field.</param><param name="e">The query change.</param>
+    private void Filter_TextChanged(object? sender, EventArgs e)
     {
         if (_constructed)
         {
@@ -796,26 +980,40 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
     private void ApplyFilter()
     {
-        var filter = FilterBox.Text;
+        var filter = SearchToolbar.Query;
         _visible.Clear();
 
         foreach (var entry in _all)
         {
-            if (!string.IsNullOrWhiteSpace(filter) &&
-                !entry.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            _visible.Add(entry);
             if (entry is ContainerEntry { IsExpanded: true } container)
             {
-                foreach (var child in LoadChildren(container))
-                {
-                    _visible.Add(child);
-                }
+                var children = LoadChildren(container);
+                var parentMatches = MatchesModelFilter(entry, filter);
+                var matches = parentMatches ? children : children.Where(child => MatchesModelFilter(child, filter)).ToList();
+                if (!parentMatches && matches.Count == 0) continue;
+                _visible.Add(entry);
+                foreach (var child in matches) _visible.Add(child);
             }
+            else if (MatchesModelFilter(entry, filter)) _visible.Add(entry);
         }
+    }
+
+    /// <summary>Searches the available row metadata without reading or expanding previously unopened sources.</summary>
+    /// <param name="row">The already indexed model or container.</param><param name="query">The user's visibility-only query.</param>
+    /// <returns>Whether a name, path, format summary or known source identifier matches.</returns>
+    private static bool MatchesModelFilter(ListRow row, string query)
+    {
+        if (string.IsNullOrWhiteSpace(query)) return true;
+        if (row.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            row.Summary.Contains(query, StringComparison.OrdinalIgnoreCase)) return true;
+        return row switch
+        {
+            ModelEntry model => model.Path.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                (model.EngineClass?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (model.ChunkId >= 0 && model.ChunkId.ToString(CultureInfo.InvariantCulture).Contains(query, StringComparison.Ordinal)),
+            ContainerEntry container => container.Path.Contains(query, StringComparison.OrdinalIgnoreCase),
+            _ => false
+        };
     }
 
     /// <summary>Splices a container's shapes in below it, or takes them back out.</summary>
@@ -851,16 +1049,18 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="sender">The selection or preview option control.</param><param name="e">The native control event.</param>
     private async void ModelList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_selectingModelSource || _disposed) return;
+        if (_updatingModelProjection || _disposed) return;
+        _selectedRow = (ModelList.SelectedItem as ModelThumbnailTile)?.Row;
+        if (_selectingModelSource) return;
         IWindowWorkflowServices? status = null;
         try
         {
             status = CaptureSelectionStatus();
-            if (ModelList.SelectedItem is ContainerEntry container)
+            if (SelectedRow is ContainerEntry container)
             {
                 // A container is a heading, not something to preview.
                 ToggleContainer(container);
-                ModelList.SelectedItem = null;
+                SelectedRow = null;
                 return;
             }
 
@@ -902,7 +1102,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         IWindowWorkflowServices? status = null;
         try
         {
-            if (_constructed && ModelList.SelectedItem is ModelEntry)
+            if (_constructed && SelectedRow is ModelEntry)
             {
                 var preview = ShowSelectedAsync();
                 status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
@@ -932,7 +1132,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <remarks>Language changes update retained option captions without refilling or selecting an animation.</remarks>
     private void PopulateAnimations(bool selectExplicit = false)
     {
-        var entry = ModelList.SelectedItem as ModelEntry;
+        var entry = SelectedRow as ModelEntry;
 
         _updatingAnimations = true;
         try
@@ -1022,7 +1222,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         IWindowWorkflowServices? status = null;
         try
         {
-            if (ModelList.SelectedItem is not ModelEntry { Source: ModelSource.Granny2 } entry)
+            if (SelectedRow is not ModelEntry { Source: ModelSource.Granny2 } entry)
             {
                 return;
             }
@@ -1058,7 +1258,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         IWindowWorkflowServices? status = null;
         try
         {
-            if (ModelList.SelectedItem is not ModelEntry { Source: ModelSource.Granny2 } entry)
+            if (SelectedRow is not ModelEntry { Source: ModelSource.Granny2 } entry)
             {
                 return;
             }
@@ -1164,7 +1364,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private async Task ShowSelectedCoreAsync(bool propagateFailure, Task completion)
     {
         if (_disposed) return;
-        if (ModelList.SelectedItem is not ModelEntry entry)
+        if (SelectedRow is not ModelEntry entry)
         {
             CancelPreview();
             UiText.Bind(DetailsName, TextBlock.TextProperty, "Common.NothingSelected");
@@ -1225,6 +1425,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                             AnimationCombo.SelectedIndex == 1
             ? entry.ExplicitAnimationPath
             : null;
+
+        RefreshModelThumbnail(entry, new ModelPreviewRequest(entry.Source, path, entry.DisplayName,
+            entry.ChunkId, includeCollision, animateOwnAnimation, animationPath));
 
         _lastStem = entry.Source == ModelSource.Ase
             ? Path.GetFileNameWithoutExtension(path)
@@ -1411,7 +1614,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private bool IsCurrentPreparation(ModelPreviewPreparation result, ModelEntry entry, CancellationTokenSource cts,
         CancellationToken token, BrowserSnapshot? snapshot) =>
         !_disposed && !token.IsCancellationRequested && ReferenceEquals(Volatile.Read(ref _previewCts), cts) &&
-        ReferenceEquals(_lastPreparation, result) && ReferenceEquals(ModelList.SelectedItem, entry) &&
+        ReferenceEquals(_lastPreparation, result) && ReferenceEquals(SelectedRow, entry) &&
         (snapshot is null || (_folder?.IsCurrent(snapshot) == true && snapshot.CancellationToken == _modelSourceCancellation));
 
     /// <summary>Retains the failed source while draining initial adoption and retiring native ownership before fallback.</summary>
@@ -1660,73 +1863,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         AseCompanionIndex? companions,
         bool animateOwnAnimation,
         string? animationPath, bool prepareNativeGlb = true, CancellationToken cancellationToken = default)
-    {
-        ModelDocument? document;
-        var frames = 1;
-
-        switch (entry.Source)
-        {
-            case ModelSource.Ase:
-                var scene = AseParser.ParseFile(path);
-                document = AseSceneBuilder.Build(scene, textures, companions?.FindDonor(scene, path));
-                frames = document.Animation?.FrameTimes.Count ?? 1;
-                break;
-            case ModelSource.Shape:
-                var data = File.ReadAllBytes(path);
-                var shape = OmtFile.GetFileList(data)
-                    .FirstOrDefault(e => e.Directory == OmtFile.ShapeType && e.Id == entry.ChunkId);
-                if (shape is null)
-                {
-                    return new ModelPreviewPreparation(null, 1);
-                }
-
-                document = OmSceneBuilder.BuildShape(data, shape, entry.DisplayName, includeCollision, sourceIdentity: path);
-                break;
-            case ModelSource.Granny1:
-            case ModelSource.Granny2:
-                document = grannyTextures is null
-                    ? GrannyModelLoader.Load(path, animateOwnAnimation, animationPath)
-                    : GrannyModelLoader.Load(
-                        path, grannyTextures, animateOwnAnimation, animationPath);
-                if (document is null)
-                {
-                    return new ModelPreviewPreparation(null, 1);
-                }
-
-                frames = AnimationFrameCount(document);
-                break;
-            case ModelSource.Glb:
-                var sourceGlb = File.ReadAllBytes(path);
-                ValidateGlb(sourceGlb, path);
-                return prepareNativeGlb
-                    ? ModelPreviewPreparation.FromGlb(sourceGlb, entry.DisplayName, path, cancellationToken)
-                    : new ModelPreviewPreparation(null, 1, sourceGlb);
-            default:
-                throw new InvalidOperationException($"Unsupported model source {entry.Source}.");
-        }
-
-        return new ModelPreviewPreparation(document, frames);
-    }
-
-    private static int AnimationFrameCount(ModelDocument document) =>
-        document.SkeletalAnimations
-            .SelectMany(clip =>
-                clip.Tracks.Select(track => track.Times.Count)
-                    .Concat(clip.MatrixTracks.Select(track => track.Times.Count)))
-            .DefaultIfEmpty(1)
-            .Max();
-
-    private static void ValidateGlb(byte[] data, string path)
-    {
-        const uint Magic = 0x46546c67;
-        if (data.Length < 12 ||
-            BinaryPrimitives.ReadUInt32LittleEndian(data) != Magic ||
-            BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4)) != 2 ||
-            BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(8)) != data.Length)
-        {
-            throw new InvalidDataException($"{Path.GetFileName(path)} is not a valid glTF 2 binary.");
-        }
-    }
+        => ModelPreviewBuilder.Prepare(new ModelPreviewRequest(entry.Source, path, entry.DisplayName,
+            entry.ChunkId, includeCollision, animateOwnAnimation, animationPath, prepareNativeGlb),
+            textures, grannyTextures, companions, cancellationToken);
 
     /// <summary>Registers an independent export before its picker or writer starts, retaining it through window shutdown.</summary>
     /// <param name="export">Captures the selected content synchronously before its first await.</param>

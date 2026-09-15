@@ -7,6 +7,7 @@
     xmlns:loc="using:AweMultitool"
     xmlns:local="using:AweMultitool"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
+    xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
@@ -46,39 +47,29 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <TextBox x:Name="FilterBox"
-                             Grid.Row="0"
-                             Margin="12,0,12,8"
-                            
-                             TextChanged="Filter_TextChanged" loc:UiText.Resources="PlaceholderText=Gui.ModelsTab.FilterBox.PlaceholderText" />
-                    <ListView x:Name="ModelList"
-                              Grid.Row="1"
-                              SelectionMode="Single"
-                              SelectionChanged="ModelList_SelectionChanged">
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="local:ListRow">
-                                <Grid Padding="{x:Bind Indent}" ColumnSpacing="6"
-                                      AutomationProperties.Name="{x:Bind DisplayName}">
+                    <browsing:BrowserFilterToolbar x:Name="SearchToolbar" Grid.Row="0" Margin="8,0,8,8" />
+                    <browsing:ThumbnailGallery x:Name="ModelGallery" Grid.Row="1">
+                        <browsing:ThumbnailGallery.ListItemTemplate>
+                            <DataTemplate x:DataType="local:ModelThumbnailTile">
+                                <Grid Padding="{x:Bind Row.Indent}" ColumnSpacing="6"
+                                      ToolTipService.ToolTip="{x:Bind Metadata, Mode=OneWay}"
+                                      AutomationProperties.Name="{x:Bind Metadata, Mode=OneWay}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <FontIcon Grid.Column="0"
-                                              FontSize="12"
-                                              Glyph="{x:Bind ChevronGlyph, Mode=OneWay}"
-                                              Visibility="{x:Bind ChevronVisibility}"
-                                              VerticalAlignment="Center" />
+                                    <FontIcon FontSize="12" Glyph="{x:Bind Row.ChevronGlyph, Mode=OneWay}"
+                                              Visibility="{x:Bind Row.ChevronVisibility}" VerticalAlignment="Center" />
                                     <StackPanel Grid.Column="1">
                                         <TextBlock Text="{x:Bind DisplayName}" />
-                                        <TextBlock Text="{x:Bind Summary}"
+                                        <TextBlock Text="{x:Bind Caption, Mode=OneWay}"
                                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                   Visibility="{x:Bind SummaryVisibility}" />
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
                                 </Grid>
                             </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
+                        </browsing:ThumbnailGallery.ListItemTemplate>
+                    </browsing:ThumbnailGallery>
                 </Grid>
                 </layout:CollapsiblePanel.PanelContent>
             </layout:CollapsiblePanel>

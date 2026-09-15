@@ -114,7 +114,9 @@ public sealed class ModelThumbnailPreparationTests : IDisposable
                 *MESH_TVERT 2 0 1 0
             }
             *MESH_NUMTVFACES 1
-            *MESH_TFACELIST { *MESH_TFACE 0 0 1 2 }
+            *MESH_TFACELIST {
+                *MESH_TFACE 0 0 1 2
+            }
             """ : "";
         var path = Path.Combine(_root, name);
         File.WriteAllText(path, $$"""
@@ -130,7 +132,9 @@ public sealed class ModelThumbnailPreparationTests : IDisposable
                         *MESH_VERTEX 1 1 0 0
                         *MESH_VERTEX 2 0 1 0
                     }
-                    *MESH_FACE_LIST { *MESH_FACE 0: A: 0 B: 1 C: 2 AB: 1 BC: 1 CA: 1 }
+                    *MESH_FACE_LIST {
+                        *MESH_FACE 0: A: 0 B: 1 C: 2 AB: 1 BC: 1 CA: 1
+                    }
                     {{mapping}}
                 }
             }

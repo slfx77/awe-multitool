@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
-using System.IO.Compression;
 using System.Text;
+using Slfx77.Multitool.Core.IO;
 
 namespace AweMultitool.Core.Formats.Archives.InstallShield;
 
@@ -17,7 +17,8 @@ namespace AweMultitool.Core.Formats.Archives.InstallShield;
 ///         out — the payload codec below is shared.
 ///     </para>
 ///     <para>
-///         Open a cabinet with <see cref="Open" />, which holds the data volumes for the reader's lifetime.
+///         Open a cabinet with <see cref="Open" />. Each <see cref="OpenEntry(ArchiveEntry, CancellationToken)" /> result owns an independent
+///         data-volume handle and remains usable after this catalog is disposed.
 ///     </para>
 /// </remarks>
 public sealed class InstallShieldCabinet : IDisposable
@@ -29,8 +30,8 @@ public sealed class InstallShieldCabinet : IDisposable
     internal const int FlagCompressed = 0x04;
     private readonly string _volumeDirectory;
 
-    private readonly Dictionary<int, FileStream> _volumes = [];
     private readonly string _volumeStem;
+    private bool _disposed;
 
     private InstallShieldCabinet(
         int majorVersion, IReadOnlyList<ArchiveEntry> entries, string headerPath)
@@ -47,15 +48,8 @@ public sealed class InstallShieldCabinet : IDisposable
 
     public IReadOnlyList<ArchiveEntry> Entries { get; }
 
-    public void Dispose()
-    {
-        foreach (var stream in _volumes.Values)
-        {
-            stream.Dispose();
-        }
-
-        _volumes.Clear();
-    }
+    /// <summary>Retires new entry admission; caller-owned entry streams retain their independent handles.</summary>
+    public void Dispose() => _disposed = true;
 
     /// <summary>Cheap magic test used by the type detector.</summary>
     public static bool IsCabinet(ReadOnlySpan<byte> header)
@@ -145,50 +139,61 @@ public sealed class InstallShieldCabinet : IDisposable
         return null;
     }
 
-    /// <summary>Decodes one entry's bytes out of the data volume that holds it.</summary>
+    /// <summary>Explicitly materializes one entry; streaming callers should use <see cref="OpenEntry(ArchiveEntry, CancellationToken)" />.</summary>
     public byte[] ReadEntry(ArchiveEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-
         var expanded = checked((int)entry.Size);
-        var volume = OpenVolume(entry.Volume);
-        var stored = entry.IsCompressed ? checked((int)entry.CompressedSize) : expanded;
-
-        if (entry.Offset < 0 || entry.Offset > volume.Length || stored > volume.Length - entry.Offset)
-        {
-            // Version 7 can continue a payload into the next volume, keyed off that volume's own
-            // header. No file in the AWE corpus does, so rather than decode an unverified structure
-            // this reports the gap instead of guessing at it.
-            throw new NotSupportedException(
-                $"'{entry.FullName}' continues past the end of volume {entry.Volume}; " +
-                $"multi-volume payloads are not implemented.");
-        }
-
-        var buffer = new byte[stored];
-        volume.Position = entry.Offset;
-        volume.ReadExactly(buffer);
-
-        return entry.IsCompressed
-            ? InflateBlockChain(buffer, expanded, entry.FullName)
-            : buffer;
+        using var source = OpenEntry(entry);
+        var output = new byte[expanded];
+        source.ReadExactly(output);
+        if (source.ReadByte() != -1) throw new InvalidDataException($"'{entry.FullName}': entry exceeds its declared length.");
+        return output;
     }
 
-    private FileStream OpenVolume(int number)
-    {
-        if (_volumes.TryGetValue(number, out var open))
-        {
-            return open;
-        }
+    /// <summary>Opens a caller-owned sequential entry stream without allocating its stored or decoded payload.</summary>
+    /// <param name="entry">The parsed descriptor, retaining its original data-volume offset and sizes.</param>
+    /// <param name="cancellationToken">Cancellation retained by every read until the returned stream is disposed.</param>
+    /// <returns>A readable stream with the declared decoded length and an independent file handle.</returns>
+    /// <exception cref="InvalidDataException">A size is negative or the compressed block chain is malformed when read.</exception>
+    /// <exception cref="NotSupportedException">The payload spans beyond one supported data volume.</exception>
+    /// <exception cref="OperationCanceledException">The caller canceled admission or a later read.</exception>
+    /// <exception cref="ObjectDisposedException">This catalog has been retired.</exception>
+    public Stream OpenEntry(ArchiveEntry entry, CancellationToken cancellationToken = default) =>
+        OpenEntry(entry, null, cancellationToken);
 
+    /// <summary>Opens an independent entry with source-snapshot validation at successful completion.</summary>
+    internal Stream OpenEntry(ArchiveEntry entry, Action? validateSource, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        cancellationToken.ThrowIfCancellationRequested();
+        var stored = entry.IsCompressed ? entry.CompressedSize : entry.Size;
+        if (entry.Size < 0 || stored < 0) throw new InvalidDataException($"'{entry.FullName}': cabinet sizes must be nonnegative.");
+        var handle = File.OpenHandle(VolumePath(entry.Volume), FileMode.Open, FileAccess.Read, FileShare.Read,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        try
+        {
+            var volumeLength = RandomAccess.GetLength(handle);
+            if (entry.Offset < 0 || entry.Offset > volumeLength || stored > volumeLength - entry.Offset)
+                throw new NotSupportedException(
+                    $"'{entry.FullName}' continues past the end of volume {entry.Volume}; " +
+                    "multi-volume payloads are not implemented.");
+            cancellationToken.ThrowIfCancellationRequested();
+            var range = new ReadOnlyFileRangeStream(handle, entry.Offset, stored);
+            return new InstallShieldEntryStream(range, entry.IsCompressed, entry.Size, entry.FullName,
+                handle, validateSource, cancellationToken);
+        }
+        catch { handle.Dispose(); throw; }
+    }
+
+    /// <summary>Finds the same lower- or upper-case volume name accepted by the original materializing reader.</summary>
+    private string VolumePath(int number)
+    {
         foreach (var candidate in new[] { $"{_volumeStem}{number}.cab", $"{_volumeStem}{number}.CAB" })
         {
             var full = Path.Combine(_volumeDirectory, candidate);
-            if (File.Exists(full))
-            {
-                var stream = File.OpenRead(full);
-                _volumes[number] = stream;
-                return stream;
-            }
+            if (File.Exists(full)) return full;
         }
 
         throw new FileNotFoundException(
@@ -201,48 +206,11 @@ public sealed class InstallShieldCabinet : IDisposable
     /// </summary>
     internal static byte[] InflateBlockChain(ReadOnlySpan<byte> stored, int expandedSize, string entryName)
     {
+        using var source = new InstallShieldEntryStream(new MemoryStream(stored.ToArray(), writable: false),
+            compressed: true, expandedSize, entryName);
         var output = new byte[expandedSize];
-        var written = 0;
-        var position = 0;
-
-        while (position < stored.Length)
-        {
-            if (position + 2 > stored.Length)
-            {
-                throw new InvalidDataException(
-                    $"'{entryName}': block chain ended after {written} of {expandedSize} bytes.");
-            }
-
-            int blockLength = BinaryPrimitives.ReadUInt16LittleEndian(stored[position..]);
-            position += 2;
-
-            if (position + blockLength > stored.Length)
-            {
-                throw new InvalidDataException(
-                    $"'{entryName}': block of {blockLength} bytes at {position} overruns the stored data.");
-            }
-
-            using var source = new MemoryStream(stored[position..(position + blockLength)].ToArray(), false);
-            using var inflate = new DeflateStream(source, CompressionMode.Decompress);
-            int read;
-            while (written < expandedSize &&
-                   (read = inflate.Read(output.AsSpan(written, expandedSize - written))) > 0)
-            {
-                written += read;
-            }
-
-            if (inflate.ReadByte() != -1)
-                throw new InvalidDataException($"'{entryName}': inflated data exceeds the descriptor's {expandedSize} bytes.");
-
-            position += blockLength;
-        }
-
-        if (written != expandedSize)
-        {
-            throw new InvalidDataException(
-                $"'{entryName}': inflated {written} bytes but the descriptor declares {expandedSize}.");
-        }
-
+        source.ReadExactly(output);
+        if (source.ReadByte() != -1) throw new InvalidDataException($"'{entryName}': entry exceeds its declared length.");
         return output;
     }
 

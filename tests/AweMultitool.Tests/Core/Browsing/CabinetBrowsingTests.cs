@@ -18,7 +18,11 @@ public sealed class CabinetBrowsingTests
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(0x80 + 4 + 0x0A), 2);
         await File.WriteAllBytesAsync(fixture.Header, header, TestContext.Current.CancellationToken);
         await using var source = new InstallShieldAssetSource(fixture.Header);
-        await Assert.ThrowsAsync<InvalidDataException>(() => source.OpenReadAsync(source.Catalog[0].Reference, TestContext.Current.CancellationToken).AsTask());
+        await Assert.ThrowsAsync<InvalidDataException>(async () =>
+        {
+            await using var stream = await source.OpenReadAsync(source.Catalog[0].Reference, TestContext.Current.CancellationToken);
+            await stream.CopyToAsync(Stream.Null, TestContext.Current.CancellationToken);
+        });
         using var stdout = new StringWriter();
         using var stderr = new StringWriter();
         Assert.Equal(1, await ArchiveBrowseCommand.ExecuteAsync(fixture.Header, ["records/00000000"], Path.Combine(fixture.Root, "output"),
@@ -130,7 +134,7 @@ public sealed class CabinetBrowsingTests
         Assert.False(Directory.Exists(output));
     }
 
-    /// <summary>Returned data streams own their bytes independently of the source lifetime.</summary>
+    /// <summary>Returned data streams own independent file handles beyond the catalog's lifetime.</summary>
     [Fact]
     public async Task ReturnedStreamSurvivesSourceDisposal()
     {

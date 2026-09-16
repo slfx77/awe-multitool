@@ -11,12 +11,22 @@ internal static class AweOperations
     private const string ModelTextureExportId = "model.export-texture";
     private const string DialogueAudioId = "dialogue.prepare-audio";
     private const string AudioPreviewId = "audio.prepare-preview";
+    private const string ArchiveExtractionId = "archive.extract";
     private static readonly string[] AssetInputs = ["asset"];
     private static readonly string[] ModelInputs = ["ase", "omt", "grn", "gr2", "glb"];
     private static readonly string[] DialogueInputs = ["sbv"];
     private static readonly string[] AudioInputs = ["wav", "omt"];
+    private static readonly string[] ArchiveInputs = ["hdr", "cab", "omt", "iso", "bin", "img", "cue"];
     private static readonly string[] PortablePlatforms = ["windows", "linux", "macos"];
     private static readonly CapabilityRegistry Registry = CreateRegistry();
+
+    /// <summary>Executes legacy ordered archive extraction through registered format adapters and shared publication.</summary>
+    /// <param name="request">The captured source, overwrite destination and synchronous presentation observers.</param>
+    /// <param name="cancellationToken">The independent operation token.</param>
+    /// <returns>The committed file count; failures propagate while previously completed files remain.</returns>
+    internal static Task<int> ExtractArchiveAsync(ArchiveExtractionRequest request,
+        CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<ArchiveExtractionRequest, int>(ArchiveExtractionId, request, cancellationToken);
 
     /// <summary>Prepares one captured sound through the registered bounded portable operation.</summary>
     /// <param name="reference">The exact source range retained by the caller's browser lease.</param>
@@ -78,6 +88,9 @@ internal static class AweOperations
     private static CapabilityRegistry CreateRegistry()
     {
         var registry = new CapabilityRegistry();
+        registry.Register<ArchiveExtractionRequest, int>(
+            new OperationCapability(ArchiveExtractionId, "Archive.Export", ArchiveInputs, PortablePlatforms, []),
+            new ArchiveExtractionOperation());
         registry.Register<AweMultitool.Core.Formats.Audio.AudioRef, AudioPreviewSelection>(
             new OperationCapability(AudioPreviewId, "Audio.Idle", AudioInputs, PortablePlatforms, []),
             new AudioPreviewOperation());

@@ -9,7 +9,7 @@ namespace AweMultitool.Core.Browsing;
 /// <summary>Browses exact InstallShield records without extracting the complete installation.</summary>
 public sealed class InstallShieldAssetSource : IAssetSource
 {
-    /// <summary>Bounds each stored and decoded allocation made by the existing cabinet reader.</summary>
+    /// <summary>Preserves browsing's maximum stored and decoded entry sizes independently of streaming memory use.</summary>
     public const long MaximumEntryBytes = 256L * 1024 * 1024;
     /// <summary>Bounds the header allocation before the native file-table parser is invoked.</summary>
     public const long MaximumHeaderBytes = 16L * 1024 * 1024;
@@ -114,7 +114,9 @@ public sealed class InstallShieldAssetSource : IAssetSource
         await Task.CompletedTask.ConfigureAwait(false);
     }
 
-    /// <summary>Decodes one bounded record under a serialized reader and returns caller-owned independent bytes.</summary>
+    /// <summary>Opens one sequential record with an independent caller-owned file handle and bounded decoding.</summary>
+    /// <remarks>The 256 MiB browsing policy remains unchanged. Returned streams survive source retirement,
+    /// retain the supplied cancellation token, and verify snapshot stamps before reporting complete output.</remarks>
     public async ValueTask<Stream> OpenReadAsync(AssetReference reference, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -127,15 +129,24 @@ public sealed class InstallShieldAssetSource : IAssetSource
                 ?? throw new FileNotFoundException($"Cabinet volume {entry.Volume} is absent.");
             VerifyUnchanged(HeaderPath);
             VerifyUnchanged(volume);
-            var bytes = await Task.Run(() => _cabinet.ReadEntry(entry.Descriptor), cancellationToken).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-            VerifyUnchanged(volume);
-            return new MemoryStream(bytes, writable: false);
+            var stream = _cabinet.OpenEntry(entry.Descriptor, () =>
+            {
+                VerifyUnchanged(HeaderPath);
+                VerifyUnchanged(volume);
+            }, cancellationToken);
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                VerifyUnchanged(HeaderPath);
+                VerifyUnchanged(volume);
+                return stream;
+            }
+            catch { await stream.DisposeAsync().ConfigureAwait(false); throw; }
         }
         finally { _readGate.Release(); }
     }
 
-    /// <summary>Closes owned volume handles after active reads finish; previously returned memory streams remain usable.</summary>
+    /// <summary>Retires new stream admission; already returned streams retain their own file handles until disposed.</summary>
     public async ValueTask DisposeAsync()
     {
         await _readGate.WaitAsync().ConfigureAwait(false);

@@ -728,8 +728,8 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
                     var waveformSource = await WavePcmSourceAdapter.TryCreateFileFactoryAsync(path, token);
                     token.ThrowIfCancellationRequested();
                     var prepared = rendered is null
-                        ? PreparedMediaInput.FromFile(path, originalLease!, lease)
-                        : PreparedMediaInput.FromFile(path, rendered, originalLease!, lease);
+                        ? PreparedMediaInput.FromFile(path, originalLease, lease)
+                        : PreparedMediaInput.FromFile(path, rendered, originalLease, lease);
                     rendered = null;
                     originalLease = null;
                     lease = null;

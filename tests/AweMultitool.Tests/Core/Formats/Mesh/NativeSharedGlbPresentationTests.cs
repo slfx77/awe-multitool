@@ -47,7 +47,10 @@ public sealed class NativeSharedGlbPresentationTests
     {
         var token = TestContext.Current.CancellationToken;
         var original = Adapt(NativeLegacyGlbFixture.MatrixAnimation(), token);
-        var clips = new List<SceneAnimation> { new("same", [], durationSeconds: 1) };
+        var clips = new List<SceneAnimation>
+        {
+            new("same", [], transformTracks: original.Animations[0].TransformTracks, durationSeconds: 1)
+        };
         clips.AddRange(original.Animations.Select(static clip => new SceneAnimation("same", clip.MorphTracks,
             clip.ExtrasJson, clip.TransformTracks, clip.MatrixTracks, clip.DurationSeconds)));
         var source = new SceneDocument(original.SourceFormat, original.Name, original.Scenes, original.Nodes,

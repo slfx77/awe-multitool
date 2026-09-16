@@ -224,7 +224,7 @@ public sealed class NativeLegacyGlbPresentationTests
         return Assert.IsType<SceneDocument>(scene);
     }
 
-    /// <summary>Exports real geometry and removes optional shared presentation metadata to retain coverage of older AWE files.</summary>
+    /// <summary>Exports real geometry and removes optional shared presentation and matrix metadata to retain coverage of older AWE files.</summary>
     /// <param name="document">The game model passed through the current production exporter.</param>
     /// <returns>A legacy-only presentation fixture with unchanged binary geometry and matrix accessors.</returns>
     private static byte[] Export(ModelDocument document)
@@ -238,6 +238,8 @@ public sealed class NativeLegacyGlbPresentationTests
             {
                 extras.Remove("multitoolSceneSource");
                 extras.Remove("multitoolPresentationAnimations");
+                extras.Remove("multitoolMatrixAnimations");
+                extras.Remove("multitoolNodeMatrices");
             }
             if (root["nodes"] is JsonArray nodes)
             {

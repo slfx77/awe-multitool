@@ -94,15 +94,16 @@ public static class GltfModelExporter
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (TryAdaptForSharedExport(document, out var neutral, cancellationToken))
+        var intent = bakeAdditiveAlpha ? GltfExportIntent.Interchange : GltfExportIntent.Viewer;
+        if (TryAdaptForSharedExport(document, intent, out var neutral, cancellationToken))
         {
             var triangles = SceneValidation.CountSceneTriangles(neutral, cancellationToken);
             if (triangles == 0) return (null, 0);
-            var intent = bakeAdditiveAlpha ? GltfExportIntent.Interchange : GltfExportIntent.Viewer;
             if (bakeAdditiveAlpha && neutral.Materials.Any(static material => material.AlphaMode == SceneAlphaMode.Additive))
                 neutral = SceneAdditiveInterchange.Prepare(neutral, cancellationToken);
             var graph = SceneGltfBuilder.Build(neutral, intent, cancellationToken);
             AweGltfPresentationMetadata.Apply(graph.Model, document, !bakeAdditiveAlpha, cancellationToken);
+            AweGltfMatrixMetadata.Apply(graph.Model, cancellationToken);
             GltfNormalSmoother.SmoothNormals(graph.Model, cancellationToken);
             return (graph.Model, triangles);
         }
@@ -154,10 +155,11 @@ public static class GltfModelExporter
 
     /// <summary>Admits ASE, OMT and Granny output while retaining compatibility paths for unadapted geometry and animation semantics.</summary>
     /// <param name="document">The existing game model and its explicit producer.</param>
+    /// <param name="intent">Whether the output serves the retained viewer or ordinary interchange consumers.</param>
     /// <param name="scene">The immutable shared scene, or null when compatibility output remains required.</param>
     /// <param name="cancellationToken">Cancellation checked before admission and while copying the source.</param>
-    /// <returns>Whether both existing viewer and disk-export consumers can read the shared representation.</returns>
-    private static bool TryAdaptForSharedExport(ModelDocument document,
+    /// <returns>Whether the requested consumer can read the shared representation without changing existing behavior.</returns>
+    private static bool TryAdaptForSharedExport(ModelDocument document, GltfExportIntent intent,
         [NotNullWhen(true)] out SceneDocument? scene, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -166,14 +168,26 @@ public static class GltfModelExporter
             return false;
         // The retained browser opens one default scene; legacy output presents the union of source scenes.
         if (document.Scenes.Count > 1) return false;
-        if (document.SkeletalAnimations.Any(static clip => clip.MatrixTracks.Count > 0)) return false;
+        // Shared's exact matrix extension is a viewer protocol; disk compatibility still uses the existing output.
+        if (intent == GltfExportIntent.Interchange &&
+            document.SkeletalAnimations.Any(static clip => clip.MatrixTracks.Count > 0)) return false;
         if (document.Skins.Count == 0 && document.SkeletalAnimations.Count > 0) return false;
         var clipNames = new HashSet<string>(StringComparer.Ordinal);
         if (document.Animation is { } morph) clipNames.Add(morph.Name);
+        else if (document.Meshes.Any(static mesh => mesh.Primitives.Any(static primitive => primitive.MorphTargets.Count > 0)))
+            clipNames.Add("idle"); // The implicit morph clip occupies this name in the retained viewer.
         foreach (var clip in document.SkeletalAnimations)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (clip.MatrixTracks.Count > 0 && string.IsNullOrWhiteSpace(clip.Name)) return false;
             if (!clipNames.Add(clip.Name)) return false;
+            foreach (var track in clip.MatrixTracks)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                // AWE requires its raw-matrix child representation even though Shared can animate authored TRS nodes.
+                if ((uint)track.NodeIndex >= (uint)document.Nodes.Count || document.Nodes[track.NodeIndex].LocalTrs is not null)
+                    return false;
+            }
             foreach (var track in clip.Tracks)
             {
                 var previousTime = -1f;

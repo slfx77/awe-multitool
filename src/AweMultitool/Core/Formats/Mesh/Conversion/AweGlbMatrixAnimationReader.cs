@@ -3,11 +3,11 @@ using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Restores AWE's version-one legacy matrix animation protocol around the shared standard GLB importer.</summary>
+/// <summary>Restores legacy matrix tracks or validates AWE aliases of Shared's already imported matrix tracks.</summary>
 internal static class AweGlbMatrixAnimationReader
 {
     /// <summary>Attaches source-indexed matrix tracks or appends matrix-only clips without changing existing channel identities.</summary>
-    /// <param name="imported">The standard shared import, with nodes and animations in original GLB index order.</param>
+    /// <param name="imported">The shared import, including restored source clip order when canonical matrix metadata exists.</param>
     /// <param name="root">The borrowed JSON root of the same admitted GLB.</param>
     /// <param name="completeGlb">The complete original GLB; matrix accessors must use its embedded BIN chunk.</param>
     /// <param name="token">Cancellation during metadata validation and bounded key copying.</param>
@@ -29,6 +29,11 @@ internal static class AweGlbMatrixAnimationReader
         if (Integer(metadata, "version") != 1)
             throw new NotSupportedException("Only aweMatrixAnimations version 1 is supported.");
         var clips = Array(metadata, "clips");
+        if (extras.TryGetProperty("multitoolMatrixAnimations", out var canonical))
+        {
+            AweGlbMatrixAliasValidator.Validate(imported, canonical, metadata, token);
+            return imported.Animations;
+        }
         var result = imported.Animations.ToList();
         var names = new HashSet<string>(StringComparer.Ordinal);
         var standardNames = imported.Animations.Select(static clip => clip.Name).ToHashSet(StringComparer.Ordinal);

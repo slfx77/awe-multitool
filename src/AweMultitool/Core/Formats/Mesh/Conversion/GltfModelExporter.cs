@@ -96,7 +96,7 @@ public static class GltfModelExporter
 
         if (TryAdaptForSharedExport(document, out var neutral, cancellationToken))
         {
-            var triangles = SceneValidation.CountSceneTriangles(neutral);
+            var triangles = SceneValidation.CountSceneTriangles(neutral, cancellationToken);
             if (triangles == 0) return (null, 0);
             var intent = bakeAdditiveAlpha ? GltfExportIntent.Interchange : GltfExportIntent.Viewer;
             var graph = SceneGltfBuilder.Build(neutral, intent, cancellationToken);
@@ -145,7 +145,7 @@ public static class GltfModelExporter
 
         var model = scene.ToGltf2();
         AddMorphAnimation(model, document);
-        GltfNormalSmoother.SmoothNormals(model);
+        GltfNormalSmoother.SmoothNormals(model, cancellationToken);
         return (model, totalTriangles);
     }
 
@@ -193,14 +193,16 @@ public static class GltfModelExporter
                 !Matrix4x4Factory.IsValid(node.Transform, Matrix4x4Factory.MatrixCheck.LocalTransform)) return false;
         }
         foreach (var mesh in document.Meshes)
-        foreach (var primitive in mesh.Primitives)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            // Recovery output historically skips invalid triangles while retaining the remaining geometry.
-            if (primitive.Indices.Any(index => (uint)index >= (uint)primitive.Vertices.Length)) return false;
-            // The retained browser reads only JOINTS_0/WEIGHTS_0. Native previews retain all influences.
-            if (primitive.VertexSkin is { } bindings &&
-                bindings.Any(static binding => binding.AllInfluences is { Count: > 4 })) return false;
+            foreach (var primitive in mesh.Primitives)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                // Recovery output historically skips invalid triangles while retaining the remaining geometry.
+                if (primitive.Indices.Any(index => (uint)index >= (uint)primitive.Vertices.Length)) return false;
+                // The retained browser reads only JOINTS_0/WEIGHTS_0. Native previews retain all influences.
+                if (primitive.VertexSkin is { } bindings &&
+                    bindings.Any(static binding => binding.AllInfluences is { Count: > 4 })) return false;
+            }
         }
         return ModelNeutralSceneAdapter.TryAdapt(document, out scene, out _, cancellationToken);
     }

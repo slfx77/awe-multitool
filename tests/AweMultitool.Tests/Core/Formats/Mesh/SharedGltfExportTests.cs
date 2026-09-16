@@ -162,8 +162,21 @@ public sealed class SharedGltfExportTests
         Assert.Null(graph.Extras?["multitoolSceneSource"]);
         var primitive = graph.LogicalMeshes[0].Primitives[0];
         Assert.Null(primitive.GetVertexAccessor("JOINTS_1"));
-        Assert.All(primitive.GetVertexAccessor("WEIGHTS_0").AsVector4Array(),
-            static weights => Assert.Equal(new Vector4(.25f, .75f, 0, 0), weights));
+        var joints = primitive.GetVertexAccessor("JOINTS_0").AsVector4Array();
+        var weights = primitive.GetVertexAccessor("WEIGHTS_0").AsVector4Array();
+        for (var vertex = 0; vertex < joints.Count; vertex++)
+        {
+            // The legacy library orders slots by weight; each weight must stay bound to its palette index.
+            var contributions = new Dictionary<int, float>
+            {
+                [(int)joints[vertex].X] = weights[vertex].X,
+                [(int)joints[vertex].Y] = weights[vertex].Y
+            };
+            Assert.Equal(.25f, contributions[0]);
+            Assert.Equal(.75f, contributions[1]);
+            Assert.Equal(0, weights[vertex].Z);
+            Assert.Equal(0, weights[vertex].W);
+        }
     }
 
     /// <summary>Compares actual exported positions against source-normalized poses at each retained occurrence and sample time.</summary>

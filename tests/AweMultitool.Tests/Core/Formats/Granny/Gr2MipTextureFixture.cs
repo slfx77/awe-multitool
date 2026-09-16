@@ -5,15 +5,25 @@ using AweMultitool.Core.Formats.Granny;
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
 /// <summary>Creates a small reflected Granny texture with real schemas, relocations, and borrowed pixel arrays.</summary>
-internal static class Gr2MipTextureFixture
+internal sealed class Gr2MipTextureFixture
 {
+    private readonly byte[] data;
+    private readonly List<Gr2Relocation> relocations = [];
+    private int nextString = 1600;
+
+    /// <summary>Allocates one bounded section for the schema, objects, and supplied pixel payloads.</summary>
+    private Gr2MipTextureFixture(int payloadLength) => data = new byte[4096 + payloadLength];
+
     /// <summary>Builds the reader-facing first-image mip array without bypassing reflection or pixel-member lookup.</summary>
     internal static Gr2Object Create(int encoding, int width, int height, IReadOnlyList<byte[]> levels,
-        bool usePixelBytes = false, int? lastStride = null)
+        bool usePixelBytes = false, int? lastStride = null) =>
+        new Gr2MipTextureFixture(levels.Sum(level => level.Length)).Build(encoding, width, height, levels,
+            usePixelBytes, lastStride);
+
+    /// <summary>Writes the actual reflected texture records and parses them through the existing Granny reader.</summary>
+    private Gr2Object Build(int encoding, int width, int height, IReadOnlyList<byte[]> levels,
+        bool usePixelBytes, int? lastStride)
     {
-        var data = new byte[4096 + levels.Sum(level => level.Length)];
-        var relocations = new List<Gr2Relocation>();
-        var nextString = 1600;
         Member(0, Gr2MemberType.String, "FromFileName");
         Member(32, Gr2MemberType.Int32, "Width");
         Member(64, Gr2MemberType.Int32, "Height");
@@ -72,33 +82,33 @@ internal static class Gr2MipTextureFixture
             TypeTag = 0x8000000b, ExtraTags = [0u, 0u, 0u, 0u], Sections = [section]
         };
         return Gr2TypeTree.Parse(container).RootObject;
+    }
 
-        /// <summary>Writes a scalar or pointer placeholder in the little-endian section.</summary>
-        void Write(int offset, int value) => BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(offset), value);
+    /// <summary>Writes a scalar or pointer placeholder in the little-endian section.</summary>
+    private void Write(int offset, int value) => BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(offset), value);
 
-        /// <summary>Stores a null-terminated authored string and returns its section address.</summary>
-        int String(string value)
-        {
-            var offset = nextString;
-            nextString += Encoding.ASCII.GetBytes(value, data.AsSpan(nextString)) + 1;
-            return offset;
-        }
+    /// <summary>Stores a null-terminated authored string and returns its section address.</summary>
+    private int String(string value)
+    {
+        var offset = nextString;
+        nextString += Encoding.ASCII.GetBytes(value, data.AsSpan(nextString)) + 1;
+        return offset;
+    }
 
-        /// <summary>Creates a checked relocation rather than writing a process pointer.</summary>
-        void Relocate(int offset, int target)
-        {
-            Write(offset, unchecked((int)0xbaadf00d));
-            relocations.Add(new Gr2Relocation(offset, new Gr2Address(0, target)));
-        }
+    /// <summary>Creates a checked relocation rather than writing a process pointer.</summary>
+    private void Relocate(int offset, int target)
+    {
+        Write(offset, unchecked((int)0xbaadf00d));
+        relocations.Add(new Gr2Relocation(offset, new Gr2Address(0, target)));
+    }
 
-        /// <summary>Writes one canonical 32-byte reflected member declaration.</summary>
-        void Member(int offset, Gr2MemberType type, string name, int? referencedType = null, int arrayWidth = 0)
-        {
-            Write(offset, (int)type);
-            Relocate(offset + 4, String(name));
-            if (referencedType is { } target) Relocate(offset + 8, target);
-            Write(offset + 12, arrayWidth);
-        }
+    /// <summary>Writes one canonical 32-byte reflected member declaration.</summary>
+    private void Member(int offset, Gr2MemberType type, string name, int? referencedType = null, int arrayWidth = 0)
+    {
+        Write(offset, (int)type);
+        Relocate(offset + 4, String(name));
+        if (referencedType is { } target) Relocate(offset + 8, target);
+        Write(offset + 12, arrayWidth);
     }
 
     /// <summary>Creates a constant RGBA image whose authored mip color cannot be synthesized from its parent.</summary>

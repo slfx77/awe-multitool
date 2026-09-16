@@ -242,7 +242,7 @@ public static class GrannyCommand
                 else
                 {
                     document = externalGranny1Animation
-                        ? GrannyModelLoader.Load(file, library, animationPath: animationPath)
+                        ? GrannyModelLoader.Load(file, library, animationPath: animationPath, cancellationToken: cancellationToken)
                         : GrnModelBuilder.Build(
                             GrannyFile.Parse(data, Path.GetFileName(file)),
                             name,

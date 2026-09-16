@@ -151,6 +151,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         _thumbnails?.Dispose();
         _filter.Dispose();
         TextureGallery.Dispose();
+        DetailsPane.Dispose();
     }
 
     /// <summary>Drains both exports and preference writes before the window's display services are released.</summary>
@@ -295,6 +296,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         _selectedImage = null;
         _items.Clear();
         _filter.ReplaceItems(_items);
+        DetailsPane.Clear();
         ExportContainerButton.IsEnabled = false;
         ExportSelectedButton.IsEnabled = false;
         Preview.SetPlaceholderKey("Viewer.IdleImage");
@@ -446,9 +448,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         _selectedImage = null;
         _previewJob.Cancel();
         Preview.Clear();
-        DetailsFacts.Children.Clear();
-        DetailsNote.Visibility = Visibility.Collapsed;
-        UiText.Bind(DetailsName, TextBlock.TextProperty, "Common.NothingSelected");
+        DetailsPane.Clear();
         ExportSelectedButton.IsEnabled = false;
         _items =
         [
@@ -539,21 +539,16 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             _previewJob.Cancel();
             _selectedImage = null;
             Preview.Clear();
-            DetailsFacts.Children.Clear();
-            DetailsNote.Text = string.Empty;
-            DetailsNote.Visibility = Visibility.Collapsed;
+            DetailsPane.Clear();
             if (Gallery.SelectedItem is not CanvasGalleryItem item)
             {
                 _selected = null;
                 ExportSelectedButton.IsEnabled = false;
-                UiText.Bind(DetailsName, TextBlock.TextProperty, "Common.NothingSelected");
                 return;
             }
 
             _selected = item.Reference;
-            UiText.SetValue(DetailsName, TextBlock.TextProperty, item.Reference.Name);
             ExportSelectedButton.IsEnabled = true;
-            Preview.SetLoading(true);
 
             var reference = item.Reference;
             var source = _source;
@@ -562,9 +557,13 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
                 return;
             }
 
+            await using var lease = _folder?.AcquireCurrent();
+            if (lease is null || lease.Snapshot.CancellationToken != _sourceCancellation) return;
+            var snapshot = lease.Snapshot;
+            Preview.SetLoading(true);
             await _previewJob.RunAsync(
                 _ => source.Decode(reference),
-                image => ShowPreview(reference, image), _sourceCancellation);
+                image => ShowPreview(reference, image, snapshot), snapshot.CancellationToken);
         }
         catch (Exception ex)
         {
@@ -576,13 +575,16 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     /// <summary>Retains decoded RGBA for export while publishing the native bitmap and current image details.</summary>
     /// <param name="reference">The source occurrence admitted by the current preview job.</param>
     /// <param name="image">The successfully decoded, unpremultiplied image.</param>
-    private void ShowPreview(CanvasRef reference, CanvasImage image)
+    /// <param name="snapshot">The source retained for this decode, used to reject obsolete publication.</param>
+    private void ShowPreview(CanvasRef reference, CanvasImage image, BrowserSnapshot snapshot)
     {
+        if (_disposed || _folder?.IsCurrent(snapshot) != true || snapshot.CancellationToken.IsCancellationRequested ||
+            !ReferenceEquals(_selected, reference)) return;
         // Kept as straight RGBA: the export writer wants it that way, and premultiplying is only for
         // what goes on screen.
         _selectedImage = image;
         Preview.SetSource(BitmapHelper.CreateFromRgba(image.Width, image.Height, image.Rgba));
-        UpdateDetails(reference, image);
+        UpdateDetails(reference, image, snapshot);
     }
 
     /// <summary>Switches the retained details and export controls without changing the image selection.</summary>

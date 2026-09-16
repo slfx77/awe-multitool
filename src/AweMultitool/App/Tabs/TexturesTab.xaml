@@ -6,6 +6,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:images="using:Slfx77.Multitool.WinUI.Images"
+    xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:loc="using:AweMultitool"
     xmlns:local="using:AweMultitool"
@@ -127,18 +128,8 @@
                         <SelectorBarItem x:Name="ExportPanelItem" loc:UiText.Resources="Text=Gui.TexturesTab.ExportPanelItem.Text" />
                     </layout:ResponsiveSelectorBar>
 
-                    <ScrollViewer x:Name="DetailsPane" Grid.Row="2" VerticalScrollBarVisibility="Auto">
-                        <StackPanel Padding="12,8,12,12" Spacing="10">
-                            <TextBlock x:Name="DetailsName" Style="{StaticResource BodyStrongTextBlockStyle}"
-                                       TextWrapping="Wrap" loc:UiText.Resources="Text=Common.NothingSelected" />
-                            <StackPanel x:Name="DetailsFacts" Spacing="2" />
-                            <TextBlock x:Name="DetailsNote"
-                                       Style="{StaticResource CaptionTextBlockStyle}"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       TextWrapping="Wrap"
-                                       Visibility="Collapsed" />
-                        </StackPanel>
-                    </ScrollViewer>
+                    <documents:StructuredDetailsView x:Name="DetailsPane" Grid.Row="2"
+                        AutomationProperties.AutomationId="Textures.Details" />
 
                     <ScrollViewer x:Name="ExportPane" Grid.Row="2" Visibility="Collapsed"
                                   VerticalScrollBarVisibility="Auto">

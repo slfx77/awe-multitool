@@ -418,5 +418,19 @@
   "Audio.Details.CreditComment": "Comment",
   "Audio.Details.RecoveredNote": "This sound is not in the container's directory. It survives in space the editor released without clearing.",
   "Audio.Details.EncodedNote": "Encoded as {0}, so it cannot be loop-spliced.",
-  "Audio.Details.CombinedNotes": "{0} {1}"
+  "Audio.Details.CombinedNotes": "{0} {1}",
+  "Textures.Details.OriginRecovered": "recovered from free space",
+  "Textures.Details.OriginLoose": "loose file",
+  "Textures.Details.OriginLive": "live chunk",
+  "Textures.Details.Container": "Container",
+  "Textures.Details.Number": "{0}",
+  "Textures.Details.Count": "{0:N0}",
+  "Textures.Details.Dimensions": "{0} × {1}",
+  "Textures.Details.Depth": "{0}-bit",
+  "Textures.Details.TransparencyKeyed": "keyed",
+  "Textures.Details.TransparencyAlpha": "alpha channel",
+  "Textures.Details.TransparencyNone": "none",
+  "Textures.Details.PackUnit": "{0} byte(s)",
+  "Textures.Details.Palette": "{0}, {1} entries",
+  "Textures.Details.RecoveredNote": "This image is not in the container's directory. It survives in space the editor released without clearing."
 }

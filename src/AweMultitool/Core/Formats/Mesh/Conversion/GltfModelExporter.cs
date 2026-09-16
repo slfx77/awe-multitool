@@ -181,11 +181,11 @@ public static class GltfModelExporter
             cancellationToken.ThrowIfCancellationRequested();
             if (clip.MatrixTracks.Count > 0 && string.IsNullOrWhiteSpace(clip.Name)) return false;
             if (!clipNames.Add(clip.Name)) return false;
-            foreach (var track in clip.MatrixTracks)
+            foreach (var nodeIndex in clip.MatrixTracks.Select(static track => track.NodeIndex))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 // AWE requires its raw-matrix child representation even though Shared can animate authored TRS nodes.
-                if ((uint)track.NodeIndex >= (uint)document.Nodes.Count || document.Nodes[track.NodeIndex].LocalTrs is not null)
+                if ((uint)nodeIndex >= (uint)document.Nodes.Count || document.Nodes[nodeIndex].LocalTrs is not null)
                     return false;
             }
             foreach (var track in clip.Tracks)

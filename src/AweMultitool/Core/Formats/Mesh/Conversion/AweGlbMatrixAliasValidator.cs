@@ -124,12 +124,12 @@ internal static class AweGlbMatrixAliasValidator
     {
         if (value.ValueKind != JsonValueKind.Object) throw Invalid("protocol records must be objects");
         var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var property in value.EnumerateObject())
+        foreach (var name in value.EnumerateObject().Select(static property => property.Name))
         {
             token.ThrowIfCancellationRequested();
-            if (!names.Add(property.Name)) throw Invalid($"field '{property.Name}' is repeated");
-            if (!allowed.Contains(property.Name))
-                throw new NotSupportedException($"Matrix alias field '{property.Name}' is not represented.");
+            if (!names.Add(name)) throw Invalid($"field '{name}' is repeated");
+            if (!allowed.Contains(name))
+                throw new NotSupportedException($"Matrix alias field '{name}' is not represented.");
         }
     }
 

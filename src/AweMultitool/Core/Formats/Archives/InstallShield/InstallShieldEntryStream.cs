@@ -151,7 +151,8 @@ internal sealed class InstallShieldEntryStream : Stream
             while (true)
             {
                 await EnsureBlockAsync(token).ConfigureAwait(false);
-                read = await _inflate.ReadAsync(buffer[..ReadSize(buffer.Length)], token).ConfigureAwait(false);
+                var inflate = _inflate ?? throw new InvalidOperationException("The cabinet block decoder was not initialized.");
+                read = await inflate.ReadAsync(buffer[..ReadSize(buffer.Length)], token).ConfigureAwait(false);
                 if (read > 0) break;
                 FinishBlock();
             }

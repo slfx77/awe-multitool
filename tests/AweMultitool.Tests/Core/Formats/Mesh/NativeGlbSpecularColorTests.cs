@@ -82,7 +82,9 @@ public sealed class NativeGlbSpecularColorTests
     /// <param name="scene">The application's imported shared scene.</param>
     private static void AssertSpecular(SceneDocument scene)
     {
-        var material = Assert.Single(scene.Materials);
+        var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
+        Assert.Equal(0, primitive.MaterialIndex);
+        var material = scene.Materials[primitive.MaterialIndex.Value];
         Assert.False(material.Unlit);
         Assert.Equal(new Vector3(0.2f, 0.65f, 0.95f), material.SpecularColorFactor);
         Assert.Equal(0.4f, material.SpecularFactor);
@@ -97,7 +99,6 @@ public sealed class NativeGlbSpecularColorTests
             SceneTextureFilter.Nearest, SceneTextureFilter.Nearest), scene.Samplers[strength.SamplerIndex]);
         Assert.Equal(new SceneSampler(SceneTextureWrap.ClampToEdge, SceneTextureWrap.ClampToEdge,
             SceneTextureFilter.Linear, SceneTextureFilter.Linear), scene.Samplers[color.SamplerIndex]);
-        var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
         Assert.Equal(2, primitive.AdditionalTextureCoordinates.Count);
         Assert.All(primitive.AdditionalTextureCoordinates[0].Values, value => Assert.Equal(new Vector2(0.25f, 0.5f), value));
         Assert.All(primitive.AdditionalTextureCoordinates[1].Values, value => Assert.Equal(new Vector2(0.75f, 0.5f), value));

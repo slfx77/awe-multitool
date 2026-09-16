@@ -52,7 +52,7 @@ public sealed class AweGlbMatrixAnimationReaderTests
     {
         var imported = AweGlbMatrixFixture.Imported();
         using var json = JsonDocument.Parse("{}");
-        Assert.Same(imported.Animations, AweGlbMatrixAnimationReader.Read(imported, json.RootElement, [],
+        Assert.Same(imported.Animations, AweGlbMatrixAnimationReader.Read(imported, json.RootElement, ReadOnlyMemory<byte>.Empty,
             TestContext.Current.CancellationToken));
     }
 

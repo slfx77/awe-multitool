@@ -42,17 +42,19 @@ internal static class AweGlbMetadataAdapter
     /// <param name="root">The already admitted original JSON graph.</param>
     /// <param name="completeGlb">The same original bytes used for bounded matrix accessors.</param>
     /// <param name="token">Cancellation checked throughout metadata conversion.</param>
-    /// <returns>The standard scene unchanged when no legacy behavior exists, otherwise a validated owned graph.</summary>
+    /// <returns>The standard scene unchanged when no legacy behavior exists, otherwise a validated owned graph.</returns>
     private static SceneDocument ApplyCore(SceneDocument imported, JsonElement root, ReadOnlyMemory<byte> completeGlb,
         CancellationToken token)
     {
         var animations = AweGlbMatrixAnimationReader.Read(imported, root, completeGlb, token);
         var matrixNodes = new HashSet<int>();
         foreach (var animation in animations)
-        foreach (var track in animation.MatrixTracks)
         {
-            token.ThrowIfCancellationRequested();
-            matrixNodes.Add(track.NodeIndex);
+            foreach (var track in animation.MatrixTracks)
+            {
+                token.ThrowIfCancellationRequested();
+                matrixNodes.Add(track.NodeIndex);
+            }
         }
         var nodes = imported.Nodes.ToArray();
         var changed = !ReferenceEquals(animations, imported.Animations);

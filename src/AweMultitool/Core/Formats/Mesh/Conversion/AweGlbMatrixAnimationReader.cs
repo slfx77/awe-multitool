@@ -90,7 +90,10 @@ internal static class AweGlbMatrixAnimationReader
         if (value.ValueKind != JsonValueKind.Object) throw Invalid("protocol entries must be objects");
         var fields = new HashSet<string>(StringComparer.Ordinal);
         foreach (var member in value.EnumerateObject())
-            if (!fields.Add(member.Name)) throw Invalid($"duplicate field '{member.Name}'");
+        {
+            if (fields.Add(member.Name)) continue;
+            throw Invalid($"duplicate field '{member.Name}'");
+        }
     }
 
     /// <summary>Reads a bounded required protocol array without copying its JSON entries.</summary>

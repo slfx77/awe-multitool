@@ -126,10 +126,12 @@ internal static class AweGlbMetadataAdapter
         var first = legacy.Flipbook;
         var second = canonical?.Flipbook;
         // These are two declarations of the same authored period, so approximate equality would hide a conflict.
+#pragma warning disable S1244 // Protocol identity requires exact equality, not a tolerance for computed measurements.
         if (first is null || second is null || first.GroupIdentity != second.GroupIdentity ||
             first.FrameIndex != second.FrameIndex || first.FrameCount != second.FrameCount ||
             !first.PeriodSeconds.Equals(second.PeriodSeconds))
             throw new InvalidDataException("The AWE flipbook tag conflicts with canonical shared presentation.");
+#pragma warning restore S1244
     }
 
     /// <summary>Maps original AWE extras without flattening hierarchy, changing placement or inferring behavior from labels.</summary>

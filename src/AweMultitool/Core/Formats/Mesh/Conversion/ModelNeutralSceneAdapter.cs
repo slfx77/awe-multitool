@@ -18,7 +18,8 @@ internal static class ModelNeutralSceneAdapter
     /// <returns>Whether all declared source capabilities can be represented by the shared scene.</returns>
     internal static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
-        TryAdapt(document, out scene, out unsupportedReason, includePresentation: false, cancellationToken);
+        TryAdapt(document, out scene, out unsupportedReason, includePresentation: false,
+            requireNativePresentation: false, cancellationToken);
 
     /// <summary>Copies native presentation metadata while preserving the existing export adapter's capability boundary.</summary>
     /// <param name="document">The normalized source with explicit game presentation flags.</param>
@@ -28,17 +29,31 @@ internal static class ModelNeutralSceneAdapter
     /// <returns>Whether the source can retain every declared effect in the native scene.</returns>
     internal static bool TryAdaptForNative(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
-        TryAdapt(document, out scene, out unsupportedReason, includePresentation: true, cancellationToken);
+        TryAdapt(document, out scene, out unsupportedReason, includePresentation: true,
+            requireNativePresentation: true, cancellationToken);
+
+    /// <summary>Retains declared effects for shared export without requiring that the native viewport can frame or render them.</summary>
+    /// <param name="document">The completed game model and its explicit presentation semantics.</param>
+    /// <param name="scene">The validated immutable scene on success, otherwise null.</param>
+    /// <param name="unsupportedReason">The source behavior that cannot yet be represented without loss.</param>
+    /// <param name="cancellationToken">Cancellation checked throughout normalization and shared validation.</param>
+    /// <returns>Whether geometry, materials, animation and declared effects can be exported through the shared graph.</returns>
+    internal static bool TryAdaptForExport(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
+        out string? unsupportedReason, CancellationToken cancellationToken) =>
+        TryAdapt(document, out scene, out unsupportedReason, includePresentation: true,
+            requireNativePresentation: false, cancellationToken);
 
     /// <summary>Shares geometry, material and animation conversion between the existing exporter and native presentation.</summary>
     /// <param name="document">The source whose buffers are copied.</param>
     /// <param name="scene">The validated result, or null for unsupported capabilities.</param>
     /// <param name="unsupportedReason">The capability that requires the retained viewer or exporter.</param>
-    /// <param name="includePresentation">Whether typed sky and billboard behavior is admitted for native rendering.</param>
+    /// <param name="includePresentation">Whether declared sky, billboard, flipbook and additive behavior is retained.</param>
+    /// <param name="requireNativePresentation">Whether the current viewport must also support every effect and have frameable world geometry.</param>
     /// <param name="cancellationToken">Cancellation checked through both conversion and presentation validation.</param>
     /// <returns>Whether every admitted source behavior was represented.</returns>
     private static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
-        out string? unsupportedReason, bool includePresentation, CancellationToken cancellationToken)
+        out string? unsupportedReason, bool includePresentation, bool requireNativePresentation,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
@@ -108,7 +123,7 @@ internal static class ModelNeutralSceneAdapter
                 ["aweAnimationSource"] = animationSource
             }) : null, diagnostics: document.Diagnostics);
         SceneValidation.Validate(candidate, cancellationToken);
-        if (includePresentation)
+        if (requireNativePresentation)
         {
             try
             {

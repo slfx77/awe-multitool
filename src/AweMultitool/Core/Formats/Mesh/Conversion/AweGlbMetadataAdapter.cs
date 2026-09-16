@@ -62,8 +62,14 @@ internal static class AweGlbMetadataAdapter
         for (var index = 0; index < nodes.Length; index++)
         {
             token.ThrowIfCancellationRequested();
-            var presentation = ReadPresentation(root.GetProperty("nodes")[index], ref maximumPeriodMs);
+            var originalNode = root.GetProperty("nodes")[index];
+            var presentation = ReadPresentation(originalNode, ref maximumPeriodMs);
             var node = nodes[index];
+            if (presentation is not null && TryExtra(originalNode, "multitoolNodePresentation", out _))
+            {
+                RequireMatchingPresentation(originalNode, presentation, node.Presentation);
+                presentation = node.Presentation;
+            }
             var matrixTarget = matrixNodes.Contains(index);
             if (presentation is null && !matrixTarget) continue;
             presentation ??= node.Presentation;
@@ -83,6 +89,9 @@ internal static class AweGlbMetadataAdapter
             if (!TryExtra(materialArray[index], "blend", out var blend)) continue;
             if (blend.ValueKind != JsonValueKind.String) throw new InvalidDataException("An AWE material blend tag must be a string.");
             if (blend.GetString() != "add") throw new NotSupportedException("The AWE GLB blend tag is unsupported.");
+            if (TryExtra(materialArray[index], "multitoolMaterialPresentation", out _) &&
+                materials[index].AlphaMode != SceneAlphaMode.Additive)
+                throw new InvalidDataException("The AWE blend tag conflicts with canonical shared material presentation.");
             materials[index] = WithAdditiveBlend(materials[index]);
             changed = true;
         }
@@ -100,6 +109,26 @@ internal static class AweGlbMetadataAdapter
         SceneValidation.Validate(result, token);
         token.ThrowIfCancellationRequested();
         return result;
+    }
+
+    /// <summary>Rejects conflicting aliases while retaining canonical fields absent from a partial legacy declaration.</summary>
+    /// <param name="original">The original node JSON containing both metadata protocols.</param>
+    /// <param name="legacy">The already validated legacy values, with defaults for undeclared fields.</param>
+    /// <param name="canonical">The shared importer's canonical node presentation.</param>
+    /// <exception cref="InvalidDataException">A declared legacy field contradicts the shared presentation protocol.</exception>
+    private static void RequireMatchingPresentation(JsonElement original, SceneNodePresentation legacy,
+        SceneNodePresentation? canonical)
+    {
+        if ((TryExtra(original, "sky", out _) && legacy.IsSky != (canonical?.IsSky ?? false)) ||
+            (TryExtra(original, "billboard", out _) && legacy.Billboard != (canonical?.Billboard ?? SceneBillboardMode.None)))
+            throw new InvalidDataException("AWE node tags conflict with canonical shared presentation.");
+        if (!TryExtra(original, "flipbook", out _)) return;
+        var first = legacy.Flipbook;
+        var second = canonical?.Flipbook;
+        if (first is null || second is null || first.GroupIdentity != second.GroupIdentity ||
+            first.FrameIndex != second.FrameIndex || first.FrameCount != second.FrameCount ||
+            first.PeriodSeconds != second.PeriodSeconds)
+            throw new InvalidDataException("The AWE flipbook tag conflicts with canonical shared presentation.");
     }
 
     /// <summary>Maps original AWE extras without flattening hierarchy, changing placement or inferring behavior from labels.</summary>

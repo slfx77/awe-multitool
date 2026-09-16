@@ -99,7 +99,10 @@ public static class GltfModelExporter
             var triangles = SceneValidation.CountSceneTriangles(neutral, cancellationToken);
             if (triangles == 0) return (null, 0);
             var intent = bakeAdditiveAlpha ? GltfExportIntent.Interchange : GltfExportIntent.Viewer;
+            if (bakeAdditiveAlpha && neutral.Materials.Any(static material => material.AlphaMode == SceneAlphaMode.Additive))
+                neutral = SceneAdditiveInterchange.Prepare(neutral, cancellationToken);
             var graph = SceneGltfBuilder.Build(neutral, intent, cancellationToken);
+            AweGltfPresentationMetadata.Apply(graph.Model, document, !bakeAdditiveAlpha, cancellationToken);
             GltfNormalSmoother.SmoothNormals(graph.Model, cancellationToken);
             return (graph.Model, triangles);
         }
@@ -149,7 +152,7 @@ public static class GltfModelExporter
         return (model, totalTriangles);
     }
 
-    /// <summary>Admits ordinary ASE, OMT and Granny output without changing retained browser-specific rendering protocols.</summary>
+    /// <summary>Admits ASE, OMT and Granny output while retaining compatibility paths for unadapted geometry and animation semantics.</summary>
     /// <param name="document">The existing game model and its explicit producer.</param>
     /// <param name="scene">The immutable shared scene, or null when compatibility output remains required.</param>
     /// <param name="cancellationToken">Cancellation checked before admission and while copying the source.</param>
@@ -158,11 +161,8 @@ public static class GltfModelExporter
         [NotNullWhen(true)] out SceneDocument? scene, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (document.SourceKind == ModelSourceKind.Ase)
-            return AseNeutralSceneAdapter.TryAdapt(document, out scene, out _, cancellationToken);
-
         scene = null;
-        if (document.SourceKind is not (ModelSourceKind.Omt or ModelSourceKind.Granny1 or ModelSourceKind.Granny2))
+        if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Omt or ModelSourceKind.Granny1 or ModelSourceKind.Granny2))
             return false;
         // The retained browser opens one default scene; legacy output presents the union of source scenes.
         if (document.Scenes.Count > 1) return false;
@@ -204,7 +204,7 @@ public static class GltfModelExporter
                     bindings.Any(static binding => binding.AllInfluences is { Count: > 4 })) return false;
             }
         }
-        return ModelNeutralSceneAdapter.TryAdapt(document, out scene, out _, cancellationToken);
+        return ModelNeutralSceneAdapter.TryAdaptForExport(document, out scene, out _, cancellationToken);
     }
 
     /// <summary>

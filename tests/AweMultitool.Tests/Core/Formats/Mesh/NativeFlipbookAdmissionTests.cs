@@ -82,7 +82,7 @@ public sealed class NativeFlipbookAdmissionTests
         finally { CultureInfo.CurrentCulture = previous; }
     }
 
-    /// <summary>Native playback leaves legacy GLB frame metadata and the export adapter's unsupported-effect route unchanged.</summary>
+    /// <summary>Shared export preserves legacy frame tags and records the native clock without inventing standard animation channels.</summary>
     [Fact]
     public void LegacyExportsRetainEveryAuthoredFrameAndPeriod()
     {
@@ -93,6 +93,8 @@ public sealed class NativeFlipbookAdmissionTests
         Assert.NotNull(bytes);
         Assert.Equal(1 + 2 * FrameCount, triangles);
         var model = ModelRoot.ParseGLB(bytes);
+        Assert.NotNull(model.Extras?["multitoolSceneSource"]);
+        Assert.NotNull(model.Extras?["multitoolPresentationAnimations"]);
         var tags = model.LogicalNodes.Select(static node => node.Extras?["flipbook"]?.GetValue<string>())
             .Where(static tag => tag is not null).ToArray();
         Assert.Equal(2 * FrameCount, tags.Length);

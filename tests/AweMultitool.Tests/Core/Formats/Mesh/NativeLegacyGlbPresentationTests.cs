@@ -7,7 +7,7 @@ using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
-/// <summary>Checks AWE's actual legacy writer and native preparation boundary without substituting a synthetic shared GLB.</summary>
+/// <summary>Checks legacy-only metadata on real exported geometry through AWE's native preparation boundary.</summary>
 public sealed class NativeLegacyGlbPresentationTests
 {
     /// <summary>Legacy effects become typed presentation while original viewer/export bytes and duplicate placement identities survive.</summary>
@@ -224,13 +224,30 @@ public sealed class NativeLegacyGlbPresentationTests
         return Assert.IsType<SceneDocument>(scene);
     }
 
-    /// <summary>Produces the actual application viewer GLB, including its private presentation and binary matrix metadata.</summary>
+    /// <summary>Exports real geometry and removes optional shared presentation metadata to retain coverage of older AWE files.</summary>
+    /// <param name="document">The game model passed through the current production exporter.</param>
+    /// <returns>A legacy-only presentation fixture with unchanged binary geometry and matrix accessors.</returns>
     private static byte[] Export(ModelDocument document)
     {
         var result = GltfModelExporter.BuildGlbBytes(document);
         Assert.NotNull(result.GlbBytes);
         Assert.True(result.Triangles > 0);
-        return result.GlbBytes;
+        return Rewrite(result.GlbBytes, static root =>
+        {
+            if (root["extras"] is JsonObject extras)
+            {
+                extras.Remove("multitoolSceneSource");
+                extras.Remove("multitoolPresentationAnimations");
+            }
+            if (root["nodes"] is JsonArray nodes)
+            {
+                foreach (var node in nodes) (node?["extras"] as JsonObject)?.Remove("multitoolNodePresentation");
+            }
+            if (root["materials"] is JsonArray materials)
+            {
+                foreach (var material in materials) (material?["extras"] as JsonObject)?.Remove("multitoolMaterialPresentation");
+            }
+        });
     }
 
     /// <summary>Finds one emitted metadata object by its known field, not an assumed serialized node index.</summary>

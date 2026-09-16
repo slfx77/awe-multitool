@@ -34,7 +34,7 @@ public sealed class ModelNativePresentationTests
         Assert.Equal(new Vector3(2, 2, 0), bounds.Maximum);
     }
 
-    /// <summary>Native support does not redirect the old exporter or discard its sky and billboard extras.</summary>
+    /// <summary>Shared export retains the sky and billboard aliases required by existing browser consumers.</summary>
     [Fact]
     public void LegacyExportStillRetainsItsPresentationMetadata()
     {
@@ -45,6 +45,7 @@ public sealed class ModelNativePresentationTests
         Assert.NotNull(bytes);
         Assert.Equal(4, triangles);
         var model = ModelRoot.ParseGLB(bytes);
+        Assert.NotNull(model.Extras?["multitoolSceneSource"]);
         Assert.Contains(model.LogicalNodes, static node => node.Extras?["sky"]?.GetValue<bool>() == true);
         Assert.Contains(model.LogicalNodes, static node => node.Extras?["billboard"]?.GetValue<string>() == "axial");
         Assert.Contains(model.LogicalNodes, static node => node.Extras?["billboard"]?.GetValue<string>() == "spherical");

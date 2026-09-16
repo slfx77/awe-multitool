@@ -217,31 +217,7 @@ internal static class ModelNeutralSceneAdapter
         if (maximumPeriodMs <= 0) return null;
         if (document.Animation is not null && !hasMorphTracks)
             return "A flipbook clock cannot replace an authored morph animation without instantiated channels.";
-        // Node metadata retains each original period. The Float32 seek-bar interval is only
-        // a presentation control range and never resets the shared absolute effects clock.
-        var interval = (float)(maximumPeriodMs / 1000d);
-        if (animations.Count == 0)
-        {
-            animations.Add(new SceneAnimation(document.Name, [], SceneJson.Serialize(new JsonObject
-            {
-                ["aweFlipbookPlayback"] = new JsonObject
-                {
-                    ["version"] = 2,
-                    ["maximumPeriodMs"] = maximumPeriodMs,
-                    ["intervalPolicy"] = "maximum-authored-flipbook-period",
-                    ["clock"] = "absolute-presentation-seconds",
-                    ["intervalWrap"] = "clip-local-only"
-                }
-            }), durationSeconds: interval));
-            return null;
-        }
-        foreach (var animation in animations)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (animation.DurationSeconds is not { } duration || !float.IsFinite(duration) || duration <= 0)
-                return "An existing animation requires a finite positive authored interval for native playback.";
-        }
-        return null;
+        return AweFlipbookPlayback.Prepare(document.Name, maximumPeriodMs, animations, cancellationToken);
     }
 
     /// <summary>Retains scene roots, deriving only topological roots when a caller omitted scene definitions.</summary>

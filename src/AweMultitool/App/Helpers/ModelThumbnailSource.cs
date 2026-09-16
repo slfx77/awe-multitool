@@ -23,7 +23,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     private const long Mebibyte = 1024L * 1024;
     private const int MaximumPixels = 2048;
     /// <summary>Changes whenever native renderer, import, framing or fixed appearance behavior changes produced pixels.</summary>
-    private const string Recipe = "awt-native-model-thumbnail-registered-idle-face-authored-mips-v7";
+    private const string Recipe = "awt-native-model-thumbnail-registered-idle-face-legacy-effects-v8";
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
     private readonly string _root;
     private readonly BrowserSnapshot? _snapshot;

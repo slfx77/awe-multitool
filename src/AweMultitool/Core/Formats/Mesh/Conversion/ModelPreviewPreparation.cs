@@ -70,6 +70,7 @@ internal sealed class ModelPreviewPreparation
         try
         {
             var scene = SceneGlbImporter.Read(bytes, name, sourceIdentity, cancellationToken: cancellationToken);
+            scene = AweGlbMetadataAdapter.Apply(scene, bytes, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             var result = new ModelPreviewPreparation(null, 1, bytes) { SharedScene = scene, SourceGlbSha256 = fingerprint };
             result._triangles = scene.Meshes.Sum(mesh => mesh.Primitives.Sum(primitive => primitive.Indices.Count / 3));

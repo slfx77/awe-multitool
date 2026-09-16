@@ -119,6 +119,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     {
         _selectionJob.Cancel();
         _selectedSnapshot = null;
+        DetailsPane.Clear();
         RetireSelectedAudio();
         _selectedWave = null;
         _playbackVersion++;
@@ -192,6 +193,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             SearchToolbar.SettingsFailed -= OnViewSettingsFailed;
             Detach(AudioPlayback.Dispose);
             Detach(AudioGallery.Dispose);
+            Detach(DetailsPane.Dispose);
             ((INotifyCollectionChanged)_groups.VisibleItems).CollectionChanged -= OnProjectionChanged;
             Detach(_groups.Dispose);
             foreach (var group in _all)
@@ -378,23 +380,13 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
 
         if (selectedName is null) UiText.Bind(NowPlayingName, TextBlock.TextProperty, "Audio.Idle");
         else UiText.SetValue(NowPlayingName, TextBlock.TextProperty, selectedName);
-        NowPlayingFormat.Text = "";
-        PlayerNote.Text = "";
+        UiText.SetValue(NowPlayingFormat, TextBlock.TextProperty, "");
+        UiText.SetValue(PlayerNote, TextBlock.TextProperty, "");
         PlayerNote.Visibility = Visibility.Collapsed;
         LoopButton.IsEnabled = false;
         LoopButton.IsChecked = false;
 
-        if (selectedName is null) UiText.Bind(DetailsName, TextBlock.TextProperty, "Common.NothingSelected");
-        else UiText.SetValue(DetailsName, TextBlock.TextProperty, selectedName);
-        DetailsFacts.Children.Clear();
-        LoopFacts.Children.Clear();
-        LoopSection.Visibility = Visibility.Collapsed;
-        CueFacts.Children.Clear();
-        CueSection.Visibility = Visibility.Collapsed;
-        CreditsFacts.Children.Clear();
-        CreditsSection.Visibility = Visibility.Collapsed;
-        DetailsNote.Text = "";
-        DetailsNote.Visibility = Visibility.Collapsed;
+        DetailsPane.Clear();
     }
 
     /// <summary>Supplies indexed group and leaf fields to shared matching, without recovery or decoder work.</summary>
@@ -614,6 +606,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         if (_disposed) return;
         foreach (var group in _all) group.RefreshMetadata(Workflow.Window.Localization.Language.Catalog);
         _previewItem?.SetDisplayCatalog(Workflow.Window.Localization.Language.Catalog);
+        if (_selectedWave is { } wave) UpdatePlayingFormat(wave);
     }
 
     /// <summary>Reports a failed workflow-preference write without resetting the chosen browser mode.</summary>
@@ -628,7 +621,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     {
         _selected = reference;
         ClearSelectedPresentation(reference.Name);
-        NowPlayingFormat.Text = "Reading…";
+        UiText.Bind(NowPlayingFormat, TextBlock.TextProperty, "Audio.Reading");
         SetExportEnabled(true);
         UiText.Bind(ExportContainerButton, ContentControl.ContentProperty, reference.Origin == AudioOrigin.LooseFile
             ? "Audio.ExportLoose" : "Audio.ExportContainer");
@@ -657,8 +650,8 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             if (!_disposed && ReferenceEquals(_selected, reference) &&
                 _selectedSnapshot is { } current && _folder?.IsCurrent(current) == true)
             {
-                NowPlayingFormat.Text = "";
-                PlayerNote.Text = $"Cannot read this sound: {ex.Message}";
+                UiText.SetValue(NowPlayingFormat, TextBlock.TextProperty, "");
+                UiText.Bind(PlayerNote, TextBlock.TextProperty, "Audio.ReadFailed", ex.Message);
                 PlayerNote.Visibility = Visibility.Visible;
             }
         }
@@ -673,7 +666,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         var wave = prepared.Wave;
 
         UiText.SetValue(NowPlayingName, TextBlock.TextProperty, reference.Name);
-        NowPlayingFormat.Text = wave.Format.Describe();
+        UpdatePlayingFormat(wave);
         PlayerNote.Visibility = Visibility.Collapsed;
 
         var canLoop = WaveLoopRenderer.CanRender(wave);
@@ -791,7 +784,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     /// <param name="message">The current source's failure description.</param>
     private void OnPlayerFailed(object? sender, string message)
     {
-        PlayerNote.Text = $"Playback failed: {message}";
+        UiText.Bind(PlayerNote, TextBlock.TextProperty, "Audio.PlaybackFailed", message);
         PlayerNote.Visibility = Visibility.Visible;
     }
 

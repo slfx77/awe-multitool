@@ -7,6 +7,7 @@
     xmlns:loc="using:AweMultitool"
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:playback="using:Slfx77.Multitool.WinUI.Playback"
+    xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
@@ -111,37 +112,8 @@
                 <layout:CollapsiblePanel.PanelContent>
                 <Grid>
 
-                    <ScrollViewer x:Name="DetailsPane" VerticalScrollBarVisibility="Auto">
-                        <StackPanel Padding="12,8,12,12" Spacing="10">
-                            <TextBlock x:Name="DetailsName" Style="{StaticResource BodyStrongTextBlockStyle}"
-                                       TextWrapping="Wrap" loc:UiText.Resources="Text=Common.NothingSelected" />
-                            <StackPanel x:Name="DetailsFacts" Spacing="2" />
-
-                            <StackPanel x:Name="LoopSection" Spacing="2" Visibility="Collapsed">
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" loc:UiText.Resources="Text=Gui.AudioTab.Loop.Text" />
-                                <StackPanel x:Name="LoopFacts" Spacing="2" />
-                            </StackPanel>
-
-                            <StackPanel x:Name="CueSection" Spacing="2" Visibility="Collapsed">
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" loc:UiText.Resources="Text=Gui.AudioTab.Markers.Text" />
-                                <StackPanel x:Name="CueFacts" Spacing="2" />
-                            </StackPanel>
-
-                            <StackPanel x:Name="CreditsSection" Spacing="2" Visibility="Collapsed">
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" loc:UiText.Resources="Text=Gui.AudioTab.Credits.Text" />
-                                <StackPanel x:Name="CreditsFacts" Spacing="2" />
-                            </StackPanel>
-
-                            <TextBlock x:Name="DetailsNote"
-                                       Style="{StaticResource CaptionTextBlockStyle}"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       TextWrapping="Wrap"
-                                       Visibility="Collapsed" />
-                        </StackPanel>
-                    </ScrollViewer>
+                    <documents:StructuredDetailsView x:Name="DetailsPane"
+                        AutomationProperties.AutomationId="Audio.Details" />
 
                     <ScrollViewer x:Name="ExportPane" Visibility="Collapsed"
                                   VerticalScrollBarVisibility="Auto">

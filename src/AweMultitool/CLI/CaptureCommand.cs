@@ -583,7 +583,7 @@ public static class CaptureCommand
             extension.Equals(".gr2", StringComparison.OrdinalIgnoreCase))
         {
             var document = GrannyModelLoader.Load(
-                input, animation.AnimateOwn, animation.AnimationPath);
+                input, animation.AnimateOwn, animation.AnimationPath, cancellationToken: cancellationToken);
             return document is null
                 ? Failure("The Granny file contains no drawable model.")
                 : Model(input, document);

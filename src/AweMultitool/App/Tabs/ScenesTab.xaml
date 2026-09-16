@@ -5,6 +5,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:maps="using:Slfx77.Multitool.WinUI.Maps"
+    xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:loc="using:AweMultitool"
     xmlns:local="using:AweMultitool"
@@ -76,32 +77,15 @@
                 </layout:CollapsiblePanel.HeaderContent>
                 <layout:CollapsiblePanel.PanelContent>
                 <Grid>
-                    <ScrollViewer x:Name="DetailsPane" VerticalScrollBarVisibility="Auto">
-                        <StackPanel Padding="12,8,12,12" Spacing="10">
-                            <ContentControl x:Name="MapInspectionHost" />
-                            <TextBlock x:Name="DetailsName" Style="{StaticResource BodyStrongTextBlockStyle}"
-                                       TextWrapping="Wrap" loc:UiText.Resources="Text=Common.NothingSelected" />
-                            <TextBlock x:Name="DetailsCaption"
-                                       Style="{StaticResource CaptionTextBlockStyle}"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       TextWrapping="Wrap"
-                                       Visibility="Collapsed" />
-
-                            <StackPanel x:Name="DetailsFacts" Spacing="2" />
-
-                            <StackPanel x:Name="MissingSection" Spacing="2" Visibility="Collapsed">
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" loc:UiText.Resources="Text=Gui.ScenesTab.Missingart.Text" />
-                                <StackPanel x:Name="MissingPanel" Spacing="2" />
-                            </StackPanel>
-
-                            <TextBlock x:Name="DetailsNote"
-                                       Style="{StaticResource CaptionTextBlockStyle}"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       TextWrapping="Wrap"
-                                       Visibility="Collapsed" />
-                        </StackPanel>
-                    </ScrollViewer>
+                    <Grid x:Name="DetailsPane">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <ContentControl x:Name="MapInspectionHost" Margin="12,8,12,0" />
+                        <documents:StructuredDetailsView x:Name="SummaryDetails" Grid.Row="1"
+                            AutomationProperties.AutomationId="Scenes.Summary" />
+                    </Grid>
 
                     <ScrollViewer x:Name="LayersPane" Visibility="Collapsed"
                                   VerticalScrollBarVisibility="Auto">

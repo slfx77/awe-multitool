@@ -130,6 +130,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         TryDetach(() => _panelClamp?.Dispose(), failures);
         TryDetach(BrowserPanel.Dispose, failures);
         TryDetach(InspectorPanel.Dispose, failures);
+        TryDetach(SummaryDetails.Dispose, failures);
         TryDetach(Preview.Dispose, failures);
         _mapPresentation = null;
         _mapSource = null;
@@ -375,7 +376,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         Preview.SetDocument(presentation.Document, presentation, presentation.Describe,
             preserveView: previous is not null && ReferenceEquals(previous.Domain, presentation.Domain),
             sourceCancellation: snapshot.CancellationToken);
-        ShowDetails(render);
+        ShowDetails(render, presentation.Domain, snapshot);
     }
 
     /// <summary>Shows the selected retained inspector section without changing source or preview ownership.</summary>

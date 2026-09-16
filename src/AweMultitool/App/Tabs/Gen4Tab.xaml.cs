@@ -119,6 +119,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         Detach(() => _panelClamp?.Dispose());
         Detach(BrowserPanel.Dispose);
         Detach(InspectorPanel.Dispose);
+        Detach(SummaryDetails.Dispose);
         try
         {
             var drain = Task.WhenAll(_pending.Append(exportRetirement));
@@ -399,7 +400,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
             preserveView: previous is not null && ReferenceEquals(previous.Domain, presentation.Domain),
             sourceCancellation: snapshot.CancellationToken);
 
-        ShowDetails(render);
+        ShowDetails(render, presentation.Domain, snapshot);
     }
 
     /// <summary>Switches the retained inspector between grid details and contextual export controls.</summary>

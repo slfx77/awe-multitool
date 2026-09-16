@@ -13,6 +13,8 @@ namespace AweMultitool.Tests.Core.Presentation.Audio;
 /// <summary>Checks Audio's actual portable details adapter with parsed RIFF metadata and the embedded language catalog.</summary>
 public sealed class AudioDetailsPresentationTests
 {
+    private static readonly string[] SectionHeadings = ["Loop", "Markers", "Credits"];
+
     /// <summary>Known zero remains a duration, while missing compressed timing is explicitly unknown despite its legacy estimate.</summary>
     /// <param name="kind">The independently encoded timing case.</param>
     /// <param name="expected">The displayed duration expected from admitted timing.</param>
@@ -83,7 +85,7 @@ public sealed class AudioDetailsPresentationTests
         var document = AudioDetailsPresentation.Create(Reference(payload), wave, new object(), 4);
         var strings = Strings();
 
-        Assert.Equal(new[] { "Loop", "Markers", "Credits" }, document.Sections.Select(section => section.Title.Resolve(strings)));
+        Assert.Equal(SectionHeadings, document.Sections.Select(section => section.Title.Resolve(strings)));
         Assert.Equal(2, document.Sections[0].Properties.Count);
         var loops = document.Sections[0].Properties;
         Assert.All(loops, property => Assert.Equal("Region", property.Name.Resolve(strings)));

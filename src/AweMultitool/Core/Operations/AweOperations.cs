@@ -10,11 +10,22 @@ internal static class AweOperations
     private const string ModelExportId = "model.export-glb";
     private const string ModelTextureExportId = "model.export-texture";
     private const string DialogueAudioId = "dialogue.prepare-audio";
+    private const string AudioPreviewId = "audio.prepare-preview";
     private static readonly string[] AssetInputs = ["asset"];
     private static readonly string[] ModelInputs = ["ase", "omt", "grn", "gr2", "glb"];
     private static readonly string[] DialogueInputs = ["sbv"];
+    private static readonly string[] AudioInputs = ["wav", "omt"];
     private static readonly string[] PortablePlatforms = ["windows", "linux", "macos"];
     private static readonly CapabilityRegistry Registry = CreateRegistry();
+
+    /// <summary>Prepares one captured sound through the registered bounded portable operation.</summary>
+    /// <param name="reference">The exact source range retained by the caller's browser lease.</param>
+    /// <param name="cancellationToken">Selection and source cancellation.</param>
+    /// <returns>An immutable prepared-file selection whose ownership transfers to the caller.</returns>
+    internal static Task<AudioPreviewSelection> PrepareAudioPreviewAsync(
+        AweMultitool.Core.Formats.Audio.AudioRef reference, CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<AweMultitool.Core.Formats.Audio.AudioRef, AudioPreviewSelection>(
+            AudioPreviewId, reference, cancellationToken);
 
     /// <summary>Prepares or exports one verified voice through the same registered portable implementation.</summary>
     /// <param name="request">The captured voice identity and optional independent export destination.</param>
@@ -67,6 +78,9 @@ internal static class AweOperations
     private static CapabilityRegistry CreateRegistry()
     {
         var registry = new CapabilityRegistry();
+        registry.Register<AweMultitool.Core.Formats.Audio.AudioRef, AudioPreviewSelection>(
+            new OperationCapability(AudioPreviewId, "Audio.Idle", AudioInputs, PortablePlatforms, []),
+            new AudioPreviewOperation());
         registry.Register<DialogueAudioRequest, DialogueAudioResult>(
             new OperationCapability(DialogueAudioId, "Dialogue.AudioResolving", DialogueInputs, PortablePlatforms, []),
             new DialogueAudioOperation());

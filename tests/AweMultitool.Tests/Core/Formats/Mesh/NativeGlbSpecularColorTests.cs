@@ -84,7 +84,7 @@ public sealed class NativeGlbSpecularColorTests
     {
         var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
         Assert.Equal(0, primitive.MaterialIndex);
-        var material = scene.Materials[primitive.MaterialIndex.Value];
+        var material = scene.Materials[Assert.IsType<int>(primitive.MaterialIndex)];
         Assert.False(material.Unlit);
         Assert.Equal(new Vector3(0.2f, 0.65f, 0.95f), material.SpecularColorFactor);
         Assert.Equal(0.4f, material.SpecularFactor);

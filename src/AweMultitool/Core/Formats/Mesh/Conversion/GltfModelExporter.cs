@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Nodes;
@@ -10,6 +11,7 @@ using SharpGLTF.Materials;
 using SharpGLTF.Memory;
 using SharpGLTF.Scenes;
 using SharpGLTF.Schema2;
+using SharpGLTF.Transforms;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Media.Models;
 using AlphaMode = SharpGLTF.Materials.AlphaMode;
@@ -43,7 +45,7 @@ public static class GltfModelExporter
     /// </remarks>
     public static (byte[]? GlbBytes, int Triangles) BuildGlbBytes(ModelDocument document)
     {
-        var (model, triangles) = BuildModel(document, false);
+        var (model, triangles) = BuildModel(document, false, CancellationToken.None);
         if (model is null)
         {
             return (null, 0);
@@ -69,7 +71,7 @@ public static class GltfModelExporter
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var (model, triangles) = BuildModel(document, true);
+        var (model, triangles) = BuildModel(document, true, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (model is null)
         {
@@ -81,17 +83,25 @@ public static class GltfModelExporter
         return (outputPath, triangles);
     }
 
+    /// <summary>Uses the shared graph writer for admitted source semantics and retains specialized compatibility output.</summary>
+    /// <param name="document">The completed source model, which is never mutated.</param>
+    /// <param name="bakeAdditiveAlpha">Whether disk export requires the existing additive image fallback.</param>
+    /// <param name="cancellationToken">Cancellation observed during shared adaptation and graph construction.</param>
+    /// <returns>The owned graph and exact instance triangle count, or no graph for absent geometry.</returns>
     private static (ModelRoot? Model, int Triangles) BuildModel(
-        ModelDocument document, bool bakeAdditiveAlpha)
+        ModelDocument document, bool bakeAdditiveAlpha, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        if (AseNeutralSceneAdapter.TryAdapt(document, out var neutral, out _, CancellationToken.None))
+        if (TryAdaptForSharedExport(document, out var neutral, cancellationToken))
         {
+            var triangles = SceneValidation.CountSceneTriangles(neutral);
+            if (triangles == 0) return (null, 0);
             var intent = bakeAdditiveAlpha ? GltfExportIntent.Interchange : GltfExportIntent.Viewer;
-            var graph = SceneGltfBuilder.Build(neutral, intent);
-            GltfNormalSmoother.SmoothNormals(graph.Model);
-            return (graph.Model, SceneValidation.CountSceneTriangles(neutral));
+            var graph = SceneGltfBuilder.Build(neutral, intent, cancellationToken);
+            GltfNormalSmoother.SmoothNormals(graph.Model, cancellationToken);
+            return (graph.Model, triangles);
         }
 
         if (document.SkeletalAnimations.Any(static clip => clip.MatrixTracks.Count > 0) &&
@@ -139,14 +149,66 @@ public static class GltfModelExporter
         return (model, totalTriangles);
     }
 
+    /// <summary>Admits ordinary ASE, OMT and Granny output without changing retained browser-specific rendering protocols.</summary>
+    /// <param name="document">The existing game model and its explicit producer.</param>
+    /// <param name="scene">The immutable shared scene, or null when compatibility output remains required.</param>
+    /// <param name="cancellationToken">Cancellation checked before admission and while copying the source.</param>
+    /// <returns>Whether both existing viewer and disk-export consumers can read the shared representation.</returns>
+    private static bool TryAdaptForSharedExport(ModelDocument document,
+        [NotNullWhen(true)] out SceneDocument? scene, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (document.SourceKind == ModelSourceKind.Ase)
+            return AseNeutralSceneAdapter.TryAdapt(document, out scene, out _, cancellationToken);
+
+        scene = null;
+        if (document.SourceKind is not (ModelSourceKind.Omt or ModelSourceKind.Granny1 or ModelSourceKind.Granny2))
+            return false;
+        // The retained browser opens one default scene; legacy output presents the union of source scenes.
+        if (document.Scenes.Count > 1) return false;
+        if (document.SkeletalAnimations.Any(static clip => clip.MatrixTracks.Count > 0)) return false;
+        if (document.Skins.Count == 0 && document.SkeletalAnimations.Count > 0) return false;
+        var clipNames = new HashSet<string>(StringComparer.Ordinal);
+        if (document.Animation is { } morph) clipNames.Add(morph.Name);
+        foreach (var clip in document.SkeletalAnimations)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!clipNames.Add(clip.Name)) return false;
+            foreach (var track in clip.Tracks)
+            {
+                var previousTime = -1f;
+                foreach (var time in track.Times)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    // The legacy curve builder sorts keys and replaces coincident times.
+                    if (!float.IsFinite(time) || time < 0 || time <= previousTime) return false;
+                    previousTime = time;
+                }
+            }
+        }
+        foreach (var node in document.Nodes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (node.LocalTrs is null &&
+                !Matrix4x4Factory.IsValid(node.Transform, Matrix4x4Factory.MatrixCheck.LocalTransform)) return false;
+        }
+        foreach (var mesh in document.Meshes)
+        foreach (var primitive in mesh.Primitives)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            // Recovery output historically skips invalid triangles while retaining the remaining geometry.
+            if (primitive.Indices.Any(index => (uint)index >= (uint)primitive.Vertices.Length)) return false;
+            // The retained browser reads only JOINTS_0/WEIGHTS_0. Native previews retain all influences.
+            if (primitive.VertexSkin is { } bindings &&
+                bindings.Any(static binding => binding.AllInfluences is { Count: > 4 })) return false;
+        }
+        return ModelNeutralSceneAdapter.TryAdapt(document, out scene, out _, cancellationToken);
+    }
+
     /// <summary>
     ///     The skinned path: the node hierarchy is reproduced as a glTF node tree so the skeleton
     ///     survives, meshes bind to their skin's joints, and each bone track becomes a node animation.
     /// </summary>
-    /// <remarks>
-    ///     Nothing here touches the rigid path's methods, so a document with no skins never reaches it
-    ///     and its export is byte-identical to before.
-    /// </remarks>
     private static (ModelRoot? Model, int Triangles) BuildSkinnedModel(
         ModelDocument document, SceneBuilder scene, IReadOnlyList<MaterialBuilder> materials)
     {

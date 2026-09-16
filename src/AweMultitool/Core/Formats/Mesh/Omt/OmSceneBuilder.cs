@@ -160,7 +160,7 @@ public static class OmSceneBuilder
     /// </summary>
     /// <remarks>
     ///     Corners are duplicated per polygon because UVs differ between faces sharing a vertex;
-    ///     <see cref="Conversion.GltfNormalSmoother" /> repairs the resulting faceted shading later.
+    ///     <see cref="Slfx77.Multitool.Media.Models.GltfNormalSmoother" /> repairs the resulting faceted shading later.
     /// </remarks>
     private static void AppendPolygon(
         OmPolygon polygon, OmShape shape, List<ModelVertex> vertices, List<int> indices,

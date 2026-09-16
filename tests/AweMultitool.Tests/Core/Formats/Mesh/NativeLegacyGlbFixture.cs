@@ -39,7 +39,7 @@ internal static class NativeLegacyGlbFixture
         return document;
     }
 
-    /// <summary>Creates one skinned triangle with both a combined TRS/matrix clip and a matrix-only next-key clip.</summary>
+    /// <summary>Creates one child-weighted triangle with both a combined TRS/matrix clip and a matrix-only next-key clip.</summary>
     /// <returns>Full shear controls and authored endpoint policies that ordinary TRS import cannot reconstruct.</returns>
     internal static ModelDocument MatrixAnimation()
     {
@@ -47,10 +47,11 @@ internal static class NativeLegacyGlbFixture
             SourceIdentity = "fixture:legacy-matrix" };
         document.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true, DoubleSided = true });
         document.Meshes.Add(Triangle(0, skinned: true));
-        document.Nodes.Add(new ModelNode { Name = "same", LocalTrs = new ModelTrs(Vector3.Zero, Quaternion.Identity, Vector3.One),
+        document.Nodes.Add(new ModelNode { Name = "root", LocalTrs = new ModelTrs(Vector3.Zero, Quaternion.Identity, Vector3.One),
             ChildNodeIndices = { 1 } });
-        document.Nodes.Add(new ModelNode { Name = "same" });
-        document.Nodes.Add(new ModelNode { Name = "same", MeshIndex = 0, SkinIndex = 0 });
+        document.Nodes.Add(new ModelNode { Name = "scale-shear" });
+        document.Nodes.Add(new ModelNode { Name = "mesh", MeshIndex = 0, SkinIndex = 0 });
+        // The legacy toolkit validates unique names across the complete armature, including unweighted ancestors.
         document.Skins.Add(new ModelSkin { Name = "skin", JointNodeIndices = [1],
             InverseBindMatrices = [Matrix4x4.Identity], SkeletonRootNodeIndex = 0 });
         document.Scenes.Add(new ModelScene { Name = "model", RootNodeIndices = { 0, 2 } });
@@ -68,7 +69,7 @@ internal static class NativeLegacyGlbFixture
         return document;
     }
 
-    /// <summary>Creates one source-ordered triangle; optional skin weights bind every vertex to palette entry zero.</summary>
+    /// <summary>Creates one source-ordered triangle; optional skin weights bind every vertex to the matrix-driven palette entry zero.</summary>
     /// <param name="material">The independent world or sprite material index.</param>
     /// <param name="skinned">Whether the source participates in the one-joint matrix animation fixture.</param>
     /// <returns>A normal-preserving indexed mesh with no duplicate vertex positions.</returns>

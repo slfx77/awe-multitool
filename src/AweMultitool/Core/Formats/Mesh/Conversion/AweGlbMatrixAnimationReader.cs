@@ -89,10 +89,10 @@ internal static class AweGlbMatrixAnimationReader
     {
         if (value.ValueKind != JsonValueKind.Object) throw Invalid("protocol entries must be objects");
         var fields = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var member in value.EnumerateObject())
+        foreach (var name in value.EnumerateObject().Select(static member => member.Name))
         {
-            if (fields.Add(member.Name)) continue;
-            throw Invalid($"duplicate field '{member.Name}'");
+            if (fields.Add(name)) continue;
+            throw Invalid($"duplicate field '{name}'");
         }
     }
 

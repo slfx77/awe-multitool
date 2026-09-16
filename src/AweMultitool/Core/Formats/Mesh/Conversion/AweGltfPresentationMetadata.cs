@@ -30,7 +30,7 @@ internal static class AweGltfPresentationMetadata
             if (!sourceNode.Sky && sourceNode.Billboard is null && sourceNode.Flipbook is null) continue;
             var node = graph.LogicalNodes[index];
             var extras = node.Extras?.AsObject() ?? new JsonObject();
-            if (sourceNode.Sky) Add(extras, "sky", JsonValue.Create(true)!);
+            if (sourceNode.Sky) Add(extras, "sky", JsonValue.Create(true));
             if (sourceNode.Billboard is { } billboard)
             {
                 var mode = billboard switch
@@ -39,13 +39,13 @@ internal static class AweGltfPresentationMetadata
                     ModelBillboard.Spherical => "spherical",
                     _ => throw new InvalidDataException("An unknown AWE billboard cannot be exported to the retained browser.")
                 };
-                Add(extras, "billboard", JsonValue.Create(mode)!);
+                Add(extras, "billboard", JsonValue.Create(mode));
             }
             if (sourceNode.Flipbook is { } frame)
             {
                 var tag = string.Create(CultureInfo.InvariantCulture,
                     $"{frame.Group}:{frame.Frame}:{frame.Count}:{frame.PeriodMs:R}");
-                Add(extras, "flipbook", JsonValue.Create(tag)!);
+                Add(extras, "flipbook", JsonValue.Create(tag));
             }
             node.Extras = extras;
         }
@@ -56,7 +56,7 @@ internal static class AweGltfPresentationMetadata
             if (source.Materials[index].AlphaMode != ModelAlphaMode.Add) continue;
             var material = graph.LogicalMaterials[index];
             var extras = material.Extras?.AsObject() ?? new JsonObject();
-            Add(extras, "blend", JsonValue.Create("add")!);
+            Add(extras, "blend", JsonValue.Create("add"));
             material.Extras = extras;
         }
     }

@@ -230,7 +230,7 @@ public sealed class SharedGltfEffectExportTests
             Assert.Equal(frame.Frame, canonical["flipbook"]!["frameIndex"]!.GetValue<int>());
             Assert.Equal(frame.Count, canonical["flipbook"]!["frameCount"]!.GetValue<int>());
             Assert.Equal(frame.PeriodMs / 1000d, canonical["flipbook"]!["periodSeconds"]!.GetValue<double>());
-            Assert.Equal(FormattableString.Invariant($"{frame.Group}:{frame.Frame}:{frame.Count}:{frame.PeriodMs}"),
+            Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"{frame.Group}:{frame.Frame}:{frame.Count}:{frame.PeriodMs:R}"),
                 node.Extras!["flipbook"]!.GetValue<string>());
         }
         for (var index = 1; index <= 2; index++)
@@ -264,8 +264,13 @@ public sealed class SharedGltfEffectExportTests
         var clip = Assert.Single(actual.Animations);
         Assert.Equal(Assert.Single(expected.Animations).DurationSeconds, clip.DurationSeconds);
         Assert.Equal(expected.Animations[0].TransformTracks.Count, clip.TransformTracks.Count);
-        Assert.True(JsonNode.DeepEquals(expected.Animations[0].ExtrasJson is { } expectedExtras ? JsonNode.Parse(expectedExtras) : null,
-            clip.ExtrasJson is { } actualExtras ? JsonNode.Parse(actualExtras) : null));
+        var sourceClip = expected.Animations[0];
+        var expectedExtras = sourceClip.ExtrasJson is { } sourceExtras ? JsonNode.Parse(sourceExtras)!.AsObject() : new JsonObject();
+        if (sourceClip.MorphTracks.Count > 0 || sourceClip.TransformTracks.Count > 0)
+            expectedExtras["multitoolDurationSeconds"] = sourceClip.DurationSeconds!.Value;
+        var importedMetadata = JsonNode.Parse(Assert.IsType<string>(clip.ExtrasJson))!.AsObject();
+        Assert.Equal(0, importedMetadata["glTFIndex"]!.GetValue<int>());
+        Assert.True(JsonNode.DeepEquals(expectedExtras, importedMetadata["glTFExtras"]));
         Assert.Equal(disk ? SceneAlphaMode.Blend : SceneAlphaMode.Additive, actual.Materials[1].AlphaMode);
         var expectedEvaluator = new ScenePoseEvaluator(expected, token);
         var actualEvaluator = new ScenePoseEvaluator(actual, token);

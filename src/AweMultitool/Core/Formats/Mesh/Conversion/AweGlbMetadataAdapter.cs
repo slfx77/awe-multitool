@@ -125,9 +125,10 @@ internal static class AweGlbMetadataAdapter
         if (!TryExtra(original, "flipbook", out _)) return;
         var first = legacy.Flipbook;
         var second = canonical?.Flipbook;
+        // These are two declarations of the same authored period, so approximate equality would hide a conflict.
         if (first is null || second is null || first.GroupIdentity != second.GroupIdentity ||
             first.FrameIndex != second.FrameIndex || first.FrameCount != second.FrameCount ||
-            first.PeriodSeconds != second.PeriodSeconds)
+            !first.PeriodSeconds.Equals(second.PeriodSeconds))
             throw new InvalidDataException("The AWE flipbook tag conflicts with canonical shared presentation.");
     }
 

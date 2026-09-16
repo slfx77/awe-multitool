@@ -151,7 +151,7 @@ internal sealed class InstallShieldEntryStream : Stream
             while (true)
             {
                 await EnsureBlockAsync(token).ConfigureAwait(false);
-                read = await _inflate!.ReadAsync(buffer[..ReadSize(buffer.Length)], token).ConfigureAwait(false);
+                read = await _inflate.ReadAsync(buffer[..ReadSize(buffer.Length)], token).ConfigureAwait(false);
                 if (read > 0) break;
                 FinishBlock();
             }

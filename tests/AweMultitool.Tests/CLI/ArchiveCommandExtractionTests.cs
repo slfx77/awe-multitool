@@ -177,8 +177,9 @@ public sealed class ArchiveCommandExtractionTests
             AweOperations.ExtractArchiveAsync(request, cancellation.Token));
 
         Assert.Equal(cancellation.Token, error.CancellationToken);
-        Assert.Equal(new[] { "first.bin" }, written);
-        Assert.Equal(new byte[] { 11 }, File.ReadAllBytes(Path.Combine(output, "first.bin")));
+        Assert.Equal("first.bin", Assert.Single(written));
+        Assert.Equal(new byte[] { 11 }, await File.ReadAllBytesAsync(Path.Combine(output, "first.bin"),
+            TestContext.Current.CancellationToken));
         Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
         using var released = File.Open(fixture.Volume, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         Assert.True(released.Length > 0);

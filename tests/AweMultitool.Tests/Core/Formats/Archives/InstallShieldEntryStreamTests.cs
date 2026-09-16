@@ -38,6 +38,7 @@ public sealed class InstallShieldEntryStreamTests
     }
 
     /// <summary>A one-byte decoded read loads only the first compressed block; partial disposal never drains the rest.</summary>
+#pragma warning disable S6966 // This theory deliberately exercises both read paths and synchronous disposal before asynchronous cleanup.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -66,6 +67,7 @@ public sealed class InstallShieldEntryStreamTests
         }
         finally { await entry.DisposeAsync(); }
     }
+#pragma warning restore S6966
 
     /// <summary>All independent block windows are decoded and their caller-visible chunk size remains bounded.</summary>
     [Fact]
@@ -135,10 +137,10 @@ public sealed class InstallShieldEntryStreamTests
         await canceled.CancelAsync();
         Assert.Throws<OperationCanceledException>(() => entry.ReadByte());
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
-            await entry.ReadAsync(new byte[1], TestContext.Current.CancellationToken));
+            await entry.ReadExactlyAsync(new byte[1], TestContext.Current.CancellationToken));
         Assert.Throws<OperationCanceledException>(() => cabinet.OpenEntry(cabinet.Entries[0], canceled.Token));
         await using var independent = cabinet.OpenEntry(cabinet.Entries[0], TestContext.Current.CancellationToken);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await independent.ReadAsync(new byte[1], canceled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await independent.ReadExactlyAsync(new byte[1], canceled.Token));
     }
 
     /// <summary>The streaming route retains the existing unsupported cross-volume error before reading any data.</summary>

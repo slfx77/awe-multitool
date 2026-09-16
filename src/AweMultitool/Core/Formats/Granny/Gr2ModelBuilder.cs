@@ -22,15 +22,17 @@ public static class Gr2ModelBuilder
     /// <param name="resolveTexture">Optional application texture lookup.</param>
     /// <param name="decodeProprietaryTexture">Optional game-specific embedded texture decoder.</param>
     /// <param name="sourceIdentity">Optional exact identity supplied by the source owner.</param>
+    /// <param name="cancellationToken">Cancellation between models and throughout embedded texture decoding.</param>
     /// <returns>The converted model, or null when no renderable meshes exist.</returns>
     public static ModelDocument? Build(
         Gr2TypeTree tree,
         string name,
         Func<string, ModelTexture?>? resolveTexture = null,
         Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture = null,
-        string? sourceIdentity = null)
+        string? sourceIdentity = null, CancellationToken cancellationToken = default)
     {
-        return BuildCore(tree, name, resolveTexture, decodeProprietaryTexture, null, sourceIdentity);
+        return BuildCore(tree, name, resolveTexture, decodeProprietaryTexture, null, sourceIdentity,
+            cancellationToken: cancellationToken);
     }
 
     /// <summary>
@@ -44,6 +46,7 @@ public static class Gr2ModelBuilder
     /// <param name="decodeProprietaryTexture">Optional game-specific embedded texture decoder.</param>
     /// <param name="sourceIdentity">Optional exact model identity.</param>
     /// <param name="animationSourceIdentity">Optional exact identity of the selected animation source.</param>
+    /// <param name="cancellationToken">Cancellation between models and throughout embedded texture decoding.</param>
     /// <returns>The converted model and matched channels, or null when no renderable meshes exist.</returns>
     public static ModelDocument? Build(
         Gr2TypeTree modelTree,
@@ -52,15 +55,16 @@ public static class Gr2ModelBuilder
         Func<string, ModelTexture?>? resolveTexture = null,
         Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture = null,
         string? sourceIdentity = null,
-        string? animationSourceIdentity = null)
+        string? animationSourceIdentity = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(animationTree);
+        cancellationToken.ThrowIfCancellationRequested();
         return BuildCore(
             modelTree,
             name,
             resolveTexture,
             decodeProprietaryTexture,
-            Gr2AnimationReader.Read(animationTree), sourceIdentity, animationSourceIdentity);
+            Gr2AnimationReader.Read(animationTree), sourceIdentity, animationSourceIdentity, cancellationToken);
     }
 
     /// <summary>Test seam for already validated semantic animation records.</summary>
@@ -80,6 +84,7 @@ public static class Gr2ModelBuilder
     /// <param name="sourceAnimations">Optional explicitly selected semantic clips.</param>
     /// <param name="sourceIdentity">Exact model identity, when supplied by the owner.</param>
     /// <param name="animationSourceIdentity">Exact selected animation identity, when available.</param>
+    /// <param name="cancellationToken">Cancellation between models and throughout embedded texture decoding.</param>
     /// <returns>The normalized model or null without renderable geometry.</returns>
     private static ModelDocument? BuildCore(
         Gr2TypeTree tree,
@@ -88,8 +93,9 @@ public static class Gr2ModelBuilder
         Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture,
         IReadOnlyList<Gr2AnimationClip>? sourceAnimations,
         string? sourceIdentity = null,
-        string? animationSourceIdentity = null)
+        string? animationSourceIdentity = null, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(tree);
         ArgumentNullException.ThrowIfNull(name);
 
@@ -111,10 +117,11 @@ public static class Gr2ModelBuilder
             AnimationSourceIdentity = animationSourceIdentity
         };
         var context = new BuildContext(
-            tree, document, resolveTexture, decodeProprietaryTexture, sourceAnimations);
+            tree, document, resolveTexture, decodeProprietaryTexture, sourceAnimations, cancellationToken);
         var placements = new List<int>();
         for (var modelIndex = 0; modelIndex < models.Count; modelIndex++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (models[modelIndex] is not { } model)
             {
                 continue;
@@ -145,6 +152,7 @@ public static class Gr2ModelBuilder
         document.Scenes.Add(scene);
         document.ApplyTextureWrapFromUvBounds();
         document.RecomputeTriangleCount();
+        cancellationToken.ThrowIfCancellationRequested();
         return document;
     }
 
@@ -1310,7 +1318,7 @@ public static class Gr2ModelBuilder
         ModelDocument document,
         Func<string, ModelTexture?>? externalTexture,
         Func<Gr2Object, string, ModelTexture?>? proprietaryTexture,
-        IReadOnlyList<Gr2AnimationClip>? sourceAnimations)
+        IReadOnlyList<Gr2AnimationClip>? sourceAnimations, CancellationToken cancellationToken)
     {
         private const int MaximumAnimationIntervals = 1_000_000;
         private readonly HashSet<string> animationNames = new(StringComparer.Ordinal);
@@ -1489,6 +1497,7 @@ public static class Gr2ModelBuilder
         /// <exception cref="InvalidDataException">A supported encoding contains malformed data.</exception>
         private int? TextureIndex(Gr2Object textureObject)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (textures.TryGetValue(textureObject.Address, out var cached))
             {
                 return cached;
@@ -1501,7 +1510,8 @@ public static class Gr2ModelBuilder
                 ? externalTexture?.Invoke(sourceName)
                 : null;
             decoded ??= proprietaryTexture?.Invoke(textureObject, fallback);
-            decoded ??= Gr2TextureDecoder.Decode(textureObject, fallback);
+            decoded ??= Gr2TextureDecoder.Decode(textureObject, fallback, cancellationToken: cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             int? result = null;
             if (decoded is not null)
             {

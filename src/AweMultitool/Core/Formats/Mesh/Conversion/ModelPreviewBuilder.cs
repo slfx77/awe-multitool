@@ -121,8 +121,8 @@ internal static class ModelPreviewBuilder
             case ModelSource.Granny1:
             case ModelSource.Granny2:
                 document = grannyTextures is null
-                    ? GrannyModelLoader.Load(path, request.AnimateOwnAnimation, request.AnimationPath, content)
-                    : GrannyModelLoader.Load(path, grannyTextures, request.AnimateOwnAnimation, request.AnimationPath, content);
+                    ? GrannyModelLoader.Load(path, request.AnimateOwnAnimation, request.AnimationPath, content, cancellationToken)
+                    : GrannyModelLoader.Load(path, grannyTextures, request.AnimateOwnAnimation, request.AnimationPath, content, cancellationToken);
                 if (document is null)
                 {
                     cancellationToken.ThrowIfCancellationRequested();

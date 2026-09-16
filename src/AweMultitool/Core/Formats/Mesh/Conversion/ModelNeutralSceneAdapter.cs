@@ -58,7 +58,8 @@ internal static class ModelNeutralSceneAdapter
             {
                 var wrap = material.RepeatTexture ? SceneTextureWrap.Repeat : SceneTextureWrap.ClampToEdge;
                 binding = new SceneTextureBinding(image, samplers.Count);
-                samplers.Add(new SceneSampler(wrap, wrap));
+                samplers.Add(new SceneSampler(wrap, wrap, document.Textures[image].MipLevels.Count > 0
+                    ? SceneTextureFilter.LinearMipmapLinear : SceneTextureFilter.Automatic));
             }
             materials.Add(new SceneMaterial(material.Name, material.BaseColor, binding, Alpha(material.AlphaMode),
                 material.AlphaCutoff, material.DoubleSided, material.Unlit));
@@ -270,7 +271,7 @@ internal static class ModelNeutralSceneAdapter
                     ["hasTransparency"] = texture.HasTransparency,
                     ["hasSoftAlpha"] = texture.HasSoftAlpha
                 }
-            }));
+            }), texture.MipLevels);
         }
         return images;
     }

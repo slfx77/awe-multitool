@@ -17,7 +17,7 @@ public sealed class Gr2TextureDecoderTests
         ];
 
         var texture = Gr2TextureDecoder.DecodeRaw(
-            "argb4444", 2, 2, 6, 2, shifts, bits, pixels);
+            "argb4444", 2, 2, 6, 2, shifts, bits, pixels, TestContext.Current.CancellationToken);
         var decoded = LooseImageFile.Decode(texture.PngBytes, texture.Name).Rgba;
 
         Assert.Equal(
@@ -38,7 +38,7 @@ public sealed class Gr2TextureDecoderTests
         int[] bits = [8, 8, 8, 0];
 
         var texture = Gr2TextureDecoder.DecodeRaw(
-            "bgr888", 1, 1, 3, 3, shifts, bits, [0x33, 0x22, 0x11]);
+            "bgr888", 1, 1, 3, 3, shifts, bits, [0x33, 0x22, 0x11], TestContext.Current.CancellationToken);
         var decoded = LooseImageFile.Decode(texture.PngBytes, texture.Name).Rgba;
 
         Assert.Equal(new byte[] { 0x11, 0x22, 0x33, 0xff }, decoded);
@@ -58,7 +58,7 @@ public sealed class Gr2TextureDecoderTests
         block[8] = 0x00;
         block[9] = 0xf8; // RGB565 red
 
-        var texture = Gr2TextureDecoder.DecodeS3tc("dxt3", 3, 2, 2, block);
+        var texture = Gr2TextureDecoder.DecodeS3tc("dxt3", 3, 2, 2, block, TestContext.Current.CancellationToken);
         var decoded = LooseImageFile.Decode(texture.PngBytes, texture.Name).Rgba;
 
         Assert.Equal(3 * 2 * 4, decoded.Length);
@@ -95,7 +95,7 @@ public sealed class Gr2TextureDecoderTests
         block[8] = 0xe0;
         block[9] = 0x07; // RGB565 green
 
-        var texture = Gr2TextureDecoder.DecodeS3tc("dxt5", 4, 4, 3, block);
+        var texture = Gr2TextureDecoder.DecodeS3tc("dxt5", 4, 4, 3, block, TestContext.Current.CancellationToken);
         var decoded = LooseImageFile.Decode(texture.PngBytes, texture.Name).Rgba;
 
         Assert.Equal(
@@ -121,7 +121,7 @@ public sealed class Gr2TextureDecoderTests
             0xff, 0xff, 0xff, 0xff // every index selects palette entry 3
         ];
 
-        var texture = Gr2TextureDecoder.DecodeS3tc("dxt1", 4, 4, subFormat, block);
+        var texture = Gr2TextureDecoder.DecodeS3tc("dxt1", 4, 4, subFormat, block, TestContext.Current.CancellationToken);
         var decoded = LooseImageFile.Decode(texture.PngBytes, texture.Name).Rgba;
 
         Assert.All(Enumerable.Range(0, 16), pixel =>

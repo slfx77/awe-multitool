@@ -25,13 +25,18 @@ public static class GrannyTextureExporter
     ///     Every reflected Granny 2 texture. Raw and S3TC are decoded; encoding 3 is reported as
     ///     proprietary Bink and deliberately left untouched; any other encoding is unsupported.
     /// </summary>
-    public static IReadOnlyList<GrannyTextureExportItem> FromGranny2(Gr2TypeTree tree)
+    /// <param name="tree">The reflected Granny 2 texture table.</param>
+    /// <param name="cancellationToken">Job cancellation observed between textures and through every decoded level.</param>
+    /// <returns>Prepared PNG items and explicit unsupported classifications in original order.</returns>
+    public static IReadOnlyList<GrannyTextureExportItem> FromGranny2(Gr2TypeTree tree, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(tree);
+        cancellationToken.ThrowIfCancellationRequested();
         var sources = tree.RootObject["Textures"].ReadObjects();
         var result = new List<GrannyTextureExportItem>(sources.Count);
         for (var index = 0; index < sources.Count; index++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var ordinal = index + 1;
             if (sources[index] is not { } source)
             {
@@ -56,7 +61,7 @@ public static class GrannyTextureExporter
                 continue;
             }
 
-            var texture = Gr2TextureDecoder.Decode(source, $"texture{ordinal}") ??
+            var texture = Gr2TextureDecoder.Decode(source, $"texture{ordinal}", cancellationToken: cancellationToken) ??
                           throw new InvalidDataException(
                               $"Texture {ordinal} uses supported encoding {encoding} but did not decode.");
             result.Add(new GrannyTextureExportItem(

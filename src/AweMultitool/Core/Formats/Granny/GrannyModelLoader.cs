@@ -27,14 +27,16 @@ public static class GrannyModelLoader
     /// </param>
     /// <param name="modelPath">The exact model to parse.</param>
     /// <param name="content">Optional fingerprint of the exact model, animation and companion reads.</param>
+    /// <param name="cancellationToken">Cancellation supplied to Granny 2 model and authored texture preparation.</param>
     public static ModelDocument? Load(
         string modelPath,
         bool animateOwnAnimation = false,
-        string? animationPath = null, SourceReadFingerprint? content = null)
+        string? animationPath = null, SourceReadFingerprint? content = null, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         var textureLibrary = new GrannyTextureLibrary(FindInstallRoot(modelPath), content);
-        return Load(modelPath, textureLibrary, animateOwnAnimation, animationPath, content);
+        return Load(modelPath, textureLibrary, animateOwnAnimation, animationPath, content, cancellationToken);
     }
 
     /// <summary>
@@ -45,12 +47,14 @@ public static class GrannyModelLoader
     /// <param name="animateOwnAnimation">Whether Granny 1 uses its self-contained animation.</param>
     /// <param name="animationPath">Explicit same-generation Granny animation path, or null for the base pose.</param>
     /// <param name="content">Optional exact-read fingerprint shared with the texture resolver.</param>
+    /// <param name="cancellationToken">Cancellation supplied to Granny 2 model and authored texture preparation.</param>
     public static ModelDocument? Load(
         string modelPath,
         GrannyTextureLibrary textureLibrary,
         bool animateOwnAnimation = false,
-        string? animationPath = null, SourceReadFingerprint? content = null)
+        string? animationPath = null, SourceReadFingerprint? content = null, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ArgumentNullException.ThrowIfNull(textureLibrary);
         ValidateAnimationSelection(animateOwnAnimation, animationPath);
@@ -72,9 +76,9 @@ public static class GrannyModelLoader
                     modelTree,
                     modelName,
                     textureName => textureLibrary.Resolve(
-                        modelPath, textureName, false), sourceIdentity: Path.GetFullPath(modelPath))
+                        modelPath, textureName, false), sourceIdentity: Path.GetFullPath(modelPath), cancellationToken: cancellationToken)
                 : BuildAnimatedGranny2(
-                    modelTree, modelPath, modelName, animationPath, textureLibrary, content);
+                    modelTree, modelPath, modelName, animationPath, textureLibrary, content, cancellationToken);
 
             if (animationPath is not null &&
                 (document is null || !HasAnimationChannels(document)))
@@ -170,14 +174,16 @@ public static class GrannyModelLoader
     /// <param name="animationPath">Exact selected clip source.</param>
     /// <param name="textureLibrary">Borrowed source-art resolver.</param>
     /// <param name="content">Optional same-read fingerprint.</param>
+    /// <param name="cancellationToken">Cancellation supplied to Granny 2 model and authored texture preparation.</param>
     /// <returns>The existing composed model, or null when no renderable model is available.</returns>
     private static ModelDocument? BuildAnimatedGranny2(
         Gr2TypeTree modelTree,
         string modelPath,
         string modelName,
         string animationPath,
-        GrannyTextureLibrary textureLibrary, SourceReadFingerprint? content)
+        GrannyTextureLibrary textureLibrary, SourceReadFingerprint? content, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!File.Exists(animationPath))
         {
             throw new FileNotFoundException(
@@ -204,7 +210,7 @@ public static class GrannyModelLoader
             modelName,
             textureName => textureLibrary.Resolve(
                 modelPath, textureName, false), sourceIdentity: Path.GetFullPath(modelPath),
-            animationSourceIdentity: Path.GetFullPath(animationPath));
+            animationSourceIdentity: Path.GetFullPath(animationPath), cancellationToken: cancellationToken);
     }
 
     private static Gr2TypeTree ParseGranny2(byte[] data, string path)

@@ -1,5 +1,7 @@
-using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Core.Formats.Granny;
 
@@ -8,15 +10,26 @@ internal static class Gr2TextureDecoder
 {
     private const int ComponentCount = 4;
     private const int MaximumDimension = 65_536;
+    internal const long DefaultMaximumDecodedBytes = 256L * 1024 * 1024;
 
     /// <summary>
-    ///     Decodes the first image's top mip when a reflected Granny texture uses Raw or S3TC pixels;
+    ///     Decodes every authored mip of the first image when a reflected Granny texture uses Raw or S3TC pixels;
     ///     proprietary Granny Bink and user-defined encodings return null.
     /// </summary>
-    public static ModelTexture? Decode(Gr2Object texture, string fallbackName)
+    /// <param name="texture">The reflected texture and its borrowed source payloads.</param>
+    /// <param name="fallbackName">Label used when no authored source name exists.</param>
+    /// <param name="maximumDecodedBytes">Positive aggregate RGBA byte budget, checked before any level is decoded.</param>
+    /// <param name="cancellationToken">Cancellation before admission, during pixel loops and PNG encoding.</param>
+    /// <returns>Top-level extraction pixels with immutable lower levels, or null for unsupported encodings.</returns>
+    /// <exception cref="InvalidDataException">Dimensions, level count, layout, payload lengths or aggregate budget are invalid.</exception>
+    /// <exception cref="OperationCanceledException">The caller canceled preparation.</exception>
+    public static ModelTexture? Decode(Gr2Object texture, string fallbackName,
+        long maximumDecodedBytes = DefaultMaximumDecodedBytes, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(texture);
         ArgumentNullException.ThrowIfNull(fallbackName);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumDecodedBytes);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var sourceName = texture["FromFileName"].ReadString();
         var stem = string.IsNullOrWhiteSpace(sourceName)
@@ -42,39 +55,85 @@ internal static class Gr2TextureDecoder
         }
 
         var mipLevels = image["MIPLevels"].ReadObjects();
-        if (mipLevels.Count == 0 || mipLevels[0] is not { } mip)
+        if (mipLevels.Count == 0)
         {
             throw Invalid(stem, "supported texture has no mip level");
         }
 
-        var pixels = PixelMember(mip).ReadObjects().ReadRaw().Span;
-        if (encoding == 2)
+        var levelWidth = width;
+        var levelHeight = height;
+        long decodedBytes = 0;
+        for (var level = 0; level < mipLevels.Count; level++)
         {
-            return DecodeS3tc(stem, width, height, texture["SubFormat"].ReadInt32(), pixels);
+            cancellationToken.ThrowIfCancellationRequested();
+            decodedBytes = checked(decodedBytes + RgbaLength(levelWidth, levelHeight, stem));
+            if (decodedBytes > maximumDecodedBytes) throw Invalid(stem, "authored mip chain exceeds the decoded-pixel budget");
+            if (levelWidth == 1 && levelHeight == 1 && level + 1 < mipLevels.Count)
+                throw Invalid(stem, "authored mip chain continues beyond 1x1");
+            levelWidth = Math.Max(levelWidth / 2, 1);
+            levelHeight = Math.Max(levelHeight / 2, 1);
         }
 
-        var layout = texture["Layout"].ReadObject() ??
-                     throw Invalid(stem, "raw texture has no pixel layout");
         Span<int> shifts = stackalloc int[ComponentCount];
         Span<int> bits = stackalloc int[ComponentCount];
-        for (var component = 0; component < ComponentCount; component++)
+        var bytesPerPixel = 0;
+        var subFormat = encoding == 2 ? texture["SubFormat"].ReadInt32() : 0;
+        if (encoding == 1)
         {
-            shifts[component] = layout["ShiftForComponent"].ReadInt32(component);
-            bits[component] = layout["BitsForComponent"].ReadInt32(component);
+            var layout = texture["Layout"].ReadObject() ?? throw Invalid(stem, "raw texture has no pixel layout");
+            bytesPerPixel = layout["BytesPerPixel"].ReadInt32();
+            for (var component = 0; component < ComponentCount; component++)
+            {
+                shifts[component] = layout["ShiftForComponent"].ReadInt32(component);
+                bits[component] = layout["BitsForComponent"].ReadInt32(component);
+            }
+            ValidateRawLayout(stem, bytesPerPixel, shifts, bits);
         }
 
-        return DecodeRaw(
-            stem,
-            width,
-            height,
-            mip["Stride"].ReadInt32(),
-            layout["BytesPerPixel"].ReadInt32(),
-            shifts,
-            bits,
-            pixels);
+        // Validate every borrowed payload before allocating the first decoded image. Level count is now bounded by dimensions.
+        var payloads = new ReadOnlyMemory<byte>[mipLevels.Count];
+        var strides = new int[mipLevels.Count];
+        levelWidth = width;
+        levelHeight = height;
+        for (var level = 0; level < mipLevels.Count; level++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var mip = mipLevels[level] ?? throw Invalid(stem, $"missing authored mip {level}");
+            payloads[level] = PixelMember(mip).ReadObjects().ReadRaw();
+            if (encoding == 1)
+            {
+                strides[level] = mip["Stride"].ReadInt32();
+                ValidateRawPayload(stem, levelWidth, levelHeight, strides[level], bytesPerPixel, payloads[level].Length);
+            }
+            else ValidateS3tcPayload(stem, levelWidth, levelHeight, subFormat, payloads[level].Length);
+            levelWidth = Math.Max(levelWidth / 2, 1);
+            levelHeight = Math.Max(levelHeight / 2, 1);
+        }
+
+        ModelTexture? first = null;
+        var lower = new List<SceneImageMipLevel>(mipLevels.Count - 1);
+        levelWidth = width;
+        levelHeight = height;
+        for (var level = 0; level < mipLevels.Count; level++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var decoded = encoding == 1
+                ? DecodeRaw(stem, levelWidth, levelHeight, strides[level], bytesPerPixel, shifts, bits, payloads[level].Span, cancellationToken)
+                : DecodeS3tc(stem, levelWidth, levelHeight, subFormat, payloads[level].Span, cancellationToken);
+            if (level == 0) first = decoded;
+            else lower.Add(new SceneImageMipLevel(levelWidth, levelHeight, decoded.PngBytes));
+            levelWidth = Math.Max(levelWidth / 2, 1);
+            levelHeight = Math.Max(levelHeight / 2, 1);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return new ModelTexture
+        {
+            Name = first!.Name, PngBytes = first.PngBytes, Width = width, Height = height,
+            HasTransparency = first.HasTransparency, HasSoftAlpha = first.HasSoftAlpha, MipLevels = lower.AsReadOnly()
+        };
     }
 
-    /// <summary>Decodes one top-level raw mip using its reflected <c>granny_pixel_layout</c>.</summary>
+    /// <summary>Decodes one raw level using its reflected <c>granny_pixel_layout</c>.</summary>
     public static ModelTexture DecodeRaw(
         string name,
         int width,
@@ -83,10 +142,37 @@ internal static class Gr2TextureDecoder
         int bytesPerPixel,
         ReadOnlySpan<int> shifts,
         ReadOnlySpan<int> bits,
-        ReadOnlySpan<byte> pixels)
+        ReadOnlySpan<byte> pixels, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(name);
-        var rgba = AllocateRgba(width, height, name);
+        cancellationToken.ThrowIfCancellationRequested();
+        var length = RgbaLength(width, height, name);
+        ValidateRawLayout(name, bytesPerPixel, shifts, bits);
+        ValidateRawPayload(name, width, height, stride, bytesPerPixel, pixels.Length);
+        var rgba = new byte[length];
+        for (var y = 0; y < height; y++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var sourceRow = y * stride;
+            for (var x = 0; x < width; x++)
+            {
+                if ((x & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
+                var source = sourceRow + x * bytesPerPixel;
+                ulong packed = 0;
+                for (var index = 0; index < bytesPerPixel; index++)
+                    packed |= (ulong)pixels[source + index] << (index * 8);
+                var target = (y * width + x) * ComponentCount;
+                for (var component = 0; component < ComponentCount; component++)
+                    rgba[target + component] = DecodeComponent(
+                        packed, shifts[component], bits[component], component == 3 ? byte.MaxValue : (byte)0);
+            }
+        }
+        return CreateTexture(name, width, height, rgba, cancellationToken);
+    }
+
+    /// <summary>Checks the reflected component layout before any decoded image is allocated.</summary>
+    private static void ValidateRawLayout(string name, int bytesPerPixel, ReadOnlySpan<int> shifts, ReadOnlySpan<int> bits)
+    {
         if (bytesPerPixel is <= 0 or > sizeof(ulong))
         {
             throw Invalid(name, $"raw layout has unsupported {bytesPerPixel}-byte pixels");
@@ -108,7 +194,11 @@ internal static class Gr2TextureDecoder
                     $"{shifts[component]}+{bits[component]} of {packedBits}");
             }
         }
+    }
 
+    /// <summary>Requires an exact stored raw level including authored row padding.</summary>
+    private static void ValidateRawPayload(string name, int width, int height, int stride, int bytesPerPixel, int payloadLength)
+    {
         var minimumStride = checked(width * bytesPerPixel);
         if (stride < minimumStride)
         {
@@ -116,67 +206,35 @@ internal static class Gr2TextureDecoder
         }
 
         var required = checked((long)stride * height);
-        if (required != pixels.Length)
+        if (required != payloadLength)
         {
-            throw Invalid(name, $"raw mip has {pixels.Length} bytes, expected {required}");
+            throw Invalid(name, $"raw mip has {payloadLength} bytes, expected {required}");
         }
-
-        for (var y = 0; y < height; y++)
-        {
-            var sourceRow = y * stride;
-            for (var x = 0; x < width; x++)
-            {
-                var source = sourceRow + x * bytesPerPixel;
-                ulong packed = 0;
-                for (var index = 0; index < bytesPerPixel; index++)
-                {
-                    packed |= (ulong)pixels[source + index] << (index * 8);
-                }
-
-                var target = (y * width + x) * ComponentCount;
-                for (var component = 0; component < ComponentCount; component++)
-                {
-                    rgba[target + component] = DecodeComponent(
-                        packed, shifts[component], bits[component], component == 3 ? byte.MaxValue : (byte)0);
-                }
-            }
-        }
-
-        return CreateTexture(name, width, height, rgba);
     }
 
     /// <summary>
-    ///     Decodes one top-level S3TC mip. Granny's reflected <c>Stride</c> is the uncompressed pixel
+    ///     Decodes one S3TC level. Granny's reflected <c>Stride</c> is the uncompressed pixel
     ///     width for these textures, so compressed row pitch is derived from the 4-by-4 block geometry.
     /// </summary>
     public static ModelTexture DecodeS3tc(
-        string name, int width, int height, int subFormat, ReadOnlySpan<byte> pixels)
+        string name, int width, int height, int subFormat, ReadOnlySpan<byte> pixels, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(name);
-        var rgba = AllocateRgba(width, height, name);
-        var blockBytes = subFormat switch
-        {
-            0 or 1 => 8,
-            2 or 3 => 16,
-            _ => throw new NotSupportedException(
-                $"'{name}': Granny S3TC subformat {subFormat} is not implemented.")
-        };
-
+        cancellationToken.ThrowIfCancellationRequested();
+        var length = RgbaLength(width, height, name);
+        var blockBytes = ValidateS3tcPayload(name, width, height, subFormat, pixels.Length);
+        var rgba = new byte[length];
         var blocksWide = checked((width + 3) / 4);
         var blocksHigh = checked((height + 3) / 4);
-        var required = checked(blocksWide * blocksHigh * blockBytes);
-        if (pixels.Length != required)
-        {
-            throw Invalid(name, $"S3TC mip has {pixels.Length} bytes, expected {required}");
-        }
-
         Span<uint> colours = stackalloc uint[4];
         Span<byte> alpha = stackalloc byte[16];
         var source = 0;
         for (var blockY = 0; blockY < blocksHigh; blockY++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             for (var blockX = 0; blockX < blocksWide; blockX++, source += blockBytes)
             {
+                if ((blockX & 255) == 0) cancellationToken.ThrowIfCancellationRequested();
                 var block = pixels.Slice(source, blockBytes);
                 var colourOffset = subFormat is 2 or 3 ? 8 : 0;
                 DecodeColours(block[colourOffset..], subFormat != 1, colours);
@@ -218,7 +276,20 @@ internal static class Gr2TextureDecoder
             }
         }
 
-        return CreateTexture(name, width, height, rgba);
+        return CreateTexture(name, width, height, rgba, cancellationToken);
+    }
+
+    /// <summary>Requires the exact block-compressed byte count, including the final edge blocks of a lower level.</summary>
+    private static int ValidateS3tcPayload(string name, int width, int height, int subFormat, int payloadLength)
+    {
+        var blockBytes = subFormat switch
+        {
+            0 or 1 => 8, 2 or 3 => 16,
+            _ => throw new NotSupportedException($"'{name}': Granny S3TC subformat {subFormat} is not implemented.")
+        };
+        var required = ((long)width + 3) / 4 * (((long)height + 3) / 4) * blockBytes;
+        if (payloadLength != required) throw Invalid(name, $"S3TC mip has {payloadLength} bytes, expected {required}");
+        return blockBytes;
     }
 
     private static void DecodeColours(ReadOnlySpan<byte> block, bool forceFourColours, Span<uint> colours)
@@ -319,29 +390,27 @@ internal static class Gr2TextureDecoder
         return (byte)((value * byte.MaxValue + maximum / 2) / maximum);
     }
 
-    private static byte[] AllocateRgba(int width, int height, string name)
+    /// <summary>Validates dimensions and returns the exact managed RGBA length without allocating pixels.</summary>
+    private static int RgbaLength(int width, int height, string name)
     {
         if (width is <= 0 or > MaximumDimension || height is <= 0 or > MaximumDimension)
         {
             throw Invalid(name, $"texture has implausible dimensions {width}x{height}");
         }
 
-        try
-        {
-            return new byte[checked(width * height * ComponentCount)];
-        }
-        catch (OverflowException error)
-        {
-            throw new InvalidDataException($"'{name}': texture dimensions overflow.", error);
-        }
+        var length = (long)width * height * ComponentCount;
+        if (length > Array.MaxLength) throw Invalid(name, "texture dimensions exceed managed array limits");
+        return (int)length;
     }
 
-    private static ModelTexture CreateTexture(string name, int width, int height, byte[] rgba)
+    /// <summary>Encodes one decoded level while preserving the original top-level transparency measurement.</summary>
+    private static ModelTexture CreateTexture(string name, int width, int height, byte[] rgba, CancellationToken cancellationToken)
     {
         var hasTransparency = false;
         var hasSoftAlpha = false;
         for (var index = 3; index < rgba.Length; index += ComponentCount)
         {
+            if ((index & 4095) == 3) cancellationToken.ThrowIfCancellationRequested();
             hasTransparency |= rgba[index] < byte.MaxValue;
             hasSoftAlpha |= rgba[index] is > 0 and < byte.MaxValue;
         }
@@ -349,7 +418,7 @@ internal static class Gr2TextureDecoder
         return new ModelTexture
         {
             Name = name,
-            PngBytes = ImageWriter.WritePngToMemory(width, height, rgba),
+            PngBytes = PngExporter.Encode(new DecodedImage(width, height, rgba), cancellationToken),
             Width = width,
             Height = height,
             HasTransparency = hasTransparency,

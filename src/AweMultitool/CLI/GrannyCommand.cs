@@ -223,7 +223,7 @@ public static class GrannyCommand
                     if (textureOutput is not null)
                     {
                         var textureCounts = ExportTextures(
-                            GrannyTextureExporter.FromGranny2(modelTree),
+                            GrannyTextureExporter.FromGranny2(modelTree, cancellationToken),
                             textureOutput,
                             relativeSource,
                             verbose, cancellationToken);
@@ -235,9 +235,9 @@ public static class GrannyCommand
                     Func<string, ModelTexture?> resolveTexture = textureName =>
                         library.Resolve(file, textureName, false);
                     document = animationTree is null
-                        ? Gr2ModelBuilder.Build(modelTree, name, resolveTexture)
+                        ? Gr2ModelBuilder.Build(modelTree, name, resolveTexture, cancellationToken: cancellationToken)
                         : Gr2ModelBuilder.Build(
-                            modelTree, animationTree, name, resolveTexture);
+                            modelTree, animationTree, name, resolveTexture, cancellationToken: cancellationToken);
                 }
                 else
                 {

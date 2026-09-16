@@ -188,7 +188,7 @@ public sealed class WaveLoopStreamRendererTests
         using var source = new WaveLoopTestStream([7, .. payload]) { Position = 1 };
         using var output = new WaveLoopTestStream();
         using var cancellation = new CancellationTokenSource();
-        if (phase == "before") cancellation.Cancel();
+        if (phase == "before") await cancellation.CancelAsync();
         if (phase == "read") source.AfterRead = cancellation.Cancel;
         if (phase == "final-write") output.AfterWrite = () =>
         {

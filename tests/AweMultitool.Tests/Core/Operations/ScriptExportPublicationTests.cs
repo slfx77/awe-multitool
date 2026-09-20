@@ -10,6 +10,8 @@ namespace AweMultitool.Tests.Core.Operations;
 /// <summary>Checks that staged script publication preserves destinations and established output bytes.</summary>
 public sealed class ScriptExportPublicationTests : IDisposable
 {
+    private static readonly string[] ExpectedPropertyNames =
+        ["ObjectTag", "Index", "objecttag", "Code", "Flags", "Unset", "Positive", "Negative"];
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"AweMultitool.ScriptPublication.{Guid.NewGuid():N}");
 
     /// <summary>Creates an isolated output directory for real filesystem publication checks.</summary>
@@ -125,7 +127,7 @@ public sealed class ScriptExportPublicationTests : IDisposable
         var entity = document.RootElement.GetProperty("objects")[0];
         Assert.Equal("first tag", entity.GetProperty("tag").GetString());
         var properties = entity.GetProperty("properties");
-        Assert.Equal(new[] { "ObjectTag", "Index", "objecttag", "Code", "Flags", "Unset", "Positive", "Negative" },
+        Assert.Equal(ExpectedPropertyNames,
             properties.EnumerateObject().Select(property => property.Name));
         Assert.Equal("last café\r\n\t☃", properties.GetProperty("ObjectTag").GetString());
         Assert.Equal("different JSON key", properties.GetProperty("objecttag").GetString());

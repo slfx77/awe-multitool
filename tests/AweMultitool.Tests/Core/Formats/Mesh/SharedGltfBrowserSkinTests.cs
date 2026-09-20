@@ -214,7 +214,7 @@ public sealed class SharedGltfBrowserSkinTests
         var browser = prepared.GetGlb(token);
         var file = prepared.GetExportGlb(token);
         var canceled = new CancellationToken(canceled: true);
-        var failure = Assert.Throws<OperationCanceledException>(() => AweBrowserSkinProjection.Prepare(source, canceled));
+        var failure = Assert.Throws<OperationCanceledException>(() => AweExportSkinProjection.Prepare(source, canceled));
         Assert.Equal(canceled, failure.CancellationToken);
         Assert.Throws<OperationCanceledException>(() => prepared.GetGlb(canceled));
         Assert.Throws<OperationCanceledException>(() => prepared.GetExportGlb(canceled));

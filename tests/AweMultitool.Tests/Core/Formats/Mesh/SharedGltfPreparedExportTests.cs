@@ -155,9 +155,9 @@ public sealed class SharedGltfPreparedExportTests
         Assert.Equal(1, calls);
     }
 
-    /// <summary>Incomplete skin attributes cannot silently publish a truncated skin or replace an existing full result.</summary>
+    /// <summary>Completing missing skin rows preserves every available influence and permits both file export workflows.</summary>
     [Fact]
-    public async Task UnsupportedFullInfluenceFileExportPreservesPreviousOutput()
+    public async Task IncompleteFullInfluenceFileExportPreservesAvailableBindings()
     {
         using var output = new ModelExportTestDirectory();
         var token = TestContext.Current.CancellationToken;
@@ -168,16 +168,28 @@ public sealed class SharedGltfPreparedExportTests
         await File.WriteAllBytesAsync(path, original, token);
         var primitive = source.Meshes[0].Primitives[0];
         source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = primitive.Name,
-            MaterialIndex = primitive.MaterialIndex, Indices = primitive.Indices,
+            MaterialIndex = primitive.MaterialIndex, Indices = [.. primitive.Indices, 1, 3, 2],
             Vertices = [.. primitive.Vertices, primitive.Vertices[0]], VertexSkin = primitive.VertexSkin };
         var prepared = new ModelPreviewPreparation(source, 1);
         Assert.NotNull(prepared.GetGlb(token).Glb);
-        Assert.Throws<NotSupportedException>(() => prepared.GetExportGlb(token));
-        Assert.Throws<NotSupportedException>(() => GltfModelExporter.Save(source, output.Root, "preserved", token));
-        Assert.Equal(original, await File.ReadAllBytesAsync(path, token));
-        await Assert.ThrowsAsync<NotSupportedException>(() => AweOperations.ExportModelAsync(
-            new ModelExportRequest(prepared, output.Root, "preserved"), token));
-        Assert.Equal(original, await File.ReadAllBytesAsync(path, token));
+        var encoded = prepared.GetExportGlb(token);
+        Assert.Equal(2, encoded.Triangles);
+        var saved = GltfModelExporter.Save(source, output.Root, "preserved", token);
+        Assert.Equal(2, saved.Triangles);
+        var cli = ModelRoot.ParseGLB(await File.ReadAllBytesAsync(path, token));
+        Assert.NotNull(cli.Extras?["aweAttributeDefaults"]);
+        Assert.NotNull(cli.LogicalMeshes[0].Primitives[0].GetVertexAccessor("JOINTS_1"));
+        var result = await AweOperations.ExportModelAsync(new ModelExportRequest(prepared, output.Root, "preserved"), token);
+        var bytes = await File.ReadAllBytesAsync(path, token);
+        Assert.Equal(encoded.Glb, bytes);
+        Assert.NotEqual(original, bytes);
+        Assert.Equal(2, result.Triangles);
+        var exported = ModelRoot.ParseGLB(bytes).LogicalMeshes[0].Primitives[0];
+        Assert.Equal(.5f, exported.GetVertexAccessor("WEIGHTS_1").AsVector4Array()[0].X);
+        Assert.Equal(Vector4.UnitX, exported.GetVertexAccessor("WEIGHTS_0").AsVector4Array()[3]);
+        Assert.Equal(Vector4.Zero, exported.GetVertexAccessor("WEIGHTS_1").AsVector4Array()[3]);
+        Assert.Equal(3, source.Meshes[0].Primitives[0].VertexSkin!.Count);
+        Assert.Same(primitive.VertexSkin, source.Meshes[0].Primitives[0].VertexSkin);
         Assert.Single(Directory.GetFiles(output.Root));
     }
 

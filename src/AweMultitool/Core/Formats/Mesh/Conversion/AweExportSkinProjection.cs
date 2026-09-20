@@ -4,28 +4,30 @@ using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Snapshots the retained browser's historical skin representation before shared export.</summary>
-internal static class AweBrowserSkinProjection
+/// <summary>Snapshots the historical four-slot skin representation for compatible shared export.</summary>
+internal static class AweExportSkinProjection
 {
-    private const string MetadataName = "aweBrowserSkinProjection";
-
     /// <summary>Projects extended bindings through the same four-slot toolkit representation as the legacy writer.</summary>
     /// <param name="source">The complete prepared source, whose objects and buffers are never modified.</param>
     /// <param name="cancellationToken">Cancellation checked while visiting attachments, primitives and vertices.</param>
+    /// <param name="force">Whether repaired attributes require the historical projection even without extended bindings.</param>
+    /// <param name="browserOutput">Whether to retain the browser's existing metadata key instead of declaring interchange projection.</param>
     /// <returns>The source without extended bindings, otherwise a snapshot sharing unchanged source content.</returns>
     /// <exception cref="InvalidDataException">Source metadata is not object-shaped or already declares this projection.</exception>
-    /// <remarks>Only retained browser export applies this policy. Skinned mesh variants are cached by source mesh
+    /// <remarks>Browser output and repaired ordinary interchange apply this policy. Skinned mesh variants are cached by source mesh
     /// and palette length, exactly as in the legacy writer. Rigid variants ignore skin attributes and retain morph
     /// targets; skinned variants omit morph targets as the historical skinned builder did. Complete source bindings,
     /// original skin metadata and native/file admission remain unchanged. The caller retains its existing attribute
     /// completeness and specialized-source admission checks before requesting this snapshot.</remarks>
-    internal static ModelDocument Prepare(ModelDocument source, CancellationToken cancellationToken)
+    internal static ModelDocument Prepare(ModelDocument source, CancellationToken cancellationToken, bool force = false,
+        bool browserOutput = true)
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
-        if (!GltfModelExporter.HasExtendedSkinInfluences(source, cancellationToken)) return source;
+        if (!force && !GltfModelExporter.HasExtendedSkinInfluences(source, cancellationToken)) return source;
 
-        var extras = SourceExtras(source);
+        var metadataName = browserOutput ? "aweBrowserSkinProjection" : "aweExportSkinProjection";
+        var extras = SourceExtras(source, metadataName);
         var metadata = new JsonArray();
         var result = Snapshot(source);
         result.Meshes.AddRange(source.Meshes);
@@ -68,10 +70,10 @@ internal static class AweBrowserSkinProjection
             metadata.Add(MeshMetadata(source.Meshes[index], index, index, null, cancellationToken));
         }
 
-        extras.Add(MetadataName, new JsonObject
+        extras.Add(metadataName, new JsonObject
         {
             ["version"] = 1,
-            ["policy"] = "legacy-four-slot-browser",
+            ["policy"] = browserOutput ? "legacy-four-slot-browser" : "legacy-four-slot-interchange",
             ["jointIndexPolicy"] = "truncate-and-clamp-to-zero",
             ["weightPolicy"] = "SharpGLTF.VertexJoints4",
             ["meshes"] = metadata
@@ -221,15 +223,16 @@ internal static class AweBrowserSkinProjection
 
     /// <summary>Copies source provenance and rejects a reserved-policy collision before adding projection metadata.</summary>
     /// <param name="source">The unchanged source with optional object-shaped metadata.</param>
+    /// <param name="metadataName">The reserved projection identity for the requested output policy.</param>
     /// <returns>An owned JSON object containing every existing source property.</returns>
     /// <exception cref="InvalidDataException">The source metadata is not an object or already uses the reserved key.</exception>
-    private static JsonObject SourceExtras(ModelDocument source)
+    private static JsonObject SourceExtras(ModelDocument source, string metadataName)
     {
         var extras = source.ExtrasJson is { } json
             ? JsonNode.Parse(json) as JsonObject ?? throw new InvalidDataException("Model source metadata must be an object.")
             : new JsonObject();
-        if (extras.ContainsKey(MetadataName))
-            throw new InvalidDataException("Source metadata already declares the AWE browser skin projection.");
+        if (extras.ContainsKey(metadataName))
+            throw new InvalidDataException("Source metadata already declares the AWE skin projection.");
         return extras;
     }
 }

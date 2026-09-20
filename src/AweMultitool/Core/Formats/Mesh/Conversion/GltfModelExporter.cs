@@ -146,14 +146,15 @@ public static class GltfModelExporter
     /// <summary>Identifies prepared file output that cannot reuse the retained browser's representation.</summary>
     /// <param name="document">The complete prepared model, borrowed without mutation.</param>
     /// <param name="cancellationToken">Cancellation observed while inspecting bindings and node transforms.</param>
-    /// <returns>Whether complete influences, exact transforms or independent clip identities require a separate file representation.</returns>
+    /// <returns>Whether complete influences, repaired attributes, exact transforms or independent clip identities require separate file output.</returns>
     internal static bool RequiresSeparateFileExport(ModelDocument document, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return HasCollidingClipNames(document) ||
             document.SkeletalAnimations.Any(static clip => clip.TransformBases.Count > 0) ||
             HasExtendedSkinInfluences(document, cancellationToken) ||
-            HasNonportableRestTransforms(document, cancellationToken);
+            HasNonportableRestTransforms(document, cancellationToken) ||
+            AweExportAttributeDefaults.RequiresPreparation(document, cancellationToken);
     }
 
     /// <summary>Identifies name collisions for which generated native files must retain independent source clips.</summary>
@@ -198,11 +199,12 @@ public static class GltfModelExporter
         if (retainBrowserProjection || intent != GltfExportIntent.Viewer || document.RequiresLegacyBindExport)
             document = GrannyBindCompatibility.Prepare(document, cancellationToken);
         var bakeAdditiveAlpha = intent != GltfExportIntent.Viewer;
-        if (TryAdaptForSharedExport(document, intent, retainBrowserProjection, out var neutral, cancellationToken))
+        if (TryAdaptForSharedExport(document, intent, retainBrowserProjection, out var neutral,
+            out var legacyProjection, cancellationToken))
         {
             var triangles = SceneValidation.CountSceneTriangles(neutral, cancellationToken);
             if (triangles == 0) return (null, 0);
-            if (retainBrowserProjection && HasExtendedSkinInfluences(document, cancellationToken))
+            if (legacyProjection)
                 AweExportAnimationClips.ValidateMatrixNames(document, cancellationToken);
             if (bakeAdditiveAlpha && neutral.Materials.Any(static material => material.AlphaMode == SceneAlphaMode.Additive))
                 neutral = SceneAdditiveInterchange.Prepare(neutral, cancellationToken);
@@ -297,13 +299,15 @@ public static class GltfModelExporter
     /// <param name="intent">Whether the output serves the retained viewer or ordinary interchange consumers.</param>
     /// <param name="retainBrowserProjection">Whether complete bindings use the retained browser's explicit four-slot projection.</param>
     /// <param name="scene">The immutable shared scene, or null when compatibility output remains required.</param>
+    /// <param name="legacyProjection">Whether successful output retains the toolkit's historical skin and animation policies.</param>
     /// <param name="cancellationToken">Cancellation checked before admission and while copying the source.</param>
     /// <returns>Whether the requested consumer can read the shared representation without changing existing behavior.</returns>
     private static bool TryAdaptForSharedExport(ModelDocument document, GltfExportIntent intent, bool retainBrowserProjection,
-        [NotNullWhen(true)] out SceneDocument? scene, CancellationToken cancellationToken)
+        [NotNullWhen(true)] out SceneDocument? scene, out bool legacyProjection, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         scene = null;
+        legacyProjection = false;
         if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Omt or ModelSourceKind.Granny1 or ModelSourceKind.Granny2))
             return false;
         // Matrix disk output requires the explicitly selected sidecar policy; ordinary interchange stays strict.
@@ -335,21 +339,19 @@ public static class GltfModelExporter
         // ordinary interchange still require their existing representation and failure policies.
         if ((retainBrowserProjection || intent != GltfExportIntent.Viewer) &&
             HasNonportableRestTransforms(document, cancellationToken)) return false;
-        foreach (var mesh in document.Meshes)
-            foreach (var primitive in mesh.Primitives)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                // Missing attribute rows still use the retained writer's defaulting policy.
-                // Triangle recovery must not turn that established tolerance into a new failure.
-                if (primitive.VertexSkin is { } skin && skin.Count != primitive.Vertices.Length ||
-                    primitive.MorphTargets.Any(target => target.Length != primitive.Vertices.Length)) return false;
-            }
-        var projectedSkin = retainBrowserProjection && HasExtendedSkinInfluences(document, cancellationToken);
-        if (projectedSkin)
-            document = AweBrowserSkinProjection.Prepare(document, cancellationToken);
+        var complete = AweExportAttributeDefaults.Prepare(document, cancellationToken);
+        var repairedAttributes = !ReferenceEquals(complete, document);
+        document = complete;
+        var legacyOutput = retainBrowserProjection || intent != GltfExportIntent.Viewer;
+        var extendedSkin = legacyOutput && HasExtendedSkinInfluences(document, cancellationToken);
+        legacyProjection = retainBrowserProjection && extendedSkin ||
+            repairedAttributes && legacyOutput && (retainBrowserProjection || !extendedSkin);
+        if (legacyProjection && document.Skins.Count > 0)
+            document = AweExportSkinProjection.Prepare(document, cancellationToken, force: true,
+                browserOutput: retainBrowserProjection);
         return ModelNeutralSceneAdapter.TryAdaptForExport(document,
             !retainBrowserProjection && intent == GltfExportIntent.Viewer, out scene, out _, cancellationToken,
-            retainLegacyClipOrder: projectedSkin);
+            retainLegacyClipOrder: legacyProjection);
     }
 
     /// <summary>

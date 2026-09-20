@@ -373,7 +373,7 @@ public sealed class SharedGltfExportTests
     /// <param name="influenceCount">Five or ten positive normalized influences.</param>
     /// <param name="matrixAnimation">Whether the final joint retains a raw-matrix channel instead of standard translation.</param>
     /// <returns>A single skinned triangle with a deliberately distinct legacy four-slot projection.</returns>
-    private static ModelDocument FullInfluenceSkin(ModelSourceKind kind, int influenceCount, bool matrixAnimation)
+    internal static ModelDocument FullInfluenceSkin(ModelSourceKind kind, int influenceCount, bool matrixAnimation)
     {
         var document = Skinned(kind);
         var lastNode = influenceCount;

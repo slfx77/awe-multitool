@@ -3,7 +3,7 @@ using Slfx77.Multitool.Media.Models;
 
 namespace AweMultitool.Core.Operations;
 
-/// <summary>Captures a prepared model and the existing CLI interchange or GUI viewer-byte export policy.</summary>
+/// <summary>Captures a prepared model and its CLI interchange or GUI presentation-material export policy.</summary>
 /// <remarks>The caller retains stable input until execution finishes. Preparation owns its source-independent
 /// geometry and textures; this request never reads a later UI selection or acquires an unrelated source.</remarks>
 internal sealed class ModelExportRequest
@@ -21,7 +21,7 @@ internal sealed class ModelExportRequest
         Intent = GltfModelExporter.GetInterchangeIntent(document);
     }
 
-    /// <summary>Captures a GUI preparation, preserving its exact cached viewer GLB or original direct GLB bytes.</summary>
+    /// <summary>Captures a GUI preparation with complete generated skin bindings or exact original GLB bytes.</summary>
     /// <param name="prepared">The completed preparation, retained through deferred encoding and publication.</param>
     /// <param name="outputDirectory">The captured destination directory.</param>
     /// <param name="stem">The caller's existing output stem.</param>
@@ -54,7 +54,7 @@ internal sealed class ModelExportRequest
         Intent = GltfExportIntent.Viewer;
     }
 
-    /// <summary>Gets the interchange model, or null for a prepared viewer-byte export.</summary>
+    /// <summary>Gets the interchange model, or null for a prepared GUI export.</summary>
     public ModelDocument? Document { get; }
     /// <summary>Gets the retained GUI preparation, or null for an interchange model.</summary>
     public ModelPreviewPreparation? Prepared { get; }

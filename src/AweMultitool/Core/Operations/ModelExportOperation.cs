@@ -28,7 +28,7 @@ internal sealed class ModelExportOperation : IExecutableOperation<ModelExportReq
             ? request.SourceContext!.Prepare(source, cancellationToken) : request.Prepared;
         if (preparation is { } prepared)
         {
-            var (bytes, triangles) = prepared.GetGlb(cancellationToken);
+            var (bytes, triangles) = prepared.GetExportGlb(cancellationToken);
             if (bytes is null) return new ModelExportResult(null, triangles);
             var path = GltfExporter.SaveEncoded(bytes, request.OutputDirectory, request.Stem,
                 overwrite: true, cancellationToken);

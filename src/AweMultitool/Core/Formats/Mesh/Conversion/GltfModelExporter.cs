@@ -38,21 +38,41 @@ public static class GltfModelExporter
     ///     Builds a GLB in memory for this tool's own viewer. Returns <c>(null, 0)</c> when the
     ///     document has no geometry.
     /// </summary>
+    /// <param name="document">The complete model retained without mutation during encoding.</param>
+    /// <returns>The browser-compatible bytes and exact triangle count, or no bytes for absent geometry.</returns>
     /// <remarks>
     ///     Additive effects keep their original art and carry a <c>blend: "add"</c> tag, because the
-    ///     viewer reproduces the engine's blending exactly. The on-disk export bakes instead — see
+    ///     viewer reproduces the engine's blending exactly. CLI interchange export bakes instead — see
     ///     <see cref="Save" />.
     /// </remarks>
-    public static (byte[]? GlbBytes, int Triangles) BuildGlbBytes(ModelDocument document)
+    public static (byte[]? GlbBytes, int Triangles) BuildGlbBytes(ModelDocument document) =>
+        EncodePresentation(document, retainBrowserProjection: true, CancellationToken.None);
+
+    /// <summary>Encodes generated GUI exports with complete skin bindings and original presentation materials.</summary>
+    /// <param name="document">The completed source model, including all authored influences.</param>
+    /// <param name="cancellationToken">Cancellation observed throughout shared adaptation and encoding.</param>
+    /// <returns>The complete presentation GLB and exact triangle count, or no bytes for absent geometry.</returns>
+    /// <exception cref="NotSupportedException">A remaining compatibility path would discard skin influences.</exception>
+    internal static (byte[]? GlbBytes, int Triangles) BuildExportGlbBytes(ModelDocument document,
+        CancellationToken cancellationToken) =>
+        EncodePresentation(document, retainBrowserProjection: false, cancellationToken);
+
+    /// <summary>Uses the shared encoder with viewer materials and an explicit browser compatibility policy.</summary>
+    /// <param name="document">The source-independent prepared model.</param>
+    /// <param name="retainBrowserProjection">Whether the browser's established four-slot skin representation is permitted.</param>
+    /// <param name="cancellationToken">Cancellation observed during graph construction and encoding.</param>
+    /// <returns>The owned GLB bytes and exact triangle count, or no bytes for absent geometry.</returns>
+    private static (byte[]? GlbBytes, int Triangles) EncodePresentation(ModelDocument document,
+        bool retainBrowserProjection, CancellationToken cancellationToken)
     {
-        var (model, triangles) = BuildModel(document, GltfExportIntent.Viewer, CancellationToken.None);
+        var (model, triangles) = BuildModel(document, GltfExportIntent.Viewer, retainBrowserProjection, cancellationToken);
         if (model is null)
         {
             return (null, 0);
         }
 
         var intermediate = new GltfDocument(model, "Awe", document.Name, GltfExportIntent.Viewer);
-        return (GltfExporter.Encode(intermediate), triangles);
+        return (GltfExporter.Encode(intermediate, cancellationToken), triangles);
     }
 
     /// <summary>
@@ -63,6 +83,7 @@ public static class GltfModelExporter
     /// <param name="stem">The existing portable output filename stem.</param>
     /// <param name="cancellationToken">Cancellation checked around model construction and at the shared publication boundary.</param>
     /// <returns>The committed path and exact exported triangle count, or no path when geometry is absent.</returns>
+    /// <exception cref="NotSupportedException">A remaining compatibility path would discard skin influences.</exception>
     /// <remarks>
     ///     Additive effects receive their established brightness-as-alpha image approximation.
     ///     Matrix animations retain complete keys in explicit versioned metadata; ordinary consumers
@@ -74,7 +95,7 @@ public static class GltfModelExporter
     {
         cancellationToken.ThrowIfCancellationRequested();
         var intent = GetInterchangeIntent(document);
-        var (model, triangles) = BuildModel(document, intent, cancellationToken);
+        var (model, triangles) = BuildModel(document, intent, retainBrowserProjection: false, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (model is null)
         {
@@ -97,19 +118,42 @@ public static class GltfModelExporter
             ? GltfExportIntent.InterchangeWithMatrixSidecar : GltfExportIntent.Interchange;
     }
 
+    /// <summary>Identifies source bindings that the retained browser's four-slot representation cannot preserve.</summary>
+    /// <param name="document">The complete model captured for preview and export.</param>
+    /// <param name="cancellationToken">Cancellation observed while scanning prepared vertex bindings.</param>
+    /// <returns>Whether any vertex has more than four authored influences.</returns>
+    internal static bool HasExtendedSkinInfluences(ModelDocument document, CancellationToken cancellationToken)
+    {
+        foreach (var mesh in document.Meshes)
+        {
+            foreach (var primitive in mesh.Primitives)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (primitive.VertexSkin is not { } bindings) continue;
+                foreach (var binding in bindings)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (binding.AllInfluences is { Count: > 4 }) return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /// <summary>Uses the shared graph writer for admitted source semantics and retains specialized compatibility output.</summary>
     /// <param name="document">The completed source model, which is never mutated.</param>
     /// <param name="intent">The explicit preview or disk policy, including preserved matrix sidecars when required.</param>
+    /// <param name="retainBrowserProjection">Whether the retained browser's reduced skin representation is permitted.</param>
     /// <param name="cancellationToken">Cancellation observed during shared adaptation and graph construction.</param>
     /// <returns>The owned graph and exact instance triangle count, or no graph for absent geometry.</returns>
     private static (ModelRoot? Model, int Triangles) BuildModel(
-        ModelDocument document, GltfExportIntent intent, CancellationToken cancellationToken)
+        ModelDocument document, GltfExportIntent intent, bool retainBrowserProjection, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
 
         var bakeAdditiveAlpha = intent != GltfExportIntent.Viewer;
-        if (TryAdaptForSharedExport(document, intent, out var neutral, cancellationToken))
+        if (TryAdaptForSharedExport(document, intent, retainBrowserProjection, out var neutral, cancellationToken))
         {
             var triangles = SceneValidation.CountSceneTriangles(neutral, cancellationToken);
             if (triangles == 0) return (null, 0);
@@ -121,6 +165,10 @@ public static class GltfModelExporter
             GltfNormalSmoother.SmoothNormals(graph.Model, cancellationToken);
             return (graph.Model, triangles);
         }
+
+        if (!retainBrowserProjection && HasExtendedSkinInfluences(document, cancellationToken))
+            throw new NotSupportedException(
+                "Complete skin influences cannot be exported through this model's remaining compatibility path.");
 
         if (document.SkeletalAnimations.Any(static clip => clip.MatrixTracks.Count > 0) &&
             document.Skins.Count == 0)
@@ -170,10 +218,11 @@ public static class GltfModelExporter
     /// <summary>Admits ASE, OMT and Granny output while retaining compatibility paths for unadapted geometry and animation semantics.</summary>
     /// <param name="document">The existing game model and its explicit producer.</param>
     /// <param name="intent">Whether the output serves the retained viewer or ordinary interchange consumers.</param>
+    /// <param name="retainBrowserProjection">Whether extra skin sets must use the browser's compatibility writer.</param>
     /// <param name="scene">The immutable shared scene, or null when compatibility output remains required.</param>
     /// <param name="cancellationToken">Cancellation checked before admission and while copying the source.</param>
     /// <returns>Whether the requested consumer can read the shared representation without changing existing behavior.</returns>
-    private static bool TryAdaptForSharedExport(ModelDocument document, GltfExportIntent intent,
+    private static bool TryAdaptForSharedExport(ModelDocument document, GltfExportIntent intent, bool retainBrowserProjection,
         [NotNullWhen(true)] out SceneDocument? scene, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -182,6 +231,7 @@ public static class GltfModelExporter
             return false;
         // The retained browser opens one default scene; legacy output presents the union of source scenes.
         if (document.Scenes.Count > 1) return false;
+        if (retainBrowserProjection && HasExtendedSkinInfluences(document, cancellationToken)) return false;
         // Matrix disk output requires the explicitly selected sidecar policy; ordinary interchange stays strict.
         if (intent == GltfExportIntent.Interchange &&
             document.SkeletalAnimations.Any(static clip => clip.MatrixTracks.Count > 0)) return false;
@@ -227,9 +277,6 @@ public static class GltfModelExporter
                 cancellationToken.ThrowIfCancellationRequested();
                 // Recovery output historically skips invalid triangles while retaining the remaining geometry.
                 if (primitive.Indices.Any(index => (uint)index >= (uint)primitive.Vertices.Length)) return false;
-                // Only the retained browser needs its four-slot projection; disk and native paths retain all influences.
-                if (intent == GltfExportIntent.Viewer && primitive.VertexSkin is { } bindings &&
-                    bindings.Any(static binding => binding.AllInfluences is { Count: > 4 })) return false;
             }
         }
         return ModelNeutralSceneAdapter.TryAdaptForExport(document, out scene, out _, cancellationToken);

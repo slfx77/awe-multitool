@@ -12,18 +12,25 @@ internal sealed class ModelPreviewPreparation
 {
     private readonly object _gate = new();
     private readonly Func<ModelDocument, (byte[]? GlbBytes, int Triangles)> _export;
+    private readonly Func<ModelDocument, CancellationToken, (byte[]? GlbBytes, int Triangles)> _exportForFile;
     private byte[]? _glb;
+    private byte[]? _fileGlb;
     private int _triangles;
+    private int _fileTriangles;
     private bool _exported;
+    private bool _fileExported;
+    private bool? _requiresSeparateExport;
 
     /// <summary>Captures completed parser output or an already validated GLB without allocating converted output.</summary>
     /// <param name="document">Prepared source-independent model, or null for absent geometry/direct GLB input.</param>
     /// <param name="frames">The existing selected animation's frame count.</param>
     /// <param name="sourceGlb">Validated direct GLB bytes, preserved without rebuilding.</param>
     /// <param name="export">Optional writer seam for focused invocation and failure tests; production uses the existing viewer writer.</param>
+    /// <param name="exportForFile">Optional complete-influence writer seam; used only when file output must differ from browser bytes.</param>
     /// <exception cref="ArgumentException">Both a document and direct GLB are supplied.</exception>
     internal ModelPreviewPreparation(ModelDocument? document, int frames, byte[]? sourceGlb = null,
-        Func<ModelDocument, (byte[]? GlbBytes, int Triangles)>? export = null)
+        Func<ModelDocument, (byte[]? GlbBytes, int Triangles)>? export = null,
+        Func<ModelDocument, CancellationToken, (byte[]? GlbBytes, int Triangles)>? exportForFile = null)
     {
         if (document is not null && sourceGlb is not null)
         {
@@ -35,6 +42,7 @@ internal sealed class ModelPreviewPreparation
         _glb = sourceGlb;
         _exported = sourceGlb is not null || document is null;
         _export = export ?? GltfModelExporter.BuildGlbBytes;
+        _exportForFile = exportForFile ?? GltfModelExporter.BuildExportGlbBytes;
     }
 
     /// <summary>Gets the complete prepared document for native admission and texture export.</summary>
@@ -49,7 +57,7 @@ internal sealed class ModelPreviewPreparation
     internal int Frames { get; }
     /// <summary>Gets whether preparation produced a document or direct GLB, before backend-specific geometry admission.</summary>
     internal bool HasContent => Document is not null || _glb is not null;
-    /// <summary>Gets the prepared scene count, updated to the existing writer's exact count after successful export.</summary>
+    /// <summary>Gets the prepared scene count, updated to the browser writer's exact count after successful encoding.</summary>
     internal int Triangles => Volatile.Read(ref _triangles);
 
     /// <summary>Imports a self-contained GLB once while preserving its exact bytes for existing export and explicit fallback.</summary>
@@ -86,7 +94,7 @@ internal sealed class ModelPreviewPreparation
 
     /// <summary>Runs the existing viewer GLB writer only when requested and retains successful output for this selection.</summary>
     /// <param name="cancellationToken">Checked before entry and around the synchronous writer, including cached reads.</param>
-    /// <returns>The original viewer/export bytes and triangle count; null bytes preserve the writer's no-geometry result.</returns>
+    /// <returns>The browser representation and triangle count; null bytes preserve the writer's no-geometry result.</returns>
     /// <exception cref="OperationCanceledException">The caller's token is canceled before output is published.</exception>
     /// <remarks>The synchronous writer is not interrupted internally. Its caller awaits completion before releasing
     /// preparation work. Concurrent requests serialize through one gate; a waiting request checks cancellation when
@@ -106,6 +114,35 @@ internal sealed class ModelPreviewPreparation
                 _exported = true;
             }
             return (_glb, _triangles);
+        }
+    }
+
+    /// <summary>Retains all generated skin influences while preserving GUI materials and exact original GLB bytes.</summary>
+    /// <param name="cancellationToken">Cancellation checked on cached reads and passed through complete-influence encoding.</param>
+    /// <returns>The file representation and its own exact triangle count, or no bytes for absent geometry.</returns>
+    /// <exception cref="OperationCanceledException">Cancellation occurs before a completed result can be cached.</exception>
+    /// <exception cref="NotSupportedException">A remaining compatibility path cannot preserve complete skin influences.</exception>
+    /// <remarks>Ordinary models and original GLBs reuse the browser cache. Extended bindings get at most one
+    /// additional successful result for the retained preparation. Both writers serialize through the same gate;
+    /// failed or canceled attempts can be retried without replacing either successful cache or the source document.</remarks>
+    internal (byte[]? Glb, int Triangles) GetExportGlb(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (Document is null) return GetGlb(cancellationToken);
+            _requiresSeparateExport ??= GltfModelExporter.HasExtendedSkinInfluences(Document, cancellationToken);
+            if (!_requiresSeparateExport.Value) return GetGlb(cancellationToken);
+            if (!_fileExported)
+            {
+                var result = _exportForFile(Document, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                _fileGlb = result.GlbBytes;
+                _fileTriangles = result.Triangles;
+                _fileExported = true;
+            }
+            return (_fileGlb, _fileTriangles);
         }
     }
 }

@@ -8,6 +8,9 @@ namespace AweMultitool.Core.Formats.Granny;
 /// <summary>Keeps historical glTF bind approximations separate from Granny's decoded native transforms.</summary>
 internal static class GrannyBindCompatibility
 {
+    private const string UnresolvedBindLimitation =
+        "An original Granny bind has no usable affine inverse; only its historical projected bind can be exported.";
+
     /// <summary>Computes the existing diagonal-scale fallback without modifying the authored matrix.</summary>
     /// <param name="source">A source scale/shear matrix in row-vector convention.</param>
     /// <returns>The original decomposable matrix, its decomposable diagonal, or the existing identity fallback.</returns>
@@ -104,9 +107,125 @@ internal static class GrannyBindCompatibility
                 result.SkeletalAnimations.Add(projected);
         }
         result.Diagnostics.AddRange(source.Diagnostics);
-        result.NativePreviewLimitations.AddRange(source.NativePreviewLimitations);
+        var resolvedBind = ResolvesRecordedBinds(source, result, extras, cancellationToken);
+        foreach (var limitation in source.NativePreviewLimitations)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!resolvedBind || limitation != UnresolvedBindLimitation)
+                result.NativePreviewLimitations.Add(limitation);
+        }
         cancellationToken.ThrowIfCancellationRequested();
         return result;
+    }
+
+    /// <summary>Recognizes only recorded unresolved binds whose actual projected joint paths and inverse palettes are usable.</summary>
+    /// <param name="source">The original model that remains inadmissible for exact native presentation.</param>
+    /// <param name="projected">The export snapshot after every explicit local and inverse-bind override.</param>
+    /// <param name="extras">Source provenance retained in the snapshot without modification.</param>
+    /// <param name="cancellationToken">Cancellation checked throughout hierarchy and joint validation.</param>
+    /// <returns>Whether the specific unresolved-bind limitation was resolved for export; unknown or incomplete evidence retains it.</returns>
+    private static bool ResolvesRecordedBinds(ModelDocument source, ModelDocument projected, JsonObject extras,
+        CancellationToken cancellationToken)
+    {
+        if (!source.RequiresLegacyBindExport || !source.NativePreviewLimitations.Contains(UnresolvedBindLimitation) ||
+            extras["aweGrannyUnresolvedBind"] is not JsonObject record ||
+            record["version"] is not JsonValue version || !version.TryGetValue<int>(out var revision) || revision != 1 ||
+            record["nodes"] is not JsonArray { Count: > 0 } entries) return false;
+        var parents = Enumerable.Repeat(-1, projected.Nodes.Count).ToArray();
+        for (var index = 0; index < projected.Nodes.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var child in projected.Nodes[index].ChildNodeIndices)
+            {
+                if ((uint)child >= (uint)parents.Length || parents[child] != -1) return false;
+                parents[child] = index;
+            }
+        }
+        foreach (var entry in entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (entry is not JsonObject item || item["node"] is not JsonValue nodeValue ||
+                !nodeValue.TryGetValue<int>(out var node) || (uint)node >= (uint)projected.Nodes.Count ||
+                !TryMatrix(item["sourceWorld"], out var originalWorld) ||
+                SceneAffineTransform.TryInvert(originalWorld, out _) ||
+                !TryMatrix(item["projectedWorld"], out var projectedWorld) ||
+                !TryMatrix(item["projectedInverse"], out var recordedInverse) ||
+                !Gr2ModelBuilder.TryResolveInverseBind(projectedWorld, recordedInverse, out var verifiedInverse) ||
+                verifiedInverse != recordedInverse)
+                return false;
+            var found = false;
+            foreach (var skin in projected.Skins)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                for (var joint = 0; joint < skin.JointNodeIndices.Length; joint++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (skin.JointNodeIndices[joint] != node) continue;
+                    if ((uint)joint >= (uint)skin.InverseBindMatrices.Length || skin.InverseBindMatrices[joint] != recordedInverse ||
+                        !HasProjectedJointPath(source, projected, parents, skin, node, recordedInverse, cancellationToken))
+                        return false;
+                    found = true;
+                }
+            }
+            if (!found) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Verifies an actual projected GR2 joint world against its recorded inverse within the decoded skeleton.</summary>
+    /// <param name="source">The original hierarchy, borrowed for comparison only.</param>
+    /// <param name="projected">The hierarchy with explicit compatibility transforms applied.</param>
+    /// <param name="parents">The unambiguous parent of every node, or minus one for roots.</param>
+    /// <param name="skin">The complete palette whose joint nodes have explicit animated TRS parents.</param>
+    /// <param name="node">The recorded unresolved joint.</param>
+    /// <param name="inverse">The projected inverse recorded by the source builder.</param>
+    /// <param name="cancellationToken">Cancellation checked for each ancestor.</param>
+    /// <returns>False for unknown skeleton layouts, unchanged paths, cycles or a bind that still disagrees with the actual projection.</returns>
+    /// <remarks>Model placement and Y-up conversion sit outside the skeleton-relative inverse-bind domain.
+    /// The production GR2 layout pairs each raw scale/shear joint with an animated TRS parent; limiting traversal
+    /// to those pairs also handles multiple skeleton roots without treating placement as part of a bone bind.</remarks>
+    private static bool HasProjectedJointPath(ModelDocument source, ModelDocument projected, int[] parents, ModelSkin skin,
+        int node, Matrix4x4 inverse, CancellationToken cancellationToken)
+    {
+        var skeleton = new HashSet<int>();
+        foreach (var joint in skin.JointNodeIndices)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if ((uint)joint >= (uint)parents.Length) return false;
+            var parent = parents[joint];
+            if (parent < 0 || projected.Nodes[joint].LocalTrs is not null || projected.Nodes[parent].LocalTrs is null) return false;
+            skeleton.Add(joint);
+            skeleton.Add(parent);
+        }
+        var changed = false;
+        var originalWorld = Matrix4x4.Identity;
+        var projectedWorld = Matrix4x4.Identity;
+        for (var depth = 0; node >= 0 && skeleton.Contains(node); depth++, node = parents[node])
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (depth >= parents.Length || !SceneAffineTransform.TryInvert(projected.Nodes[node].Transform, out _)) return false;
+            originalWorld *= source.Nodes[node].Transform;
+            projectedWorld *= projected.Nodes[node].Transform;
+            changed |= source.Nodes[node].Transform != projected.Nodes[node].Transform;
+        }
+        return changed && !SceneAffineTransform.TryInvert(originalWorld, out _) &&
+            Gr2ModelBuilder.TryResolveInverseBind(projectedWorld, inverse, out var verified) && verified == inverse;
+    }
+
+    /// <summary>Reads complete finite affine matrices from the internal versioned bind-provenance record.</summary>
+    /// <param name="value">Sixteen numeric row-vector components.</param>
+    /// <param name="matrix">The validated matrix on success, otherwise the default matrix.</param>
+    /// <returns>Whether the record is complete and represents a finite affine matrix.</returns>
+    private static bool TryMatrix(JsonNode? value, out Matrix4x4 matrix)
+    {
+        matrix = default;
+        if (value is not JsonArray { Count: 16 } components) return false;
+        Span<float> values = stackalloc float[16];
+        for (var index = 0; index < values.Length; index++)
+            if (components[index] is not JsonValue component || !component.TryGetValue<float>(out values[index])) return false;
+        matrix = new Matrix4x4(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7],
+            values[8], values[9], values[10], values[11], values[12], values[13], values[14], values[15]);
+        return SceneAffineTransform.IsFiniteAffine(matrix);
     }
 
     /// <summary>Records historical model-placement projection without replacing the exact native placement.</summary>
@@ -158,8 +277,8 @@ internal static class GrannyBindCompatibility
             ["projectedInverse"] = Matrix(projectedInverse) });
         document.ExtrasJson = SceneJson.Serialize(extras);
         document.RequiresLegacyBindExport = true;
-        const string limitation = "An original Granny bind has no usable affine inverse; only its historical projected bind can be exported.";
-        if (!document.NativePreviewLimitations.Contains(limitation)) document.NativePreviewLimitations.Add(limitation);
+        if (!document.NativePreviewLimitations.Contains(UnresolvedBindLimitation))
+            document.NativePreviewLimitations.Add(UnresolvedBindLimitation);
     }
 
     /// <summary>Checks explicit source overrides without allocating a compatibility snapshot for ordinary models.</summary>

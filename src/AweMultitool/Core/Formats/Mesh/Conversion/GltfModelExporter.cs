@@ -200,7 +200,7 @@ public static class GltfModelExporter
             document = GrannyBindCompatibility.Prepare(document, cancellationToken);
         var bakeAdditiveAlpha = intent != GltfExportIntent.Viewer;
         if (TryAdaptForSharedExport(document, intent, retainBrowserProjection, out var neutral,
-            out var legacyProjection, cancellationToken))
+            out var legacyProjection, out var presentationSource, cancellationToken))
         {
             var triangles = SceneValidation.CountSceneTriangles(neutral, cancellationToken);
             if (triangles == 0) return (null, 0);
@@ -209,7 +209,7 @@ public static class GltfModelExporter
             if (bakeAdditiveAlpha && neutral.Materials.Any(static material => material.AlphaMode == SceneAlphaMode.Additive))
                 neutral = SceneAdditiveInterchange.Prepare(neutral, cancellationToken);
             var graph = SceneGltfBuilder.Build(neutral, intent, cancellationToken);
-            AweGltfPresentationMetadata.Apply(graph.Model, document, !bakeAdditiveAlpha, cancellationToken);
+            AweGltfPresentationMetadata.Apply(graph.Model, presentationSource, !bakeAdditiveAlpha, cancellationToken);
             if (retainBrowserProjection || intent != GltfExportIntent.Viewer || !HasCollidingClipNames(document))
                 AweGltfMatrixMetadata.Apply(graph.Model, cancellationToken);
             GltfNormalSmoother.SmoothNormals(graph.Model, cancellationToken);
@@ -300,14 +300,17 @@ public static class GltfModelExporter
     /// <param name="retainBrowserProjection">Whether complete bindings use the retained browser's explicit four-slot projection.</param>
     /// <param name="scene">The immutable shared scene, or null when compatibility output remains required.</param>
     /// <param name="legacyProjection">Whether successful output retains the toolkit's historical skin and animation policies.</param>
+    /// <param name="presentationSource">The projected source-indexed hierarchy whose compatibility tags match the exported placements.</param>
     /// <param name="cancellationToken">Cancellation checked before admission and while copying the source.</param>
     /// <returns>Whether the requested consumer can read the shared representation without changing existing behavior.</returns>
     private static bool TryAdaptForSharedExport(ModelDocument document, GltfExportIntent intent, bool retainBrowserProjection,
-        [NotNullWhen(true)] out SceneDocument? scene, out bool legacyProjection, CancellationToken cancellationToken)
+        [NotNullWhen(true)] out SceneDocument? scene, out bool legacyProjection, out ModelDocument presentationSource,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         scene = null;
         legacyProjection = false;
+        presentationSource = document;
         if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Omt or ModelSourceKind.Granny1 or ModelSourceKind.Granny2))
             return false;
         // Matrix disk output requires the explicitly selected sidecar policy; ordinary interchange stays strict.
@@ -335,10 +338,6 @@ public static class GltfModelExporter
                 }
             }
         }
-        // Generated GUI files can retain exact native rest matrices. The retained browser and
-        // ordinary interchange still require their existing representation and failure policies.
-        if ((retainBrowserProjection || intent != GltfExportIntent.Viewer) &&
-            HasNonportableRestTransforms(document, cancellationToken)) return false;
         var complete = AweExportAttributeDefaults.Prepare(document, cancellationToken);
         var repairedAttributes = !ReferenceEquals(complete, document);
         document = complete;
@@ -349,6 +348,15 @@ public static class GltfModelExporter
         if (legacyProjection && document.Skins.Count > 0)
             document = AweExportSkinProjection.Prepare(document, cancellationToken, force: true,
                 browserOutput: retainBrowserProjection);
+        // Native files retain original local matrices. Historical rigid output can instead use
+        // exact composed world placements when every emitted transform fits ordinary glTF.
+        if (legacyOutput && HasNonportableRestTransforms(document, cancellationToken))
+        {
+            var recovered = AweExportGeometry.Prepare(document, cancellationToken);
+            if (!AweRigidExportProjection.TryPrepare(recovered, out var projected, cancellationToken)) return false;
+            document = projected;
+        }
+        presentationSource = document;
         return ModelNeutralSceneAdapter.TryAdaptForExport(document,
             !retainBrowserProjection && intent == GltfExportIntent.Viewer, out scene, out _, cancellationToken,
             retainLegacyClipOrder: legacyProjection);

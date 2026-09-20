@@ -168,9 +168,9 @@ public sealed class SharedGltfRestExportTests
         if (Directory.Exists(output.Root)) Assert.Empty(Directory.GetFiles(output.Root));
     }
 
-    /// <summary>Legacy rigid flattening can emit a valid world matrix when two individually invalid local shears cancel.</summary>
+    /// <summary>Shared export retains valid composed rigid placement when two individually invalid local shears cancel.</summary>
     [Fact]
-    public void LegacyRigidCancelingShearsRemainExportable()
+    public void RigidCancelingShearsUseSharedExport()
     {
         using var output = new ModelExportTestDirectory();
         var token = TestContext.Current.CancellationToken;
@@ -185,8 +185,9 @@ public sealed class SharedGltfRestExportTests
         foreach (var bytes in new[] { browser.GlbBytes!, disk })
         {
             var graph = ModelRoot.ParseGLB(bytes);
-            Assert.Null(graph.Extras?["multitoolSceneSource"]);
-            Assert.Equal(Matrix4x4.Identity, Assert.Single(graph.LogicalNodes).LocalMatrix);
+            Assert.NotNull(graph.Extras?["multitoolSceneSource"]);
+            Assert.NotNull(graph.Extras?["aweRigidExportProjection"]);
+            Assert.Equal(Matrix4x4.Identity, Assert.Single(graph.DefaultScene.VisualChildren).LocalMatrix);
             var scene = Reopen(source, bytes);
             var evaluator = new ScenePoseEvaluator(scene, token);
             var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, token);

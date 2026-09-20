@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Nodes;
 using AweMultitool.Core.BinaryIO;
+using AweMultitool.Core.Formats.Granny;
 using SharpGLTF.Geometry;
 using SharpGLTF.Geometry.VertexTypes;
 using SharpGLTF.Materials;
@@ -180,6 +181,8 @@ public static class GltfModelExporter
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
 
+        if (retainBrowserProjection || intent != GltfExportIntent.Viewer)
+            document = GrannyBindCompatibility.Prepare(document, cancellationToken);
         var bakeAdditiveAlpha = intent != GltfExportIntent.Viewer;
         if (TryAdaptForSharedExport(document, intent, retainBrowserProjection, out var neutral, cancellationToken))
         {
@@ -215,7 +218,9 @@ public static class GltfModelExporter
         // takes an entirely separate path. Everything below is the rigid, flattening path unchanged.
         if (document.Skins.Count > 0)
         {
-            return BuildSkinnedModel(document, scene, materials);
+            var skinned = BuildSkinnedModel(document, scene, materials);
+            PreserveSourceExtras(skinned.Model, document, cancellationToken);
+            return skinned;
         }
 
         var totalTriangles = 0;
@@ -239,8 +244,33 @@ public static class GltfModelExporter
 
         var model = scene.ToGltf2();
         AddMorphAnimation(model, document);
+        PreserveSourceExtras(model, document, cancellationToken);
         GltfNormalSmoother.SmoothNormals(model, cancellationToken);
         return (model, totalTriangles);
+    }
+
+    /// <summary>Retains explicit source and compatibility provenance when an unadapted model uses the existing writer.</summary>
+    /// <param name="model">The generated graph, or null when the source has no exportable geometry.</param>
+    /// <param name="document">The model carrying optional object-shaped source metadata.</param>
+    /// <param name="cancellationToken">Cancellation checked before parsing and for each copied property.</param>
+    /// <exception cref="InvalidDataException">Metadata is not object-shaped or collides with generated metadata.</exception>
+    private static void PreserveSourceExtras(ModelRoot? model, ModelDocument document, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (model is null || document.ExtrasJson is not { } json) return;
+        var source = JsonNode.Parse(json) as JsonObject
+            ?? throw new InvalidDataException("Model source metadata must be an object.");
+        if (model.Extras is not null && model.Extras is not JsonObject)
+            throw new InvalidDataException("Generated model metadata must be an object.");
+        var extras = model.Extras as JsonObject ?? new JsonObject();
+        foreach (var property in source)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (extras.ContainsKey(property.Key))
+                throw new InvalidDataException($"Source metadata collides with generated '{property.Key}' metadata.");
+            extras.Add(property.Key, property.Value?.DeepClone());
+        }
+        model.Extras = extras;
     }
 
     /// <summary>Admits ASE, OMT and Granny output while retaining compatibility paths for unadapted geometry and animation semantics.</summary>

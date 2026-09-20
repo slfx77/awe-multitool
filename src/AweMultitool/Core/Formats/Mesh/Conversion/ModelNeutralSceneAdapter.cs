@@ -124,10 +124,7 @@ internal static class ModelNeutralSceneAdapter
         }
         var candidate = new SceneDocument(SourceFormat(document.SourceKind), document.Name, scenes, nodes, meshes,
             materials, images, samplers, animations, sourceIdentity: document.SourceIdentity, skins: skins,
-            extrasJson: document.AnimationSourceIdentity is { } animationSource ? SceneJson.Serialize(new JsonObject
-            {
-                ["aweAnimationSource"] = animationSource
-            }) : null, diagnostics: document.Diagnostics);
+            extrasJson: DocumentExtras(document), diagnostics: document.Diagnostics);
         if (prepareForExport) candidate = AweExportSceneUnion.Prepare(candidate, document.Scenes.Count == 0, cancellationToken);
         SceneValidation.Validate(candidate, cancellationToken);
         if (requireNativePresentation)
@@ -149,6 +146,25 @@ internal static class ModelNeutralSceneAdapter
         }
         scene = candidate;
         return true;
+    }
+
+    /// <summary>Combines source provenance with the separately selected animation identity.</summary>
+    /// <param name="document">The model whose object-shaped metadata is copied.</param>
+    /// <returns>Owned JSON metadata, or null when the model declares none.</returns>
+    /// <exception cref="InvalidDataException">Source metadata is not an object or collides with the animation identity.</exception>
+    private static string? DocumentExtras(ModelDocument document)
+    {
+        if (document.ExtrasJson is null && document.AnimationSourceIdentity is null) return null;
+        var extras = document.ExtrasJson is { } json
+            ? JsonNode.Parse(json) as JsonObject ?? throw new InvalidDataException("Model source metadata must be an object.")
+            : new JsonObject();
+        if (document.AnimationSourceIdentity is { } animationSource)
+        {
+            if (extras.ContainsKey("aweAnimationSource"))
+                throw new InvalidDataException("Source metadata already declares an animation source.");
+            extras.Add("aweAnimationSource", animationSource);
+        }
+        return SceneJson.Serialize(extras);
     }
 
     /// <summary>Identifies unsupported semantics before any source arrays are copied or discarded.</summary>

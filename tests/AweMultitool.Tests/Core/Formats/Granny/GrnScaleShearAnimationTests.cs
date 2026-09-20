@@ -110,7 +110,7 @@ public sealed class GrnScaleShearAnimationTests
     /// <param name="first">The first raw scale/shear matrix.</param>
     /// <param name="last">The final raw scale/shear matrix.</param>
     /// <returns>A semantic file whose track payload is consumed by the production decoder.</returns>
-    private static GrannyFile Source(uint degree, Matrix4x4 first, Matrix4x4 last)
+    internal static GrannyFile Source(uint degree, Matrix4x4 first, Matrix4x4 last)
     {
         var payload = new byte[checked((int)GrnAnimation.TrackPayloadLength(1, 1, 2))];
         BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(5 * 4), degree);

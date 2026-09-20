@@ -196,8 +196,15 @@ public static class Gr2ModelBuilder
             return null;
         }
 
-        var placementTransform = FindMember(model, "InitialPlacement") is { } member
-            ? ReadTransform(member).Matrix
+        var sourcePlacement = FindMember(model, "InitialPlacement") is { } member
+            ? ReadTransform(member)
+            : null;
+        // Model placement and root-track rebasing retain their existing compatibility boundary.
+        // Bone bind shear below is exact; a changed placement is recorded and cannot claim native fidelity.
+        var placementTransform = sourcePlacement is { } placementData
+            ? GrannyBindCompatibility.ScaleShear(placementData.ScaleShear) *
+              Matrix4x4.CreateFromQuaternion(placementData.Rotation) *
+              Matrix4x4.CreateTranslation(placementData.Translation)
             : Matrix4x4.Identity;
 
         SkeletonNodes? skeletonNodes = null;
@@ -222,7 +229,10 @@ public static class Gr2ModelBuilder
                 // motion, while this inverse-bind local cancels that bone at the rest pose.
                 Transform = built.RigidBone is { } rigidBone
                     ? skeleton!.Inverse[rigidBone]
-                    : Matrix4x4.Identity
+                    : Matrix4x4.Identity,
+                LegacyExportTransform = built.RigidBone is { } legacyBone &&
+                    skeleton!.LegacyInverse[legacyBone] != skeleton.Inverse[legacyBone]
+                    ? skeleton.LegacyInverse[legacyBone] : null
             });
             var meshNode = context.Document.Nodes.Count - 1;
             if (built.RigidBone is { } bone)
@@ -255,7 +265,12 @@ public static class Gr2ModelBuilder
 
         placement.ChildNodeIndices.AddRange(meshNodes);
         context.Document.Nodes.Add(placement);
-        return context.Document.Nodes.Count - 1;
+        var placementIndex = context.Document.Nodes.Count - 1;
+        if (sourcePlacement is { } authoredPlacement && authoredPlacement.Matrix != placementTransform)
+        {
+            GrannyBindCompatibility.RecordPlacement(context.Document, placementIndex, authoredPlacement.Matrix, placementTransform);
+        }
+        return placementIndex;
     }
 
     private static BuiltMesh? BuildMesh(
@@ -628,6 +643,7 @@ public static class Gr2ModelBuilder
         }
 
         var world = new Matrix4x4[bones.Length];
+        var legacyWorld = new Matrix4x4[bones.Length];
         var state = new byte[bones.Length];
         for (var index = 0; index < bones.Length; index++)
         {
@@ -635,16 +651,21 @@ public static class Gr2ModelBuilder
         }
 
         var inverse = new Matrix4x4[bones.Length];
+        var legacyInverse = new Matrix4x4[bones.Length];
         for (var index = 0; index < bones.Length; index++)
         {
             if (!TryResolveInverseBind(world[index], bones[index].StoredInverse, out inverse[index]))
             {
                 throw Invalid(skeleton.Tree, $"bone '{bones[index].Name}' has a singular or non-affine bind matrix");
             }
+            if (!TryResolveInverseBind(legacyWorld[index], bones[index].StoredInverse, out legacyInverse[index]))
+            {
+                throw Invalid(skeleton.Tree, $"bone '{bones[index].Name}' has a singular or non-affine legacy export bind matrix");
+            }
         }
 
         return new SkeletonData(
-            ReadString(skeleton, "Name") ?? "skeleton", bones, world, inverse, unique);
+            ReadString(skeleton, "Name") ?? "skeleton", bones, world, inverse, legacyInverse, unique);
 
         Matrix4x4 ComputeWorld(int index)
         {
@@ -659,10 +680,19 @@ public static class Gr2ModelBuilder
             }
 
             state[index] = 1;
-            var local = bones[index].Transform.Matrix;
-            world[index] = bones[index].Parent >= 0
-                ? local * ComputeWorld(bones[index].Parent)
-                : local;
+            var transform = bones[index].Transform;
+            var legacyLocal = GrannyBindCompatibility.ScaleShear(transform.ScaleShear) *
+                Matrix4x4.CreateFromQuaternion(transform.Rotation) * Matrix4x4.CreateTranslation(transform.Translation);
+            if (bones[index].Parent >= 0)
+            {
+                world[index] = transform.Matrix * ComputeWorld(bones[index].Parent);
+                legacyWorld[index] = legacyLocal * legacyWorld[bones[index].Parent];
+            }
+            else
+            {
+                world[index] = transform.Matrix;
+                legacyWorld[index] = legacyLocal;
+            }
             state[index] = 2;
             return world[index];
         }
@@ -711,10 +741,13 @@ public static class Gr2ModelBuilder
         for (var index = 0; index < skeleton.Bones.Length; index++)
         {
             joints[index] = document.Nodes.Count;
+            var scaleShear = skeleton.Bones[index].Transform.ScaleShear;
+            var legacyScaleShear = GrannyBindCompatibility.ScaleShear(scaleShear);
             document.Nodes.Add(new ModelNode
             {
                 Name = context.NodeName($"{skeleton.Bones[index].Name}_scaleShear"),
-                Transform = skeleton.Bones[index].Transform.ScaleShear
+                Transform = scaleShear,
+                LegacyExportTransform = legacyScaleShear != scaleShear ? legacyScaleShear : null
             });
             document.Nodes[animated[index]].ChildNodeIndices.Add(joints[index]);
         }
@@ -739,6 +772,8 @@ public static class Gr2ModelBuilder
             Name = string.IsNullOrWhiteSpace(skeleton.Name) ? $"{modelName}_skeleton" : skeleton.Name,
             JointNodeIndices = joints,
             InverseBindMatrices = skeleton.Inverse,
+            LegacyExportInverseBindMatrices = skeleton.LegacyInverse.SequenceEqual(skeleton.Inverse)
+                ? null : skeleton.LegacyInverse,
             SkeletonRootNodeIndex = roots.Count > 0 ? roots[0] : null
         });
         return new SkeletonNodes(
@@ -1083,7 +1118,6 @@ public static class Gr2ModelBuilder
         }
 
         var rotation = NormalizeOrIdentity(rawRotation);
-        scaleShear = TrsRepresentable(scaleShear);
         var matrix = scaleShear * Matrix4x4.CreateFromQuaternion(rotation) *
                      Matrix4x4.CreateTranslation(translation);
         return new TransformData(translation, rotation, scaleShear, matrix);
@@ -1218,17 +1252,6 @@ public static class Gr2ModelBuilder
     private static string? ReadString(Gr2Object value, string name)
     {
         return FindMember(value, name)?.ReadString();
-    }
-
-    private static Matrix4x4 TrsRepresentable(Matrix4x4 scaleShear)
-    {
-        if (Matrix4x4.Decompose(scaleShear, out _, out _, out _))
-        {
-            return scaleShear;
-        }
-
-        var diagonal = Matrix4x4.CreateScale(scaleShear.M11, scaleShear.M22, scaleShear.M33);
-        return Matrix4x4.Decompose(diagonal, out _, out _, out _) ? diagonal : Matrix4x4.Identity;
     }
 
     private static Quaternion NormalizeOrIdentity(Quaternion value)
@@ -1606,6 +1629,7 @@ public static class Gr2ModelBuilder
         BoneData[] Bones,
         Matrix4x4[] World,
         Matrix4x4[] Inverse,
+        Matrix4x4[] LegacyInverse,
         Dictionary<string, int> UniqueNames);
 
     private sealed record BoneData(

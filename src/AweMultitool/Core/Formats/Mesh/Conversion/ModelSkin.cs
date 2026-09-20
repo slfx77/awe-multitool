@@ -17,6 +17,10 @@ public sealed class ModelSkin
     /// <summary>The inverse bind matrix for each joint, parallel to <see cref="JointNodeIndices" />.</summary>
     public required Matrix4x4[] InverseBindMatrices { get; init; }
 
+    /// <summary>Optional historical Granny inverse binds paired with projected browser/interchange rest transforms.</summary>
+    /// <remarks>Native preparation and generated native file export retain the complete authored bind hierarchy.</remarks>
+    public Matrix4x4[]? LegacyExportInverseBindMatrices { get; init; }
+
     /// <summary>The node the skeleton is rooted at, when one is distinguished.</summary>
     public int? SkeletonRootNodeIndex { get; init; }
 }

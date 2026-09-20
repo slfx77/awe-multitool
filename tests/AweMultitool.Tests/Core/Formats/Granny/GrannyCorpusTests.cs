@@ -45,8 +45,8 @@ public sealed class GrannyCorpusTests(TestPaths paths)
 
     /// <summary>
     ///     A model with authored bind shear exports. Granny stores a symmetric scale-shear the engine applies
-    ///     as a raw matrix, but glTF node transforms may not carry shear; the reader keeps the per-axis scale
-    ///     and drops the shear so the mesh still exports rather than being rejected. <c>SBWet_Model</c> is the
+    ///     as a raw matrix. Native data retains it while the compatibility export uses the separately retained
+    ///     per-axis approximation and matching inverse binds. <c>SBWet_Model</c> is the
     ///     only shear-bearing model in the corpus.
     /// </summary>
     [CorpusFact]

@@ -337,30 +337,7 @@ public sealed class GrnModelBuilderTests
         BinaryPrimitives.WriteSingleLittleEndian(bone.AsSpan(32), 0.1f);
         BinaryPrimitives.WriteSingleLittleEndian(bone.AsSpan(48), 0.1f);
         BinaryPrimitives.WriteSingleLittleEndian(bone.AsSpan(64), 0.7f);
-        var file = new GrannyFile
-        {
-            Name = "affine-bind.grn",
-            Sections = [new GrannySection
-            {
-                Tag = GrannyFile.BodySectionTag,
-                Records =
-                [
-                    Record(0x0506, bone),
-                    Record(0x0602, descendants: 4),
-                    Record(0x0601, descendants: 3),
-                    Record(0x0801, FloatPayload(0, 0, 0, 1, 0, 0, 0, 1, 0)),
-                    Record(0x0901, UIntPayload(0, 1, 2, 0, 1, 2)),
-                    Record(0x0702, new byte[12]),
-                    Record(0x0d01, descendants: 2),
-                    Record(0x0d00, descendants: 1),
-                    Record(0x0d02, FloatPayload(1, 1, 1, 1)),
-                    Record(0x0c03, UIntPayload(1), 1),
-                    Record(0x0c0a, UIntPayload(0)),
-                    Record(0x0e02, UIntPayload(0, 1), 1),
-                    Record(0x0e06, UIntPayload(1, 0))
-                ]
-            }]
-        };
+        var file = BoneModel([bone]);
 
         var document = GrnModelBuilder.Build(file, "affine-bind");
         Assert.NotNull(document);
@@ -378,6 +355,8 @@ public sealed class GrnModelBuilderTests
         }
         Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out _, out var reason,
             TestContext.Current.CancellationToken), reason);
+        Assert.All(document.Nodes, static node => Assert.Null(node.LegacyExportTransform));
+        Assert.Null(skin.LegacyExportInverseBindMatrices);
     }
 
     [Fact]
@@ -489,7 +468,10 @@ public sealed class GrnModelBuilderTests
         return payload;
     }
 
-    private static byte[] BonePayload(uint parent)
+    /// <summary>Creates a real-layout bone payload with identity rotation and scale/shear.</summary>
+    /// <param name="parent">The source bone's parent index; self references denote roots.</param>
+    /// <returns>The mutable 68-byte payload for focused source-record tests.</returns>
+    internal static byte[] BonePayload(uint parent)
     {
         var payload = new byte[68];
         BinaryPrimitives.WriteUInt32LittleEndian(payload, parent);
@@ -499,4 +481,34 @@ public sealed class GrnModelBuilderTests
         BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(64), 1);
         return payload;
     }
+
+    /// <summary>Reuses the affine-bind triangle fixture with caller-owned source bones and optional actual animation records.</summary>
+    /// <param name="bones">The complete ordered 0506 payloads; the triangle binds to source bone zero.</param>
+    /// <param name="animation">Optional already-encoded animation records to append to the model.</param>
+    /// <returns>A semantic Granny source consumed by the production model builder.</returns>
+    internal static GrannyFile BoneModel(byte[][] bones, GrannyFile? animation = null) => new()
+    {
+        Name = "affine-bind.grn",
+        Sections = [new GrannySection
+        {
+            Tag = GrannyFile.BodySectionTag,
+            Records =
+            [
+                .. bones.Select(static bone => Record(0x0506, bone)),
+                Record(0x0602, descendants: 4),
+                Record(0x0601, descendants: 3),
+                Record(0x0801, FloatPayload(0, 0, 0, 1, 0, 0, 0, 1, 0)),
+                Record(0x0901, UIntPayload(0, 1, 2, 0, 1, 2)),
+                Record(0x0702, new byte[12]),
+                Record(0x0d01, descendants: 2),
+                Record(0x0d00, descendants: 1),
+                Record(0x0d02, FloatPayload(1, 1, 1, 1)),
+                Record(0x0c03, UIntPayload(1), 1),
+                Record(0x0c0a, UIntPayload(0)),
+                Record(0x0e02, UIntPayload(0, 1), 1),
+                Record(0x0e06, UIntPayload(1, 0)),
+                .. (animation?.Body?.Records ?? [])
+            ]
+        }]
+    };
 }

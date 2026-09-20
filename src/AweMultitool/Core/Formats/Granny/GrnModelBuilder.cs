@@ -740,7 +740,7 @@ public static class GrnModelBuilder
     private static (ModelSkin Skin, int RootBone, ModelTrs[] Trs) BuildSkeleton(
         ModelDocument document, GrannyRecord[] bones, IReadOnlyList<string>? jointNames)
     {
-        var (scaleShear, world, parent, trs) = ReadBones(bones);
+        var (scaleShear, world, parent, trs, legacyScaleShear, legacyWorld) = ReadBones(bones);
 
         // A Granny local transform is scale/shear * rotation * translation. glTF cannot animate a
         // matrix node, so split each bone into an animated rotation/translation node and a static
@@ -758,7 +758,9 @@ public static class GrnModelBuilder
         for (var b = 0; b < bones.Length; b++)
         {
             scaleShearNode[b] = document.Nodes.Count;
-            document.Nodes.Add(new ModelNode { Name = $"bone{b}_scaleShear", Transform = scaleShear[b] });
+            document.Nodes.Add(new ModelNode { Name = $"bone{b}_scaleShear", Transform = scaleShear[b],
+                LegacyExportTransform = legacyScaleShear is not null && legacyScaleShear[b] != scaleShear[b]
+                    ? legacyScaleShear[b] : null });
             document.Nodes[b].ChildNodeIndices.Add(scaleShearNode[b]);
         }
 
@@ -771,12 +773,16 @@ public static class GrnModelBuilder
         }
 
         var inverseBind = new Matrix4x4[bones.Length];
+        var legacyInverseBind = legacyWorld is null ? null : new Matrix4x4[bones.Length];
         var joints = new int[bones.Length];
         for (var b = 0; b < bones.Length; b++)
         {
             joints[b] = scaleShearNode[b];
             // Preserve the exact affine column rather than rounding M44 through a 4x4 cofactor inverse.
             inverseBind[b] = SceneAffineTransform.TryInvert(world[b], out var inverse) ? inverse : Matrix4x4.Identity;
+            if (legacyInverseBind is not null)
+                legacyInverseBind[b] = SceneAffineTransform.TryInvert(legacyWorld![b], out var legacyInverse)
+                    ? legacyInverse : Matrix4x4.Identity;
         }
 
         var rootBone = Array.FindIndex(parent, p => p < 0);
@@ -786,18 +792,22 @@ public static class GrnModelBuilder
             JointNames = jointNames is null ? null : Array.AsReadOnly(jointNames.ToArray()),
             JointNodeIndices = joints,
             InverseBindMatrices = inverseBind,
+            LegacyExportInverseBindMatrices = legacyInverseBind is not null &&
+                !legacyInverseBind.AsSpan().SequenceEqual(inverseBind) ? legacyInverseBind : null,
             SkeletonRootNodeIndex = rootBone < 0 ? 0 : rootBone
         };
         return (skin, rootBone < 0 ? 0 : rootBone, trs);
     }
 
-    /// <summary>Reads the bind pose: each bone's local matrix, its world matrix, its parent, and its TRS.</summary>
-    private static (Matrix4x4[] ScaleShear, Matrix4x4[] World, int[] Parent, ModelTrs[] Trs) ReadBones(
+    /// <summary>Reads exact bind transforms and separately retains the historical export approximation when needed.</summary>
+    private static (Matrix4x4[] ScaleShear, Matrix4x4[] World, int[] Parent, ModelTrs[] Trs,
+        Matrix4x4[]? LegacyScaleShear, Matrix4x4[]? LegacyWorld) ReadBones(
         GrannyRecord[] bones)
     {
         var scaleShear = new Matrix4x4[bones.Length];
         var local = new Matrix4x4[bones.Length];
-        var world = new Matrix4x4[bones.Length];
+        Matrix4x4[]? legacyScaleShear = null;
+        Matrix4x4[]? legacyLocal = null;
         var parent = new int[bones.Length];
         var trs = new ModelTrs[bones.Length];
 
@@ -812,27 +822,50 @@ public static class GrnModelBuilder
             var orientation = NormalizeOrIdentity(new Quaternion(
                 LittleEndian.F32(span, 16), LittleEndian.F32(span, 20),
                 LittleEndian.F32(span, 24), LittleEndian.F32(span, 28)));
-            scaleShear[b] = TrsRepresentable(new Matrix4x4(
+            scaleShear[b] = new Matrix4x4(
                 LittleEndian.F32(span, 32), LittleEndian.F32(span, 36), LittleEndian.F32(span, 40), 0,
                 LittleEndian.F32(span, 44), LittleEndian.F32(span, 48), LittleEndian.F32(span, 52), 0,
                 LittleEndian.F32(span, 56), LittleEndian.F32(span, 60), LittleEndian.F32(span, 64), 0,
-                0, 0, 0, 1));
+                0, 0, 0, 1);
 
             // Compose scale-shear, then orientation, then position (row-vector convention).
             local[b] = scaleShear[b] * Matrix4x4.CreateFromQuaternion(orientation) *
                        Matrix4x4.CreateTranslation(position);
             trs[b] = new ModelTrs(position, orientation, Vector3.One);
+            var legacy = GrannyBindCompatibility.ScaleShear(scaleShear[b]);
+            if (legacy != scaleShear[b])
+            {
+                legacyScaleShear ??= (Matrix4x4[])scaleShear.Clone();
+                legacyLocal ??= (Matrix4x4[])local.Clone();
+            }
+            if (legacyScaleShear is not null)
+            {
+                legacyScaleShear[b] = legacy;
+                legacyLocal![b] = legacy * Matrix4x4.CreateFromQuaternion(orientation) *
+                                  Matrix4x4.CreateTranslation(position);
+            }
         }
 
+        return (scaleShear, ResolveWorldTransforms(local, parent), parent, trs, legacyScaleShear,
+            legacyLocal is null ? null : ResolveWorldTransforms(legacyLocal, parent));
+    }
+
+    /// <summary>Resolves the source hierarchy identically for exact binds and the separate compatibility projection.</summary>
+    /// <param name="local">One local transform per source bone.</param>
+    /// <param name="parent">Source parent identities, including existing malformed-parent handling.</param>
+    /// <returns>World transforms retaining the existing repeated-node cutoff for malformed cycles.</returns>
+    private static Matrix4x4[] ResolveWorldTransforms(Matrix4x4[] local, int[] parent)
+    {
         // Parent records are usually before their children, but the indices define the hierarchy;
         // do not make file order an undocumented correctness requirement.
-        var state = new byte[bones.Length];
-        for (var b = 0; b < bones.Length; b++)
+        var world = new Matrix4x4[local.Length];
+        var state = new byte[local.Length];
+        for (var b = 0; b < local.Length; b++)
         {
             ResolveWorld(b);
         }
 
-        return (scaleShear, world, parent, trs);
+        return world;
 
         Matrix4x4 ResolveWorld(int bone)
         {
@@ -848,32 +881,12 @@ public static class GrnModelBuilder
 
             state[bone] = 1;
             var p = parent[bone];
-            world[bone] = (uint)p < (uint)bones.Length
+            world[bone] = (uint)p < (uint)local.Length
                 ? local[bone] * ResolveWorld(p)
                 : local[bone];
             state[bone] = 2;
             return world[bone];
         }
-    }
-
-    /// <summary>
-    ///     A glTF node transform must decompose to translation, rotation and axis-aligned scale — it cannot
-    ///     carry shear. Granny's scale-shear is a symmetric stretch: its diagonal is the per-axis scale and
-    ///     the off-diagonal is a shear the engine applies with the raw matrix. When the matrix will not
-    ///     decompose, keep the diagonal scale and drop the shear. The bind pose is unaffected — a bone's bind
-    ///     joint matrix is the identity for any consistent bind, so the mesh shows exactly as authored — and
-    ///     no animated model in the corpus carries shear, so animation is unchanged; only a static export
-    ///     (SBWet_Model) loses a shear glTF could never have represented, in exchange for exporting at all.
-    /// </summary>
-    private static Matrix4x4 TrsRepresentable(Matrix4x4 scaleShear)
-    {
-        if (Matrix4x4.Decompose(scaleShear, out _, out _, out _))
-        {
-            return scaleShear;
-        }
-
-        var diagonal = Matrix4x4.CreateScale(scaleShear.M11, scaleShear.M22, scaleShear.M33);
-        return Matrix4x4.Decompose(diagonal, out _, out _, out _) ? diagonal : Matrix4x4.Identity;
     }
 
     /// <summary>

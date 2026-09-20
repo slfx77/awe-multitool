@@ -22,6 +22,9 @@ public sealed class ModelDocument
     /// <summary>An explicitly selected external animation source, distinct from the model's identity.</summary>
     public string? AnimationSourceIdentity { get; init; }
 
+    /// <summary>Object-shaped source and explicit compatibility provenance retained by shared scene adaptation.</summary>
+    public string? ExtrasJson { get; set; }
+
     /// <summary>Source behaviors not represented by this document's normalized channels; native admission must report them.</summary>
     public List<string> NativePreviewLimitations { get; } = [];
 

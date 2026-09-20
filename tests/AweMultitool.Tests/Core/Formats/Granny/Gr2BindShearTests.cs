@@ -13,6 +13,7 @@ public sealed class Gr2BindShearTests
 {
     private static readonly Matrix4x4 BindShear = new(1, 2, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
     private static readonly Matrix4x4 BindInverse = new(1, -2, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+    private static readonly Matrix4x4 SingularBind = new(1, 2, 0, 0, .5f, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
     private static readonly float[] SampleTimes = [0, .5f, 1, 2, 0];
     private static readonly Vector3[] RestPoints = [Vector3.Zero, Vector3.UnitX, -Vector3.UnitZ];
 
@@ -29,7 +30,7 @@ public sealed class Gr2BindShearTests
         var source = Build(Gr2BindShearFixture.Create(skinned, skinned ? Matrix4x4.Identity : BindInverse));
         var skin = Assert.Single(source.Skins);
         var parentMatrixIndex = skin.JointNodeIndices[0];
-        var meshNode = Assert.Single(source.Nodes.Where(static node => node.MeshIndex is not null));
+        var meshNode = Assert.Single(source.Nodes, static node => node.MeshIndex is not null);
         Assert.Equal(BindShear, source.Nodes[parentMatrixIndex].Transform);
         Assert.Equal(Matrix4x4.Identity, source.Nodes[parentMatrixIndex].LegacyExportTransform);
         Assert.All(skin.InverseBindMatrices, inverse => Assert.Equal(BindInverse, inverse));
@@ -96,7 +97,7 @@ public sealed class Gr2BindShearTests
         var limitation = Assert.Single(source.NativePreviewLimitations);
         Assert.Contains("model-placement shear", limitation, StringComparison.Ordinal);
         Assert.Contains("root-track rebasing", limitation, StringComparison.Ordinal);
-        var placement = Assert.Single(source.Nodes.Where(static node => node.Name == "bind-shear"));
+        var placement = Assert.Single(source.Nodes, static node => node.Name == "bind-shear");
         Assert.Equal(Matrix4x4.Identity, placement.Transform);
         Assert.False(ModelNeutralSceneAdapter.TryAdaptForNative(source, out _, out var reason,
             TestContext.Current.CancellationToken));
@@ -117,6 +118,53 @@ public sealed class Gr2BindShearTests
             Assert.True(JsonNode.DeepEquals(extras["aweGrannyPlacementCompatibility"], metadata["aweGrannyPlacementCompatibility"]));
             Assert.NotNull(metadata["aweGrannyBindCompatibility"]);
         }
+    }
+
+    /// <summary>A singular original bind retains its explicitly projected historical exports and cannot claim native source fidelity.</summary>
+    [Fact]
+    public async Task SingularOriginalBindRetainsLegacyExportAndRefusesNativeAdmission()
+    {
+        using var output = new ModelExportTestDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var source = Build(Gr2BindShearFixture.Create(skinned: true, Matrix4x4.Identity, singularBind: true));
+        var skin = Assert.Single(source.Skins);
+        var parentMatrixIndex = skin.JointNodeIndices[0];
+        Assert.False(Gr2ModelBuilder.TryResolveInverseBind(SingularBind, Matrix4x4.Identity, out _));
+        Assert.Equal(SingularBind, source.Nodes[parentMatrixIndex].Transform);
+        Assert.All(skin.InverseBindMatrices, inverse => Assert.Equal(Matrix4x4.Identity, inverse));
+        Assert.True(source.RequiresLegacyBindExport);
+        var limitation = Assert.Single(source.NativePreviewLimitations);
+        Assert.Contains("no usable affine inverse", limitation, StringComparison.Ordinal);
+        Assert.False(ModelNeutralSceneAdapter.TryAdaptForNative(source, out _, out var reason, token));
+        Assert.Contains(limitation, reason!, StringComparison.Ordinal);
+        var extras = JsonNode.Parse(Assert.IsType<string>(source.ExtrasJson))!;
+        var unresolved = extras["aweGrannyUnresolvedBind"]!;
+        Assert.Equal(1, unresolved["version"]!.GetValue<int>());
+        var entries = unresolved["nodes"]!.AsArray();
+        Assert.Equal(2, entries.Count);
+        var parent = Assert.Single(entries, entry => entry!["node"]!.GetValue<int>() == parentMatrixIndex)!;
+        Assert.Equal(0, parent["bone"]!.GetValue<int>());
+        Assert.Equal("Bone_00", parent["name"]!.GetValue<string>());
+        Assert.Equal(2, parent["sourceWorld"]![1]!.GetValue<float>());
+        Assert.Equal(.5f, parent["sourceWorld"]![4]!.GetValue<float>());
+        Assert.Equal(0, parent["projectedWorld"]![1]!.GetValue<float>());
+        Assert.Equal(0, parent["projectedInverse"]![1]!.GetValue<float>());
+
+        var browser = GltfModelExporter.BuildGlbBytes(source);
+        Assert.Equal(1, browser.Triangles);
+        var saved = GltfModelExporter.Save(source, output.Root, "singular-bind-legacy", token);
+        Assert.Equal(1, saved.Triangles);
+        var file = await File.ReadAllBytesAsync(Assert.IsType<string>(saved.OutputPath), token);
+        var generated = new ModelPreviewPreparation(source, 1).GetExportGlb(token);
+        Assert.Equal(1, generated.Triangles);
+        foreach (var bytes in new[] { Assert.IsType<byte[]>(browser.GlbBytes), file, Assert.IsType<byte[]>(generated.Glb) })
+        {
+            AssertLegacy(source, bytes, parentMatrixIndex, skinned: true);
+            Assert.True(JsonNode.DeepEquals(unresolved, ModelRoot.ParseGLB(bytes).Extras!["aweGrannyUnresolvedBind"]));
+        }
+        Assert.Equal(SingularBind, source.Nodes[parentMatrixIndex].Transform);
+        Assert.True(source.RequiresLegacyBindExport);
+        Assert.Equal(limitation, Assert.Single(source.NativePreviewLimitations));
     }
 
     /// <summary>Runs both production reflected readers using the existing two-clip animation fixture.</summary>
@@ -147,10 +195,11 @@ public sealed class Gr2BindShearTests
     private static void AssertLegacy(ModelDocument source, byte[] bytes, int parentMatrixIndex, bool skinned)
     {
         var graph = ModelRoot.ParseGLB(bytes);
-        Assert.Equal(Matrix4x4.Identity, graph.LogicalNodes[parentMatrixIndex].LocalMatrix);
+        var matrixNode = Assert.Single(graph.LogicalNodes, node => node.Name == source.Nodes[parentMatrixIndex].Name);
+        Assert.Equal(Matrix4x4.Identity, matrixNode.LocalMatrix);
         var projection = graph.Extras!["aweGrannyBindCompatibility"]!;
         Assert.Equal("diagonal-scale-bind", projection["policy"]!.GetValue<string>());
-        var parent = Assert.Single(projection["nodes"]!.AsArray().Where(entry => entry!["node"]!.GetValue<int>() == parentMatrixIndex))!;
+        var parent = Assert.Single(projection["nodes"]!.AsArray(), entry => entry!["node"]!.GetValue<int>() == parentMatrixIndex)!;
         Assert.Equal(2, parent["source"]![1]!.GetValue<float>());
         Assert.Equal(0, parent["projected"]![1]!.GetValue<float>());
         if (skinned) Assert.All(Assert.Single(graph.LogicalSkins).InverseBindMatrices, inverse => Assert.Equal(Matrix4x4.Identity, inverse));
@@ -184,7 +233,9 @@ public sealed class Gr2BindShearTests
         else evaluator.EvaluateRest(pose, token);
         Assert.Single(pose.Instances);
         var positions = pose.GetWorldPositions(0).Span;
-        var translation = time is { } sample ? new Vector3(20 * sample, 0, projected ? 0 : -40 * sample) : Vector3.Zero;
+        var translation = Vector3.Zero;
+        if (time is { } sample)
+            translation = new Vector3(20 * sample, 0, projected ? 0 : -40 * sample);
         Assert.Equal(RestPoints.Length, positions.Length);
         for (var vertex = 0; vertex < positions.Length; vertex++)
             Assert.True(Vector3.Distance(RestPoints[vertex] + translation, positions[vertex]) < .0001f);

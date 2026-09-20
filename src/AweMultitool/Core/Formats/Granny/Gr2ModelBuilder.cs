@@ -652,20 +652,26 @@ public static class Gr2ModelBuilder
 
         var inverse = new Matrix4x4[bones.Length];
         var legacyInverse = new Matrix4x4[bones.Length];
+        var unresolvedInverse = new bool[bones.Length];
         for (var index = 0; index < bones.Length; index++)
         {
-            if (!TryResolveInverseBind(world[index], bones[index].StoredInverse, out inverse[index]))
-            {
-                throw Invalid(skeleton.Tree, $"bone '{bones[index].Name}' has a singular or non-affine bind matrix");
-            }
             if (!TryResolveInverseBind(legacyWorld[index], bones[index].StoredInverse, out legacyInverse[index]))
             {
                 throw Invalid(skeleton.Tree, $"bone '{bones[index].Name}' has a singular or non-affine legacy export bind matrix");
             }
+            if (!TryResolveInverseBind(world[index], bones[index].StoredInverse, out inverse[index]))
+            {
+                if (!SceneAffineTransform.IsFiniteAffine(world[index]))
+                    throw Invalid(skeleton.Tree, $"bone '{bones[index].Name}' has a non-affine bind matrix");
+                // Historical diagonal export may remain usable when the original bind has no inverse.
+                // AppendSkeleton records this substitution and disables native admission before publication.
+                inverse[index] = legacyInverse[index];
+                unresolvedInverse[index] = true;
+            }
         }
 
         return new SkeletonData(
-            ReadString(skeleton, "Name") ?? "skeleton", bones, world, inverse, legacyInverse, unique);
+            ReadString(skeleton, "Name") ?? "skeleton", bones, world, inverse, legacyWorld, legacyInverse, unresolvedInverse, unique);
 
         Matrix4x4 ComputeWorld(int index)
         {
@@ -679,12 +685,13 @@ public static class Gr2ModelBuilder
                 throw Invalid(skeleton.Tree, "skeleton parent indices form a cycle");
             }
 
-            state[index] = 1;
             var transform = bones[index].Transform;
             var legacyLocal = GrannyBindCompatibility.ScaleShear(transform.ScaleShear) *
                 Matrix4x4.CreateFromQuaternion(transform.Rotation) * Matrix4x4.CreateTranslation(transform.Translation);
             if (bones[index].Parent >= 0)
             {
+                // Only parent traversal can re-enter this bone; roots transition directly to complete.
+                state[index] = 1;
                 world[index] = transform.Matrix * ComputeWorld(bones[index].Parent);
                 legacyWorld[index] = legacyLocal * legacyWorld[bones[index].Parent];
             }
@@ -750,6 +757,9 @@ public static class Gr2ModelBuilder
                 LegacyExportTransform = legacyScaleShear != scaleShear ? legacyScaleShear : null
             });
             document.Nodes[animated[index]].ChildNodeIndices.Add(joints[index]);
+            if (skeleton.UnresolvedInverse[index])
+                GrannyBindCompatibility.RecordUnresolvedBind(document, joints[index], index, skeleton.Bones[index].Name,
+                    skeleton.World[index], skeleton.LegacyWorld[index], skeleton.LegacyInverse[index]);
         }
 
         var roots = new List<int>();
@@ -1629,7 +1639,9 @@ public static class Gr2ModelBuilder
         BoneData[] Bones,
         Matrix4x4[] World,
         Matrix4x4[] Inverse,
+        Matrix4x4[] LegacyWorld,
         Matrix4x4[] LegacyInverse,
+        bool[] UnresolvedInverse,
         Dictionary<string, int> UniqueNames);
 
     private sealed record BoneData(

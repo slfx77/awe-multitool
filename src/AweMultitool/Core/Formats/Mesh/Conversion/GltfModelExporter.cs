@@ -181,7 +181,7 @@ public static class GltfModelExporter
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (retainBrowserProjection || intent != GltfExportIntent.Viewer)
+        if (retainBrowserProjection || intent != GltfExportIntent.Viewer || document.RequiresLegacyBindExport)
             document = GrannyBindCompatibility.Prepare(document, cancellationToken);
         var bakeAdditiveAlpha = intent != GltfExportIntent.Viewer;
         if (TryAdaptForSharedExport(document, intent, retainBrowserProjection, out var neutral, cancellationToken))

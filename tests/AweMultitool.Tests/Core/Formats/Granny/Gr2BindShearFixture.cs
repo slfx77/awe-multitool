@@ -16,12 +16,13 @@ internal sealed class Gr2BindShearFixture
     /// <param name="skinned">Whether vertices use a one-influence skin or a rigid bone binding.</param>
     /// <param name="storedInverse">The authored candidate for both bone inverse-world matrices.</param>
     /// <param name="shearedPlacement">Whether the separate model placement also contains shear.</param>
+    /// <param name="singularBind">Whether the original parent bind is singular while its historical diagonal remains invertible.</param>
     /// <returns>A parsed reflected model tree accepted by the production builder.</returns>
-    internal static Gr2TypeTree Create(bool skinned, Matrix4x4 storedInverse, bool shearedPlacement = false)
+    internal static Gr2TypeTree Create(bool skinned, Matrix4x4 storedInverse, bool shearedPlacement = false, bool singularBind = false)
     {
         var fixture = new Gr2BindShearFixture();
         fixture.WriteTypes(skinned);
-        fixture.WriteObjects(skinned, storedInverse, shearedPlacement);
+        fixture.WriteObjects(skinned, storedInverse, shearedPlacement, singularBind);
         return fixture.Parse();
     }
 
@@ -72,7 +73,8 @@ internal sealed class Gr2BindShearFixture
     /// <param name="skinned">Whether to write forty-byte skinned or thirty-two-byte rigid vertex rows.</param>
     /// <param name="storedInverse">The source inverse-world candidate.</param>
     /// <param name="shearedPlacement">Whether placement exercises the explicitly retained compatibility boundary.</param>
-    private void WriteObjects(bool skinned, Matrix4x4 storedInverse, bool shearedPlacement)
+    /// <param name="singularBind">Whether the parent's original linear map has dependent rows.</param>
+    private void WriteObjects(bool skinned, Matrix4x4 storedInverse, bool shearedPlacement, bool singularBind)
     {
         Array(2048, 1, 2064);
         Relocate(2064, 2080);
@@ -94,6 +96,7 @@ internal sealed class Gr2BindShearFixture
             Relocate(offset, String(bone == 0 ? "Bone_00" : "Bone_28"));
             UInt32(offset + 4, bone == 0 ? uint.MaxValue : 0);
             Transform(offset + 8, bone == 0);
+            if (singularBind && bone == 0) Single(offset + 52, .5f);
             Matrix(offset + 76, storedInverse);
         }
         Array(2560, 3, 2720);

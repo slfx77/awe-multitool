@@ -800,6 +800,8 @@ public static class GrnModelBuilder
     }
 
     /// <summary>Reads exact bind transforms and separately retains the historical export approximation when needed.</summary>
+    /// <param name="bones">Validated source bone payloads in authored index order.</param>
+    /// <returns>Original local/world transforms, parents and animated TRS, plus optional compatibility matrices.</returns>
     private static (Matrix4x4[] ScaleShear, Matrix4x4[] World, int[] Parent, ModelTrs[] Trs,
         Matrix4x4[]? LegacyScaleShear, Matrix4x4[]? LegacyWorld) ReadBones(
         GrannyRecord[] bones)
@@ -867,6 +869,9 @@ public static class GrnModelBuilder
 
         return world;
 
+        /// <summary>Resolves a bone after its parent while retaining the existing repeated-node cycle cutoff.</summary>
+        /// <param name="bone">The source bone index to resolve.</param>
+        /// <returns>The cached or newly composed world matrix.</returns>
         Matrix4x4 ResolveWorld(int bone)
         {
             if (state[bone] == 2)

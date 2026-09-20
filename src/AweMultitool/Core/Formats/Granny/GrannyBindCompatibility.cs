@@ -24,7 +24,8 @@ internal static class GrannyBindCompatibility
     /// <returns>The original document if unchanged, otherwise a content snapshot with replacement nodes and skins.</returns>
     /// <exception cref="InvalidDataException">Provenance collides with the reserved policy or an override is inconsistent.</exception>
     /// <remarks>Geometry, textures and animation channels are reused. Original and projected matrices remain
-    /// in output metadata. Native adaptation and native file export do not call this method.</remarks>
+    /// in output metadata. Exact native adaptation and file output retain original binds; an unresolved bind
+    /// explicitly requires this compatibility projection.</remarks>
     internal static ModelDocument Prepare(ModelDocument source, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -78,7 +79,8 @@ internal static class GrannyBindCompatibility
             ["policy"] = "diagonal-scale-bind", ["nodes"] = nodeMetadata, ["skins"] = skinMetadata });
         var result = new ModelDocument { Name = source.Name, SourceKind = source.SourceKind,
             SourceIdentity = source.SourceIdentity, AnimationSourceIdentity = source.AnimationSourceIdentity,
-            ExtrasJson = SceneJson.Serialize(extras), Animation = source.Animation, TriangleCount = source.TriangleCount };
+            ExtrasJson = SceneJson.Serialize(extras), Animation = source.Animation, TriangleCount = source.TriangleCount,
+            RequiresLegacyBindExport = source.RequiresLegacyBindExport };
         result.Nodes.AddRange(nodes);
         result.Skins.AddRange(skins);
         result.Scenes.AddRange(source.Scenes);
@@ -114,6 +116,37 @@ internal static class GrannyBindCompatibility
         nodes.Add(new JsonObject { ["node"] = nodeIndex, ["source"] = Matrix(source), ["projected"] = Matrix(projected) });
         document.ExtrasJson = SceneJson.Serialize(extras);
         const string limitation = "Granny model-placement shear is retained in metadata but is not represented in native root-track rebasing.";
+        if (!document.NativePreviewLimitations.Contains(limitation)) document.NativePreviewLimitations.Add(limitation);
+    }
+
+    /// <summary>Records an original bind without a usable inverse while retaining its historical projected export.</summary>
+    /// <param name="document">The owned model that must use legacy bind export and reject native source admission.</param>
+    /// <param name="nodeIndex">The original scale/shear joint node index.</param>
+    /// <param name="boneIndex">The original bone ordinal in its skeleton.</param>
+    /// <param name="boneName">The authored bone identity.</param>
+    /// <param name="sourceWorld">The finite original affine bind world whose inverse cannot be represented.</param>
+    /// <param name="projectedWorld">The historical projected bind world.</param>
+    /// <param name="projectedInverse">The valid historical inverse retained only for compatibility export.</param>
+    /// <exception cref="InvalidDataException">Existing unresolved-bind provenance has an invalid shape.</exception>
+    internal static void RecordUnresolvedBind(ModelDocument document, int nodeIndex, int boneIndex, string boneName,
+        Matrix4x4 sourceWorld, Matrix4x4 projectedWorld, Matrix4x4 projectedInverse)
+    {
+        var extras = SourceExtras(document);
+        const string key = "aweGrannyUnresolvedBind";
+        if (extras[key] is not JsonObject protocol)
+        {
+            if (extras.ContainsKey(key)) throw new InvalidDataException("Granny unresolved-bind provenance must be an object.");
+            protocol = new JsonObject { ["version"] = 1, ["nodes"] = new JsonArray() };
+            extras.Add(key, protocol);
+        }
+        if (protocol["nodes"] is not JsonArray nodes)
+            throw new InvalidDataException("Granny unresolved-bind provenance requires a node array.");
+        nodes.Add(new JsonObject { ["node"] = nodeIndex, ["bone"] = boneIndex, ["name"] = boneName,
+            ["sourceWorld"] = Matrix(sourceWorld), ["projectedWorld"] = Matrix(projectedWorld),
+            ["projectedInverse"] = Matrix(projectedInverse) });
+        document.ExtrasJson = SceneJson.Serialize(extras);
+        document.RequiresLegacyBindExport = true;
+        const string limitation = "An original Granny bind has no usable affine inverse; only its historical projected bind can be exported.";
         if (!document.NativePreviewLimitations.Contains(limitation)) document.NativePreviewLimitations.Add(limitation);
     }
 

@@ -25,6 +25,10 @@ public sealed class ModelDocument
     /// <summary>Object-shaped source and explicit compatibility provenance retained by shared scene adaptation.</summary>
     public string? ExtrasJson { get; set; }
 
+    /// <summary>Requires the explicitly recorded historical export projection when original bone binds have no valid inverse.</summary>
+    /// <remarks>The reader also records provenance and rejects exact native admission through <see cref="NativePreviewLimitations"/>.</remarks>
+    internal bool RequiresLegacyBindExport { get; set; }
+
     /// <summary>Source behaviors not represented by this document's normalized channels; native admission must report them.</summary>
     public List<string> NativePreviewLimitations { get; } = [];
 

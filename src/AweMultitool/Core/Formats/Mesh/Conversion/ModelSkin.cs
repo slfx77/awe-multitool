@@ -18,7 +18,7 @@ public sealed class ModelSkin
     public required Matrix4x4[] InverseBindMatrices { get; init; }
 
     /// <summary>Optional historical Granny inverse binds paired with projected browser/interchange rest transforms.</summary>
-    /// <remarks>Native preparation and generated native file export retain the complete authored bind hierarchy.</remarks>
+    /// <remarks>Exact native preparation and file export retain the authored hierarchy; unresolved binds explicitly require compatibility export.</remarks>
     public Matrix4x4[]? LegacyExportInverseBindMatrices { get; init; }
 
     /// <summary>The node the skeleton is rooted at, when one is distinguished.</summary>

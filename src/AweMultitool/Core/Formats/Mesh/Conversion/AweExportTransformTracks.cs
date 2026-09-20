@@ -71,7 +71,11 @@ internal static class AweExportTransformTracks
         if (values is null) return;
         var count = Math.Min(times.Count, values.Count);
         if (count == 0) return;
-        if (!channels.TryGetValue((node, property), out var keys)) channels.Add((node, property), keys = []);
+        if (!channels.TryGetValue((node, property), out var keys))
+        {
+            keys = [];
+            channels.Add((node, property), keys);
+        }
         for (var index = 0; index < count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();

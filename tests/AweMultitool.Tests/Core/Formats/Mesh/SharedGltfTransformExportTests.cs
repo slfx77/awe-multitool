@@ -73,7 +73,8 @@ public sealed class SharedGltfTransformExportTests
         Assert.Equal(OrderedTranslations, translations.Select(static key => key.Value));
         Assert.Equal(OrderedRotations, rotations.Select(static key => key.Value));
         Assert.Equal(OrderedScales, scales.Select(static key => key.Value));
-        var weight = route == 0 ? 1 : influenceCount == 5 ? .5f : .25f;
+        var weight = influenceCount == 5 ? .5f : .25f;
+        if (route == 0) weight = 1;
         if (route != 0)
         {
             var primitive = graph.LogicalMeshes[0].Primitives[0];

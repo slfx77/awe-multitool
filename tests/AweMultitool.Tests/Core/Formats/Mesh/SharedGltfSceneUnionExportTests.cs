@@ -11,6 +11,14 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 public sealed class SharedGltfSceneUnionExportTests
 {
     private static readonly float[] SampleTimes = [0, .5f, 1, 0];
+    private static readonly int[] NodeZero = [0];
+    private static readonly int[] NodeOne = [1];
+    private static readonly int[] NodeTwo = [2];
+    private static readonly int[] RepeatedZero = [0, 0];
+    private static readonly int[] RepeatedOne = [1, 1];
+    private static readonly int[] ZeroThenTwo = [0, 2];
+    private static readonly int[] OneThenTwoThenZero = [1, 2, 0];
+    private static readonly int[] TwoThenZero = [2, 0];
 
     /// <summary>A node first encountered as a root keeps its own transform and does not inherit a later parent's sky.</summary>
     /// <param name="parentFirst">Whether the parent's subtree is traversed before the child's separate scene root.</param>
@@ -22,14 +30,14 @@ public sealed class SharedGltfSceneUnionExportTests
     [InlineData(false, true)]
     public void ChildRootsKeepFirstTraversalTransformAndSky(bool parentFirst, bool sky)
     {
-        var source = Rigid(Node("parent", new Vector3(10, 0, 0), sky: sky, children: [1]),
+        var source = Rigid(Node("parent", new Vector3(10, 0, 0), sky: sky, children: NodeOne),
             Node("child", new Vector3(0, 2, 0), mesh: 0), Node("world", new Vector3(-10, 0, 0), mesh: 0));
         AddScene(source, parentFirst ? 0 : 1, 2);
         AddScene(source, parentFirst ? 1 : 0);
         var (bytes, triangles) = GltfModelExporter.BuildGlbBytes(source);
         Assert.Equal(2, triangles);
         var graph = AssertUnion(source, bytes!);
-        Assert.Equal(parentFirst ? new[] { 0, 2 } : [1, 2, 0],
+        Assert.Equal(parentFirst ? ZeroThenTwo : OneThenTwoThenZero,
             graph.LogicalScenes[0].VisualChildren.Select(static node => node.LogicalIndex));
         Assert.Equal(parentFirst ? graph.LogicalNodes[0] : null, graph.LogicalNodes[1].VisualParent);
         var reopened = Reopen(source, bytes!);
@@ -38,7 +46,7 @@ public sealed class SharedGltfSceneUnionExportTests
             TestContext.Current.CancellationToken);
         Assert.Equal(parentFirst && sky, presentation.IsSky(1));
         Assert.False(presentation.IsSky(2));
-        Assert.Equal(new[] { 1 }, source.Nodes[0].ChildNodeIndices);
+        Assert.Equal(NodeOne, source.Nodes[0].ChildNodeIndices);
         Assert.Equal(new[] { parentFirst ? 0 : 1, 2 }, source.Scenes[0].RootNodeIndices);
         Assert.Equal(new[] { parentFirst ? 1 : 0 }, source.Scenes[1].RootNodeIndices);
     }
@@ -47,7 +55,7 @@ public sealed class SharedGltfSceneUnionExportTests
     [Fact]
     public void DuplicateRootsAndChildrenAreVisitedOnce()
     {
-        var source = Rigid(Node("parent", Vector3.Zero, children: [1, 1]), Node("mesh", Vector3.UnitY, mesh: 0));
+        var source = Rigid(Node("parent", Vector3.Zero, children: RepeatedOne), Node("mesh", Vector3.UnitY, mesh: 0));
         AddScene(source, 0, 0);
         AddScene(source, 0, 1, 1);
         var (bytes, triangles) = GltfModelExporter.BuildGlbBytes(source);
@@ -57,10 +65,10 @@ public sealed class SharedGltfSceneUnionExportTests
         Assert.Equal(1, Assert.Single(graph.LogicalNodes[0].VisualChildren).LogicalIndex);
         var changed = Assert.Single(graph.LogicalScenes[0].Extras!["aweSceneUnion"]!["sourceChildren"]!.AsArray());
         Assert.Equal(0, changed!["node"]!.GetValue<int>());
-        Assert.Equal(new[] { 1, 1 }, changed["children"]!.AsArray().Select(static child => child!.GetValue<int>()));
+        Assert.Equal(RepeatedOne, changed["children"]!.AsArray().Select(static child => child!.GetValue<int>()));
         AssertRestPoint(Reopen(source, bytes!), 1, Vector3.UnitY);
-        Assert.Equal(new[] { 1, 1 }, source.Nodes[0].ChildNodeIndices);
-        Assert.Equal(new[] { 0, 0 }, source.Scenes[0].RootNodeIndices);
+        Assert.Equal(RepeatedOne, source.Nodes[0].ChildNodeIndices);
+        Assert.Equal(RepeatedZero, source.Scenes[0].RootNodeIndices);
     }
 
     /// <summary>The first depth-first path owns a shared child's parent rather than its source array order.</summary>
@@ -70,8 +78,8 @@ public sealed class SharedGltfSceneUnionExportTests
     [InlineData(1)]
     public void CompetingParentsKeepFirstDepthFirstPath(int firstParent)
     {
-        var source = Rigid(Node("first", new Vector3(10, 0, 0), children: [2]),
-            Node("second", new Vector3(100, 0, 0), children: [2]), Node("mesh", new Vector3(0, 3, 0), mesh: 0));
+        var source = Rigid(Node("first", new Vector3(10, 0, 0), children: NodeTwo),
+            Node("second", new Vector3(100, 0, 0), children: NodeTwo), Node("mesh", new Vector3(0, 3, 0), mesh: 0));
         AddScene(source, firstParent);
         AddScene(source, 1 - firstParent);
         var (bytes, triangles) = GltfModelExporter.BuildGlbBytes(source);
@@ -80,22 +88,22 @@ public sealed class SharedGltfSceneUnionExportTests
         Assert.Same(graph.LogicalNodes[firstParent], graph.LogicalNodes[2].VisualParent);
         Assert.Empty(graph.LogicalNodes[1 - firstParent].VisualChildren);
         AssertRestPoint(Reopen(source, bytes!), 2, new Vector3(firstParent == 0 ? 10 : 100, 3, 0));
-        Assert.All(source.Nodes.Take(2), node => Assert.Equal(new[] { 2 }, node.ChildNodeIndices));
+        Assert.All(source.Nodes.Take(2), node => Assert.Equal(NodeTwo, node.ChildNodeIndices));
     }
 
     /// <summary>Separate placements share geometry in the exported union while direct native adaptation retains authored scenes.</summary>
     [Fact]
     public void DistinctPlacementsRemainDistinctAndNativeSourceScenesRemainIntact()
     {
-        var source = Rigid(Node("parent", new Vector3(10, 0, 0), children: [1]),
+        var source = Rigid(Node("parent", new Vector3(10, 0, 0), children: NodeOne),
             Node("same", new Vector3(0, 2, 0), mesh: 0), Node("same", new Vector3(0, 20, 0), mesh: 0));
         AddScene(source, 0);
         AddScene(source, 2);
         var token = TestContext.Current.CancellationToken;
         Assert.True(ModelNeutralSceneAdapter.TryAdaptForNative(source, out var native, out var reason, token), reason);
         Assert.Equal(2, native.Scenes.Count);
-        Assert.Equal(new[] { 0 }, native.Scenes[0].RootNodeIndices);
-        Assert.Equal(new[] { 2 }, native.Scenes[1].RootNodeIndices);
+        Assert.Equal(NodeZero, native.Scenes[0].RootNodeIndices);
+        Assert.Equal(NodeTwo, native.Scenes[1].RootNodeIndices);
         AssertRestPoint(native, 1, new Vector3(10, 2, 0), sceneIndex: 0);
         AssertRestPoint(native, 2, new Vector3(0, 20, 0), sceneIndex: 1);
         var prepared = new ModelPreviewPreparation(source, 1);
@@ -115,7 +123,7 @@ public sealed class SharedGltfSceneUnionExportTests
     public void UnreachableParentAndMeshStayOutsideTheUnion()
     {
         var source = Rigid(Node("selected", new Vector3(10, 0, 0), mesh: 0),
-            Node("unreachable parent", new Vector3(100, 0, 0), children: [0, 2]),
+            Node("unreachable parent", new Vector3(100, 0, 0), children: ZeroThenTwo),
             Node("unreachable mesh", new Vector3(0, 50, 0), mesh: 0));
         AddScene(source, 0);
         AddScene(source);
@@ -129,7 +137,7 @@ public sealed class SharedGltfSceneUnionExportTests
         var pose = new ScenePoseEvaluator(reopened, token).CreateWorkspace(0, token);
         Assert.Equal(0, Assert.Single(pose.Instances).NodeIndex);
         AssertRestPoint(reopened, 0, new Vector3(10, 0, 0));
-        Assert.Equal(new[] { 0, 2 }, source.Nodes[1].ChildNodeIndices);
+        Assert.Equal(ZeroThenTwo, source.Nodes[1].ChildNodeIndices);
     }
 
     /// <summary>Separate mesh and skeleton scenes unite for full-influence file output and raw-matrix native playback.</summary>
@@ -163,7 +171,7 @@ public sealed class SharedGltfSceneUnionExportTests
             bytes = await File.ReadAllBytesAsync(saved.OutputPath!, token);
         }
         var graph = AssertUnion(source, bytes);
-        Assert.Equal(new[] { 2, 0 }, graph.LogicalScenes[0].VisualChildren.Select(static node => node.LogicalIndex));
+        Assert.Equal(TwoThenZero, graph.LogicalScenes[0].VisualChildren.Select(static node => node.LogicalIndex));
         var skin = Assert.Single(graph.LogicalSkins);
         Assert.Equal(source.Skins[0].JointNodeIndices, skin.Joints.Select(static joint => joint.LogicalIndex));
         Assert.Equal(source.Skins[0].InverseBindMatrices, skin.InverseBindMatrices);
@@ -183,8 +191,8 @@ public sealed class SharedGltfSceneUnionExportTests
             for (var vertex = 0; vertex < actual.Length; vertex++)
                 Assert.Equal(source.Meshes[0].Primitives[0].Vertices[vertex].Position + new Vector3(0, 1.5f + time, 0), actual[vertex]);
         }
-        Assert.Equal(new[] { 2 }, source.Scenes[0].RootNodeIndices);
-        Assert.Equal(new[] { 0 }, source.Scenes[1].RootNodeIndices);
+        Assert.Equal(NodeTwo, source.Scenes[0].RootNodeIndices);
+        Assert.Equal(NodeZero, source.Scenes[1].RootNodeIndices);
         Assert.DoesNotContain(2, source.Nodes[0].ChildNodeIndices);
     }
 
@@ -204,10 +212,10 @@ public sealed class SharedGltfSceneUnionExportTests
         Assert.Throws<OperationCanceledException>(() => GltfModelExporter.Save(source, output.Root, "canceled", canceled));
         Assert.False(Directory.Exists(output.Root));
         Assert.Equal(2, snapshot.Scenes.Count);
-        Assert.Equal(new[] { 0 }, snapshot.Scenes[0].RootNodeIndices);
-        Assert.Equal(new[] { 1 }, snapshot.Scenes[1].RootNodeIndices);
-        Assert.Equal(new[] { 0 }, source.Scenes[0].RootNodeIndices);
-        Assert.Equal(new[] { 1 }, source.Scenes[1].RootNodeIndices);
+        Assert.Equal(NodeZero, snapshot.Scenes[0].RootNodeIndices);
+        Assert.Equal(NodeOne, snapshot.Scenes[1].RootNodeIndices);
+        Assert.Equal(NodeZero, source.Scenes[0].RootNodeIndices);
+        Assert.Equal(NodeOne, source.Scenes[1].RootNodeIndices);
     }
 
     /// <summary>An empty union retains the no-output result even when unused skin and matrix data remain in the source.</summary>
@@ -322,10 +330,10 @@ public sealed class SharedGltfSceneUnionExportTests
     /// <param name="sky">Whether descendants inherit sky presentation.</param>
     /// <param name="children">Ordered source child references.</param>
     /// <returns>The owned mutable application node.</returns>
-    private static ModelNode Node(string name, Vector3 translation, int? mesh = null, bool sky = false, params int[] children)
+    private static ModelNode Node(string name, Vector3 translation, int? mesh = null, bool sky = false, int[]? children = null)
     {
         var node = new ModelNode { Name = name, Transform = Matrix4x4.CreateTranslation(translation), MeshIndex = mesh, Sky = sky };
-        node.ChildNodeIndices.AddRange(children);
+        if (children is not null) node.ChildNodeIndices.AddRange(children);
         return node;
     }
 

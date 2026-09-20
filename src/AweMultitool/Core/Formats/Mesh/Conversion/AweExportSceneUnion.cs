@@ -145,10 +145,10 @@ internal static class AweExportSceneUnion
         if (!hasGeometry) return;
         foreach (var clip in source.Animations)
         {
-            foreach (var track in clip.MatrixTracks)
+            foreach (var nodeIndex in clip.MatrixTracks.Select(static track => track.NodeIndex))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if ((uint)track.NodeIndex >= (uint)visible.Length || !visible[track.NodeIndex])
+                if ((uint)nodeIndex >= (uint)visible.Length || !visible[nodeIndex])
                     throw new NotSupportedException("The export scene union omits a matrix animation target.");
             }
         }

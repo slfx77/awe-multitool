@@ -72,10 +72,10 @@ internal static class AweExportAnimationClips
     internal static void ValidateMatrixNames(ModelDocument source, CancellationToken cancellationToken)
     {
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var clip in source.SkeletalAnimations)
+        foreach (var name in source.SkeletalAnimations.Select(static clip => clip.Name))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            counts[clip.Name] = counts.GetValueOrDefault(clip.Name) + 1;
+            counts[name] = counts.GetValueOrDefault(name) + 1;
         }
         string? morphName = null;
         foreach (var primitive in source.Meshes.SelectMany(static mesh => mesh.Primitives))

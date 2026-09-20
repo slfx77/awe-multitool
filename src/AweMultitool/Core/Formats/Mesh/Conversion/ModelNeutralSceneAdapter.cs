@@ -271,9 +271,10 @@ internal static class ModelNeutralSceneAdapter
             cancellationToken.ThrowIfCancellationRequested();
             if (sourceNodeOrder || !children.Contains(index)) roots.Add(index);
         }
+        var fallback = sourceNodeOrder ? "source-node-order" : "topological-roots";
         var extras = prepareForExport ? SceneJson.Serialize(new JsonObject
         {
-            ["aweSceneFallback"] = sourceNodeOrder ? "source-node-order" : "topological-roots"
+            ["aweSceneFallback"] = fallback
         }) : null;
         return [new SceneDefinition(document.Name, roots, extras)];
     }

@@ -1,3 +1,4 @@
+using System.Text;
 using AweMultitool.Core.Formats.Level;
 using Slfx77.Multitool.Core.Operations;
 
@@ -6,41 +7,73 @@ namespace AweMultitool.Core.Operations;
 /// <summary>Writes captured script/table exports for native jobs and CLI commands without rereading the source.</summary>
 internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportRequest, bool>
 {
-    /// <summary>Runs a captured write off the UI thread; an admitted write completes before cancellation retires its job.</summary>
+    /// <summary>Serializes a captured input off the UI thread and publishes only its completed staged output.</summary>
     /// <param name="request">The retained parsed input and output plan.</param>
-    /// <param name="cancellationToken">Cancellation before worker admission.</param>
+    /// <param name="cancellationToken">Cancels serialization, flushing and publication.</param>
     /// <returns>True after the original writer succeeds; write and serialization failures propagate unchanged.</returns>
     public Task<bool> ExecuteAsync(ScriptExportRequest request, CancellationToken cancellationToken = default) =>
-        Task.Run(() => Execute(request), cancellationToken);
+        Task.Run(() => WriteAsync(request, cancellationToken), cancellationToken);
 
-    /// <summary>Executes the same write synchronously for CLI callers, preserving their existing cancellation boundaries.</summary>
+    /// <summary>Executes the same staged write synchronously for CLI callers without capturing their synchronization context.</summary>
     /// <param name="request">The captured parsed data or merged TSV text.</param>
+    /// <param name="cancellationToken">Cancels serialization and publication while preserving an existing destination.</param>
     /// <returns>True only after the complete output write returns successfully.</returns>
-    public static bool Execute(ScriptExportRequest request)
+    public static bool Execute(ScriptExportRequest request, CancellationToken cancellationToken = default) =>
+        WriteAsync(request, cancellationToken).GetAwaiter().GetResult();
+
+    /// <summary>Uses Shared's publication owner for all script representations without allocating a serialized document buffer.</summary>
+    /// <param name="request">The borrowed parsed data and captured path plan.</param>
+    /// <param name="cancellationToken">Cancellation through serialization and the final publication boundary.</param>
+    /// <returns>True after publication; no cancellation check follows a successful replacement.</returns>
+    private static async Task<bool> WriteAsync(ScriptExportRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
         var extension = request.Level is not null || request.AsJson ? ".json" : ".txt";
         var destination = request.SourcePath is null ? request.OutputPath :
             GuiDestination(request.Root, request.SourcePath, request.OutputPath, extension);
+        await StagedStreamExport.WriteGeneratedAsync(destination,
+            (output, token) => SerializeAsync(request, output, token), overwrite: true,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>Writes one captured representation to a borrowed stream, retaining its original encoding and field order.</summary>
+    /// <param name="request">The parsed level/table or already assembled merged TSV text.</param>
+    /// <param name="output">The staged stream owned by Shared; serializers leave it open.</param>
+    /// <param name="cancellationToken">Cancels between rows and during output writes.</param>
+    /// <returns>Completion after every encoded byte has been flushed into the staging stream.</returns>
+    private static async Task SerializeAsync(ScriptExportRequest request, Stream output, CancellationToken cancellationToken)
+    {
         if (request.Level is { } level)
         {
-            GamJsonWriter.WriteTo(level, destination);
+            await GamJsonWriter.WriteToAsync(level, output, cancellationToken).ConfigureAwait(false);
         }
         else if (request.Table is { } jsonTable && request.AsJson)
         {
-            ScriptTableExport.WriteJson(jsonTable, destination);
+            await ScriptTableExport.WriteJsonAsync(jsonTable, output, cancellationToken).ConfigureAwait(false);
         }
         else
         {
-            // Keep directory creation before serialization, as in the original table writers.
-            var directory = Path.GetDirectoryName(Path.GetFullPath(destination));
-            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-            var text = request.Table is { } table
-                ? table.ToText()
-                : request.Text ?? throw new InvalidOperationException("The script export has no captured payload.");
-            File.WriteAllText(destination, text);
+            using var writer = new StreamWriter(output, new UTF8Encoding(false, true), 4096, leaveOpen: true);
+            if (request.Table is { } table)
+            {
+                var first = true;
+                foreach (var line in table.Lines)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!first) await writer.WriteAsync("\n".AsMemory(), cancellationToken).ConfigureAwait(false);
+                    await writer.WriteAsync(line.Text.AsMemory(), cancellationToken).ConfigureAwait(false);
+                    first = false;
+                }
+            }
+            else
+            {
+                var text = request.Text ?? throw new InvalidOperationException("The script export has no captured payload.");
+                await writer.WriteAsync(text.AsMemory(), cancellationToken).ConfigureAwait(false);
+            }
+            await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
-        return true;
     }
 
     /// <summary>Preserves relative GUI output paths and the filename fallback for sources outside the captured root.</summary>

@@ -119,7 +119,7 @@ public static class GamCommand
                     ? Path.GetRelativePath(input, file)
                     : Path.GetFileName(file);
                 ScriptExportOperation.Execute(new ScriptExportRequest(
-                    level, Path.Combine(jsonDirectory, Path.ChangeExtension(relative, ".json"))));
+                    level, Path.Combine(jsonDirectory, Path.ChangeExtension(relative, ".json"))), cancellationToken);
             }
         }
 

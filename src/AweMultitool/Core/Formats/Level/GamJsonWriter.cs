@@ -26,36 +26,15 @@ public static class GamJsonWriter
         NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals
     };
 
+    /// <summary>Builds the established JSON tree for callers that need an in-memory document.</summary>
+    /// <param name="level">The parsed level, including authored entity/property order.</param>
+    /// <returns>The original JSON schema with named floating-point values retained.</returns>
     public static JsonObject ToJson(GamLevel level)
     {
         ArgumentNullException.ThrowIfNull(level);
 
         var objects = new JsonArray();
-        foreach (var entity in level.Objects)
-        {
-            var properties = new JsonObject();
-            foreach (var property in entity.Properties)
-            {
-                // Words stay numbers unless they are four-character codes, so a consumer can read
-                // SpriteIndex arithmetically without unwrapping a string first.
-                properties[property.Name] = property.Kind switch
-                {
-                    GamValueKind.Text => JsonValue.Create(property.Text ?? ""),
-                    GamValueKind.Real => JsonValue.Create(property.Real ?? 0f),
-                    GamValueKind.Word or GamValueKind.Enumeration when property.IsCode =>
-                        JsonValue.Create(property.Display()),
-                    GamValueKind.Word or GamValueKind.Enumeration => JsonValue.Create(property.Word ?? 0),
-                    _ => JsonValue.Create("0x" + Convert.ToHexString(property.Raw))
-                };
-            }
-
-            objects.Add(new JsonObject
-            {
-                ["class"] = entity.ClassCode,
-                ["tag"] = entity.Tag,
-                ["properties"] = properties
-            });
-        }
+        foreach (var entity in level.Objects) objects.Add(EntityToJson(entity));
 
         return new JsonObject
         {
@@ -82,12 +61,64 @@ public static class GamJsonWriter
     /// </summary>
     public static void WriteTo(GamLevel level, string outputPath)
     {
-        var directory = Path.GetDirectoryName(outputPath);
-        if (!string.IsNullOrEmpty(directory))
+        Slfx77.Multitool.Core.Operations.StagedStreamExport.WriteGeneratedAsync(outputPath,
+            (output, token) => WriteToAsync(level, output, token), overwrite: true).GetAwaiter().GetResult();
+    }
+
+    /// <summary>Streams the original level schema while retaining at most one entity's temporary JSON tree.</summary>
+    /// <param name="level">The borrowed parsed level, unchanged through completion.</param>
+    /// <param name="destination">The caller-owned output stream, left open.</param>
+    /// <param name="cancellationToken">Cancels between entities/properties and during output writes.</param>
+    /// <returns>Completion after the complete JSON document has been flushed.</returns>
+    public static async Task WriteToAsync(GamLevel level, Stream destination, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var writer = new Utf8JsonWriter(destination, new JsonWriterOptions { Indented = true, NewLine = Environment.NewLine });
+        writer.WriteStartObject();
+        writer.WriteString("levelId", level.LevelId);
+        writer.WriteNumber("objectCount", level.Objects.Count);
+        writer.WriteStartArray("objects");
+        foreach (var entity in level.Objects)
         {
-            Directory.CreateDirectory(directory);
+            cancellationToken.ThrowIfCancellationRequested();
+            EntityToJson(entity, cancellationToken).WriteTo(writer, JsonOptions);
+            if (writer.BytesPending >= 64 * 1024)
+                await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        writer.WriteEndArray();
+        writer.WriteEndObject();
+        await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Preserves entity property order, duplicate-key replacement and the original value interpretation.</summary>
+    /// <param name="entity">One authored entity.</param>
+    /// <param name="cancellationToken">Cancellation between property interpretations.</param>
+    /// <returns>An owned entity tree with the existing schema.</returns>
+    private static JsonObject EntityToJson(GamObject entity, CancellationToken cancellationToken = default)
+    {
+        var properties = new JsonObject();
+        foreach (var property in entity.Properties)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            // Words stay numbers unless they are four-character codes, so a consumer can read
+            // SpriteIndex arithmetically without unwrapping a string first.
+            properties[property.Name] = property.Kind switch
+            {
+                GamValueKind.Text => JsonValue.Create(property.Text ?? ""),
+                GamValueKind.Real => JsonValue.Create(property.Real ?? 0f),
+                GamValueKind.Word or GamValueKind.Enumeration when property.IsCode =>
+                    JsonValue.Create(property.Display()),
+                GamValueKind.Word or GamValueKind.Enumeration => JsonValue.Create(property.Word ?? 0),
+                _ => JsonValue.Create("0x" + Convert.ToHexString(property.Raw))
+            };
         }
 
-        File.WriteAllText(outputPath, ToJson(level).ToJsonString(JsonOptions));
+        return new JsonObject
+        {
+            ["class"] = entity.ClassCode,
+            ["tag"] = entity.Tag,
+            ["properties"] = properties
+        };
     }
 }

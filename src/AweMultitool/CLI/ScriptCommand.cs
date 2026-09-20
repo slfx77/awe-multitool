@@ -175,13 +175,13 @@ public static class ScriptCommand
             if (output is not null)
             {
                 ScriptExportOperation.Execute(new ScriptExportRequest(
-                    table, Destination(input, file, output, ".txt")));
+                    table, Destination(input, file, output, ".txt")), cancellationToken);
             }
 
             if (json is not null)
             {
                 ScriptExportOperation.Execute(new ScriptExportRequest(
-                    table, Destination(input, file, json, ".json"), asJson: true));
+                    table, Destination(input, file, json, ".json"), asJson: true), cancellationToken);
             }
 
             merged?.Append(ScriptTableExport.TsvRows(table, Relative(input, file)));
@@ -189,7 +189,7 @@ public static class ScriptCommand
 
         if (merged is not null)
         {
-            ScriptExportOperation.Execute(new ScriptExportRequest(merged.ToString(), tsv!));
+            ScriptExportOperation.Execute(new ScriptExportRequest(merged.ToString(), tsv!), cancellationToken);
             AnsiConsole.MarkupLine($"Wrote [green]{lines}[/] line(s) to {Markup.Escape(tsv!)}");
         }
 

@@ -84,11 +84,11 @@ internal static class AweExportGeometry
     /// <returns>Whether empty primitives or stale triangle references need normalization.</returns>
     private static bool RequiresRecovery(ModelDocument source, CancellationToken token)
     {
-        foreach (var mesh in source.Meshes)
+        foreach (var primitives in source.Meshes.Select(static mesh => mesh.Primitives))
         {
             token.ThrowIfCancellationRequested();
-            if (mesh.Primitives.Count == 0) return true;
-            foreach (var primitive in mesh.Primitives)
+            if (primitives.Count == 0) return true;
+            foreach (var primitive in primitives)
             {
                 token.ThrowIfCancellationRequested();
                 if (primitive.Indices.Length == 0) return true;

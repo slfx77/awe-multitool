@@ -8,6 +8,14 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Verifies name-based compatibility exports without conflating native clip identities.</summary>
 public sealed class SharedGltfClipExportTests
 {
+    private static readonly string[] MergedClipNames = ["scale", "move", "last"];
+    private static readonly string[] SourceClipNames = ["move", "scale", "move", "last"];
+    private static readonly string[] CollidingMorphClipNames = ["scale", "move", "last", "move"];
+    private static readonly string[] UniqueClipNames = ["separate", "move", "scale", "last"];
+    private static readonly float[] MergedKeyTimes = [0, .5f, 1];
+    private static readonly float[] FirstClipKeyTimes = [0, 1];
+    private static readonly float[] SecondClipKeyTimes = [.5f, 1];
+
     /// <summary>Repeated skeletal names merge by exact component and time in the retained armature/SRT order.</summary>
     [Fact]
     public void DuplicateNamesPreserveLegacyKeysAndComponentOrdering()
@@ -17,21 +25,21 @@ public sealed class SharedGltfClipExportTests
         var legacy = Export(Fixture(ModelSourceKind.Generic));
         var shared = Export(source);
         Assert.NotNull(shared.Extras?["multitoolSceneSource"]);
-        Assert.Equal(new[] { "scale", "move", "last" }, shared.LogicalAnimations.Select(static clip => clip.Name));
+        Assert.Equal(MergedClipNames, shared.LogicalAnimations.Select(static clip => clip.Name));
         Assert.Equal(legacy.LogicalAnimations.Select(static clip => clip.Name), shared.LogicalAnimations.Select(static clip => clip.Name));
         var animated = shared.LogicalNodes.Single(static node => node.Name == "scale-shear");
         var originalAnimated = legacy.LogicalNodes.Single(static node => node.Name == "scale-shear");
         var actual = shared.LogicalAnimations[1].FindTranslationChannel(animated).GetTranslationSampler().GetLinearKeys().ToArray();
         var expected = legacy.LogicalAnimations[1].FindTranslationChannel(originalAnimated).GetTranslationSampler().GetLinearKeys().ToArray();
         Assert.Equal(expected, actual);
-        Assert.Equal(new[] { 0f, .5f, 1f }, actual.Select(static key => key.Key));
+        Assert.Equal(MergedKeyTimes, actual.Select(static key => key.Key));
         Assert.Equal(new[] { Vector3.Zero, new Vector3(0, 20, 0), new Vector3(0, 30, 0) }, actual.Select(static key => key.Value));
         Assert.Equal(4, source.SkeletalAnimations.Count);
-        Assert.Equal(new[] { 0f, 1f }, source.SkeletalAnimations[0].Tracks[0].Times);
-        Assert.Equal(new[] { .5f, 1f }, source.SkeletalAnimations[2].Tracks[0].Times);
+        Assert.Equal(FirstClipKeyTimes, source.SkeletalAnimations[0].Tracks[0].Times);
+        Assert.Equal(SecondClipKeyTimes, source.SkeletalAnimations[2].Tracks[0].Times);
         Assert.True(ModelNeutralSceneAdapter.TryAdaptForNative(source, out var native, out var reason, token), reason);
         Assert.NotNull(native);
-        Assert.Equal(new[] { "move", "scale", "move", "last" }, native.Animations.Select(static clip => clip.Name));
+        Assert.Equal(SourceClipNames, native.Animations.Select(static clip => clip.Name));
     }
 
     /// <summary>A colliding morph label remains a separately appended logical animation instead of merging with skeletal channels.</summary>
@@ -42,7 +50,7 @@ public sealed class SharedGltfClipExportTests
         var legacy = Export(Fixture(ModelSourceKind.Generic, morph: true));
         var shared = Export(source);
         Assert.NotNull(shared.Extras?["multitoolSceneSource"]);
-        Assert.Equal(new[] { "scale", "move", "last", "move" }, shared.LogicalAnimations.Select(static clip => clip.Name));
+        Assert.Equal(CollidingMorphClipNames, shared.LogicalAnimations.Select(static clip => clip.Name));
         Assert.Equal(legacy.LogicalAnimations.Select(static clip => clip.Name), shared.LogicalAnimations.Select(static clip => clip.Name));
         Assert.All(shared.LogicalAnimations[1].Channels, static channel => Assert.NotEqual(PropertyPath.weights, channel.TargetNodePath));
         Assert.All(shared.LogicalAnimations[3].Channels, static channel => Assert.Equal(PropertyPath.weights, channel.TargetNodePath));
@@ -58,7 +66,7 @@ public sealed class SharedGltfClipExportTests
         var skeletal = Converted(source);
         var morph = new SceneAnimation("separate", [new SceneMorphTrack(2, 1, [0, 1], [0, 1])], durationSeconds: 1);
         var result = AweExportAnimationClips.Create(source, skeletal, morph, TestContext.Current.CancellationToken);
-        Assert.Equal(new[] { "separate", "move", "scale", "last" }, result.Select(static clip => clip.Name));
+        Assert.Equal(UniqueClipNames, result.Select(static clip => clip.Name));
         Assert.Same(morph, result[0]);
         for (var index = 0; index < skeletal.Count; index++) Assert.Same(skeletal[index], result[index + 1]);
         Assert.Equal(7f, result[1].DurationSeconds);
@@ -104,8 +112,8 @@ public sealed class SharedGltfClipExportTests
         var canceled = new CancellationToken(canceled: true);
         var failure = Assert.Throws<OperationCanceledException>(() => AweExportAnimationClips.Create(source, clips, null, canceled));
         Assert.Equal(canceled, failure.CancellationToken);
-        Assert.Equal(new[] { "move", "scale", "move", "last" }, clips.Select(static clip => clip.Name));
-        Assert.Equal(new[] { .5f, 1f }, clips[2].TransformTracks[0].Times);
+        Assert.Equal(SourceClipNames, clips.Select(static clip => clip.Name));
+        Assert.Equal(SecondClipKeyTimes, clips[2].TransformTracks[0].Times);
     }
 
     /// <summary>Copies standard clips through the production export key policy without applying name coalescing.</summary>

@@ -23,7 +23,11 @@ internal static class AweExportAnimationClips
         foreach (var clip in skeletal)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!groups.TryGetValue(clip.Name, out var group)) groups.Add(clip.Name, group = []);
+            if (!groups.TryGetValue(clip.Name, out var group))
+            {
+                group = [];
+                groups.Add(clip.Name, group);
+            }
             group.Add(clip);
         }
         foreach (var clip in skeletal)
@@ -78,7 +82,10 @@ internal static class AweExportAnimationClips
                 if (track.Interpolation != SceneInterpolation.Linear)
                     throw new InvalidDataException("Name-based animation export requires normalized linear component keys.");
                 if (!channels.TryGetValue((track.NodeIndex, track.Property), out var parts))
-                    channels.Add((track.NodeIndex, track.Property), parts = []);
+                {
+                    parts = [];
+                    channels.Add((track.NodeIndex, track.Property), parts);
+                }
                 parts.Add(track);
             }
         }
@@ -185,7 +192,10 @@ internal static class AweExportAnimationClips
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!componentNames.TryGetValue((track.NodeIndex, track.Property), out var labels))
-                    componentNames.Add((track.NodeIndex, track.Property), labels = []);
+                {
+                    labels = [];
+                    componentNames.Add((track.NodeIndex, track.Property), labels);
+                }
                 labels.Add(clip.Name);
             }
         var properties = new[] { SceneTransformProperty.Scale, SceneTransformProperty.Rotation, SceneTransformProperty.Translation };
@@ -208,10 +218,10 @@ internal static class AweExportAnimationClips
                 for (var child = children[node].Count - 1; child >= 0; child--) pending.Push(children[node][child]);
             }
         }
-        foreach (var clip in clips)
+        foreach (var name in clips.Select(static clip => clip.Name))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (seenNames.Add(clip.Name)) names.Add(clip.Name);
+            if (seenNames.Add(name)) names.Add(name);
         }
         return names;
     }

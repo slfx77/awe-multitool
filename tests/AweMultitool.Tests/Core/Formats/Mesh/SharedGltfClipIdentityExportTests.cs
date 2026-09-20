@@ -127,7 +127,8 @@ public sealed class SharedGltfClipIdentityExportTests
             for (var clip = 0; clip < 2; clip++)
             {
                 evaluator.EvaluateClip(pose, clip, time, token);
-                var expectedY = extended ? .5f * (clip == 0 ? 6 + 4 * time : 14 + 8 * time) : 0;
+                var expectedY = 0f;
+                if (extended) expectedY = .5f * (clip == 0 ? 6 + 4 * time : 14 + 8 * time);
                 AssertPoints(source, pose, expectedY);
             }
 
@@ -190,9 +191,9 @@ public sealed class SharedGltfClipIdentityExportTests
             for (var clip = 0; clip < 2; clip++)
             {
                 evaluator.EvaluateClip(pose, clip, time, token);
-                var expectedY = extended
-                    ? .5f * (clip == 0 ? 6 + 4 * time : 14 + 8 * time)
-                    : .75f * (clip == 0 ? 2 * time : 4 + 4 * time);
+                float expectedY;
+                if (extended) expectedY = .5f * (clip == 0 ? 6 + 4 * time : 14 + 8 * time);
+                else expectedY = .75f * (clip == 0 ? 2 * time : 4 + 4 * time);
                 AssertPoints(source, pose, expectedY);
             }
     }

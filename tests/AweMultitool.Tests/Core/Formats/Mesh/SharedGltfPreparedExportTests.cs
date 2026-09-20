@@ -155,7 +155,7 @@ public sealed class SharedGltfPreparedExportTests
         Assert.Equal(1, calls);
     }
 
-    /// <summary>A remaining compatibility gate cannot silently publish a truncated skin or replace an existing full result.</summary>
+    /// <summary>Incomplete skin attributes cannot silently publish a truncated skin or replace an existing full result.</summary>
     [Fact]
     public async Task UnsupportedFullInfluenceFileExportPreservesPreviousOutput()
     {
@@ -166,10 +166,10 @@ public sealed class SharedGltfPreparedExportTests
         Directory.CreateDirectory(output.Root);
         var path = Path.Combine(output.Root, "preserved.glb");
         await File.WriteAllBytesAsync(path, original, token);
-        var clip = source.SkeletalAnimations[0];
-        var sameName = new ModelSkeletalAnimation { Name = clip.Name, Duration = clip.Duration };
-        sameName.Tracks.AddRange(clip.Tracks);
-        source.SkeletalAnimations.Add(sameName);
+        var primitive = source.Meshes[0].Primitives[0];
+        source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = primitive.Name,
+            MaterialIndex = primitive.MaterialIndex, Indices = primitive.Indices,
+            Vertices = [.. primitive.Vertices, primitive.Vertices[0]], VertexSkin = primitive.VertexSkin };
         var prepared = new ModelPreviewPreparation(source, 1);
         Assert.NotNull(prepared.GetGlb(token).Glb);
         Assert.Throws<NotSupportedException>(() => prepared.GetExportGlb(token));

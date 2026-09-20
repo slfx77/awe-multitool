@@ -10,6 +10,8 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 public sealed class SharedGltfRecoveryExportTests
 {
     private static readonly int[] RetainedCorners = [2, 0, 1, 1, 2, 0];
+    private static readonly int[] RetainedSourceTriangles = [0, 2];
+    private static readonly int[] RetainedSourceVertices = [2, 0, 1];
     private static readonly float[] SampleTimes = [0, .5f, 1, 0];
 
     /// <summary>Browser and disk output retain ordered valid triangles, source metadata and each independent placement.</summary>
@@ -42,8 +44,8 @@ public sealed class SharedGltfRecoveryExportTests
             Assert.Equal(0, meshMapping["sourceMesh"]!.GetValue<int>());
             Assert.Equal(0, meshMapping["exportMesh"]!.GetValue<int>());
             var primitiveMapping = Assert.Single(meshMapping["primitives"]!.AsArray())!;
-            Assert.Equal(new[] { 0, 2 }, primitiveMapping["sourceTriangles"]!.AsArray().Select(static value => value!.GetValue<int>()));
-            Assert.Equal(new[] { 2, 0, 1 }, primitiveMapping["sourceVertices"]!.AsArray().Select(static value => value!.GetValue<int>()));
+            Assert.Equal(RetainedSourceTriangles, primitiveMapping["sourceTriangles"]!.AsArray().Select(static value => value!.GetValue<int>()));
+            Assert.Equal(RetainedSourceVertices, primitiveMapping["sourceVertices"]!.AsArray().Select(static value => value!.GetValue<int>()));
             Assert.Equal("fixture", graph.Extras?["author"]?.GetValue<string>());
             Assert.Equal(3, Assert.Single(Assert.Single(graph.LogicalMeshes).Primitives).GetVertexAccessor("POSITION").Count);
             var scene = Reopen(source, bytes);

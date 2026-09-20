@@ -104,7 +104,9 @@ public sealed class SharedGltfMatrixExportTests
         Assert.Null(material.Extras?["multitoolMaterialPresentation"]);
         var binding = material.FindChannel("BaseColor")!.Value;
         Assert.Equal(factor, binding.Color);
-        using (var baked = SixLabors.ImageSharp.Image.Load<Rgba32>(binding.Texture!.FallbackImage.Content.Content.ToArray()))
+        var exportedImage = binding.Texture!.PrimaryImage.Content;
+        Assert.True(exportedImage.IsPng);
+        using (var baked = SixLabors.ImageSharp.Image.Load<Rgba32>(exportedImage.Content.ToArray()))
         {
             Assert.Equal(2, baked.Width);
             Assert.Equal(2, baked.Height);

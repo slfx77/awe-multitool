@@ -252,7 +252,7 @@ public sealed class Gr2RootPlacementTests
     /// <param name="scene">A canonical or reopened scene.</param>
     /// <param name="seconds">The first clip's absolute sample time, or null for authored rest.</param>
     /// <param name="expected">Complete expected triangle coordinates.</param>
-    private static void AssertPose(SceneDocument scene, float? seconds, IReadOnlyList<Vector3> expected)
+    private static void AssertPose(SceneDocument scene, float? seconds, Vector3[] expected)
     {
         var token = TestContext.Current.CancellationToken;
         var evaluator = new ScenePoseEvaluator(scene, token);
@@ -261,7 +261,7 @@ public sealed class Gr2RootPlacementTests
         else evaluator.EvaluateRest(pose, token);
         Assert.Single(pose.Instances);
         var positions = pose.GetWorldPositions(0).Span;
-        Assert.Equal(expected.Count, positions.Length);
+        Assert.Equal(expected.Length, positions.Length);
         for (var vertex = 0; vertex < positions.Length; vertex++)
             Assert.True(Vector3.Distance(expected[vertex], positions[vertex]) < .0001f,
                 $"Vertex {vertex}: expected {expected[vertex]}, actual {positions[vertex]}.");

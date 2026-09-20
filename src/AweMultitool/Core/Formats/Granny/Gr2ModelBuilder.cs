@@ -817,10 +817,10 @@ public static class Gr2ModelBuilder
         {
             var trackNames = new HashSet<string>(StringComparer.Ordinal);
             var splitNames = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var matchingGroup in sourceClip.TrackGroups)
-                if (string.Equals(matchingGroup.Name, skeleton.Name, StringComparison.Ordinal))
-                    foreach (var track in matchingGroup.TransformTracks)
-                        if (track.Name is { } name && !trackNames.Add(name)) splitNames.Add(name);
+            foreach (var matchingGroup in sourceClip.TrackGroups.Where(group =>
+                string.Equals(group.Name, skeleton.Name, StringComparison.Ordinal)))
+                foreach (var track in matchingGroup.TransformTracks)
+                    if (track.Name is { } name && !trackNames.Add(name)) splitNames.Add(name);
             foreach (var group in sourceClip.TrackGroups)
             {
                 if (!string.Equals(group.Name, skeleton.Name, StringComparison.Ordinal))
@@ -948,13 +948,14 @@ public static class Gr2ModelBuilder
                             sourceTrack.OrientationCurve, animation, node, false);
                     }
 
-                    var nativeTrack = hasTranslation || hasRotation
-                        ? new ModelBoneTrack(
+                    ModelBoneTrack? nativeTrack = null;
+                    if (hasTranslation || hasRotation)
+                        nativeTrack = new ModelBoneTrack(
                             node,
                             times!,
                             hasTranslation ? translations : null,
                             hasRotation ? rotations : null,
-                            null) : null;
+                            null);
                     AppendAnimationTrack(animation, nativeTrack, separateLegacy ? legacyTrack : nativeTrack,
                         separateLegacy, legacyError);
 
@@ -975,7 +976,7 @@ public static class Gr2ModelBuilder
     /// <summary>Solves a root's group-to-model affine correction, including equal singular placements.</summary>
     /// <param name="group">The authored animation group placement.</param>
     /// <param name="model">The exact model placement already present as an outer node.</param>
-    /// <param name="correction">The finite post-transform, or default when no usable inverse exists.</param>
+    /// <param name="correction">The finite post-transform on success; ignored when no usable inverse exists.</param>
     /// <returns>Whether exact affine rebasing is representable.</returns>
     private static bool TryRootPlacementCorrection(Matrix4x4 group, Matrix4x4 model, out Matrix4x4 correction)
     {

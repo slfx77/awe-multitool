@@ -84,9 +84,9 @@ public sealed class Gr2BindShearTests
         Assert.Equal(Matrix4x4.Identity, source.Nodes[skin.JointNodeIndices[0]].LegacyExportTransform);
     }
 
-    /// <summary>Unresolved initial-placement shear is explicitly recorded and cannot pass native admission as a complete scene.</summary>
+    /// <summary>Static placement shear survives native admission and generated files while historical exports keep their projection.</summary>
     [Fact]
-    public async Task PlacementCompatibilityGapRemainsExplicit()
+    public async Task PlacementShearIsExactWithSeparateLegacyProjection()
     {
         using var output = new ModelExportTestDirectory();
         var token = TestContext.Current.CancellationToken;
@@ -94,14 +94,11 @@ public sealed class Gr2BindShearTests
         var source = Assert.IsType<ModelDocument>(Gr2ModelBuilder.Build(tree, "placement-shear",
             cancellationToken: TestContext.Current.CancellationToken));
 
-        var limitation = Assert.Single(source.NativePreviewLimitations);
-        Assert.Contains("model-placement shear", limitation, StringComparison.Ordinal);
-        Assert.Contains("root-track rebasing", limitation, StringComparison.Ordinal);
+        Assert.Empty(source.NativePreviewLimitations);
         var placement = Assert.Single(source.Nodes, static node => node.Name == "bind-shear");
-        Assert.Equal(Matrix4x4.Identity, placement.Transform);
-        Assert.False(ModelNeutralSceneAdapter.TryAdaptForNative(source, out _, out var reason,
-            TestContext.Current.CancellationToken));
-        Assert.Contains(limitation, reason!, StringComparison.Ordinal);
+        Assert.Equal(BindShear, placement.Transform);
+        Assert.Equal(Matrix4x4.Identity, placement.LegacyExportTransform);
+        var native = Native(source);
         var extras = JsonNode.Parse(Assert.IsType<string>(source.ExtrasJson))!;
         var entry = Assert.Single(extras["aweGrannyPlacementCompatibility"]!["nodes"]!.AsArray())!;
         Assert.Equal(source.Nodes.IndexOf(placement), entry["node"]!.GetValue<int>());
@@ -117,7 +114,20 @@ public sealed class Gr2BindShearTests
             var metadata = ModelRoot.ParseGLB(bytes).Extras!;
             Assert.True(JsonNode.DeepEquals(extras["aweGrannyPlacementCompatibility"], metadata["aweGrannyPlacementCompatibility"]));
             Assert.NotNull(metadata["aweGrannyBindCompatibility"]);
+            AssertPose(Reopen(source, bytes), null, projected: true);
         }
+        var generated = new ModelPreviewPreparation(source, 1).GetExportGlb(token);
+        foreach (var scene in new[] { native, Reopen(source, Assert.IsType<byte[]>(generated.Glb)) })
+        {
+            var evaluator = new ScenePoseEvaluator(scene, token);
+            var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, token);
+            evaluator.EvaluateRest(pose, token);
+            var positions = pose.GetWorldPositions(0).ToArray();
+            Assert.True(Vector3.Distance(Vector3.Zero, positions[0]) < .0001f);
+            Assert.True(Vector3.Distance(new Vector3(1, 0, -2), positions[1]) < .0001f);
+            Assert.True(Vector3.Distance(new Vector3(0, 0, -1), positions[2]) < .0001f);
+        }
+        Assert.Equal(BindShear, placement.Transform);
     }
 
     /// <summary>A singular original bind retains its explicitly projected historical exports and cannot claim native source fidelity.</summary>

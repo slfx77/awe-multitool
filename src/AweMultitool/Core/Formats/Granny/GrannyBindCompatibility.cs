@@ -87,19 +87,33 @@ internal static class GrannyBindCompatibility
         result.Meshes.AddRange(source.Meshes);
         result.Materials.AddRange(source.Materials);
         result.Textures.AddRange(source.Textures);
-        result.SkeletalAnimations.AddRange(source.SkeletalAnimations);
+        foreach (var animation in source.SkeletalAnimations)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (animation.LegacyExportError is { } failure) throw new InvalidDataException(failure);
+            if (animation.LegacyExportTracks is not { } tracks)
+            {
+                result.SkeletalAnimations.Add(animation);
+                continue;
+            }
+            var projected = new ModelSkeletalAnimation { Name = animation.Name, Duration = animation.Duration };
+            projected.Tracks.AddRange(tracks);
+            projected.MatrixTracks.AddRange(animation.MatrixTracks);
+            // A basis-only native clip may have no historical channels after projection.
+            if (projected.Tracks.Count > 0 || projected.MatrixTracks.Count > 0)
+                result.SkeletalAnimations.Add(projected);
+        }
         result.Diagnostics.AddRange(source.Diagnostics);
         result.NativePreviewLimitations.AddRange(source.NativePreviewLimitations);
         cancellationToken.ThrowIfCancellationRequested();
         return result;
     }
 
-    /// <summary>Retains a model-placement approximation separately from the completed bone-bind correction.</summary>
-    /// <param name="document">The owned in-progress model receiving provenance and an explicit native limitation.</param>
+    /// <summary>Records historical model-placement projection without replacing the exact native placement.</summary>
+    /// <param name="document">The owned in-progress model receiving compatibility provenance.</param>
     /// <param name="nodeIndex">The just-appended placement node's stable source index.</param>
     /// <param name="source">The original full placement matrix.</param>
-    /// <param name="projected">The existing placement used by root-track rebasing.</param>
-    /// <remarks>Exact placement/root-track integration remains unsupported when these matrices differ.</remarks>
+    /// <param name="projected">The existing placement used only by compatibility export.</param>
     internal static void RecordPlacement(ModelDocument document, int nodeIndex, Matrix4x4 source, Matrix4x4 projected)
     {
         if (source == projected) return;
@@ -115,8 +129,6 @@ internal static class GrannyBindCompatibility
             throw new InvalidDataException("Granny placement provenance requires a node array.");
         nodes.Add(new JsonObject { ["node"] = nodeIndex, ["source"] = Matrix(source), ["projected"] = Matrix(projected) });
         document.ExtrasJson = SceneJson.Serialize(extras);
-        const string limitation = "Granny model-placement shear is retained in metadata but is not represented in native root-track rebasing.";
-        if (!document.NativePreviewLimitations.Contains(limitation)) document.NativePreviewLimitations.Add(limitation);
     }
 
     /// <summary>Records an original bind without a usable inverse while retaining its historical projected export.</summary>
@@ -156,6 +168,11 @@ internal static class GrannyBindCompatibility
     /// <returns>Whether at least one transform or inverse-bind palette differs in historical output.</returns>
     private static bool HasOverrides(ModelDocument source, CancellationToken cancellationToken)
     {
+        foreach (var animation in source.SkeletalAnimations)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (animation.LegacyExportTracks is not null || animation.LegacyExportError is not null) return true;
+        }
         foreach (var node in source.Nodes)
         {
             cancellationToken.ThrowIfCancellationRequested();

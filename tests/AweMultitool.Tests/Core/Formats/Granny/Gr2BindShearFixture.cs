@@ -17,12 +17,16 @@ internal sealed class Gr2BindShearFixture
     /// <param name="storedInverse">The authored candidate for both bone inverse-world matrices.</param>
     /// <param name="shearedPlacement">Whether the separate model placement also contains shear.</param>
     /// <param name="singularBind">Whether the original parent bind is singular while its historical diagonal remains invertible.</param>
+    /// <param name="modelPlacement">Optional exact placement, overriding the legacy shear option.</param>
+    /// <param name="placementFlags">Authored model placement component flags, including intentionally suppressed components.</param>
+    /// <param name="multipleRoots">Whether Bone_28 is an independent skeleton root instead of a child of Bone_00.</param>
     /// <returns>A parsed reflected model tree accepted by the production builder.</returns>
-    internal static Gr2TypeTree Create(bool skinned, Matrix4x4 storedInverse, bool shearedPlacement = false, bool singularBind = false)
+    internal static Gr2TypeTree Create(bool skinned, Matrix4x4 storedInverse, bool shearedPlacement = false,
+        bool singularBind = false, Matrix4x4? modelPlacement = null, uint placementFlags = 7, bool multipleRoots = false)
     {
         var fixture = new Gr2BindShearFixture();
         fixture.WriteTypes(skinned);
-        fixture.WriteObjects(skinned, storedInverse, shearedPlacement, singularBind);
+        fixture.WriteObjects(skinned, storedInverse, shearedPlacement, singularBind, modelPlacement, placementFlags, multipleRoots);
         return fixture.Parse();
     }
 
@@ -74,14 +78,20 @@ internal sealed class Gr2BindShearFixture
     /// <param name="storedInverse">The source inverse-world candidate.</param>
     /// <param name="shearedPlacement">Whether placement exercises the explicitly retained compatibility boundary.</param>
     /// <param name="singularBind">Whether the parent's original linear map has dependent rows.</param>
-    private void WriteObjects(bool skinned, Matrix4x4 storedInverse, bool shearedPlacement, bool singularBind)
+    /// <param name="modelPlacement">Optional exact model placement instead of the default identity or shear.</param>
+    /// <param name="placementFlags">Source flags retained independently from the stored component values.</param>
+    /// <param name="multipleRoots">Whether both bones have no skeleton parent.</param>
+    private void WriteObjects(bool skinned, Matrix4x4 storedInverse, bool shearedPlacement, bool singularBind,
+        Matrix4x4? modelPlacement, uint placementFlags, bool multipleRoots)
     {
         Array(2048, 1, 2064);
         Relocate(2064, 2080);
         Relocate(2080, String("bind-shear"));
         Relocate(2084, 2192);
         Array(2088, 1, 2208);
-        Transform(2096, shearedPlacement);
+        var placement = modelPlacement ?? Matrix4x4.Identity;
+        if (modelPlacement is null && shearedPlacement) placement.M12 = 2;
+        Placement(2096, placement, placementFlags);
         Relocate(2192, String("Bone_00"));
         Array(2196, 2, 2272);
         Relocate(2208, 2224);
@@ -94,7 +104,7 @@ internal sealed class Gr2BindShearFixture
         {
             var offset = 2272 + bone * 140;
             Relocate(offset, String(bone == 0 ? "Bone_00" : "Bone_28"));
-            UInt32(offset + 4, bone == 0 ? uint.MaxValue : 0);
+            UInt32(offset + 4, bone == 0 || multipleRoots ? uint.MaxValue : 0);
             Transform(offset + 8, bone == 0);
             if (singularBind && bone == 0) Single(offset + 52, .5f);
             Matrix(offset + 76, storedInverse);
@@ -169,6 +179,22 @@ internal sealed class Gr2BindShearFixture
         Single(offset + 36, sheared ? 2 : 0);
         Single(offset + 48, 1);
         Single(offset + 64, 1);
+    }
+
+    /// <summary>Stores an exact affine matrix using translation, identity orientation and all nine scale/shear values.</summary>
+    /// <param name="offset">The beginning of the sixty-eight-byte transform.</param>
+    /// <param name="matrix">The authored placement without decomposition.</param>
+    /// <param name="flags">The active-component mask, retained even when stored values are suppressed.</param>
+    private void Placement(int offset, Matrix4x4 matrix, uint flags)
+    {
+        UInt32(offset, flags);
+        Single(offset + 4, matrix.M41);
+        Single(offset + 8, matrix.M42);
+        Single(offset + 12, matrix.M43);
+        Single(offset + 28, 1);
+        ReadOnlySpan<float> linear = [matrix.M11, matrix.M12, matrix.M13,
+            matrix.M21, matrix.M22, matrix.M23, matrix.M31, matrix.M32, matrix.M33];
+        for (var index = 0; index < linear.Length; index++) Single(offset + 32 + index * 4, linear[index]);
     }
 
     /// <summary>Writes all sixteen authored inverse components in Granny's row-vector order.</summary>

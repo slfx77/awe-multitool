@@ -81,7 +81,7 @@ internal static class AweGlbMatrixAnimationReader
                 matrices.Add(reader!.Read(node, Integer(track, "input"), Integer(track, "output"), interpolation));
             }
             var restored = new SceneAnimation(name, standard?.MorphTracks ?? [], standard?.ExtrasJson,
-                standard?.TransformTracks, matrices, duration);
+                standard?.TransformTracks, matrices, duration, standard?.TransformBases);
             if (standardIndex is { } targetIndex) result[targetIndex] = restored;
             else result.Add(restored);
         }

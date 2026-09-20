@@ -150,7 +150,8 @@ public static class GltfModelExporter
     internal static bool RequiresSeparateFileExport(ModelDocument document, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return HasExtendedSkinInfluences(document, cancellationToken) ||
+        return document.SkeletalAnimations.Any(static clip => clip.TransformBases.Count > 0) ||
+            HasExtendedSkinInfluences(document, cancellationToken) ||
             HasNonportableRestTransforms(document, cancellationToken);
     }
 
@@ -197,6 +198,8 @@ public static class GltfModelExporter
             return (graph.Model, triangles);
         }
 
+        if (document.SkeletalAnimations.Any(static clip => clip.TransformBases.Count > 0))
+            throw new NotSupportedException("Exact root placement requires the shared scene exporter.");
         if (!retainBrowserProjection && HasExtendedSkinInfluences(document, cancellationToken))
             throw new NotSupportedException(
                 "Complete skin influences cannot be exported through this model's remaining compatibility path.");

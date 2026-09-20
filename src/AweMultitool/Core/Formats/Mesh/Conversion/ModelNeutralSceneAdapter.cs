@@ -558,10 +558,10 @@ internal static class ModelNeutralSceneAdapter
                 };
                 matrices.Add(new SceneMatrixTrack(track.NodeIndex, track.Times, track.Matrices, interpolation));
             }
-            if (transforms.Count == 0 && matrices.Count == 0)
+            if (transforms.Count == 0 && matrices.Count == 0 && source.TransformBases.Count == 0)
                 throw new InvalidDataException("An authored skeletal clip contains no supported channels.");
             animations.Add(new SceneAnimation(source.Name, [], transformTracks: transforms,
-                matrixTracks: matrices, durationSeconds: source.Duration));
+                matrixTracks: matrices, durationSeconds: source.Duration, transformBases: source.TransformBases));
         }
         return animations;
     }

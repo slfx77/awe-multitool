@@ -197,11 +197,10 @@ public static class Gr2ModelBuilder
         }
 
         var sourcePlacement = FindMember(model, "InitialPlacement") is { } member
-            ? ReadTransform(member)
+            ? ReadTransform(member, respectFlags: true)
             : null;
-        // Model placement and root-track rebasing retain their existing compatibility boundary.
-        // Bone bind shear below is exact; a changed placement is recorded and cannot claim native fidelity.
-        var placementTransform = sourcePlacement is { } placementData
+        var placementTransform = sourcePlacement?.Matrix ?? Matrix4x4.Identity;
+        var legacyPlacement = sourcePlacement is { } placementData
             ? GrannyBindCompatibility.ScaleShear(placementData.ScaleShear) *
               Matrix4x4.CreateFromQuaternion(placementData.Rotation) *
               Matrix4x4.CreateTranslation(placementData.Translation)
@@ -212,7 +211,7 @@ public static class Gr2ModelBuilder
                 mesh.RequiresSkin || mesh.RigidBone is not null))
         {
             skeletonNodes = AppendSkeleton(context, skeleton, modelName);
-            AttachAnimations(context, skeleton, skeletonNodes, placementTransform);
+            AttachAnimations(context, skeleton, skeletonNodes, placementTransform, legacyPlacement);
         }
 
         var meshNodes = new List<int>(meshes.Count);
@@ -256,7 +255,8 @@ public static class Gr2ModelBuilder
         var placement = new ModelNode
         {
             Name = context.NodeName(modelName),
-            Transform = placementTransform
+            Transform = placementTransform,
+            LegacyExportTransform = legacyPlacement != placementTransform ? legacyPlacement : null
         };
         if (skeletonNodes is not null)
         {
@@ -266,9 +266,9 @@ public static class Gr2ModelBuilder
         placement.ChildNodeIndices.AddRange(meshNodes);
         context.Document.Nodes.Add(placement);
         var placementIndex = context.Document.Nodes.Count - 1;
-        if (sourcePlacement is { } authoredPlacement && authoredPlacement.Matrix != placementTransform)
+        if (placementTransform != legacyPlacement)
         {
-            GrannyBindCompatibility.RecordPlacement(context.Document, placementIndex, authoredPlacement.Matrix, placementTransform);
+            GrannyBindCompatibility.RecordPlacement(context.Document, placementIndex, placementTransform, legacyPlacement);
         }
         return placementIndex;
     }
@@ -784,7 +784,7 @@ public static class Gr2ModelBuilder
             InverseBindMatrices = skeleton.Inverse,
             LegacyExportInverseBindMatrices = skeleton.LegacyInverse.SequenceEqual(skeleton.Inverse)
                 ? null : skeleton.LegacyInverse,
-            SkeletonRootNodeIndex = roots.Count > 0 ? roots[0] : null
+            SkeletonRootNodeIndex = roots.Count == 1 ? roots[0] : null
         });
         return new SkeletonNodes(
             skinIndex,
@@ -801,14 +801,26 @@ public static class Gr2ModelBuilder
     ///     its skin-joint child. Sparse and unmatched tracks are valid and no ordinal fallback is
     ///     attempted.
     /// </summary>
+    /// <param name="context">The owned model construction and source animation context.</param>
+    /// <param name="skeleton">Exact bind components and source bone identities.</param>
+    /// <param name="skeletonNodes">Stable animated and scale/shear node indices.</param>
+    /// <param name="modelInitialPlacement">The exact outer placement retained for native playback.</param>
+    /// <param name="legacyModelPlacement">The historical outer placement used only by compatibility export.</param>
     private static void AttachAnimations(
         BuildContext context,
         SkeletonData skeleton,
         SkeletonNodes skeletonNodes,
-        Matrix4x4 modelInitialPlacement)
+        Matrix4x4 modelInitialPlacement,
+        Matrix4x4 legacyModelPlacement)
     {
         foreach (var sourceClip in context.SourceAnimations)
         {
+            var trackNames = new HashSet<string>(StringComparer.Ordinal);
+            var splitNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var matchingGroup in sourceClip.TrackGroups)
+                if (string.Equals(matchingGroup.Name, skeleton.Name, StringComparison.Ordinal))
+                    foreach (var track in matchingGroup.TransformTracks)
+                        if (track.Name is { } name && !trackNames.Add(name)) splitNames.Add(name);
             foreach (var group in sourceClip.TrackGroups)
             {
                 if (!string.Equals(group.Name, skeleton.Name, StringComparison.Ordinal))
@@ -848,11 +860,10 @@ public static class Gr2ModelBuilder
                             sourceTrack.OrientationCurve, times!, sourceClip.Duration)
                         : null;
 
-                    // Root tracks are authored relative to the track group's placement. The model
-                    // placement is already an outer node in our hierarchy, so move the raw track
-                    // from source-group space into the target model's local space. This is a no-op
-                    // for ordinary self-contained files whose two placements are the same, and it
-                    // avoids applying a cross-file model placement twice.
+                    ModelBoneTrack? legacyTrack = null;
+                    SceneTransformBasis? basis = null;
+                    string? legacyError = null;
+                    var separateLegacy = false;
                     if (isRoot)
                     {
                         var rootTimes = times!;
@@ -860,31 +871,71 @@ public static class Gr2ModelBuilder
                             skeleton.Bones[bone].Transform.Translation, rootTimes.Length);
                         var rootRotations = rotations ?? Repeat(
                             skeleton.Bones[bone].Transform.Rotation, rootTimes.Length);
-                        RebaseRootTrack(
-                            context.Tree,
-                            sourceClip,
-                            group.InitialPlacement,
-                            modelInitialPlacement,
-                            rootTranslations,
-                            rootRotations);
-
-                        // A placement correction can make an otherwise empty root component
-                        // semantically necessary. Avoid inventing a redundant channel when the
-                        // correction leaves that component exactly at the target bind value.
-                        hasTranslation = hasTranslation || rootTranslations.Any(value =>
+                        var projectedTranslations = (Vector3[])rootTranslations.Clone();
+                        var projectedRotations = (Quaternion[])rootRotations.Clone();
+                        try
+                        {
+                            RebaseRootTrack(context.Tree, sourceClip, group.InitialPlacement,
+                                legacyModelPlacement, projectedTranslations, projectedRotations);
+                        }
+                        catch (InvalidDataException exception)
+                        {
+                            // Preserve the old export error without preventing a representable native scene.
+                            legacyError = exception.Message;
+                        }
+                        var legacyHasTranslation = hasTranslation || projectedTranslations.Any(value =>
                             !Approximately(value, skeleton.Bones[bone].Transform.Translation));
-                        hasRotation = hasRotation || rootRotations.Any(value =>
+                        var legacyHasRotation = hasRotation || projectedRotations.Any(value =>
                             !Approximately(value, skeleton.Bones[bone].Transform.Rotation));
-                        translations = hasTranslation ? rootTranslations : null;
-                        rotations = hasRotation ? rootRotations : null;
+                        if (legacyError is null && (legacyHasTranslation || legacyHasRotation))
+                            legacyTrack = new ModelBoneTrack(node, rootTimes,
+                                legacyHasTranslation ? projectedTranslations : null,
+                                legacyHasRotation ? projectedRotations : null, null);
+
+                        var splitRoot = splitNames.Contains(boneName);
+                        var hasCorrection = TryRootPlacementCorrection(group.InitialPlacement, modelInitialPlacement, out var correction);
+                        separateLegacy = legacyError is not null || modelInitialPlacement != legacyModelPlacement || splitRoot ||
+                            !hasCorrection || !IsRigidCorrection(correction);
+                        if (separateLegacy)
+                        {
+                            if (!hasCorrection)
+                            {
+                                if (legacyError is not null) throw Invalid(sourceClip, legacyError);
+                                context.Document.RequiresLegacyBindExport = true;
+                                const string limitation = "A Granny root placement has no usable affine correction; only its historical projected animation can be exported.";
+                                if (!context.Document.NativePreviewLimitations.Contains(limitation))
+                                    context.Document.NativePreviewLimitations.Add(limitation);
+                                correction = Matrix4x4.Identity;
+                                translations = legacyTrack?.Translations?.ToArray();
+                                rotations = legacyTrack?.Rotations?.ToArray();
+                                hasTranslation = translations is not null;
+                                hasRotation = rotations is not null;
+                            }
+                            // Apply once after all root components have been sampled, retaining quaternion interpolation.
+                            basis = new SceneTransformBasis(node, correction);
+                        }
+                        else
+                        {
+                            hasTranslation = legacyHasTranslation;
+                            hasRotation = legacyHasRotation;
+                            translations = legacyTrack?.Translations?.ToArray();
+                            rotations = legacyTrack?.Rotations?.ToArray();
+                        }
                     }
 
-                    if (!hasTranslation && !hasRotation && !hasScaleShear)
+                    if (!hasTranslation && !hasRotation && !hasScaleShear && basis is null)
                     {
                         continue;
                     }
 
                     var animation = context.GetAnimation(sourceClip);
+                    if (basis is not null)
+                    {
+                        var existing = animation.TransformBases.Find(value => value.NodeIndex == node);
+                        if (existing is not null && existing.PostTransform != basis.PostTransform)
+                            throw Invalid(sourceClip, $"animation '{animation.Name}' has conflicting placement bases for node {node}");
+                        if (existing is null) animation.TransformBases.Add(basis);
+                    }
                     if (hasTranslation)
                     {
                         EnsureChannelIsUnique(
@@ -897,15 +948,15 @@ public static class Gr2ModelBuilder
                             sourceTrack.OrientationCurve, animation, node, false);
                     }
 
-                    if (hasTranslation || hasRotation)
-                    {
-                        animation.Tracks.Add(new ModelBoneTrack(
+                    var nativeTrack = hasTranslation || hasRotation
+                        ? new ModelBoneTrack(
                             node,
                             times!,
                             hasTranslation ? translations : null,
                             hasRotation ? rotations : null,
-                            null));
-                    }
+                            null) : null;
+                    AppendAnimationTrack(animation, nativeTrack, separateLegacy ? legacyTrack : nativeTrack,
+                        separateLegacy, legacyError);
 
                     if (hasScaleShear)
                     {
@@ -919,6 +970,55 @@ public static class Gr2ModelBuilder
                 }
             }
         }
+    }
+
+    /// <summary>Solves a root's group-to-model affine correction, including equal singular placements.</summary>
+    /// <param name="group">The authored animation group placement.</param>
+    /// <param name="model">The exact model placement already present as an outer node.</param>
+    /// <param name="correction">The finite post-transform, or default when no usable inverse exists.</param>
+    /// <returns>Whether exact affine rebasing is representable.</returns>
+    private static bool TryRootPlacementCorrection(Matrix4x4 group, Matrix4x4 model, out Matrix4x4 correction)
+    {
+        correction = Matrix4x4.Identity;
+        if (group == model) return true;
+        if (!SceneAffineTransform.TryInvert(model, out var inverse)) return false;
+        correction = group * inverse;
+        return SceneAffineTransform.IsFiniteAffine(correction);
+    }
+
+    /// <summary>Keeps the existing per-property blend path only for proper rigid placement corrections.</summary>
+    /// <param name="matrix">The finite affine post-transform.</param>
+    /// <returns>Whether orthonormality holds within Float32 rotation roundoff, without the legacy scale tolerance.</returns>
+    private static bool IsRigidCorrection(Matrix4x4 matrix)
+    {
+        const float tolerance = 1e-6f;
+        var x = new Vector3(matrix.M11, matrix.M12, matrix.M13);
+        var y = new Vector3(matrix.M21, matrix.M22, matrix.M23);
+        var z = new Vector3(matrix.M31, matrix.M32, matrix.M33);
+        return MathF.Abs(x.LengthSquared() - 1) <= tolerance &&
+            MathF.Abs(y.LengthSquared() - 1) <= tolerance && MathF.Abs(z.LengthSquared() - 1) <= tolerance &&
+            MathF.Abs(Vector3.Dot(x, y)) <= tolerance && MathF.Abs(Vector3.Dot(x, z)) <= tolerance &&
+            MathF.Abs(Vector3.Dot(y, z)) <= tolerance && Vector3.Dot(Vector3.Cross(x, y), z) > 0;
+    }
+
+    /// <summary>Appends canonical channels and lazily retains the historical export channel list.</summary>
+    /// <param name="animation">The owned destination clip.</param>
+    /// <param name="native">The exact channels, or no animated components for a basis-only track.</param>
+    /// <param name="legacy">The historical projected channels, or no channels.</param>
+    /// <param name="separateLegacy">Whether native sampling and historical export require separate representations.</param>
+    /// <param name="legacyError">An existing projection failure deferred to compatibility export.</param>
+    private static void AppendAnimationTrack(ModelSkeletalAnimation animation, ModelBoneTrack? native,
+        ModelBoneTrack? legacy, bool separateLegacy, string? legacyError)
+    {
+        if (separateLegacy) animation.LegacyExportTracks ??= [.. animation.Tracks];
+        animation.LegacyExportError ??= legacyError;
+        if (native is not null) animation.Tracks.Add(native);
+        if (animation.LegacyExportTracks is not { } tracks || legacy is null) return;
+        if (tracks.Any(track => track.NodeIndex == legacy.NodeIndex &&
+            (track.Translations is not null && legacy.Translations is not null ||
+             track.Rotations is not null && legacy.Rotations is not null)))
+            animation.LegacyExportError ??= $"Animation '{animation.Name}' has duplicate historical root channels for node {legacy.NodeIndex}.";
+        tracks.Add(legacy);
     }
 
     private static Vector3[] SampleTranslations(
@@ -1105,7 +1205,12 @@ public static class Gr2ModelBuilder
         }
     }
 
-    private static TransformData ReadTransform(Gr2ObjectMember member)
+    /// <summary>Reads finite raw transform components, optionally honoring placement presence flags.</summary>
+    /// <param name="member">The reflected sixty-eight-byte transform.</param>
+    /// <param name="respectFlags">Whether inactive components use their identity defaults.</param>
+    /// <returns>The exact composed matrix and its original component representation.</returns>
+    /// <exception cref="InvalidDataException">The layout or an active component is invalid.</exception>
+    private static TransformData ReadTransform(Gr2ObjectMember member, bool respectFlags = false)
     {
         if (member.Definition.Type != Gr2MemberType.Transform || member.Definition.Size != 68)
         {
@@ -1114,14 +1219,15 @@ public static class Gr2ModelBuilder
         }
 
         var bytes = member.ReadRaw().Span;
-        var translation = new Vector3(F32(bytes, 4), F32(bytes, 8), F32(bytes, 12));
-        var rawRotation = new Quaternion(
-            F32(bytes, 16), F32(bytes, 20), F32(bytes, 24), F32(bytes, 28));
-        var scaleShear = new Matrix4x4(
+        var flags = respectFlags ? BinaryPrimitives.ReadUInt32LittleEndian(bytes) : 7;
+        var translation = (flags & 1) != 0 ? new Vector3(F32(bytes, 4), F32(bytes, 8), F32(bytes, 12)) : Vector3.Zero;
+        var rawRotation = (flags & 2) != 0 ? new Quaternion(
+            F32(bytes, 16), F32(bytes, 20), F32(bytes, 24), F32(bytes, 28)) : Quaternion.Identity;
+        var scaleShear = (flags & 4) != 0 ? new Matrix4x4(
             F32(bytes, 32), F32(bytes, 36), F32(bytes, 40), 0,
             F32(bytes, 44), F32(bytes, 48), F32(bytes, 52), 0,
             F32(bytes, 56), F32(bytes, 60), F32(bytes, 64), 0,
-            0, 0, 0, 1);
+            0, 0, 0, 1) : Matrix4x4.Identity;
         if (!IsFinite(translation) || !IsFinite(rawRotation) || !IsFinite(scaleShear))
         {
             throw Invalid(member.Owner.Tree, $"transform '{member.Definition.Name}' is non-finite");

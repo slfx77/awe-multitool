@@ -202,6 +202,8 @@ public static class GltfModelExporter
         {
             var triangles = SceneValidation.CountSceneTriangles(neutral, cancellationToken);
             if (triangles == 0) return (null, 0);
+            if (retainBrowserProjection && HasExtendedSkinInfluences(document, cancellationToken))
+                AweExportAnimationClips.ValidateMatrixNames(document, cancellationToken);
             if (bakeAdditiveAlpha && neutral.Materials.Any(static material => material.AlphaMode == SceneAlphaMode.Additive))
                 neutral = SceneAdditiveInterchange.Prepare(neutral, cancellationToken);
             var graph = SceneGltfBuilder.Build(neutral, intent, cancellationToken);
@@ -293,7 +295,7 @@ public static class GltfModelExporter
     /// <summary>Admits ASE, OMT and Granny output while retaining compatibility paths for unadapted geometry and animation semantics.</summary>
     /// <param name="document">The existing game model and its explicit producer.</param>
     /// <param name="intent">Whether the output serves the retained viewer or ordinary interchange consumers.</param>
-    /// <param name="retainBrowserProjection">Whether extra skin sets must use the browser's compatibility writer.</param>
+    /// <param name="retainBrowserProjection">Whether complete bindings use the retained browser's explicit four-slot projection.</param>
     /// <param name="scene">The immutable shared scene, or null when compatibility output remains required.</param>
     /// <param name="cancellationToken">Cancellation checked before admission and while copying the source.</param>
     /// <returns>Whether the requested consumer can read the shared representation without changing existing behavior.</returns>
@@ -304,8 +306,6 @@ public static class GltfModelExporter
         scene = null;
         if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Omt or ModelSourceKind.Granny1 or ModelSourceKind.Granny2))
             return false;
-        // The export adapter preserves the legacy ordered union in one default scene.
-        if (retainBrowserProjection && HasExtendedSkinInfluences(document, cancellationToken)) return false;
         // Matrix disk output requires the explicitly selected sidecar policy; ordinary interchange stays strict.
         if (intent == GltfExportIntent.Interchange &&
             document.SkeletalAnimations.Any(static clip => clip.MatrixTracks.Count > 0)) return false;
@@ -344,8 +344,12 @@ public static class GltfModelExporter
                 if (primitive.VertexSkin is { } skin && skin.Count != primitive.Vertices.Length ||
                     primitive.MorphTargets.Any(target => target.Length != primitive.Vertices.Length)) return false;
             }
+        var projectedSkin = retainBrowserProjection && HasExtendedSkinInfluences(document, cancellationToken);
+        if (projectedSkin)
+            document = AweBrowserSkinProjection.Prepare(document, cancellationToken);
         return ModelNeutralSceneAdapter.TryAdaptForExport(document,
-            !retainBrowserProjection && intent == GltfExportIntent.Viewer, out scene, out _, cancellationToken);
+            !retainBrowserProjection && intent == GltfExportIntent.Viewer, out scene, out _, cancellationToken,
+            retainLegacyClipOrder: projectedSkin);
     }
 
     /// <summary>
@@ -636,29 +640,12 @@ public static class GltfModelExporter
         ModelDocument document, NodeBuilder?[] builders)
     {
         var targets = new HashSet<int>();
-        var hasMorphAnimation = document.Meshes
-            .SelectMany(static mesh => mesh.Primitives)
-            .Any(static primitive => primitive.MorphTargets.Count > 0);
-        var morphAnimationName = document.Animation?.Name ?? "idle";
+        AweExportAnimationClips.ValidateMatrixNames(document, CancellationToken.None);
         foreach (var clip in document.SkeletalAnimations)
         {
             if (clip.MatrixTracks.Count == 0)
             {
                 continue;
-            }
-
-            if (string.IsNullOrWhiteSpace(clip.Name))
-            {
-                throw new InvalidDataException("A matrix animation clip has no name.");
-            }
-
-            if (document.SkeletalAnimations.Count(candidate =>
-                    string.Equals(candidate.Name, clip.Name, StringComparison.Ordinal)) != 1 ||
-                (hasMorphAnimation &&
-                 string.Equals(morphAnimationName, clip.Name, StringComparison.Ordinal)))
-            {
-                throw new InvalidDataException(
-                    $"Matrix animation clip name '{clip.Name}' is ambiguous in the document.");
             }
 
             if (!float.IsFinite(clip.Duration) || clip.Duration < 0)

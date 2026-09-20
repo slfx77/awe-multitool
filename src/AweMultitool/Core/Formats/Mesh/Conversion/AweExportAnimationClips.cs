@@ -10,13 +10,14 @@ internal static class AweExportAnimationClips
     /// <param name="skeletal">Export-normalized skeletal clips in original source order.</param>
     /// <param name="morph">The separate generated morph clip, or null when no morph geometry exists.</param>
     /// <param name="cancellationToken">Cancellation observed before publication and during all key and hierarchy scans.</param>
+    /// <param name="retainLegacyOrder">Whether newly migrated browser output retains toolkit ordering and key-derived standard durations.</param>
     /// <returns>Owned clip ordering with shared immutable channels; native source adaptation must bypass this policy.</returns>
     /// <exception cref="InvalidDataException">A matrix clip name is blank or ambiguous, or normalized channels cannot be merged.</exception>
     /// <remarks>Unique names retain the already adopted shared ordering. Previously ambiguous exports follow the
     /// toolkit's armature preorder and scale/rotation/translation ordering; equal-time standard keys keep the last
     /// source value. Morph clips remain independent even when their label matches a skeletal clip.</remarks>
     internal static List<SceneAnimation> Create(ModelDocument source, IReadOnlyList<SceneAnimation> skeletal,
-        SceneAnimation? morph, CancellationToken cancellationToken)
+        SceneAnimation? morph, CancellationToken cancellationToken, bool retainLegacyOrder = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var groups = new Dictionary<string, List<SceneAnimation>>(StringComparer.Ordinal);
@@ -34,14 +35,11 @@ internal static class AweExportAnimationClips
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (clip.MatrixTracks.Count == 0) continue;
-            if (string.IsNullOrWhiteSpace(clip.Name))
-                throw new InvalidDataException("A matrix animation clip has no name.");
-            if (groups[clip.Name].Count != 1 || string.Equals(morph?.Name, clip.Name, StringComparison.Ordinal))
-                throw new InvalidDataException($"Matrix animation clip name '{clip.Name}' is ambiguous in the document.");
+            ValidateMatrixName(clip.Name, groups[clip.Name].Count, morph?.Name);
         }
         var ambiguous = groups.Values.Any(static group => group.Count > 1) ||
             (morph is not null && groups.ContainsKey(morph.Name));
-        if (!ambiguous)
+        if (!ambiguous && !retainLegacyOrder)
         {
             var unchanged = new List<SceneAnimation>(skeletal.Count + (morph is null ? 0 : 1));
             if (morph is not null) unchanged.Add(morph);
@@ -55,11 +53,56 @@ internal static class AweExportAnimationClips
         {
             cancellationToken.ThrowIfCancellationRequested();
             var group = groups[name];
+            if (retainLegacyOrder && group.All(static clip => clip.MatrixTracks.Count == 0))
+            {
+                if (group.Any(static clip => clip.TransformTracks.Count > 0)) result.Add(Merge(name, group, cancellationToken));
+                continue;
+            }
             result.Add(group.Count == 1 ? group[0] : Merge(name, group, cancellationToken));
         }
         if (morph is not null) result.Add(morph);
         cancellationToken.ThrowIfCancellationRequested();
         return result;
+    }
+
+    /// <summary>Preserves matrix-name errors based on authored morph presence before browser projection removes targets.</summary>
+    /// <param name="source">The unprojected source whose geometry has already produced nonempty export output.</param>
+    /// <param name="cancellationToken">Cancellation checked while counting clips and inspecting morph domains.</param>
+    /// <exception cref="InvalidDataException">A matrix name is empty or collides with another skeletal or authored morph clip.</exception>
+    internal static void ValidateMatrixNames(ModelDocument source, CancellationToken cancellationToken)
+    {
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var clip in source.SkeletalAnimations)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            counts[clip.Name] = counts.GetValueOrDefault(clip.Name) + 1;
+        }
+        string? morphName = null;
+        foreach (var primitive in source.Meshes.SelectMany(static mesh => mesh.Primitives))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (primitive.MorphTargets.Count == 0) continue;
+            morphName = source.Animation?.Name ?? "idle";
+            break;
+        }
+        foreach (var clip in source.SkeletalAnimations)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (clip.MatrixTracks.Count > 0) ValidateMatrixName(clip.Name, counts[clip.Name], morphName);
+        }
+    }
+
+    /// <summary>Enforces the retained name-based matrix protocol's single unambiguous clip identity.</summary>
+    /// <param name="name">The authored matrix animation label.</param>
+    /// <param name="count">Number of skeletal clips carrying the same exact label.</param>
+    /// <param name="morphName">The independently authored morph label, or null without morph geometry.</param>
+    /// <exception cref="InvalidDataException">The label cannot uniquely identify the matrix clip.</exception>
+    private static void ValidateMatrixName(string name, int count, string? morphName)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new InvalidDataException("A matrix animation clip has no name.");
+        if (count != 1 || string.Equals(morphName, name, StringComparison.Ordinal))
+            throw new InvalidDataException($"Matrix animation clip name '{name}' is ambiguous in the document.");
     }
 
     /// <summary>Combines linear component keys with the toolkit's last-authored-value policy.</summary>

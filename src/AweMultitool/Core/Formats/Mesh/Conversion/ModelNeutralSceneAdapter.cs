@@ -55,11 +55,13 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="scene">The validated shared scene on success.</param>
     /// <param name="unsupportedReason">A capability that requires an explicit remaining compatibility path.</param>
     /// <param name="cancellationToken">Cancellation during export normalization.</param>
+    /// <param name="retainLegacyClipOrder">Whether projected browser skins retain toolkit clip ordering and standard durations.</param>
     /// <returns>Whether every export behavior can be represented.</returns>
     internal static bool TryAdaptForExport(ModelDocument document, bool preserveAnimationIdentity,
-        [NotNullWhen(true)] out SceneDocument? scene, out string? unsupportedReason, CancellationToken cancellationToken) =>
+        [NotNullWhen(true)] out SceneDocument? scene, out string? unsupportedReason, CancellationToken cancellationToken,
+        bool retainLegacyClipOrder = false) =>
         TryAdapt(document, out scene, out unsupportedReason, includePresentation: true,
-            requireNativePresentation: false, prepareForExport: true, preserveAnimationIdentity, cancellationToken);
+            requireNativePresentation: false, prepareForExport: true, preserveAnimationIdentity, cancellationToken, retainLegacyClipOrder);
 
     /// <summary>Shares geometry, material and animation conversion between the existing exporter and native presentation.</summary>
     /// <param name="document">The source whose buffers are copied.</param>
@@ -70,10 +72,11 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="prepareForExport">Whether to apply the existing scene-union and standard animation-key export policies.</param>
     /// <param name="cancellationToken">Cancellation checked through both conversion and presentation validation.</param>
     /// <param name="preserveAnimationIdentity">Whether native generated files bypass historical name-based animation merging.</param>
+    /// <param name="retainLegacyClipOrder">Whether browser projection retains the legacy toolkit's clip emission policy.</param>
     /// <returns>Whether every admitted source behavior was represented.</returns>
     private static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
         out string? unsupportedReason, bool includePresentation, bool requireNativePresentation, bool prepareForExport,
-        bool preserveAnimationIdentity, CancellationToken cancellationToken)
+        bool preserveAnimationIdentity, CancellationToken cancellationToken, bool retainLegacyClipOrder = false)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
@@ -147,7 +150,7 @@ internal static class ModelNeutralSceneAdapter
         var morph = tracks.Count > 0 ? new SceneAnimation(document.Animation?.Name ?? "idle", tracks,
             durationSeconds: durationSeconds) : null;
         if (prepareForExport && !preserveAnimationIdentity)
-            animations = AweExportAnimationClips.Create(document, animations, morph, cancellationToken);
+            animations = AweExportAnimationClips.Create(document, animations, morph, cancellationToken, retainLegacyClipOrder);
         else if (morph is not null) animations.Insert(0, morph);
         if (includePresentation)
         {

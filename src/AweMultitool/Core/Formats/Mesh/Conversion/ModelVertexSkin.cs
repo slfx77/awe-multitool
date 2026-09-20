@@ -14,6 +14,7 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 public readonly record struct ModelVertexSkin(Vector4 Joints, Vector4 Weights)
 {
     /// <summary>Complete normalized influences, or null when the four legacy slots already contain every entry.</summary>
-    /// <remarks>The adapter snapshots this list before rendering. Legacy exporters continue to use Joints and Weights.</remarks>
+    /// <remarks>The adapter snapshots this list before native rendering and file export. Retained browser output uses the
+    /// explicit compatibility projection in <see cref="Joints"/> and <see cref="Weights"/> without modifying this list.</remarks>
     public IReadOnlyList<ModelVertexInfluence>? AllInfluences { get; init; }
 }

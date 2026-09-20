@@ -160,7 +160,7 @@ public sealed class SharedGltfExportTests
         Assert.Equal(5, native!.Meshes[0].Primitives[0].SkinInfluences!.InfluencesPerVertex);
         var (bytes, _) = GltfModelExporter.BuildGlbBytes(document);
         var graph = ModelRoot.ParseGLB(Assert.IsType<byte[]>(bytes));
-        Assert.Null(graph.Extras?["multitoolSceneSource"]);
+        Assert.NotNull(graph.Extras?["multitoolSceneSource"]);
         var primitive = graph.LogicalMeshes[0].Primitives[0];
         Assert.Null(primitive.GetVertexAccessor("JOINTS_1"));
         var joints = primitive.GetVertexAccessor("JOINTS_0").AsVector4Array();

@@ -38,7 +38,8 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="unsupportedReason">The source behavior that cannot yet be represented without loss.</param>
     /// <param name="cancellationToken">Cancellation checked throughout normalization and shared validation.</param>
     /// <returns>Whether geometry, materials, animation and declared effects can be exported through the shared graph.</returns>
-    /// <remarks>Multiple explicit source scenes use AWE's ordered union. Standard transform channels sort
+    /// <remarks>Multiple explicit source scenes use AWE's ordered union. Without explicit scenes, rigid
+    /// export starts from source node order and skinned export starts from topological roots. Standard transform channels sort
     /// paired source keys and retain the last value at each timestamp. Native source adaptation retains
     /// authored scenes and channels; full-matrix key semantics are unchanged.</remarks>
     /// <exception cref="NotSupportedException">The scene union omits a required skin joint or matrix target.</exception>
@@ -111,7 +112,7 @@ internal static class ModelNeutralSceneAdapter
         var nodes = document.Nodes.Select(node => Node(node, includePresentation)).ToArray();
         var skins = document.Skins.Select(static skin => new SceneSkin(skin.Name, skin.JointNodeIndices,
             skin.InverseBindMatrices, skin.SkeletonRootNodeIndex, JointNames(skin.JointNames))).ToArray();
-        var scenes = Scenes(document);
+        var scenes = Scenes(document, prepareForExport, cancellationToken);
         var tracks = MorphTracks(document, out var durationSeconds, cancellationToken);
         var animations = SkeletalAnimations(document, prepareForExport, cancellationToken);
         if (tracks.Count > 0) animations.Insert(0, new SceneAnimation(document.Animation?.Name ?? "idle", tracks,
@@ -127,7 +128,7 @@ internal static class ModelNeutralSceneAdapter
             {
                 ["aweAnimationSource"] = animationSource
             }) : null, diagnostics: document.Diagnostics);
-        if (prepareForExport) candidate = AweExportSceneUnion.Prepare(candidate, cancellationToken);
+        if (prepareForExport) candidate = AweExportSceneUnion.Prepare(candidate, document.Scenes.Count == 0, cancellationToken);
         SceneValidation.Validate(candidate, cancellationToken);
         if (requireNativePresentation)
         {
@@ -241,13 +242,40 @@ internal static class ModelNeutralSceneAdapter
         return AweFlipbookPlayback.Prepare(document.Name, maximumPeriodMs, animations, cancellationToken);
     }
 
-    /// <summary>Retains scene roots, deriving only topological roots when a caller omitted scene definitions.</summary>
-    private static SceneDefinition[] Scenes(ModelDocument document)
+    /// <summary>Retains explicit scenes and selects the source's native or legacy export policy for missing scenes.</summary>
+    /// <param name="document">The source whose node order and scene definitions are retained.</param>
+    /// <param name="prepareForExport">Whether a rigid document without scenes uses the legacy source-node-order walk.</param>
+    /// <param name="cancellationToken">Cancellation observed while deriving implicit roots.</param>
+    /// <returns>Explicit scenes, or a synthetic scene whose export fallback policy is recorded separately.</returns>
+    private static SceneDefinition[] Scenes(ModelDocument document, bool prepareForExport, CancellationToken cancellationToken)
     {
         if (document.Scenes.Count > 0)
             return document.Scenes.Select(static scene => new SceneDefinition(scene.Name, scene.RootNodeIndices)).ToArray();
-        var children = document.Nodes.SelectMany(static node => node.ChildNodeIndices).ToHashSet();
-        return [new SceneDefinition(document.Name, Enumerable.Range(0, document.Nodes.Count).Where(index => !children.Contains(index)))];
+        var sourceNodeOrder = prepareForExport && document.Skins.Count == 0;
+        var children = new HashSet<int>();
+        if (!sourceNodeOrder)
+        {
+            foreach (var node in document.Nodes)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                foreach (var child in node.ChildNodeIndices)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    children.Add(child);
+                }
+            }
+        }
+        var roots = new List<int>();
+        for (var index = 0; index < document.Nodes.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (sourceNodeOrder || !children.Contains(index)) roots.Add(index);
+        }
+        var extras = prepareForExport ? SceneJson.Serialize(new JsonObject
+        {
+            ["aweSceneFallback"] = sourceNodeOrder ? "source-node-order" : "topological-roots"
+        }) : null;
+        return [new SceneDefinition(document.Name, roots, extras)];
     }
 
     /// <summary>Copies each encoded image under cancellation without retaining native decoder buffers.</summary>

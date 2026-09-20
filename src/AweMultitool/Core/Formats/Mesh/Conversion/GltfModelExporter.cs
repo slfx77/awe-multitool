@@ -48,11 +48,13 @@ public static class GltfModelExporter
     public static (byte[]? GlbBytes, int Triangles) BuildGlbBytes(ModelDocument document) =>
         EncodePresentation(document, retainBrowserProjection: true, CancellationToken.None);
 
-    /// <summary>Encodes generated GUI exports with complete skin bindings and original presentation materials.</summary>
+    /// <summary>Encodes generated GUI exports with complete skin bindings, exact native rest matrices and original presentation materials.</summary>
     /// <param name="document">The completed source model, including all authored influences.</param>
     /// <param name="cancellationToken">Cancellation observed throughout shared adaptation and encoding.</param>
     /// <returns>The complete presentation GLB and exact triangle count, or no bytes for absent geometry.</returns>
     /// <exception cref="NotSupportedException">A remaining compatibility path would discard skin influences.</exception>
+    /// <remarks>Nonportable rest transforms use the shared native matrix protocol. Their exact presentation
+    /// requires a matrix-aware consumer; this method does not claim an ordinary glTF rest-pose fallback.</remarks>
     internal static (byte[]? GlbBytes, int Triangles) BuildExportGlbBytes(ModelDocument document,
         CancellationToken cancellationToken) =>
         EncodePresentation(document, retainBrowserProjection: false, cancellationToken);
@@ -136,6 +138,32 @@ public static class GltfModelExporter
                     if (binding.AllInfluences is { Count: > 4 }) return true;
                 }
             }
+        }
+        return false;
+    }
+
+    /// <summary>Identifies prepared file output that cannot reuse the retained browser's representation.</summary>
+    /// <param name="document">The complete prepared model, borrowed without mutation.</param>
+    /// <param name="cancellationToken">Cancellation observed while inspecting bindings and node transforms.</param>
+    /// <returns>Whether complete influences or native rest matrices require a separate file representation.</returns>
+    internal static bool RequiresSeparateFileExport(ModelDocument document, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return HasExtendedSkinInfluences(document, cancellationToken) ||
+            HasNonportableRestTransforms(document, cancellationToken);
+    }
+
+    /// <summary>Detects raw local transforms that require Shared's exact native matrix metadata.</summary>
+    /// <param name="document">The source whose explicit TRS nodes retain their existing standard representation.</param>
+    /// <param name="cancellationToken">Cancellation observed for every source node.</param>
+    /// <returns>Whether at least one raw matrix cannot be written as a standard local glTF matrix.</returns>
+    private static bool HasNonportableRestTransforms(ModelDocument document, CancellationToken cancellationToken)
+    {
+        foreach (var node in document.Nodes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (node.LocalTrs is null &&
+                !Matrix4x4Factory.IsValid(node.Transform, Matrix4x4Factory.MatrixCheck.LocalTransform)) return true;
         }
         return false;
     }
@@ -261,12 +289,10 @@ public static class GltfModelExporter
                 }
             }
         }
-        foreach (var node in document.Nodes)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (node.LocalTrs is null &&
-                !Matrix4x4Factory.IsValid(node.Transform, Matrix4x4Factory.MatrixCheck.LocalTransform)) return false;
-        }
+        // Generated GUI files can retain exact native rest matrices. The retained browser and
+        // ordinary interchange still require their existing representation and failure policies.
+        if ((retainBrowserProjection || intent != GltfExportIntent.Viewer) &&
+            HasNonportableRestTransforms(document, cancellationToken)) return false;
         foreach (var mesh in document.Meshes)
         {
             foreach (var primitive in mesh.Primitives)

@@ -207,7 +207,7 @@ public sealed class SharedGltfSceneUnionExportTests
         Assert.True(ModelNeutralSceneAdapter.TryAdapt(source, out var snapshot, out var reason,
             TestContext.Current.CancellationToken), reason);
         var canceled = new CancellationToken(canceled: true);
-        var failure = Assert.Throws<OperationCanceledException>(() => AweExportSceneUnion.Prepare(snapshot, canceled));
+        var failure = Assert.Throws<OperationCanceledException>(() => AweExportSceneUnion.Prepare(snapshot, false, canceled));
         Assert.Equal(canceled, failure.CancellationToken);
         Assert.Throws<OperationCanceledException>(() => GltfModelExporter.Save(source, output.Root, "canceled", canceled));
         Assert.False(Directory.Exists(output.Root));

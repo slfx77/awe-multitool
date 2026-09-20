@@ -8,15 +8,16 @@ internal static class AweExportSceneUnion
 {
     /// <summary>Creates one export scene using the first depth-first visit of each original node identity.</summary>
     /// <param name="source">The unvalidated export snapshot with original scene and node order.</param>
+    /// <param name="normalizeImplicitScene">Whether the synthetic fallback scene also requires the legacy first-visit walk.</param>
     /// <param name="cancellationToken">Cancellation observed throughout traversal and metadata copying.</param>
     /// <returns>An owned hierarchy retaining original indices, transforms, content and source-scene metadata.</returns>
     /// <exception cref="NotSupportedException">A visible skin or matrix animation depends on nodes absent from the union.</exception>
     /// <remarks>Native source adaptation does not call this method. Traversal costs O(V + E + R) time and
     /// O(V + E + R) auxiliary space for nodes, edges, roots and preserved metadata; encoded content is reused.</remarks>
-    internal static SceneDocument Prepare(SceneDocument source, CancellationToken cancellationToken)
+    internal static SceneDocument Prepare(SceneDocument source, bool normalizeImplicitScene, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (source.Scenes.Count <= 1) return source;
+        if (source.Scenes.Count <= 1 && !normalizeImplicitScene) return source;
         var visited = new bool[source.Nodes.Count];
         var children = new List<int>[source.Nodes.Count];
         for (var index = 0; index < children.Length; index++) children[index] = [];

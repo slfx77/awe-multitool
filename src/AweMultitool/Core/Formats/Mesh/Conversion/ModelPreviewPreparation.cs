@@ -26,7 +26,7 @@ internal sealed class ModelPreviewPreparation
     /// <param name="frames">The existing selected animation's frame count.</param>
     /// <param name="sourceGlb">Validated direct GLB bytes, preserved without rebuilding.</param>
     /// <param name="export">Optional writer seam for focused invocation and failure tests; production uses the existing viewer writer.</param>
-    /// <param name="exportForFile">Optional complete-influence writer seam; used only when file output must differ from browser bytes.</param>
+    /// <param name="exportForFile">Optional native file writer seam; used only when complete bindings or rest transforms require different output.</param>
     /// <exception cref="ArgumentException">Both a document and direct GLB are supplied.</exception>
     internal ModelPreviewPreparation(ModelDocument? document, int frames, byte[]? sourceGlb = null,
         Func<ModelDocument, (byte[]? GlbBytes, int Triangles)>? export = null,
@@ -117,12 +117,12 @@ internal sealed class ModelPreviewPreparation
         }
     }
 
-    /// <summary>Retains all generated skin influences while preserving GUI materials and exact original GLB bytes.</summary>
+    /// <summary>Retains complete generated bindings and native rest matrices while preserving GUI materials and exact original GLB bytes.</summary>
     /// <param name="cancellationToken">Cancellation checked on cached reads and passed through complete-influence encoding.</param>
     /// <returns>The file representation and its own exact triangle count, or no bytes for absent geometry.</returns>
     /// <exception cref="OperationCanceledException">Cancellation occurs before a completed result can be cached.</exception>
     /// <exception cref="NotSupportedException">A remaining compatibility path cannot preserve complete skin influences.</exception>
-    /// <remarks>Ordinary models and original GLBs reuse the browser cache. Extended bindings get at most one
+    /// <remarks>Ordinary models and original GLBs reuse the browser cache. Extended bindings or nonportable rest matrices get at most one
     /// additional successful result for the retained preparation. Both writers serialize through the same gate;
     /// failed or canceled attempts can be retried without replacing either successful cache or the source document.</remarks>
     internal (byte[]? Glb, int Triangles) GetExportGlb(CancellationToken cancellationToken)
@@ -132,7 +132,7 @@ internal sealed class ModelPreviewPreparation
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (Document is null) return GetGlb(cancellationToken);
-            _requiresSeparateExport ??= GltfModelExporter.HasExtendedSkinInfluences(Document, cancellationToken);
+            _requiresSeparateExport ??= GltfModelExporter.RequiresSeparateFileExport(Document, cancellationToken);
             if (!_requiresSeparateExport.Value) return GetGlb(cancellationToken);
             if (!_fileExported)
             {

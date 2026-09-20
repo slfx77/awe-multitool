@@ -864,34 +864,38 @@ public static class GrnModelBuilder
         var state = new byte[local.Length];
         for (var b = 0; b < local.Length; b++)
         {
-            ResolveWorld(b);
+            ResolveWorld(b, local, parent, world, state);
         }
 
         return world;
+    }
 
-        /// <summary>Resolves a bone after its parent while retaining the existing repeated-node cycle cutoff.</summary>
-        /// <param name="bone">The source bone index to resolve.</param>
-        /// <returns>The cached or newly composed world matrix.</returns>
-        Matrix4x4 ResolveWorld(int bone)
+    /// <summary>Resolves a bone after its parent while retaining the existing repeated-node cycle cutoff.</summary>
+    /// <param name="bone">The source bone index to resolve.</param>
+    /// <param name="local">Original or explicitly projected local matrices.</param>
+    /// <param name="parent">Source parent indices, including malformed references.</param>
+    /// <param name="world">World-matrix cache populated during traversal.</param>
+    /// <param name="state">Per-bone states: unseen, visiting or complete.</param>
+    /// <returns>The cached or newly composed world matrix.</returns>
+    private static Matrix4x4 ResolveWorld(int bone, Matrix4x4[] local, int[] parent, Matrix4x4[] world, byte[] state)
+    {
+        if (state[bone] == 2)
         {
-            if (state[bone] == 2)
-            {
-                return world[bone];
-            }
-
-            if (state[bone] == 1)
-            {
-                return local[bone]; // malformed cycle: stop it at the repeated node
-            }
-
-            state[bone] = 1;
-            var p = parent[bone];
-            world[bone] = (uint)p < (uint)local.Length
-                ? local[bone] * ResolveWorld(p)
-                : local[bone];
-            state[bone] = 2;
             return world[bone];
         }
+
+        if (state[bone] == 1)
+        {
+            return local[bone]; // malformed cycle: stop it at the repeated node
+        }
+
+        state[bone] = 1;
+        var p = parent[bone];
+        world[bone] = (uint)p < (uint)local.Length
+            ? local[bone] * ResolveWorld(p, local, parent, world, state)
+            : local[bone];
+        state[bone] = 2;
+        return world[bone];
     }
 
     /// <summary>

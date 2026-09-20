@@ -166,9 +166,12 @@ public sealed class SharedGltfPreparedExportTests
         Directory.CreateDirectory(output.Root);
         var path = Path.Combine(output.Root, "preserved.glb");
         await File.WriteAllBytesAsync(path, original, token);
-        var second = new ModelScene { Name = "second" };
-        second.RootNodeIndices.Add(0);
-        source.Scenes.Add(second);
+        var track = source.SkeletalAnimations[0].Tracks[0];
+        source.SkeletalAnimations[0].Tracks[0] = track with
+        {
+            Times = [0, 0, 1],
+            Translations = [new Vector3(0, 6, 0), new Vector3(0, 8, 0), new Vector3(0, 12, 0)]
+        };
         var prepared = new ModelPreviewPreparation(source, 1);
         Assert.NotNull(prepared.GetGlb(token).Glb);
         Assert.Throws<NotSupportedException>(() => prepared.GetExportGlb(token));

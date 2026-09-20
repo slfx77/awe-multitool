@@ -19,7 +19,7 @@ internal static class ModelNeutralSceneAdapter
     internal static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
         TryAdapt(document, out scene, out unsupportedReason, includePresentation: false,
-            requireNativePresentation: false, cancellationToken);
+            requireNativePresentation: false, normalizeSceneUnion: false, cancellationToken);
 
     /// <summary>Copies native presentation metadata while preserving the existing export adapter's capability boundary.</summary>
     /// <param name="document">The normalized source with explicit game presentation flags.</param>
@@ -30,7 +30,7 @@ internal static class ModelNeutralSceneAdapter
     internal static bool TryAdaptForNative(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
         TryAdapt(document, out scene, out unsupportedReason, includePresentation: true,
-            requireNativePresentation: true, cancellationToken);
+            requireNativePresentation: true, normalizeSceneUnion: false, cancellationToken);
 
     /// <summary>Retains declared effects for shared export without requiring that the native viewport can frame or render them.</summary>
     /// <param name="document">The completed game model and its explicit presentation semantics.</param>
@@ -38,10 +38,12 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="unsupportedReason">The source behavior that cannot yet be represented without loss.</param>
     /// <param name="cancellationToken">Cancellation checked throughout normalization and shared validation.</param>
     /// <returns>Whether geometry, materials, animation and declared effects can be exported through the shared graph.</returns>
+    /// <remarks>Multiple explicit source scenes use AWE's ordered union. Native source adaptation retains authored scenes.</remarks>
+    /// <exception cref="NotSupportedException">The scene union omits a required skin joint or matrix target.</exception>
     internal static bool TryAdaptForExport(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
         TryAdapt(document, out scene, out unsupportedReason, includePresentation: true,
-            requireNativePresentation: false, cancellationToken);
+            requireNativePresentation: false, normalizeSceneUnion: true, cancellationToken);
 
     /// <summary>Shares geometry, material and animation conversion between the existing exporter and native presentation.</summary>
     /// <param name="document">The source whose buffers are copied.</param>
@@ -49,10 +51,11 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="unsupportedReason">The capability that requires the retained viewer or exporter.</param>
     /// <param name="includePresentation">Whether declared sky, billboard, flipbook and additive behavior is retained.</param>
     /// <param name="requireNativePresentation">Whether the current viewport must also support every effect and have frameable world geometry.</param>
+    /// <param name="normalizeSceneUnion">Whether export must preserve the legacy ordered union of multiple source scenes.</param>
     /// <param name="cancellationToken">Cancellation checked through both conversion and presentation validation.</param>
     /// <returns>Whether every admitted source behavior was represented.</returns>
     private static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
-        out string? unsupportedReason, bool includePresentation, bool requireNativePresentation,
+        out string? unsupportedReason, bool includePresentation, bool requireNativePresentation, bool normalizeSceneUnion,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -122,6 +125,7 @@ internal static class ModelNeutralSceneAdapter
             {
                 ["aweAnimationSource"] = animationSource
             }) : null, diagnostics: document.Diagnostics);
+        if (normalizeSceneUnion) candidate = AweExportSceneUnion.Prepare(candidate, cancellationToken);
         SceneValidation.Validate(candidate, cancellationToken);
         if (requireNativePresentation)
         {

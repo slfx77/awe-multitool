@@ -229,8 +229,7 @@ public static class GltfModelExporter
         scene = null;
         if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Omt or ModelSourceKind.Granny1 or ModelSourceKind.Granny2))
             return false;
-        // The retained browser opens one default scene; legacy output presents the union of source scenes.
-        if (document.Scenes.Count > 1) return false;
+        // The export adapter preserves the legacy ordered union in one default scene.
         if (retainBrowserProjection && HasExtendedSkinInfluences(document, cancellationToken)) return false;
         // Matrix disk output requires the explicitly selected sidecar policy; ordinary interchange stays strict.
         if (intent == GltfExportIntent.Interchange &&

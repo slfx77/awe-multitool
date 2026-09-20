@@ -96,7 +96,7 @@ public sealed class SharedGltfExportTests
         Assert.Equal(2, triangles);
         Assert.Single(graph.LogicalScenes);
         Assert.Equal(2, graph.LogicalNodes.Count(static node => node.Mesh is not null));
-        Assert.Null(graph.Extras?["multitoolSceneSource"]);
+        Assert.NotNull(graph.Extras?["multitoolSceneSource"]);
     }
 
     /// <summary>Recoverable stale indices continue to skip the damaged triangle while exporting valid placements.</summary>

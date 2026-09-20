@@ -179,6 +179,103 @@ public sealed class SharedGltfExportTests
         }
     }
 
+    /// <summary>Committed GLBs retain complete bindings and native motion from the final influence, including matrix channels.</summary>
+    /// <param name="kind">The Granny producer whose document uses the shared disk writer.</param>
+    /// <param name="influenceCount">Five exercises a second set; ten also exercises the third set and zero padding.</param>
+    /// <param name="matrixAnimation">Whether the final joint uses the explicit disk matrix sidecar.</param>
+    [Theory]
+    [InlineData(ModelSourceKind.Granny1, 5, false)]
+    [InlineData(ModelSourceKind.Granny2, 5, false)]
+    [InlineData(ModelSourceKind.Granny1, 10, false)]
+    [InlineData(ModelSourceKind.Granny2, 10, false)]
+    [InlineData(ModelSourceKind.Granny1, 10, true)]
+    [InlineData(ModelSourceKind.Granny2, 10, true)]
+    public void DiskExportRetainsAllInfluencesAndNativeDeformation(
+        ModelSourceKind kind, int influenceCount, bool matrixAnimation)
+    {
+        using var output = new ModelExportTestDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var document = FullInfluenceSkin(kind, influenceCount, matrixAnimation);
+        var source = document.Meshes[0].Primitives[0];
+        var sourceVertices = source.Vertices.ToArray();
+        var sourceIndices = source.Indices.ToArray();
+        var sourceBindings = source.VertexSkin!.ToArray();
+        var sourceInfluences = sourceBindings[0].AllInfluences!.ToArray();
+        var sourcePalette = document.Skins[0].JointNodeIndices.ToArray();
+        var sourceBinds = document.Skins[0].InverseBindMatrices.ToArray();
+        var sourceTransforms = document.Nodes.Select(static node => node.Transform).ToArray();
+
+        var saved = GltfModelExporter.Save(document, output.Root, "complete-skin", token);
+        Assert.Equal(1, saved.Triangles);
+        var bytes = File.ReadAllBytes(Assert.IsType<string>(saved.OutputPath));
+        var graph = ModelRoot.ParseGLB(bytes);
+        Assert.NotNull(graph.Extras?["multitoolSceneSource"]);
+        var skin = Assert.Single(graph.LogicalSkins);
+        Assert.Equal(sourcePalette, skin.Joints.Select(static joint => joint.LogicalIndex));
+        Assert.Equal(sourceBinds, skin.InverseBindMatrices);
+        var primitive = Assert.Single(Assert.Single(graph.LogicalMeshes).Primitives);
+        var sets = (influenceCount + 3) / 4;
+        for (var set = 0; set < sets; set++)
+        {
+            var joints = primitive.GetVertexAccessor("JOINTS_" + set);
+            var weights = primitive.GetVertexAccessor("WEIGHTS_" + set);
+            Assert.Equal(EncodingType.UNSIGNED_SHORT, joints.Encoding);
+            Assert.Equal(EncodingType.FLOAT, weights.Encoding);
+            var jointRows = joints.AsVector4Array();
+            var weightRows = weights.AsVector4Array();
+            Assert.Equal(sourceVertices.Length, jointRows.Count);
+            Assert.Equal(sourceVertices.Length, weightRows.Count);
+            for (var vertex = 0; vertex < sourceVertices.Length; vertex++)
+            {
+                for (var slot = 0; slot < 4; slot++)
+                {
+                    var influence = set * 4 + slot;
+                    Assert.Equal(influence < influenceCount ? sourceInfluences[influence].JointIndex : 0,
+                        jointRows[vertex][slot]);
+                    Assert.Equal(influence < influenceCount ? sourceInfluences[influence].Weight : 0,
+                        weightRows[vertex][slot]);
+                }
+            }
+        }
+        Assert.Null(primitive.GetVertexAccessor("JOINTS_" + sets));
+        Assert.Null(primitive.GetVertexAccessor("WEIGHTS_" + sets));
+        if (matrixAnimation)
+        {
+            Assert.NotNull(graph.Extras?["multitoolMatrixAnimations"]);
+            Assert.NotNull(graph.Extras?["aweMatrixAnimations"]);
+        }
+
+        var prepared = ModelPreviewPreparation.FromGlb(bytes, document.Name, document.SourceIdentity, token);
+        Assert.Null(prepared.NativeUnsupportedReason);
+        var reopened = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        Assert.Equal(sets * 4, reopened.Meshes[0].Primitives[0].SkinInfluences!.InfluencesPerVertex);
+        Assert.Equal(matrixAnimation ? 1 : 0, Assert.Single(reopened.Animations).MatrixTracks.Count);
+        var evaluator = new ScenePoseEvaluator(reopened, token);
+        var pose = evaluator.CreateWorkspace(reopened.DefaultSceneIndex, token);
+        Assert.Single(pose.Instances);
+        foreach (var time in PoseTimes)
+        {
+            evaluator.EvaluateClip(pose, 0, time, token);
+            // Only the final joint moves: its authored bind subtracts two from the translation 8 + 4t.
+            var expectedShift = new Vector3(0, sourceInfluences[^1].Weight * (6 + 4 * time), 0);
+            var positions = pose.GetWorldPositions(0).Span;
+            for (var vertex = 0; vertex < sourceVertices.Length; vertex++)
+                Assert.True(Vector3.Distance(sourceVertices[vertex].Position + expectedShift, positions[vertex]) < .0001f);
+        }
+        evaluator.EvaluateRest(pose, token);
+        Assert.Equal(sourceVertices[0].Position + new Vector3(0, sourceInfluences[^1].Weight * 6, 0),
+            pose.GetWorldPositions(0).Span[0]);
+
+        Assert.Same(source, document.Meshes[0].Primitives[0]);
+        Assert.Equal(sourceVertices, source.Vertices);
+        Assert.Equal(sourceIndices, source.Indices);
+        Assert.Equal(sourceBindings, source.VertexSkin);
+        Assert.All(source.VertexSkin!, binding => Assert.Equal(sourceInfluences, binding.AllInfluences));
+        Assert.Equal(sourcePalette, document.Skins[0].JointNodeIndices);
+        Assert.Equal(sourceBinds, document.Skins[0].InverseBindMatrices);
+        Assert.Equal(sourceTransforms, document.Nodes.Select(static node => node.Transform));
+    }
+
     /// <summary>Compares actual exported positions against source-normalized poses at each retained occurrence and sample time.</summary>
     /// <param name="document">The source model whose data must remain intact.</param>
     /// <param name="bytes">The actual viewer or disk-export bytes.</param>
@@ -268,6 +365,50 @@ public sealed class SharedGltfExportTests
         var clip = new ModelSkeletalAnimation { Name = "move", Duration = 1 };
         clip.Tracks.Add(new ModelBoneTrack(1, [0, 1], [Vector3.UnitY, new Vector3(0, 3, 0)], null, null));
         document.SkeletalAnimations.Add(clip);
+        return document;
+    }
+
+    /// <summary>Extends the ordinary fixture with complete bindings whose final joint supplies all observable movement.</summary>
+    /// <param name="kind">The explicit Granny source family.</param>
+    /// <param name="influenceCount">Five or ten positive normalized influences.</param>
+    /// <param name="matrixAnimation">Whether the final joint retains a raw-matrix channel instead of standard translation.</param>
+    /// <returns>A single skinned triangle with a deliberately distinct legacy four-slot projection.</returns>
+    private static ModelDocument FullInfluenceSkin(ModelSourceKind kind, int influenceCount, bool matrixAnimation)
+    {
+        var document = Skinned(kind);
+        var lastNode = influenceCount;
+        for (var joint = 3; joint <= lastNode; joint++)
+        {
+            var translation = joint == lastNode ? new Vector3(0, 8, 0) : Vector3.Zero;
+            document.Nodes.Add(new ModelNode { Name = "joint-" + joint,
+                Transform = Matrix4x4.CreateTranslation(translation),
+                LocalTrs = matrixAnimation ? null : new ModelTrs(translation, Quaternion.Identity, Vector3.One) });
+            document.Nodes[0].ChildNodeIndices.Add(joint);
+        }
+        var inverseBinds = Enumerable.Repeat(Matrix4x4.Identity, influenceCount).ToArray();
+        inverseBinds[1] = Matrix4x4.CreateTranslation(0, -1, 0);
+        inverseBinds[^1] = Matrix4x4.CreateTranslation(0, -2, 0);
+        document.Skins[0] = new ModelSkin { Name = "skin", JointNodeIndices =
+            Enumerable.Range(0, influenceCount + 1).Where(static index => index != 2).ToArray(),
+            InverseBindMatrices = inverseBinds, SkeletonRootNodeIndex = 0 };
+        float[] weights = influenceCount == 5
+            ? [.125f, .125f, .125f, .125f, .5f]
+            : [.0625f, .0625f, .0625f, .0625f, .0625f, .0625f, .0625f, .0625f, .25f, .25f];
+        var original = document.Meshes[0].Primitives[0];
+        var binding = original.VertexSkin![0] with
+        {
+            AllInfluences = weights.Select(static (weight, index) => new ModelVertexInfluence(index, weight)).ToArray()
+        };
+        document.Meshes[0].Primitives[0] = new ModelPrimitive { Name = original.Name, MaterialIndex = 0,
+            Vertices = original.Vertices, Indices = original.Indices, VertexSkin = [binding, binding, binding] };
+        var clip = document.SkeletalAnimations[0];
+        clip.Tracks.Clear();
+        if (matrixAnimation)
+            clip.MatrixTracks.Add(new ModelMatrixTrack(lastNode, [0, 1],
+                [Matrix4x4.CreateTranslation(0, 8, 0), Matrix4x4.CreateTranslation(0, 12, 0)], ModelKeyframeInterpolation.Linear));
+        else
+            clip.Tracks.Add(new ModelBoneTrack(lastNode, [0, 1],
+                [new Vector3(0, 8, 0), new Vector3(0, 12, 0)], null, null));
         return document;
     }
 }

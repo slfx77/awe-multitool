@@ -3,13 +3,17 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Operations;
 using AweMultitool.Tests.Core.Operations;
 using SharpGLTF.Schema2;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Media.Models;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
-/// <summary>Checks shared matrix preview export, retained disk output and unambiguous dual-protocol import.</summary>
+/// <summary>Checks shared matrix preview and disk export, ordinary bind geometry and unambiguous dual-protocol import.</summary>
 public sealed class SharedGltfMatrixExportTests
 {
     private static readonly float[] SampleTimes = [0, .25f, .75f, 1, 1.5f, 2, .25f];
@@ -24,31 +28,7 @@ public sealed class SharedGltfMatrixExportTests
         var source = Fixture(kind);
         var bytes = Export(source);
         var graph = ModelRoot.ParseGLB(bytes);
-        Assert.NotNull(graph.Extras?["multitoolSceneSource"]);
-        Assert.Equal("combined", Assert.Single(graph.LogicalAnimations).Name);
-        var canonical = Assert.IsType<JsonArray>(graph.Extras!["multitoolMatrixAnimations"]!["clips"]);
-        var aliases = Assert.IsType<JsonArray>(graph.Extras["aweMatrixAnimations"]!["clips"]);
-        Assert.Equal(2, canonical.Count);
-        Assert.Equal(2, aliases.Count);
-        Assert.Equal(0, canonical[0]!["clip"]!.GetValue<int>());
-        Assert.Null(canonical[0]!["animation"]);
-        Assert.Null(aliases[0]!["animation"]);
-        Assert.Equal(1, canonical[1]!["clip"]!.GetValue<int>());
-        Assert.Equal(0, canonical[1]!["animation"]!.GetValue<int>());
-        Assert.Equal(0, aliases[1]!["animation"]!.GetValue<int>());
-        for (var clip = 0; clip < canonical.Count; clip++)
-        {
-            Assert.Equal(source.SkeletalAnimations[clip].Name, canonical[clip]!["name"]!.GetValue<string>());
-            Assert.True(JsonNode.DeepEquals(canonical[clip]!["name"], aliases[clip]!["name"]));
-            Assert.True(JsonNode.DeepEquals(canonical[clip]!["duration"], aliases[clip]!["duration"]));
-            var track = Assert.Single(canonical[clip]!["tracks"]!.AsArray())!;
-            var alias = Assert.Single(aliases[clip]!["tracks"]!.AsArray())!;
-            Assert.True(JsonNode.DeepEquals(track["node"], alias["node"]));
-            Assert.True(JsonNode.DeepEquals(track["input"], alias["input"]));
-            Assert.True(JsonNode.DeepEquals(track["output"], alias["output"]));
-            Assert.Equal(clip == 0 ? "STEP_NEXT" : "LINEAR_EXTRAPOLATED_END", track["interpolation"]!.GetValue<string>());
-            Assert.Equal(clip == 0 ? "STEP_NEXT" : "LINEAR", alias["interpolation"]!.GetValue<string>());
-        }
+        AssertMatrixAliases(source, graph);
 
         var prepared = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity,
             TestContext.Current.CancellationToken);
@@ -62,26 +42,88 @@ public sealed class SharedGltfMatrixExportTests
         AssertPoses(source, actual);
     }
 
-    /// <summary>Disk interchange retains its established legacy matrix declaration and equivalent deformation.</summary>
+    /// <summary>Shared disk interchange retains legacy matrix aliases, full deformation and usable standard bind geometry.</summary>
     /// <param name="kind">The Granny producer whose disk-export contract must remain unchanged.</param>
     [Theory]
     [InlineData(ModelSourceKind.Granny1)]
     [InlineData(ModelSourceKind.Granny2)]
-    public void DiskExportRetainsLegacyMatrixOutput(ModelSourceKind kind)
+    public void DiskExportUsesSharedWriterAndRetainsLegacyMatrixAliases(ModelSourceKind kind)
     {
         using var output = new ModelExportTestDirectory();
-        var source = Fixture(kind);
+        var source = Fixture(kind, nonIdentityRest: true);
+        Assert.Equal(GltfExportIntent.InterchangeWithMatrixSidecar,
+            new ModelExportRequest(source, output.Root, "matrix").Intent);
         var saved = GltfModelExporter.Save(source, output.Root, "matrix", TestContext.Current.CancellationToken);
         Assert.Equal(1, saved.Triangles);
-        var bytes = File.ReadAllBytes(Assert.IsType<string>(saved.OutputPath));
+        var path = Assert.IsType<string>(saved.OutputPath);
+        var bytes = File.ReadAllBytes(path);
         var graph = ModelRoot.ParseGLB(bytes);
-        Assert.Null(graph.Extras?["multitoolSceneSource"]);
-        Assert.Null(graph.Extras?["multitoolMatrixAnimations"]);
-        Assert.Equal(2, Assert.IsType<JsonArray>(graph.Extras?["aweMatrixAnimations"]?["clips"]).Count);
+        AssertMatrixAliases(source, graph);
         var prepared = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity,
             TestContext.Current.CancellationToken);
         Assert.Null(prepared.NativeUnsupportedReason);
         AssertPoses(source, Assert.IsType<SceneDocument>(prepared.SharedScene));
+        AssertStandardBindPose(source, bytes);
+        var written = File.GetLastWriteTimeUtc(path);
+        Assert.Throws<OperationCanceledException>(() => GltfModelExporter.Save(source, output.Root, "matrix",
+            new CancellationToken(canceled: true)));
+        Assert.Equal(bytes, File.ReadAllBytes(path));
+        Assert.Equal(written, File.GetLastWriteTimeUtc(path));
+    }
+
+    /// <summary>Matrix disk export retains the existing additive alpha approximation without mutating the source art or skin.</summary>
+    [Fact]
+    public void MatrixDiskExportBakesAdditiveTextureWhileRetainingBothAnimationProtocols()
+    {
+        using var output = new ModelExportTestDirectory();
+        var source = Fixture(ModelSourceKind.Granny2, nonIdentityRest: true);
+        Rgba32[] originalPixels = [new(17, 51, 34, 7), new(192, 16, 32, 254), new(0, 0, 0, 255), new(10, 9, 8, 0)];
+        byte[] art;
+        using (var image = new Image<Rgba32>(2, 2))
+        using (var stream = new MemoryStream())
+        {
+            for (var pixel = 0; pixel < originalPixels.Length; pixel++) image[pixel % 2, pixel / 2] = originalPixels[pixel];
+            image.SaveAsPng(stream);
+            art = stream.ToArray();
+        }
+        var originalBytes = (byte[])art.Clone();
+        source.Textures.Add(new ModelTexture { Name = "matrix effect art", PngBytes = art,
+            Width = 2, Height = 2, HasTransparency = true, HasSoftAlpha = true });
+        var factor = new Vector4(.8f, .6f, .4f, .3f);
+        source.Materials[0].TextureIndex = 0;
+        source.Materials[0].AlphaMode = ModelAlphaMode.Add;
+        source.Materials[0].BaseColor = factor;
+        var saved = GltfModelExporter.Save(source, output.Root, "matrix-additive", TestContext.Current.CancellationToken);
+        Assert.Equal(1, saved.Triangles);
+        var bytes = File.ReadAllBytes(Assert.IsType<string>(saved.OutputPath));
+        var graph = ModelRoot.ParseGLB(bytes);
+        AssertMatrixAliases(source, graph);
+        var material = graph.LogicalMeshes[0].Primitives[0].Material;
+        Assert.Equal(AlphaMode.BLEND, material.Alpha);
+        Assert.Null(material.Extras?["blend"]);
+        Assert.Null(material.Extras?["multitoolMaterialPresentation"]);
+        var binding = material.FindChannel("BaseColor")!.Value;
+        Assert.Equal(factor, binding.Color);
+        using (var baked = SixLabors.ImageSharp.Image.Load<Rgba32>(binding.Texture!.FallbackImage.Content.Content.ToArray()))
+        {
+            Assert.Equal(2, baked.Width);
+            Assert.Equal(2, baked.Height);
+            Rgba32[] expected = [new(17, 51, 34, 51), new(192, 16, 32, 192), new(0, 0, 0, 0), new(10, 9, 8, 10)];
+            for (var pixel = 0; pixel < expected.Length; pixel++) Assert.Equal(expected[pixel], baked[pixel % 2, pixel / 2]);
+        }
+        var prepared = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity,
+            TestContext.Current.CancellationToken);
+        Assert.Null(prepared.NativeUnsupportedReason);
+        var scene = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var restoredMaterial = scene.Materials[scene.Meshes[0].Primitives[0].MaterialIndex!.Value];
+        Assert.Equal(SceneAlphaMode.Blend, restoredMaterial.AlphaMode);
+        Assert.Equal(factor, restoredMaterial.BaseColor);
+        AssertPoses(source, scene);
+        AssertStandardBindPose(source, bytes);
+        Assert.Equal(originalBytes, art);
+        Assert.Equal(originalBytes, Assert.Single(source.Textures).PngBytes);
+        Assert.Equal(ModelAlphaMode.Add, source.Materials[0].AlphaMode);
+        Assert.Equal(factor, source.Materials[0].BaseColor);
     }
 
     /// <summary>Equal knots and keys outside the authored interval survive the shared path without sorting or clamping.</summary>
@@ -226,8 +268,9 @@ public sealed class SharedGltfMatrixExportTests
 
     /// <summary>Reuses real legacy-export geometry, placing the matrix-only clip before its mixed-channel counterpart.</summary>
     /// <param name="kind">The explicit application source family, independent of fixture filenames.</param>
+    /// <param name="nonIdentityRest">Whether the root translation and raw child scale/translation also exercise ordinary bind geometry.</param>
     /// <returns>A one-skin source with next-key and extrapolating shear animation.</returns>
-    private static ModelDocument Fixture(ModelSourceKind kind)
+    private static ModelDocument Fixture(ModelSourceKind kind, bool nonIdentityRest = false)
     {
         var original = NativeLegacyGlbFixture.MatrixAnimation();
         var source = new ModelDocument { Name = original.Name, SourceKind = kind, SourceIdentity = original.SourceIdentity };
@@ -238,6 +281,14 @@ public sealed class SharedGltfMatrixExportTests
         source.Scenes.AddRange(original.Scenes);
         source.SkeletalAnimations.Add(original.SkeletalAnimations[1]);
         source.SkeletalAnimations.Add(original.SkeletalAnimations[0]);
+        if (nonIdentityRest)
+        {
+            var translation = new Vector3(2, -1, 3);
+            source.Nodes[0] = new ModelNode { Name = "root", Transform = Matrix4x4.CreateTranslation(translation),
+                LocalTrs = new ModelTrs(translation, Quaternion.Identity, Vector3.One), ChildNodeIndices = { 1 } };
+            source.Nodes[1] = new ModelNode { Name = "scale-shear",
+                Transform = Matrix4x4.CreateScale(1.5f, .5f, 2) * Matrix4x4.CreateTranslation(-2, 3, 1) };
+        }
         source.RecomputeTriangleCount();
         return source;
     }
@@ -250,6 +301,70 @@ public sealed class SharedGltfMatrixExportTests
         var result = GltfModelExporter.BuildGlbBytes(source);
         Assert.Equal(1, result.Triangles);
         return Assert.IsType<byte[]>(result.GlbBytes);
+    }
+
+    /// <summary>Checks the shared source marker and exact alias references without treating a source clip index as a standard animation index.</summary>
+    /// <param name="source">The authored model with its matrix-only clip preceding its mixed clip.</param>
+    /// <param name="graph">The actual viewer or disk graph.</param>
+    private static void AssertMatrixAliases(ModelDocument source, ModelRoot graph)
+    {
+        Assert.NotNull(graph.Extras?["multitoolSceneSource"]);
+        Assert.Equal(source.SourceIdentity, graph.Extras!["multitoolSceneSource"]!["identity"]!.GetValue<string>());
+        Assert.Equal("combined", Assert.Single(graph.LogicalAnimations).Name);
+        var canonical = Assert.IsType<JsonArray>(graph.Extras["multitoolMatrixAnimations"]!["clips"]);
+        var aliases = Assert.IsType<JsonArray>(graph.Extras["aweMatrixAnimations"]!["clips"]);
+        Assert.Equal(2, canonical.Count);
+        Assert.Equal(2, aliases.Count);
+        Assert.Equal(0, canonical[0]!["clip"]!.GetValue<int>());
+        Assert.Null(canonical[0]!["animation"]);
+        Assert.Null(aliases[0]!["animation"]);
+        Assert.Equal(1, canonical[1]!["clip"]!.GetValue<int>());
+        Assert.Equal(0, canonical[1]!["animation"]!.GetValue<int>());
+        Assert.Equal(0, aliases[1]!["animation"]!.GetValue<int>());
+        for (var clip = 0; clip < canonical.Count; clip++)
+        {
+            Assert.Equal(source.SkeletalAnimations[clip].Name, canonical[clip]!["name"]!.GetValue<string>());
+            Assert.True(JsonNode.DeepEquals(canonical[clip]!["name"], aliases[clip]!["name"]));
+            Assert.True(JsonNode.DeepEquals(canonical[clip]!["duration"], aliases[clip]!["duration"]));
+            var track = Assert.Single(canonical[clip]!["tracks"]!.AsArray())!;
+            var alias = Assert.Single(aliases[clip]!["tracks"]!.AsArray())!;
+            Assert.True(JsonNode.DeepEquals(track["node"], alias["node"]));
+            Assert.True(JsonNode.DeepEquals(track["input"], alias["input"]));
+            Assert.True(JsonNode.DeepEquals(track["output"], alias["output"]));
+            Assert.Equal(clip == 0 ? "STEP_NEXT" : "LINEAR_EXTRAPOLATED_END", track["interpolation"]!.GetValue<string>());
+            Assert.Equal(clip == 0 ? "STEP_NEXT" : "LINEAR", alias["interpolation"]!.GetValue<string>());
+        }
+    }
+
+    /// <summary>Reopens standard bind data with both matrix protocols removed and compares actual skinned world positions.</summary>
+    /// <param name="source">The original source whose authored rest geometry must remain available to ordinary glTF consumers.</param>
+    /// <param name="bytes">The committed GLB containing the standard hierarchy, skin and optional sidecars.</param>
+    private static void AssertStandardBindPose(ModelDocument source, byte[] bytes)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var ordinary = Rewrite(bytes, static root =>
+        {
+            var extras = root["extras"]!.AsObject();
+            extras.Remove("multitoolMatrixAnimations");
+            extras.Remove("aweMatrixAnimations");
+            extras.Remove("multitoolNodeMatrices");
+        });
+        Assert.True(ModelNeutralSceneAdapter.TryAdaptForNative(source, out var adapted, out var reason, token), reason);
+        var expected = Assert.IsType<SceneDocument>(adapted);
+        var preparation = ModelPreviewPreparation.FromGlb(ordinary, source.Name, source.SourceIdentity, token);
+        Assert.Null(preparation.NativeUnsupportedReason);
+        var actual = Assert.IsType<SceneDocument>(preparation.SharedScene);
+        Assert.Single(actual.Skins);
+        Assert.All(actual.Animations, static clip => Assert.Empty(clip.MatrixTracks));
+        var expectedEvaluator = new ScenePoseEvaluator(expected, token);
+        var actualEvaluator = new ScenePoseEvaluator(actual, token);
+        var expectedPose = expectedEvaluator.CreateWorkspace(expected.DefaultSceneIndex, token);
+        var actualPose = actualEvaluator.CreateWorkspace(actual.DefaultSceneIndex, token);
+        expectedEvaluator.EvaluateRest(expectedPose, token);
+        actualEvaluator.EvaluateRest(actualPose, token);
+        Assert.Single(expectedPose.Instances);
+        Assert.Single(actualPose.Instances);
+        AssertPositions(expectedPose.GetWorldPositions(0).ToArray(), actualPose.GetWorldPositions(0).ToArray());
     }
 
     /// <summary>Compares skinned world positions and joint transforms against direct source adaptation while seeking both ways.</summary>

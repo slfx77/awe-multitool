@@ -8,7 +8,7 @@ namespace AweMultitool.Core.Operations;
 /// geometry and textures; this request never reads a later UI selection or acquires an unrelated source.</remarks>
 internal sealed class ModelExportRequest
 {
-    /// <summary>Captures a CLI model for the existing standalone interchange exporter, including additive-alpha baking.</summary>
+    /// <summary>Captures a CLI model for disk export, including additive-alpha baking and explicit matrix sidecars when required.</summary>
     /// <param name="document">The completed application model, borrowed without mutation.</param>
     /// <param name="outputDirectory">The captured destination directory; empty geometry creates no output directory.</param>
     /// <param name="stem">The caller's existing output stem, validated by the shared exporter at publication.</param>
@@ -18,7 +18,7 @@ internal sealed class ModelExportRequest
         Document = document;
         OutputDirectory = outputDirectory;
         Stem = stem;
-        Intent = GltfExportIntent.Interchange;
+        Intent = GltfModelExporter.GetInterchangeIntent(document);
     }
 
     /// <summary>Captures a GUI preparation, preserving its exact cached viewer GLB or original direct GLB bytes.</summary>

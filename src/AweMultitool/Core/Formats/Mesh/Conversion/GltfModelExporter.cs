@@ -45,7 +45,7 @@ public static class GltfModelExporter
     /// </remarks>
     public static (byte[]? GlbBytes, int Triangles) BuildGlbBytes(ModelDocument document)
     {
-        var (model, triangles) = BuildModel(document, false, CancellationToken.None);
+        var (model, triangles) = BuildModel(document, GltfExportIntent.Viewer, CancellationToken.None);
         if (model is null)
         {
             return (null, 0);
@@ -64,37 +64,51 @@ public static class GltfModelExporter
     /// <param name="cancellationToken">Cancellation checked around model construction and at the shared publication boundary.</param>
     /// <returns>The committed path and exact exported triangle count, or no path when geometry is absent.</returns>
     /// <remarks>
-    ///     A file has to stand on its own in Blender or a web viewer, none of which know this tool's
-    ///     tags, so additive effects have their transparency baked into the image here.
+    ///     Additive effects receive their established brightness-as-alpha image approximation.
+    ///     Matrix animations retain complete keys in explicit versioned metadata; ordinary consumers
+    ///     receive valid bind geometry and supported standard channels. Complete matrix playback requires
+    ///     a consumer of that metadata, while sky, billboard and flipbook effects retain their existing tags.
     /// </remarks>
     public static (string? OutputPath, int Triangles) Save(ModelDocument document, string outputDirectory, string stem,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var (model, triangles) = BuildModel(document, true, cancellationToken);
+        var intent = GetInterchangeIntent(document);
+        var (model, triangles) = BuildModel(document, intent, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (model is null)
         {
             return (null, 0);
         }
 
-        var intermediate = new GltfDocument(model, "Awe", document.Name, GltfExportIntent.Interchange);
+        var intermediate = new GltfDocument(model, "Awe", document.Name, intent);
         var outputPath = GltfExporter.Save(intermediate, outputDirectory, stem, overwrite: true, cancellationToken);
         return (outputPath, triangles);
     }
 
+    /// <summary>Declares the disk representation required by the model's existing complete animation channels.</summary>
+    /// <param name="document">The prepared model, retained without mutation during planning and export.</param>
+    /// <returns>Strict interchange for ordinary channels, or the explicit matrix-sidecar policy when matrix keys exist.</returns>
+    /// <exception cref="ArgumentNullException">The prepared model is null.</exception>
+    internal static GltfExportIntent GetInterchangeIntent(ModelDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return document.SkeletalAnimations.Any(static clip => clip.MatrixTracks.Count > 0)
+            ? GltfExportIntent.InterchangeWithMatrixSidecar : GltfExportIntent.Interchange;
+    }
+
     /// <summary>Uses the shared graph writer for admitted source semantics and retains specialized compatibility output.</summary>
     /// <param name="document">The completed source model, which is never mutated.</param>
-    /// <param name="bakeAdditiveAlpha">Whether disk export requires the existing additive image fallback.</param>
+    /// <param name="intent">The explicit preview or disk policy, including preserved matrix sidecars when required.</param>
     /// <param name="cancellationToken">Cancellation observed during shared adaptation and graph construction.</param>
     /// <returns>The owned graph and exact instance triangle count, or no graph for absent geometry.</returns>
     private static (ModelRoot? Model, int Triangles) BuildModel(
-        ModelDocument document, bool bakeAdditiveAlpha, CancellationToken cancellationToken)
+        ModelDocument document, GltfExportIntent intent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var intent = bakeAdditiveAlpha ? GltfExportIntent.Interchange : GltfExportIntent.Viewer;
+        var bakeAdditiveAlpha = intent != GltfExportIntent.Viewer;
         if (TryAdaptForSharedExport(document, intent, out var neutral, cancellationToken))
         {
             var triangles = SceneValidation.CountSceneTriangles(neutral, cancellationToken);
@@ -168,7 +182,7 @@ public static class GltfModelExporter
             return false;
         // The retained browser opens one default scene; legacy output presents the union of source scenes.
         if (document.Scenes.Count > 1) return false;
-        // Shared's exact matrix extension is a viewer protocol; disk compatibility still uses the existing output.
+        // Matrix disk output requires the explicitly selected sidecar policy; ordinary interchange stays strict.
         if (intent == GltfExportIntent.Interchange &&
             document.SkeletalAnimations.Any(static clip => clip.MatrixTracks.Count > 0)) return false;
         if (document.Skins.Count == 0 && document.SkeletalAnimations.Count > 0) return false;
@@ -213,8 +227,8 @@ public static class GltfModelExporter
                 cancellationToken.ThrowIfCancellationRequested();
                 // Recovery output historically skips invalid triangles while retaining the remaining geometry.
                 if (primitive.Indices.Any(index => (uint)index >= (uint)primitive.Vertices.Length)) return false;
-                // The retained browser reads only JOINTS_0/WEIGHTS_0. Native previews retain all influences.
-                if (primitive.VertexSkin is { } bindings &&
+                // Only the retained browser needs its four-slot projection; disk and native paths retain all influences.
+                if (intent == GltfExportIntent.Viewer && primitive.VertexSkin is { } bindings &&
                     bindings.Any(static binding => binding.AllInfluences is { Count: > 4 })) return false;
             }
         }

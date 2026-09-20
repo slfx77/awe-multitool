@@ -113,7 +113,8 @@ public sealed class SharedGltfExportTests
         var (bytes, triangles) = GltfModelExporter.BuildGlbBytes(document);
         Assert.Equal(2, triangles);
         var graph = ModelRoot.ParseGLB(Assert.IsType<byte[]>(bytes));
-        Assert.Null(graph.Extras?["multitoolSceneSource"]);
+        Assert.NotNull(graph.Extras?["multitoolSceneSource"]);
+        Assert.NotNull(graph.Extras?["aweGeometryRecovery"]);
         Assert.Equal(3, graph.LogicalMeshes[0].Primitives[0].IndexAccessor.Count);
     }
 

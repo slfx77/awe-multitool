@@ -19,7 +19,7 @@ internal static class ModelNeutralSceneAdapter
     internal static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
         TryAdapt(document, out scene, out unsupportedReason, includePresentation: false,
-            requireNativePresentation: false, prepareForExport: false, cancellationToken);
+            requireNativePresentation: false, prepareForExport: false, preserveAnimationIdentity: false, cancellationToken);
 
     /// <summary>Copies native presentation metadata while preserving the existing export adapter's capability boundary.</summary>
     /// <param name="document">The normalized source with explicit game presentation flags.</param>
@@ -30,7 +30,7 @@ internal static class ModelNeutralSceneAdapter
     internal static bool TryAdaptForNative(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
         TryAdapt(document, out scene, out unsupportedReason, includePresentation: true,
-            requireNativePresentation: true, prepareForExport: false, cancellationToken);
+            requireNativePresentation: true, prepareForExport: false, preserveAnimationIdentity: false, cancellationToken);
 
     /// <summary>Retains declared effects for shared export without requiring that the native viewport can frame or render them.</summary>
     /// <param name="document">The completed game model and its explicit presentation semantics.</param>
@@ -40,13 +40,26 @@ internal static class ModelNeutralSceneAdapter
     /// <returns>Whether geometry, materials, animation and declared effects can be exported through the shared graph.</returns>
     /// <remarks>Multiple explicit source scenes use AWE's ordered union. Without explicit scenes, rigid
     /// export starts from source node order and skinned export starts from topological roots. Standard transform channels sort
-    /// paired source keys and retain the last value at each timestamp. Native source adaptation retains
-    /// authored scenes and channels; full-matrix key semantics are unchanged.</remarks>
+    /// paired source keys and retain the last value at each timestamp. Stale triangle tuples are excluded
+    /// with source mappings and complete retained attributes; duplicate standard skeletal names use the
+    /// historical merge policy. Native source adaptation retains authored geometry, scenes and independent
+    /// clip identities; full-matrix key semantics are unchanged.</remarks>
     /// <exception cref="NotSupportedException">The scene union omits a required skin joint or matrix target.</exception>
     internal static bool TryAdaptForExport(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
+        TryAdaptForExport(document, false, out scene, out unsupportedReason, cancellationToken);
+
+    /// <summary>Prepares export geometry while optionally retaining independently indexed native animation clips.</summary>
+    /// <param name="document">The unchanged game model.</param>
+    /// <param name="preserveAnimationIdentity">Whether generated native files retain distinct clips with equal names.</param>
+    /// <param name="scene">The validated shared scene on success.</param>
+    /// <param name="unsupportedReason">A capability that requires an explicit remaining compatibility path.</param>
+    /// <param name="cancellationToken">Cancellation during export normalization.</param>
+    /// <returns>Whether every export behavior can be represented.</returns>
+    internal static bool TryAdaptForExport(ModelDocument document, bool preserveAnimationIdentity,
+        [NotNullWhen(true)] out SceneDocument? scene, out string? unsupportedReason, CancellationToken cancellationToken) =>
         TryAdapt(document, out scene, out unsupportedReason, includePresentation: true,
-            requireNativePresentation: false, prepareForExport: true, cancellationToken);
+            requireNativePresentation: false, prepareForExport: true, preserveAnimationIdentity, cancellationToken);
 
     /// <summary>Shares geometry, material and animation conversion between the existing exporter and native presentation.</summary>
     /// <param name="document">The source whose buffers are copied.</param>
@@ -56,14 +69,30 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="requireNativePresentation">Whether the current viewport must also support every effect and have frameable world geometry.</param>
     /// <param name="prepareForExport">Whether to apply the existing scene-union and standard animation-key export policies.</param>
     /// <param name="cancellationToken">Cancellation checked through both conversion and presentation validation.</param>
+    /// <param name="preserveAnimationIdentity">Whether native generated files bypass historical name-based animation merging.</param>
     /// <returns>Whether every admitted source behavior was represented.</returns>
     private static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
         out string? unsupportedReason, bool includePresentation, bool requireNativePresentation, bool prepareForExport,
-        CancellationToken cancellationToken)
+        bool preserveAnimationIdentity, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
         scene = null;
+        if (prepareForExport)
+        {
+            var recovered = AweExportGeometry.Prepare(document, cancellationToken);
+            if (!ReferenceEquals(recovered, document) && recovered.Meshes.Count == 0)
+            {
+                // The tolerant writer returns no output before processing animation when no triangles survive.
+                scene = new SceneDocument(SourceFormat(document.SourceKind), document.Name,
+                    [new SceneDefinition(document.Name, [])], [], [], sourceIdentity: document.SourceIdentity,
+                    extrasJson: recovered.ExtrasJson);
+                SceneValidation.Validate(scene, cancellationToken);
+                unsupportedReason = null;
+                return true;
+            }
+            document = recovered;
+        }
         unsupportedReason = UnsupportedReason(document, includePresentation, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (unsupportedReason is not null) return false;
@@ -115,8 +144,11 @@ internal static class ModelNeutralSceneAdapter
         var scenes = Scenes(document, prepareForExport, cancellationToken);
         var tracks = MorphTracks(document, out var durationSeconds, cancellationToken);
         var animations = SkeletalAnimations(document, prepareForExport, cancellationToken);
-        if (tracks.Count > 0) animations.Insert(0, new SceneAnimation(document.Animation?.Name ?? "idle", tracks,
-            durationSeconds: durationSeconds));
+        var morph = tracks.Count > 0 ? new SceneAnimation(document.Animation?.Name ?? "idle", tracks,
+            durationSeconds: durationSeconds) : null;
+        if (prepareForExport && !preserveAnimationIdentity)
+            animations = AweExportAnimationClips.Create(document, animations, morph, cancellationToken);
+        else if (morph is not null) animations.Insert(0, morph);
         if (includePresentation)
         {
             unsupportedReason = PrepareFlipbookPlayback(document, animations, tracks.Count > 0, cancellationToken);

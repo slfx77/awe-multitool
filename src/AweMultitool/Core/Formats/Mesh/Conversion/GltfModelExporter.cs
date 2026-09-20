@@ -146,13 +146,26 @@ public static class GltfModelExporter
     /// <summary>Identifies prepared file output that cannot reuse the retained browser's representation.</summary>
     /// <param name="document">The complete prepared model, borrowed without mutation.</param>
     /// <param name="cancellationToken">Cancellation observed while inspecting bindings and node transforms.</param>
-    /// <returns>Whether complete influences or native rest matrices require a separate file representation.</returns>
+    /// <returns>Whether complete influences, exact transforms or independent clip identities require a separate file representation.</returns>
     internal static bool RequiresSeparateFileExport(ModelDocument document, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return document.SkeletalAnimations.Any(static clip => clip.TransformBases.Count > 0) ||
+        return HasCollidingClipNames(document) ||
+            document.SkeletalAnimations.Any(static clip => clip.TransformBases.Count > 0) ||
             HasExtendedSkinInfluences(document, cancellationToken) ||
             HasNonportableRestTransforms(document, cancellationToken);
+    }
+
+    /// <summary>Identifies name collisions for which generated native files must retain independent source clips.</summary>
+    /// <param name="document">The source animation labels and possible morph clock.</param>
+    /// <returns>Whether compatibility export merges or rejects labels that native clip indices distinguish.</returns>
+    private static bool HasCollidingClipNames(ModelDocument document)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        if (document.Animation is { } morph) names.Add(morph.Name);
+        else if (document.Meshes.Any(static mesh => mesh.Primitives.Any(static primitive => primitive.MorphTargets.Count > 0)))
+            names.Add("idle");
+        return document.SkeletalAnimations.Any(clip => !names.Add(clip.Name));
     }
 
     /// <summary>Detects raw local transforms that require Shared's exact native matrix metadata.</summary>
@@ -193,7 +206,8 @@ public static class GltfModelExporter
                 neutral = SceneAdditiveInterchange.Prepare(neutral, cancellationToken);
             var graph = SceneGltfBuilder.Build(neutral, intent, cancellationToken);
             AweGltfPresentationMetadata.Apply(graph.Model, document, !bakeAdditiveAlpha, cancellationToken);
-            AweGltfMatrixMetadata.Apply(graph.Model, cancellationToken);
+            if (retainBrowserProjection || intent != GltfExportIntent.Viewer || !HasCollidingClipNames(document))
+                AweGltfMatrixMetadata.Apply(graph.Model, cancellationToken);
             GltfNormalSmoother.SmoothNormals(graph.Model, cancellationToken);
             return (graph.Model, triangles);
         }
@@ -296,15 +310,10 @@ public static class GltfModelExporter
         if (intent == GltfExportIntent.Interchange &&
             document.SkeletalAnimations.Any(static clip => clip.MatrixTracks.Count > 0)) return false;
         if (document.Skins.Count == 0 && document.SkeletalAnimations.Count > 0) return false;
-        var clipNames = new HashSet<string>(StringComparer.Ordinal);
-        if (document.Animation is { } morph) clipNames.Add(morph.Name);
-        else if (document.Meshes.Any(static mesh => mesh.Primitives.Any(static primitive => primitive.MorphTargets.Count > 0)))
-            clipNames.Add("idle"); // The implicit morph clip occupies this name in the retained viewer.
         foreach (var clip in document.SkeletalAnimations)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (clip.MatrixTracks.Count > 0 && string.IsNullOrWhiteSpace(clip.Name)) return false;
-            if (!clipNames.Add(clip.Name)) return false;
             foreach (var nodeIndex in clip.MatrixTracks.Select(static track => track.NodeIndex))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -327,15 +336,16 @@ public static class GltfModelExporter
         if ((retainBrowserProjection || intent != GltfExportIntent.Viewer) &&
             HasNonportableRestTransforms(document, cancellationToken)) return false;
         foreach (var mesh in document.Meshes)
-        {
             foreach (var primitive in mesh.Primitives)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                // Recovery output historically skips invalid triangles while retaining the remaining geometry.
-                if (primitive.Indices.Any(index => (uint)index >= (uint)primitive.Vertices.Length)) return false;
+                // Missing attribute rows still use the retained writer's defaulting policy.
+                // Triangle recovery must not turn that established tolerance into a new failure.
+                if (primitive.VertexSkin is { } skin && skin.Count != primitive.Vertices.Length ||
+                    primitive.MorphTargets.Any(target => target.Length != primitive.Vertices.Length)) return false;
             }
-        }
-        return ModelNeutralSceneAdapter.TryAdaptForExport(document, out scene, out _, cancellationToken);
+        return ModelNeutralSceneAdapter.TryAdaptForExport(document,
+            !retainBrowserProjection && intent == GltfExportIntent.Viewer, out scene, out _, cancellationToken);
     }
 
     /// <summary>

@@ -253,13 +253,11 @@ public static class GltfModelExporter
             }
             foreach (var track in clip.Tracks)
             {
-                var previousTime = -1f;
                 foreach (var time in track.Times)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    // The legacy curve builder sorts keys and replaces coincident times.
-                    if (!float.IsFinite(time) || time < 0 || time <= previousTime) return false;
-                    previousTime = time;
+                    // The export adapter orders valid keys; malformed times retain their existing failure path.
+                    if (!float.IsFinite(time) || time < 0) return false;
                 }
             }
         }

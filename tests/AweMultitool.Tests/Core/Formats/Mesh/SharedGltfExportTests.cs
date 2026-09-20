@@ -128,7 +128,7 @@ public sealed class SharedGltfExportTests
             [Vector3.UnitY, new Vector3(0, 2, 0), new Vector3(0, 3, 0)], null, null));
         var (bytes, _) = GltfModelExporter.BuildGlbBytes(document);
         var graph = ModelRoot.ParseGLB(Assert.IsType<byte[]>(bytes));
-        Assert.Null(graph.Extras?["multitoolSceneSource"]);
+        Assert.NotNull(graph.Extras?["multitoolSceneSource"]);
         var joint = Assert.Single(graph.LogicalNodes, static node => node.Name == "joint");
         var sample = graph.LogicalAnimations[0].FindTranslationChannel(joint).GetTranslationSampler();
         Assert.Equal(new Vector3(0, 2, 0), sample.CreateCurveSampler().GetPoint(0));

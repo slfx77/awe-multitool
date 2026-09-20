@@ -19,7 +19,7 @@ internal static class ModelNeutralSceneAdapter
     internal static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
         TryAdapt(document, out scene, out unsupportedReason, includePresentation: false,
-            requireNativePresentation: false, normalizeSceneUnion: false, cancellationToken);
+            requireNativePresentation: false, prepareForExport: false, cancellationToken);
 
     /// <summary>Copies native presentation metadata while preserving the existing export adapter's capability boundary.</summary>
     /// <param name="document">The normalized source with explicit game presentation flags.</param>
@@ -30,7 +30,7 @@ internal static class ModelNeutralSceneAdapter
     internal static bool TryAdaptForNative(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
         TryAdapt(document, out scene, out unsupportedReason, includePresentation: true,
-            requireNativePresentation: true, normalizeSceneUnion: false, cancellationToken);
+            requireNativePresentation: true, prepareForExport: false, cancellationToken);
 
     /// <summary>Retains declared effects for shared export without requiring that the native viewport can frame or render them.</summary>
     /// <param name="document">The completed game model and its explicit presentation semantics.</param>
@@ -38,12 +38,14 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="unsupportedReason">The source behavior that cannot yet be represented without loss.</param>
     /// <param name="cancellationToken">Cancellation checked throughout normalization and shared validation.</param>
     /// <returns>Whether geometry, materials, animation and declared effects can be exported through the shared graph.</returns>
-    /// <remarks>Multiple explicit source scenes use AWE's ordered union. Native source adaptation retains authored scenes.</remarks>
+    /// <remarks>Multiple explicit source scenes use AWE's ordered union. Standard transform channels sort
+    /// paired source keys and retain the last value at each timestamp. Native source adaptation retains
+    /// authored scenes and channels; full-matrix key semantics are unchanged.</remarks>
     /// <exception cref="NotSupportedException">The scene union omits a required skin joint or matrix target.</exception>
     internal static bool TryAdaptForExport(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
         TryAdapt(document, out scene, out unsupportedReason, includePresentation: true,
-            requireNativePresentation: false, normalizeSceneUnion: true, cancellationToken);
+            requireNativePresentation: false, prepareForExport: true, cancellationToken);
 
     /// <summary>Shares geometry, material and animation conversion between the existing exporter and native presentation.</summary>
     /// <param name="document">The source whose buffers are copied.</param>
@@ -51,11 +53,11 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="unsupportedReason">The capability that requires the retained viewer or exporter.</param>
     /// <param name="includePresentation">Whether declared sky, billboard, flipbook and additive behavior is retained.</param>
     /// <param name="requireNativePresentation">Whether the current viewport must also support every effect and have frameable world geometry.</param>
-    /// <param name="normalizeSceneUnion">Whether export must preserve the legacy ordered union of multiple source scenes.</param>
+    /// <param name="prepareForExport">Whether to apply the existing scene-union and standard animation-key export policies.</param>
     /// <param name="cancellationToken">Cancellation checked through both conversion and presentation validation.</param>
     /// <returns>Whether every admitted source behavior was represented.</returns>
     private static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
-        out string? unsupportedReason, bool includePresentation, bool requireNativePresentation, bool normalizeSceneUnion,
+        out string? unsupportedReason, bool includePresentation, bool requireNativePresentation, bool prepareForExport,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -111,7 +113,7 @@ internal static class ModelNeutralSceneAdapter
             skin.InverseBindMatrices, skin.SkeletonRootNodeIndex, JointNames(skin.JointNames))).ToArray();
         var scenes = Scenes(document);
         var tracks = MorphTracks(document, out var durationSeconds, cancellationToken);
-        var animations = SkeletalAnimations(document, cancellationToken);
+        var animations = SkeletalAnimations(document, prepareForExport, cancellationToken);
         if (tracks.Count > 0) animations.Insert(0, new SceneAnimation(document.Animation?.Name ?? "idle", tracks,
             durationSeconds: durationSeconds));
         if (includePresentation)
@@ -125,7 +127,7 @@ internal static class ModelNeutralSceneAdapter
             {
                 ["aweAnimationSource"] = animationSource
             }) : null, diagnostics: document.Diagnostics);
-        if (normalizeSceneUnion) candidate = AweExportSceneUnion.Prepare(candidate, cancellationToken);
+        if (prepareForExport) candidate = AweExportSceneUnion.Prepare(candidate, cancellationToken);
         SceneValidation.Validate(candidate, cancellationToken);
         if (requireNativePresentation)
         {
@@ -486,28 +488,19 @@ internal static class ModelNeutralSceneAdapter
 
     /// <summary>Copies every skeletal clip in source order with exact duration and interpolation semantics.</summary>
     /// <param name="document">The normalized game output.</param>
+    /// <param name="prepareForExport">Whether standard channels use the legacy sorted, last-coincident-value export policy.</param>
     /// <param name="cancellationToken">Cancellation checked during channel and key traversal.</param>
     /// <returns>Independent clips preserving duplicate display names and exact target node indices.</returns>
-    private static List<SceneAnimation> SkeletalAnimations(ModelDocument document, CancellationToken cancellationToken)
+    private static List<SceneAnimation> SkeletalAnimations(ModelDocument document, bool prepareForExport,
+        CancellationToken cancellationToken)
     {
         var animations = new List<SceneAnimation>(document.SkeletalAnimations.Count);
         foreach (var source in document.SkeletalAnimations)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var transforms = new List<SceneTransformTrack>();
-            foreach (var track in source.Tracks)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (track.Translations is { } translations)
-                    transforms.Add(new SceneTransformTrack(track.NodeIndex, SceneTransformProperty.Translation,
-                        track.Times, VectorValues(translations, cancellationToken)));
-                if (track.Rotations is { } rotations)
-                    transforms.Add(new SceneTransformTrack(track.NodeIndex, SceneTransformProperty.Rotation,
-                        track.Times, RotationValues(rotations, cancellationToken)));
-                if (track.Scales is { } scales)
-                    transforms.Add(new SceneTransformTrack(track.NodeIndex, SceneTransformProperty.Scale,
-                        track.Times, VectorValues(scales, cancellationToken)));
-            }
+            var transforms = prepareForExport
+                ? AweExportTransformTracks.Create(source, cancellationToken)
+                : CopyTransformTracks(source, cancellationToken);
             var matrices = new List<SceneMatrixTrack>(source.MatrixTracks.Count);
             foreach (var track in source.MatrixTracks)
             {
@@ -526,6 +519,30 @@ internal static class ModelNeutralSceneAdapter
                 matrixTracks: matrices, durationSeconds: source.Duration));
         }
         return animations;
+    }
+
+    /// <summary>Copies source transform channels exactly for strict native admission.</summary>
+    /// <param name="source">The clip whose key order, component lengths and repeated targets are retained.</param>
+    /// <param name="cancellationToken">Cancellation checked while copying channels and values.</param>
+    /// <returns>Independent channels in authored track and component order.</returns>
+    private static List<SceneTransformTrack> CopyTransformTracks(ModelSkeletalAnimation source,
+        CancellationToken cancellationToken)
+    {
+        var transforms = new List<SceneTransformTrack>();
+        foreach (var track in source.Tracks)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (track.Translations is { } translations)
+                transforms.Add(new SceneTransformTrack(track.NodeIndex, SceneTransformProperty.Translation,
+                    track.Times, VectorValues(translations, cancellationToken)));
+            if (track.Rotations is { } rotations)
+                transforms.Add(new SceneTransformTrack(track.NodeIndex, SceneTransformProperty.Rotation,
+                    track.Times, RotationValues(rotations, cancellationToken)));
+            if (track.Scales is { } scales)
+                transforms.Add(new SceneTransformTrack(track.NodeIndex, SceneTransformProperty.Scale,
+                    track.Times, VectorValues(scales, cancellationToken)));
+        }
+        return transforms;
     }
 
     /// <summary>Copies vector channels under cancellation without changing key order or values.</summary>

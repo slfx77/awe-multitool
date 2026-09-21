@@ -200,7 +200,7 @@ public sealed class LevelBrowserCatalogTests
     /// <param name="shapes">Authored shape ids and names, including duplicates.</param>
     /// <param name="textures">The number of texture directory entries.</param>
     /// <returns>The full source path for identity assertions.</returns>
-    private static string WriteContainer(string root, string name, IReadOnlyList<(int Id, string Name)> shapes, int textures = 0)
+    private static string WriteContainer(string root, string name, (int Id, string Name)[] shapes, int textures = 0)
     {
         Directory.CreateDirectory(Path.Combine(root, "omt"));
         var path = Path.Combine(root, "omt", name);
@@ -209,7 +209,7 @@ public sealed class LevelBrowserCatalogTests
         WriteWord(stream, 8);
         WriteWord(stream, 2);
         stream.Write("3DSh"u8);
-        WriteWord(stream, shapes.Count);
+        WriteWord(stream, shapes.Length);
         foreach (var shape in shapes) WriteEntry(stream, shape.Id, shape.Name);
         stream.Write("Canv"u8);
         WriteWord(stream, textures);

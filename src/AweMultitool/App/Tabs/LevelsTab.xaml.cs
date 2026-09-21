@@ -483,7 +483,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         IWindowWorkflowServices? status = null;
         try
         {
-            if (_constructed && !_selectingLevel && SelectedLevel is LevelEntry)
+            if (_constructed && !_selectingLevel && SelectedLevel is not null)
             {
                 var preview = ShowSelectedAsync(preserveCamera: true);
                 status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
@@ -539,7 +539,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         IWindowWorkflowServices? status = null;
         try
         {
-            if (_constructed && !_refillingStory && !_selectingLevel && SelectedLevel is LevelEntry)
+            if (_constructed && !_refillingStory && !_selectingLevel && SelectedLevel is not null)
             {
                 var preview = ShowSelectedAsync(preserveCamera: true);
                 status = CapturePreviewStatus(Volatile.Read(ref _previewCts));

@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using SharpGLTF.Schema2;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
@@ -12,6 +13,50 @@ public sealed class NativeFlipbookAdmissionTests
 {
     private const int FrameCount = 8;
     private const float AtomPeriodMs = 16384f / 20f;
+
+    /// <summary>Standalone atom sequences frame all authored members without borrowing an unselected world mesh or rewriting capture content.</summary>
+    [Fact]
+    public void StandaloneFlipbooksRetainTheirOwnBoundsGeometryAndCaptureClock()
+    {
+        var document = Fixture();
+        document.Scenes[0].RootNodeIndices.Remove(0);
+        document.Nodes[0] = new ModelNode
+        {
+            Name = "unselected world", MeshIndex = 0,
+            Transform = Matrix4x4.CreateTranslation(1000000, 1000000, 1000000)
+        };
+        var transforms = document.Nodes.Select(static node => node.Transform).ToArray();
+        var vertices = document.Meshes[0].Primitives[0].Vertices.ToArray();
+        var indices = document.Meshes[0].Primitives[0].Indices.ToArray();
+        var token = TestContext.Current.CancellationToken;
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason, token), reason);
+        Assert.Equal(document.SourceIdentity, scene.SourceIdentity);
+        Assert.Equal(transforms, scene.Nodes.Select(static node => node.LocalTransform));
+        Assert.Equal(vertices.Select(static vertex => vertex.Position), scene.Meshes[0].Primitives[0].Vertices.Select(static vertex => vertex.Position));
+        Assert.Equal(indices, scene.Meshes[0].Primitives[0].Indices);
+        var bounds = NativeModelPreviewAdmission.Measure(scene, token);
+        Assert.InRange(bounds.Minimum.X, 998, 1000);
+        Assert.InRange(bounds.Maximum.X, 2001, 2002);
+        Assert.InRange(bounds.Maximum.Y, 8, 9);
+
+        Assert.True(NativeCaptureAdmission.TryAdapt(document, out var capture, out reason, token), reason);
+        Assert.Equal(scene.SourceIdentity, capture.SourceIdentity);
+        var evaluator = new ScenePoseEvaluator(capture, token);
+        var pose = evaluator.CreateWorkspace(0, 1024 * 1024, token);
+        var time = (float)(AtomPeriodMs * 9 / 16000d);
+        evaluator.EvaluateLayers(pose, CaptureAnimationPolicy.CreateLayers(capture, time, token), time, token);
+        var presentation = new ScenePresentationWorkspace(capture, 0, token);
+        presentation.Update(pose, NativeModelPreviewAdmission.Frame(bounds, 1).CreateFrame(1, 1), token);
+        Assert.Equal(1 + FrameCount / 2, Assert.Single(Enumerable.Range(1, FrameCount), presentation.IsVisible));
+        Assert.Equal(1 + FrameCount + FrameCount / 2, Assert.Single(Enumerable.Range(1 + FrameCount, FrameCount), presentation.IsVisible));
+        var captureBounds = new CaptureSceneBounds(capture, 0, token).Measure(pose, token);
+        Assert.NotNull(captureBounds);
+        Assert.Equal(new Vector3(1000, 0, 0), captureBounds.Minimum);
+        Assert.Equal(new Vector3(2001, 8, 0), captureBounds.Maximum);
+        Assert.Equal(transforms, document.Nodes.Select(static node => node.Transform));
+        Assert.Equal(vertices, document.Meshes[0].Primitives[0].Vertices);
+        Assert.Equal(indices, document.Meshes[0].Primitives[0].Indices);
+    }
 
     /// <summary>Complete groups share one explicit clip; exact boundaries, reverse seeks and loop-end sampling preserve their phases.</summary>
     [Fact]

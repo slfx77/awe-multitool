@@ -12,6 +12,40 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Checks direct GLB adoption, native identity and unchanged original export bytes at the application seam.</summary>
 public sealed class NativeGlbPreparationTests
 {
+    /// <summary>Reopening an effect-only export retains source bytes and admits both ordinary and copied-state native capture.</summary>
+    [Fact]
+    public void StandaloneFlipbookGlbAdmitsNativePreviewAndCaptureWithoutWorldGeometry()
+    {
+        var source = NativeLegacyGlbFixture.Effects();
+        source.Scenes[0].RootNodeIndices.Clear();
+        source.Scenes[0].RootNodeIndices.AddRange([3, 4]);
+        var bytes = GltfModelExporter.BuildGlbBytes(source).GlbBytes!;
+        var token = TestContext.Current.CancellationToken;
+        const string identity = "fixture:standalone-atoms.glb";
+        var prepared = ModelPreviewPreparation.FromGlb(bytes, source.Name, identity, token);
+        Assert.Null(prepared.NativeUnsupportedReason);
+        var scene = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        Assert.Equal(identity, scene.SourceIdentity);
+        Assert.Same(bytes, prepared.GetGlb(token).Glb);
+        Assert.True(NativeGlbAdmission.TryAdmit(scene, null, true, out var reason, token), reason);
+        Assert.True(NativeGlbAdmission.TryAdmit(scene, State(scene.DefaultSceneIndex, 0), false, out reason, token), reason);
+        var bounds = NativeModelPreviewAdmission.Measure(scene, token);
+        Assert.InRange(bounds.Minimum.X, -2, -.7f);
+        Assert.InRange(bounds.Maximum.X, .7f, 2);
+        Assert.InRange(bounds.Center.Z, .09999f, .10001f);
+        var evaluator = new ScenePoseEvaluator(scene, token);
+        var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, 1024 * 1024, token);
+        Assert.Equal(2, pose.Instances.Count);
+        evaluator.EvaluateClip(pose, 0, .75f, token);
+        var presentation = new ScenePresentationWorkspace(scene, scene.DefaultSceneIndex, token);
+        presentation.Update(pose, NativeModelPreviewAdmission.Frame(bounds, 1).CreateFrame(1, 1), token);
+        var roots = scene.Scenes[scene.DefaultSceneIndex].RootNodeIndices;
+        var visible = Assert.Single(roots, presentation.IsVisible);
+        Assert.Equal(1, scene.Nodes[visible].Presentation!.Flipbook!.FrameIndex);
+        Assert.Equal(SceneBillboardMode.CameraPlane, scene.Nodes[visible].Presentation!.Billboard);
+        Assert.Same(bytes, prepared.GetGlb(token).Glb);
+    }
+
     /// <summary>The portable builder preserves original exports and optional native animation import, including legacy header rejection.</summary>
     /// <param name="prepareNativeGlb">Whether the source is being prepared for a native preview or raw batch export.</param>
     [Theory]

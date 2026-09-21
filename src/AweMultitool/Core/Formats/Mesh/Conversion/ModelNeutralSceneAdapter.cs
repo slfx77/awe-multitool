@@ -167,9 +167,9 @@ internal static class ModelNeutralSceneAdapter
             try
             {
                 var presentation = new ScenePresentationWorkspace(candidate, 0, cancellationToken);
-                if (!presentation.HasFrameableGeometry)
+                if (!presentation.HasPreviewGeometry)
                 {
-                    unsupportedReason = "The selected scene has no indexed world geometry outside sky, billboard and flipbook subtrees; standalone effect framing retains its existing viewer.";
+                    unsupportedReason = "The selected scene has no indexed geometry outside sky subtrees for native framing.";
                     return false;
                 }
             }

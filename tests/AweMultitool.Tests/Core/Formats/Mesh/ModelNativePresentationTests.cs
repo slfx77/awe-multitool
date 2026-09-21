@@ -119,22 +119,37 @@ public sealed class ModelNativePresentationTests
         Assert.False(string.IsNullOrWhiteSpace(reason));
     }
 
-    /// <summary>An unselected world mesh cannot supply invented framing for an effect-only selected scene.</summary>
+    /// <summary>Selected sprites supply their own preview bounds; an unselected world mesh cannot admit sky-only content.</summary>
     /// <param name="selection">The selected camera-dependent roots; the ordinary mesh remains in the document but outside the scene.</param>
+    /// <param name="admitted">Whether the selected roots include non-sky drawable effects.</param>
     [Theory]
-    [InlineData("sky")]
-    [InlineData("billboards")]
-    [InlineData("both")]
-    public void EffectOnlyScenesFallBackBeforeLosingTheExistingPreview(string selection)
+    [InlineData("sky", false)]
+    [InlineData("billboards", true)]
+    [InlineData("both", true)]
+    public void EffectOnlyScenesUseSelectedSpriteBoundsAndRetainSkyFallback(string selection, bool admitted)
     {
         var document = Fixture();
         document.Scenes[0].RootNodeIndices.Clear();
         if (selection is "sky" or "both") document.Scenes[0].RootNodeIndices.Add(1);
         if (selection is "billboards" or "both") document.Scenes[0].RootNodeIndices.AddRange([3, 4]);
-        Assert.False(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
+        Assert.Equal(admitted, NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
             TestContext.Current.CancellationToken));
-        Assert.Null(scene);
-        Assert.Contains("framing", reason);
+        if (!admitted)
+        {
+            Assert.Null(scene);
+            Assert.Contains("framing", reason);
+            return;
+        }
+        Assert.NotNull(scene);
+        Assert.Null(reason);
+        Assert.Equal(document.SourceIdentity, scene.SourceIdentity);
+        Assert.Equal(document.Scenes[0].RootNodeIndices, scene.Scenes[0].RootNodeIndices);
+        Assert.Equal(document.Nodes[3].Transform, scene.Nodes[3].LocalTransform);
+        Assert.Equal(document.Nodes[4].Transform, scene.Nodes[4].LocalTransform);
+        var bounds = NativeModelPreviewAdmission.Measure(scene, TestContext.Current.CancellationToken);
+        Assert.True(bounds.Minimum.X < -4000);
+        Assert.True(bounds.Maximum.X > 4000);
+        Assert.InRange(bounds.Maximum.Y, 6, 10);
     }
 
     /// <summary>Builds one shared triangle with distinct world, inherited sky and camera-facing placements bearing identical labels.</summary>

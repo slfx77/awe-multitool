@@ -20,7 +20,7 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 internal static class NativeModelPreviewAdmission
 {
     /// <summary>The versioned application admission policy, independent of renderer availability or visual parity.</summary>
-    internal const string Profile = "awt-unlit-ase-granny-omt-v9";
+    internal const string Profile = "awt-unlit-ase-granny-omt-v10";
 
     /// <summary>Copies the existing normalized model document without an interchange round trip.</summary>
     /// <param name="document">The existing game builder's output, including resolved texture bytes.</param>
@@ -64,18 +64,20 @@ internal static class NativeModelPreviewAdmission
         return true;
     }
 
-    /// <summary>Measures indexed rest geometry while excluding sky, billboard and flipbook subtrees from initial framing.</summary>
+    /// <summary>Frames ordinary indexed rest geometry first, or standalone non-sky effects when no ordinary geometry exists.</summary>
     /// <param name="scene">The exact shared document submitted to rendering.</param>
     /// <param name="cancellationToken">Cancellation checked while validating, sampling, and measuring.</param>
     /// <returns>Finite world bounds in the existing model builder's right-handed Y-up coordinates.</returns>
+    /// <remarks>Ordinary geometry retains priority. Standalone effect bounds cover every authored flipbook frame
+    /// and billboard rotation; sky geometry and unrelated scenes never supply a framing target.</remarks>
     /// <exception cref="InvalidDataException">The selected scene contains no drawable indexed geometry.</exception>
     internal static Bounds3 Measure(SceneDocument scene, CancellationToken cancellationToken)
     {
         var evaluator = new ScenePoseEvaluator(scene, cancellationToken);
         var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, 128L * 1024 * 1024, cancellationToken);
         evaluator.EvaluateRest(pose, cancellationToken);
-        return new ScenePresentationWorkspace(scene, scene.DefaultSceneIndex, cancellationToken).MeasureBounds(pose, cancellationToken) ??
-            throw new InvalidDataException("The native model scene has no indexed world geometry outside sky, billboard and flipbook subtrees.");
+        return new ScenePresentationWorkspace(scene, scene.DefaultSceneIndex, cancellationToken).MeasurePreviewBounds(pose, cancellationToken) ??
+            throw new InvalidDataException("The native model scene has no indexed geometry outside sky subtrees.");
     }
 
     /// <summary>Frames model coordinates using shared camera mathematics and an explicit application orbit policy.</summary>

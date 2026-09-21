@@ -175,7 +175,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
             MeasureBounds = portrait is null ? null : (pose, token) =>
             {
                 measured = portrait.MeasureFrame(pose, token);
-                return new ScenePresentationWorkspace(scene, pose.SceneIndex, token).MeasureBounds(pose, token);
+                return new ScenePresentationWorkspace(scene, pose.SceneIndex, token).MeasurePreviewBounds(pose, token);
             },
             FrameCamera = (bounds, aspect) => measured is { } region
                 ? PortraitFraming.Create(bounds ?? throw new InvalidDataException("The actor has no frameable geometry."),

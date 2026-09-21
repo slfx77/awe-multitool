@@ -131,25 +131,23 @@ public sealed class SharedGltfEffectExportTests
         AssertReopenedPresentation(document, bytes, disk);
     }
 
-    /// <summary>Export accepts standalone sky and sprite geometry while native camera admission keeps its world-geometry requirement.</summary>
+    /// <summary>Standalone effects retain export metadata and native admission without inventing ordinary world geometry.</summary>
     /// <param name="disk">Whether to exercise actual disk interchange.</param>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void StandaloneEffectsExportWithoutForcingNativeAdmission(bool disk)
+    public void StandaloneEffectsExportAndNativeAdmissionPreservePresentation(bool disk)
     {
         var document = NativeLegacyGlbFixture.Effects();
         document.Scenes[0].RootNodeIndices.Remove(0);
         document.Scenes[0].RootNodeIndices.Remove(6);
         var token = TestContext.Current.CancellationToken;
-        Assert.False(ModelNeutralSceneAdapter.TryAdaptForNative(document, out var native, out var reason, token));
-        Assert.Null(native);
-        Assert.Contains("no indexed world geometry", reason);
+        Assert.True(ModelNeutralSceneAdapter.TryAdaptForNative(document, out var native, out var reason, token), reason);
+        Assert.True(new ScenePresentationWorkspace(native!, 0, token).HasPreviewGeometry);
         Assert.True(ModelNeutralSceneAdapter.TryAdaptForExport(document, out var exported, out reason, token), reason);
         Assert.False(new ScenePresentationWorkspace(exported!, 0, token).HasFrameableGeometry);
         AssertMetadata(document, ModelRoot.ParseGLB(Export(document, disk, 5)), disk);
-        Assert.False(ModelNeutralSceneAdapter.TryAdaptForNative(document, out _, out reason, token));
-        Assert.Contains("no indexed world geometry", reason);
+        Assert.True(ModelNeutralSceneAdapter.TryAdaptForNative(document, out _, out reason, token), reason);
     }
 
     /// <summary>Supported legacy aliases cannot silently replace contradictory canonical node behavior.</summary>

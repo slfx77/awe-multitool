@@ -26,7 +26,7 @@ internal static class NativeGlbAdmission
         {
             var sceneIndex = state?.SceneIndex ?? scene.DefaultSceneIndex;
             var presentation = new ScenePresentationWorkspace(scene, sceneIndex, cancellationToken);
-            if (!presentation.HasFrameableGeometry)
+            if (!presentation.HasPreviewGeometry)
             {
                 reason = "The selected GLB scene has no frameable indexed geometry.";
                 return false;
@@ -36,7 +36,7 @@ internal static class NativeGlbAdmission
             var evaluator = new ScenePoseEvaluator(scene, cancellationToken);
             var pose = evaluator.CreateWorkspace(sceneIndex, 128L * 1024 * 1024, cancellationToken);
             evaluator.EvaluateRest(pose, cancellationToken);
-            if (presentation.MeasureBounds(pose, cancellationToken) is null)
+            if (presentation.MeasurePreviewBounds(pose, cancellationToken) is null)
             {
                 reason = "The selected GLB scene has no finite native framing bounds.";
                 return false;

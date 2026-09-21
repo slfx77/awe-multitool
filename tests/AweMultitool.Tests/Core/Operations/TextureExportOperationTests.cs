@@ -28,8 +28,8 @@ public sealed class TextureExportOperationTests
 
         Assert.Equal(OperationJobOutcome.Completed, result.Outcome);
         Assert.True(Assert.Single(result.Results).Result);
-        AssertPixels(Path.Combine(output, "source", "face.png"), fixture.Source.Decode(fixture.Reference));
-        Assert.Throws<ObjectDisposedException>(() => cache.Decode(reference));
+        AssertPixels(Path.Combine(output, "source", "face.png"), fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken));
+        Assert.Throws<ObjectDisposedException>(() => cache.Decode(reference, TestContext.Current.CancellationToken));
         using var exclusive = File.Open(reference.SourcePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         Assert.Equal(fixture.Container.Length, exclusive.Length);
     }
@@ -40,7 +40,7 @@ public sealed class TextureExportOperationTests
     {
         using var fixture = new OmtThumbnailFixture();
         using var cache = new TextureSourceCache();
-        var image = fixture.Source.Decode(fixture.Reference);
+        var image = fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken);
         var reference = fixture.Reference with { Name = "face" };
         var root = Path.Combine(fixture.Root, "output");
         Assert.False(File.Exists(reference.SourcePath));
@@ -60,7 +60,7 @@ public sealed class TextureExportOperationTests
     {
         using var fixture = new OmtThumbnailFixture();
         using var cache = new TextureSourceCache();
-        var image = fixture.Source.Decode(fixture.Reference);
+        var image = fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken);
         var reference = fixture.Reference with { Name = "recovered-face", Origin = CanvasOrigin.Recovered };
         var root = Path.Combine(fixture.Root, "output");
         var request = new TextureExportRequest(reference, root, cache,
@@ -81,7 +81,7 @@ public sealed class TextureExportOperationTests
         var sourceA = Path.Combine(fixture.Root, "face.tga");
         var sourceB = Path.Combine(fixture.Root, "face.png");
         var imageA = WriteTga(sourceA);
-        var imageB = fixture.Source.Decode(fixture.Reference);
+        var imageB = fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken);
         using (var encoded = Image.LoadPixelData<Rgba32>(imageB.Rgba, imageB.Width, imageB.Height))
             await encoded.SaveAsPngAsync(sourceB, TestContext.Current.CancellationToken);
         var root = Path.Combine(fixture.Root, "output");
@@ -160,7 +160,7 @@ public sealed class TextureExportOperationTests
         var root = Path.Combine(fixture.Root, "output");
         var request = new TextureExportRequest(fixture.Reference with { Name = "face" }, root,
             cache, new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-            fixture.Source.Decode(fixture.Reference));
+            fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken));
 
         var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             new TextureExportOperation().ExecuteAsync(request, cancellation.Token));

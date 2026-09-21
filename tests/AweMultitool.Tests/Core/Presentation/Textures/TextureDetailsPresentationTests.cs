@@ -20,7 +20,7 @@ public sealed class TextureDetailsPresentationTests
         using var fixture = new OmtThumbnailFixture();
         Assert.True(OmCvDecoder.TryReadInfo(fixture.Payload, out var info));
         var reference = fixture.Reference with { Info = info };
-        var image = fixture.Source.Decode(reference);
+        var image = fixture.Source.Decode(reference, TestContext.Current.CancellationToken);
         var document = TextureDetailsPresentation.Create(reference, image, fixture.Source, 4);
         var facts = Values(document.Facts);
 

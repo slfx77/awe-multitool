@@ -19,7 +19,7 @@ public sealed class CanvasCommandExportTests
         using var fixture = new OmtThumbnailFixture();
         var input = Path.Combine(fixture.Root, "face.canvas");
         File.WriteAllBytes(input, fixture.Payload);
-        var expected = fixture.Source.Decode(fixture.Reference);
+        var expected = fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken);
         var explicitDirectory = Path.Combine(fixture.Root, "chosen", "nested");
 
         var image = TextureExportOperation.ExecutePayload(fixture.Payload, "portrait", explicitDirectory);
@@ -50,7 +50,7 @@ public sealed class CanvasCommandExportTests
         var portraits = Path.Combine(input, "portraits");
         Directory.CreateDirectory(portraits);
         File.WriteAllBytes(Path.Combine(input, "raw.omt"), fixture.Payload);
-        var expected = fixture.Source.Decode(fixture.Reference);
+        var expected = fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken);
         WriteImage(Path.Combine(portraits, "face.png"), expected);
         var output = Path.Combine(fixture.Root, "output");
 
@@ -102,7 +102,7 @@ public sealed class CanvasCommandExportTests
         File.WriteAllBytes(raw, fixture.Payload);
         var input = Path.Combine(fixture.Root, "input");
         Directory.CreateDirectory(input);
-        WriteImage(Path.Combine(input, "face.png"), fixture.Source.Decode(fixture.Reference));
+        WriteImage(Path.Combine(input, "face.png"), fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken));
         var output = Path.Combine(fixture.Root, "output-file");
         File.WriteAllText(output, "preserve me");
 

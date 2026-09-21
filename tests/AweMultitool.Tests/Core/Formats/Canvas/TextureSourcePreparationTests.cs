@@ -32,7 +32,8 @@ public sealed class TextureSourcePreparationTests : IDisposable
         var image = prepared.Source.Decode(item);
 
         Assert.Equal(0x42, image.Rgba[0]);
-        Assert.Equal(192, Assert.Single(Assert.IsType<OmtTextureSource>(prepared.Source).ReadLive()).Offset);
+        Assert.Equal(192, Assert.Single(Assert.IsType<OmtTextureSource>(prepared.Source)
+            .ReadLive(TestContext.Current.CancellationToken)).Offset);
         await prepared.DisposeAsync();
         AssertRetired(prepared);
         AssertExclusiveAccess(retiredPath);
@@ -137,7 +138,7 @@ public sealed class TextureSourcePreparationTests : IDisposable
         var adopted = false;
         var pending = owner.RunAsync(_ => delayed.Task, _ => adopted = true, canceled.Token);
 
-        canceled.Cancel();
+        await canceled.CancelAsync();
         delayed.SetResult(prepared);
         Assert.False(await pending);
 
@@ -243,12 +244,17 @@ public sealed class TextureSourcePreparationTests : IDisposable
     }
 
     /// <summary>Deletes only this test's verified temporary descendant after all retained sources have been disposed.</summary>
-    public void Dispose()
+    public void Dispose() => Directory.Delete(ValidatedRoot(), recursive: true);
+
+    /// <summary>Validates the exact owned fixture directory before permitting recursive cleanup.</summary>
+    /// <returns>The existing private temporary path.</returns>
+    /// <exception cref="InvalidOperationException">The path no longer identifies this fixture's temporary descendant.</exception>
+    private string ValidatedRoot()
     {
         var parent = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         if (!Path.GetFullPath(_root).StartsWith(parent, StringComparison.OrdinalIgnoreCase) ||
             !Path.GetFileName(_root).StartsWith("AweMultitool.TexturePreparation.", StringComparison.Ordinal))
             throw new InvalidOperationException("Texture preparation fixture escaped its temporary directory.");
-        Directory.Delete(_root, recursive: true);
+        return _root;
     }
 }

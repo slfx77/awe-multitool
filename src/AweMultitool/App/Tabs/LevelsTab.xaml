@@ -6,6 +6,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:loc="using:AweMultitool"
     xmlns:local="using:AweMultitool"
+    xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls">
@@ -63,21 +64,46 @@
 
         <layout:CollapsiblePanel x:Name="BrowserPanel" Grid.Row="1" Grid.Column="0">
             <layout:CollapsiblePanel.PanelContent>
-                <ListView x:Name="LevelList"
-                          AutomationProperties.AutomationId="Levels.Files"
-                          SelectionMode="Single"
-                          SelectionChanged="LevelList_SelectionChanged">
-                    <ListView.ItemTemplate>
-                        <DataTemplate x:DataType="local:LevelEntry">
-                            <StackPanel Padding="0,6" AutomationProperties.Name="{x:Bind DisplayName}">
-                                <TextBlock Text="{x:Bind DisplayName}" />
-                                <TextBlock Text="{x:Bind Summary}"
-                                           Style="{StaticResource CaptionTextBlockStyle}"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Grid RowSpacing="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <browsing:BrowserFilterToolbar x:Name="SearchToolbar"
+                                                   AutomationProperties.AutomationId="Levels.BrowserFilters">
+                        <browsing:BrowserFilterToolbar.Filters>
+                            <StackPanel Spacing="4">
+                                <CheckBox x:Name="LevelsKindCheck" IsChecked="True"
+                                          AutomationProperties.AutomationId="Levels.Filter.Levels"
+                                          Checked="LevelKinds_Changed" Unchecked="LevelKinds_Changed"
+                                          loc:UiText.Resources="Content=Gui.LevelsTab.Levels.Text" />
+                                <CheckBox x:Name="PropsKindCheck" IsChecked="True"
+                                          AutomationProperties.AutomationId="Levels.Filter.Props"
+                                          Checked="LevelKinds_Changed" Unchecked="LevelKinds_Changed"
+                                          loc:UiText.Resources="Content=Gui.LevelsTab.Filter.Props" />
+                                <CheckBox x:Name="SkiesKindCheck" IsChecked="True"
+                                          AutomationProperties.AutomationId="Levels.Filter.Skies"
+                                          Checked="LevelKinds_Changed" Unchecked="LevelKinds_Changed"
+                                          loc:UiText.Resources="Content=Gui.LevelsTab.Filter.Skies" />
                             </StackPanel>
-                        </DataTemplate>
-                    </ListView.ItemTemplate>
-                </ListView>
+                        </browsing:BrowserFilterToolbar.Filters>
+                    </browsing:BrowserFilterToolbar>
+                    <ListView x:Name="LevelList" Grid.Row="1"
+                              AutomationProperties.AutomationId="Levels.Files"
+                              SelectionMode="Single"
+                              SelectionChanged="LevelList_SelectionChanged">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="local:LevelEntry">
+                                <StackPanel Padding="0,6" AutomationProperties.Name="{x:Bind DisplayName}" ToolTipService.ToolTip="{x:Bind Path}">
+                                    <TextBlock Text="{x:Bind DisplayName}" />
+                                    <TextBlock Text="{x:Bind Summary}"
+                                               Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </Grid>
             </layout:CollapsiblePanel.PanelContent>
         </layout:CollapsiblePanel>
 

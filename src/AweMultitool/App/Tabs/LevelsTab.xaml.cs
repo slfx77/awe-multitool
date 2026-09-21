@@ -1,17 +1,14 @@
 using Slfx77.Multitool.WinUI.Layout;
+using AweMultitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
-using System.Collections.ObjectModel;
 using System.Globalization;
 using AweMultitool.Core.CommandLine;
-using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Level;
-using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
-using AweMultitool.Core.Formats.Omt;
 using AweMultitool.Core.Presentation.Maps;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -20,51 +17,6 @@ using Windows.Storage.Pickers;
 using WinRT.Interop;
 
 namespace AweMultitool;
-
-/// <summary>What a geometry container actually is.</summary>
-public enum ContainerKind
-{
-    /// <summary>A place, paired with a <c>.gam</c> that positions everything in it.</summary>
-    Level,
-
-    /// <summary>
-    ///     One prop out of an art kit. A container without a <c>.gam</c> is not a scene: each of its
-    ///     shapes is modeled about its own origin and placed independently by whichever entity uses
-    ///     it, so drawing them together stacks unrelated props on top of each other.
-    /// </summary>
-    Prop,
-
-    /// <summary>A sky container, drawn around the camera rather than standing in the world.</summary>
-    Sky
-}
-
-/// <summary>One entry in the container list: a whole level or sky, or a single prop out of a kit.</summary>
-public sealed class LevelEntry
-{
-    public required string Path { get; init; }
-
-    public required string DisplayName { get; init; }
-
-    public required string Summary { get; init; }
-
-    public int ShapeCount { get; init; }
-
-    public ContainerKind Kind { get; init; }
-
-    /// <summary>The explicit entity population for a level entry; null for props and skies.</summary>
-    public LevelScenario? Scenario { get; init; }
-
-    /// <summary>The chunk id of the one shape to draw, or -1 for the whole container.</summary>
-    public int ShapeId { get; init; } = -1;
-
-    /// <summary>Heading this entry sits under in the grouped list.</summary>
-    public string Group => Kind switch
-    {
-        ContainerKind.Prop => "Props",
-        ContainerKind.Sky => "Skies",
-        _ => "Levels"
-    };
-}
 
 /// <summary>
 ///     Lists the game's level containers and previews the selected one in the 3D viewer.
@@ -85,7 +37,21 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// </summary>
     private const double WalkEyeHeight = 200;
 
-    private readonly ObservableCollection<LevelEntry> _levels = [];
+    private readonly BrowserFilterController<LevelEntry> _levelFilter = new(LevelBrowserCatalog.SearchFields);
+    private IReadOnlyList<LevelEntry> _levels = [];
+    private LevelEntry? _selectedLevel;
+    private bool _updatingLevelProjection;
+
+    /// <summary>The retained preview identity, independent of whether search currently shows its native row.</summary>
+    private LevelEntry? SelectedLevel
+    {
+        get => _selectedLevel;
+        set
+        {
+            _selectedLevel = value;
+            SynchronizeVisibleSelection();
+        }
+    }
     private bool _constructed;
     private bool _disposed;
     private SharedFolderBinding? _folder;
@@ -115,10 +81,12 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// </summary>
     private bool _refillingStory;
 
+    /// <summary>Creates the retained shared browser projection and existing level presentation.</summary>
     public LevelsTab()
     {
         InitializeComponent();
-        LevelList.ItemsSource = _levels;
+        LevelList.ItemsSource = _levelFilter.VisibleItems;
+        SearchToolbar.SearchChanged += LevelSearch_Changed;
         Loaded += OnLoaded;
 
         // A checkbox declared IsChecked="True" raises Checked while the XAML tree is still being
@@ -142,6 +110,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         ModelViewer.BindWindowServices(context.Window);
         _workflowContext = context;
+        SearchToolbar.InitializeSearch(context.Window.Localization);
         context.Workspace.Changed += OnSourceChanged;
         BrowserPanel.Initialize(FilesColumn, BrowserSplitter, context.Window.Localization,
             "Gui.LevelsTab.Levels.Text", "Levels.BrowserPanel");
@@ -185,10 +154,10 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <returns>A publisher retaining the original source and row authority.</returns>
     private IWindowWorkflowServices CaptureSelectionStatus()
     {
-        var entry = LevelList.SelectedItem;
+        var entry = SelectedLevel;
         var catalog = _catalogStatus ?? Workflow.CaptureStatus(() => false);
         return WindowWorkflowContext.CaptureStatus(catalog,
-            () => !_disposed && ReferenceEquals(LevelList.SelectedItem, entry));
+            () => !_disposed && ReferenceEquals(SelectedLevel, entry));
     }
 
     /// <summary>Captures the exact preview request without acquiring a new source or cancellation owner.</summary>
@@ -254,8 +223,9 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         _selectingLevel = true;
         try
         {
-            LevelList.SelectedItem = null;
-            _levels.Clear();
+            SelectedLevel = null;
+            _levels = [];
+            _levelFilter.ReplaceItems(_levels);
             StoryCombo.Items.Clear();
             StoryCombo.IsEnabled = false;
             UpdateLayerAvailability(null);
@@ -306,6 +276,12 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         _disposed = true;
         List<Exception> failures = [];
         CollectCleanupFailure(() => Loaded -= OnLoaded, failures);
+        CollectCleanupFailure(() => SearchToolbar.SearchChanged -= LevelSearch_Changed, failures);
+        CollectCleanupFailure(_levelFilter.Dispose, failures);
+        _levels = [];
+        _selectedLevel = null;
+        try { await SearchToolbar.DisposeAsync(); }
+        catch (Exception failure) { failures.Add(failure); }
         if (_workflowContext is { } context)
             CollectCleanupFailure(() => context.Workspace.Changed -= OnSourceChanged, failures);
         CollectCleanupFailure(() => _panelClamp?.Dispose(), failures);
@@ -427,112 +403,76 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         cancellationToken.ThrowIfCancellationRequested();
         status.SetStatusResource("Status.LevelsTabxaml.2");
 
-        // Anchor on the installed game: the disc root also holds the installer payload, and
-        // scanning it turns up duplicate containers as well as taking far longer.
-        var root = GameTextureLibrary.FindInstalledRoot(openedRoot);
-
-        var found = await Task.Run(() =>
-        {
-            var entries = new List<LevelEntry>();
-            foreach (var file in Directory.EnumerateFiles(root, "*.omt", SearchOption.AllDirectories))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                try
-                {
-                    using var stream = File.OpenRead(file);
-                    var chunks = OmtFile.Read(stream, cancellationToken).Entries;
-                    var shapeChunks = chunks.Where(c => c.Directory == OmtFile.ShapeType).ToList();
-                    if (shapeChunks.Count == 0)
-                    {
-                        continue;
-                    }
-
-                    entries.AddRange(Classify(file, chunks, shapeChunks));
-                }
-                catch (Exception ex) when (ex is InvalidDataException or IOException)
-                {
-                    // Not a readable container; skip it rather than failing the whole scan.
-                }
-            }
-
-            // Levels first, then the prop kits, then the skies; alphabetical within each, so a named
-            // level can be found where its name says it will be. Ordering by size instead put level1
-            // after level4c and scattered each level's own variants.
-            return entries
-                .OrderBy(x => x.Kind)
-                .ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-        }, cancellationToken);
+        var found = await Task.Run(() => LevelBrowserCatalog.Scan(openedRoot, cancellationToken), cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (_disposed || _catalogSourceCancellation != cancellationToken) return;
 
-        _catalogStatus = status;
-        _levels.Clear();
-        foreach (var entry in found)
+        if (SelectedLevel is { } selected && !found.Contains(selected))
         {
-            _levels.Add(entry);
+            SelectedLevel = null;
+            CancelPreview();
+            _clearingPreview = ClearPreviewAsync();
+            await _clearingPreview;
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_disposed || _catalogSourceCancellation != cancellationToken) return;
         }
+        _catalogStatus = status;
+        _updatingLevelProjection = true;
+        try
+        {
+            _levels = found;
+            _levelFilter.ReplaceItems(found);
+            SynchronizeVisibleSelection();
+        }
+        finally { _updatingLevelProjection = false; }
 
         status.SetStatusResource("Status.LevelsTabxaml.3", found.Count);
     }
 
-    /// <summary>
-    ///     Works out what a geometry container is, and turns a prop kit into one entry per prop.
-    /// </summary>
-    /// <remarks>
-    ///     A container with a sibling <c>.gam</c> is a level: the entity file places its shapes in a
-    ///     world. Without one there is no scene to assemble: each shape is modeled about its own
-    ///     origin and positioned by whichever entity loads it, so listing the container as a level and
-    ///     drawing all of it at once stacks unrelated props inside each other. <c>jeep.omt</c> is the
-    ///     clearest case: its lawnmower sits entirely within the truck's bounds.
-    /// </remarks>
-    private static IEnumerable<LevelEntry> Classify(
-        string file, IReadOnlyList<ArchiveEntry> chunks, List<ArchiveEntry> shapeChunks)
+    /// <summary>Updates native row selection without changing the retained source, camera or active preparation.</summary>
+    private void SynchronizeVisibleSelection()
     {
-        var stem = Path.GetFileNameWithoutExtension(file);
-        var textures = chunks.Count(c => c.Directory == OmtFile.CanvasType);
-
-        var scenarios = LevelAssembler.Scenarios(file);
-        if (scenarios.Count > 0)
+        var updating = _updatingLevelProjection;
+        _updatingLevelProjection = true;
+        try
         {
-            return scenarios.Select(scenario => new LevelEntry
-            {
-                Path = file,
-                Scenario = scenario,
-                DisplayName = scenario.EntityStem,
-                ShapeCount = shapeChunks.Count,
-                Kind = ContainerKind.Level,
-                Summary = string.Equals(scenario.EntityStem, stem, StringComparison.OrdinalIgnoreCase)
-                    ? $"{shapeChunks.Count} shape(s), {textures} texture(s)"
-                    : $"scenario on {stem}.omt · {shapeChunks.Count} shape(s), {textures} texture(s)"
-            });
+            LevelList.SelectedItem = _selectedLevel is not null && _levelFilter.VisibleItems.Contains(_selectedLevel)
+                ? _selectedLevel : null;
         }
-
-        if (GamClassTable.ForFile(file).IsSkyContainer(stem))
-        {
-            return
-            [
-                new LevelEntry
-                {
-                    Path = file,
-                    DisplayName = stem,
-                    ShapeCount = shapeChunks.Count,
-                    Kind = ContainerKind.Sky,
-                    Summary = $"sky · {textures} texture(s)"
-                }
-            ];
-        }
-
-        return shapeChunks.Select(shape => new LevelEntry
-        {
-            Path = file,
-            DisplayName = $"{stem} · {shape.Name}",
-            ShapeCount = 1,
-            Kind = ContainerKind.Prop,
-            ShapeId = shape.Id,
-            Summary = $"prop from {stem}.omt"
-        });
+        finally { _updatingLevelProjection = updating; }
     }
+
+    /// <summary>Applies the shared literal search and workflow-local kind checkboxes without restarting a preview.</summary>
+    private void ApplyLevelFilter()
+    {
+        if (!_constructed || _disposed) return;
+        _updatingLevelProjection = true;
+        try
+        {
+            _levelFilter.SetFilter(SearchToolbar.Query, LevelKindVisible);
+            SynchronizeVisibleSelection();
+        }
+        finally { _updatingLevelProjection = false; }
+    }
+
+    /// <summary>Limits visible rows to the selected game-specific kinds without changing export or layer settings.</summary>
+    /// <param name="entry">The catalog row whose source identity remains unchanged.</param>
+    /// <returns>Whether its kind is enabled in the browser filter dropdown.</returns>
+    private bool LevelKindVisible(LevelEntry entry) => entry.Kind switch
+    {
+        ContainerKind.Level => LevelsKindCheck.IsChecked == true,
+        ContainerKind.Prop => PropsKindCheck.IsChecked == true,
+        ContainerKind.Sky => SkiesKindCheck.IsChecked == true,
+        _ => true
+    };
+
+    /// <summary>Refreshes visibility after the shared search text changes.</summary>
+    /// <param name="sender">The existing shared search toolbar.</param><param name="args">The text-change notification.</param>
+    private void LevelSearch_Changed(object? sender, EventArgs args) => ApplyLevelFilter();
+
+    /// <summary>Refreshes visibility after a category checkbox changes.</summary>
+    /// <param name="sender">The workflow's kind checkbox.</param><param name="args">The native checked-state notification.</param>
+    private void LevelKinds_Changed(object sender, RoutedEventArgs args) => ApplyLevelFilter();
 
     /// <summary>Refreshes the selected level while retaining the admitted request for failure publication.</summary>
     /// <param name="sender">The selection or layer control.</param><param name="e">The native control event.</param>
@@ -543,7 +483,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         IWindowWorkflowServices? status = null;
         try
         {
-            if (_constructed && !_selectingLevel && LevelList.SelectedItem is LevelEntry)
+            if (_constructed && !_selectingLevel && SelectedLevel is LevelEntry)
             {
                 var preview = ShowSelectedAsync(preserveCamera: true);
                 status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
@@ -561,14 +501,15 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <param name="sender">The selection or layer control.</param><param name="e">The native control event.</param>
     private async void LevelList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_selectingLevel || _disposed) return;
-        var selected = LevelList.SelectedItem;
+        if (_selectingLevel || _updatingLevelProjection || _levelFilter.IsUpdating || _disposed) return;
+        _selectedLevel = LevelList.SelectedItem as LevelEntry;
+        var selected = SelectedLevel;
         IWindowWorkflowServices? discoveryStatus = null;
         try
         {
             discoveryStatus = CaptureSelectionStatus();
             await TrackPreview(_ => RefillStoryPickerAsync());
-            if (_disposed || !ReferenceEquals(selected, LevelList.SelectedItem)) return;
+            if (_disposed || !ReferenceEquals(selected, SelectedLevel)) return;
         }
         catch (OperationCanceledException) { return; }
         catch (Exception ex)
@@ -598,7 +539,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         IWindowWorkflowServices? status = null;
         try
         {
-            if (_constructed && !_refillingStory && !_selectingLevel && LevelList.SelectedItem is LevelEntry)
+            if (_constructed && !_refillingStory && !_selectingLevel && SelectedLevel is LevelEntry)
             {
                 var preview = ShowSelectedAsync(preserveCamera: true);
                 status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
@@ -620,7 +561,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     private async Task RefillStoryPickerAsync()
     {
         if (_disposed) return;
-        var entry = LevelList.SelectedItem as LevelEntry;
+        var entry = SelectedLevel;
         UpdateLayerAvailability(entry);
         await using var lease = _folder?.AcquireCurrent();
         if (lease is null || lease.Snapshot.CancellationToken != _catalogSourceCancellation) return;
@@ -629,7 +570,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
             ? await Task.Run(() => LevelAssembler.StoryGates(scenario), token)
             : [];
         token.ThrowIfCancellationRequested();
-        if (_disposed || !ReferenceEquals(LevelList.SelectedItem, entry) || !_folder!.IsCurrent(lease.Snapshot)) return;
+        if (_disposed || !ReferenceEquals(SelectedLevel, entry) || !_folder!.IsCurrent(lease.Snapshot)) return;
         _refillingStory = true;
         try
         {
@@ -682,7 +623,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     private async Task ShowSelectedCoreAsync(bool preserveCamera, bool propagateFailure, Task completion)
     {
         if (_disposed) return;
-        if (LevelList.SelectedItem is not LevelEntry entry)
+        if (SelectedLevel is not LevelEntry entry)
         {
             CancelPreview();
             await ClearPreviewAsync();
@@ -786,7 +727,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <param name="snapshot">The retained original source.</param><param name="token">The captured linked token.</param>
     /// <returns>Whether this operation still owns presentation authority.</returns>
     private bool IsCurrent(LevelEntry entry, CancellationTokenSource owner, BrowserSnapshot snapshot, CancellationToken token) =>
-        !_disposed && !token.IsCancellationRequested && ReferenceEquals(LevelList.SelectedItem, entry) &&
+        !_disposed && !token.IsCancellationRequested && ReferenceEquals(SelectedLevel, entry) &&
         ReferenceEquals(Volatile.Read(ref _previewCts), owner) && _folder?.IsCurrent(snapshot) == true;
 
     /// <summary>Forwards one current native failure into tracked application-specific fallback.</summary>
@@ -916,10 +857,13 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         _selectingLevel = true;
         try
         {
-            LevelList.SelectedItem = selected;
+            SearchToolbar.Query = string.Empty;
+            LevelsKindCheck.IsChecked = PropsKindCheck.IsChecked = SkiesKindCheck.IsChecked = true;
+            ApplyLevelFilter();
+            SelectedLevel = selected;
             await TrackPreview(_ => RefillStoryPickerAsync());
             lease.Snapshot.CancellationToken.ThrowIfCancellationRequested();
-            if (_disposed || !ReferenceEquals(LevelList.SelectedItem, selected) || !_folder.IsCurrent(lease.Snapshot)) return;
+            if (_disposed || !ReferenceEquals(SelectedLevel, selected) || !_folder.IsCurrent(lease.Snapshot)) return;
             SpritesCheckBox.IsChecked = options.IncludeSprites || options.IncludeEntityMeshes;
             IconsCheckBox.IsChecked = options.IncludeEditorIcons;
             CollisionCheckBox.IsChecked = options.IncludeCollision;

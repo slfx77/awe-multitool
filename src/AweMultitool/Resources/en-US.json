@@ -184,6 +184,8 @@
   "Gui.LevelsTab.SkyCheckBox.ToolTip": "Include the sky selected by the level's loader.",
   "Gui.LevelsTab.StoryCombo.ToolTip": "Show the level as it stands at one moment of the story. The game tracks a single progress number (1–550 across the whole game), and each entity declares when it appears and disappears; the steps listed are the values at which this level's population changes.",
   "Gui.LevelsTab.Levels.Text": "Levels",
+  "Gui.LevelsTab.Filter.Props": "Props",
+  "Gui.LevelsTab.Filter.Skies": "Skies",
   "Gui.ModelsTab.BrowseButton.Content": "Open game folder…",
   "Gui.ModelsTab.Openmodel.Content": "Open model…",
   "Gui.ModelsTab.Models.Text": "Models",

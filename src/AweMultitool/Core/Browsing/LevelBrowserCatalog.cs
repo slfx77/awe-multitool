@@ -1,0 +1,115 @@
+using System.Globalization;
+using AweMultitool.Core.Formats.Archives;
+using AweMultitool.Core.Formats.Level;
+using AweMultitool.Core.Formats.Mesh.Ase;
+using AweMultitool.Core.Formats.Omt;
+
+namespace AweMultitool.Core.Browsing;
+
+/// <summary>Discovers the existing level, prop and sky catalog without creating a viewer or decoding geometry.</summary>
+public static class LevelBrowserCatalog
+{
+    /// <summary>Reads container directories from the installed game and retains every classified scenario and prop occurrence.</summary>
+    /// <param name="openedRoot">The opened folder, resolved through the existing installed-game root policy.</param>
+    /// <param name="token">Cancellation observed before scanning, during directory reads and before returning the catalog.</param>
+    /// <returns>Levels, then props, then skies, each ordered by display name using ordinal case-insensitive comparison.</returns>
+    /// <exception cref="ArgumentNullException">The opened root is null.</exception>
+    /// <exception cref="OperationCanceledException">The source lifetime is canceled.</exception>
+    /// <exception cref="IOException">The root cannot be enumerated; unreadable individual containers are skipped.</exception>
+    /// <exception cref="UnauthorizedAccessException">Directory or container access is denied.</exception>
+    public static IReadOnlyList<LevelEntry> Scan(string openedRoot, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(openedRoot);
+        token.ThrowIfCancellationRequested();
+        // The disc root also holds installer payloads; the installed root avoids duplicate containers.
+        var root = GameTextureLibrary.FindInstalledRoot(openedRoot);
+        var entries = new List<LevelEntry>();
+        foreach (var file in Directory.EnumerateFiles(root, "*.omt", SearchOption.AllDirectories))
+        {
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                using var stream = File.OpenRead(file);
+                var chunks = OmtFile.Read(stream, token).Entries;
+                var shapeChunks = chunks.Where(static chunk => chunk.Directory == OmtFile.ShapeType).ToList();
+                if (shapeChunks.Count == 0) continue;
+                entries.AddRange(Classify(file, chunks, shapeChunks));
+            }
+            catch (Exception exception) when (exception is InvalidDataException or IOException)
+            {
+                // Preserve the catalog's tolerance for an unreadable individual container.
+            }
+        }
+
+        var result = entries.OrderBy(static entry => entry.Kind)
+            .ThenBy(static entry => entry.DisplayName, StringComparer.OrdinalIgnoreCase).ToList();
+        token.ThrowIfCancellationRequested();
+        return result;
+    }
+
+    /// <summary>Exposes catalog labels and original source identities to the shared browser's literal text search.</summary>
+    /// <param name="entry">The existing row, borrowed without reading its source or changing its scenario.</param>
+    /// <returns>Display text, path, kind, group, scenario stems and entity path, plus invariant shape count and nonnegative shape id.</returns>
+    /// <exception cref="ArgumentNullException">The row is null.</exception>
+    public static IEnumerable<string?> SearchFields(LevelEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return [entry.DisplayName, entry.Summary, entry.Path, entry.Kind.ToString(), entry.Group,
+            entry.Scenario?.ContainerStem, entry.Scenario?.EntityStem, entry.Scenario?.EntityFilePath,
+            entry.ShapeId >= 0 ? entry.ShapeId.ToString(CultureInfo.InvariantCulture) : null,
+            entry.ShapeCount.ToString(CultureInfo.InvariantCulture)];
+    }
+
+    /// <summary>Classifies a geometry container and expands an unplaced art kit into one row per shape.</summary>
+    /// <param name="file">The original container path.</param>
+    /// <param name="chunks">Its complete directory metadata, including texture entries.</param>
+    /// <param name="shapeChunks">The ordered shape directory occurrences with their authored identifiers.</param>
+    /// <returns>Explicit level scenarios, one whole sky, or separate props when no entity file places the shapes.</returns>
+    /// <remarks>Scenario pairings take precedence over sky classification. A kit without a scenario has no shared world placement.</remarks>
+    private static IEnumerable<LevelEntry> Classify(
+        string file, IReadOnlyList<ArchiveEntry> chunks, List<ArchiveEntry> shapeChunks)
+    {
+        var stem = Path.GetFileNameWithoutExtension(file);
+        var textures = chunks.Count(static chunk => chunk.Directory == OmtFile.CanvasType);
+        var scenarios = LevelAssembler.Scenarios(file);
+        if (scenarios.Count > 0)
+        {
+            return scenarios.Select(scenario => new LevelEntry
+            {
+                Path = file,
+                Scenario = scenario,
+                DisplayName = scenario.EntityStem,
+                ShapeCount = shapeChunks.Count,
+                Kind = ContainerKind.Level,
+                Summary = string.Equals(scenario.EntityStem, stem, StringComparison.OrdinalIgnoreCase)
+                    ? $"{shapeChunks.Count} shape(s), {textures} texture(s)"
+                    : $"scenario on {stem}.omt · {shapeChunks.Count} shape(s), {textures} texture(s)"
+            });
+        }
+
+        if (GamClassTable.ForFile(file).IsSkyContainer(stem))
+        {
+            return
+            [
+                new LevelEntry
+                {
+                    Path = file,
+                    DisplayName = stem,
+                    ShapeCount = shapeChunks.Count,
+                    Kind = ContainerKind.Sky,
+                    Summary = $"sky · {textures} texture(s)"
+                }
+            ];
+        }
+
+        return shapeChunks.Select(shape => new LevelEntry
+        {
+            Path = file,
+            DisplayName = $"{stem} · {shape.Name}",
+            ShapeCount = 1,
+            Kind = ContainerKind.Prop,
+            ShapeId = shape.Id,
+            Summary = $"prop from {stem}.omt"
+        });
+    }
+}

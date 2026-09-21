@@ -151,7 +151,7 @@ public static class AudioCatalog
     /// <param name="omtPath">The original source pathname.</param>
     /// <param name="reader">The bounded container, borrowed for the duration of the call.</param>
     /// <returns>Audio metadata only; sample payloads remain in the source.</returns>
-    private static IReadOnlyList<AudioRef> Recover(string omtPath, BorrowedBinaryReader reader)
+    private static List<AudioRef> Recover(string omtPath, BorrowedBinaryReader reader)
     {
         var found = new List<AudioRef>();
         foreach (var asset in OmtCarver.Carve(reader))

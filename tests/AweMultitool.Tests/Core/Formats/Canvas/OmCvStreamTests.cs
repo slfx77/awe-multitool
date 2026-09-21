@@ -23,7 +23,7 @@ public sealed class OmCvStreamTests
         payload.CopyTo(container, origin);
         using var stream = new ObservedStream(container, extraLength: 1L << 32) { Position = origin };
 
-        var actual = OmCvDecoder.Decode(stream, "fixture", out var consumed);
+        var actual = OmCvDecoder.Decode(stream, "fixture", out var consumed, TestContext.Current.CancellationToken);
 
         Assert.Equal(expected.Width, actual.Width);
         Assert.Equal(expected.Height, actual.Height);
@@ -49,7 +49,7 @@ public sealed class OmCvStreamTests
         var expected = OmCvDecoder.Decode(payload, "palette", out var expectedConsumed);
         using var stream = new ObservedStream(payload);
 
-        var actual = OmCvDecoder.Decode(stream, "palette", out var consumed);
+        var actual = OmCvDecoder.Decode(stream, "palette", out var consumed, TestContext.Current.CancellationToken);
 
         Assert.Equal(expected.Rgba, actual.Rgba);
         byte[] expectedRgba = [255, 255, 255, 0, 0, 0, 0, 255];
@@ -78,7 +78,7 @@ public sealed class OmCvStreamTests
         payload.CopyTo(container, 9);
         using var stream = new ObservedStream(container) { Position = 9 };
 
-        var failure = Record.Exception(() => OmCvDecoder.Decode(stream, "truncated", out _));
+        var failure = Record.Exception(() => OmCvDecoder.Decode(stream, "truncated", out _, TestContext.Current.CancellationToken));
 
         Assert.True(failure is InvalidDataException or ArgumentException, failure?.ToString());
         Assert.Equal(9, stream.Position);
@@ -92,7 +92,7 @@ public sealed class OmCvStreamTests
         var payload = CreateCanvas(1, false);
         using var stream = new ObservedStream(payload[..^1], extraLength: 1);
 
-        Assert.Throws<EndOfStreamException>(() => OmCvDecoder.Decode(stream, "short read", out _));
+        Assert.Throws<EndOfStreamException>(() => OmCvDecoder.Decode(stream, "short read", out _, TestContext.Current.CancellationToken));
 
         Assert.Equal(0, stream.Position);
         Assert.True(stream.CanRead);
@@ -107,7 +107,7 @@ public sealed class OmCvStreamTests
         using var stream = new ObservedStream(payload);
 
         Assert.Throws<InvalidDataException>(() => OmCvDecoder.Decode(payload, "run", out _));
-        Assert.Throws<InvalidDataException>(() => OmCvDecoder.Decode(stream, "run", out _));
+        Assert.Throws<InvalidDataException>(() => OmCvDecoder.Decode(stream, "run", out _, TestContext.Current.CancellationToken));
         Assert.Equal(0, stream.Position);
     }
 
@@ -150,7 +150,7 @@ public sealed class OmCvStreamTests
         BinaryPrimitives.WriteInt16BigEndian(payload.AsSpan(12), 2);
         BinaryPrimitives.WriteInt16BigEndian(payload.AsSpan(14), 2);
         BinaryPrimitives.WriteInt16BigEndian(payload.AsSpan(16), 32);
-        payload[18] = unitSize == 1 ? (byte)0 : unitSize == 2 ? (byte)1 : (byte)2;
+        payload[18] = unitSize switch { 1 => 0, 2 => 1, _ => 2 };
         payload[19] = 1;
         BinaryPrimitives.WriteInt16BigEndian(payload.AsSpan(20), 8);
         BinaryPrimitives.WriteUInt32BigEndian(payload.AsSpan(26), (uint)body.Length);

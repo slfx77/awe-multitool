@@ -15,7 +15,8 @@ public sealed class CarvedAssetExportOperationTests
         Directory.CreateDirectory(directory.Root);
         var wave = StreamingOmtCarverFixture.Wave([1, 2, 3, 4]);
         var input = Path.Combine(directory.Root, "fixture.omt");
-        File.WriteAllBytes(input, StreamingOmtCarverFixture.Container([(128, wave, false)]));
+        await File.WriteAllBytesAsync(input, StreamingOmtCarverFixture.Container([(128, wave, false)]),
+            TestContext.Current.CancellationToken);
         using var source = File.OpenRead(input);
         source.Position = 7;
         var handle = source.SafeFileHandle;

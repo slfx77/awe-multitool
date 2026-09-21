@@ -70,6 +70,8 @@ public static class ScriptCommand
     /// <param name="verbose">Whether to print every accepted line and skipped source.</param>
     /// <param name="cancellationToken">Cancels between sources, serialization and publication.</param>
     /// <returns>One when an input cannot be read or parsed; otherwise zero. Output failures propagate.</returns>
+    /// <remarks>The local ReadTables iterator reads, reports and independently exports each accepted table before
+    /// lending it to the merged writer, in the existing sorted source order with unchanged relative names.</remarks>
     internal static int Execute(
         string input,
         string? output,
@@ -125,8 +127,7 @@ public static class ScriptCommand
         Report(tables, dialogue, lines, skipped, verbs, verbose);
         return failed > 0 ? 1 : 0;
 
-        /// <summary>Reads, reports and independently exports one accepted table before lending it to the merged writer.</summary>
-        /// <returns>Parsed tables in the existing sorted source order, with their unchanged relative names.</returns>
+        // Read and independently export each accepted table before lending it to the merged writer.
         IEnumerable<(ScriptTable Table, string RelativePath)> ReadTables()
         {
             foreach (var file in files)

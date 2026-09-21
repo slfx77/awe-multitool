@@ -53,6 +53,8 @@ public sealed class ScriptTsvStreamingTests : IDisposable
     /// <param name="cancel">Whether the producer cancels between tables instead of throwing an I/O failure.</param>
     /// <param name="existing">Whether a previous TSV must survive the interrupted replacement.</param>
     /// <returns>Completion after producer disposal, independent output retention and temporary-file cleanup.</returns>
+    /// <remarks>The local Produce iterator publishes text and JSON before yielding one captured table, then
+    /// interrupts the next request and records disposal in its finally block.</remarks>
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
@@ -93,8 +95,7 @@ public sealed class ScriptTsvStreamingTests : IDisposable
         if (existing) Assert.Equal(previous, await File.ReadAllBytesAsync(destination, token));
         Assert.Equal(existing ? 3 : 2, Directory.GetFiles(_root, "*", SearchOption.AllDirectories).Length);
 
-        /// <summary>Publishes independent outputs before yielding a table, then interrupts the next table request.</summary>
-        /// <returns>One captured table; subsequent advancement fails and finally records disposal.</returns>
+        // Publish independent outputs, yield one table, then fail the next request and record disposal.
         IEnumerable<(ScriptTable Table, string RelativePath)> Produce()
         {
             starts++;
@@ -119,6 +120,8 @@ public sealed class ScriptTsvStreamingTests : IDisposable
 
     /// <summary>A canceled request never starts its lazy producer or creates the output directory.</summary>
     /// <returns>Completion after cancellation is observed before staging or enumeration.</returns>
+    /// <remarks>The local Produce iterator records any attempt to fetch its empty table, proving that
+    /// pre-cancellation prevents producer execution as well as filesystem changes.</remarks>
     [Fact]
     public async Task PreCancellationDoesNotEnumerateOrCreateOutputDirectory()
     {
@@ -134,8 +137,7 @@ public sealed class ScriptTsvStreamingTests : IDisposable
         Assert.False(started);
         Assert.False(Directory.Exists(directory));
 
-        /// <summary>Records any attempt to fetch the first parsed table.</summary>
-        /// <returns>One empty table if cancellation is incorrectly bypassed.</returns>
+        // Record any attempt to fetch a table when cancellation should prevent enumeration.
         IEnumerable<(ScriptTable Table, string RelativePath)> Produce()
         {
             started = true;

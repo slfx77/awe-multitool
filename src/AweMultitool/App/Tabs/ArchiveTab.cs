@@ -525,7 +525,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                         var prepared = PreparedMediaInput.FromFile(preparedFile.FilePath, preparedFile, preparedLease);
                         materialized = null;
                         lease = null;
-                        if (result.Waveform is { } waveform) prepared.WithWaveformSource(waveform);
+                        if (result.Waveform is { } waveform)
+                            prepared.WithWaveformSource(waveform, WavePcmSourceAdapter.CreateCacheRequest(preparedFile.FilePath));
                         return Task.FromResult(prepared);
                     }, cancellationToken: sourceToken);
                     if (!_disposed && version == _previewVersion && !_playbackFailed)

@@ -752,7 +752,8 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
                     lease = null;
                     try
                     {
-                        if (waveformSource is not null) prepared.WithWaveformSource(waveformSource);
+                        if (waveformSource is not null)
+                            prepared.WithWaveformSource(waveformSource, WavePcmSourceAdapter.CreateCacheRequest(path));
                         return prepared;
                     }
                     catch

@@ -1,5 +1,6 @@
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Audio;
+using Slfx77.Multitool.Core.Caching;
 
 namespace AweMultitool.Core.Formats.Audio;
 
@@ -9,6 +10,24 @@ namespace AweMultitool.Core.Formats.Audio;
 /// Compressed and extensible formats require their own verified adapters and remain unavailable here.</remarks>
 internal static class WavePcmSourceAdapter
 {
+    /// <summary>Defers persistent envelope lookup for the exact final native-playback bytes.</summary>
+    /// <param name="preparedPath">Immutable original, loop-rendered or dialogue WAVE retained by the native input.</param>
+    /// <returns>A background cache request, or null if this platform supplies no usable per-user location.</returns>
+    /// <remarks>All synthesis and loop choices are already baked into this file. The shared PCM interpretation
+    /// revision remains explicit; temporary filenames and source generations never enter its identity.</remarks>
+    internal static AudioWaveformCacheRequest? CreateCacheRequest(string preparedPath)
+    {
+        try
+        {
+            return AudioWaveformCacheRequest.FromPreparedFile(
+                ApplicationCacheLocation.GetDirectory("AweMultitool", "Waveforms"), preparedPath, "shared.pcm-wave.v1");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Admits a retained prepared file without loading or retaining its sample payload.</summary>
     /// <param name="preparedPath">An immutable prepared WAVE file whose owner outlives every decoder.</param>
     /// <param name="cancellationToken">Cancels header inspection before any factory is published.</param>

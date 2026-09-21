@@ -145,7 +145,8 @@ public sealed partial class ScriptsTab
             if (!IsDialogueCurrent(version, snapshot))
                 throw new OperationCanceledException("The dialogue source or row was replaced.", cancellationToken);
             var input = PreparedMediaInput.FromFile(prepared.FilePath, prepared, lease);
-            if (waveform is not null) input.WithWaveformSource(waveform);
+            if (waveform is not null)
+                input.WithWaveformSource(waveform, WavePcmSourceAdapter.CreateCacheRequest(prepared.FilePath));
             prepared = null;
             lease = null;
             return input;

@@ -941,7 +941,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <summary>Supplies cached shape adapters without opening or expanding any source during filtering.</summary>
     /// <param name="tile">The original container or model adapter.</param>
     /// <returns>Stable child tile identities in the container's existing order, or an empty leaf.</returns>
-    private IReadOnlyList<ModelThumbnailTile> KnownModelChildren(ModelThumbnailTile tile) =>
+    private ModelThumbnailTile[] KnownModelChildren(ModelThumbnailTile tile) =>
         tile.Row is ContainerEntry { CachedChildren: { } children }
             ? children.Select(GetThumbnailTile).ToArray() : Array.Empty<ModelThumbnailTile>();
 

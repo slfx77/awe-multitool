@@ -3,6 +3,7 @@ using AweMultitool.Core.Formats.Omt;
 using Microsoft.UI.Xaml;
 using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Operations;
 
 namespace AweMultitool;
@@ -94,9 +95,10 @@ public sealed partial class AudioTab
 
     /// <summary>Plans a captured sound selection and transfers its file reader to the shared export owner.</summary>
     /// <param name="items">The initiating selection or catalog entries, independent of later filtering.</param>
+    /// <param name="checkedSnapshot">Optional source retained by checked export; replacement during the picker rejects admission.</param>
     /// <returns>Completion after all admitted reads, writes and input retirement.</returns>
     /// <remarks>Only an actual catalog reload cancels this job. Hidden-pane source changes retain the existing behavior.</remarks>
-    private async Task ExportAsync(IReadOnlyList<AudioRef> items)
+    private async Task ExportAsync(IReadOnlyList<AudioRef> items, BrowserSnapshot? checkedSnapshot = null)
     {
         if (items.Count == 0)
         {
@@ -107,7 +109,8 @@ public sealed partial class AudioTab
         // old-root export cannot begin after a shared-folder change while the picker was visible.
         var rootGeneration = Volatile.Read(ref _rootGeneration);
         var folder = await Workflow.Window.PickFolderAsync();
-        if (folder is null || _disposed || Workflow.IsClosing || rootGeneration != Volatile.Read(ref _rootGeneration))
+        if (folder is null || _disposed || Workflow.IsClosing || rootGeneration != Volatile.Read(ref _rootGeneration) ||
+            checkedSnapshot is not null && _folder?.IsCurrent(checkedSnapshot) != true)
         {
             return;
         }

@@ -9,6 +9,8 @@ namespace AweMultitool;
 internal sealed class AudioEntryRow : ThumbnailTile
 {
     private IStringCatalog _catalog;
+    private Func<bool>? _readCheck;
+    private Action<bool>? _writeCheck;
 
     /// <summary>Creates a metadata-only tile without opening a file, decoder or persistent artwork cache.</summary>
     /// <param name="reference">The exact live, loose or recovered occurrence.</param>
@@ -25,6 +27,37 @@ internal sealed class AudioEntryRow : ThumbnailTile
 
     /// <summary>The retained occurrence used by the existing preview and export workflows.</summary>
     internal AudioRef Reference { get; }
+    /// <summary>Shows the shared export checkbox only while this exact occurrence belongs to the current catalog.</summary>
+    public override bool CanCheck => _readCheck is not null;
+    /// <summary>Forwards checks to the source-owned selection independently of native preview focus.</summary>
+    public override bool IsChecked
+    {
+        get => _readCheck?.Invoke() == true;
+        set => _writeCheck?.Invoke(value);
+    }
+
+    /// <summary>Binds this retained row to its catalog's shared selection rules without copying check state.</summary>
+    /// <param name="read">Reads the current exact occurrence's state.</param>
+    /// <param name="write">Applies a user check after the owning catalog validates its generation.</param>
+    internal void BindExportCheck(Func<bool> read, Action<bool> write)
+    {
+        _readCheck = read;
+        _writeCheck = write;
+        RefreshMetadata();
+        NotifyCheckStateChanged();
+    }
+
+    /// <summary>Refreshes existing list and thumbnail bindings after a bank or leaf rule changes.</summary>
+    internal void RefreshExportCheck() => NotifyCheckStateChanged();
+
+    /// <summary>Detaches retired rows so delayed native check events cannot act on a newer catalog.</summary>
+    internal void ClearExportCheck()
+    {
+        _readCheck = null;
+        _writeCheck = null;
+        RefreshMetadata();
+        NotifyCheckStateChanged();
+    }
     /// <summary>No artwork producer is registered for these sources, so realization performs no decoder work.</summary>
     public override bool CanRequestThumbnail => false;
     /// <summary>A music note denotes absent artwork without marking the sound as a failed image.</summary>

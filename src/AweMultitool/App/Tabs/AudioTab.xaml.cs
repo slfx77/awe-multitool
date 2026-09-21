@@ -198,9 +198,11 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             Detach(_groups.Dispose);
             foreach (var group in _all)
             {
+                group.Presentation.PropertyChanged -= OnBankCheckChanged;
                 ((INotifyCollectionChanged)group.Filter.VisibleItems).CollectionChanged -= OnProjectionChanged;
                 Detach(group.Dispose);
             }
+            _checks = null;
             _all.Clear();
             _groupRows.Clear();
             Detach(_recoverySlot.Dispose);
@@ -319,13 +321,19 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     {
         if (_disposed || _catalogueCancellation.IsCancellationRequested) return;
         _catalogue = catalogue;
+        var snapshot = Workflow.Workspace.Session.Current;
+        if (snapshot is null || snapshot.CancellationToken != _catalogueCancellation) return;
+        _checks = new AweMultitool.Core.Browsing.AudioCheckSelection(snapshot, catalogue);
         _all = catalogue.Select(source => new AudioContainerRow(source, Workflow.Window.Localization.Language.Catalog)).ToList();
         foreach (var group in _all)
         {
             _groupRows.Add(group.Presentation, group);
+            group.Presentation.PropertyChanged += OnBankCheckChanged;
+            BindAudioChecks(group);
             ((INotifyCollectionChanged)group.Filter.VisibleItems).CollectionChanged += OnProjectionChanged;
         }
         ApplyFilter(replaceGroups: true);
+        RefreshAudioChecks();
         var total = catalogue.Sum(source => source.Live.Count);
         ExportAllButton.IsEnabled = total > 0;
         status.SetStatusResource("AudioBrowser.CatalogStatus", total, catalogue.Count);
@@ -340,6 +348,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         _export?.ClearPresentation();
 
         _selected = null;
+        _checks = null;
         _catalogue = [];
         _previewItem = null;
         _updatingProjection = true;
@@ -350,6 +359,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             AudioGallery.ResetScrollPositions();
             foreach (var group in _all)
             {
+                group.Presentation.PropertyChanged -= OnBankCheckChanged;
                 ((INotifyCollectionChanged)group.Filter.VisibleItems).CollectionChanged -= OnProjectionChanged;
                 group.Dispose();
             }
@@ -360,6 +370,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
 
         SetExportEnabled(false);
         ExportAllButton.IsEnabled = false;
+        RefreshAudioChecks();
         UiText.Bind(ExportContainerButton, ContentControl.ContentProperty, "Audio.ExportContainer");
 
         ClearSelectedPresentation(null);
@@ -446,8 +457,16 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         try
         {
             _updatingProjection = true;
-            try { foreach (var group in _all) group.ResetRecovery(Workflow.Window.Localization.Language.Catalog); }
+            try
+            {
+                foreach (var group in _all)
+                {
+                    group.ResetRecovery(Workflow.Window.Localization.Language.Catalog);
+                    if (HasCurrentChecks) _checks!.SetRecovered(group.Source, []);
+                }
+            }
             finally { _updatingProjection = false; }
+            RefreshAudioChecks();
             ApplyFilter();
         }
         catch (Exception ex) { Workflow.Window.ReportFailure(nameof(AudioTab), ex); }
@@ -532,8 +551,14 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
                 var references = await Task.Run(() => RecoverReferences(group.Source, recoveryToken), recoveryToken);
                 if (!IsCurrentRecovery(group, generation, revision, snapshot) || cancellation.IsCancellationRequested) return;
                 _updatingProjection = true;
-                try { group.SetRecovered(references, Workflow.Window.Localization.Language.Catalog); }
+                try
+                {
+                    _checks?.SetRecovered(group.Source, references);
+                    group.SetRecovered(references, Workflow.Window.Localization.Language.Catalog);
+                    BindAudioChecks(group);
+                }
                 finally { _updatingProjection = false; }
+                RefreshAudioChecks();
                 ApplyFilter();
                 status.SetStatusResource("Status.AudioTabxaml.4", group.Source.DisplayName,
                     group.LiveItems.Length + references.Count);

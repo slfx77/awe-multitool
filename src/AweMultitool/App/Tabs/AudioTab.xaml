@@ -46,10 +46,25 @@
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <browsing:BrowserFilterToolbar x:Name="SearchToolbar" Grid.Row="0" Margin="12,0,12,8" />
-                    <browsing:ThumbnailGallery x:Name="AudioGallery" Grid.Row="1"
+                    <Grid Grid.Row="1" ColumnSpacing="8" Margin="12,0,12,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button Click="CheckVisible_Click" HorizontalAlignment="Stretch"
+                                AutomationProperties.AutomationId="Audio.CheckVisible">
+                            <TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=AudioBrowser.CheckVisible" />
+                        </Button>
+                        <Button x:Name="ClearChecksButton" Grid.Column="1" Click="ClearChecks_Click" IsEnabled="False"
+                                HorizontalAlignment="Stretch" AutomationProperties.AutomationId="Audio.ClearChecks">
+                            <TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=AudioBrowser.ClearChecks" />
+                        </Button>
+                    </Grid>
+                    <browsing:ThumbnailGallery x:Name="AudioGallery" Grid.Row="2"
                                                AutomationProperties.AutomationId="Audio.Browser" />
                 </Grid>
                 </layout:CollapsiblePanel.PanelContent>
@@ -126,6 +141,13 @@
                             <Button x:Name="ExportSelectedButton"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportSelected_Click" Style="{StaticResource AccentButtonStyle}" loc:UiText.Resources="Content=Gui.AudioTab.ExportSelectedButton.Content" />
+                            <Button x:Name="ExportCheckedButton" HorizontalAlignment="Stretch" IsEnabled="False"
+                                    Click="ExportChecked_Click" AutomationProperties.AutomationId="Audio.ExportChecked"
+                                    loc:UiText.Resources="Content=AudioBrowser.ExportChecked" />
+                            <TextBlock x:Name="CheckedSummary" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="Audio.CheckedSummary"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       loc:UiText.Resources="Text=AudioBrowser.NoChecked" />
                             <Button x:Name="ExportContainerButton"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportContainer_Click" loc:UiText.Resources="Content=Audio.ExportContainer" />

@@ -452,5 +452,10 @@
   "Gen4.Details.EmptyNote": "The engine still serializes the fixed-capacity grid for this HUD or menu level, but every collision cell is zero.",
   "Gen4.Details.MarkedMarkersNote": "Markers are authored initial positions; scripts can relocate objects, and a marker need not touch collision.",
   "Gen4.Details.EmptyMarkersNote": "White markers are authored initial object positions; scripts can move them.",
-  "Gen4.Details.CombinedNotes": "{0} {1}"
+  "Gen4.Details.CombinedNotes": "{0} {1}",
+  "AudioBrowser.CheckVisible": "Check visible",
+  "AudioBrowser.ClearChecks": "Clear checks",
+  "AudioBrowser.ExportChecked": "Export checked",
+  "AudioBrowser.NoChecked": "No sounds checked. Checking a bank includes its sounds, including later recovery results.",
+  "AudioBrowser.CheckedCount": "{0:N0} sounds checked, including hidden sounds."
 }

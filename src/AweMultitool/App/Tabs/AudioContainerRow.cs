@@ -52,6 +52,7 @@ internal sealed class AudioContainerRow : IDisposable
     /// <param name="catalog">The current display catalog at publication time.</param>
     internal void SetRecovered(IReadOnlyList<AudioRef> references, IStringCatalog catalog)
     {
+        foreach (var item in _recovered) item.ClearExportCheck();
         _recovered = references.Select(reference => new AudioEntryRow(reference, catalog)).ToArray();
         RecoveryLoaded = true;
         Filter.ReplaceItems(Items);
@@ -65,6 +66,7 @@ internal sealed class AudioContainerRow : IDisposable
         Revision++;
         RecoveryCancellation?.Cancel();
         Presentation.IsExpanded = false;
+        foreach (var item in _recovered) item.ClearExportCheck();
         _recovered = [];
         RecoveryLoaded = false;
         Filter.ReplaceItems(LiveItems);
@@ -86,6 +88,7 @@ internal sealed class AudioContainerRow : IDisposable
     {
         Revision++;
         RecoveryCancellation?.Cancel();
+        foreach (var item in Items) item.ClearExportCheck();
         Filter.Dispose();
     }
 }

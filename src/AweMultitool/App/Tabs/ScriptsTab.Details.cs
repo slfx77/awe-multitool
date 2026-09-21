@@ -17,7 +17,7 @@ public sealed partial class ScriptsTab
         DetailsPane.Clear();
     }
 
-    /// <summary>Restores the selected file's summary when filtering or deselection removes an object or line.</summary>
+    /// <summary>Restores the selected file's summary after deliberate item deselection or reference navigation.</summary>
     private void ShowCurrentFileDetails()
     {
         if (_currentTable is { } table) ShowTableDetails(table);

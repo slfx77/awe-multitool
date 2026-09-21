@@ -68,7 +68,7 @@ public static class ScriptCommand
     /// <param name="json">Optional structured JSON directory.</param>
     /// <param name="dialogueOnly">Whether to exclude gameplay tables.</param>
     /// <param name="verbose">Whether to print every accepted line and skipped source.</param>
-    /// <param name="cancellationToken">Cancels between sources, serialization and publication.</param>
+    /// <param name="cancellationToken">Cancels during source reads, between sources, serialization and publication.</param>
     /// <returns>One when an input cannot be read or parsed; otherwise zero. Output failures propagate.</returns>
     /// <remarks>The local ReadTables iterator reads, reports and independently exports each accepted table before
     /// lending it to the merged writer, in the existing sorted source order with unchanged relative names.</remarks>
@@ -134,23 +134,17 @@ public static class ScriptCommand
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                byte[] data;
+                ScriptTable table;
                 try
                 {
-                    data = File.ReadAllBytes(file);
+                    using var source = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read,
+                        bufferSize: 4096, FileOptions.SequentialScan);
+                    table = ScriptTableFile.ReadWithHash(source, Path.GetFileName(file), cancellationToken).Table;
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                catch (InvalidDataException)
                 {
-                    AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
-                    failed++;
-                    continue;
-                }
-
-                // Several games install save files under the same extensions as their scripts. The
-                // sniffer turns them away on structure rather than on name, so they are skipped rather
-                // than reported as failures.
-                if (!ScriptTableFile.IsScriptTable(data))
-                {
+                    // The stream reader applies the sniffer's same count and exact-consumption rules.
+                    // Save files sharing these extensions therefore keep their existing skipped result.
                     skipped++;
                     if (verbose)
                     {
@@ -160,13 +154,13 @@ public static class ScriptCommand
 
                     continue;
                 }
-
-                ScriptTable table;
-                try
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    table = ScriptTableFile.Parse(data, Path.GetFileName(file));
+                    AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+                    failed++;
+                    continue;
                 }
-                catch (Exception ex) when (ex is InvalidDataException or NotSupportedException)
+                catch (NotSupportedException ex)
                 {
                     AnsiConsole.MarkupLine(
                         $"[red]Error:[/] {Markup.Escape(Path.GetFileName(file))}: {Markup.Escape(ex.Message)}");

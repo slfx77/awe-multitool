@@ -10,14 +10,22 @@ public static class DialogueAudioResolver
     public const string Profile = "lcp-pc-scene-vo-v1";
 
     /// <summary>Reads one table and only its scene's original SBV candidates, with cancellation between files.</summary>
+    /// <param name="tablePath">The original dialogue table whose exact encoded bytes establish its identity.</param>
+    /// <param name="cancellationToken">Cancellation checked throughout table reading and original voice discovery.</param>
+    /// <returns>The existing scene-relative dialogue report, bound to the raw-byte hashes read during discovery.</returns>
     public static DialogueAudioReport Load(string tablePath, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var full = Path.GetFullPath(tablePath);
         var parent = Path.GetDirectoryName(full)!;
         var root = Path.GetDirectoryName(parent) ?? parent;
-        var bytes = File.ReadAllBytes(full);
-        var table = ScriptTableFile.Parse(bytes, Path.GetFileName(full));
+        ScriptTableReadResult read;
+        using (var source = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.Read,
+                   bufferSize: 4096, FileOptions.SequentialScan))
+        {
+            read = ScriptTableFile.ReadWithHash(source, Path.GetFileName(full), cancellationToken);
+        }
+        var table = read.Table;
         var candidates = new List<DialogueAudioCandidate>();
         if (SupportsPath(full) && table.Kind == ScriptTableKind.Dialogue)
         {
@@ -46,7 +54,7 @@ public static class DialogueAudioResolver
                 }
             }
         }
-        return Resolve(root, full, Hash(bytes), table, candidates, cancellationToken);
+        return Resolve(root, full, read.Sha256, table, candidates, cancellationToken);
     }
 
     /// <summary>Matches exact scene-relative paths; duplicate row keys or candidate identities remain ambiguous.</summary>

@@ -6,6 +6,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:loc="using:AweMultitool"
     xmlns:local="using:AweMultitool"
+    xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:playback="using:Slfx77.Multitool.WinUI.Playback"
@@ -36,7 +37,32 @@
 
             <layout:CollapsiblePanel x:Name="FilesPanel" Grid.Column="0">
                 <layout:CollapsiblePanel.PanelContent>
-                    <ListView x:Name="FileList"
+                    <Grid RowSpacing="8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <browsing:BrowserFilterToolbar x:Name="FileSearchToolbar"
+                                                       AutomationProperties.AutomationId="Scripts.FileFilters">
+                            <browsing:BrowserFilterToolbar.Filters>
+                                <StackPanel Spacing="4">
+                                    <CheckBox x:Name="LevelFilesCheck" IsChecked="True"
+                                              AutomationProperties.AutomationId="Scripts.Filter.Levels"
+                                              Checked="FileKind_Changed" Unchecked="FileKind_Changed"
+                                              loc:UiText.Resources="Content=Scripts.FilterLevels" />
+                                    <CheckBox x:Name="ScriptTablesCheck" IsChecked="True"
+                                              AutomationProperties.AutomationId="Scripts.Filter.Tables"
+                                              Checked="FileKind_Changed" Unchecked="FileKind_Changed"
+                                              loc:UiText.Resources="Content=Scripts.FilterTables" />
+                                    <CheckBox x:Name="DialogueTablesCheck" IsChecked="True"
+                                              AutomationProperties.AutomationId="Scripts.Filter.Dialogue"
+                                              Checked="FileKind_Changed" Unchecked="FileKind_Changed"
+                                              loc:UiText.Resources="Content=Scripts.FilterDialogue" />
+                                </StackPanel>
+                            </browsing:BrowserFilterToolbar.Filters>
+                        </browsing:BrowserFilterToolbar>
+                    <ListView x:Name="FileList" Grid.Row="1"
+                              AutomationProperties.AutomationId="Scripts.Files"
                               SelectionMode="Single"
                               SelectionChanged="FileList_SelectionChanged">
                         <ListView.ItemTemplate>
@@ -64,6 +90,7 @@
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
+                    </Grid>
                 </layout:CollapsiblePanel.PanelContent>
             </layout:CollapsiblePanel>
 
@@ -95,13 +122,10 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
-                        <TextBox x:Name="FilterBox"
-                                 Grid.Row="0"
-                                 Margin="12,0,12,8"
-
-                                 TextChanged="Filter_TextChanged" loc:UiText.Resources="PlaceholderText=Gui.ScriptsTab.FilterBox.PlaceholderText" />
-
-                        <ListView x:Name="ItemList"
+                        <browsing:BrowserFilterToolbar x:Name="FilterBox" Grid.Row="0"
+                                                       Margin="12,0,12,8"
+                                                       AutomationProperties.AutomationId="Scripts.ItemSearch" />
+                        <ListView x:Name="ItemList" AutomationProperties.AutomationId="Scripts.Items"
                                   Grid.Row="1"
                                   SelectionMode="Single"
                                   SelectionChanged="ItemList_SelectionChanged">

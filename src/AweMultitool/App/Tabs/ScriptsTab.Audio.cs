@@ -196,6 +196,17 @@ public sealed partial class ScriptsTab
         List<Exception> failures = [];
         try { UnregisterPropertyChangedCallback(VisibilityProperty, _detailsVisibilityToken); }
         catch (Exception ex) { failures.Add(ex); }
+        FileSearchToolbar.SearchChanged -= FileSearch_Changed;
+        FilterBox.SearchChanged -= Filter_SearchChanged;
+        try { _fileFilter.Dispose(); }
+        catch (Exception ex) { failures.Add(ex); }
+        try { await FileSearchToolbar.DisposeAsync(); }
+        catch (Exception ex) { failures.Add(ex); }
+        try { await FilterBox.DisposeAsync(); }
+        catch (Exception ex) { failures.Add(ex); }
+        _selectedFile = null;
+        _selectedItem = null;
+        _files = [];
         try { _itemFilter.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }
         try { _panelClamp?.Dispose(); }

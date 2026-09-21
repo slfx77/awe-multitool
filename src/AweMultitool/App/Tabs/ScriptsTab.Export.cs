@@ -17,7 +17,7 @@ public sealed partial class ScriptsTab
         var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
-            switch (FileList.SelectedItem)
+            switch (_selectedFile)
             {
                 case ScriptFileRow file:
                     await ExportAsync([file.Entry], []);

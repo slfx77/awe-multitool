@@ -2,6 +2,7 @@ using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.Core.Browsing;
 using System.Collections.ObjectModel;
 using AweMultitool.Core.Formats.Scene;
+using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Operations;
 using AweMultitool.Core.Presentation.Maps;
 using Slfx77.Multitool.WinUI.Operations;
@@ -41,7 +42,8 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     private readonly ObservableCollection<SceneLayerRow> _layers = [];
     private readonly LatestOnlyJob _renderJob = new();
     private readonly LatestOnlyJob _scanJob = new();
-    private readonly ObservableCollection<ListRow> _scenes = [];
+    private readonly BrowserFilterController<SceneEntry> _sceneFilter = new(SceneBrowserFilter.SearchFields);
+    private bool _updatingSceneProjection;
 
     /// <summary>
     ///     False until the constructor finishes, so a control raising its initial-state event during
@@ -67,7 +69,8 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     public ScenesTab()
     {
         InitializeComponent();
-        FileList.ItemsSource = _scenes;
+        FileList.ItemsSource = _sceneFilter.VisibleItems;
+        SearchToolbar.SearchChanged += SceneSearch_Changed;
         LayerList.ItemsSource = _layers;
         MapInspectionHost.Content = Preview.InspectionPanel;
         _mapVisibilityToken = RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
@@ -93,6 +96,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
             throw new InvalidOperationException("The pane is already bound to another workflow owner.");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
+        SearchToolbar.InitializeSearch(context.Window.Localization);
         _export = new ExportJobPresenter<SceneExportRequest>(new SceneExportOperation(),
             ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
         BrowserPanel.Initialize(FilesColumn, BrowserSplitter, context.Window.Localization,
@@ -123,6 +127,13 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         try { exportRetirement = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
         catch (Exception exception) { exportRetirement = Task.FromException(exception); }
         Loaded -= OnLoaded;
+        SearchToolbar.SearchChanged -= SceneSearch_Changed;
+        Task toolbarRetirement;
+        try { toolbarRetirement = SearchToolbar.DisposeAsync().AsTask(); }
+        catch (Exception exception) { toolbarRetirement = Task.FromException(exception); }
+        TryDetach(_sceneFilter.Dispose, failures);
+        _entries = [];
+        _selected = null;
         TryDetach(() => UnregisterPropertyChangedCallback(VisibilityProperty, _mapVisibilityToken), failures);
         TryDetach(() => _folder?.Dispose(), failures);
         TryDetach(_scanJob.Dispose, failures);
@@ -134,7 +145,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         TryDetach(Preview.Dispose, failures);
         _mapPresentation = null;
         _mapSource = null;
-        var drain = Task.WhenAll(_pending.Append(exportRetirement));
+        var drain = Task.WhenAll(_pending.Append(exportRetirement).Append(toolbarRetirement));
         await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (drain.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
         else if (drain.IsCanceled) failures.Add(new TaskCanceledException(drain));
@@ -228,7 +239,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         _current = null;
         _root = null;
         _entries = [];
-        _scenes.Clear();
+        _sceneFilter.ReplaceItems([]);
         ExportSelectedButton.IsEnabled = false;
         ExportAllButton.IsEnabled = false;
         Preview.Clear();
@@ -253,26 +264,81 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         _root = root;
         _entries = entries;
 
-        foreach (var entry in entries)
+        _updatingSceneProjection = true;
+        try
         {
-            // The relative directory keeps same-stemmed rooms apart when the root spans more than one
-            // install, which the eight-game media staging routinely does.
-            var directory = Path.GetDirectoryName(entry.RelativePath);
-            _scenes.Add(new SceneFileRow
-            {
-                Entry = entry,
-                DisplayName = entry.Stem,
-                Summary = $"generation {(int)entry.Generation}" +
-                          (string.IsNullOrEmpty(directory) ? "" : $" · {directory}")
-            });
+            _sceneFilter.ReplaceItems(entries);
+            SynchronizeSceneSelection();
         }
+        finally { _updatingSceneProjection = false; }
 
-        ExportSelectedButton.IsEnabled = false;
-        ExportAllButton.IsEnabled = _scenes.Count > 0;
+        ExportSelectedButton.IsEnabled = _selected is not null;
+        ExportAllButton.IsEnabled = entries.Count > 0;
 
         var gen3 = entries.Count(entry => entry.Generation == SceneGeneration.Generation3);
         var gen2 = entries.Count - gen3;
         status.SetStatusResource("Status.ScenesTabxaml.2", entries.Count, gen2, gen3);
+    }
+
+    /// <summary>Restores a visible native row without replacing the logical map, layer choices or render request.</summary>
+    private void SynchronizeSceneSelection()
+    {
+        var updating = _updatingSceneProjection;
+        _updatingSceneProjection = true;
+        try
+        {
+            FileList.SelectedItem = _selected is not null && _sceneFilter.VisibleItems.Contains(_selected)
+                ? _selected : null;
+        }
+        finally { _updatingSceneProjection = updating; }
+    }
+
+    /// <summary>Changes catalog visibility while retaining preview identity and the complete export catalog.</summary>
+    private void ApplySceneFilter()
+    {
+        if (!_constructed || _disposed) return;
+        _updatingSceneProjection = true;
+        try
+        {
+            _sceneFilter.SetFilter(SearchToolbar.Query, SceneGenerationVisible);
+            SynchronizeSceneSelection();
+        }
+        finally { _updatingSceneProjection = false; }
+    }
+
+    /// <summary>Reads the workflow's generation checkboxes without decoding a scene or changing layer selection.</summary>
+    /// <param name="entry">The exact discovered scene occurrence.</param>
+    /// <returns>Whether the corresponding generation is visible; unknown future generations remain visible.</returns>
+    private bool SceneGenerationVisible(SceneEntry entry) => entry.Generation switch
+    {
+        SceneGeneration.Generation2 => Generation2Check.IsChecked == true,
+        SceneGeneration.Generation3 => Generation3Check.IsChecked == true,
+        _ => true
+    };
+
+    /// <summary>Refreshes the borrowed catalog projection after shared search input.</summary>
+    /// <param name="sender">The retained shared toolbar.</param><param name="args">The query-change notification.</param>
+    private void SceneSearch_Changed(object? sender, EventArgs args) => ApplySceneFilter();
+
+    /// <summary>Refreshes visibility after a generation checkbox changes.</summary>
+    /// <param name="sender">The native filter checkbox.</param><param name="args">The checked-state notification.</param>
+    private void SceneGeneration_Changed(object sender, RoutedEventArgs args) => ApplySceneFilter();
+
+    /// <summary>Binds metadata captions for a realized or recycled row through the existing shared localization owner.</summary>
+    /// <param name="sender">The retained native summary label.</param>
+    /// <param name="args">The new original scene occurrence, or null when its container is retired.</param>
+    private void SceneSummary_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
+    {
+        if (_disposed || args.NewValue is not SceneEntry entry)
+        {
+            UiText.SetValue(sender, TextBlock.TextProperty, string.Empty);
+            return;
+        }
+        var directory = Path.GetDirectoryName(entry.RelativePath);
+        if (string.IsNullOrEmpty(directory))
+            UiText.Bind(sender, TextBlock.TextProperty, "Scene.BrowserGeneration", (int)entry.Generation);
+        else
+            UiText.Bind(sender, TextBlock.TextProperty, "Scene.BrowserGenerationDirectory", (int)entry.Generation, directory);
     }
 
     /// <summary>Prepares the selected scene through its existing render owner and captures source authority before awaiting.</summary>
@@ -280,7 +346,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     /// <param name="e">The native selection change.</param>
     private async void FileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!_constructed || _disposed || Workflow.IsClosing)
+        if (!_constructed || _updatingSceneProjection || _sceneFilter.IsUpdating || _disposed || Workflow.IsClosing)
         {
             return;
         }
@@ -292,7 +358,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
             () => !_disposed && revision == _renderStatusRevision && requested is not null && ReferenceEquals(_selected, requested));
         try
         {
-            if (FileList.SelectedItem is not SceneFileRow row)
+            if (FileList.SelectedItem is not SceneEntry row)
             {
                 // Ctrl+click clears the selection; the preview and the export button must not keep
                 // offering the room that is no longer selected.
@@ -307,7 +373,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
                 return;
             }
 
-            requested = row.Entry;
+            requested = row;
             _selected = requested;
             _current = null;
             _mapPresentation = null;

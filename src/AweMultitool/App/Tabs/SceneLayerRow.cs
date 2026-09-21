@@ -2,17 +2,12 @@ using AweMultitool.Core.Formats.Scene;
 
 namespace AweMultitool;
 
-/// <summary>One scene in the Scenes tab's file list.</summary>
-internal sealed class SceneFileRow : ListRow
-{
-    public required SceneEntry Entry { get; init; }
-}
-
 /// <summary>One independently selectable <c>2DOB</c> layer in a scene.</summary>
 public sealed class SceneLayerRow : ListRow
 {
     private bool _isIncluded = true;
 
+    /// <summary>The original placed body and its authored scene record.</summary>
     public required SceneBody Body { get; init; }
 
     /// <summary>
@@ -21,6 +16,7 @@ public sealed class SceneLayerRow : ListRow
     /// </summary>
     public int RecordOffset => Body.Record.Offset;
 
+    /// <summary>Whether the current layer choices include this exact placement.</summary>
     public bool IsIncluded
     {
         get => _isIncluded;

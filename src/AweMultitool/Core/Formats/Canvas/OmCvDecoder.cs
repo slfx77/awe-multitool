@@ -1,5 +1,6 @@
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Omt;
+using Slfx77.Multitool.Core.IO;
 
 namespace AweMultitool.Core.Formats.Canvas;
 
@@ -20,6 +21,7 @@ public static class OmCvDecoder
 {
     private const uint NoTransparency = 0xFFFFFFFF;
 
+    /// <summary>Recognizes either supported canvas signature without decoding its contents.</summary>
     public static bool IsCanvas(ReadOnlySpan<byte> payload)
     {
         return BigEndian.TagEquals(payload, 0, "OmCv") || BigEndian.TagEquals(payload, 0, "OmMC");
@@ -41,28 +43,59 @@ public static class OmCvDecoder
     ///     equals the chunk size; the carver relies on it to bound a canvas recovered from free space, where
     ///     no directory entry states the length.
     /// </param>
-    public static CanvasImage Decode(ReadOnlySpan<byte> payload, string name, out int consumed)
+    public static CanvasImage Decode(ReadOnlySpan<byte> payload, string name, out int consumed) =>
+        Decode(new BorrowedBinaryReader(payload), name, out consumed);
+
+    /// <summary>Decodes from the current position of a borrowed readable, seekable stream.</summary>
+    /// <param name="stream">The payload beginning at the canvas signature; the stream stays open and its position is restored.</param>
+    /// <param name="name">The chunk name used in malformed-input diagnostics.</param>
+    /// <param name="consumed">The encoded canvas length, excluding any trailing bytes.</param>
+    /// <param name="cancellationToken">Cancels reads, scanline decoding, palette preparation, and pixel conversion.</param>
+    /// <returns>The decoded RGBA image.</returns>
+    /// <exception cref="InvalidDataException">The canvas declares an invalid header or packed pixel run.</exception>
+    /// <exception cref="OperationCanceledException">The caller cancels decoding.</exception>
+    public static CanvasImage Decode(
+        Stream stream, string name, out int consumed, CancellationToken cancellationToken = default)
     {
-        if (!IsCanvas(payload))
+        var reader = new BorrowedBinaryReader(stream, cancellationToken);
+        var position = stream.Position;
+        try
         {
-            throw new InvalidDataException(
-                $"'{name}': expected an 'OmCv' or 'OmMC' canvas, found '{BigEndian.Tag(payload, 0)}'.");
+            return Decode(reader, name, out consumed);
         }
+        finally
+        {
+            stream.Position = position;
+        }
+    }
+
+    /// <summary>Decodes one canvas from borrowed bytes without copying unrelated source data.</summary>
+    /// <param name="payload">The bounded canvas candidate, optionally followed by unrelated data.</param>
+    /// <param name="name">The chunk name used in malformed-input diagnostics.</param>
+    /// <param name="consumed">The actual bytes consumed by the header and packed scanlines.</param>
+    /// <returns>The decoded RGBA image.</returns>
+    internal static CanvasImage Decode(BorrowedBinaryReader payload, string name, out int consumed)
+    {
+        var magic = ReadTag(payload, 0);
+        if (magic is not ("OmCv" or "OmMC"))
+            throw new InvalidDataException($"'{name}': expected an 'OmCv' or 'OmMC' canvas, found '{magic}'.");
 
         var header = ReadHeader(payload, name);
         var p = header.Length;
         var height = header.Height;
         var rowBytes = header.RowBytes;
 
-        var surface = new byte[rowBytes * height];
+        payload.CheckCancellation();
+        var surface = new byte[checked(rowBytes * height)];
         for (var y = 0; y < height; y++)
         {
+            payload.CheckCancellation();
             if (!BigEndian.IsRangeWithin(p, 2, payload.Length))
             {
                 throw new InvalidDataException($"'{name}': scanline {y} header runs past the end of the chunk.");
             }
 
-            int packedBytes = BigEndian.I16(payload, p);
+            int packedBytes = (short)ReadUInt16(payload, p);
             p += 2;
             UnpackScanline(
                 payload, ref p, packedBytes, surface.AsSpan(y * rowBytes, rowBytes), header.UnitSize, name, y);
@@ -71,7 +104,7 @@ public static class OmCvDecoder
         consumed = p;
         var rgba = ToRgba(
             surface, header.Width, height, header.Depth, rowBytes, header.Palette,
-            header.DoTransparent, header.Transparent, name);
+            header.DoTransparent, header.Transparent, name, payload);
         return new CanvasImage(header.Width, height, header.Depth, rgba);
     }
 
@@ -94,7 +127,7 @@ public static class OmCvDecoder
 
         try
         {
-            var header = ReadHeader(payload, "canvas");
+            var header = ReadHeader(new BorrowedBinaryReader(payload), "canvas");
             info = new CanvasInfo(
                 header.Width,
                 header.Height,
@@ -114,52 +147,55 @@ public static class OmCvDecoder
         }
     }
 
-    private static Header ReadHeader(ReadOnlySpan<byte> payload, string name)
+    /// <summary>Reads the bounded header and validates the declared pixel-buffer extent.</summary>
+    private static Header ReadHeader(BorrowedBinaryReader payload, string name)
     {
         var p = 4;
         p += 4; // attr — read and discarded by the reference reader
 
-        if (!BigEndian.TagEquals(payload, p, "OmGW"))
+        if (ReadTag(payload, p) != "OmGW")
         {
             throw new InvalidDataException(
-                $"'{name}': expected an 'OmGW' graphics header, found '{BigEndian.Tag(payload, p)}'.");
+                $"'{name}': expected an 'OmGW' graphics header, found '{ReadTag(payload, p)}'.");
         }
 
         p += 4;
         var header = new Header
         {
-            Width = BigEndian.I16(payload, p),
-            Height = BigEndian.I16(payload, p + 2),
-            Depth = BigEndian.I16(payload, p + 4)
+            Width = (short)ReadUInt16(payload, p),
+            Height = (short)ReadUInt16(payload, p + 2),
+            Depth = (short)ReadUInt16(payload, p + 4)
         };
         p += 6;
 
-        int compression = (sbyte)payload[p];
-        header.Version = (sbyte)payload[p + 1];
+        Span<byte> modes = stackalloc byte[2];
+        payload.Read(p, modes);
+        int compression = (sbyte)modes[0];
+        header.Version = (sbyte)modes[1];
         p += 2;
 
-        header.RowBytes = BigEndian.I16(payload, p);
+        header.RowBytes = (short)ReadUInt16(payload, p);
         p += 2;
 
-        header.DoTransparent = BigEndian.I16(payload, p) != 0;
+        header.DoTransparent = (short)ReadUInt16(payload, p) != 0;
         p += 2;
 
         header.Transparent = NoTransparency;
         ushort transparentRed = 0, transparentGreen = 0, transparentBlue = 0;
         if (header.Version == 0)
         {
-            transparentRed = BigEndian.U16(payload, p);
-            transparentGreen = BigEndian.U16(payload, p + 2);
-            transparentBlue = BigEndian.U16(payload, p + 4);
+            transparentRed = ReadUInt16(payload, p);
+            transparentGreen = ReadUInt16(payload, p + 2);
+            transparentBlue = ReadUInt16(payload, p + 4);
             p += 6;
         }
         else if (header.DoTransparent)
         {
-            header.Transparent = BigEndian.U32(payload, p);
+            header.Transparent = ReadUInt32(payload, p);
             p += 4;
         }
 
-        var doPalette = BigEndian.I16(payload, p) != 0;
+        var doPalette = (short)ReadUInt16(payload, p) != 0;
         p += 2;
 
         if (doPalette)
@@ -172,7 +208,7 @@ public static class OmCvDecoder
         if (header.Version == 0 && header.DoTransparent)
         {
             header.Transparent = ResolveLegacyTransparency(
-                header.Depth, header.Palette, transparentRed, transparentGreen, transparentBlue);
+                header.Depth, header.Palette, transparentRed, transparentGreen, transparentBlue, payload);
         }
 
         if (header.Width <= 0 || header.Height <= 0 || header.RowBytes <= 0)
@@ -190,7 +226,7 @@ public static class OmCvDecoder
                 $"'{name}': unknown RLE pack mode {compression}; expected 0, 1 or 2.")
         };
 
-        var bufferSize = (int)BigEndian.U32(payload, p);
+        var bufferSize = (int)ReadUInt32(payload, p);
         p += 4;
         if (!BigEndian.IsRangeWithin(p, bufferSize, payload.Length))
         {
@@ -208,12 +244,14 @@ public static class OmCvDecoder
     ///     the following unit; -128 is a no-op filler.
     /// </summary>
     private static void UnpackScanline(
-        ReadOnlySpan<byte> source, ref int position, int packedBytes, Span<byte> destination,
+        BorrowedBinaryReader source, ref int position, int packedBytes, Span<byte> destination,
         int unitSize, string name, int row)
     {
         var sourceUnits = packedBytes / unitSize;
         var destinationUnits = destination.Length / unitSize;
         var written = 0;
+        Span<byte> unitBuffer = stackalloc byte[4];
+        var unit = unitBuffer[..unitSize];
 
         while (destinationUnits > 0)
         {
@@ -224,9 +262,10 @@ public static class OmCvDecoder
 
             // Control words are little-endian and truncated to a signed 16-bit value regardless of
             // unit size; for 4-byte units only the low two bytes participate.
+            source.Read(position, unit);
             var control = unitSize == 1
-                ? (sbyte)source[position]
-                : (short)(source[position] | (source[position + 1] << 8));
+                ? (sbyte)unit[0]
+                : (short)(unit[0] | (unit[1] << 8));
             position += unitSize;
 
             if (control >= 0)
@@ -240,7 +279,7 @@ public static class OmCvDecoder
                     throw new InvalidDataException($"'{name}': literal run overruns scanline {row}.");
                 }
 
-                source.Slice(position, count * unitSize).CopyTo(destination[written..]);
+                source.Read(position, destination.Slice(written, count * unitSize));
                 position += count * unitSize;
                 written += count * unitSize;
             }
@@ -255,7 +294,7 @@ public static class OmCvDecoder
                     throw new InvalidDataException($"'{name}': repeat run overruns scanline {row}.");
                 }
 
-                var unit = source.Slice(position, unitSize);
+                source.Read(position, unit);
                 position += unitSize;
                 for (var i = 0; i < count; i++)
                 {
@@ -266,10 +305,11 @@ public static class OmCvDecoder
         }
     }
 
+    /// <summary>Reads palette entries without retaining the unused description or inverse-lookup cube.</summary>
     private static byte[][] ReadPalette(
-        ReadOnlySpan<byte> payload, ref int position, string name, out string kind, out int entries)
+        BorrowedBinaryReader payload, ref int position, string name, out string kind, out int entries)
     {
-        var magic = BigEndian.Tag(payload, position);
+        var magic = ReadTag(payload, position);
         position += 4;
 
         if (magic is not ("OmPa" or "OPa2"))
@@ -279,8 +319,8 @@ public static class OmCvDecoder
 
         kind = magic;
 
-        _ = OmtFile.ReadOmString(payload, ref position); // description
-        var entryCount = (int)BigEndian.U32(payload, position);
+        _ = OmtFile.ReadOmString(payload, ref position, decodeText: false);
+        var entryCount = (int)ReadUInt32(payload, position);
         entries = entryCount;
         position += 4;
 
@@ -289,20 +329,23 @@ public static class OmCvDecoder
             throw new InvalidDataException($"'{name}': palette of {entryCount} entries does not fit.");
         }
 
+        payload.CheckCancellation();
         var palette = new byte[Math.Max(entryCount, 256)][];
         for (var i = 0; i < palette.Length; i++)
         {
+            payload.CheckCancellation();
             palette[i] = [0, 0, 0];
         }
 
         for (var i = 0; i < entryCount; i++)
         {
+            payload.CheckCancellation();
             // Channels are 16-bit; the high byte is the 8-bit value.
             palette[i] =
             [
-                (byte)(BigEndian.U16(payload, position) >> 8),
-                (byte)(BigEndian.U16(payload, position + 2) >> 8),
-                (byte)(BigEndian.U16(payload, position + 4) >> 8)
+                (byte)(ReadUInt16(payload, position) >> 8),
+                (byte)(ReadUInt16(payload, position + 2) >> 8),
+                (byte)(ReadUInt16(payload, position + 4) >> 8)
             ];
             position += 6;
         }
@@ -322,14 +365,16 @@ public static class OmCvDecoder
         return palette;
     }
 
+    /// <summary>Resolves the version-zero RGB key to the source pixel or palette representation.</summary>
     private static uint ResolveLegacyTransparency(
-        int depth, byte[][]? palette, ushort red, ushort green, ushort blue)
+        int depth, byte[][]? palette, ushort red, ushort green, ushort blue, BorrowedBinaryReader payload)
     {
         switch (depth)
         {
             case 1 or 4 or 8 when palette is not null:
                 for (var i = 0; i < palette.Length; i++)
                 {
+                    payload.CheckCancellation();
                     if (palette[i][0] == (byte)(red >> 8) &&
                         palette[i][1] == (byte)(green >> 8) &&
                         palette[i][2] == (byte)(blue >> 8))
@@ -351,15 +396,18 @@ public static class OmCvDecoder
         }
     }
 
+    /// <summary>Converts decoded source pixels to RGBA while retaining the canvas color-key rule.</summary>
     private static byte[] ToRgba(
         ReadOnlySpan<byte> surface, int width, int height, int depth, int rowBytes,
-        byte[][]? palette, bool doTransparent, uint transparent, string name)
+        byte[][]? palette, bool doTransparent, uint transparent, string name, BorrowedBinaryReader payload)
     {
-        var rgba = new byte[width * height * 4];
+        payload.CheckCancellation();
+        var rgba = new byte[checked(width * height * 4)];
         var output = 0;
 
         for (var y = 0; y < height; y++)
         {
+            payload.CheckCancellation();
             var row = surface.Slice(y * rowBytes, rowBytes);
             for (var x = 0; x < width; x++, output += 4)
             {
@@ -412,6 +460,7 @@ public static class OmCvDecoder
         return rgba;
     }
 
+    /// <summary>Resolves a palette entry, retaining the grayscale fallback for missing entries.</summary>
     private static (byte R, byte G, byte B) LookUp(byte[][]? palette, uint index)
     {
         if (palette is null || index >= (uint)palette.Length)
@@ -422,6 +471,30 @@ public static class OmCvDecoder
 
         var entry = palette[index];
         return (entry[0], entry[1], entry[2]);
+    }
+
+    /// <summary>Reads a single big-endian 16-bit field through a fixed-size buffer.</summary>
+    private static ushort ReadUInt16(BorrowedBinaryReader payload, int offset)
+    {
+        Span<byte> bytes = stackalloc byte[2];
+        payload.Read(offset, bytes);
+        return BigEndian.U16(bytes, 0);
+    }
+
+    /// <summary>Reads a single big-endian 32-bit field through a fixed-size buffer.</summary>
+    private static uint ReadUInt32(BorrowedBinaryReader payload, int offset)
+    {
+        Span<byte> bytes = stackalloc byte[4];
+        payload.Read(offset, bytes);
+        return BigEndian.U32(bytes, 0);
+    }
+
+    /// <summary>Reads a four-byte format tag without buffering the rest of the candidate.</summary>
+    private static string ReadTag(BorrowedBinaryReader payload, int offset)
+    {
+        Span<byte> bytes = stackalloc byte[4];
+        payload.Read(offset, bytes);
+        return BigEndian.Tag(bytes, 0);
     }
 
     /// <summary>Everything the header states, plus where the pixel buffer begins.</summary>

@@ -129,31 +129,44 @@ public static class AudioCatalog
 
     /// <summary>Carves a container's free space and keeps what decoded as a sound.</summary>
     /// <remarks>Expensive; call per container on demand, never across the install during a scan.</remarks>
-    public static IReadOnlyList<AudioRef> Recover(string omtPath, ReadOnlySpan<byte> data)
+    public static IReadOnlyList<AudioRef> Recover(string omtPath, ReadOnlySpan<byte> data) =>
+        Recover(omtPath, new BorrowedBinaryReader(data));
+
+    /// <summary>Recovers sound metadata through bounded reads without retaining the container bytes.</summary>
+    /// <param name="omtPath">The source path used in each recovered occurrence's identity.</param>
+    /// <param name="stream">The borrowed seekable stream positioned at the container start.</param>
+    /// <param name="cancellationToken">Cancels scanning, decoder validation and duplicate detection.</param>
+    /// <returns>Recovered sound references with the same metadata, provenance and flags as the span path.</returns>
+    /// <remarks>The incoming position is restored and the caller retains stream ownership.</remarks>
+    public static IReadOnlyList<AudioRef> Recover(string omtPath, Stream stream,
+        CancellationToken cancellationToken = default)
+    {
+        var reader = new BorrowedBinaryReader(stream, cancellationToken);
+        var incomingPosition = stream.Position;
+        try { return Recover(omtPath, reader); }
+        finally { stream.Position = incomingPosition; }
+    }
+
+    /// <summary>Projects the common mixed-asset carving result without changing sound occurrence identity.</summary>
+    /// <param name="omtPath">The original source pathname.</param>
+    /// <param name="reader">The bounded container, borrowed for the duration of the call.</param>
+    /// <returns>Audio metadata only; sample payloads remain in the source.</returns>
+    private static IReadOnlyList<AudioRef> Recover(string omtPath, BorrowedBinaryReader reader)
     {
         var found = new List<AudioRef>();
-
-        foreach (var asset in OmtCarver.Carve(data))
+        foreach (var asset in OmtCarver.Carve(reader))
         {
-            if (asset.Kind != CarvedKind.Wave)
-            {
-                continue;
-            }
-
-            var payload = data.Slice(asset.Offset, asset.Length);
+            reader.CheckCancellation();
+            if (asset.Kind != CarvedKind.Wave) continue;
             found.Add(new AudioRef
             {
-                Origin = AudioOrigin.Recovered,
-                SourcePath = omtPath,
-                Name = asset.SuggestedName,
-                Offset = asset.Offset,
-                Length = asset.Length,
-                IsDuplicateOfLiveChunk = asset.IsDuplicate,
-                IsSilent = asset.IsSilent,
-                Info = Describe(payload)
+                Origin = AudioOrigin.Recovered, SourcePath = omtPath, Name = asset.SuggestedName,
+                Offset = asset.Offset, Length = asset.Length,
+                IsDuplicateOfLiveChunk = asset.IsDuplicate, IsSilent = asset.IsSilent,
+                Info = Describe(WaveFile.Read(reader.Slice(asset.Offset, asset.Length)))
             });
         }
-
+        reader.CheckCancellation();
         return found;
     }
 

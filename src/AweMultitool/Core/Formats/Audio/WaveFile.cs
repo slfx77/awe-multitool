@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using System.Text.Json.Serialization;
 using AweMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.IO;
 
 namespace AweMultitool.Core.Formats.Audio;
 
@@ -140,7 +141,7 @@ public sealed class WaveFile
     /// <summary>Parses the common metadata projection from bounded ranges of either source representation.</summary>
     /// <param name="reader">The borrowed payload accessor; no returned object retains it.</param>
     /// <returns>Legacy fields and separately admitted display timing.</returns>
-    private static WaveFile Read(BorrowedBinaryReader reader)
+    internal static WaveFile Read(BorrowedBinaryReader reader)
     {
         reader.CheckCancellation();
         Span<byte> header = stackalloc byte[16];

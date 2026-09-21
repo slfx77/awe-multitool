@@ -571,7 +571,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         _groupRows.TryGetValue(group.Presentation, out var current) && ReferenceEquals(current, group) &&
         _folder?.IsCurrent(snapshot) == true;
 
-    /// <summary>Runs the existing explicit recovery policy, checking cancellation around its materialized source and entries.</summary>
+    /// <summary>Runs explicit recovery through one borrowed file cursor with bounded, cancellable reads.</summary>
     /// <param name="source">The non-loose bank selected for explicit recovery.</param>
     /// <param name="cancellationToken">Cancellation from its source and expansion lifetime.</param>
     /// <returns>Nonduplicate, nonsilent recovered occurrences, retaining those found before an unreadable section.</returns>
@@ -582,9 +582,8 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var data = File.ReadAllBytes(source.Path);
-            cancellationToken.ThrowIfCancellationRequested();
-            foreach (var reference in AudioCatalog.Recover(source.Path, data))
+            using var stream = File.OpenRead(source.Path);
+            foreach (var reference in AudioCatalog.Recover(source.Path, stream, cancellationToken))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!reference.IsDuplicateOfLiveChunk && !reference.IsSilent) references.Add(reference);

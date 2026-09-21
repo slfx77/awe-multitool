@@ -1,4 +1,5 @@
 using AweMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.IO;
 using AweMultitool.Core.Formats.Archives;
 
 namespace AweMultitool.Core.Formats.Omt;
@@ -85,7 +86,7 @@ public static class OmtFile
     /// <summary>Parses one directory through bounded random reads without loading referenced asset payloads.</summary>
     /// <param name="reader">The borrowed span or stream with a container-relative origin.</param>
     /// <returns>The original ordered entries, disambiguated names and valid recovery ranges.</returns>
-    private static OmtDirectory ReadCore(BorrowedBinaryReader reader)
+    internal static OmtDirectory ReadCore(BorrowedBinaryReader reader)
     {
         reader.CheckCancellation();
         if (reader.Length > int.MaxValue)
@@ -248,8 +249,9 @@ public static class OmtFile
     /// <summary>Reads either OMT string representation without buffering unrelated container data.</summary>
     /// <param name="reader">The borrowed data and its container-relative origin.</param>
     /// <param name="position">The existing parser cursor, advanced by exactly the encoded string.</param>
-    /// <returns>The original Latin-1 characters, including embedded zero bytes.</returns>
-    private static string ReadOmString(BorrowedBinaryReader reader, ref int position)
+    /// <param name="decodeText">False validates and advances past unused text without allocating it.</param>
+    /// <returns>The original Latin-1 characters, or an empty string when only advancing.</returns>
+    internal static string ReadOmString(BorrowedBinaryReader reader, ref int position, bool decodeText = true)
     {
         if (!BigEndian.IsRangeWithin(position, 1, reader.Length))
             throw new InvalidDataException($"OMT string at {position} runs past the end of the file.");
@@ -270,7 +272,7 @@ public static class OmtFile
             position += 6;
             if (length < 0 || !BigEndian.IsRangeWithin(position, length, reader.Length))
                 throw new InvalidDataException($"OMT long string declares {length} characters, which does not fit.");
-            var text = reader.ReadLatin1(position, length);
+            var text = decodeText ? reader.ReadLatin1(position, length) : "";
             position += length;
             return text;
         }
@@ -278,7 +280,7 @@ public static class OmtFile
         var remaining = c1 - 1;
         if (!BigEndian.IsRangeWithin(position, remaining, reader.Length))
             throw new InvalidDataException($"OMT string declares {c1} characters, which does not fit.");
-        var shortText = reader.ReadLatin1(position - 1, c1);
+        var shortText = decodeText ? reader.ReadLatin1(position - 1, c1) : "";
         position += remaining;
         return shortText;
     }

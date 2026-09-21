@@ -12,13 +12,23 @@ internal static class AweOperations
     private const string DialogueAudioId = "dialogue.prepare-audio";
     private const string AudioPreviewId = "audio.prepare-preview";
     private const string ArchiveExtractionId = "archive.extract";
+    private const string CarvedAssetExportId = "archive.export-recovered";
     private static readonly string[] AssetInputs = ["asset"];
     private static readonly string[] ModelInputs = ["ase", "omt", "grn", "gr2", "glb"];
     private static readonly string[] DialogueInputs = ["sbv"];
     private static readonly string[] AudioInputs = ["wav", "omt"];
     private static readonly string[] ArchiveInputs = ["hdr", "cab", "omt", "iso", "bin", "img", "cue"];
+    private static readonly string[] CarvedInputs = ["omt"];
     private static readonly string[] PortablePlatforms = ["windows", "linux", "macos"];
     private static readonly CapabilityRegistry Registry = CreateRegistry();
+
+    /// <summary>Publishes one recovered occurrence through the registered portable range/PNG adapter.</summary>
+    /// <param name="request">The original container handle and output plan retained until the operation completes.</param>
+    /// <param name="cancellationToken">The independent export cancellation token.</param>
+    /// <returns>True after successful publication; item failures propagate to the caller's existing reporting policy.</returns>
+    internal static Task<bool> ExportCarvedAsync(CarvedAssetExportRequest request,
+        CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<CarvedAssetExportRequest, bool>(CarvedAssetExportId, request, cancellationToken);
 
     /// <summary>Executes legacy ordered archive extraction through registered format adapters and shared publication.</summary>
     /// <param name="request">The captured source, overwrite destination and synchronous presentation observers.</param>
@@ -88,6 +98,9 @@ internal static class AweOperations
     private static CapabilityRegistry CreateRegistry()
     {
         var registry = new CapabilityRegistry();
+        registry.Register<CarvedAssetExportRequest, bool>(
+            new OperationCapability(CarvedAssetExportId, "Archive.Export", CarvedInputs, PortablePlatforms, []),
+            new CarvedAssetExportOperation());
         registry.Register<ArchiveExtractionRequest, int>(
             new OperationCapability(ArchiveExtractionId, "Archive.Export", ArchiveInputs, PortablePlatforms, []),
             new ArchiveExtractionOperation());

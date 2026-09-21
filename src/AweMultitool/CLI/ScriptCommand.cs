@@ -1,5 +1,4 @@
 using System.CommandLine;
-using System.Text;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Script;
 using AweMultitool.Core.Operations;
@@ -62,6 +61,15 @@ public static class ScriptCommand
         return command;
     }
 
+    /// <summary>Decodes each accepted source once and streams merged rows while retaining independent table exports.</summary>
+    /// <param name="input">A single source or the recursively searched source directory.</param>
+    /// <param name="output">Optional decoded text directory.</param>
+    /// <param name="tsv">Optional exact merged TSV destination.</param>
+    /// <param name="json">Optional structured JSON directory.</param>
+    /// <param name="dialogueOnly">Whether to exclude gameplay tables.</param>
+    /// <param name="verbose">Whether to print every accepted line and skipped source.</param>
+    /// <param name="cancellationToken">Cancels between sources, serialization and publication.</param>
+    /// <returns>One when an input cannot be read or parsed; otherwise zero. Output failures propagate.</returns>
     internal static int Execute(
         string input,
         string? output,
@@ -99,102 +107,114 @@ public static class ScriptCommand
         var skipped = 0;
         var failed = 0;
         var verbs = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var merged = tsv is null ? null : new StringBuilder(ScriptTableExport.TsvHeader);
 
-        foreach (var file in files)
+        if (tsv is not null)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            byte[] data;
-            try
-            {
-                data = File.ReadAllBytes(file);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
-                failed++;
-                continue;
-            }
-
-            // Several games install save files under the same extensions as their scripts. The
-            // sniffer turns them away on structure rather than on name, so they are skipped rather
-            // than reported as failures.
-            if (!ScriptTableFile.IsScriptTable(data))
-            {
-                skipped++;
-                if (verbose)
-                {
-                    AnsiConsole.MarkupLine(
-                        $"  [grey]{Markup.Escape(Path.GetFileName(file))} — not a script table[/]");
-                }
-
-                continue;
-            }
-
-            ScriptTable table;
-            try
-            {
-                table = ScriptTableFile.Parse(data, Path.GetFileName(file));
-            }
-            catch (Exception ex) when (ex is InvalidDataException or NotSupportedException)
-            {
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] {Markup.Escape(Path.GetFileName(file))}: {Markup.Escape(ex.Message)}");
-                failed++;
-                continue;
-            }
-
-            if (dialogueOnly && table.Kind != ScriptTableKind.Dialogue)
-            {
-                continue;
-            }
-
-            tables++;
-            lines += table.Lines.Count;
-            if (table.Kind == ScriptTableKind.Dialogue)
-            {
-                dialogue++;
-            }
-            else
-            {
-                CountVerbs(table, verbs);
-            }
-
-            if (verbose)
-            {
-                AnsiConsole.MarkupLine(
-                    $"[green]{Markup.Escape(table.Name)}[/] " +
-                    $"[grey]{table.Kind}, {table.Lines.Count} line(s)[/]");
-                foreach (var line in table.Lines)
-                {
-                    AnsiConsole.MarkupLine($"  [grey]{line.Index,4}[/] {Markup.Escape(line.Text)}");
-                }
-            }
-
-            if (output is not null)
-            {
-                ScriptExportOperation.Execute(new ScriptExportRequest(
-                    table, Destination(input, file, output, ".txt")), cancellationToken);
-            }
-
-            if (json is not null)
-            {
-                ScriptExportOperation.Execute(new ScriptExportRequest(
-                    table, Destination(input, file, json, ".json"), asJson: true), cancellationToken);
-            }
-
-            merged?.Append(ScriptTableExport.TsvRows(table, Relative(input, file)));
+            ScriptTableExport.WriteTsvAsync(tsv, ReadTables(), cancellationToken).GetAwaiter().GetResult();
+            AnsiConsole.MarkupLine($"Wrote [green]{lines}[/] line(s) to {Markup.Escape(tsv)}");
         }
-
-        if (merged is not null)
+        else
         {
-            ScriptExportOperation.Execute(new ScriptExportRequest(merged.ToString(), tsv!), cancellationToken);
-            AnsiConsole.MarkupLine($"Wrote [green]{lines}[/] line(s) to {Markup.Escape(tsv!)}");
+            using var tablesToRead = ReadTables().GetEnumerator();
+            while (tablesToRead.MoveNext())
+            {
+                // Enumeration performs the independent exports; no merged representation was requested.
+            }
         }
 
         Report(tables, dialogue, lines, skipped, verbs, verbose);
         return failed > 0 ? 1 : 0;
+
+        /// <summary>Reads, reports and independently exports one accepted table before lending it to the merged writer.</summary>
+        /// <returns>Parsed tables in the existing sorted source order, with their unchanged relative names.</returns>
+        IEnumerable<(ScriptTable Table, string RelativePath)> ReadTables()
+        {
+            foreach (var file in files)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                byte[] data;
+                try
+                {
+                    data = File.ReadAllBytes(file);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+                    failed++;
+                    continue;
+                }
+
+                // Several games install save files under the same extensions as their scripts. The
+                // sniffer turns them away on structure rather than on name, so they are skipped rather
+                // than reported as failures.
+                if (!ScriptTableFile.IsScriptTable(data))
+                {
+                    skipped++;
+                    if (verbose)
+                    {
+                        AnsiConsole.MarkupLine(
+                            $"  [grey]{Markup.Escape(Path.GetFileName(file))} — not a script table[/]");
+                    }
+
+                    continue;
+                }
+
+                ScriptTable table;
+                try
+                {
+                    table = ScriptTableFile.Parse(data, Path.GetFileName(file));
+                }
+                catch (Exception ex) when (ex is InvalidDataException or NotSupportedException)
+                {
+                    AnsiConsole.MarkupLine(
+                        $"[red]Error:[/] {Markup.Escape(Path.GetFileName(file))}: {Markup.Escape(ex.Message)}");
+                    failed++;
+                    continue;
+                }
+
+                if (dialogueOnly && table.Kind != ScriptTableKind.Dialogue)
+                {
+                    continue;
+                }
+
+                tables++;
+                lines += table.Lines.Count;
+                if (table.Kind == ScriptTableKind.Dialogue)
+                {
+                    dialogue++;
+                }
+                else
+                {
+                    CountVerbs(table, verbs);
+                }
+
+                if (verbose)
+                {
+                    AnsiConsole.MarkupLine(
+                        $"[green]{Markup.Escape(table.Name)}[/] " +
+                        $"[grey]{table.Kind}, {table.Lines.Count} line(s)[/]");
+                    foreach (var line in table.Lines)
+                    {
+                        AnsiConsole.MarkupLine($"  [grey]{line.Index,4}[/] {Markup.Escape(line.Text)}");
+                    }
+                }
+
+                if (output is not null)
+                {
+                    ScriptExportOperation.Execute(new ScriptExportRequest(
+                        table, Destination(input, file, output, ".txt")), cancellationToken);
+                }
+
+                if (json is not null)
+                {
+                    ScriptExportOperation.Execute(new ScriptExportRequest(
+                        table, Destination(input, file, json, ".json"), asJson: true), cancellationToken);
+                }
+
+                yield return (table, Relative(input, file));
+            }
+        }
     }
 
     private static void Report(

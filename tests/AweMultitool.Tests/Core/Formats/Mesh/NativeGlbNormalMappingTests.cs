@@ -96,8 +96,9 @@ public sealed class NativeGlbNormalMappingTests
     {
         var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
         Assert.Null(primitive.Tangents);
-        Assert.Equal(0, primitive.MaterialIndex);
-        var material = scene.Materials[primitive.MaterialIndex.Value];
+        var materialIndex = Assert.IsType<int>(primitive.MaterialIndex);
+        Assert.Equal(0, materialIndex);
+        var material = scene.Materials[materialIndex];
         Assert.False(material.Unlit);
         Assert.True(material.DoubleSided);
         Assert.Equal(SceneLightingModel.MetallicRoughness, material.LightingModel);

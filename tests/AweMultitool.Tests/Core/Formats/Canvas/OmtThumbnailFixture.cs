@@ -7,14 +7,24 @@ namespace AweMultitool.Tests.Core.Formats.Canvas;
 internal sealed class OmtThumbnailFixture : IDisposable
 {
     /// <summary>Creates unique test storage and a tiny embedded canvas with a color-keyed pixel.</summary>
-    public OmtThumbnailFixture()
+    /// <param name="fileBacked">Whether the source retains an opened file instead of the fixture buffer.</param>
+    public OmtThumbnailFixture(bool fileBacked = false)
     {
         Root = Path.Combine(AppContext.BaseDirectory, "TestOutput", "omt-thumbnail-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Root);
         Payload = CreatePayload();
         Container = new byte[Payload.Length + 64];
         Payload.CopyTo(Container, 17);
-        Source = new OmtTextureSource(Path.Combine(Root, "source.omt"), Container);
+        var sourcePath = Path.Combine(Root, "source.omt");
+        if (fileBacked)
+        {
+            File.WriteAllBytes(sourcePath, Container);
+            Source = OmtTextureSource.Open(sourcePath);
+        }
+        else
+        {
+            Source = new OmtTextureSource(sourcePath, Container);
+        }
         Reference = new CanvasRef
         {
             SourcePath = Source.Path, Name = "sprite|face", Origin = CanvasOrigin.LiveChunk,
@@ -30,7 +40,7 @@ internal sealed class OmtThumbnailFixture : IDisposable
     public byte[] Payload { get; }
     /// <summary>The caller-owned backing buffer used to exercise snapshot isolation.</summary>
     public byte[] Container { get; }
-    /// <summary>The already opened managed source.</summary>
+    /// <summary>The already opened source borrowing fixture bytes or retaining a file handle.</summary>
     public OmtTextureSource Source { get; }
     /// <summary>The occurrence containing no trusted catalog header.</summary>
     public CanvasRef Reference { get; }
@@ -69,6 +79,7 @@ internal sealed class OmtThumbnailFixture : IDisposable
         if (!Path.GetFullPath(Root).StartsWith(parent, StringComparison.Ordinal) ||
             !Path.GetFileName(Root).StartsWith("omt-thumbnail-", StringComparison.Ordinal))
             throw new InvalidOperationException("The OMT fixture escaped its test output directory.");
+        Source.Dispose();
         Directory.Delete(Root, recursive: true);
     }
 }

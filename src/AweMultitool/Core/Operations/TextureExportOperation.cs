@@ -1,25 +1,28 @@
+using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
 using AweMultitool.Core.Formats.Omt;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Core.Operations;
 
-/// <summary>Adapts captured AWE image occurrences to the existing PNG writer and output layout.</summary>
+/// <summary>Adapts captured AWE image occurrences to the shared PNG publisher and existing output layout.</summary>
 /// <remarks>Shared owns the ordered job and lifetime. This adapter retains AWE's decode-failure and collision policy.</remarks>
 internal sealed class TextureExportOperation : IExecutableOperation<TextureExportRequest, bool>
 {
     /// <summary>Writes one captured image off the caller's UI thread, without reacquiring the browser source.</summary>
     /// <param name="request">The occurrence, destination and independent batch state retained through completion.</param>
-    /// <param name="cancellationToken">Cancels worker admission; decoding and writing retain their existing synchronous boundaries.</param>
+    /// <param name="cancellationToken">Cancels worker admission, container decoding, PNG encoding, and publication.</param>
     /// <returns>True for a normally completed write; false for an existing expected decode/write failure.</returns>
     /// <exception cref="ArgumentNullException">The request is null.</exception>
-    /// <exception cref="OperationCanceledException">Cancellation is observed before worker admission.</exception>
-    /// <remarks>Prepared-image failures and unexpected decoder failures propagate unchanged. Cancellation after a returned write is accounted for by the owning shared job.</remarks>
+    /// <exception cref="OperationCanceledException">Cancellation wins before the final output is published.</exception>
+    /// <remarks>Prepared-image failures and unexpected decoder failures propagate unchanged. Once PNG publication succeeds, the operation returns success even if cancellation arrives afterward.</remarks>
     public Task<bool> ExecuteAsync(TextureExportRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return Task.Run(() => Write(request), cancellationToken);
+        return Task.Run(() => WriteAsync(request, cancellationToken), cancellationToken);
     }
 
     /// <summary>Decodes a borrowed canvas payload and writes it to the caller's already planned directory.</summary>
@@ -56,7 +59,7 @@ internal sealed class TextureExportOperation : IExecutableOperation<TextureExpor
             : name;
     }
 
-    /// <summary>Routes every texture endpoint through the existing PNG writer without changing its path or pixel policy.</summary>
+    /// <summary>Retains synchronous CLI PNG writing without changing its path or pixel policy.</summary>
     /// <param name="image">The decoded or captured pixels.</param>
     /// <param name="name">The output name without the appended extension.</param>
     /// <param name="directory">The captured destination directory.</param>
@@ -67,16 +70,33 @@ internal sealed class TextureExportOperation : IExecutableOperation<TextureExpor
         return image;
     }
 
+    /// <summary>Encodes retained pixels through the shared cancellable publisher using AWE's extraction-path rules.</summary>
+    /// <param name="image">The decoded or captured RGBA pixels, borrowed until publication completes.</param>
+    /// <param name="name">The planned output name without its appended PNG extension.</param>
+    /// <param name="directory">The captured destination directory.</param>
+    /// <param name="cancellationToken">Cancels encoding and protects the existing output until publication.</param>
+    /// <returns>Completion after the complete PNG replaces its destination.</returns>
+    /// <remarks>No cancellation check follows publication, so a successfully committed image remains a success.</remarks>
+    private static Task WriteImageAsync(CanvasImage image, string name, string directory,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(image.Rgba);
+        var path = ArchiveExtractionPath.Resolve(directory, name + ".png");
+        return PngExporter.SavePngAsync(new DecodedImage(image.Width, image.Height, image.Rgba), path,
+            overwrite: true, cancellationToken: cancellationToken);
+    }
+
     /// <summary>Uses captured preview pixels or the batch cache, preserving the original loose-file collision order.</summary>
     /// <param name="request">The borrowed request; only its batch-local name set and source cache are mutated.</param>
-    /// <returns>Whether the existing writer returned normally.</returns>
-    private static bool Write(TextureExportRequest request)
+    /// <param name="cancellationToken">Cancels decoding and staged output before publication.</param>
+    /// <returns>Whether the shared publisher committed the output normally.</returns>
+    private static async Task<bool> WriteAsync(TextureExportRequest request, CancellationToken cancellationToken)
     {
         var item = request.Reference;
         var directory = DirectoryFor(request.OutputRoot, item);
         if (request.PreparedImage is { } image)
         {
-            WriteImage(image, item.Name, directory);
+            await WriteImageAsync(image, item.Name, directory, cancellationToken).ConfigureAwait(false);
             return true;
         }
 
@@ -84,7 +104,8 @@ internal sealed class TextureExportOperation : IExecutableOperation<TextureExpor
             appendExtensionOnCollision: item.Origin == CanvasOrigin.LooseFile);
         try
         {
-            WriteImage(request.Sources.Decode(item), name, directory);
+            var decoded = request.Sources.Decode(item, cancellationToken);
+            await WriteImageAsync(decoded, name, directory, cancellationToken).ConfigureAwait(false);
             return true;
         }
         catch (Exception ex) when (LooseImageFile.IsDecodeFailure(ex))

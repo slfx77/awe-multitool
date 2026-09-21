@@ -1,27 +1,54 @@
-using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Images;
+using Microsoft.Win32.SafeHandles;
+using Slfx77.Multitool.Core.IO;
 
 namespace AweMultitool.Core.Formats.Canvas;
 
-/// <summary>Serves the <c>Canv</c> chunks of one container, from bytes read once.</summary>
-public sealed class OmtTextureSource : ITextureSource
+/// <summary>Serves canvas occurrences from one retained file handle or an already materialized container.</summary>
+/// <remarks>Each operation has an independent cursor. Disposal rejects new reads and defers handle release until admitted reads finish.</remarks>
+public sealed class OmtTextureSource : ITextureSource, IDisposable, IAsyncDisposable
 {
-    private readonly byte[] _container;
+    /// <summary>Maximum encoded leaf copied for thumbnail hashing; larger canvases use streaming decoding.</summary>
+    public const int MaximumPayloadSnapshotBytes = 16 * 1024 * 1024;
+    private readonly byte[]? _container;
+    private readonly SafeFileHandle? _handle;
+    private readonly object _lifetimeGate = new();
+    private readonly TaskCompletionSource _drained = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _activeReads;
+    private bool _retired;
 
+    /// <summary>Uses existing caller-owned bytes without copying the containing payload.</summary>
+    /// <param name="omtPath">The source identity carried by canvas references.</param>
+    /// <param name="container">Already materialized bytes that must remain unchanged during reads.</param>
     public OmtTextureSource(string omtPath, byte[] container)
     {
         ArgumentNullException.ThrowIfNull(omtPath);
         ArgumentNullException.ThrowIfNull(container);
         Path = omtPath;
         _container = container;
+        Length = container.LongLength;
     }
 
-    /// <summary>The container this source serves.</summary>
+    /// <summary>Accepts ownership of an open handle and its captured extent.</summary>
+    /// <param name="omtPath">The original pathname retained as identity.</param>
+    /// <param name="handle">The owned readable handle.</param>
+    /// <param name="length">The captured file length.</param>
+    private OmtTextureSource(string omtPath, SafeFileHandle handle, long length)
+    {
+        Path = omtPath;
+        _handle = handle;
+        Length = length;
+    }
+
+    /// <summary>The source identity, which is not reopened during reads.</summary>
     public string Path { get; }
 
-    /// <summary>The container's bytes, for a caller that still needs the directory.</summary>
-    public ReadOnlySpan<byte> Container => _container;
+    /// <summary>The captured extent, independent of subsequently replaced pathnames.</summary>
+    public long Length { get; }
 
+    /// <summary>Checks source identity without acquiring a read.</summary>
+    /// <param name="reference">The occurrence to test.</param>
+    /// <returns>Whether this non-loose occurrence belongs to the same container identity.</returns>
     public bool Owns(CanvasRef reference)
     {
         ArgumentNullException.ThrowIfNull(reference);
@@ -29,55 +56,222 @@ public sealed class OmtTextureSource : ITextureSource
                string.Equals(reference.SourcePath, Path, StringComparison.OrdinalIgnoreCase);
     }
 
-    public CanvasImage Decode(CanvasRef reference)
+    /// <summary>Reads directory occurrences without buffering the container.</summary>
+    /// <param name="cancellationToken">Cancels metadata reads and header probes.</param>
+    /// <returns>The directory's ordered canvas occurrences.</returns>
+    public IReadOnlyList<CanvasRef> ReadLive(CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(reference);
-        return OmCvDecoder.Decode(
-            _container.AsSpan(reference.Offset, reference.Length), reference.Name);
+        BeginRead(cancellationToken);
+        try
+        {
+            using var stream = OpenRange(0, Length);
+            return CanvasCatalog.ReadLive(Path, stream, cancellationToken);
+        }
+        finally { EndRead(); }
     }
 
-    public EncodedTexture Encode(CanvasRef reference)
+    /// <summary>Carves canvases while retaining the same source for the entire scan.</summary>
+    /// <param name="cancellationToken">Cancels scanning, decoding, and duplicate comparison.</param>
+    /// <returns>Recovered occurrences with original offsets and duplicate flags.</returns>
+    public IReadOnlyList<CanvasRef> Recover(CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(reference);
-        return Encode(_container.AsSpan(reference.Offset, reference.Length), reference.Name);
+        BeginRead(cancellationToken);
+        try
+        {
+            using var stream = OpenRange(0, Length);
+            return CanvasCatalog.Recover(Path, stream, cancellationToken);
+        }
+        finally { EndRead(); }
     }
 
-    /// <summary>Reads a container from disk.</summary>
+    /// <summary>Copies one small leaf for thumbnail hashing without exposing the containing bytes.</summary>
+    /// <param name="reference">The owned occurrence, limited to <see cref="MaximumPayloadSnapshotBytes"/>.</param>
+    /// <param name="cancellationToken">Cancels before allocation and between bounded reads.</param>
+    /// <returns>Independent bytes containing exactly the selected leaf.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The range is invalid or exceeds the copy limit.</exception>
+    public byte[] ReadPayload(CanvasRef reference, CancellationToken cancellationToken = default)
+    {
+        ValidateReference(reference);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(reference.Length, MaximumPayloadSnapshotBytes);
+        BeginRead(cancellationToken);
+        try
+        {
+            using var stream = OpenRange(reference.Offset, reference.Length);
+            var bytes = new byte[reference.Length];
+            var offset = 0;
+            while (offset < bytes.Length)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var read = stream.Read(bytes.AsSpan(offset, Math.Min(64 * 1024, bytes.Length - offset)));
+                if (read == 0)
+                    throw new EndOfStreamException("The canvas payload ended before its declared extent.");
+                offset += read;
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            return bytes;
+        }
+        finally { EndRead(); }
+    }
+
+    /// <summary>Decodes an owned occurrence through an independent bounded cursor.</summary>
+    /// <param name="reference">The canvas occurrence in this source.</param>
+    /// <returns>The decoded RGBA image.</returns>
+    public CanvasImage Decode(CanvasRef reference) => Decode(reference, CancellationToken.None);
+
+    /// <summary>Decodes directly without a whole-container or encoded-leaf copy.</summary>
+    /// <param name="reference">The canvas occurrence in this source.</param>
+    /// <param name="cancellationToken">Cancels reads, unpacking, and pixel conversion.</param>
+    /// <returns>The decoded RGBA image.</returns>
+    public CanvasImage Decode(CanvasRef reference, CancellationToken cancellationToken)
+    {
+        ValidateReference(reference);
+        BeginRead(cancellationToken);
+        try
+        {
+            using var stream = OpenRange(reference.Offset, reference.Length);
+            return OmCvDecoder.Decode(stream, reference.Name, out _, cancellationToken);
+        }
+        finally { EndRead(); }
+    }
+
+    /// <summary>Encodes one canvas as PNG with the existing binary alpha classification.</summary>
+    /// <param name="reference">The canvas occurrence to encode.</param>
+    /// <returns>PNG bytes and decoded image facts.</returns>
+    public EncodedTexture Encode(CanvasRef reference) => Encode(reference, CancellationToken.None);
+
+    /// <summary>Decodes with cancellation and encodes pixels without retaining source bytes.</summary>
+    /// <param name="reference">The canvas occurrence to encode.</param>
+    /// <param name="cancellationToken">Cancels decoding and checks cancellation around PNG encoding.</param>
+    /// <returns>PNG bytes and decoded image facts.</returns>
+    public EncodedTexture Encode(CanvasRef reference, CancellationToken cancellationToken)
+    {
+        ValidateReference(reference);
+        BeginRead(cancellationToken);
+        try
+        {
+            using var stream = OpenRange(reference.Offset, reference.Length);
+            var image = OmCvDecoder.Decode(stream, reference.Name, out _, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            var encoded = EncodeImage(image);
+            cancellationToken.ThrowIfCancellationRequested();
+            return encoded;
+        }
+        finally { EndRead(); }
+    }
+
+    /// <summary>Opens one read-only handle without reading or copying the payload.</summary>
+    /// <param name="omtPath">The pathname to open once.</param>
+    /// <returns>An owning source that the caller must dispose after retiring its consumers.</returns>
     public static OmtTextureSource Open(string omtPath)
     {
-        return new OmtTextureSource(omtPath, File.ReadAllBytes(omtPath));
+        ArgumentNullException.ThrowIfNull(omtPath);
+        var handle = File.OpenHandle(omtPath, FileMode.Open, FileAccess.Read,
+            FileShare.Read | FileShare.Delete, FileOptions.RandomAccess);
+        try { return new OmtTextureSource(omtPath, handle, RandomAccess.GetLength(handle)); }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
     }
 
-    /// <summary>
-    ///     Encodes one canvas payload.
-    /// </summary>
-    /// <remarks>
-    ///     Static because the model pipeline holds a span over a container it has already read and must
-    ///     not copy it.
-    /// </remarks>
-    public static EncodedTexture Encode(ReadOnlySpan<byte> payload, string name = "canvas")
+    /// <summary>Encodes a canvas already held by a model reader without copying its encoded bytes.</summary>
+    /// <param name="payload">The materialized canvas leaf.</param>
+    /// <param name="name">The diagnostic canvas name.</param>
+    /// <returns>PNG pixels and binary alpha classification identical to the streaming source.</returns>
+    public static EncodedTexture Encode(ReadOnlySpan<byte> payload, string name = "canvas") =>
+        EncodeImage(OmCvDecoder.Decode(payload, name));
+
+    /// <summary>Rejects new reads immediately and closes the handle when admitted reads finish.</summary>
+    /// <remarks>This method does not wait for decoding; use <see cref="DisposeAsync"/> to await release.</remarks>
+    public void Dispose()
     {
-        var image = OmCvDecoder.Decode(payload, name);
-        return new EncodedTexture(
-            ImageWriter.WritePngToMemory(image.Width, image.Height, image.Rgba),
-            image.Width,
-            image.Height,
-            HasZeroAlpha(image.Rgba),
-            // Never a gradient by construction: OmCvDecoder writes 0x00 or 0xFF and nothing between,
-            // because the container stores a colour key rather than an alpha channel.
-            false);
+        lock (_lifetimeGate)
+        {
+            _retired = true;
+            CompleteRetirementIfIdle();
+        }
     }
 
+    /// <summary>Rejects new reads and asynchronously waits for admitted reads and handle release.</summary>
+    /// <returns>The completion of actual source retirement.</returns>
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return new ValueTask(_drained.Task);
+    }
+
+    /// <summary>Admits an operation before retirement and counts its use of the handle.</summary>
+    /// <param name="cancellationToken">Rejects canceled work before admission.</param>
+    /// <exception cref="ObjectDisposedException">The source is retired.</exception>
+    private void BeginRead(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_lifetimeGate)
+        {
+            ObjectDisposedException.ThrowIf(_retired, this);
+            _activeReads++;
+        }
+    }
+
+    /// <summary>Releases an admitted read and completes retirement after the final reader.</summary>
+    private void EndRead()
+    {
+        lock (_lifetimeGate)
+        {
+            _activeReads--;
+            CompleteRetirementIfIdle();
+        }
+    }
+
+    /// <summary>Closes the handle once under the lifetime lock when no reads remain.</summary>
+    private void CompleteRetirementIfIdle()
+    {
+        if (_retired && _activeReads == 0 && !_drained.Task.IsCompleted)
+        {
+            _handle?.Dispose();
+            _drained.TrySetResult();
+        }
+    }
+
+    /// <summary>Creates an independent cursor after its caller has acquired read admission.</summary>
+    /// <param name="offset">The source-relative start.</param>
+    /// <param name="length">The bounded extent.</param>
+    /// <returns>A cursor borrowing the array or handle.</returns>
+    private Stream OpenRange(long offset, long length) => _container is not null
+        ? new MemoryStream(_container, checked((int)offset), checked((int)length), writable: false)
+        : new ReadOnlyFileRangeStream(_handle!, offset, length);
+
+    /// <summary>Rejects foreign or out-of-range occurrences before allocating output.</summary>
+    /// <param name="reference">The requested occurrence.</param>
+    private void ValidateReference(CanvasRef reference)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        if (!Owns(reference))
+            throw new ArgumentException("The canvas occurrence belongs to another source.", nameof(reference));
+        ArgumentOutOfRangeException.ThrowIfNegative(reference.Offset);
+        ArgumentOutOfRangeException.ThrowIfNegative(reference.Length);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(reference.Offset, Length);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(reference.Length, Length - reference.Offset);
+    }
+
+    /// <summary>Encodes pixels with binary color-key alpha rather than gradient transparency.</summary>
+    /// <param name="image">The decoded straight RGBA pixels.</param>
+    /// <returns>PNG data and dimensions and alpha facts.</returns>
+    private static EncodedTexture EncodeImage(CanvasImage image) => new(
+        ImageWriter.WritePngToMemory(image.Width, image.Height, image.Rgba),
+        image.Width, image.Height, HasZeroAlpha(image.Rgba), false);
+
+    /// <summary>Finds a nonopaque alpha channel without allocating another image.</summary>
+    /// <param name="rgba">Straight RGBA pixels.</param>
+    /// <returns>Whether any pixel is nonopaque.</returns>
     private static bool HasZeroAlpha(ReadOnlySpan<byte> rgba)
     {
         for (var i = 3; i < rgba.Length; i += 4)
         {
             if (rgba[i] != 255)
-            {
                 return true;
-            }
         }
-
         return false;
     }
 }

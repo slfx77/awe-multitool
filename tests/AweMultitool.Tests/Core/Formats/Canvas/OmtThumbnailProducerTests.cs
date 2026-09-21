@@ -8,12 +8,15 @@ public sealed class OmtThumbnailProducerTests
 {
     /// <summary>Reopening storage returns exact existing artwork and never invokes the decoder on a hit.</summary>
     /// <param name="cellPixels">A downscale or integer-upscale request.</param>
+    /// <param name="fileBacked">Whether the source reads its exact leaf from a retained file handle.</param>
     [Theory]
-    [InlineData(2)]
-    [InlineData(96)]
-    public void ReopenedHitSkipsDecodeAndPreservesCanvasThumbnailerPixels(int cellPixels)
+    [InlineData(2, false)]
+    [InlineData(96, false)]
+    [InlineData(2, true)]
+    [InlineData(96, true)]
+    public void ReopenedHitSkipsDecodeAndPreservesCanvasThumbnailerPixels(int cellPixels, bool fileBacked)
     {
-        using var fixture = new OmtThumbnailFixture();
+        using var fixture = new OmtThumbnailFixture(fileBacked);
         var expected = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference), cellPixels);
         var producer = new OmtThumbnailProducer(fixture.Source, new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory));
         var first = producer.Produce(fixture.Reference, cellPixels, TestContext.Current.CancellationToken);
@@ -55,13 +58,101 @@ public sealed class OmtThumbnailProducerTests
     {
         using var fixture = new OmtThumbnailFixture();
         File.WriteAllBytes(fixture.Source.Path, fixture.Container);
-        var source = OmtTextureSource.Open(fixture.Source.Path);
+        using var source = OmtTextureSource.Open(fixture.Source.Path);
         File.Delete(fixture.Source.Path);
-        var original = source.Container.ToArray();
         var producer = new OmtThumbnailProducer(source, new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory));
         Assert.NotNull(producer.Produce(fixture.Reference, 96, TestContext.Current.CancellationToken));
-        Assert.Equal(original, source.Container.ToArray());
+        Assert.Equal(fixture.Payload, source.ReadPayload(fixture.Reference, TestContext.Current.CancellationToken));
         Assert.Equal(fixture.Source.Decode(fixture.Reference).Rgba, source.Decode(fixture.Reference).Rgba);
+    }
+
+    /// <summary>A file replacement during decoding retains the original bytes and invalidates a newly opened source.</summary>
+    [Fact]
+    public void FileReplacementKeepsHashAndDecodeBoundToTheOpenedLeaf()
+    {
+        using var fixture = new OmtThumbnailFixture(fileBacked: true);
+        var cache = new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory);
+        var expected = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference), 3);
+        var replacement = fixture.Container.ToArray();
+        replacement[fixture.Reference.Offset + fixture.Payload.Length - 1] ^= 255;
+        byte[]? observed = null;
+        var producer = new OmtThumbnailProducer(fixture.Source, cache, OmtThumbnailProducer.RecipeVersion,
+            (payload, name) =>
+            {
+                File.Move(fixture.Source.Path, Path.Combine(fixture.Root, "original.omt"));
+                File.WriteAllBytes(fixture.Source.Path, replacement);
+                observed = payload.ToArray();
+                return OmCvDecoder.Decode(payload.Span, name);
+            });
+
+        var original = producer.Produce(fixture.Reference, 3, TestContext.Current.CancellationToken);
+
+        Assert.Equal(fixture.Payload, observed);
+        Assert.Equal(expected.Rgba, original.Pixels.ToArray());
+        Assert.Equal(fixture.Payload, fixture.Source.ReadPayload(fixture.Reference, TestContext.Current.CancellationToken));
+        var retained = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference), 3);
+        Assert.Equal(expected.Rgba, retained.Rgba);
+        using var reopened = OmtTextureSource.Open(fixture.Source.Path);
+        var decodes = 0;
+        var changed = new OmtThumbnailProducer(reopened, cache, OmtThumbnailProducer.RecipeVersion,
+            (payload, name) => { decodes++; return OmCvDecoder.Decode(payload.Span, name); });
+        var changedImage = changed.Produce(fixture.Reference, 3, TestContext.Current.CancellationToken);
+        Assert.Equal(1, decodes);
+        Assert.NotEqual(original.Pixels.ToArray(), changedImage.Pixels.ToArray());
+        Assert.Equal(2, Directory.EnumerateFiles(fixture.CacheDirectory, "*.thumb", SearchOption.AllDirectories).Count());
+    }
+
+    /// <summary>Disposing a source rejects later work while leaving owned artwork and reusable cache entries intact.</summary>
+    [Fact]
+    public void ArtworkOutlivesDisposedSourceAndReopenedFileReusesItsCache()
+    {
+        using var fixture = new OmtThumbnailFixture(fileBacked: true);
+        var cache = new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory);
+        var producer = new OmtThumbnailProducer(fixture.Source, cache);
+        var artwork = producer.Produce(fixture.Reference, 96, TestContext.Current.CancellationToken);
+        var expected = artwork.Pixels.ToArray();
+
+        fixture.Source.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => producer.Produce(fixture.Reference, 96,
+            TestContext.Current.CancellationToken));
+        Assert.Equal(expected, artwork.Pixels.ToArray());
+        using var reopened = OmtTextureSource.Open(fixture.Source.Path);
+        var hit = new OmtThumbnailProducer(reopened, cache, OmtThumbnailProducer.RecipeVersion,
+            (_, _) => throw new InvalidOperationException("The reopened source did not reuse its cached artwork."))
+            .Produce(fixture.Reference, 96, TestContext.Current.CancellationToken);
+        Assert.Equal(expected, hit.Pixels.ToArray());
+        Assert.Single(Directory.EnumerateFiles(fixture.CacheDirectory, "*.thumb", SearchOption.AllDirectories));
+    }
+
+    /// <summary>An oversized padded leaf streams its small canvas without allocating the leaf or opening the cache.</summary>
+    /// <param name="cacheEnabled">Whether persistent storage is configured but ineligible for this leaf.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FileBackedIneligibleLeafDoesNotAllocateItsDeclaredPayload(bool cacheEnabled)
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var reference = fixture.Reference with { Length = OmtThumbnailProducer.MaximumCachedPayloadBytes + 1 };
+        using (var output = new FileStream(fixture.Source.Path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            output.SetLength((long)reference.Offset + reference.Length);
+            output.Position = reference.Offset;
+            output.Write(fixture.Payload);
+        }
+        var expected = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference), 3);
+        var cache = cacheEnabled ? new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory) : null;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        using var source = OmtTextureSource.Open(fixture.Source.Path);
+        var producer = new OmtThumbnailProducer(source, cache, OmtThumbnailProducer.RecipeVersion,
+            (_, _) => throw new InvalidOperationException("The oversized leaf entered cached decoding."));
+
+        var actual = producer.Produce(reference, 3, TestContext.Current.CancellationToken);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(expected.Rgba, actual.Pixels.ToArray());
+        Assert.InRange(allocated, 0L, 4L * 1024 * 1024);
+        Assert.False(Directory.Exists(fixture.CacheDirectory));
     }
 
     /// <summary>Changes in occurrence, source, requested size or recipe cannot reuse another result.</summary>
@@ -183,7 +274,7 @@ public sealed class OmtThumbnailProducerTests
             Assert.Null(cache.LastError);
             Assert.False(File.Exists(Path.Combine(fixture.CacheDirectory, ".configuration")));
             Assert.Empty(Directory.EnumerateFiles(fixture.CacheDirectory, "*.thumb", SearchOption.AllDirectories));
-            Assert.Equal(fixture.Payload, fixture.Source.Container.Slice(fixture.Reference.Offset, fixture.Reference.Length).ToArray());
+            Assert.Equal(fixture.Payload, fixture.Source.ReadPayload(fixture.Reference, TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -287,7 +378,7 @@ public sealed class OmtThumbnailProducerTests
         Assert.True(cache.Clear(TestContext.Current.CancellationToken));
         Assert.Empty(Directory.EnumerateFiles(fixture.CacheDirectory, "*.thumb", SearchOption.AllDirectories));
         Assert.Equal(pixels, artwork.Pixels.ToArray());
-        Assert.Equal(fixture.Payload, fixture.Source.Container.Slice(17, fixture.Payload.Length).ToArray());
+        Assert.Equal(fixture.Payload, fixture.Source.ReadPayload(fixture.Reference, TestContext.Current.CancellationToken));
     }
 
     /// <summary>Malformed offsets and lengths fail before cache access or decoder execution.</summary>
@@ -315,7 +406,7 @@ public sealed class OmtThumbnailProducerTests
         var producer = new OmtThumbnailProducer(fixture.Source, new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory));
         Assert.Throws<ArgumentException>(() => producer.Produce(fixture.Reference with { SourcePath = "another.omt" }, 96));
         Assert.Throws<ArgumentException>(() => producer.Produce(fixture.Reference with { Origin = CanvasOrigin.LooseFile }, 96));
-        Assert.Equal(fixture.Payload, fixture.Source.Container.Slice(17, fixture.Payload.Length).ToArray());
+        Assert.Equal(fixture.Payload, fixture.Source.ReadPayload(fixture.Reference, TestContext.Current.CancellationToken));
     }
 
     /// <summary>Failed decoding is never persisted as a negative cache entry.</summary>

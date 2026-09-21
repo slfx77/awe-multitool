@@ -1,4 +1,5 @@
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Playback;
 using Slfx77.Multitool.WinUI.Workflows;
 using AweMultitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Browsing;
@@ -35,7 +36,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     /// <summary>The shared native view retaining source binding and preview selection.</summary>
     private GridView Gallery => TextureGallery.ItemsView;
 
-    private readonly LatestOnlyJob _containerJob = new();
+    private readonly OwnedPreparation<TextureSourcePreparation> _containerJob = new();
     private ExportJobPresenter<TextureExportRequest>? _export;
     private readonly BrowserFilterController<CanvasGalleryItem> _filter =
         new(item => CanvasBrowserFilter.SearchFields(item.Reference, item.DisplayName));
@@ -60,12 +61,15 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     private CanvasRef? _selected;
     private CanvasImage? _selectedImage;
     private ITextureSource? _source;
+    private TextureSourcePreparation? _preparedSource;
     private CancellationToken _sourceCancellation;
     private ThumbnailLoader<CanvasRef>? _thumbnails;
     private ApplicationThumbnailCache? _thumbnailCache;
     private CanvasGalleryItem? _previewItem;
     private Task? _viewModeDisposal;
     private Task? _exportDisposal;
+    private Task? _containerDisposal;
+    private Task _sourceRetirement = Task.CompletedTask;
     private long _containerStatusRevision;
 
     /// <summary>Connects the existing image workflows to shared filtering, gallery presentation and search controls.</summary>
@@ -136,6 +140,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         // Start each independent drain even if the other owner fails synchronously.
         _exportDisposal = _export is null ? Task.CompletedTask : StartRetirement(_export.DisposeAsync);
         _viewModeDisposal = StartRetirement(SearchToolbar.DisposeAsync);
+        _containerDisposal = StartRetirement(_containerJob.DisposeAsync);
         Loaded -= OnLoaded;
         _panelClamp?.Dispose();
         BrowserPanel.Dispose();
@@ -145,23 +150,26 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         TextureGallery.ThumbnailRequested -= OnThumbnailRequested;
         if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
         _folder?.Dispose();
-        _containerJob.Dispose();
         _previewJob.Dispose();
         _cacheClearJob.Dispose();
-        _thumbnails?.Dispose();
+        try { _thumbnails?.Dispose(); }
+        finally { RetireSource(); }
         _filter.Dispose();
         TextureGallery.Dispose();
         DetailsPane.Dispose();
     }
 
-    /// <summary>Drains both exports and preference writes before the window's display services are released.</summary>
-    /// <returns>Completion after both owners retire, including failures from either operation.</returns>
+    /// <summary>Drains exports, preferences, preparation and retained reads before window services are released.</summary>
+    /// <returns>Completion after all owners retire, including their cleanup failures.</returns>
     public async ValueTask DisposeAsync()
     {
         List<Exception> failures = [];
         try { Dispose(); }
         catch (Exception exception) { failures.Add(exception); }
-        var retirement = Task.WhenAll(_viewModeDisposal ?? Task.CompletedTask, _exportDisposal ?? Task.CompletedTask);
+        // Also retire the source if an unrelated synchronous control cleanup failed first.
+        RetireSource();
+        var retirement = Task.WhenAll(_viewModeDisposal ?? Task.CompletedTask, _exportDisposal ?? Task.CompletedTask,
+            _containerDisposal ?? Task.CompletedTask, _sourceRetirement);
         await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (retirement.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
         try { SearchToolbar.SettingsFailed -= OnViewSettingsFailed; }
@@ -176,6 +184,16 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     {
         try { return retire().AsTask(); }
         catch (Exception exception) { return Task.FromException(exception); }
+    }
+
+    /// <summary>Detaches the current source and tracks handle release without blocking the UI on admitted reads.</summary>
+    private void RetireSource()
+    {
+        var owner = _preparedSource;
+        _preparedSource = null;
+        _source = null;
+        if (owner is not null)
+            _sourceRetirement = Task.WhenAll(_sourceRetirement, StartRetirement(owner.DisposeAsync));
     }
 
     /// <summary>Reports a storage failure while preserving the browser's chosen layout.</summary>
@@ -288,7 +306,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         _containerJob.Cancel();
         _previewJob.Cancel();
         _thumbnails?.ClearSession();
-        _source = null;
+        RetireSource();
         _sources.Clear();
         _catalogue = [];
         _selected = null;
@@ -395,44 +413,11 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
 
         var source = row.Source;
         var includeRecovered = RecoveredCheckBox.IsChecked == true && !source.IsLooseFiles;
-
+        await using var lease = _folder?.AcquireCurrent();
+        if (lease is null || lease.Snapshot.CancellationToken != _sourceCancellation) return;
         await _containerJob.RunAsync(
-            _ => ReadSource(source, includeRecovered),
-            result => PresentSource(source, result, status), _sourceCancellation);
-    }
-
-    /// <summary>Opens a canvas source, optionally recovers its nonduplicate entries, and sorts its references.</summary>
-    /// <param name="source">The selected container or loose-image group.</param>
-    /// <param name="includeRecovered">Whether explicit recovery contributes entries for an OMT container.</param>
-    /// <returns>The opened decoder and sorted reference list; invalid recovery retains the source's live entries.</returns>
-    private static (ITextureSource Source, IReadOnlyList<CanvasRef> Items) ReadSource(
-        CanvasSource source, bool includeRecovered)
-    {
-        var opened = source.Open();
-        if (opened is not OmtTextureSource container)
-        {
-            return (opened, CanvasSourceRow.Sorted(source.Live));
-        }
-
-        var items = source.Live.AsEnumerable();
-
-        if (includeRecovered)
-        {
-            try
-            {
-                // A carved payload identical to a live chunk is a stale copy left by a rewrite, not a
-                // recovery, so showing both would only duplicate the tile.
-                items = items.Concat(
-                    CanvasCatalog.Recover(source.Path, container.Container)
-                        .Where(item => !item.IsDuplicateOfLiveChunk));
-            }
-            catch (Exception ex) when (ex is InvalidDataException or IOException)
-            {
-                // A container that will not carve still shows its live images.
-            }
-        }
-
-        return (opened, CanvasSourceRow.Sorted(items));
+            token => Task.Run(() => TextureSourcePreparation.Read(source, includeRecovered, token), token),
+            result => PresentSource(source, result, status), lease.Snapshot.CancellationToken);
     }
 
     /// <summary>Starts thumbnail decoding before exposing the new source's tile objects to shared filtering.</summary>
@@ -440,19 +425,11 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     /// <param name="result">The opened decoder and its indexed or explicitly recovered references.</param>
     /// <param name="status">Captured source and container-selection authority.</param>
     private void PresentSource(
-        CanvasSource source, (ITextureSource Source, IReadOnlyList<CanvasRef> Items) result, IWindowWorkflowServices status)
+        CanvasSource source, TextureSourcePreparation result, IWindowWorkflowServices status)
     {
-        _source = result.Source;
-        _previewItem = null;
-        _selected = null;
-        _selectedImage = null;
-        _previewJob.Cancel();
-        Preview.Clear();
-        DetailsPane.Clear();
-        ExportSelectedButton.IsEnabled = false;
-        _items =
+        List<CanvasGalleryItem> items =
         [
-            .. result.Items.Select(item => new CanvasGalleryItem
+            .. CanvasSourceRow.Sorted(result.Items).Select(item => new CanvasGalleryItem
             {
                 Reference = item,
                 DisplayName = item.Origin == CanvasOrigin.LooseFile ? Path.GetFileName(item.SourcePath) : item.Name,
@@ -460,28 +437,73 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             })
         ];
 
-        // The session must exist before any tile is realized, or the first screenful never decodes.
         var thumbnailSource = result.Source;
         var omtThumbnails = thumbnailSource is OmtTextureSource omt
             ? new OmtThumbnailProducer(omt, _thumbnailCache) : null;
-        _thumbnails?.BeginSession((reference, cellPixels, token) =>
+        _previewJob.Cancel();
+        try
         {
-            token.ThrowIfCancellationRequested();
-            try
+            // Retire old thumbnail workers before releasing their source, and start the new
+            // session before realizing any tiles. In-flight preview reads retain their own admission.
+            _thumbnails?.BeginSession((reference, cellPixels, token) =>
             {
-                if (omtThumbnails is not null) return omtThumbnails.Produce(reference, cellPixels, token);
-                var image = CanvasThumbnailer.Fit(thumbnailSource.Decode(reference), cellPixels);
-                return new Slfx77.Multitool.Core.Media.DecodedImage(image.Width, image.Height, image.Rgba);
-            }
-            catch (Exception error) when (LooseImageFile.IsDecodeFailure(error)) { return null; }
-        }, _sourceCancellation);
-        _filter.ReplaceItems(_items);
-        ApplyFilter();
+                token.ThrowIfCancellationRequested();
+                try
+                {
+                    if (omtThumbnails is not null) return omtThumbnails.Produce(reference, cellPixels, token);
+                    var image = CanvasThumbnailer.Fit(DecodeSource(thumbnailSource, reference, token), cellPixels);
+                    return new Slfx77.Multitool.Core.Media.DecodedImage(image.Width, image.Height, image.Rgba);
+                }
+                catch (Exception error) when (LooseImageFile.IsDecodeFailure(error)) { return null; }
+            }, _sourceCancellation);
+            RetireSource();
+            _preparedSource = result;
+            _source = result.Source;
+            _previewItem = null;
+            _selected = null;
+            _selectedImage = null;
+            Preview.Clear();
+            DetailsPane.Clear();
+            ExportSelectedButton.IsEnabled = false;
+            _items = items;
+            _filter.ReplaceItems(_items);
+            ApplyFilter();
 
-        var recovered = result.Items.Count(item => item.Origin == CanvasOrigin.Recovered);
-        status.SetStatus(recovered > 0
-            ? $"{source.DisplayName}: {result.Items.Count} image(s), {recovered} recovered."
-            : $"{source.DisplayName}: {result.Items.Count} image(s).");
+            var recovered = result.Items.Count(item => item.Origin == CanvasOrigin.Recovered);
+            status.SetStatus(recovered > 0
+                ? $"{source.DisplayName}: {result.Items.Count} image(s), {recovered} recovered."
+                : $"{source.DisplayName}: {result.Items.Count} image(s).");
+        }
+        catch
+        {
+            // Failed adoption leaves ownership with OwnedPreparation; detach every retained
+            // callback before that owner releases the result.
+            _previewJob.Cancel();
+            try { _thumbnails?.ClearSession(); }
+            finally
+            {
+                if (ReferenceEquals(_preparedSource, result))
+                {
+                    _preparedSource = null;
+                    _source = null;
+                }
+            }
+            throw;
+        }
+    }
+
+    /// <summary>Decodes a canvas with bounded container cancellation and cancellation boundaries for loose images.</summary>
+    /// <param name="source">The decoder retained by the active preparation.</param>
+    /// <param name="reference">The selected source occurrence.</param>
+    /// <param name="cancellationToken">The preview or thumbnail request lifetime.</param>
+    /// <returns>Decoded pixels owned by the caller.</returns>
+    private static CanvasImage DecodeSource(ITextureSource source, CanvasRef reference, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var image = source is OmtTextureSource container
+            ? container.Decode(reference, cancellationToken) : source.Decode(reference);
+        cancellationToken.ThrowIfCancellationRequested();
+        return image;
     }
 
     /// <summary>Applies the shared toolbar's query without changing source discovery or the active preview.</summary>
@@ -562,7 +584,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             var snapshot = lease.Snapshot;
             Preview.SetLoading(true);
             await _previewJob.RunAsync(
-                _ => source.Decode(reference),
+                token => DecodeSource(source, reference, token),
                 image => ShowPreview(reference, image, snapshot), snapshot.CancellationToken);
         }
         catch (Exception ex)

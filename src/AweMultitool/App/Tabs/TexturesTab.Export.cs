@@ -1,14 +1,13 @@
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Operations;
-using AweMultitool.Core.Formats.Omt;
 using Microsoft.UI.Xaml;
 
 namespace AweMultitool;
 
 /// <summary>
-///     The export pane writes images through <see cref="OmtAssetWriter" />, so
-///     the tree matches what the <c>canvas</c> verb produces.
+///     The export pane runs captured images through the shared job and PNG publication path,
+///     retaining the same output tree as the <c>canvas</c> verb.
 /// </summary>
 public sealed partial class TexturesTab
 {
@@ -83,8 +82,8 @@ public sealed partial class TexturesTab
         var folder = await Workflow.Window.PickFolderAsync();
         if (folder is null || _disposed || Workflow.IsClosing) return;
 
-        // Preserve source grouping, occurrence ordering, and one managed container cache per job.
-        var cache = new TextureSourceCache();
+        // Keep the batch's independent handle cache alive until the shared job has drained.
+        await using var cache = new TextureSourceCache();
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var ordered = items
             .OrderBy(item => item.SourcePath, StringComparer.OrdinalIgnoreCase)
@@ -92,7 +91,7 @@ public sealed partial class TexturesTab
             .Select(item => new TextureExportRequest(item, folder, cache, taken, preparedImage));
         var request = new SequentialOperationRequest<TextureExportRequest, bool>(ordered);
         var export = _export ?? throw new InvalidOperationException("The texture export presenter has not been bound to its window.");
-        var presentation = await export.RunAsync(request, cancellationToken: CancellationToken.None);
+        var presentation = await export.RunAsync(request, inputOwner: cache, cancellationToken: CancellationToken.None);
         if (_disposed || Workflow.IsClosing) return;
         presentation.ThrowIfUnreportedFailure(error => preparedImage is null && error is
             IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException);

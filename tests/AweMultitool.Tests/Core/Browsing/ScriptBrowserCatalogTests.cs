@@ -9,6 +9,8 @@ namespace AweMultitool.Tests.Core.Browsing;
 /// <summary>Checks actual mixed script discovery, retained source identity and hashes without a native browser or corpus.</summary>
 public sealed class ScriptBrowserCatalogTests
 {
+    private static readonly string[] ExpectedTableNames =
+        ["alpha.sb3", "same.sb2", "same.sb2", "same.SB3", "talk.Sd2", "zulu.SBT"];
     /// <summary>All table extensions and duplicate filenames retain their paths, content hashes and existing filename ordering.</summary>
     [Fact]
     public void ScanRetainsMixedCatalogOccurrencesAndExactHashes()
@@ -25,7 +27,7 @@ public sealed class ScriptBrowserCatalogTests
 
         var result = ScriptBrowserCatalog.Scan(directory.Root, TestContext.Current.CancellationToken);
 
-        Assert.Equal(new[] { "alpha.sb3", "same.sb2", "same.sb2", "same.SB3", "talk.Sd2", "zulu.SBT" },
+        Assert.Equal(ExpectedTableNames,
             result.Tables.Select(static table => table.Table.Name));
         Assert.Equal(expected.Count, result.Tables.Select(static table => table.Path).Distinct(StringComparer.Ordinal).Count());
         foreach (var source in result.Tables)

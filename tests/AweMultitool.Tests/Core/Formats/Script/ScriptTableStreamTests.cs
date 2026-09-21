@@ -7,6 +7,7 @@ namespace AweMultitool.Tests.Core.Formats.Script;
 /// <summary>Checks bounded borrowed-stream decoding against authored bytes and the existing span parser.</summary>
 public sealed class ScriptTableStreamTests
 {
+    private static readonly string[] TypographyFields = ["café’…–", "", ""];
     /// <summary>Short reads preserve dialogue classification, Windows-1252 typography, fields and the exact raw-byte hash.</summary>
     /// <param name="chunkSize">The largest chunk the borrowed stream supplies to a single read.</param>
     /// <param name="dialogue">Whether the authored first row declares dialogue columns.</param>
@@ -26,7 +27,7 @@ public sealed class ScriptTableStreamTests
         AssertTablesEqual(ScriptTableFile.Parse(bytes, "authored.sbt"), result.Table);
         Assert.Equal(dialogue ? ScriptTableKind.Dialogue : ScriptTableKind.Script, result.Table.Kind);
         Assert.Equal("café’…–\t\t", result.Table.Lines[1].Text);
-        Assert.Equal(new[] { "café’…–", "", "" }, result.Table.Lines[1].Fields);
+        Assert.Equal(TypographyFields, result.Table.Lines[1].Fields);
         Assert.True(result.Table.Lines[1].EndsWithNewLine);
         Assert.False(result.Table.Lines[2].EndsWithNewLine);
         Assert.False(result.Table.Lines[3].EndsWithNewLine);

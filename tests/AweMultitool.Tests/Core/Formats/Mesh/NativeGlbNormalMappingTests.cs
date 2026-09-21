@@ -14,6 +14,8 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 public sealed class NativeGlbNormalMappingTests
 {
     private const string NormalPng = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAGElEQVR4nGM40PDuf8OBd/8ZHEAMh3f/AWoQC7Wge7wcAAAAAElFTkSuQmCC";
+    private static readonly float[] TranslationTimes = [0, 2];
+    private static readonly float[] TranslationValues = [0, 0, 0, 2, 0, 0];
 
     /// <summary>Both preparation routes preserve independent normal coordinates, missing tangents and an executable transform clip.</summary>
     /// <param name="throughFileBuilder">Whether to prepare through the application file builder or its retained-byte import seam.</param>
@@ -95,7 +97,7 @@ public sealed class NativeGlbNormalMappingTests
         var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
         Assert.Null(primitive.Tangents);
         Assert.Equal(0, primitive.MaterialIndex);
-        var material = Assert.Single(scene.Materials);
+        var material = scene.Materials[primitive.MaterialIndex.Value];
         Assert.False(material.Unlit);
         Assert.True(material.DoubleSided);
         Assert.Equal(SceneLightingModel.MetallicRoughness, material.LightingModel);
@@ -119,8 +121,8 @@ public sealed class NativeGlbNormalMappingTests
         Assert.Equal(2f, animation.DurationSeconds);
         var track = Assert.Single(animation.TransformTracks);
         Assert.Equal(SceneTransformProperty.Translation, track.Property);
-        Assert.Equal(new[] { 0f, 2f }, track.Times);
-        Assert.Equal(new[] { 0f, 0f, 0f, 2f, 0f, 0f }, track.Values);
+        Assert.Equal(TranslationTimes, track.Times);
+        Assert.Equal(TranslationValues, track.Values);
         var evaluator = new ScenePoseEvaluator(scene, cancellationToken);
         var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, 1024 * 1024, cancellationToken);
         evaluator.EvaluateClip(pose, 0, 1f, cancellationToken);

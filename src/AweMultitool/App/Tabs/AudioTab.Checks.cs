@@ -109,7 +109,11 @@ public sealed partial class AudioTab
             var items = _checks.CaptureSelected();
             await ExportAsync(items, lease.Snapshot);
         }
-        catch (OperationCanceledException) when (!HasCurrentChecks) { }
+        catch (OperationCanceledException) when (!HasCurrentChecks)
+        {
+            // The retired catalog no longer owns status or an admissible checked export.
+            return;
+        }
         catch (Exception error) { status.ReportFailure(nameof(AudioTab), error); }
     }
 }

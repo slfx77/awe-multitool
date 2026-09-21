@@ -1,3 +1,4 @@
+using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Images;
 using Microsoft.Win32.SafeHandles;
 using Slfx77.Multitool.Core.IO;

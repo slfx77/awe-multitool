@@ -1,7 +1,6 @@
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
-using AweMultitool.Core.Formats.Omt;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Media.Images;
@@ -34,6 +33,24 @@ internal sealed class TextureExportOperation : IExecutableOperation<TextureExpor
     public static CanvasImage ExecutePayload(ReadOnlySpan<byte> payload, string name, string directory) =>
         WriteImage(OmCvDecoder.Decode(payload, name), name, directory);
 
+    /// <summary>Decodes a bounded borrowed canvas stream and publishes PNG through the shared cancellable writer.</summary>
+    /// <param name="payload">A readable, seekable range positioned at the canvas signature; it remains caller-owned.</param>
+    /// <param name="name">The planned output name without the appended PNG extension.</param>
+    /// <param name="directory">The destination enforced by the existing extraction-path rules.</param>
+    /// <param name="cancellationToken">Cancels canvas reads, scanline decoding, PNG encoding and publication.</param>
+    /// <returns>The decoded pixels and metadata after the PNG is completely published.</returns>
+    /// <exception cref="OperationCanceledException">Cancellation wins before publication.</exception>
+    /// <remarks>The decoder restores the incoming stream position on success, failure or cancellation and does not
+    /// close the stream. Decode and write failures propagate unchanged for endpoint-specific reporting; committed
+    /// output remains a success if cancellation arrives after publication.</remarks>
+    public static CanvasImage ExecutePayload(Stream payload, string name, string directory,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var image = OmCvDecoder.Decode(payload, name, out _, cancellationToken);
+        return WriteImage(image, name, directory, cancellationToken);
+    }
+
     /// <summary>Decodes one loose source and writes it using the caller's captured name and directory.</summary>
     /// <param name="file">The original loose source path.</param>
     /// <param name="name">The collision-planned name without the appended PNG extension.</param>
@@ -41,7 +58,21 @@ internal sealed class TextureExportOperation : IExecutableOperation<TextureExpor
     /// <returns>The decoded pixels and metadata after a successful write.</returns>
     /// <remarks>Source, decode and write failures propagate unchanged.</remarks>
     public static CanvasImage ExecuteLoose(string file, string name, string directory) =>
-        WriteImage(LooseImageFile.Decode(file), name, directory);
+        ExecuteLoose(file, name, directory, CancellationToken.None);
+
+    /// <summary>Retains loose-image decoding while adding cancellation before decoding and during shared PNG publication.</summary>
+    /// <param name="file">The original loose source path, decoded by the existing format-sniffing policy.</param>
+    /// <param name="name">The collision-planned name without the appended PNG extension.</param>
+    /// <param name="directory">The already planned relative output directory.</param>
+    /// <param name="cancellationToken">Cancels admission and staged publication; the existing loose decoder is synchronous.</param>
+    /// <returns>The decoded pixels and metadata after a successful write.</returns>
+    /// <remarks>Source, decode and write failures propagate unchanged. No cancellation check follows publication.</remarks>
+    public static CanvasImage ExecuteLoose(string file, string name, string directory,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return WriteImage(LooseImageFile.Decode(file), name, directory, cancellationToken);
+    }
 
     /// <summary>Reserves the original name and retains the source extension on an admitted loose-file collision.</summary>
     /// <param name="name">The endpoint's original display or file stem.</param>
@@ -59,14 +90,16 @@ internal sealed class TextureExportOperation : IExecutableOperation<TextureExpor
             : name;
     }
 
-    /// <summary>Retains synchronous CLI PNG writing without changing its path or pixel policy.</summary>
+    /// <summary>Completes synchronous endpoint calls through the same staged PNG publisher used by GUI exports.</summary>
     /// <param name="image">The decoded or captured pixels.</param>
     /// <param name="name">The output name without the appended extension.</param>
     /// <param name="directory">The captured destination directory.</param>
+    /// <param name="cancellationToken">Cancels encoding and publication without replacing an existing completed output.</param>
     /// <returns>The same image after the writer completes, for endpoint metadata reporting.</returns>
-    private static CanvasImage WriteImage(CanvasImage image, string name, string directory)
+    private static CanvasImage WriteImage(CanvasImage image, string name, string directory,
+        CancellationToken cancellationToken = default)
     {
-        OmtAssetWriter.WriteCanvas(image, name, directory);
+        WriteImageAsync(image, name, directory, cancellationToken).GetAwaiter().GetResult();
         return image;
     }
 

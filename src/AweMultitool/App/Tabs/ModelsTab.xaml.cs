@@ -1,6 +1,5 @@
 using Slfx77.Multitool.WinUI.Layout;
 using System.Collections.ObjectModel;
-using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -36,9 +35,8 @@ namespace AweMultitool;
 /// </summary>
 public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 {
-    private readonly ObservableCollection<ModelThumbnailTile> _visibleTiles = [];
+    private readonly BrowserFilterController<ModelThumbnailTile> _modelFilter;
     private readonly Dictionary<ListRow, ModelThumbnailTile> _tiles = new(ReferenceEqualityComparer.Instance);
-    private readonly HashSet<ListRow> _visibleRows = new(ReferenceEqualityComparer.Instance);
     private ListRow? _selectedRow;
     private bool _updatingModelProjection;
     private ApplicationThumbnailCache? _thumbnailCache;
@@ -46,6 +44,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private Task _thumbnailRetirement = Task.CompletedTask;
     private long _thumbnailSerial;
     private DisplayLanguage? _thumbnailLanguage;
+
+    /// <summary>The shared controller's single retained collection of the original thumbnail adapters.</summary>
+    private ReadOnlyObservableCollection<ModelThumbnailTile> VisibleModelTiles => _modelFilter.VisibleItems;
 
     /// <summary>The shared native list/gallery surface; the row remains the preview identity in either mode.</summary>
     private GridView ModelList => ModelGallery.ItemsView;
@@ -57,7 +58,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         set
         {
             _selectedRow = value;
-            ModelList.SelectedItem = value is not null && _visibleRows.Contains(value) ? GetThumbnailTile(value) : null;
+            ModelList.SelectedItem = value is not null && VisibleModelTiles.Contains(GetThumbnailTile(value)) ? GetThumbnailTile(value) : null;
         }
     }
 
@@ -93,7 +94,6 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private readonly LatestOnlyJob _scanJob = new();
     private object _catalogStatusRequest = new();
     private IWindowWorkflowServices? _catalogStatus;
-    private readonly ObservableCollection<ListRow> _visible = [];
     private List<ListRow> _all = [];
     private AseCompanionIndex? _companions;
     private bool _constructed;
@@ -122,14 +122,16 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private bool _browserFallbackLoading;
     private readonly List<Exception> _previewDiagnosticFailures = [];
 
+    /// <summary>Creates one shared hierarchy projection and binds the retained list/gallery to it.</summary>
     public ModelsTab()
     {
+        _modelFilter = new BrowserFilterController<ModelThumbnailTile>(ModelSearchFields, KnownModelChildren,
+            static tile => tile.Row is ContainerEntry { IsExpanded: true });
         InitializeComponent();
         ModelGallery.ViewMode = BrowserViewMode.List;
-        ModelList.ItemsSource = _visibleTiles;
+        ModelList.ItemsSource = VisibleModelTiles;
         AutomationProperties.SetAutomationId(ModelList, "ModelList");
         ModelList.SelectionChanged += ModelList_SelectionChanged;
-        _visible.CollectionChanged += ModelProjectionChanged;
         ModelGallery.ThumbnailRequested += ModelThumbnailRequested;
         SearchToolbar.SearchChanged += Filter_TextChanged;
         SearchToolbar.SettingsFailed += ModelViewSettingsFailed;
@@ -341,7 +343,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _disposed = true;
         ++_thumbnailSerial;
         ModelList.SelectionChanged -= ModelList_SelectionChanged;
-        _visible.CollectionChanged -= ModelProjectionChanged;
+        _modelFilter.Dispose();
         ModelGallery.ThumbnailRequested -= ModelThumbnailRequested;
         SearchToolbar.SearchChanged -= Filter_TextChanged;
         SearchToolbar.SettingsFailed -= ModelViewSettingsFailed;
@@ -590,7 +592,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _companions = null;
         _modelRoot = null;
         SelectedRow = null;
-        _visible.Clear();
+        _modelFilter.ReplaceItems(Array.Empty<ModelThumbnailTile>());
         _tiles.Clear();
         ExportAllButton.IsEnabled = false;
         var clearTask = ClearPreviewAndExportAsync();
@@ -834,38 +836,6 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         return tile;
     }
 
-    /// <summary>Projects only changed rows into the shared gallery, preserving focus when search hides its tile.</summary>
-    /// <param name="sender">The retained visible-row projection.</param><param name="args">One ordered collection change.</param>
-    private void ModelProjectionChanged(object? sender, NotifyCollectionChangedEventArgs args)
-    {
-        _updatingModelProjection = true;
-        try
-        {
-            if (args.Action == NotifyCollectionChangedAction.Reset) { _visibleTiles.Clear(); _visibleRows.Clear(); }
-            else if (args.Action == NotifyCollectionChangedAction.Move)
-                _visibleTiles.Move(args.OldStartingIndex, args.NewStartingIndex);
-            else
-            {
-                if (args.OldItems is not null)
-                    for (var i = 0; i < args.OldItems.Count; i++)
-                    {
-                        _visibleRows.Remove((ListRow)args.OldItems[i]!);
-                        _visibleTiles.RemoveAt(args.OldStartingIndex);
-                    }
-                if (args.NewItems is not null)
-                    for (var i = 0; i < args.NewItems.Count; i++)
-                    {
-                        var row = (ListRow)args.NewItems[i]!;
-                        _visibleRows.Add(row);
-                        _visibleTiles.Insert(args.NewStartingIndex + i, GetThumbnailTile(row));
-                    }
-            }
-            ModelList.SelectedItem = _selectedRow is not null && _visibleRows.Contains(_selectedRow)
-                ? GetThumbnailTile(_selectedRow) : null;
-        }
-        finally { _updatingModelProjection = false; }
-    }
-
     /// <summary>Queues only currently realized thumbnail artwork; list mode does not create a renderer per row.</summary>
     /// <param name="sender">The shared gallery.</param><param name="tile">The exact realized adapter item.</param>
     private void ModelThumbnailRequested(object? sender, ThumbnailTile tile)
@@ -917,7 +887,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             _thumbnailSession = new ModelThumbnailSession(DispatcherQueue, scale, root, _thumbnailCache, lease, token);
             lease = null;
             if (ModelGallery.ViewMode == BrowserViewMode.Thumbnails)
-                foreach (var tile in _visibleTiles)
+                foreach (var tile in VisibleModelTiles)
                     if (tile.IsRealized) _thumbnailSession.Request(tile);
         }
         finally { if (lease is not null) await lease.DisposeAsync(); }
@@ -940,15 +910,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         var next = new ModelThumbnailTile(entry, request, ThumbnailText);
         next.RefreshMetadata(ThumbnailStrings);
         _tiles[entry] = next;
-        var index = _visibleTiles.IndexOf(previous);
-        if (index < 0) return;
-        _updatingModelProjection = true;
-        try
-        {
-            _visibleTiles[index] = next;
-            if (ReferenceEquals(_selectedRow, entry)) ModelList.SelectedItem = next;
-        }
-        finally { _updatingModelProjection = false; }
+        ApplyFilter();
     }
 
     /// <summary>Changes source visibility without changing the selected model's preview or export preparation.</summary>
@@ -961,90 +923,72 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
     }
 
+    /// <summary>Refreshes shared hierarchy visibility while retaining preview focus and prepared export input.</summary>
+    /// <remarks>Search only sees already indexed children; expanding a source is the explicit I/O action.</remarks>
     private void ApplyFilter()
     {
-        var filter = SearchToolbar.Query;
-        _visible.Clear();
-
-        foreach (var entry in _all)
+        _updatingModelProjection = true;
+        try
         {
-            if (entry is ContainerEntry { IsExpanded: true } container)
-            {
-                var children = LoadChildren(container);
-                var parentMatches = MatchesModelFilter(entry, filter);
-                var matches = parentMatches ? children : children.Where(child => MatchesModelFilter(child, filter)).ToList();
-                if (!parentMatches && matches.Count == 0) continue;
-                _visible.Add(entry);
-                foreach (var child in matches) _visible.Add(child);
-            }
-            else if (MatchesModelFilter(entry, filter)) _visible.Add(entry);
+            _modelFilter.ReplaceItems(_all.Select(GetThumbnailTile));
+            _modelFilter.SetFilter(SearchToolbar.Query);
+            ModelList.SelectedItem = _selectedRow is not null &&
+                VisibleModelTiles.Contains(GetThumbnailTile(_selectedRow)) ? GetThumbnailTile(_selectedRow) : null;
         }
+        finally { _updatingModelProjection = false; }
     }
 
-    /// <summary>Searches the available row metadata without reading or expanding previously unopened sources.</summary>
-    /// <param name="row">The already indexed model or container.</param><param name="query">The user's visibility-only query.</param>
-    /// <returns>Whether a name, path, format summary or known source identifier matches.</returns>
-    private static bool MatchesModelFilter(ListRow row, string query)
+    /// <summary>Supplies cached shape adapters without opening or expanding any source during filtering.</summary>
+    /// <param name="tile">The original container or model adapter.</param>
+    /// <returns>Stable child tile identities in the container's existing order, or an empty leaf.</returns>
+    private IReadOnlyList<ModelThumbnailTile> KnownModelChildren(ModelThumbnailTile tile) =>
+        tile.Row is ContainerEntry { CachedChildren: { } children }
+            ? children.Select(GetThumbnailTile).ToArray() : Array.Empty<ModelThumbnailTile>();
+
+    /// <summary>Supplies existing model metadata to Shared's ordinal, literal browser search.</summary>
+    /// <param name="tile">The existing row whose source and preview identity remain unchanged.</param>
+    /// <returns>Names, format summary, source path and applicable native identifiers.</returns>
+    private static IEnumerable<string?> ModelSearchFields(ModelThumbnailTile tile)
     {
-        if (string.IsNullOrWhiteSpace(query)) return true;
-        if (row.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-            row.Summary.Contains(query, StringComparison.OrdinalIgnoreCase)) return true;
-        return row switch
+        var row = tile.Row;
+        yield return row.DisplayName;
+        yield return row.Summary;
+        if (row is ModelEntry model)
         {
-            ModelEntry model => model.Path.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                (model.EngineClass?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                (model.CharacterBinding?.Code.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                (model.ChunkId >= 0 && model.ChunkId.ToString(CultureInfo.InvariantCulture).Contains(query, StringComparison.Ordinal)),
-            ContainerEntry container => container.Path.Contains(query, StringComparison.OrdinalIgnoreCase),
-            _ => false
-        };
+            yield return model.Path;
+            yield return model.EngineClass;
+            yield return model.CharacterBinding?.Code;
+            if (model.ChunkId >= 0) yield return model.ChunkId.ToString(CultureInfo.InvariantCulture);
+        }
+        else if (row is ContainerEntry container) yield return container.Path;
     }
 
-    /// <summary>Splices a container's shapes in below it, or takes them back out.</summary>
+    /// <summary>Toggles the retained container state and reapplies the current shared search projection.</summary>
+    /// <param name="container">The visible source heading selected by the existing list/gallery action.</param>
     private void ToggleContainer(ContainerEntry container)
     {
-        var index = _visible.IndexOf(container);
-        if (index < 0)
-        {
-            return;
-        }
-
-        if (container.IsExpanded)
-        {
-            while (index + 1 < _visible.Count && _visible[index + 1] is ModelEntry { IsChild: true })
-            {
-                _visible.RemoveAt(index + 1);
-            }
-
-            container.IsExpanded = false;
-            return;
-        }
-
-        var children = LoadChildren(container);
-        for (var i = 0; i < children.Count; i++)
-        {
-            _visible.Insert(index + 1 + i, children[i]);
-        }
-
-        container.IsExpanded = true;
+        if (!VisibleModelTiles.Contains(GetThumbnailTile(container))) return;
+        if (!container.IsExpanded) LoadChildren(container);
+        container.IsExpanded = !container.IsExpanded;
+        ApplyFilter();
     }
 
     /// <summary>Refreshes the selected model and keeps any failure attached to the admitted request.</summary>
     /// <param name="sender">The selection or preview option control.</param><param name="e">The native control event.</param>
     private async void ModelList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_updatingModelProjection || _disposed) return;
-        _selectedRow = (ModelList.SelectedItem as ModelThumbnailTile)?.Row;
-        if (_selectingModelSource) return;
+        if (_updatingModelProjection || _modelFilter.IsUpdating || _disposed) return;
+        var selected = (ModelList.SelectedItem as ModelThumbnailTile)?.Row;
+        if (_selectingModelSource) { _selectedRow = selected; return; }
+        if (selected is not ContainerEntry) _selectedRow = selected;
         IWindowWorkflowServices? status = null;
         try
         {
             status = CaptureSelectionStatus();
-            if (SelectedRow is ContainerEntry container)
+            if (selected is ContainerEntry container)
             {
-                // A container is a heading, not something to preview.
+                // Expansion changes visibility; the current preview and its preparation remain owned.
                 ToggleContainer(container);
-                SelectedRow = null;
                 return;
             }
 

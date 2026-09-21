@@ -1,7 +1,9 @@
+using System.Buffers.Binary;
 using AweMultitool.CLI;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Operations;
 using AweMultitool.Tests.Core.Formats.Canvas;
+using AweMultitool.Tests.Core.Formats.Archives;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Spectre.Console;
@@ -12,6 +14,46 @@ namespace AweMultitool.Tests.CLI;
 [Collection(GrannyCommandConsoleScope.Name)]
 public sealed class CanvasCommandExportTests
 {
+    /// <summary>A failed live canvas cannot consume bytes beyond its recorded range or suppress the following valid image.</summary>
+    /// <param name="truncatedRange">Whether intact adjacent payload bytes lie outside the first entry's declared extent.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ContainerFailureRetainsFollowingOutputAndHonorsDeclaredLeafRange(bool truncatedRange)
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var first = fixture.Payload.ToArray();
+        if (!truncatedRange) "bad!"u8.CopyTo(first);
+        var container = StreamingOmtCarverFixture.Container(
+            [(32, first, true), (128, fixture.Payload, true)]);
+        var directory = BinaryPrimitives.ReadInt32BigEndian(container.AsSpan(4));
+        "Canv"u8.CopyTo(container.AsSpan(directory + 4));
+        container[directory + 25] = (byte)'a';
+        container[directory + 39] = (byte)'b';
+        if (truncatedRange)
+        {
+            BinaryPrimitives.WriteInt32BigEndian(container.AsSpan(directory + 20), first.Length - 1);
+            Assert.Equal(fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken).Rgba,
+                OmCvDecoder.Decode(container.AsSpan(32, first.Length)).Rgba);
+        }
+        var input = Path.Combine(fixture.Root, "bank.omt");
+        File.WriteAllBytes(input, container);
+        var output = Path.Combine(fixture.Root, "output");
+
+        var result = Capture(() => CanvasCommand.Execute(input, output, true,
+            cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("a:", result.Output, StringComparison.Ordinal);
+        Assert.Contains("b 3x2 32bpp", result.Output, StringComparison.Ordinal);
+        Assert.Contains("Decoded 1 image(s), 1 failed", result.Output, StringComparison.Ordinal);
+        var destination = Path.Combine(output, "bank", "b.png");
+        AssertPixels(destination, fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken));
+        Assert.Equal(destination, Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories)));
+        using var exclusive = File.Open(input, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        Assert.Equal(container.Length, exclusive.Length);
+    }
+
     /// <summary>A raw file keeps flat CLI output while the operation honors a caller-selected nested destination.</summary>
     [Fact]
     public void RawPayloadUsesCapturedDestinationAndKeepsCliMetadata()

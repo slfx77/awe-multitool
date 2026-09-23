@@ -216,167 +216,55 @@ internal static class Gr2TextureDecoder
     ///     Decodes one S3TC level. Granny's reflected <c>Stride</c> is the uncompressed pixel
     ///     width for these textures, so compressed row pitch is derived from the 4-by-4 block geometry.
     /// </summary>
+    /// <param name="name">The source label retained in the resulting texture and diagnostics.</param>
+    /// <param name="width">The positive decoded width, within the existing Granny dimension limit.</param>
+    /// <param name="height">The positive decoded height, within the existing Granny dimension limit.</param>
+    /// <param name="subFormat">Granny's opaque BC1, one-bit-alpha BC1, BC2 or BC3 identifier.</param>
+    /// <param name="pixels">The exact borrowed block payload, unchanged by decoding.</param>
+    /// <param name="cancellationToken">Cancels shared pixel decoding and PNG publication.</param>
+    /// <returns>PNG pixels and transparency flags for this authored mip level.</returns>
+    /// <exception cref="InvalidDataException">Dimensions or the stored block count are invalid.</exception>
+    /// <exception cref="NotSupportedException">The Granny subformat is not implemented.</exception>
+    /// <exception cref="OperationCanceledException">The caller canceled preparation.</exception>
     public static ModelTexture DecodeS3tc(
         string name, int width, int height, int subFormat, ReadOnlySpan<byte> pixels, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(name);
         cancellationToken.ThrowIfCancellationRequested();
         var length = RgbaLength(width, height, name);
-        var blockBytes = ValidateS3tcPayload(name, width, height, subFormat, pixels.Length);
-        var rgba = new byte[length];
-        var blocksWide = checked((width + 3) / 4);
-        var blocksHigh = checked((height + 3) / 4);
-        Span<uint> colours = stackalloc uint[4];
-        Span<byte> alpha = stackalloc byte[16];
-        var source = 0;
-        for (var blockY = 0; blockY < blocksHigh; blockY++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            for (var blockX = 0; blockX < blocksWide; blockX++, source += blockBytes)
-            {
-                if ((blockX & 255) == 0) cancellationToken.ThrowIfCancellationRequested();
-                var block = pixels.Slice(source, blockBytes);
-                var colourOffset = subFormat is 2 or 3 ? 8 : 0;
-                DecodeColours(block[colourOffset..], subFormat != 1, colours);
-
-                switch (subFormat)
-                {
-                    case 2:
-                        DecodeDxt3Alpha(block, alpha);
-                        break;
-                    case 3:
-                        DecodeDxt5Alpha(block, alpha);
-                        break;
-                    default:
-                        alpha.Fill(byte.MaxValue);
-                        break;
-                }
-
-                var colourIndices = ReadUInt32(block, colourOffset + 4);
-                for (var pixel = 0; pixel < 16; pixel++)
-                {
-                    var localX = pixel & 3;
-                    var localY = pixel >> 2;
-                    var x = blockX * 4 + localX;
-                    var y = blockY * 4 + localY;
-                    if (x >= width || y >= height)
-                    {
-                        continue;
-                    }
-
-                    var colour = colours[(int)((colourIndices >> (pixel * 2)) & 3)];
-                    var target = (y * width + x) * ComponentCount;
-                    rgba[target] = (byte)colour;
-                    rgba[target + 1] = (byte)(colour >> 8);
-                    rgba[target + 2] = (byte)(colour >> 16);
-                    rgba[target + 3] = subFormat == 1 && colour >> 24 == 0
-                        ? (byte)0
-                        : alpha[pixel];
-                }
-            }
-        }
-
-        return CreateTexture(name, width, height, rgba, cancellationToken);
+        ValidateS3tcPayload(name, width, height, subFormat, pixels.Length);
+        var decoded = S3tcDecoder.Decode(pixels, width, height, GetS3tcFormat(name, subFormat),
+            length, cancellationToken);
+        return CreateTexture(name, width, height, decoded.Pixels, cancellationToken);
     }
 
     /// <summary>Requires the exact block-compressed byte count, including the final edge blocks of a lower level.</summary>
-    private static int ValidateS3tcPayload(string name, int width, int height, int subFormat, int payloadLength)
+    /// <param name="name">The original source label used in diagnostics.</param>
+    /// <param name="width">The already admitted mip width.</param>
+    /// <param name="height">The already admitted mip height.</param>
+    /// <param name="subFormat">The reflected Granny S3TC encoding.</param>
+    /// <param name="payloadLength">The complete borrowed mip payload length.</param>
+    /// <exception cref="InvalidDataException">The stored payload has missing or trailing bytes.</exception>
+    /// <exception cref="NotSupportedException">The reflected subformat has no shared decoder mapping.</exception>
+    private static void ValidateS3tcPayload(string name, int width, int height, int subFormat, int payloadLength)
     {
-        var blockBytes = subFormat switch
-        {
-            0 or 1 => 8, 2 or 3 => 16,
-            _ => throw new NotSupportedException($"'{name}': Granny S3TC subformat {subFormat} is not implemented.")
-        };
-        var required = ((long)width + 3) / 4 * (((long)height + 3) / 4) * blockBytes;
+        var required = S3tcDecoder.GetEncodedLength(width, height, GetS3tcFormat(name, subFormat));
         if (payloadLength != required) throw Invalid(name, $"S3TC mip has {payloadLength} bytes, expected {required}");
-        return blockBytes;
     }
 
-    private static void DecodeColours(ReadOnlySpan<byte> block, bool forceFourColours, Span<uint> colours)
+    /// <summary>Maps Granny's reflected subformat to an explicit shared block color and alpha policy.</summary>
+    /// <param name="name">The source label retained in existing unsupported-format diagnostics.</param>
+    /// <param name="subFormat">Granny's original numeric S3TC subformat.</param>
+    /// <returns>The corresponding shared format, including forced four-color opaque BC1.</returns>
+    /// <exception cref="NotSupportedException">The reflected subformat has no implemented decoder.</exception>
+    private static S3tcFormat GetS3tcFormat(string name, int subFormat) => subFormat switch
     {
-        var colour0 = ReadUInt16(block, 0);
-        var colour1 = ReadUInt16(block, 2);
-        colours[0] = ExpandRgb565(colour0) | 0xff000000u;
-        colours[1] = ExpandRgb565(colour1) | 0xff000000u;
-
-        if (forceFourColours || colour0 > colour1)
-        {
-            colours[2] = Interpolate(colours[0], colours[1], 2, 1, 3) | 0xff000000u;
-            colours[3] = Interpolate(colours[0], colours[1], 1, 2, 3) | 0xff000000u;
-        }
-        else
-        {
-            colours[2] = Interpolate(colours[0], colours[1], 1, 1, 2) | 0xff000000u;
-            colours[3] = 0;
-        }
-    }
-
-    private static void DecodeDxt3Alpha(ReadOnlySpan<byte> block, Span<byte> alpha)
-    {
-        for (var pixel = 0; pixel < 16; pixel++)
-        {
-            var nibble = (block[pixel >> 1] >> ((pixel & 1) * 4)) & 0x0f;
-            alpha[pixel] = (byte)(nibble * 17);
-        }
-    }
-
-    private static void DecodeDxt5Alpha(ReadOnlySpan<byte> block, Span<byte> alpha)
-    {
-        Span<byte> palette = stackalloc byte[8];
-        palette[0] = block[0];
-        palette[1] = block[1];
-        if (palette[0] > palette[1])
-        {
-            for (var index = 1; index <= 6; index++)
-            {
-                palette[index + 1] = (byte)(((7 - index) * palette[0] + index * palette[1]) / 7);
-            }
-        }
-        else
-        {
-            for (var index = 1; index <= 4; index++)
-            {
-                palette[index + 1] = (byte)(((5 - index) * palette[0] + index * palette[1]) / 5);
-            }
-
-            palette[6] = 0;
-            palette[7] = byte.MaxValue;
-        }
-
-        ulong indices = 0;
-        for (var index = 0; index < 6; index++)
-        {
-            indices |= (ulong)block[index + 2] << (index * 8);
-        }
-
-        for (var pixel = 0; pixel < 16; pixel++)
-        {
-            alpha[pixel] = palette[(int)((indices >> (pixel * 3)) & 7)];
-        }
-    }
-
-    private static uint ExpandRgb565(ushort packed)
-    {
-        var red = (packed >> 11) & 0x1f;
-        var green = (packed >> 5) & 0x3f;
-        var blue = packed & 0x1f;
-        return (uint)((red << 3) | (red >> 2) |
-                      (((green << 2) | (green >> 4)) << 8) |
-                      (((blue << 3) | (blue >> 2)) << 16));
-    }
-
-    private static uint Interpolate(uint first, uint second, int firstWeight, int secondWeight, int divisor)
-    {
-        uint result = 0;
-        for (var shift = 0; shift < 24; shift += 8)
-        {
-            var value = (((first >> shift) & 0xff) * (uint)firstWeight +
-                         ((second >> shift) & 0xff) * (uint)secondWeight) / (uint)divisor;
-            result |= value << shift;
-        }
-
-        return result;
-    }
+        0 => S3tcFormat.Bc1FourColor,
+        1 => S3tcFormat.Bc1PunchThroughAlpha,
+        2 => S3tcFormat.Bc2,
+        3 => S3tcFormat.Bc3,
+        _ => throw new NotSupportedException($"'{name}': Granny S3TC subformat {subFormat} is not implemented.")
+    };
 
     private static byte DecodeComponent(ulong packed, int shift, int bits, byte missing)
     {
@@ -404,15 +292,22 @@ internal static class Gr2TextureDecoder
     }
 
     /// <summary>Encodes one decoded level while preserving the original top-level transparency measurement.</summary>
-    private static ModelTexture CreateTexture(string name, int width, int height, byte[] rgba, CancellationToken cancellationToken)
+    /// <param name="name">The source label retained by the encoded texture.</param>
+    /// <param name="width">The admitted decoded width.</param>
+    /// <param name="height">The admitted decoded height.</param>
+    /// <param name="rgba">Borrowed straight RGBA pixels, retained until synchronous PNG encoding finishes.</param>
+    /// <param name="cancellationToken">Cancels transparency measurement and encoding.</param>
+    /// <returns>A texture with independently owned PNG bytes and the measured alpha flags.</returns>
+    private static ModelTexture CreateTexture(string name, int width, int height, ReadOnlyMemory<byte> rgba, CancellationToken cancellationToken)
     {
+        var pixels = rgba.Span;
         var hasTransparency = false;
         var hasSoftAlpha = false;
         for (var index = 3; index < rgba.Length; index += ComponentCount)
         {
             if ((index & 4095) == 3) cancellationToken.ThrowIfCancellationRequested();
-            hasTransparency |= rgba[index] < byte.MaxValue;
-            hasSoftAlpha |= rgba[index] is > 0 and < byte.MaxValue;
+            hasTransparency |= pixels[index] < byte.MaxValue;
+            hasSoftAlpha |= pixels[index] is > 0 and < byte.MaxValue;
         }
 
         return new ModelTexture
@@ -424,17 +319,6 @@ internal static class Gr2TextureDecoder
             HasTransparency = hasTransparency,
             HasSoftAlpha = hasSoftAlpha
         };
-    }
-
-    private static ushort ReadUInt16(ReadOnlySpan<byte> bytes, int offset)
-    {
-        return (ushort)(bytes[offset] | (bytes[offset + 1] << 8));
-    }
-
-    private static uint ReadUInt32(ReadOnlySpan<byte> bytes, int offset)
-    {
-        return (uint)(bytes[offset] | (bytes[offset + 1] << 8) |
-                      (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24));
     }
 
     private static InvalidDataException Invalid(string name, string detail)

@@ -28,6 +28,42 @@ public sealed class NativeModelPreviewAdmissionTests
         Assert.Equal(new Vector3(3, 1, 0), bounds.Maximum);
     }
 
+    /// <summary>Explicit scene selection frames only its roots and leaves the immutable nonzero default unchanged.</summary>
+    [Fact]
+    public void RequestedSceneBoundsExcludeOtherPlacementsAndRejectEmptyRoots()
+    {
+        var token = TestContext.Current.CancellationToken;
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(Fixture(), out var source, out var reason, token), reason);
+        var scene = new SceneDocument(source.SourceFormat, source.Name,
+            [new SceneDefinition("duplicate", [0]), new SceneDefinition("duplicate", [1]), new SceneDefinition("empty", [])],
+            source.Nodes, source.Meshes, source.Materials, source.Images, source.Samplers, source.Animations,
+            defaultSceneIndex: 1, sourceIdentity: source.SourceIdentity, skins: source.Skins);
+
+        var left = NativeModelPreviewAdmission.Measure(scene, 0, token);
+        Assert.Equal(new Vector3(-3, -1, 0), left.Minimum);
+        Assert.Equal(new Vector3(-1, 1, 0), left.Maximum);
+        var right = NativeModelPreviewAdmission.Measure(scene, 1, token);
+        Assert.Equal(new Vector3(1, -1, 0), right.Minimum);
+        Assert.Equal(new Vector3(3, 1, 0), right.Maximum);
+        Assert.Equal(right.Minimum, NativeModelPreviewAdmission.Measure(scene, token).Minimum);
+        Assert.True(NativeGlbAdmission.TryAdmit(scene, 0, false, out reason, token), reason);
+        Assert.True(NativeGlbAdmission.TryAdmit(scene, 1, false, out reason, token), reason);
+        Assert.False(NativeGlbAdmission.TryAdmit(scene, 2, false, out reason, token));
+        Assert.Contains("geometry", reason, StringComparison.Ordinal);
+        Assert.Throws<InvalidDataException>(() => NativeModelPreviewAdmission.Measure(scene, 2, token));
+        foreach (var invalidIndex in new[] { -1, scene.Scenes.Count })
+        {
+            Assert.False(NativeGlbAdmission.TryAdmit(scene, invalidIndex, false, out reason, token));
+            Assert.Contains("scene index", reason, StringComparison.Ordinal);
+            var failure = Assert.Throws<ArgumentOutOfRangeException>(() => NativeModelPreviewAdmission.Measure(scene, invalidIndex, token));
+            Assert.Equal("sceneIndex", failure.ParamName);
+        }
+        var canceled = new CancellationToken(canceled: true);
+        Assert.Throws<OperationCanceledException>(() => NativeGlbAdmission.TryAdmit(scene, 0, false, out _, canceled));
+        Assert.Throws<OperationCanceledException>(() => NativeModelPreviewAdmission.Measure(scene, 0, canceled));
+        Assert.Equal(1, scene.DefaultSceneIndex);
+    }
+
     /// <summary>Supported alpha modes retain coverage, cutoff and face policy without flattening either placement.</summary>
     [Theory]
     [InlineData(ModelAlphaMode.Opaque, SceneAlphaMode.Opaque)]

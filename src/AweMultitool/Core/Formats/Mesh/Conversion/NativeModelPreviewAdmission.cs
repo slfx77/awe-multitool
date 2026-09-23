@@ -74,10 +74,27 @@ internal static class NativeModelPreviewAdmission
     /// <exception cref="InvalidDataException">The selected scene contains no drawable indexed geometry.</exception>
     internal static Bounds3 Measure(SceneDocument scene, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(scene);
+        return Measure(scene, scene.DefaultSceneIndex, cancellationToken);
+    }
+
+    /// <summary>Measures one requested scene's indexed rest geometry without including unrelated scene roots.</summary>
+    /// <param name="scene">The complete shared document retained by the current preview.</param>
+    /// <param name="sceneIndex">The exact original scene index requested by the viewer.</param>
+    /// <param name="cancellationToken">Cancellation during validation, sampling and measurement.</param>
+    /// <returns>Finite world bounds with ordinary geometry preferred over standalone non-sky effects.</returns>
+    /// <exception cref="ArgumentNullException">The document is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The requested scene index does not exist.</exception>
+    /// <exception cref="InvalidDataException">The source is malformed or the selected scene has no frameable indexed geometry.</exception>
+    /// <exception cref="OperationCanceledException">Measurement is canceled.</exception>
+    internal static Bounds3 Measure(SceneDocument scene, int sceneIndex, CancellationToken cancellationToken)
+    {
         var evaluator = new ScenePoseEvaluator(scene, cancellationToken);
-        var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, 128L * 1024 * 1024, cancellationToken);
+        if ((uint)sceneIndex >= (uint)scene.Scenes.Count)
+            throw new ArgumentOutOfRangeException(nameof(sceneIndex), sceneIndex, "The requested scene does not exist in the source.");
+        var pose = evaluator.CreateWorkspace(sceneIndex, 128L * 1024 * 1024, cancellationToken);
         evaluator.EvaluateRest(pose, cancellationToken);
-        return new ScenePresentationWorkspace(scene, scene.DefaultSceneIndex, cancellationToken).MeasurePreviewBounds(pose, cancellationToken) ??
+        return new ScenePresentationWorkspace(scene, sceneIndex, cancellationToken).MeasurePreviewBounds(pose, cancellationToken) ??
             throw new InvalidDataException("The native model scene has no indexed geometry outside sky subtrees.");
     }
 

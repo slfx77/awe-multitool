@@ -129,6 +129,10 @@ public sealed class NativeGlbPreparationTests
         Assert.True(NativeGlbAdmission.TryAdmit(scene, null, false, out var reason, token), reason);
         var bounds = NativeModelPreviewAdmission.Measure(scene, token);
         Assert.Equal(new Vector3(0.5f, 0.5f, 0), bounds.Center);
+        Assert.True(NativeGlbAdmission.TryAdmit(scene, 1, false, out reason, token), reason);
+        Assert.Equal(bounds.Center, NativeModelPreviewAdmission.Measure(scene, 1, token).Center);
+        Assert.False(NativeGlbAdmission.TryAdmit(scene, 0, false, out reason, token));
+        Assert.Contains("geometry", reason, StringComparison.Ordinal);
         Assert.False(NativeGlbAdmission.TryAdmit(scene, State(0, null), false, out reason, token));
         Assert.Contains("geometry", reason, StringComparison.Ordinal);
         Assert.False(NativeGlbAdmission.TryAdmit(scene, State(2, null), false, out reason, token));

@@ -78,8 +78,25 @@ internal static class NativeCapture
     /// <exception cref="NotSupportedException">An authored material capability requires the existing viewer.</exception>
     internal static void ValidateImportedMaterials(SceneDocument scene, SceneCaptureState? state, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(scene);
+        ValidateImportedMaterials(scene, state?.SceneIndex ?? scene.DefaultSceneIndex, cancellationToken);
+    }
+
+    /// <summary>Checks imported material capabilities only for draws reached from the requested scene roots.</summary>
+    /// <param name="scene">The complete immutable imported document.</param>
+    /// <param name="sceneIndex">The exact original scene index requested by the viewer.</param>
+    /// <param name="cancellationToken">The current source and scene preparation lifetime.</param>
+    /// <exception cref="ArgumentNullException">The document is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The requested scene index does not exist.</exception>
+    /// <exception cref="InvalidDataException">The document contains malformed source data.</exception>
+    /// <exception cref="NotSupportedException">A material used by the selected scene requires the existing viewer.</exception>
+    /// <exception cref="OperationCanceledException">Validation is canceled.</exception>
+    internal static void ValidateImportedMaterials(SceneDocument scene, int sceneIndex, CancellationToken cancellationToken)
+    {
         var evaluator = new ScenePoseEvaluator(scene, cancellationToken);
-        var pose = evaluator.CreateWorkspace(state?.SceneIndex ?? scene.DefaultSceneIndex, 128L * 1024 * 1024, cancellationToken);
+        if ((uint)sceneIndex >= (uint)scene.Scenes.Count)
+            throw new ArgumentOutOfRangeException(nameof(sceneIndex), sceneIndex, "The requested scene does not exist in the source.");
+        var pose = evaluator.CreateWorkspace(sceneIndex, 128L * 1024 * 1024, cancellationToken);
         evaluator.EvaluateRest(pose, cancellationToken);
         NativeSceneMaterialAdmission.Validate(pose, cancellationToken);
     }

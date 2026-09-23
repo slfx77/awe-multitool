@@ -22,16 +22,54 @@ internal static class NativeGlbAdmission
         reason = state is null ? null : NativeCaptureAdmission.ValidateState(scene, state);
         if (reason is not null) return false;
         SceneValidation.Validate(scene, cancellationToken);
+        return TryAdmitSelectedScene(scene, state?.SceneIndex ?? scene.DefaultSceneIndex,
+            captureAllClips && state is null, out reason, cancellationToken);
+    }
+
+    /// <summary>Checks one explicitly requested scene without changing the document's default or copied capture state.</summary>
+    /// <param name="scene">The complete imported shared document.</param>
+    /// <param name="sceneIndex">The exact original scene index requested by the viewer.</param>
+    /// <param name="captureAllClips">Whether the caller requires the legacy simultaneous-clip capture policy.</param>
+    /// <param name="reason">The invalid scene or unsupported presentation reason, or null on admission.</param>
+    /// <param name="cancellationToken">Source preparation cancellation.</param>
+    /// <returns>Whether the requested roots have supported, finite, frameable geometry.</returns>
+    /// <exception cref="ArgumentNullException">The document is null.</exception>
+    /// <exception cref="InvalidDataException">The document contains malformed graph, geometry or animation data.</exception>
+    /// <exception cref="OperationCanceledException">Admission is canceled.</exception>
+    internal static bool TryAdmit(SceneDocument scene, int sceneIndex, bool captureAllClips,
+        out string? reason, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        cancellationToken.ThrowIfCancellationRequested();
+        if ((uint)sceneIndex >= (uint)scene.Scenes.Count)
+        {
+            reason = $"The requested scene index {sceneIndex} does not exist in the source ({scene.Scenes.Count} scenes).";
+            return false;
+        }
+        SceneValidation.Validate(scene, cancellationToken);
+        return TryAdmitSelectedScene(scene, sceneIndex, captureAllClips, out reason, cancellationToken);
+    }
+
+    /// <summary>Applies the common pose and framing checks to a validated scene identity.</summary>
+    /// <param name="scene">The validated immutable document.</param>
+    /// <param name="sceneIndex">An existing scene index, already resolved from explicit or default selection.</param>
+    /// <param name="captureAllClips">Whether all authored clips must support simultaneous capture.</param>
+    /// <param name="reason">The unsupported presentation reason, or null on admission.</param>
+    /// <param name="cancellationToken">Cancellation during workspace construction and bounds measurement.</param>
+    /// <returns>Whether the selected scene can be presented before GPU material admission.</returns>
+    private static bool TryAdmitSelectedScene(SceneDocument scene, int sceneIndex, bool captureAllClips,
+        out string? reason, CancellationToken cancellationToken)
+    {
+        reason = null;
         try
         {
-            var sceneIndex = state?.SceneIndex ?? scene.DefaultSceneIndex;
             var presentation = new ScenePresentationWorkspace(scene, sceneIndex, cancellationToken);
             if (!presentation.HasPreviewGeometry)
             {
                 reason = "The selected GLB scene has no frameable indexed geometry.";
                 return false;
             }
-            if (captureAllClips && state is null)
+            if (captureAllClips)
                 ScenePoseEvaluator.ValidateLayers(scene, CaptureAnimationPolicy.CreateLayers(scene, 0, cancellationToken), cancellationToken);
             var evaluator = new ScenePoseEvaluator(scene, cancellationToken);
             var pose = evaluator.CreateWorkspace(sceneIndex, 128L * 1024 * 1024, cancellationToken);

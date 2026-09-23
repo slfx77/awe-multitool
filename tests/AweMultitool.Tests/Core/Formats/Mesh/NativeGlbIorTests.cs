@@ -203,7 +203,7 @@ public sealed class NativeGlbIorTests
             Assert.Single(scene.Images).CopyContent());
         Assert.Equal(new SceneSampler(SceneTextureWrap.Repeat, SceneTextureWrap.ClampToEdge,
             SceneTextureFilter.Nearest, SceneTextureFilter.Nearest), Assert.Single(scene.Samplers));
-        Assert.Equal(new[] { 0, 1, 2 }, primitive.Indices);
+        Assert.Equal<int>([0, 1, 2], primitive.Indices);
         Assert.Equal(new[] { new Vector3(-1, -1, 0), new Vector3(1, -1, 0), new Vector3(0, 1, 0) },
             primitive.Vertices.Select(vertex => vertex.Position));
         Assert.All(primitive.Vertices, vertex => Assert.Equal(new Vector2(0.5f, 0.5f), vertex.TexCoord));

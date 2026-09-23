@@ -171,7 +171,9 @@ public sealed class SceneExportOperationTests : IDisposable
         Assert.True(error is IOException or UnauthorizedAccessException, error?.ToString());
         Assert.False(await operation.ExecuteAsync(new SceneExportRequest(_entry, _root, destination, options,
             prepared, skipExpectedFailures: true), token));
-        Assert.Equal(1, SceneCommand.Execute(_entry.Path, null, null, null, output, false, false, token));
+        var cliError = Record.Exception(() =>
+            SceneCommand.Execute(_entry.Path, null, null, null, output, false, false, token));
+        Assert.True(cliError is IOException or UnauthorizedAccessException, cliError?.ToString());
 
         Assert.Equal("keep", await File.ReadAllTextAsync(existing, token));
         Assert.Equal(destination, Assert.Single(Directory.GetFileSystemEntries(output)));

@@ -1,4 +1,5 @@
 using AweMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.IO;
 
 namespace AweMultitool.Core.Formats.Scene;
 
@@ -76,6 +77,8 @@ public sealed class SceneBody
     ///     Reads a body record, or returns <see langword="null" /> when the record is not one or is too
     ///     short for its own layout.
     /// </summary>
+    /// <param name="record">The tagged body occurrence whose name and position fields are borrowed.</param>
+    /// <returns>The decoded body, or null for another class or an incomplete layout.</returns>
     public static SceneBody? TryParse(SceneRecord record)
     {
         ArgumentNullException.ThrowIfNull(record);
@@ -85,19 +88,22 @@ public sealed class SceneBody
             return null;
         }
 
-        var data = record.Data.Span;
+        using var stream = record.OpenDataRead();
+        var reader = new BorrowedBinaryReader(stream);
         var position = record.Version >= FirstLongVersion ? LongPositionOffset : ShortPositionOffset;
-        if (!LittleEndian.IsRangeWithin(position, 12, data.Length))
+        if (!LittleEndian.IsRangeWithin(position, 12, reader.Length))
         {
             return null;
         }
 
+        Span<byte> coordinates = stackalloc byte[12];
+        reader.Read(position, coordinates);
         return new SceneBody(
             record,
-            record.Name,
-            LittleEndian.F32(data, position),
-            LittleEndian.F32(data, position + 4),
-            LittleEndian.F32(data, position + 8));
+            SceneRecord.ReadName(reader),
+            LittleEndian.F32(coordinates, 0),
+            LittleEndian.F32(coordinates, 4),
+            LittleEndian.F32(coordinates, 8));
     }
 
     /// <summary>Every body in a scene, back to front, with file order breaking a tie.</summary>

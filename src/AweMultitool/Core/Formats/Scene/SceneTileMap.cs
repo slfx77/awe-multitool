@@ -1,4 +1,5 @@
 using AweMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.IO;
 
 namespace AweMultitool.Core.Formats.Scene;
 
@@ -45,26 +46,32 @@ public sealed class SceneTileMap
     /// <summary>
     ///     Reads the tile map out of a camera record, or <see langword="null" /> when it carries none.
     /// </summary>
+    /// <param name="record">The camera occurrence whose map header and retained cells are read.</param>
+    /// <returns>The original dimensions and cells, or null when no complete map is present.</returns>
     public static SceneTileMap? TryParse(SceneRecord record)
     {
         ArgumentNullException.ThrowIfNull(record);
-        var data = record.Data.Span;
+        using var stream = record.OpenDataRead();
+        var reader = new BorrowedBinaryReader(stream);
 
         if (SceneRecordTable.Default.CameraBase(record.Version) is not { } fixedPart ||
-            data.Length < fixedPart + HeaderLength)
+            reader.Length < fixedPart + HeaderLength)
         {
             return null;
         }
 
-        var width = LittleEndian.U16(data, fixedPart);
-        var height = LittleEndian.U16(data, fixedPart + 2);
+        Span<byte> header = stackalloc byte[HeaderLength];
+        reader.Read(fixedPart, header);
+        var width = LittleEndian.U16(header, 0);
+        var height = LittleEndian.U16(header, 2);
         if (width == 0 || height == 0 ||
-            !LittleEndian.IsRangeWithin(fixedPart + HeaderLength, width * height, data.Length))
+            !LittleEndian.IsRangeWithin(fixedPart + HeaderLength, width * height, reader.Length))
         {
             return null;
         }
 
-        return new SceneTileMap(
-            width, height, data.Slice(fixedPart + HeaderLength, width * height).ToArray());
+        var cells = new byte[width * height];
+        reader.Read(fixedPart + HeaderLength, cells);
+        return new SceneTileMap(width, height, cells);
     }
 }

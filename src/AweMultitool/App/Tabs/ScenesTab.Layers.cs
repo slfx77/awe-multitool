@@ -187,7 +187,6 @@ public sealed partial class ScenesTab
         try
         {
             var options = CurrentLayerOptions();
-            _current = null;
             UpdateLayerSummary();
             Preview.SetLoading(true);
             await Track(RenderMapAsync(entry, root, options));
@@ -200,9 +199,9 @@ public sealed partial class ScenesTab
                 return;
             }
 
-            _current = null;
             Preview.Clear();
             ResetDetails();
+            ReplaceCurrent(null);
             status.ReportFailure(nameof(ScenesTab), ex);
         }
     }

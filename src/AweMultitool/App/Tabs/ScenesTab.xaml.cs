@@ -149,6 +149,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         TryDetach(InspectorPanel.Dispose, failures);
         TryDetach(SummaryDetails.Dispose, failures);
         TryDetach(Preview.Dispose, failures);
+        TryDetach(() => ReplaceCurrent(null), failures);
         _mapPresentation = null;
         _mapSource = null;
         var drain = Task.WhenAll(_pending.Append(exportRetirement).Append(toolbarRetirement));
@@ -242,7 +243,6 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         _export?.Cancel();
         _export?.ClearPresentation();
         _selected = null;
-        _current = null;
         _root = null;
         _entries = [];
         _sceneFilter.ReplaceItems([]);
@@ -252,6 +252,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         Preview.Clear();
         ResetDetails();
         ResetLayers();
+        ReplaceCurrent(null);
         status.SetStatusResource("Status.ScenesTabxaml.1");
 
         return Track(_scanJob.RunAsync(
@@ -391,23 +392,23 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
                 // offering the room that is no longer selected.
                 _renderJob.Cancel();
                 _selected = null;
-                _current = null;
                 _mapPresentation = null;
                 ExportSelectedButton.IsEnabled = false;
                 Preview.Clear();
                 ResetDetails();
                 ResetLayers();
+                ReplaceCurrent(null);
                 return;
             }
 
             requested = row;
             _selected = requested;
-            _current = null;
             _mapPresentation = null;
             ExportSelectedButton.IsEnabled = true;
             Preview.Clear();
             ResetDetails();
             ResetLayers();
+            ReplaceCurrent(null);
             Preview.SetLoading(true);
 
             var entry = requested;
@@ -430,10 +431,10 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
                 return;
             }
 
-            _current = null;
             Preview.Clear();
             ResetDetails();
             ResetLayers();
+            ReplaceCurrent(null);
             status.ReportFailure(nameof(ScenesTab), ex);
         }
     }
@@ -447,8 +448,21 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     {
         if (_mapSource is not { } snapshot || !Workflow.Workspace.Session.IsCurrent(snapshot)) return;
         await using var lease = snapshot.AcquireLease();
-        await _renderJob.RunAsync(token => SceneComposition.Compose(entry, root, options, token),
-            ShowComposite, snapshot.CancellationToken);
+        SceneRender? prepared = null;
+        try
+        {
+            await _renderJob.RunAsync(token => prepared = SceneComposition.Compose(entry, root, options, token),
+                render =>
+                {
+                    ShowComposite(render);
+                    if (ReferenceEquals(_current, render)) prepared = null;
+                }, snapshot.CancellationToken);
+        }
+        finally
+        {
+            // A canceled or superseded job never transfers its document to the preview.
+            if (prepared is not null) await prepared.Document.DisposeAsync();
+        }
     }
 
     /// <summary>Publishes the current composed pixels and corresponding details without rebuilding unchanged layer choices.</summary>
@@ -456,7 +470,6 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     private void ShowComposite(SceneRender render)
     {
         if (_disposed || _mapSource is not { } snapshot || !Workflow.Workspace.Session.IsCurrent(snapshot)) return;
-        _current = render;
         if (!ReferenceEquals(_layerEntry, render.Entry))
         {
             PopulateLayers(render);
@@ -470,6 +483,29 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
             preserveView: previous is not null && ReferenceEquals(previous.Domain, presentation.Domain),
             sourceCancellation: snapshot.CancellationToken);
         ShowDetails(render, presentation.Domain, snapshot);
+        ReplaceCurrent(render);
+    }
+
+    /// <summary>Transfers the current document after presentation changes and tracks retirement of the previous source.</summary>
+    /// <param name="render">The newly presented scene, or null after clearing its native presentation.</param>
+    private void ReplaceCurrent(SceneRender? render)
+    {
+        var previous = _current;
+        _current = render;
+        if (previous is not null && !ReferenceEquals(previous, render))
+            _ = Track(RetireDocumentAsync(previous.Document));
+    }
+
+    /// <summary>Drains a detached document and observes cleanup failures without replacing the new preview's status.</summary>
+    /// <param name="document">The source whose native presentation has already been detached.</param>
+    /// <returns>Completion after all admitted record cursors close.</returns>
+    private static async Task RetireDocumentAsync(SceneDocument document)
+    {
+        try { await document.DisposeAsync(); }
+        catch (Exception error)
+        {
+            System.Diagnostics.Trace.TraceWarning("Scene source retirement failed: {0}", error);
+        }
     }
 
     /// <summary>Shows the selected retained inspector section without changing source or preview ownership.</summary>

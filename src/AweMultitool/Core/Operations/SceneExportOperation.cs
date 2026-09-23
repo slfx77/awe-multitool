@@ -22,11 +22,12 @@ internal sealed class SceneExportOperation : IExecutableOperation<SceneExportReq
     public static bool Execute(SceneExportRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        SceneRender? composed = null;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var render = request.Prepared ?? SceneComposition.Compose(
-                request.Entry, request.Root, request.Options, cancellationToken);
+            var render = request.Prepared ?? (composed = SceneComposition.Compose(
+                request.Entry, request.Root, request.Options, cancellationToken));
             var composite = render.Composite;
             if (request.RequireDrawableArt && !HasDrawableArt(composite)) return false;
             cancellationToken.ThrowIfCancellationRequested();
@@ -39,6 +40,10 @@ internal sealed class SceneExportOperation : IExecutableOperation<SceneExportReq
             exception is InvalidDataException or IOException or UnauthorizedAccessException)
         {
             return false;
+        }
+        finally
+        {
+            composed?.Document.Dispose();
         }
     }
 

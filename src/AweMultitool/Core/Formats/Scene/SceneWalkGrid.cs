@@ -1,5 +1,6 @@
 using System.Numerics;
 using AweMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.IO;
 
 namespace AweMultitool.Core.Formats.Scene;
 
@@ -59,33 +60,41 @@ public sealed class SceneWalkGrid
         x >= 0 && y >= 0 && x < Side && y < Side ? Cells[y * Side + x] : (byte)0;
 
     /// <summary>Reads a <c>GRID</c> record.</summary>
+    /// <param name="record">The tagged occurrence whose header and retained cells are read.</param>
+    /// <returns>The original grid fields and cells without retaining encoded record bytes.</returns>
     /// <exception cref="InvalidDataException">The record is too short or states an absurd extent.</exception>
     public static SceneWalkGrid Parse(SceneRecord record)
     {
         ArgumentNullException.ThrowIfNull(record);
-        var data = record.Data.Span;
+        using var stream = record.OpenDataRead();
+        var reader = new BorrowedBinaryReader(stream);
 
-        if (data.Length < HeaderLength)
+        if (reader.Length < HeaderLength)
         {
             throw new InvalidDataException(
-                $"A {record.Code} record needs {HeaderLength} bytes but has {data.Length}.");
+                $"A {record.Code} record needs {HeaderLength} bytes but has {reader.Length}.");
         }
 
         // The floats start at +4 rather than +6: this record carries no version word, and what
         // would be one is the low half of the extent.
-        var halfExtent = LittleEndian.F32(data, 4);
+        Span<byte> header = stackalloc byte[HeaderLength];
+        reader.Read(0, header);
+        var halfExtent = LittleEndian.F32(header, 4);
         var side = (int)halfExtent * 2;
-        if (!float.IsInteger(halfExtent) || halfExtent < 0.5f || side * side > data.Length - HeaderLength)
+        if (!float.IsInteger(halfExtent) || halfExtent < 0.5f || side * side > reader.Length - HeaderLength)
         {
             throw new InvalidDataException(
                 $"A {record.Code} record states a half-extent of {halfExtent}, which does not fit " +
-                $"its {data.Length} bytes.");
+                $"its {reader.Length} bytes.");
         }
 
+        var cellsReader = reader.Slice(HeaderLength, side * side);
+        var cells = new byte[side * side];
+        cellsReader.Read(0, cells);
         return new SceneWalkGrid(
             halfExtent,
-            LittleEndian.F32(data, 8),
-            new Vector3(LittleEndian.F32(data, 12), LittleEndian.F32(data, 16), LittleEndian.F32(data, 20)),
-            data.Slice(HeaderLength, side * side).ToArray());
+            LittleEndian.F32(header, 8),
+            new Vector3(LittleEndian.F32(header, 12), LittleEndian.F32(header, 16), LittleEndian.F32(header, 20)),
+            cells);
     }
 }

@@ -11,15 +11,22 @@ internal static class SceneComposition
     /// <param name="root">The captured install root for companion art.</param>
     /// <param name="options">The layer and depth choices to freeze before rendering.</param>
     /// <param name="cancellationToken">Cancellation between reading, parsing, art preparation and composition.</param>
-    /// <returns>Parsed details, composed pixels and the immutable option snapshot.</returns>
+    /// <returns>Parsed details, composed pixels and options. The caller owns the returned document's retained source.</returns>
+    /// <remarks>Preparation failure closes the document. Successful callers dispose it after their last record reader finishes.</remarks>
     public static SceneRender Compose(SceneEntry entry, string root, SceneCompositorOptions options,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var bytes = File.ReadAllBytes(entry.Path);
-        cancellationToken.ThrowIfCancellationRequested();
-        var document = SceneFile.Parse(bytes, entry.Stem);
-        return Compose(entry, root, document, options, cancellationToken);
+        var document = SceneFile.OpenFile(entry.Path, entry.Stem, cancellationToken);
+        try
+        {
+            return Compose(entry, root, document, options, cancellationToken);
+        }
+        catch
+        {
+            document.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Composes an already-parsed CLI document through the same art and pixel pipeline as previews.</summary>

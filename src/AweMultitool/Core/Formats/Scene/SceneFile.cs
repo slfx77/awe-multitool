@@ -1,4 +1,5 @@
 using AweMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.IO;
 
 namespace AweMultitool.Core.Formats.Scene;
 
@@ -114,7 +115,17 @@ public static class SceneFile
     private const int MinRecordLength = 6;
 
     /// <summary>Whether these bytes open like a scene file.</summary>
+    /// <param name="data">The borrowed bytes to identify without retaining or copying them.</param>
+    /// <returns>Whether the opening tag sequence identifies a scene.</returns>
     public static bool IsScene(ReadOnlySpan<byte> data)
+    {
+        return IsScene(new BorrowedBinaryReader(data));
+    }
+
+    /// <summary>Checks bounded scene framing without materializing the source.</summary>
+    /// <param name="data">The borrowed payload extent.</param>
+    /// <returns>Whether its first records identify a scene.</returns>
+    private static bool IsScene(BorrowedBinaryReader data)
     {
         if (data.Length < Gen3PreambleLength)
         {
@@ -125,38 +136,106 @@ public static class SceneFile
                (OpensWith(data, 0, SceneCode) && OpensWith(data, Gen3PreambleLength, CameraCode));
     }
 
-    /// <summary>Reads a scene, taking what it can when the stream will not close.</summary>
+    /// <summary>Reads borrowed bytes, taking what it can when the record stream will not close.</summary>
+    /// <param name="data">The existing source array, retained without copying by the returned record views.</param>
+    /// <param name="name">The diagnostic name, independent of the embedded dialect path.</param>
+    /// <returns>A document whose raw records remain borrowed views over the supplied bytes.</returns>
+    /// <exception cref="ArgumentNullException">The source array is null.</exception>
     /// <exception cref="InvalidDataException">The file does not open with a scene or camera record.</exception>
     public static SceneDocument Parse(byte[] data, string name = "scene")
     {
         ArgumentNullException.ThrowIfNull(data);
+        return ParseCore(new BorrowedBinaryReader(data), name, data, source: null);
+    }
 
+    /// <summary>Opens a retained file and reads only scene metadata, leaving record payloads as lazy source ranges.</summary>
+    /// <param name="path">The input pathname opened once for all later record reads.</param>
+    /// <param name="name">The diagnostic name, or scene when omitted; the embedded path still selects the dialect.</param>
+    /// <param name="cancellationToken">Checked before opening, at each bounded read and throughout backtracking.</param>
+    /// <returns>A caller-owned document whose disposal retires its retained file after admitted readers close.</returns>
+    /// <exception cref="InvalidDataException">The source exceeds the existing integer extent domain or has no scene opening.</exception>
+    /// <exception cref="IOException">Opening or reading the source fails.</exception>
+    /// <exception cref="OperationCanceledException">The caller cancels parsing.</exception>
+    /// <remarks>The parsing cursor closes before return. Parsing failure retires the file without publishing a document.</remarks>
+    public static SceneDocument OpenFile(string path, string? name = null, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return OpenSource(RetainedReadOnlySource.OpenFile(path), name, cancellationToken);
+    }
+
+    /// <summary>Takes ownership of an already opened scene source without reopening its pathname.</summary>
+    /// <param name="source">The retained source transferred on entry, including canceled or failed parsing.</param>
+    /// <param name="name">The diagnostic name, or scene when omitted.</param>
+    /// <param name="cancellationToken">Cancellation before cursor admission and throughout metadata parsing.</param>
+    /// <returns>A document owning the same opened source after the private parsing cursor closes.</returns>
+    /// <exception cref="ArgumentNullException">The transferred source is null.</exception>
+    /// <exception cref="InvalidDataException">The source exceeds the integer extent domain or has no scene opening.</exception>
+    /// <exception cref="IOException">Reading the retained source fails.</exception>
+    /// <exception cref="OperationCanceledException">The caller cancels; the transferred source is retired.</exception>
+    internal static SceneDocument OpenSource(RetainedReadOnlySource source, string? name = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (source.Length > int.MaxValue)
+                throw new InvalidDataException("A scene source exceeds the supported integer extent.");
+            using var range = source.OpenRead(0, source.Length, cancellationToken);
+            using var stream = new BufferedStream(range, 16 * 1024);
+            return ParseCore(new BorrowedBinaryReader(stream, cancellationToken), name ?? "scene", borrowedBytes: null, source);
+        }
+        catch
+        {
+            source.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Uses one bounded metadata walk for borrowed arrays and retained files.</summary>
+    /// <param name="data">The borrowed random-access reader, relative to the scene's first byte.</param>
+    /// <param name="name">The unchanged diagnostic name.</param>
+    /// <param name="borrowedBytes">The original byte array for compatible raw views, or null for file ranges.</param>
+    /// <param name="source">The file owner transferred to a successfully returned document, or null for borrowed bytes.</param>
+    /// <returns>Metadata and source-backed raw ranges with the existing partial-stream and framing semantics.</returns>
+    /// <exception cref="InvalidDataException">The payload exceeds the integer extent domain or does not identify a scene.</exception>
+    /// <exception cref="OperationCanceledException">The reader's caller cancels.</exception>
+    private static SceneDocument ParseCore(BorrowedBinaryReader data, string name, byte[]? borrowedBytes,
+        RetainedReadOnlySource? source)
+    {
+        data.CheckCancellation();
+        if (data.Length > int.MaxValue)
+            throw new InvalidDataException("A scene source exceeds the supported integer extent.");
+        var length = (int)data.Length;
         var generation = ReadGeneration(data, name);
         var start = generation == SceneGeneration.Generation3 ? Gen3PreambleLength : 0;
         var hasTerminator = generation == SceneGeneration.Generation3 && HasDoneTerminator(data, start);
-        var end = hasTerminator ? data.Length - DoneLength : data.Length;
+        var end = hasTerminator ? length - DoneLength : length;
         var dialect = generation == SceneGeneration.Generation3
             ? ReadDialect(data)
             : SceneDialect.Other;
-        var records = Walk(data, start, end, dialect, out var hasCompleteRecordStream);
+        var records = Walk(data, start, end, dialect, borrowedBytes, source, out var hasCompleteRecordStream);
         var consumed = Consumed(records, start);
 
         // DONE is framing, not a record: it has no version word and must not leak into the object
         // list, but a clean walk that reaches it has consumed the whole file.
         if (hasTerminator && hasCompleteRecordStream && consumed == end)
         {
-            consumed = data.Length;
+            consumed = length;
         }
 
+        var selfPath = generation == SceneGeneration.Generation3 ? ReadSelfPath(data) : "";
+        data.CheckCancellation();
         return new SceneDocument
         {
             Name = name,
             Generation = generation,
-            SelfPath = generation == SceneGeneration.Generation3 ? ReadSelfPath(data) : "",
+            SelfPath = selfPath,
             Records = records,
             HasTerminator = hasTerminator,
             BytesConsumed = consumed,
-            Length = data.Length
+            Length = length,
+            SourceOwner = source
         };
     }
 
@@ -166,13 +245,22 @@ public static class SceneFile
     ///     generation-3 derived chunks, and the two dynamic-root layouts, but excludes fallback-guessed
     ///     blocks.
     /// </summary>
+    /// <param name="data">The existing borrowed source bytes.</param>
+    /// <param name="offset">The record start relative to the first scene byte.</param>
+    /// <returns>The field-backed or tabled length, or null when the record cannot be read.</returns>
     internal static int? BaseLength(ReadOnlySpan<byte> data, int offset)
     {
-        return BaseLength(data, offset, ReadDialect(data));
+        var reader = new BorrowedBinaryReader(data);
+        return BaseLength(reader, offset, ReadDialect(reader));
     }
 
+    /// <summary>Reads only the fields needed to select one record length.</summary>
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <param name="offset">The proposed record start.</param>
+    /// <param name="dialect">The dialect selected by the embedded self path.</param>
+    /// <returns>The known base extent, excluding fallback-guessed blocks, or null when unavailable.</returns>
     private static int? BaseLength(
-        ReadOnlySpan<byte> data,
+        BorrowedBinaryReader data,
         int offset,
         SceneDialect dialect)
     {
@@ -181,8 +269,8 @@ public static class SceneFile
             return null;
         }
 
-        var code = LittleEndian.TagReversed(data, offset);
-        var version = LittleEndian.U16(data, offset + 4);
+        var code = ReadTag(data, offset);
+        var version = ReadU16(data, offset + 4);
 
         return code switch
         {
@@ -229,7 +317,11 @@ public static class SceneFile
     }
 
     /// <summary><c>MODL</c> stores its 512-byte block count at +10 in both known versions.</summary>
-    private static int? ModelLength(ReadOnlySpan<byte> data, int offset, int version)
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <param name="offset">The model record start.</param>
+    /// <param name="version">The already decoded class version.</param>
+    /// <returns>The fixed body plus its declared blocks, or null when the version or count field is unavailable.</returns>
+    private static int? ModelLength(BorrowedBinaryReader data, int offset, int version)
     {
         var fixedPart = SceneRecordTable.Default.SizeOf(ModelCode, version);
         if (fixedPart is null)
@@ -237,12 +329,12 @@ public static class SceneFile
             return fixedPart;
         }
 
-        if (!LittleEndian.IsRangeWithin(offset + ModelBlockCountOffset, 2, data.Length))
+        if (!LittleEndian.IsRangeWithin((long)offset + ModelBlockCountOffset, 2, data.Length))
         {
             return null;
         }
 
-        var blocks = LittleEndian.U16(data, offset + ModelBlockCountOffset);
+        var blocks = ReadU16(data, (long)offset + ModelBlockCountOffset);
         return fixedPart.Value + blocks * BlockSize;
     }
 
@@ -251,8 +343,14 @@ public static class SceneFile
     ///     follows the first list, so its own address is data-dependent. The fixed length includes both
     ///     count words and the 550 fixed bytes after list two.
     /// </summary>
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <param name="offset">The root record start.</param>
+    /// <param name="firstCountOffset">The first count location relative to the record.</param>
+    /// <param name="firstListOffset">The first string-pair list location relative to the record.</param>
+    /// <param name="fixedLength">The inherited layout length with both lists empty.</param>
+    /// <returns>The exact declared extent, or null for invalid counts or unavailable ranges.</returns>
     private static int? DynamicRootLength(
-        ReadOnlySpan<byte> data,
+        BorrowedBinaryReader data,
         int offset,
         int firstCountOffset,
         int firstListOffset,
@@ -264,7 +362,7 @@ public static class SceneFile
             return null;
         }
 
-        var firstCount = LittleEndian.U16(data, offset + firstCountOffset);
+        var firstCount = ReadU16(data, (long)offset + firstCountOffset);
         if (firstCount > short.MaxValue)
         {
             return null;
@@ -278,7 +376,7 @@ public static class SceneFile
             return null;
         }
 
-        var secondCount = LittleEndian.U16(data, (int)secondCountOffset);
+        var secondCount = ReadU16(data, (int)secondCountOffset);
         if (secondCount > short.MaxValue)
         {
             return null;
@@ -296,7 +394,11 @@ public static class SceneFile
     ///     Generation 3 writes <c>ANIM</c>'s schema count in the word after its tag. The first eight
     ///     fields have fixed widths; every later field is a 384-byte string tuple.
     /// </summary>
-    private static int? AnimationLength(ReadOnlySpan<byte> data, int offset, int fields)
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <param name="offset">The animation chunk start.</param>
+    /// <param name="fields">The declared schema-field count.</param>
+    /// <returns>The fixed fields and declared tuples, or null for an unsupported count or range.</returns>
+    private static int? AnimationLength(BorrowedBinaryReader data, int offset, int fields)
     {
         // Both writers always emit the eight fixed fields. Their loaders have compatibility
         // branches below eight, but no staged writer-produced chunk uses that malformed domain.
@@ -317,7 +419,11 @@ public static class SceneFile
     ///     Movie and LCP both write an <c>IDLE</c> string-pair count at +8. Movie ends after the list;
     ///     LCP appends a <c>u32</c> and 20-byte string, so its fixed length is 24 bytes larger.
     /// </summary>
-    private static int? IdleLength(ReadOnlySpan<byte> data, int offset, int fixedLength)
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <param name="offset">The idle chunk start.</param>
+    /// <param name="fixedLength">The dialect-specific extent excluding string-pair blocks.</param>
+    /// <returns>The exact declared extent, or null for invalid counts or unavailable ranges.</returns>
+    private static int? IdleLength(BorrowedBinaryReader data, int offset, int fixedLength)
     {
         if (!LittleEndian.IsRangeWithin(
                 (long)offset + IdleBlockCountOffset, sizeof(ushort), data.Length))
@@ -325,7 +431,7 @@ public static class SceneFile
             return null;
         }
 
-        var blocks = LittleEndian.U16(data, offset + IdleBlockCountOffset);
+        var blocks = ReadU16(data, (long)offset + IdleBlockCountOffset);
         if (blocks > short.MaxValue)
         {
             return null;
@@ -334,8 +440,15 @@ public static class SceneFile
         return SignedCountLength(data, offset, blocks, fixedLength, BlockSize);
     }
 
+    /// <summary>Checks one signed-domain count and its complete fixed-plus-variable extent.</summary>
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <param name="offset">The chunk start.</param>
+    /// <param name="count">The decoded count, admitted only in the nonnegative signed-word domain.</param>
+    /// <param name="fixedLength">The fixed body extent.</param>
+    /// <param name="itemLength">The byte extent of each declared item.</param>
+    /// <returns>The exact extent, or null when the count or range is invalid.</returns>
     private static int? SignedCountLength(
-        ReadOnlySpan<byte> data,
+        BorrowedBinaryReader data,
         int offset,
         int count,
         int fixedLength,
@@ -363,14 +476,17 @@ public static class SceneFile
     ///     these, and in all 394 the second is the unauthored 40-byte default — an extent of 2, which
     ///     is a four-by-four grid of zeroes.
     /// </remarks>
-    private static int? GridLength(ReadOnlySpan<byte> data, int offset)
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <param name="offset">The grid record start.</param>
+    /// <returns>The header plus square raster extent, or null for an invalid header or extent.</returns>
+    private static int? GridLength(BorrowedBinaryReader data, int offset)
     {
         if (!LittleEndian.IsRangeWithin(offset, SceneWalkGrid.HeaderLength, data.Length))
         {
             return null;
         }
 
-        var halfExtent = LittleEndian.F32(data, offset + 4);
+        var halfExtent = ReadF32(data, offset + 4);
         if (!float.IsInteger(halfExtent) || halfExtent < 0.5f || halfExtent > 512f)
         {
             return null;
@@ -384,7 +500,11 @@ public static class SceneFile
     ///     The camera: a fixed part whose length is the class version's, then a minigame tile map when
     ///     the flag at <see cref="TileMapFlagOffset" /> says so.
     /// </summary>
-    private static int? CameraLength(ReadOnlySpan<byte> data, int offset, int version)
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <param name="offset">The camera record start.</param>
+    /// <param name="version">The class version selecting the fixed layout.</param>
+    /// <returns>The fixed camera plus any declared tile map, or null for unavailable or invalid fields.</returns>
+    private static int? CameraLength(BorrowedBinaryReader data, int offset, int version)
     {
         if (SceneRecordTable.Default.CameraBase(version) is not { } fixedPart ||
             !LittleEndian.IsRangeWithin(offset, fixedPart, data.Length))
@@ -393,18 +513,18 @@ public static class SceneFile
         }
 
         if (fixedPart < TileMapFlagOffset + 2 ||
-            LittleEndian.U16(data, offset + TileMapFlagOffset) != 1)
+            ReadU16(data, (long)offset + TileMapFlagOffset) != 1)
         {
             return fixedPart;
         }
 
-        if (!LittleEndian.IsRangeWithin(offset + fixedPart, SceneTileMap.HeaderLength, data.Length))
+        if (!LittleEndian.IsRangeWithin((long)offset + fixedPart, SceneTileMap.HeaderLength, data.Length))
         {
             return null;
         }
 
-        var width = LittleEndian.U16(data, offset + fixedPart);
-        var height = LittleEndian.U16(data, offset + fixedPart + 2);
+        var width = ReadU16(data, (long)offset + fixedPart);
+        var height = ReadU16(data, (long)offset + fixedPart + 2);
         if (width is 0 or > SceneTileMap.MaxSide || height is 0 or > SceneTileMap.MaxSide)
         {
             return null;
@@ -413,7 +533,12 @@ public static class SceneFile
         return fixedPart + SceneTileMap.HeaderLength + width * height;
     }
 
-    private static SceneGeneration ReadGeneration(ReadOnlySpan<byte> data, string name)
+    /// <summary>Identifies the source generation from the same opening tags as the byte-array parser.</summary>
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <param name="name">The unchanged diagnostic name.</param>
+    /// <returns>The generation identified by the opening tag.</returns>
+    /// <exception cref="InvalidDataException">The opening tag identifies neither a camera nor scene preamble.</exception>
+    private static SceneGeneration ReadGeneration(BorrowedBinaryReader data, string name)
     {
         if (OpensWith(data, 0, CameraCode))
         {
@@ -430,25 +555,41 @@ public static class SceneFile
             $"so it is not a scene file.");
     }
 
-    private static string Describe(ReadOnlySpan<byte> data)
+    /// <summary>Formats an available opening tag for the existing diagnostic.</summary>
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <returns>The reversed four-byte tag, or an empty string when it is unavailable.</returns>
+    private static string Describe(BorrowedBinaryReader data)
     {
-        return data.Length >= 4 ? LittleEndian.TagReversed(data, 0) : "";
+        return data.Length >= 4 ? ReadTag(data, 0) : "";
     }
 
-    private static bool OpensWith(ReadOnlySpan<byte> data, int offset, string code)
+    /// <summary>Compares an available four-byte tag without reading adjacent payload.</summary>
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <param name="offset">The tag start relative to the scene payload.</param>
+    /// <param name="code">The engine-order class code.</param>
+    /// <returns>Whether all four bytes are present and match the code.</returns>
+    private static bool OpensWith(BorrowedBinaryReader data, long offset, string code)
     {
         return LittleEndian.IsRangeWithin(offset, 4, data.Length) &&
-               string.Equals(LittleEndian.TagReversed(data, offset), code, StringComparison.Ordinal);
+               string.Equals(ReadTag(data, offset), code, StringComparison.Ordinal);
     }
 
-    private static string ReadSelfPath(ReadOnlySpan<byte> data)
+    /// <summary>Reads the fixed preamble path slot with its original Windows-1252 and NUL rules.</summary>
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <returns>The embedded path, without decoding or retaining any record body.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The recognized scene preamble is truncated before its complete path slot.</exception>
+    private static string ReadSelfPath(BorrowedBinaryReader data)
     {
-        var slot = data.Slice(4, Gen3PreambleLength - 4);
+        Span<byte> slot = stackalloc byte[Gen3PreambleLength - 4];
+        data.Read(4, slot);
         var end = slot.IndexOf((byte)0);
         return Windows1252.GetString(end < 0 ? slot : slot[..end]);
     }
 
-    private static SceneDialect ReadDialect(ReadOnlySpan<byte> data)
+    /// <summary>Selects the dialect from the embedded path without consulting the diagnostic filename.</summary>
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <returns>The existing Movie, Lights Camera Pants or other layout policy.</returns>
+    private static SceneDialect ReadDialect(BorrowedBinaryReader data)
     {
         if (data.Length < Gen3PreambleLength || !OpensWith(data, 0, SceneCode))
         {
@@ -565,26 +706,33 @@ public static class SceneFile
         };
     }
 
-    /// <summary>
-    ///     Walks the record stream, preferring the reading where no record grows.
-    /// </summary>
-    /// <remarks>
-    ///     The straight walk is tried first and answers for all 394 generation-2 scenes and most of the
-    ///     generation-3 ones. Only when it fails does the resolver search the block counts, so the
-    ///     common path pays nothing for a case it never meets, and a scene that grows is still read
-    ///     rather than abandoned.
-    /// </remarks>
-    private static bool HasDoneTerminator(ReadOnlySpan<byte> data, int start)
+    /// <summary>Checks the physical final tag for generation-3 terminal framing.</summary>
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <param name="start">The first record offset after any preamble.</param>
+    /// <returns>Whether the final four bytes are the generation-3 DONE sentinel.</returns>
+    private static bool HasDoneTerminator(BorrowedBinaryReader data, int start)
     {
         return start == Gen3PreambleLength && data.Length >= start + DoneLength &&
                OpensWith(data, data.Length - DoneLength, DoneCode);
     }
 
+    /// <summary>Prefers the straight record walk, then tries the existing fallback block resolver.</summary>
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <param name="start">The first record offset, after any preamble.</param>
+    /// <param name="end">The record-stream boundary, excluding any DONE sentinel.</param>
+    /// <param name="dialect">The embedded path-selected layout policy.</param>
+    /// <param name="borrowedBytes">The original array retained by compatible raw views, or null.</param>
+    /// <param name="source">The retained file supplying lazy raw ranges, or null.</param>
+    /// <param name="isComplete">Whether the chosen walk reaches the boundary with no unfinished owner chain.</param>
+    /// <returns>The complete straight or resolved walk, otherwise the original partial straight walk.</returns>
+    /// <remarks>The search order and partial-result preference remain identical for bytes and files.</remarks>
     private static List<SceneRecord> Walk(
-        byte[] data,
+        BorrowedBinaryReader data,
         int start,
         int end,
         SceneDialect dialect,
+        byte[]? borrowedBytes,
+        RetainedReadOnlySource? source,
         out bool isComplete)
     {
         var straight = Read(
@@ -593,6 +741,8 @@ public static class SceneFile
             end,
             false,
             dialect,
+            borrowedBytes,
+            source,
             out var straightIsComplete);
         if (straightIsComplete)
         {
@@ -600,12 +750,15 @@ public static class SceneFile
             return straight;
         }
 
+        data.CheckCancellation();
         var resolved = Read(
             data,
             start,
             end,
             true,
             dialect,
+            borrowedBytes,
+            source,
             out var resolvedIsComplete);
         isComplete = resolvedIsComplete;
         return resolvedIsComplete ? resolved : straight;
@@ -627,12 +780,24 @@ public static class SceneFile
     ///     offsets already proven to lead nowhere, which is what keeps the search linear instead of
     ///     exponential.
     /// </remarks>
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <param name="start">The first record offset.</param>
+    /// <param name="end">The record boundary excluding terminal framing.</param>
+    /// <param name="resolveBlocks">Whether fallback block counts may be explored.</param>
+    /// <param name="dialect">The embedded path-selected layout policy.</param>
+    /// <param name="borrowedBytes">The original array retained by compatible raw views, or null.</param>
+    /// <param name="source">The retained file supplying lazy raw ranges, or null.</param>
+    /// <param name="isComplete">Whether the final offset and owner-chain state both close.</param>
+    /// <returns>The current record chain in its original file order.</returns>
+    /// <exception cref="OperationCanceledException">The borrowed reader observes caller cancellation.</exception>
     private static List<SceneRecord> Read(
-        byte[] data,
+        BorrowedBinaryReader data,
         int start,
         int end,
         bool resolveBlocks,
         SceneDialect dialect,
+        byte[]? borrowedBytes,
+        RetainedReadOnlySource? source,
         out bool isComplete)
     {
         var records = new List<SceneRecord>();
@@ -649,9 +814,10 @@ public static class SceneFile
         // object stream if its mandatory MODL/ANIM/etc. suffix is absent.
         while (offset < end || state != CompositeStage.None)
         {
+            data.CheckCancellation();
             var canRead = LittleEndian.IsRangeWithin(offset, MinRecordLength, end);
-            var code = canRead ? LittleEndian.TagReversed(data, offset) : "";
-            var version = canRead ? LittleEndian.U16(data, offset + 4) : 0;
+            var code = canRead ? ReadTag(data, offset) : "";
+            var version = canRead ? ReadU16(data, offset + 4) : 0;
             canRead = canRead && CanReadComposite(code, version, dialect, state);
             var trailingLength = canRead
                 ? CompositeTrailingLength(dialect, state)
@@ -673,7 +839,7 @@ public static class SceneFile
                 : 0;
             if (length > 0)
             {
-                records.Add(Build(data, offset, length, trailingLength, block));
+                records.Add(Build(borrowedBytes, source, code, version, offset, length, trailingLength, block));
                 blocks.Add(block);
                 beforeStates.Add(state);
                 state = nextState;
@@ -712,8 +878,19 @@ public static class SceneFile
     ///     complete: a record whose first block count leads nowhere still has its longer readings tried,
     ///     where returning the first fitting length would abandon the whole offset on one bad landing.
     /// </remarks>
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <param name="offset">The current record start.</param>
+    /// <param name="end">The record-stream boundary excluding DONE.</param>
+    /// <param name="block">The next candidate block count, advanced as exhausted landings are skipped.</param>
+    /// <param name="limit">The exclusive fallback block-count limit.</param>
+    /// <param name="trailingLength">Untagged bytes required after the tagged chunk.</param>
+    /// <param name="nextState">The owner-chain state required at the candidate landing.</param>
+    /// <param name="exhausted">Offset and state pairs already proven to have no valid continuation.</param>
+    /// <param name="dialect">The embedded path-selected layout policy.</param>
+    /// <returns>The first viable candidate extent, or zero when all admitted candidates are exhausted.</returns>
+    /// <exception cref="OperationCanceledException">The borrowed reader observes caller cancellation.</exception>
     private static int Extend(
-        byte[] data,
+        BorrowedBinaryReader data,
         int offset,
         int end,
         ref int block,
@@ -732,8 +909,8 @@ public static class SceneFile
         // Field-backed records already state their exact block counts. Letting the fallback add
         // another guessed block would turn a field-backed length back into the ambiguity they
         // remove.
-        var code = LittleEndian.TagReversed(data, offset);
-        var version = LittleEndian.U16(data, offset + 4);
+        var code = ReadTag(data, offset);
+        var version = ReadU16(data, offset + 4);
         if (HasExactBlockCount(code, version, dialect))
         {
             limit = 1;
@@ -741,6 +918,7 @@ public static class SceneFile
 
         for (; block < limit; block++)
         {
+            data.CheckCancellation();
             var candidateLength = baseLength + (long)block * BlockSize;
             if (candidateLength > int.MaxValue)
             {
@@ -788,23 +966,71 @@ public static class SceneFile
         };
     }
 
+    /// <summary>Builds metadata with a borrowed array view or a lazy retained file range, without payload copying.</summary>
+    /// <param name="borrowedBytes">The original array, present only for the byte-array entry point.</param>
+    /// <param name="source">The retained file owner, present only for the file entry point.</param>
+    /// <param name="code">The already decoded engine-order class code.</param>
+    /// <param name="version">The already decoded class version or count word.</param>
+    /// <param name="offset">The tagged record start.</param>
+    /// <param name="length">The tagged record extent.</param>
+    /// <param name="trailingLength">The separate untagged trailer extent.</param>
+    /// <param name="blocks">The selected fallback block count.</param>
+    /// <returns>A record preserving its original tagged and trailing byte boundaries.</returns>
     private static SceneRecord Build(
-        byte[] data,
+        byte[]? borrowedBytes,
+        RetainedReadOnlySource? source,
+        string code,
+        int version,
         int offset,
         int length,
         int trailingLength,
         int blocks)
     {
+        if (source is not null)
+            return SceneRecord.FromSource(source, code, version, offset, length, blocks, trailingLength);
         return new SceneRecord
         {
-            Code = LittleEndian.TagReversed(data, offset),
-            Version = LittleEndian.U16(data, offset + 4),
+            Code = code,
+            Version = version,
             Offset = offset,
             Length = length,
             ExtraBlocks = blocks,
-            Data = data.AsMemory(offset, length),
-            TrailingData = data.AsMemory(offset + length, trailingLength)
+            Data = borrowedBytes!.AsMemory(offset, length),
+            TrailingData = borrowedBytes!.AsMemory(offset + length, trailingLength)
         };
+    }
+
+    /// <summary>Reads one little-endian word with a fixed two-byte metadata buffer.</summary>
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <param name="offset">The word start relative to the scene payload.</param>
+    /// <returns>The unsigned word without retaining surrounding record data.</returns>
+    private static ushort ReadU16(BorrowedBinaryReader data, long offset)
+    {
+        Span<byte> bytes = stackalloc byte[sizeof(ushort)];
+        data.Read(offset, bytes);
+        return LittleEndian.U16(bytes, 0);
+    }
+
+    /// <summary>Reads one little-endian float with a fixed four-byte metadata buffer.</summary>
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <param name="offset">The float start relative to the scene payload.</param>
+    /// <returns>The decoded IEEE floating-point value.</returns>
+    private static float ReadF32(BorrowedBinaryReader data, long offset)
+    {
+        Span<byte> bytes = stackalloc byte[sizeof(float)];
+        data.Read(offset, bytes);
+        return LittleEndian.F32(bytes, 0);
+    }
+
+    /// <summary>Reads one reversed engine tag with a fixed four-byte metadata buffer.</summary>
+    /// <param name="data">The bounded borrowed source reader.</param>
+    /// <param name="offset">The tag start relative to the scene payload.</param>
+    /// <returns>The engine-order class code, with the byte parser's original character interpretation.</returns>
+    private static string ReadTag(BorrowedBinaryReader data, long offset)
+    {
+        Span<byte> bytes = stackalloc byte[4];
+        data.Read(offset, bytes);
+        return LittleEndian.TagReversed(bytes, 0);
     }
 
     private enum SceneDialect

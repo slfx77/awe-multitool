@@ -133,7 +133,20 @@ internal static class Gr2TextureDecoder
         };
     }
 
-    /// <summary>Decodes one raw level using its reflected <c>granny_pixel_layout</c>.</summary>
+    /// <summary>Decodes one raw level through the shared packed-pixel implementation after Granny admission.</summary>
+    /// <param name="name">The source label retained in PNG/model output and existing diagnostics.</param>
+    /// <param name="width">The positive decoded width, within the Granny dimension limit.</param>
+    /// <param name="height">The positive decoded height, within the Granny dimension limit.</param>
+    /// <param name="stride">The reflected stored row length including padding.</param>
+    /// <param name="bytesPerPixel">The reflected little-endian pixel width, from one through eight bytes.</param>
+    /// <param name="shifts">The first four reflected RGBA component offsets.</param>
+    /// <param name="bits">The first four reflected RGBA component widths.</param>
+    /// <param name="pixels">The exact borrowed level including row padding.</param>
+    /// <param name="cancellationToken">Cancels shared pixel decoding and PNG publication.</param>
+    /// <returns>PNG pixels with the existing top-level transparency flags.</returns>
+    /// <exception cref="InvalidDataException">Dimensions, field layout, stride or stored payload extent are invalid.</exception>
+    /// <exception cref="ArgumentException">The component descriptors contain fewer than four entries.</exception>
+    /// <exception cref="OperationCanceledException">The caller canceled preparation.</exception>
     public static ModelTexture DecodeRaw(
         string name,
         int width,
@@ -149,25 +162,9 @@ internal static class Gr2TextureDecoder
         var length = RgbaLength(width, height, name);
         ValidateRawLayout(name, bytesPerPixel, shifts, bits);
         ValidateRawPayload(name, width, height, stride, bytesPerPixel, pixels.Length);
-        var rgba = new byte[length];
-        for (var y = 0; y < height; y++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var sourceRow = y * stride;
-            for (var x = 0; x < width; x++)
-            {
-                if ((x & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
-                var source = sourceRow + x * bytesPerPixel;
-                ulong packed = 0;
-                for (var index = 0; index < bytesPerPixel; index++)
-                    packed |= (ulong)pixels[source + index] << (index * 8);
-                var target = (y * width + x) * ComponentCount;
-                for (var component = 0; component < ComponentCount; component++)
-                    rgba[target + component] = DecodeComponent(
-                        packed, shifts[component], bits[component], component == 3 ? byte.MaxValue : (byte)0);
-            }
-        }
-        return CreateTexture(name, width, height, rgba, cancellationToken);
+        var decoded = PackedPixelDecoder.Decode(pixels, width, height, stride, bytesPerPixel,
+            shifts, bits, length, cancellationToken);
+        return CreateTexture(name, width, height, decoded.Pixels, cancellationToken);
     }
 
     /// <summary>Checks the reflected component layout before any decoded image is allocated.</summary>
@@ -265,18 +262,6 @@ internal static class Gr2TextureDecoder
         3 => S3tcFormat.Bc3,
         _ => throw new NotSupportedException($"'{name}': Granny S3TC subformat {subFormat} is not implemented.")
     };
-
-    private static byte DecodeComponent(ulong packed, int shift, int bits, byte missing)
-    {
-        if (bits == 0)
-        {
-            return missing;
-        }
-
-        var maximum = (1UL << bits) - 1;
-        var value = (packed >> shift) & maximum;
-        return (byte)((value * byte.MaxValue + maximum / 2) / maximum);
-    }
 
     /// <summary>Validates dimensions and returns the exact managed RGBA length without allocating pixels.</summary>
     private static int RgbaLength(int width, int height, string name)

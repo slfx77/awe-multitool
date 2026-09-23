@@ -15,7 +15,7 @@ namespace AweMultitool.Core.Formats.Images;
 ///     </para>
 ///     <para>
 ///         Only the uncompressed cases are implemented, because only those ship. All five files in the
-///         corpus are <i>Nighty Nightmare</i>'s coloured spotlights, 256 x 220 with no mipmaps and an empty
+///         corpus are <i>Nighty Nightmare</i>'s colored spotlights, 256 x 220 with no mipmaps and an empty
 ///         pixel-format code. Four are 32-bit with masks in B, G, R, A order; one, <c>LightBlak.dds</c>, is
 ///         8-bit alpha only. A block-compressed file raises <see cref="NotSupportedException" /> naming its
 ///         code rather than being guessed at.
@@ -49,66 +49,181 @@ public static class DdsFile
     private const uint Volume = 0x200000;
 
     /// <summary>
-    ///     A surface larger than this is taken as a desynchronised read. The largest in the corpus is
+    ///     A surface larger than this is taken as a desynchronized read. The largest in the corpus is
     ///     256 x 220.
     /// </summary>
     private const int MaxPlausibleDimension = 65536;
 
     /// <summary>Whether <paramref name="payload" /> opens with the DDS magic.</summary>
+    /// <param name="payload">Borrowed bytes whose initial four bytes are inspected when present.</param>
+    /// <returns>True only for the exact DDS signature.</returns>
     public static bool IsDds(ReadOnlySpan<byte> payload)
     {
         return payload.Length >= 4 && LittleEndian.TagEquals(payload, 0, "DDS ");
     }
 
     /// <summary>Reads the header without decoding any pixels.</summary>
+    /// <param name="payload">Borrowed DDS bytes containing at least the fixed header.</param>
+    /// <param name="name">The source label included in format diagnostics.</param>
+    /// <returns>The declared dimensions, depth, mip count and alpha mechanism of a supported surface.</returns>
+    /// <exception cref="InvalidDataException">The signature, header or dimensions are malformed.</exception>
+    /// <exception cref="NotSupportedException">The source declares an unsupported DDS layout.</exception>
     public static DdsInfo ReadInfo(ReadOnlySpan<byte> payload, string name = "surface")
     {
-        var header = ReadHeader(payload, name);
+        var header = ReadHeader(payload, payload.Length, name);
         return new DdsInfo(
             header.Width, header.Height, header.BitsPerPixel, header.MipMapCount,
             header.FourCc, header.AlphaMask != 0);
     }
 
-    /// <summary>Decodes the top mip level to RGBA.</summary>
+    /// <summary>Decodes the top mip level to independently owned RGBA pixels.</summary>
+    /// <param name="payload">Borrowed DDS header, pixel rows and any ignored trailing data.</param>
+    /// <param name="name">The source label included in format diagnostics.</param>
+    /// <returns>The top mip level, preserving its declared source bit depth.</returns>
     /// <exception cref="InvalidDataException">The header is malformed or the pixels are short.</exception>
     /// <exception cref="NotSupportedException">The surface is compressed, a cube map or a volume.</exception>
     public static CanvasImage Parse(ReadOnlySpan<byte> payload, string name = "surface")
     {
-        var header = ReadHeader(payload, name);
-        var pitch = header.Pitch;
-        Require(HeaderSize, pitch * header.Height, payload.Length, name, "surface pixels");
-
-        var rgba = new byte[header.Width * header.Height * 4];
-        var bytesPerPixel = header.BitsPerPixel / 8;
-
-        // An alpha-only surface declares coverage and no colour. White is the identity for the
-        // modulate a fixed-function pipeline applies, so filling RGB with 0xFF reproduces what the
-        // game draws; a grey ramp of the alpha would show the mask's shape in a gallery but bake a
-        // colour into the exported PNG that the engine never used.
-        var colourless = header.RedMask == 0 && header.GreenMask == 0 && header.BlueMask == 0;
+        var header = ReadHeader(payload, payload.Length, name);
+        var rgbaLength = ValidatePixelStorage(header, payload.Length, name);
+        var rgba = new byte[rgbaLength];
+        var encodedRowLength = header.Width * (header.BitsPerPixel / 8);
+        var decodedRowLength = header.Width * 4;
 
         for (var y = 0; y < header.Height; y++)
         {
-            var row = HeaderSize + y * pitch;
-            for (var x = 0; x < header.Width; x++)
-            {
-                var raw = ReadPixel(payload, row + x * bytesPerPixel, bytesPerPixel);
-                var target = (y * header.Width + x) * 4;
-
-                rgba[target] = colourless ? (byte)0xFF : Channel(raw, header.RedMask);
-                rgba[target + 1] = colourless ? (byte)0xFF : Channel(raw, header.GreenMask);
-                rgba[target + 2] = colourless ? (byte)0xFF : Channel(raw, header.BlueMask);
-                rgba[target + 3] = header.AlphaMask == 0 ? (byte)0xFF : Channel(raw, header.AlphaMask);
-            }
+            var row = HeaderSize + y * header.Pitch;
+            DecodeRow(payload.Slice(row, encodedRowLength), rgba.AsSpan(y * decodedRowLength, decodedRowLength),
+                header, CancellationToken.None);
         }
 
         return new CanvasImage(header.Width, header.Height, header.BitsPerPixel, rgba);
     }
 
+    /// <summary>Decodes a seekable stream's top DDS mip without copying its complete encoded payload.</summary>
+    /// <param name="stream">Borrowed readable, seekable source positioned at the DDS header; it remains open.</param>
+    /// <param name="name">The source label included in format diagnostics.</param>
+    /// <param name="cancellationToken">Cancels before allocation, while reading rows and while decoding pixels.</param>
+    /// <returns>Owned RGBA pixels with the source bit depth. The source advances past the top mip, including row padding.</returns>
+    /// <remarks>
+    /// Header pitch admission uses the bytes remaining at the initial position, matching the span reader.
+    /// One tightly packed encoded row is buffered, bounded to 256 KiB by the dimension limit.
+    /// Validated row padding is skipped through seeking, including when the declared pitch is very large.
+    /// Remaining mip levels and trailing data are neither read nor retained. Cancellation does not rewind the source.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="NotSupportedException">The source cannot be read and sought, or the DDS layout is unsupported.</exception>
+    /// <exception cref="InvalidDataException">The header or pixel extent is malformed, truncated or too large to allocate.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation is requested before the decoded result is returned.</exception>
+    /// <exception cref="IOException">The source reports an underlying read failure.</exception>
+    public static CanvasImage Parse(Stream stream, string name = "surface", CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!stream.CanRead || !stream.CanSeek)
+            throw new NotSupportedException($"'{name}': DDS decoding requires a readable, seekable stream.");
+
+        var start = stream.Position;
+        var length = stream.Length;
+        if (start < 0 || start > length)
+            throw new InvalidDataException($"'{name}': the DDS start position is outside the stream.");
+        var available = length - start;
+        Require(0, HeaderSize, available, name, "surface header");
+        Span<byte> headerBytes = stackalloc byte[HeaderSize];
+        ReadExactly(stream, headerBytes, name, "surface header", cancellationToken);
+        var header = ReadHeader(headerBytes, available, name);
+        var rgbaLength = ValidatePixelStorage(header, available, name);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var rgba = new byte[rgbaLength];
+        var encodedRowLength = header.Width * (header.BitsPerPixel / 8);
+        var rowBuffer = new byte[encodedRowLength];
+        var decodedRowLength = header.Width * 4;
+        for (var y = 0; y < header.Height; y++)
+        {
+            ReadExactly(stream, rowBuffer, name, "surface pixels", cancellationToken);
+            DecodeRow(rowBuffer, rgba.AsSpan(y * decodedRowLength, decodedRowLength), header, cancellationToken);
+            var padding = header.Pitch - encodedRowLength;
+            if (padding > 0)
+            {
+                if (stream.Position > stream.Length - padding)
+                    throw new InvalidDataException($"'{name}': surface row padding extends beyond the stream.");
+                stream.Seek(padding, SeekOrigin.Current);
+            }
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return new CanvasImage(header.Width, header.Height, header.BitsPerPixel, rgba);
+    }
+
+    /// <summary>Checks top-mip extents and the managed RGBA allocation without overflowing intermediate products.</summary>
+    /// <param name="header">Validated dimensions, source depth and selected row pitch.</param>
+    /// <param name="available">Source bytes available from the DDS header onward.</param>
+    /// <param name="name">The source label included in malformed-input diagnostics.</param>
+    /// <returns>The representable decoded byte count.</returns>
+    /// <exception cref="InvalidDataException">Pixel rows are truncated or the decoded array exceeds the runtime limit.</exception>
+    private static int ValidatePixelStorage(DdsHeader header, long available, string name)
+    {
+        var pixelCount = (long)header.Width * header.Height;
+        if (pixelCount > Array.MaxLength / 4)
+            throw new InvalidDataException($"'{name}': decoded surface pixels exceed the managed array limit.");
+        Require(HeaderSize, (long)header.Pitch * header.Height, available, name, "surface pixels");
+        return (int)(pixelCount * 4);
+    }
+
+    /// <summary>Reads an exact bounded segment, honoring short reads and cancellation without owning the stream.</summary>
+    /// <param name="stream">Borrowed input advanced by the number of bytes read.</param>
+    /// <param name="destination">Caller-owned header or row storage.</param>
+    /// <param name="name">The source label included in truncation diagnostics.</param>
+    /// <param name="what">The DDS segment being read.</param>
+    /// <param name="cancellationToken">Cancels between synchronous bounded read calls.</param>
+    /// <exception cref="InvalidDataException">The stream ends before the destination is filled.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation is requested during the read.</exception>
+    private static void ReadExactly(Stream stream, Span<byte> destination, string name, string what,
+        CancellationToken cancellationToken)
+    {
+        var offset = 0;
+        while (offset < destination.Length)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var read = stream.Read(destination[offset..]);
+            if (read == 0)
+                throw new InvalidDataException($"'{name}': {what} ended after {offset} of {destination.Length} required bytes.");
+            offset += read;
+        }
+    }
+
+    /// <summary>Decodes one uncompressed source row with the existing floor-scaled mask arithmetic.</summary>
+    /// <param name="source">Tightly packed little-endian source pixels, without row padding.</param>
+    /// <param name="destination">Exactly one destination RGBA row.</param>
+    /// <param name="header">Source dimensions, bit depth and masks; sparse and overlapping masks retain their existing interpretation.</param>
+    /// <param name="cancellationToken">Cancels at bounded pixel intervals without returning partial output.</param>
+    /// <exception cref="OperationCanceledException">Cancellation is requested during row decoding.</exception>
+    private static void DecodeRow(ReadOnlySpan<byte> source, Span<byte> destination, DdsHeader header,
+        CancellationToken cancellationToken)
+    {
+        var bytesPerPixel = header.BitsPerPixel / 8;
+        // Coverage-only textures modulate white; absent individual channels also retain the existing white default.
+        var colorless = header.RedMask == 0 && header.GreenMask == 0 && header.BlueMask == 0;
+        for (var x = 0; x < header.Width; x++)
+        {
+            if ((x & 255) == 0) cancellationToken.ThrowIfCancellationRequested();
+            var raw = ReadPixel(source, x * bytesPerPixel, bytesPerPixel);
+            var target = x * 4;
+            destination[target] = colorless ? (byte)0xFF : Channel(raw, header.RedMask);
+            destination[target + 1] = colorless ? (byte)0xFF : Channel(raw, header.GreenMask);
+            destination[target + 2] = colorless ? (byte)0xFF : Channel(raw, header.BlueMask);
+            destination[target + 3] = header.AlphaMask == 0 ? (byte)0xFF : Channel(raw, header.AlphaMask);
+        }
+    }
+
     /// <summary>Extracts one channel and scales it to eight bits.</summary>
+    /// <param name="raw">The little-endian source pixel.</param>
+    /// <param name="mask">The exact declared source mask, including any gaps or overlap with other channels.</param>
+    /// <returns>White for an absent mask; otherwise the existing floor-scaled mask value narrowed to eight bits.</returns>
     /// <remarks>
     ///     The shift and width come from the mask, so a 32-bit surface whose red sits at bits 16-23 —
-    ///     which is byte order B, G, R, A on disc — needs no swapping branch, and a 5- or 6-bit channel
+    ///     which is byte order B, G, R, A on disk — needs no swapping branch, and a 5- or 6-bit channel
     ///     from a 16-bit surface scales exactly rather than by a shift that would lose its top values.
     /// </remarks>
     private static byte Channel(uint raw, uint mask)
@@ -125,6 +240,11 @@ public static class DdsFile
         return (byte)((ulong)value * 255UL / maximum);
     }
 
+    /// <summary>Reads one validated little-endian source pixel of one to four bytes.</summary>
+    /// <param name="payload">Borrowed source bytes whose pixel extent has already been validated.</param>
+    /// <param name="offset">The pixel's zero-based byte position.</param>
+    /// <param name="bytesPerPixel">The admitted source depth divided by eight.</param>
+    /// <returns>The source pixel in the low bits of an unsigned integer.</returns>
     private static uint ReadPixel(ReadOnlySpan<byte> payload, int offset, int bytesPerPixel)
     {
         return bytesPerPixel switch
@@ -136,7 +256,14 @@ public static class DdsFile
         };
     }
 
-    private static DdsHeader ReadHeader(ReadOnlySpan<byte> payload, string name)
+    /// <summary>Validates the fixed DDS header and selects a row pitch against the complete remaining source extent.</summary>
+    /// <param name="payload">At least the fixed header bytes; pixel data is never read here.</param>
+    /// <param name="available">The complete available DDS extent, independent of the borrowed header buffer size.</param>
+    /// <param name="name">The source label included in format diagnostics.</param>
+    /// <returns>The supported uncompressed layout and its effective row pitch.</returns>
+    /// <exception cref="InvalidDataException">The header, signature or dimensions are malformed.</exception>
+    /// <exception cref="NotSupportedException">The source names a layout this decoder does not implement.</exception>
+    private static DdsHeader ReadHeader(ReadOnlySpan<byte> payload, long available, string name)
     {
         if (!IsDds(payload))
         {
@@ -215,7 +342,7 @@ public static class DdsFile
             throw new NotSupportedException($"'{name}': {bitsPerPixel} bits per pixel is not implemented.");
         }
 
-        // The declared pitch is honoured only when it is at least the row's real width and the
+        // The declared pitch is honored only when it is at least the row's real width and the
         // surface still fits; several writers leave it stale or zero.
         var minimumPitch = (width * bitsPerPixel + 7) / 8;
         var pitch = minimumPitch;
@@ -223,7 +350,7 @@ public static class DdsFile
         {
             var declaredPitch = (int)LittleEndian.U32(payload, 20);
             if (declaredPitch >= minimumPitch &&
-                LittleEndian.IsRangeWithin(HeaderSize, (long)declaredPitch * height, payload.Length))
+                LittleEndian.IsRangeWithin(HeaderSize, (long)declaredPitch * height, available))
             {
                 pitch = declaredPitch;
             }
@@ -244,35 +371,19 @@ public static class DdsFile
         };
     }
 
-    private static void Require(int offset, long length, int available, string name, string what)
+    /// <summary>Rejects a source range that is negative, truncated or outside the available DDS bytes.</summary>
+    /// <param name="offset">The segment's byte offset from the DDS header.</param>
+    /// <param name="length">The required segment size, computed without narrowing.</param>
+    /// <param name="available">The bytes available from the DDS header onward.</param>
+    /// <param name="name">The source label included in truncation diagnostics.</param>
+    /// <param name="what">The segment whose extent is being validated.</param>
+    /// <exception cref="InvalidDataException">The segment is not wholly present.</exception>
+    private static void Require(int offset, long length, long available, string name, string what)
     {
         if (!LittleEndian.IsRangeWithin(offset, length, available))
         {
             throw new InvalidDataException(
                 $"'{name}': {what} needs {length} bytes at {offset} but the file is {available} bytes.");
         }
-    }
-
-    private sealed class DdsHeader
-    {
-        public required int Width { get; init; }
-
-        public required int Height { get; init; }
-
-        public required int BitsPerPixel { get; init; }
-
-        public required int Pitch { get; init; }
-
-        public required int MipMapCount { get; init; }
-
-        public required string FourCc { get; init; }
-
-        public required uint RedMask { get; init; }
-
-        public required uint GreenMask { get; init; }
-
-        public required uint BlueMask { get; init; }
-
-        public required uint AlphaMask { get; init; }
     }
 }

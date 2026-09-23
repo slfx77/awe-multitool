@@ -24,9 +24,9 @@ namespace AweMultitool.Core.Formats.Images;
 /// </remarks>
 public static class LooseImageFile
 {
-    /// <summary>Decodes a file to straight RGBA, streaming ordinary image formats without staging encoded bytes.</summary>
+    /// <summary>Decodes a file to straight RGBA without staging its complete encoded payload.</summary>
     /// <param name="path">The source file; its contents determine the format regardless of its extension.</param>
-    /// <returns>Owned decoded pixels; DDS retains its source bit depth and existing payload decoder.</returns>
+    /// <returns>Owned decoded pixels; DDS retains its declared source bit depth.</returns>
     /// <exception cref="ArgumentNullException">The path is null.</exception>
     /// <exception cref="IOException">The file cannot be read.</exception>
     /// <exception cref="ImageFormatException">The ordinary image format is unsupported or malformed.</exception>
@@ -37,7 +37,10 @@ public static class LooseImageFile
         Span<byte> magic = stackalloc byte[4];
         var read = stream.ReadAtLeast(magic, magic.Length, throwOnEndOfStream: false);
         if (DdsFile.IsDds(magic[..read]))
-            return Decode(File.ReadAllBytes(path), Path.GetFileName(path));
+        {
+            stream.Position = 0;
+            return DdsFile.Parse(stream, Path.GetFileName(path));
+        }
 
         stream.Position = 0;
         using var image = Image.Load<Rgba32>(stream);

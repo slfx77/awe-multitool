@@ -8,21 +8,15 @@
     xmlns:local="using:AweMultitool"
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
-    xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes"
-    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+    xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes">
 
-    <Grid x:Name="ContentColumnsGrid" Padding="16">
+    <Grid Padding="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="FilesColumn" Width="320" MinWidth="220" />
-            <ColumnDefinition Width="8" />
-            <ColumnDefinition x:Name="PreviewColumn" Width="*" MinWidth="320" />
-        </Grid.ColumnDefinitions>
 
-        <StackPanel Grid.Row="0" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
             <Button Visibility="Collapsed" x:Name="BrowseButton" Click="Browse_Click" loc:UiText.Resources="Content=Gui.LevelsTab.BrowseButton.Content" />
             <CheckBox x:Name="SpritesCheckBox"
                       AutomationProperties.AutomationId="Levels.Layers.Entities"
@@ -62,8 +56,10 @@
                        TextTrimming="CharacterEllipsis" />
         </StackPanel>
 
-        <layout:CollapsiblePanel x:Name="BrowserPanel" Grid.Row="1" Grid.Column="0">
-            <layout:CollapsiblePanel.PanelContent>
+        <layout:BrowserWorkspace x:Name="Workspace" Grid.Row="1" HasInspector="False"
+                                 InitialBrowserWidth="320" BrowserMinimumWidth="220"
+                                 PreviewMinimumWidth="320">
+            <layout:BrowserWorkspace.BrowserContent>
                 <Grid RowSpacing="8">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -88,19 +84,15 @@
                         </ListView.ItemTemplate>
                     </ListView>
                 </Grid>
-            </layout:CollapsiblePanel.PanelContent>
-        </layout:CollapsiblePanel>
+            </layout:BrowserWorkspace.BrowserContent>
 
-        <controls:GridSplitter x:Name="BrowserSplitter" Grid.Row="1" Grid.Column="1"
-                               Style="{StaticResource MultitoolColumnSplitterStyle}"
-                               AutomationProperties.AutomationId="Levels.BrowserSplitter" />
-
-        <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource CardBorderStyle}">
-            <Grid>
-                <local:ModelViewerControl x:Name="ModelViewer" AutomationProperties.AutomationId="Levels.ModelPreview" />
-                <native:NativeScenePreview x:Name="NativeLevelHost" Visibility="Collapsed" Margin="8"
-                                          AutomationPrefix="Levels.Native" />
-            </Grid>
-        </Border>
+            <layout:BrowserWorkspace.PreviewContent>
+                <Grid>
+                    <local:ModelViewerControl x:Name="ModelViewer" AutomationProperties.AutomationId="Levels.ModelPreview" />
+                    <native:NativeScenePreview x:Name="NativeLevelHost" Visibility="Collapsed" Margin="8"
+                                              AutomationPrefix="Levels.Native" />
+                </Grid>
+            </layout:BrowserWorkspace.PreviewContent>
+        </layout:BrowserWorkspace>
     </Grid>
 </UserControl>

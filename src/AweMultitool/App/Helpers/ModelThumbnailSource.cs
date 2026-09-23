@@ -48,7 +48,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     /// <param name="request">The immutable model occurrence and preparation choices, independent of mutable UI selection.</param>
     /// <param name="pixels">The square output size in device pixels, at most 2048.</param>
     /// <param name="cancellationToken">The worker/source cancellation token.</param>
-    /// <returns>Owned RGBA artwork and source warnings, or null when the model has no admitted native geometry.</returns>
+    /// <returns>Owned RGBA artwork and source warnings, or diagnostic-only content when native geometry is unavailable.</returns>
     /// <exception cref="OperationCanceledException">The worker or source was retired.</exception>
     /// <exception cref="ObjectDisposedException">Source retirement has begun.</exception>
     /// <remarks>Call only on a background worker. Native capture, acquisition and cleanup never require
@@ -93,8 +93,15 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
             ObjectDisposedException.ThrowIf(_stopping, this);
             token.ThrowIfCancellationRequested();
             var prepared = ModelPreviewBuilder.PrepareThumbnail(request, _snapshot is null ? null : _root, token);
-            var scene = Admit(prepared.Model, token);
-            if (scene is null) return null;
+            var scene = Admit(prepared.Model, out var reason, token);
+            if (scene is null)
+            {
+                token.ThrowIfCancellationRequested();
+                var diagnostics = prepared.Model.SharedScene?.Diagnostics ?? prepared.Model.Document?.Diagnostics;
+                IEnumerable<DocumentText> messages = diagnostics?.Select(static diagnostic => diagnostic.Message) ?? [];
+                if (reason is not null) messages = messages.Prepend(DocumentText.Raw(reason));
+                return new ThumbnailContent(null, messages);
+            }
             var key = CreateKey(request, prepared, pixels);
             var portrait = prepared.IdleBinding is not null && prepared.Model.Document is { } model
                 ? GrnPortraitBinding.TryCreate(model, scene) : null;
@@ -109,19 +116,30 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
 
     /// <summary>Uses the same complete model and imported-GLB capability admission as the real native Models preview.</summary>
     /// <param name="prepared">The source-independent preparation returned by existing readers.</param>
+    /// <param name="reason">The existing import, pose or material limitation, without translating or replacing its text.</param>
     /// <param name="token">Cancellation during normalized conversion and material/pose admission.</param>
     /// <returns>The original imported scene or faithfully adapted application scene; null means unsupported content.</returns>
-    private static SceneDocument? Admit(ModelPreviewPreparation prepared, CancellationToken token)
+    private static SceneDocument? Admit(ModelPreviewPreparation prepared, out string? reason, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        reason = prepared.NativeUnsupportedReason;
         if (prepared.SharedScene is { } imported)
         {
-            if (!NativeGlbAdmission.TryAdmit(imported, null, false, out _, token)) return null;
+            if (!NativeGlbAdmission.TryAdmit(imported, null, false, out reason, token))
+            {
+                token.ThrowIfCancellationRequested();
+                return null;
+            }
             try { NativeCapture.ValidateImportedMaterials(imported, null, token); }
-            catch (NotSupportedException) { token.ThrowIfCancellationRequested(); return null; }
+            catch (NotSupportedException failure)
+            {
+                token.ThrowIfCancellationRequested();
+                reason = failure.Message;
+                return null;
+            }
             return imported;
         }
-        if (prepared.Document is { } document && NativeModelPreviewAdmission.TryAdapt(document, out var scene, out _, token)) return scene;
+        if (prepared.Document is { } document && NativeModelPreviewAdmission.TryAdapt(document, out var scene, out reason, token)) return scene;
         token.ThrowIfCancellationRequested();
         return null;
     }

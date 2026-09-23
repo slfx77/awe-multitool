@@ -1,4 +1,3 @@
-using Slfx77.Multitool.WinUI.Layout;
 using AweMultitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.Core.Browsing;
@@ -24,7 +23,6 @@ namespace AweMultitool;
 public sealed partial class LevelsTab : UserControl, IAsyncDisposable
 {
     private WindowWorkflowContext? _workflowContext;
-    private PanelWidthClamp? _panelClamp;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
     /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
@@ -98,7 +96,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         UpdateLayerAvailability(null);
     }
 
-    /// <summary>Binds the existing window and shared level list panel without replacing the scene or its viewer.</summary>
+    /// <summary>Binds the existing window and shared two-column workspace without replacing the scene or its viewer.</summary>
     /// <param name="context">The borrowed workspace and native window services.</param>
     /// <exception cref="ArgumentNullException">The context is null.</exception>
     /// <exception cref="ObjectDisposedException">The pane is already disposed.</exception>
@@ -116,8 +114,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         SearchToolbar.InitializeSearch(context.Window.Localization);
         LevelTypeFilters.Initialize(_levelTypes, context.Window.Localization, "Levels.Filter.Kinds");
         context.Workspace.Changed += OnSourceChanged;
-        BrowserPanel.Initialize(FilesColumn, BrowserSplitter, context.Window.Localization,
-            "Gui.LevelsTab.Levels.Text", "Levels.BrowserPanel");
+        Workspace.Initialize(context.Window.Localization, "Gui.LevelsTab.Levels.Text", null, "Levels");
     }
 
     /// <summary>The selected invariant story gate, or <see langword="null" /> for the whole story.</summary>
@@ -125,7 +122,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     private int? SelectedStoryProgress =>
         StoryCombo.SelectedItem is ComboBoxItem { Tag: int progress } ? progress : null;
 
-    /// <summary>Attaches the two-column width clamp and existing source binding once for the live level pane.</summary>
+    /// <summary>Attaches the existing source binding once for the live level pane.</summary>
     /// <param name="sender">The mounted Levels pane.</param>
     /// <param name="e">The initial loaded notification; retired panes do not acquire owners.</param>
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -178,7 +175,6 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     private void EnsureFolderBinding()
     {
         if (_disposed || _folder is not null) return;
-        _panelClamp = new PanelWidthClamp(ContentColumnsGrid, FilesColumn, PreviewColumn);
         _folder = new SharedFolderBinding(Workflow, this, nameof(LevelsTab),
             path => FolderText.Text = path, LoadLevelsAsync);
     }
@@ -291,8 +287,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         catch (Exception failure) { failures.Add(failure); }
         if (_workflowContext is { } context)
             CollectCleanupFailure(() => context.Workspace.Changed -= OnSourceChanged, failures);
-        CollectCleanupFailure(() => _panelClamp?.Dispose(), failures);
-        CollectCleanupFailure(BrowserPanel.Dispose, failures);
+        CollectCleanupFailure(Workspace.Dispose, failures);
         CollectCleanupFailure(() => _folder?.Dispose(), failures);
         if (_nativePresenter is not null)
             CollectCleanupFailure(() => _nativePresenter.PresentationFailed -= OnNativePresentationFailed, failures);

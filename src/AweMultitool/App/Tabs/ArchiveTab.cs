@@ -1,5 +1,5 @@
-using CommunityToolkit.WinUI.Controls;
 using Slfx77.Multitool.WinUI.Browsing;
+using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Images;
@@ -32,6 +32,11 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private readonly BrowserTypeFilterSelection _assetTypes = new();
     private readonly BrowserTypeFilterControl _typeFilters = new();
     private readonly ThumbnailGallery _gallery = new() { ViewMode = BrowserViewMode.List };
+    private readonly BrowserWorkspace _browserWorkspace = new()
+    {
+        HasInspector = false, InitialBrowserWidth = new GridLength(1, GridUnitType.Star),
+        BrowserMinimumWidth = 220, PreviewMinimumWidth = 220, BrowserSplitterAutomationId = "Archive.Splitter"
+    };
     private readonly Dictionary<CabinetCatalogEntry, ArchiveGalleryItem> _tiles = new(ReferenceEqualityComparer.Instance);
     private readonly CheckBox _readableOnly = new();
     private readonly CheckBox _renamedOnly = new();
@@ -70,7 +75,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private int _previewVersion;
     private Task? _disposeTask;
 
-    /// <summary>Creates one persistent catalog and preview surface shared by Data and Assets.</summary>
+    /// <summary>Creates one retained catalog and preview in the shared two-column workspace for Data and Assets.</summary>
     public ArchiveTab()
     {
         _media = new NativeMediaSession(_playback);
@@ -105,20 +110,13 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         AutomationProperties.SetAutomationId(_previewStatus, "Archive.PreviewStatus");
         AutomationProperties.SetAutomationId(_exportStatus, "Archive.ExportStatus");
         Grid.SetRow(_summary, 1); root.Children.Add(_summary);
-        var body = new Grid();
-        body.ColumnDefinitions.Add(new ColumnDefinition { MinWidth = 220 });
-        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
-        body.ColumnDefinitions.Add(new ColumnDefinition { MinWidth = 220 });
         _gallery.ItemsView.IsSynchronizedWithCurrentItem = false;
         _gallery.ItemsView.ItemsSource = _filter.VisibleItems;
         _gallery.ItemsView.SelectionChanged += OnSelectionChanged;
         _gallery.ItemsView.ContainerContentChanging += OnContainerContentChanging;
         _gallery.ThumbnailRequested += OnThumbnailRequested;
         AutomationProperties.SetAutomationId(_gallery.ItemsView, "Archive.Entries");
-        body.Children.Add(new Border { Style = (Style)Application.Current.Resources["CardBorderStyle"], Child = _gallery });
-        var splitter = new GridSplitter { Style = (Style)Application.Current.Resources["MultitoolColumnSplitterStyle"] };
-        AutomationProperties.SetAutomationId(splitter, "Archive.Splitter");
-        Grid.SetColumn(splitter, 1); body.Children.Add(splitter);
+        _browserWorkspace.BrowserContent = _gallery;
         var right = new Grid { RowSpacing = 8 };
         right.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star) });
         right.RowDefinitions.Add(_previewRow);
@@ -132,9 +130,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         Grid.SetRow(_image, 2); _preview.Children.Add(_image);
         Grid.SetRow(_preview, 1); right.Children.Add(_preview);
         right.Margin = new Thickness(12);
-        var previewCard = new Border { Style = (Style)Application.Current.Resources["CardBorderStyle"], Child = right };
-        Grid.SetColumn(previewCard, 2); body.Children.Add(previewCard);
-        Grid.SetRow(body, 2); root.Children.Add(body);
+        _browserWorkspace.PreviewContent = right;
+        Grid.SetRow(_browserWorkspace, 2); root.Children.Add(_browserWorkspace);
         var footer = new StackPanel { Spacing = 8 };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var select = new Button();
@@ -180,6 +177,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _workflowContext = context;
         _workspace = workspace;
         _localization = localization;
+        _browserWorkspace.Initialize(localization, "Fact.Records", null, "Archive");
         _exportJobs = new ExportJobPresenter<CabinetExportItemRequest, CabinetExportItemResult>(
             new CabinetExportItemOperation(), _exportProgress, _exportStatus, _cancelExport, localization,
             static result => result.Success is not null);
@@ -706,8 +704,12 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                     {
                         try
                         {
-                            try { _details.Dispose(); }
-                            finally { await toolbarDisposal; }
+                            try { _browserWorkspace.Dispose(); }
+                            finally
+                            {
+                                try { _details.Dispose(); }
+                                finally { await toolbarDisposal; }
+                            }
                         }
                         finally
                         {

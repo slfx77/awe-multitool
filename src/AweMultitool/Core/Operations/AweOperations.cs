@@ -14,6 +14,11 @@ internal static class AweOperations
     private const string ArchivePreviewId = "archive.prepare-preview";
     private const string ArchiveExtractionId = "archive.extract";
     private const string CarvedAssetExportId = "archive.export-recovered";
+    private const string AudioExportId = "audio.export-wav";
+    private const string TextureExportId = "image.export-png";
+    private const string SceneExportId = "scene.export-png";
+    private const string GridExportId = "map.gen4.export-png";
+    private const string ScriptExportId = "script.export";
     private static readonly string[] AssetInputs = ["asset"];
     private static readonly string[] ModelInputs = ["ase", "omt", "grn", "gr2", "glb"];
     private static readonly string[] DialogueInputs = ["sbv"];
@@ -21,8 +26,20 @@ internal static class AweOperations
     private static readonly string[] ArchiveInputs = ["hdr", "cab", "omt", "iso", "bin", "img", "cue"];
     private static readonly string[] ArchivePreviewInputs = ["cabinet-entry"];
     private static readonly string[] CarvedInputs = ["omt"];
+    private static readonly string[] TextureInputs = ["image", "canvas"];
+    private static readonly string[] SceneInputs = ["scene"];
+    private static readonly string[] GridInputs = ["gen4-walk-grid"];
+    private static readonly string[] ScriptInputs = ["gam", "script-table"];
     private static readonly string[] PortablePlatforms = ["windows", "linux", "macos"];
     private static readonly CapabilityRegistry Registry = CreateRegistry();
+
+    /// <summary>Writes the existing executable registry through Shared's invariant, portable report format.</summary>
+    /// <param name="output">A borrowed writable stream, left open on success, cancellation or failure.</param>
+    /// <param name="cancellationToken">Cancels between report entries and during writes.</param>
+    /// <returns>Completion after the JSON report is flushed; cancellation or output failure may leave partial output.</returns>
+    /// <remarks>This reports registered processing contracts, not complete format-revision or renderer parity.</remarks>
+    internal static Task WriteCapabilitiesAsync(Stream output, CancellationToken cancellationToken = default) =>
+        CapabilityReportWriter.WriteAsync(Registry, output, cancellationToken);
 
     /// <summary>Publishes one recovered occurrence through the registered portable range/PNG adapter.</summary>
     /// <param name="request">The original container handle and output plan retained until the operation completes.</param>
@@ -104,11 +121,26 @@ internal static class AweOperations
             IReadOnlyList<SequentialOperationItemResult<CabinetExportItemRequest, CabinetExportItemResult>>>(
             OriginalAssetBatchExportId, request, cancellationToken);
 
-    /// <summary>Registers the portable original-byte handler and ordered cabinet batch before either entry point uses them.</summary>
+    /// <summary>Registers portable preview, conversion and export handlers before either entry point uses them.</summary>
     /// <returns>A private registry that remains unchanged while export jobs run.</returns>
     private static CapabilityRegistry CreateRegistry()
     {
         var registry = new CapabilityRegistry();
+        registry.Register<AudioExportRequest, bool>(
+            new OperationCapability(AudioExportId, "Operation.Export", AudioInputs, PortablePlatforms, []),
+            new AudioExportOperation());
+        registry.Register<TextureExportRequest, bool>(
+            new OperationCapability(TextureExportId, "Operation.Export", TextureInputs, PortablePlatforms, []),
+            new TextureExportOperation());
+        registry.Register<SceneExportRequest, bool>(
+            new OperationCapability(SceneExportId, "Operation.Export", SceneInputs, PortablePlatforms, []),
+            new SceneExportOperation());
+        registry.Register<Gen4GridExportRequest, bool>(
+            new OperationCapability(GridExportId, "Operation.Export", GridInputs, PortablePlatforms, []),
+            new Gen4GridExportOperation());
+        registry.Register<ScriptExportRequest, bool>(
+            new OperationCapability(ScriptExportId, "Operation.Export", ScriptInputs, PortablePlatforms, []),
+            new ScriptExportOperation());
         registry.Register<ArchivePreviewRequest, ArchivePreviewResult>(
             new OperationCapability(ArchivePreviewId, "Archive.Loading", ArchivePreviewInputs, PortablePlatforms, []),
             new ArchivePreviewOperation());

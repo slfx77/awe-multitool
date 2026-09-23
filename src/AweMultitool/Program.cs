@@ -27,6 +27,7 @@ public static class Program
         EntityCommand.Create,
         GrannyCommand.Create,
         CaptureCommand.Create,
+        CapabilitiesCommand.Create,
         PreferencesCommand.Create,
         FixCommand.Create
     ];
@@ -100,7 +101,7 @@ public static class Program
     private static int RunCli(string[] args)
     {
         var parsed = BuildRootCommand().Parse(args);
-        if (parsed.CommandResult.Command.Name is not ("dialogue-audio" or "archive-browse"))
+        if (parsed.CommandResult.Command.Name is not ("dialogue-audio" or "archive-browse" or "capabilities"))
             AnsiConsole.Write(new FigletText("AWE Multitool").Color(Color.Aqua));
         return parsed.Invoke();
     }

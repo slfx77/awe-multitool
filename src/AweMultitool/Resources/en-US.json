@@ -1,4 +1,5 @@
 {
+  "Cli.Capabilities.Description": "List registered portable operations and their requirements as JSON",
   "Models.Details.File": "File",
   "Models.Details.Container": "Container",
   "Models.Details.Chunk": "Chunk",

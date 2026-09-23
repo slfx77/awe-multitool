@@ -147,6 +147,47 @@ public sealed class SceneExportOperationTests : IDisposable
         Assert.False(Directory.Exists(cliRoot));
     }
 
+    /// <summary>Final publication failure preserves selected, batch and CLI outcomes without taking a borrowed preview's source.</summary>
+    /// <param name="usePrepared">Whether the operation borrows a retained preview or owns a newly composed document.</param>
+    /// <returns>Completion after staged-file cleanup, unchanged destination content and source ownership are checked.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PublicationFailurePreservesPoliciesAndDocumentOwnership(bool usePrepared)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var options = new SceneCompositorOptions();
+        var prepared = usePrepared ? SceneComposition.Compose(_entry, _root, options, token) : null;
+        await using var previewOwner = prepared?.Document;
+        var output = Path.Combine(_root, "blocked-output");
+        var destination = Path.Combine(output, "room.png");
+        Directory.CreateDirectory(destination);
+        var existing = Path.Combine(destination, "keep.txt");
+        await File.WriteAllTextAsync(existing, "keep", token);
+        var operation = new SceneExportOperation();
+
+        var error = await Record.ExceptionAsync(() => operation.ExecuteAsync(
+            new SceneExportRequest(_entry, _root, destination, options, prepared), token));
+        Assert.True(error is IOException or UnauthorizedAccessException, error?.ToString());
+        Assert.False(await operation.ExecuteAsync(new SceneExportRequest(_entry, _root, destination, options,
+            prepared, skipExpectedFailures: true), token));
+        Assert.Equal(1, SceneCommand.Execute(_entry.Path, null, null, null, output, false, false, token));
+
+        Assert.Equal("keep", await File.ReadAllTextAsync(existing, token));
+        Assert.Equal(destination, Assert.Single(Directory.GetFileSystemEntries(output)));
+        Assert.Equal(existing, Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories)));
+        if (prepared is not null)
+        {
+            await using var data = prepared.Document.Records[0].OpenDataRead(token);
+            Assert.NotEqual(-1, data.ReadByte());
+        }
+        else
+        {
+            await using var exclusive = File.Open(_entry.Path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            Assert.True(exclusive.Length > 0);
+        }
+    }
+
     /// <summary>Cancellation before admission produces no file; cancellation after a write retains its counted output.</summary>
     /// <returns>Completion after both cancellation paths settle through the real operation and shared owned job.</returns>
     [Fact]

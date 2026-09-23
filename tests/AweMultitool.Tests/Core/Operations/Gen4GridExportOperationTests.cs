@@ -73,21 +73,34 @@ public sealed class Gen4GridExportOperationTests : IDisposable
         Assert.Single(Directory.GetFiles(output));
     }
 
-    /// <summary>The GUI keeps its false write-failure result while a prepared CLI write still propagates the original I/O failure.</summary>
-    /// <returns>Completion after both policies have been exercised against the same blocked destination.</returns>
-    [Fact]
-    public async Task PreparedAndFileRequestsKeepTheirWriteFailurePolicies()
+    /// <summary>The GUI keeps its false result while a prepared CLI write propagates failures before encoding or at publication.</summary>
+    /// <param name="blockPublication">Whether a directory occupies the final filename instead of a file blocking its parent.</param>
+    /// <returns>Completion after both policies preserve existing content and leave no staged output.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PreparedAndFileRequestsKeepTheirWriteFailurePolicies(bool blockPublication)
     {
         var token = TestContext.Current.CancellationToken;
         var bytes = LevelBytes();
         var source = Path.Combine(_root, "source");
         var blocked = Path.Combine(_root, "blocked");
+        var destination = Path.Combine(blocked, "room.png");
+        var existing = blockPublication ? Path.Combine(destination, "keep.txt") : blocked;
+        if (blockPublication) Directory.CreateDirectory(destination);
         await File.WriteAllBytesAsync(source, bytes, token);
-        await File.WriteAllTextAsync(blocked, "keep", token);
+        await File.WriteAllTextAsync(existing, "keep", token);
         Assert.False(await new Gen4GridExportOperation().ExecuteAsync(new(source, blocked, "room"), token));
-        Assert.Throws<IOException>(() => Gen4GridExportOperation.Execute(
-            new(LevelFile.Parse(bytes, "room"), Path.Combine(blocked, "room.png")), token));
-        Assert.Equal("keep", await File.ReadAllTextAsync(blocked, token));
+        var error = Record.Exception(() => Gen4GridExportOperation.Execute(
+            new(LevelFile.Parse(bytes, "room"), destination), token));
+        if (blockPublication)
+        {
+            Assert.True(error is IOException or UnauthorizedAccessException, error?.ToString());
+            Assert.Equal(destination, Assert.Single(Directory.GetFileSystemEntries(blocked)));
+            Assert.Equal(existing, Assert.Single(Directory.GetFiles(blocked, "*", SearchOption.AllDirectories)));
+        }
+        else Assert.IsType<IOException>(error);
+        Assert.Equal("keep", await File.ReadAllTextAsync(existing, token));
     }
 
     /// <summary>Pre-canceled work creates no output and a cancellation after the first write retains that confirmed result.</summary>

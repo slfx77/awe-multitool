@@ -1,7 +1,8 @@
-using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Gen4;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Core.Operations;
 
@@ -10,7 +11,7 @@ internal sealed class Gen4GridExportOperation : IExecutableOperation<Gen4GridExp
 {
     /// <summary>Moves file reading, grid rendering and writing off the GUI thread.</summary>
     /// <param name="request">The captured source and destination.</param>
-    /// <param name="cancellationToken">Cancels admission, bounded source reads and rendering at the existing row boundaries.</param>
+    /// <param name="cancellationToken">Cancels admission, bounded source reads, raster rows, PNG encoding and publication.</param>
     /// <returns>True after writing; false for an unmarked grid or an expected GUI source/write failure.</returns>
     public Task<bool> ExecuteAsync(Gen4GridExportRequest request, CancellationToken cancellationToken = default)
     {
@@ -20,10 +21,11 @@ internal sealed class Gen4GridExportOperation : IExecutableOperation<Gen4GridExp
 
     /// <summary>Renders the original unadorned grid and writes it with the caller's existing naming and failure policy.</summary>
     /// <param name="request">A file-backed GUI request or a prepared CLI document.</param>
-    /// <param name="cancellationToken">Checked during bounded input reads and between raster rows.</param>
+    /// <param name="cancellationToken">Cancels bounded reads, raster rows, encoding and the final publication boundary.</param>
     /// <returns>True after the PNG write completes; false for a missing grid or the GUI's expected failure categories.</returns>
-    /// <exception cref="OperationCanceledException">Cancellation is observed before or during rendering.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation wins before the complete PNG is published.</exception>
     /// <exception cref="IOException">A prepared-document CLI write fails; file-backed GUI requests return false instead.</exception>
+    /// <remarks>Publication retains any previous destination until encoding succeeds. No cancellation check follows a committed write.</remarks>
     public static bool Execute(Gen4GridExportRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -36,7 +38,8 @@ internal sealed class Gen4GridExportOperation : IExecutableOperation<Gen4GridExp
             var destination = request.Destination ?? ArchiveExtractionPath.Resolve(
                 request.OutputRoot!, Path.ChangeExtension(request.RelativePath!, ".png"));
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            ImageWriter.WritePng(destination, image.Width, image.Height, image.Rgba);
+            PngExporter.SavePngAsync(new DecodedImage(image.Width, image.Height, image.Rgba),
+                destination, cancellationToken: cancellationToken).GetAwaiter().GetResult();
             return true;
         }
         catch (Exception error) when (request.SourcePath is not null &&

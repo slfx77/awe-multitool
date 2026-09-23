@@ -47,6 +47,11 @@ dotnet run --project src/AweMultitool -- --help
 
 Running the executable with no verb opens the GUI; any verb keeps it on the command line.
 
+`AweMultitool capabilities` writes a versioned JSON report of registered executable
+operations, with stable identifiers, input kinds, supported platforms and required
+dependencies. It performs no source scan and emits no banner. The report describes
+processing contracts; it is not a format-revision or native-rendering parity matrix.
+
 Extraction starts at the installer, and both cabinet versions are handled automatically:
 
 ```
@@ -87,8 +92,8 @@ Recursive Granny export preserves each source's relative directory. Decoded text
 one-based export ordinal; Granny 2 preserves its reflected source slots, including proprietary Bink
 slots that are counted and skipped without failing the managed export.
 
-On Windows, `capture` uses the shared native renderer for supported source models and falls back
-to the bundled three.js viewer for other inputs, including existing GLB files. Use `--renderer native`
+On Windows, `capture` uses the shared native renderer for supported source models and GLB scenes,
+and falls back to the bundled three.js viewer for unsupported presentation features. Use `--renderer native`
 or `--renderer web` to require a backend. Its animation clock is absolute, so scripted captures
 specify the pose time:
 

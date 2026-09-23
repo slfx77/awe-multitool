@@ -4,8 +4,8 @@ namespace AweMultitool.Core.CommandLine;
 internal static class PowerShellCommandText
 {
     /// <summary>
-    /// Quotes one argument without permitting variable, subexpression, or backtick expansion.
-    /// PowerShell represents an apostrophe inside a single-quoted string as two apostrophes.
+    ///     Quotes one argument without permitting variable, subexpression, or backtick expansion.
+    ///     PowerShell represents an apostrophe inside a single-quoted string as two apostrophes.
     /// </summary>
     public static string QuoteLiteral(string value)
     {

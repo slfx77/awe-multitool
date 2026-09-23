@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.CommandLine;
 using AweMultitool.CLI;
-using Xunit;
 
 namespace AweMultitool.Tests.CLI;
 
@@ -93,13 +92,13 @@ public sealed class CaptureCommandTests
         Assert.Contains("--width", Validate(width: 0));
         Assert.Contains("total", Validate(width: 8192, height: 8192));
         Assert.Contains("--story", Validate(
-            input: "level.omt",
+            "level.omt",
             layers: new CaptureCommand.CaptureLayers(false, false, 551, null)));
         Assert.Contains("--story", Validate(
-            input: "level.omt",
+            "level.omt",
             layers: new CaptureCommand.CaptureLayers(false, false, -1, null)));
         Assert.Null(Validate(
-            input: "level.omt",
+            "level.omt",
             layers: new CaptureCommand.CaptureLayers(false, false, 0, null)));
         Assert.Contains("--animation-time", Validate(
             animation: new CaptureCommand.CaptureAnimation(false, null, -0.1)));
@@ -109,31 +108,31 @@ public sealed class CaptureCommandTests
     public void SourceSpecificOptionsCannotBeSilentlyIgnored()
     {
         Assert.Contains("OMT", Validate(
-            input: "model.glb",
+            "model.glb",
             layers: new CaptureCommand.CaptureLayers(true, false, null, null)));
         Assert.Contains("assembled levels", Validate(
-            input: "props.omt",
+            "props.omt",
             layers: new CaptureCommand.CaptureLayers(false, true, null, 4)));
         Assert.Contains("OMT", Validate(
-            input: "model.glb",
+            "model.glb",
             layers: new CaptureCommand.CaptureLayers(false, false, null, null, Scenario: "Level5d")));
         Assert.Contains("assembled levels", Validate(
-            input: "props.omt",
+            "props.omt",
             layers: new CaptureCommand.CaptureLayers(false, false, null, 4, Scenario: "Level5d")));
         Assert.Null(Validate(
-            input: "level.omt",
-            layers: new CaptureCommand.CaptureLayers(false, true, null, null, IncludeEditorIcons: true)));
+            "level.omt",
+            layers: new CaptureCommand.CaptureLayers(false, true, null, null, true)));
         Assert.Contains("entity-file stem", Validate(
-            input: "level.omt",
+            "level.omt",
             layers: new CaptureCommand.CaptureLayers(false, false, null, null, Scenario: " ")));
         Assert.Contains("mutually exclusive", Validate(
-            input: "model.grn",
+            "model.grn",
             animation: new CaptureCommand.CaptureAnimation(true, "idle.gr2", 0)));
         Assert.Contains("Granny 1", Validate(
-            input: "model.gr2",
+            "model.gr2",
             animation: new CaptureCommand.CaptureAnimation(true, null, 0)));
         Assert.Contains("Granny 2", Validate(
-            input: "model.grn",
+            "model.grn",
             animation: new CaptureCommand.CaptureAnimation(false, "idle.gr2", 0)));
     }
 
@@ -151,18 +150,18 @@ public sealed class CaptureCommandTests
             File.WriteAllText(animation, "animation");
             File.WriteAllText(existing, "existing");
 
-            Assert.Contains("input model", Validate(input: model, output: Path.Combine(root, ".", "model.gr2")));
+            Assert.Contains("input model", Validate(model, Path.Combine(root, ".", "model.gr2")));
             Assert.Contains("animation source", Validate(
-                input: model,
-                output: Path.Combine(root, ".", "idle.gr2"),
+                model,
+                Path.Combine(root, ".", "idle.gr2"),
                 animation: new CaptureCommand.CaptureAnimation(false, animation, 0)));
-            Assert.Contains(".png", Validate(input: model, output: Path.Combine(root, "capture.jpg")));
-            Assert.Contains("--force", Validate(input: model, output: existing));
-            Assert.Null(Validate(input: model, output: existing, force: true));
+            Assert.Contains(".png", Validate(model, Path.Combine(root, "capture.jpg")));
+            Assert.Contains("--force", Validate(model, existing));
+            Assert.Null(Validate(model, existing, force: true));
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -179,15 +178,19 @@ public sealed class CaptureCommandTests
         int height = 800,
         CaptureCommand.CaptureLayers layers = default,
         CaptureCommand.CaptureAnimation animation = default,
-        bool force = false) =>
-        CaptureCommand.ValidateRequest(
+        bool force = false)
+    {
+        return CaptureCommand.ValidateRequest(
             input,
             output ?? Path.Combine(
                 Path.GetTempPath(), $"awe-capture-{Guid.NewGuid():N}.png"),
             cameraX, cameraY, cameraZ, yaw, pitch, fov, width, height,
             layers, animation, force);
+    }
 
-    private static Option<T> Option<T>(Command command, string name) =>
-        command.Options.OfType<Option<T>>().Single(option =>
+    private static Option<T> Option<T>(Command command, string name)
+    {
+        return command.Options.OfType<Option<T>>().Single(option =>
             option.Name == name || option.Aliases.Contains(name, StringComparer.Ordinal));
+    }
 }

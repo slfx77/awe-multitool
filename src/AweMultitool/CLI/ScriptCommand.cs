@@ -9,38 +9,40 @@ using Spectre.Console;
 namespace AweMultitool.CLI;
 
 /// <summary>
-/// Decodes the obfuscated script and dialogue tables that carry the shooting script of five games.
+///     Decodes the obfuscated script and dialogue tables that carry the shooting script of five games.
 /// </summary>
 public static class ScriptCommand
 {
     /// <summary>The extensions the five games use for the same container format.</summary>
     private static readonly string[] Extensions = ["*.sb2", "*.sb3", "*.sd2", "*.sbt"];
 
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "A script table, or a directory of them",
+            Description = "A script table, or a directory of them"
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Write each table as decoded text into this directory",
+            Description = "Write each table as decoded text into this directory"
         };
         var tsvOption = new Option<string?>("-t", "--tsv")
         {
-            Description = "Write every line of every table into one tab-separated file",
+            Description = "Write every line of every table into one tab-separated file"
         };
         var jsonOption = new Option<string?>("-j", "--json")
         {
-            Description = "Write each table as JSON into this directory",
+            Description = "Write each table as JSON into this directory"
         };
         var dialogueOption = new Option<bool>("-d", "--dialogue")
         {
-            Description = "Only the conversation tables, skipping the gameplay scripts",
+            Description = "Only the conversation tables, skipping the gameplay scripts"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "List every line rather than a census",
+            Description = "List every line rather than a census"
         };
 
         var command = new Command("script", "Decode script and dialogue tables");
@@ -77,9 +79,12 @@ public static class ScriptCommand
         string[] files;
         if (Directory.Exists(input))
         {
-            files = [.. Extensions
-                .SelectMany(pattern => Directory.GetFiles(input, pattern, SearchOption.AllDirectories))
-                .Order(StringComparer.OrdinalIgnoreCase)];
+            files =
+            [
+                .. Extensions
+                    .SelectMany(pattern => Directory.GetFiles(input, pattern, SearchOption.AllDirectories))
+                    .Order(StringComparer.OrdinalIgnoreCase)
+            ];
         }
         else if (File.Exists(input))
         {
@@ -225,12 +230,12 @@ public static class ScriptCommand
     }
 
     /// <summary>
-    /// Counts the first field of every line of a gameplay script.
+    ///     Counts the first field of every line of a gameplay script.
     /// </summary>
     /// <remarks>
-    /// Generation 2 separates a verb from its arguments with a tab and generation 3 with a space, so
-    /// the first token is taken either way. Without that, a generation-3 line like
-    /// <c>fade out</c> would be counted as a verb called "fade out" rather than <c>fade</c>.
+    ///     Generation 2 separates a verb from its arguments with a tab and generation 3 with a space, so
+    ///     the first token is taken either way. Without that, a generation-3 line like
+    ///     <c>fade out</c> would be counted as a verb called "fade out" rather than <c>fade</c>.
     /// </remarks>
     private static void CountVerbs(ScriptTable table, Dictionary<string, int> verbs)
     {
@@ -270,7 +275,7 @@ public static class ScriptCommand
             {
                 ["index"] = line.Index,
                 ["text"] = line.Text,
-                ["fields"] = fields,
+                ["fields"] = fields
             });
         }
 
@@ -279,7 +284,7 @@ public static class ScriptCommand
             ["name"] = table.Name,
             ["kind"] = table.Kind.ToString(),
             ["lineCount"] = table.Lines.Count,
-            ["lines"] = lines,
+            ["lines"] = lines
         };
 
         var destination = Destination(input, file, output, ".json");
@@ -312,10 +317,10 @@ public static class ScriptCommand
     }
 
     /// <summary>The file's path below the opened directory, so an export mirrors the game's tree.</summary>
-    private static string Relative(string input, string file) =>
-        Directory.Exists(input)
+    private static string Relative(string input, string file)
+    {
+        return Directory.Exists(input)
             ? Path.GetRelativePath(input, file)
             : Path.GetFileName(file);
-
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    }
 }

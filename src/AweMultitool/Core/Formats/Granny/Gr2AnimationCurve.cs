@@ -4,39 +4,33 @@ namespace AweMultitool.Core.Formats.Granny;
 
 /// <summary>One validated, uncompressed Granny 2 transform curve.</summary>
 /// <remarks>
-/// The degree-one and degree-two evaluation routines adapt CarbonEngineJS <c>format-gr2</c>,
-/// <c>src/core/curves.js</c>, retrieved at commit
-/// <c>c88e9c63016b30cb021e7f204ba7af6f6f58b2d7</c>.
-///
-/// MIT License
-///
-/// Copyright (c) 2026 cppctamber / CarbonEngineJS contributors
-///
-/// Permission is hereby granted, free of charge, to any person obtaining a copy of this software
-/// and associated documentation files (the "Software"), to deal in the Software without
-/// restriction, including without limitation the rights to use, copy, modify, merge, publish,
-/// distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
-/// Software is furnished to do so, subject to the following conditions:
-///
-/// The above copyright notice and this permission notice shall be included in all copies or
-/// substantial portions of the Software.
-///
-/// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
-/// BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-/// NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
-/// DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-/// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+///     The degree-one and degree-two evaluation routines adapt CarbonEngineJS <c>format-gr2</c>,
+///     <c>src/core/curves.js</c>, retrieved at commit
+///     <c>c88e9c63016b30cb021e7f204ba7af6f6f58b2d7</c>.
+///     MIT License
+///     Copyright (c) 2026 cppctamber / CarbonEngineJS contributors
+///     Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+///     and associated documentation files (the "Software"), to deal in the Software without
+///     restriction, including without limitation the rights to use, copy, modify, merge, publish,
+///     distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+///     Software is furnished to do so, subject to the following conditions:
+///     The above copyright notice and this permission notice shall be included in all copies or
+///     substantial portions of the Software.
+///     THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+///     BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+///     NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+///     DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+///     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /// </remarks>
 internal sealed class Gr2AnimationCurve
 {
-    private readonly string source;
-    private readonly float[] knots;
     private readonly float[] controls;
+    private readonly float[] knots;
 
     private Gr2AnimationCurve(
         string source, int degree, int dimension, float[] knots, float[] controls)
     {
-        this.source = source;
+        this.Source = source;
         Degree = degree;
         Dimension = dimension;
         this.knots = knots;
@@ -52,14 +46,14 @@ internal sealed class Gr2AnimationCurve
     public bool IsEmpty => knots.Length == 0;
 
     /// <summary>The source file and semantic component path retained for binding diagnostics.</summary>
-    public string Source => source;
+    public string Source { get; }
 
     /// <summary>The curve's authored knot times, exposed without mutable array access.</summary>
     public ReadOnlySpan<float> Knots => knots;
 
     /// <summary>
-    /// The authored controls flattened as <see cref="KnotCount"/> vectors of
-    /// <see cref="Dimension"/> floats, exposed without mutable array access.
+    ///     The authored controls flattened as <see cref="KnotCount" /> vectors of
+    ///     <see cref="Dimension" /> floats, exposed without mutable array access.
     /// </summary>
     public ReadOnlySpan<float> Controls => controls;
 
@@ -103,14 +97,14 @@ internal sealed class Gr2AnimationCurve
     }
 
     /// <summary>
-    /// Evaluates the curve, returning false without changing <paramref name="destination"/> when
-    /// the curve is empty.
+    ///     Evaluates the curve, returning false without changing <paramref name="destination" /> when
+    ///     the curve is empty.
     /// </summary>
     /// <param name="time">The animation time to evaluate.</param>
-    /// <param name="destination">At least <see cref="Dimension"/> output elements.</param>
+    /// <param name="destination">At least <see cref="Dimension" /> output elements.</param>
     /// <param name="cycle">Whether control selection wraps across the animation boundary.</param>
     /// <param name="duration">
-    /// The owning animation duration, or zero to use the final knot as the duration.
+    ///     The owning animation duration, or zero to use the final knot as the duration.
     /// </param>
     public bool TryEvaluate(
         float time, Span<float> destination, bool cycle = false, float duration = 0)
@@ -184,13 +178,15 @@ internal sealed class Gr2AnimationCurve
         string name,
         Gr2MemberType type,
         int objectOffset,
-        int size) =>
-        string.Equals(member.Name, name, StringComparison.Ordinal) &&
-        member.Type == type &&
-        member.ArrayWidth == 0 &&
-        member.ElementCount == 1 &&
-        member.ObjectOffset == objectOffset &&
-        member.Size == size;
+        int size)
+    {
+        return string.Equals(member.Name, name, StringComparison.Ordinal) &&
+               member.Type == type &&
+               member.ArrayWidth == 0 &&
+               member.ElementCount == 1 &&
+               member.ObjectOffset == objectOffset &&
+               member.Size == size;
+    }
 
     private static float[] ReadFloatArray(Gr2ObjectMember member, string? semanticPath)
     {
@@ -230,12 +226,14 @@ internal sealed class Gr2AnimationCurve
         return result;
     }
 
-    private static bool IsScalarReal32(Gr2TypeMember member) =>
-        member.Type == Gr2MemberType.Real32 &&
-        member.ArrayWidth == 0 &&
-        member.ElementCount == 1 &&
-        member.ObjectOffset == 0 &&
-        member.Size == sizeof(float);
+    private static bool IsScalarReal32(Gr2TypeMember member)
+    {
+        return member.Type == Gr2MemberType.Real32 &&
+               member.ArrayWidth == 0 &&
+               member.ElementCount == 1 &&
+               member.ObjectOffset == 0 &&
+               member.Size == sizeof(float);
+    }
 
     private static void ValidateKnots(
         Gr2Object value, string? semanticPath, ReadOnlySpan<float> values)
@@ -331,8 +329,8 @@ internal sealed class Gr2AnimationCurve
             StoreFinite(
                 destination,
                 index,
-                (controls[control0 + index] * (1 - ratio)) +
-                (controls[control1 + index] * ratio));
+                controls[control0 + index] * (1 - ratio) +
+                controls[control1 + index] * ratio);
         }
     }
 
@@ -380,7 +378,7 @@ internal sealed class Gr2AnimationCurve
         var level1A = delta1A != 0 ? (localTime - time2) / delta1A : 0;
         var level1B = delta1B != 0 ? (localTime - time1) / delta1B : 0;
 
-        var coefficient2 = (level1A + level0) - (level0 * level1A);
+        var coefficient2 = level1A + level0 - level0 * level1A;
         var coefficientCurrent = level0 * level1B;
         var coefficient1 = coefficient2 - coefficientCurrent;
         coefficient2 = 1 - coefficient2;
@@ -393,9 +391,9 @@ internal sealed class Gr2AnimationCurve
             StoreFinite(
                 destination,
                 index,
-                (coefficient2 * controls[control2 + index]) +
-                (coefficient1 * controls[control1 + index]) +
-                (coefficientCurrent * controls[controlCurrent + index]));
+                coefficient2 * controls[control2 + index] +
+                coefficient1 * controls[control1 + index] +
+                coefficientCurrent * controls[controlCurrent + index]);
         }
     }
 
@@ -405,16 +403,18 @@ internal sealed class Gr2AnimationCurve
         if (!float.IsFinite(single))
         {
             throw new InvalidDataException(
-                $"{source} evaluated to a non-finite value ({NonFiniteKind(single)}).");
+                $"{Source} evaluated to a non-finite value ({NonFiniteKind(single)}).");
         }
 
         destination[index] = single;
     }
 
-    private static string Location(Gr2Object value, string? semanticPath) =>
-        semanticPath is null
+    private static string Location(Gr2Object value, string? semanticPath)
+    {
+        return semanticPath is null
             ? $"animation curve at {value.Address}"
             : $"{semanticPath} at section {value.Address.Section}, offset 0x{value.Address.Offset:x}";
+    }
 
     private static string NonFiniteKind(float value)
     {
@@ -427,8 +427,10 @@ internal sealed class Gr2AnimationCurve
     }
 
     private static InvalidDataException Invalid(
-        Gr2Object value, string? semanticPath, string detail) =>
-        value.Tree.Invalid($"{Location(value, semanticPath)} {detail}");
+        Gr2Object value, string? semanticPath, string detail)
+    {
+        return value.Tree.Invalid($"{Location(value, semanticPath)} {detail}");
+    }
 
     private static InvalidDataException InvalidArray(
         Gr2Object value,
@@ -450,9 +452,11 @@ internal sealed class Gr2AnimationCurve
     }
 
     private static string MemberLocation(
-        Gr2Object value, string? semanticPath, string memberName) =>
-        semanticPath is null
+        Gr2Object value, string? semanticPath, string memberName)
+    {
+        return semanticPath is null
             ? $"animation curve member '{memberName}' at {value.Address}"
             : $"{semanticPath}.{memberName} at section {value.Address.Section}, " +
               $"offset 0x{value.Address.Offset:x}";
+    }
 }

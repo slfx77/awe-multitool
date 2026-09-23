@@ -6,8 +6,8 @@ using Microsoft.Win32.SafeHandles;
 namespace AweMultitool;
 
 /// <summary>
-/// The export pane. Sounds are written through <see cref="OmtAssetWriter"/>, so container and loose
-/// output trees match what the <c>audio</c> verb produces.
+///     The export pane. Sounds are written through <see cref="OmtAssetWriter" />, so container and loose
+///     output trees match what the <c>audio</c> verb produces.
 /// </summary>
 public sealed partial class AudioTab
 {
@@ -177,15 +177,15 @@ public sealed partial class AudioTab
     }
 
     /// <summary>
-    /// Keeps one backing file open across a run of sounds drawn from it.
+    ///     Keeps one backing file open across a run of sounds drawn from it.
     /// </summary>
     /// <remarks>
-    /// Exporting all 875 sounds without this reopens containers 875 times; with it, 42 times.
+    ///     Exporting all 875 sounds without this reopens containers 875 times; with it, 42 times.
     /// </remarks>
     private sealed class ContainerReader : IDisposable
     {
-        private string? _path;
         private SafeFileHandle? _handle;
+        private string? _path;
 
         public byte[] Read(string path, int offset, int length)
         {

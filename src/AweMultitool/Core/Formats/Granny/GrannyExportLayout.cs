@@ -3,22 +3,19 @@ using AweMultitool.Core.Formats.Archives;
 
 namespace AweMultitool.Core.Formats.Granny;
 
-/// <summary>One source file and the collision-safe relative identity shared by all of its exports.</summary>
-public sealed record GrannyExportPlan(string SourcePath, string RelativeSourcePath);
-
 /// <summary>Safe, stable output paths for Granny models and their embedded textures.</summary>
 /// <remarks>
-/// The API takes a source path relative to the opened model root rather than an artist-authored
-/// texture path. This preserves the install tree, prevents same-stem models from overwriting one
-/// another, and never recreates the absolute workstation paths stored in Granny metadata. Batch
-/// exporters should obtain those identities through <see cref="PlanSources"/>.
+///     The API takes a source path relative to the opened model root rather than an artist-authored
+///     texture path. This preserves the install tree, prevents same-stem models from overwriting one
+///     another, and never recreates the absolute workstation paths stored in Granny metadata. Batch
+///     exporters should obtain those identities through <see cref="PlanSources" />.
 /// </remarks>
 public static class GrannyExportLayout
 {
     /// <summary>
-    /// Assigns deterministic root-relative identities to a batch of model sources. Unique sources
-    /// keep their original path. When two files would share one extensionless destination, the
-    /// later source gains an extension suffix and, only if necessary, a numeric suffix.
+    ///     Assigns deterministic root-relative identities to a batch of model sources. Unique sources
+    ///     keep their original path. When two files would share one extensionless destination, the
+    ///     later source gains an extension suffix and, only if necessary, a numeric suffix.
     /// </summary>
     public static IReadOnlyList<GrannyExportPlan> PlanSources(
         IEnumerable<string> sourcePaths,
@@ -44,7 +41,7 @@ public static class GrannyExportLayout
         {
             plans.Add(candidate with
             {
-                RelativeSourcePath = ReserveIdentity(candidate.RelativeSourcePath, used),
+                RelativeSourcePath = ReserveIdentity(candidate.RelativeSourcePath, used)
             });
         }
 
@@ -52,8 +49,8 @@ public static class GrannyExportLayout
     }
 
     /// <summary>
-    /// Returns a model file's identity relative to a directory input, or its bare filename for a
-    /// single-file input.
+    ///     Returns a model file's identity relative to a directory input, or its bare filename for a
+    ///     single-file input.
     /// </summary>
     public static string RelativeSourcePath(string sourcePath, string? inputRoot)
     {
@@ -78,12 +75,12 @@ public static class GrannyExportLayout
         ArgumentException.ThrowIfNullOrWhiteSpace(outputRoot);
         ValidateRelativeSource(relativeSourcePath);
         var relativeOutput = Path.ChangeExtension(relativeSourcePath, ".glb") ??
-            throw new InvalidDataException("The Granny source has no usable filename.");
+                             throw new InvalidDataException("The Granny source has no usable filename.");
         return ArchiveExtractionPath.Resolve(outputRoot, relativeOutput);
     }
 
     /// <summary>
-    /// The PNG path for one planned source: model parent, model stem, ordinal, then texture stem.
+    ///     The PNG path for one planned source: model parent, model stem, ordinal, then texture stem.
     /// </summary>
     public static string TexturePath(
         string textureRoot,
@@ -181,8 +178,8 @@ public static class GrannyExportLayout
         // same safe leaf everywhere; ArchiveExtractionPath still handles device names afterward.
         const string invalid = "<>:\"/\\|?*";
         var cleaned = new string(value.Select(character =>
-                character < ' ' || invalid.Contains(character) ? '_' : character)
-            .ToArray())
+                    character < ' ' || invalid.Contains(character) ? '_' : character)
+                .ToArray())
             .TrimEnd(' ', '.');
         return cleaned is "" or "." or ".." ? "texture" : cleaned;
     }
@@ -194,7 +191,7 @@ public static class GrannyExportLayout
         // Path.IsPathRooted follows the host. Also reject Windows drive/UNC notation explicitly so
         // the same adversarial input is refused by Linux and macOS builds.
         var windowsDrive = relativeSourcePath.Length >= 2 &&
-            char.IsAsciiLetter(relativeSourcePath[0]) && relativeSourcePath[1] == ':';
+                           char.IsAsciiLetter(relativeSourcePath[0]) && relativeSourcePath[1] == ':';
         if (Path.IsPathRooted(relativeSourcePath) || windowsDrive ||
             relativeSourcePath.StartsWith('\\') || relativeSourcePath.StartsWith('/'))
         {

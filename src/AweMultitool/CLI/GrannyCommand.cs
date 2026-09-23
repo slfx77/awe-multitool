@@ -12,28 +12,28 @@ public static class GrannyCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "A .grn/.gr2 model or a directory of them",
+            Description = "A .grn/.gr2 model or a directory of them"
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Write each model as a .glb into this directory",
+            Description = "Write each model as a .glb into this directory"
         };
         var texturesOption = new Option<string?>("--textures")
         {
             Description =
-                "Write decoded textures as PNG beneath this directory (proprietary GR2 Bink is skipped)",
+                "Write decoded textures as PNG beneath this directory (proprietary GR2 Bink is skipped)"
         };
         var animateOption = new Option<bool>("-a", "--animate")
         {
-            Description = "Play a self-contained Granny 1 model's own animation",
+            Description = "Play a self-contained Granny 1 model's own animation"
         };
         var animationOption = new Option<string?>("--animation")
         {
-            Description = "Apply this explicit Granny 2 .gr2 animation file to one Granny 2 model",
+            Description = "Apply this explicit Granny 2 .gr2 animation file to one Granny 2 model"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "List every model rather than a census",
+            Description = "List every model rather than a census"
         };
 
         var command = new Command(
@@ -58,13 +58,18 @@ public static class GrannyCommand
         return command;
     }
 
-    internal static int Execute(string input, string? output, bool verbose, CancellationToken cancellationToken = default) =>
-        Execute(input, output, textureOutput: null, animate: false, animationPath: null, verbose, cancellationToken);
+    internal static int Execute(string input, string? output, bool verbose,
+        CancellationToken cancellationToken = default)
+    {
+        return Execute(input, output, null, false, null, verbose, cancellationToken);
+    }
 
     internal static int Execute(
         string input, string? output, bool animate, bool verbose,
-        CancellationToken cancellationToken = default) =>
-        Execute(input, output, textureOutput: null, animate, animationPath: null, verbose, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        return Execute(input, output, null, animate, null, verbose, cancellationToken);
+    }
 
     internal static int Execute(
         string input,
@@ -72,8 +77,10 @@ public static class GrannyCommand
         bool animate,
         string? animationPath,
         bool verbose,
-        CancellationToken cancellationToken = default) =>
-        Execute(input, output, textureOutput: null, animate, animationPath, verbose, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        return Execute(input, output, null, animate, animationPath, verbose, cancellationToken);
+    }
 
     internal static int Execute(
         string input,
@@ -218,11 +225,11 @@ public static class GrannyCommand
                     }
 
                     Func<string, ModelTexture?> resolveTexture = textureName =>
-                        library.Resolve(file, textureName, allowSiblingFallback: false);
+                        library.Resolve(file, textureName, false);
                     document = animationTree is null
                         ? Gr2ModelBuilder.Build(modelTree, name, resolveTexture)
                         : Gr2ModelBuilder.Build(
-                            modelTree, animationTree, name, resolveTexture, null);
+                            modelTree, animationTree, name, resolveTexture);
                 }
                 else
                 {
@@ -253,7 +260,7 @@ public static class GrannyCommand
 
                 if (document is null)
                 {
-                    continue;   // an animation-only file carries no mesh
+                    continue; // an animation-only file carries no mesh
                 }
 
                 models++;
@@ -296,11 +303,11 @@ public static class GrannyCommand
                     ? null
                     : Path.GetFileName(animationPath);
                 var diagnostic = ex.Message.StartsWith(
-                        modelName + ":", StringComparison.Ordinal) ||
-                    (animationName is not null && ex.Message.StartsWith(
-                        animationName + ":", StringComparison.Ordinal))
-                        ? ex.Message
-                        : $"{modelName}: {ex.Message}";
+                                     modelName + ":", StringComparison.Ordinal) ||
+                                 (animationName is not null && ex.Message.StartsWith(
+                                     animationName + ":", StringComparison.Ordinal))
+                    ? ex.Message
+                    : $"{modelName}: {ex.Message}";
                 AnsiConsole.MarkupLine(
                     $"[red]Error:[/] {Markup.Escape(diagnostic)}");
                 failed++;
@@ -311,7 +318,7 @@ public static class GrannyCommand
         if (textureOutput is not null)
         {
             textureSummary = $", [green]{texturesExported}[/] texture(s) exported, " +
-                $"[yellow]{proprietaryBinkSkipped}[/] proprietary Bink skipped";
+                             $"[yellow]{proprietaryBinkSkipped}[/] proprietary Bink skipped";
             if (unsupportedTexturesSkipped > 0)
             {
                 textureSummary +=
@@ -363,23 +370,20 @@ public static class GrannyCommand
         return new TextureExportCounts(exported, proprietaryBinkSkipped, unsupportedSkipped);
     }
 
-    private readonly record struct TextureExportCounts(
-        int Exported,
-        int ProprietaryBinkSkipped,
-        int UnsupportedSkipped);
-
-    private static bool HasAnimationChannels(ModelDocument document) =>
-        document.SkeletalAnimations.Any(clip =>
+    private static bool HasAnimationChannels(ModelDocument document)
+    {
+        return document.SkeletalAnimations.Any(clip =>
             clip.Tracks.Any(track =>
                 track.Translations is { Count: > 0 } ||
                 track.Rotations is { Count: > 0 } ||
                 track.Scales is { Count: > 0 }) ||
             clip.MatrixTracks.Any(track =>
                 track.Times.Count > 0 && track.Matrices.Count > 0));
+    }
 
     /// <summary>
-    /// The installed payload root the loose textures are resolved against — the directory holding
-    /// <c>png/</c> or <c>omt/</c>, found by walking up from what was opened.
+    ///     The installed payload root the loose textures are resolved against — the directory holding
+    ///     <c>png/</c> or <c>omt/</c>, found by walking up from what was opened.
     /// </summary>
     private static string InstallRootOf(string input)
     {
@@ -406,8 +410,8 @@ public static class GrannyCommand
 
         var files = Directory.EnumerateFiles(input, "*", SearchOption.AllDirectories)
             .Where(file => Path.GetExtension(file) is { } extension &&
-                (extension.Equals(".grn", StringComparison.OrdinalIgnoreCase) ||
-                 extension.Equals(".gr2", StringComparison.OrdinalIgnoreCase)))
+                           (extension.Equals(".grn", StringComparison.OrdinalIgnoreCase) ||
+                            extension.Equals(".gr2", StringComparison.OrdinalIgnoreCase)))
             .ToArray();
         Array.Sort(files, static (left, right) =>
         {
@@ -418,4 +422,9 @@ public static class GrannyCommand
         });
         return files;
     }
+
+    private readonly record struct TextureExportCounts(
+        int Exported,
+        int ProprietaryBinkSkipped,
+        int UnsupportedSkipped);
 }

@@ -11,12 +11,12 @@ using Spectre.Console;
 namespace AweMultitool.CLI;
 
 /// <summary>
-/// Renders a level or mesh to a PNG headlessly, through the same three.js viewer the GUI uses.
+///     Renders a level or mesh to a PNG headlessly, through the same three.js viewer the GUI uses.
 /// </summary>
 /// <remarks>
-/// The camera options match what pressing <c>P</c> in the GUI viewer copies to the clipboard, so a
-/// spot found interactively replays from a script. Without them the capture uses the viewer's
-/// automatic framing.
+///     The camera options match what pressing <c>P</c> in the GUI viewer copies to the clipboard, so a
+///     spot found interactively replays from a script. Without them the capture uses the viewer's
+///     automatic framing.
 /// </remarks>
 public static class CaptureCommand
 {
@@ -24,12 +24,12 @@ public static class CaptureCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "A level (.omt), mesh (.ASE/.grn/.gr2), or self-contained glTF binary (.glb)",
+            Description = "A level (.omt), mesh (.ASE/.grn/.gr2), or self-contained glTF binary (.glb)"
         };
         var outputOption = new Option<string>("-o", "--output")
         {
             Description = "The PNG to write",
-            DefaultValueFactory = _ => "capture.png",
+            DefaultValueFactory = _ => "capture.png"
         };
         var cameraX = new Option<double?>("--camera-x") { Description = "Camera position, world units" };
         var cameraY = new Option<double?>("--camera-y");
@@ -39,51 +39,51 @@ public static class CaptureCommand
         var fovOption = new Option<double>("--fov")
         {
             Description = "Vertical field of view in degrees",
-            DefaultValueFactory = _ => 50,
+            DefaultValueFactory = _ => 50
         };
         var widthOption = new Option<int>("--width") { DefaultValueFactory = _ => 1280 };
         var heightOption = new Option<int>("--height") { DefaultValueFactory = _ => 800 };
         var collisionOption = new Option<bool>("--collision")
         {
-            Description = "Include invisible collision volumes",
+            Description = "Include invisible collision volumes"
         };
         var noEntitiesOption = new Option<bool>("--no-entities")
         {
-            Description = "Skip the sprites and entity meshes the level's .gam file places",
+            Description = "Skip the sprites and entity meshes the level's .gam file places"
         };
         var storyOption = new Option<int?>("--story")
         {
             Description = "Show the level at this story progress (the scene task's counter, " +
-                          "0-550); omit to place every gated variant at once",
+                          "0-550); omit to place every gated variant at once"
         };
         var iconsOption = new Option<bool>("--icons")
         {
-            Description = "Also place editor icons for logic objects",
+            Description = "Also place editor icons for logic objects"
         };
         var scenarioOption = new Option<string?>("--scenario")
         {
-            Description = "Use this .gam entity-file stem when an OMT has multiple scenarios",
+            Description = "Use this .gam entity-file stem when an OMT has multiple scenarios"
         };
         var shapeIdOption = new Option<int?>("--shape-id")
         {
-            Description = "Render only this 3DSh chunk from an OMT container",
+            Description = "Render only this 3DSh chunk from an OMT container"
         };
         var animateOption = new Option<bool>("-a", "--animate")
         {
-            Description = "Apply a self-contained Granny 1 model's own animation",
+            Description = "Apply a self-contained Granny 1 model's own animation"
         };
         var animationOption = new Option<string?>("--animation")
         {
-            Description = "Apply this explicit Granny 2 .gr2 animation file",
+            Description = "Apply this explicit Granny 2 .gr2 animation file"
         };
         var animationTimeOption = new Option<double>("--animation-time")
         {
             Description = "Freeze every animation at this absolute time in seconds",
-            DefaultValueFactory = _ => 0,
+            DefaultValueFactory = _ => 0
         };
         var forceOption = new Option<bool>("--force")
         {
-            Description = "Replace an existing PNG output",
+            Description = "Replace an existing PNG output"
         };
 
         var command = new Command(
@@ -142,12 +142,18 @@ public static class CaptureCommand
 
     /// <summary>Which layers of a level the capture includes.</summary>
     internal readonly record struct CaptureLayers(
-        bool IncludeCollision, bool NoEntities, int? StoryProgress, int? ShapeId,
-        bool IncludeEditorIcons = false, string? Scenario = null);
+        bool IncludeCollision,
+        bool NoEntities,
+        int? StoryProgress,
+        int? ShapeId,
+        bool IncludeEditorIcons = false,
+        string? Scenario = null);
 
     /// <summary>How a model's animation is selected and sampled for a deterministic capture.</summary>
     internal readonly record struct CaptureAnimation(
-        bool AnimateOwn, string? AnimationPath, double TimeSeconds);
+        bool AnimateOwn,
+        string? AnimationPath,
+        double TimeSeconds);
 
     private static int Execute(
         string input, string output,
@@ -255,7 +261,8 @@ public static class CaptureCommand
         if (width <= 0 || height <= 0 || width > maximumDimension || height > maximumDimension ||
             (long)width * height > maximumPixels)
         {
-            return $"--width and --height must be positive, at most {maximumDimension}, and total at most {maximumPixels:N0} pixels.";
+            return
+                $"--width and --height must be positive, at most {maximumDimension}, and total at most {maximumPixels:N0} pixels.";
         }
 
         if (layers.StoryProgress is < 0 or > 550)
@@ -289,11 +296,12 @@ public static class CaptureCommand
         var isGrn = extension.Equals(".grn", StringComparison.OrdinalIgnoreCase);
         var isGr2 = extension.Equals(".gr2", StringComparison.OrdinalIgnoreCase);
         var hasLevelOptions = layers.IncludeCollision || layers.NoEntities || layers.IncludeEditorIcons ||
-                               layers.StoryProgress is not null || layers.ShapeId is not null ||
-                               layers.Scenario is not null;
+                              layers.StoryProgress is not null || layers.ShapeId is not null ||
+                              layers.Scenario is not null;
         if (!isOmt && hasLevelOptions)
         {
-            return "--collision, --no-entities, --icons, --story, --shape-id, and --scenario can only be used with an OMT container.";
+            return
+                "--collision, --no-entities, --icons, --story, --shape-id, and --scenario can only be used with an OMT container.";
         }
 
         if (isOmt && layers.ShapeId is not null &&

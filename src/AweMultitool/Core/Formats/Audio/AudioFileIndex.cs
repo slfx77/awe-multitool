@@ -6,8 +6,8 @@ internal static class AudioFileIndex
     private static readonly string[] Extensions = [".omt", ".sbv", ".wav"];
 
     /// <summary>
-    /// Enumerates candidates deterministically and case-insensitively. The extension only limits
-    /// what is worth opening; callers still identify RIFF WAVE and OMT from their magic bytes.
+    ///     Enumerates candidates deterministically and case-insensitively. The extension only limits
+    ///     what is worth opening; callers still identify RIFF WAVE and OMT from their magic bytes.
     /// </summary>
     public static IEnumerable<string> Enumerate(
         string root, CancellationToken cancellationToken = default)

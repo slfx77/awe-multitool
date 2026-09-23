@@ -8,6 +8,7 @@ namespace AweMultitool.Core.Formats.Granny;
 public static class Gr2ModelBuilder
 {
     private static readonly Matrix4x4 YUpMatrix = Matrix4x4.CreateRotationX(-MathF.PI / 2);
+
     private static readonly ModelTrs YUpTrs = new(
         Vector3.Zero,
         Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2),
@@ -18,12 +19,14 @@ public static class Gr2ModelBuilder
         Gr2TypeTree tree,
         string name,
         Func<string, ModelTexture?>? resolveTexture = null,
-        Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture = null) =>
-        BuildCore(tree, name, resolveTexture, decodeProprietaryTexture, sourceAnimations: null);
+        Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture = null)
+    {
+        return BuildCore(tree, name, resolveTexture, decodeProprietaryTexture, null);
+    }
 
     /// <summary>
-    /// Builds the canonical model instances and binds animations from an explicitly supplied
-    /// Granny 2 file by exact track-group/skeleton and transform-track/bone names.
+    ///     Builds the canonical model instances and binds animations from an explicitly supplied
+    ///     Granny 2 file by exact track-group/skeleton and transform-track/bone names.
     /// </summary>
     public static ModelDocument? Build(
         Gr2TypeTree modelTree,
@@ -45,8 +48,10 @@ public static class Gr2ModelBuilder
     internal static ModelDocument? Build(
         Gr2TypeTree modelTree,
         IReadOnlyList<Gr2AnimationClip> sourceAnimations,
-        string name) =>
-        BuildCore(modelTree, name, null, null, sourceAnimations);
+        string name)
+    {
+        return BuildCore(modelTree, name, null, null, sourceAnimations);
+    }
 
     private static ModelDocument? BuildCore(
         Gr2TypeTree tree,
@@ -97,7 +102,7 @@ public static class Gr2ModelBuilder
         {
             Name = context.NodeName("yup"),
             Transform = YUpMatrix,
-            LocalTrs = YUpTrs,
+            LocalTrs = YUpTrs
         };
         yup.ChildNodeIndices.AddRange(placements);
         document.Nodes.Add(yup);
@@ -175,7 +180,7 @@ public static class Gr2ModelBuilder
                 // motion, while this inverse-bind local cancels that bone at the rest pose.
                 Transform = built.RigidBone is { } rigidBone
                     ? skeleton!.Inverse[rigidBone]
-                    : Matrix4x4.Identity,
+                    : Matrix4x4.Identity
             });
             var meshNode = context.Document.Nodes.Count - 1;
             if (built.RigidBone is { } bone)
@@ -199,7 +204,7 @@ public static class Gr2ModelBuilder
         var placement = new ModelNode
         {
             Name = context.NodeName(modelName),
-            Transform = placementTransform,
+            Transform = placementTransform
         };
         if (skeletonNodes is not null)
         {
@@ -267,7 +272,7 @@ public static class Gr2ModelBuilder
         for (var groupIndex = 0; groupIndex < groups.Count; groupIndex++)
         {
             var group = groups[groupIndex] ??
-                throw Invalid(context.Tree, $"mesh '{meshName}' has a null topology group");
+                        throw Invalid(context.Tree, $"mesh '{meshName}' has a null topology group");
             var materialSlot = RequiredMember(group, "MaterialIndex").ReadInt32();
             var firstTriangle = RequiredMember(group, "TriFirst").ReadInt32();
             var triangleCount = RequiredMember(group, "TriCount").ReadInt32();
@@ -307,7 +312,7 @@ public static class Gr2ModelBuilder
                 MaterialIndex = materialIndex,
                 Vertices = vertices,
                 Indices = groupIndices,
-                VertexSkin = vertexSkin,
+                VertexSkin = vertexSkin
             });
         }
 
@@ -447,7 +452,7 @@ public static class Gr2ModelBuilder
             }
 
             var paletteIndex = row[indices.ObjectOffset + lane];
-            if ((uint)paletteIndex >= (uint)palette.Length || palette[paletteIndex] < 0)
+            if (paletteIndex >= (uint)palette.Length || palette[paletteIndex] < 0)
             {
                 skin = default;
                 return false;
@@ -529,7 +534,7 @@ public static class Gr2ModelBuilder
                 Gr2MemberType.Int32 => BinaryPrimitives.ReadInt32LittleEndian(row),
                 Gr2MemberType.UInt32 => checked((int)BinaryPrimitives.ReadUInt32LittleEndian(row)),
                 _ => throw new InvalidDataException(
-                    $"Mesh '{meshName}' has unsupported {member.Type} indices."),
+                    $"Mesh '{meshName}' has unsupported {member.Type} indices.")
             };
 
             if (result[index] < 0 || result[index] >= vertexCount)
@@ -551,7 +556,7 @@ public static class Gr2ModelBuilder
         for (var index = 0; index < bones.Length; index++)
         {
             var bone = bonesSource[index] ??
-                throw Invalid(skeleton.Tree, "skeleton has a null bone");
+                       throw Invalid(skeleton.Tree, "skeleton has a null bone");
             var boneName = ReadString(bone, "Name") ?? $"bone{index}";
             if (!unique.TryAdd(boneName, index))
             {
@@ -637,13 +642,13 @@ public static class Gr2ModelBuilder
             var bone = skeleton.Bones[index];
             animated[index] = document.Nodes.Count;
             var animatedMatrix = Matrix4x4.CreateFromQuaternion(bone.Transform.Rotation) *
-                Matrix4x4.CreateTranslation(bone.Transform.Translation);
+                                 Matrix4x4.CreateTranslation(bone.Transform.Translation);
             document.Nodes.Add(new ModelNode
             {
                 Name = context.NodeName(bone.Name),
                 Transform = animatedMatrix,
                 LocalTrs = new ModelTrs(
-                    bone.Transform.Translation, bone.Transform.Rotation, Vector3.One),
+                    bone.Transform.Translation, bone.Transform.Rotation, Vector3.One)
             });
         }
 
@@ -653,7 +658,7 @@ public static class Gr2ModelBuilder
             document.Nodes.Add(new ModelNode
             {
                 Name = context.NodeName($"{skeleton.Bones[index].Name}_scaleShear"),
-                Transform = skeleton.Bones[index].Transform.ScaleShear,
+                Transform = skeleton.Bones[index].Transform.ScaleShear
             });
             document.Nodes[animated[index]].ChildNodeIndices.Add(joints[index]);
         }
@@ -678,7 +683,7 @@ public static class Gr2ModelBuilder
             Name = string.IsNullOrWhiteSpace(skeleton.Name) ? $"{modelName}_skeleton" : skeleton.Name,
             JointNodeIndices = joints,
             InverseBindMatrices = skeleton.Inverse,
-            SkeletonRootNodeIndex = roots.Count > 0 ? roots[0] : null,
+            SkeletonRootNodeIndex = roots.Count > 0 ? roots[0] : null
         });
         return new SkeletonNodes(
             skinIndex,
@@ -689,11 +694,11 @@ public static class Gr2ModelBuilder
     }
 
     /// <summary>
-    /// Maps one explicitly supplied animation tree by the identities Granny records: a track-group
-    /// name selects the skeleton, and each transform-track name selects one exact, unique bone.
-    /// Translation and rotation target the animated parent node; full scale/shear matrices target
-    /// its skin-joint child. Sparse and unmatched tracks are valid and no ordinal fallback is
-    /// attempted.
+    ///     Maps one explicitly supplied animation tree by the identities Granny records: a track-group
+    ///     name selects the skeleton, and each transform-track name selects one exact, unique bone.
+    ///     Translation and rotation target the animated parent node; full scale/shear matrices target
+    ///     its skin-joint child. Sparse and unmatched tracks are valid and no ordinal fallback is
+    ///     attempted.
     /// </summary>
     private static void AttachAnimations(
         BuildContext context,
@@ -733,11 +738,11 @@ public static class Gr2ModelBuilder
                     var times = hasTranslation || hasRotation || isRoot
                         ? context.SampleTimes(sourceClip)
                         : null;
-                    Vector3[]? translations = hasTranslation
+                    var translations = hasTranslation
                         ? SampleTranslations(
                             sourceTrack.PositionCurve, times!, sourceClip.Duration)
                         : null;
-                    Quaternion[]? rotations = hasRotation
+                    var rotations = hasRotation
                         ? SampleRotations(
                             sourceTrack.OrientationCurve, times!, sourceClip.Duration)
                         : null;
@@ -782,13 +787,13 @@ public static class Gr2ModelBuilder
                     if (hasTranslation)
                     {
                         EnsureChannelIsUnique(
-                            sourceTrack.PositionCurve, animation, node, translation: true);
+                            sourceTrack.PositionCurve, animation, node, true);
                     }
 
                     if (hasRotation)
                     {
                         EnsureChannelIsUnique(
-                            sourceTrack.OrientationCurve, animation, node, translation: false);
+                            sourceTrack.OrientationCurve, animation, node, false);
                     }
 
                     if (hasTranslation || hasRotation)
@@ -798,7 +803,7 @@ public static class Gr2ModelBuilder
                             times!,
                             hasTranslation ? translations : null,
                             hasRotation ? rotations : null,
-                            Scales: null));
+                            null));
                     }
 
                     if (hasScaleShear)
@@ -877,7 +882,7 @@ public static class Gr2ModelBuilder
             _ => throw Invalid(
                 curve,
                 $"animation '{clip.Name}' has a non-empty degree-{curve.Degree} " +
-                "scale/shear curve that cannot be preserved as matrix keyframes"),
+                "scale/shear curve that cannot be preserved as matrix keyframes")
         };
 
         if (curve.Dimension != 9 || curve.IsEmpty)
@@ -910,11 +915,15 @@ public static class Gr2ModelBuilder
         return values;
     }
 
-    private static bool Approximately(Vector3 left, Vector3 right) =>
-        Vector3.DistanceSquared(left, right) <= 1e-10f;
+    private static bool Approximately(Vector3 left, Vector3 right)
+    {
+        return Vector3.DistanceSquared(left, right) <= 1e-10f;
+    }
 
-    private static bool Approximately(Quaternion left, Quaternion right) =>
-        1f - MathF.Abs(Quaternion.Dot(left, right)) <= 1e-6f;
+    private static bool Approximately(Quaternion left, Quaternion right)
+    {
+        return 1f - MathF.Abs(Quaternion.Dot(left, right)) <= 1e-6f;
+    }
 
     private static void RebaseRootTrack(
         Gr2TypeTree tree,
@@ -935,7 +944,7 @@ public static class Gr2ModelBuilder
         for (var index = 0; index < translations.Length; index++)
         {
             var raw = Matrix4x4.CreateFromQuaternion(rotations[index]) *
-                Matrix4x4.CreateTranslation(translations[index]);
+                      Matrix4x4.CreateTranslation(translations[index]);
             var corrected = raw * trackGroupInitialPlacement * inverseModelPlacement;
             if (!IsFinite(corrected) ||
                 !Matrix4x4.Decompose(corrected, out var scale, out var rotation, out var translation) ||
@@ -1020,7 +1029,7 @@ public static class Gr2ModelBuilder
         var rotation = NormalizeOrIdentity(rawRotation);
         scaleShear = TrsRepresentable(scaleShear);
         var matrix = scaleShear * Matrix4x4.CreateFromQuaternion(rotation) *
-            Matrix4x4.CreateTranslation(translation);
+                     Matrix4x4.CreateTranslation(translation);
         return new TransformData(translation, rotation, scaleShear, matrix);
     }
 
@@ -1073,11 +1082,17 @@ public static class Gr2ModelBuilder
         return type.Members[0];
     }
 
-    private static Vector3 ReadVector3(ReadOnlySpan<byte> row, Gr2TypeMember member) => new(
-        ReadScalar(row, member, 0), ReadScalar(row, member, 1), ReadScalar(row, member, 2));
+    private static Vector3 ReadVector3(ReadOnlySpan<byte> row, Gr2TypeMember member)
+    {
+        return new Vector3(
+            ReadScalar(row, member, 0), ReadScalar(row, member, 1), ReadScalar(row, member, 2));
+    }
 
-    private static Vector2 ReadVector2(ReadOnlySpan<byte> row, Gr2TypeMember member) => new(
-        ReadScalar(row, member, 0), ReadScalar(row, member, 1));
+    private static Vector2 ReadVector2(ReadOnlySpan<byte> row, Gr2TypeMember member)
+    {
+        return new Vector2(
+            ReadScalar(row, member, 0), ReadScalar(row, member, 1));
+    }
 
     internal static float ReadScalar(
         ReadOnlySpan<byte> row, Gr2TypeMember member, int elementIndex)
@@ -1087,7 +1102,7 @@ public static class Gr2ModelBuilder
             throw new ArgumentOutOfRangeException(nameof(elementIndex));
         }
 
-        var offset = checked(member.ObjectOffset + (elementIndex * member.UnitSize));
+        var offset = checked(member.ObjectOffset + elementIndex * member.UnitSize);
         if (offset < 0 || member.UnitSize > row.Length - offset)
         {
             throw new InvalidDataException("A scalar lies outside its containing row.");
@@ -1110,13 +1125,15 @@ public static class Gr2ModelBuilder
                 BinaryPrimitives.ReadUInt16LittleEndian(row[offset..]) / 65535f,
             Gr2MemberType.Int32 => BinaryPrimitives.ReadInt32LittleEndian(row[offset..]),
             Gr2MemberType.UInt32 => BinaryPrimitives.ReadUInt32LittleEndian(row[offset..]),
-            _ => throw new InvalidDataException($"{member.Type} is not a numeric scalar."),
+            _ => throw new InvalidDataException($"{member.Type} is not a numeric scalar.")
         };
     }
 
-    private static Gr2ObjectMember RequiredMember(Gr2Object value, string name) =>
-        FindMember(value, name) ?? throw Invalid(value.Tree,
+    private static Gr2ObjectMember RequiredMember(Gr2Object value, string name)
+    {
+        return FindMember(value, name) ?? throw Invalid(value.Tree,
             $"type {value.Type.Address} has no '{name}' member");
+    }
 
     private static Gr2ObjectMember? FindMember(Gr2Object value, string name)
     {
@@ -1131,15 +1148,21 @@ public static class Gr2ModelBuilder
         return null;
     }
 
-    private static Gr2TypeMember? FindTypeMember(Gr2TypeDefinition type, string name) =>
-        type.Members.FirstOrDefault(member =>
+    private static Gr2TypeMember? FindTypeMember(Gr2TypeDefinition type, string name)
+    {
+        return type.Members.FirstOrDefault(member =>
             string.Equals(member.Name, name, StringComparison.Ordinal));
+    }
 
-    private static Gr2Object? ReadObject(Gr2Object value, string name) =>
-        FindMember(value, name)?.ReadObject();
+    private static Gr2Object? ReadObject(Gr2Object value, string name)
+    {
+        return FindMember(value, name)?.ReadObject();
+    }
 
-    private static string? ReadString(Gr2Object value, string name) =>
-        FindMember(value, name)?.ReadString();
+    private static string? ReadString(Gr2Object value, string name)
+    {
+        return FindMember(value, name)?.ReadString();
+    }
 
     private static Matrix4x4 TrsRepresentable(Matrix4x4 scaleShear)
     {
@@ -1152,49 +1175,61 @@ public static class Gr2ModelBuilder
         return Matrix4x4.Decompose(diagonal, out _, out _, out _) ? diagonal : Matrix4x4.Identity;
     }
 
-    private static Quaternion NormalizeOrIdentity(Quaternion value) =>
-        IsFinite(value) && value.LengthSquared() > 1e-12f
+    private static Quaternion NormalizeOrIdentity(Quaternion value)
+    {
+        return IsFinite(value) && value.LengthSquared() > 1e-12f
             ? Quaternion.Normalize(value)
             : Quaternion.Identity;
+    }
 
     private static bool ApproximatelyIdentity(Matrix4x4 matrix)
     {
         const float tolerance = 2e-3f;
         var expected = Matrix4x4.Identity;
         return MathF.Abs(matrix.M11 - expected.M11) <= tolerance &&
-            MathF.Abs(matrix.M12) <= tolerance && MathF.Abs(matrix.M13) <= tolerance &&
-            MathF.Abs(matrix.M14) <= tolerance && MathF.Abs(matrix.M21) <= tolerance &&
-            MathF.Abs(matrix.M22 - expected.M22) <= tolerance &&
-            MathF.Abs(matrix.M23) <= tolerance && MathF.Abs(matrix.M24) <= tolerance &&
-            MathF.Abs(matrix.M31) <= tolerance && MathF.Abs(matrix.M32) <= tolerance &&
-            MathF.Abs(matrix.M33 - expected.M33) <= tolerance &&
-            MathF.Abs(matrix.M34) <= tolerance && MathF.Abs(matrix.M41) <= tolerance &&
-            MathF.Abs(matrix.M42) <= tolerance && MathF.Abs(matrix.M43) <= tolerance &&
-            MathF.Abs(matrix.M44 - expected.M44) <= tolerance;
+               MathF.Abs(matrix.M12) <= tolerance && MathF.Abs(matrix.M13) <= tolerance &&
+               MathF.Abs(matrix.M14) <= tolerance && MathF.Abs(matrix.M21) <= tolerance &&
+               MathF.Abs(matrix.M22 - expected.M22) <= tolerance &&
+               MathF.Abs(matrix.M23) <= tolerance && MathF.Abs(matrix.M24) <= tolerance &&
+               MathF.Abs(matrix.M31) <= tolerance && MathF.Abs(matrix.M32) <= tolerance &&
+               MathF.Abs(matrix.M33 - expected.M33) <= tolerance &&
+               MathF.Abs(matrix.M34) <= tolerance && MathF.Abs(matrix.M41) <= tolerance &&
+               MathF.Abs(matrix.M42) <= tolerance && MathF.Abs(matrix.M43) <= tolerance &&
+               MathF.Abs(matrix.M44 - expected.M44) <= tolerance;
     }
 
-    private static bool IsFinite(Vector2 value) =>
-        float.IsFinite(value.X) && float.IsFinite(value.Y);
+    private static bool IsFinite(Vector2 value)
+    {
+        return float.IsFinite(value.X) && float.IsFinite(value.Y);
+    }
 
-    private static bool IsFinite(Vector3 value) =>
-        float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+    private static bool IsFinite(Vector3 value)
+    {
+        return float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+    }
 
-    private static bool IsFinite(Quaternion value) =>
-        float.IsFinite(value.X) && float.IsFinite(value.Y) &&
-        float.IsFinite(value.Z) && float.IsFinite(value.W);
+    private static bool IsFinite(Quaternion value)
+    {
+        return float.IsFinite(value.X) && float.IsFinite(value.Y) &&
+               float.IsFinite(value.Z) && float.IsFinite(value.W);
+    }
 
-    private static bool IsFinite(Matrix4x4 value) =>
-        float.IsFinite(value.M11) && float.IsFinite(value.M12) &&
-        float.IsFinite(value.M13) && float.IsFinite(value.M14) &&
-        float.IsFinite(value.M21) && float.IsFinite(value.M22) &&
-        float.IsFinite(value.M23) && float.IsFinite(value.M24) &&
-        float.IsFinite(value.M31) && float.IsFinite(value.M32) &&
-        float.IsFinite(value.M33) && float.IsFinite(value.M34) &&
-        float.IsFinite(value.M41) && float.IsFinite(value.M42) &&
-        float.IsFinite(value.M43) && float.IsFinite(value.M44);
+    private static bool IsFinite(Matrix4x4 value)
+    {
+        return float.IsFinite(value.M11) && float.IsFinite(value.M12) &&
+               float.IsFinite(value.M13) && float.IsFinite(value.M14) &&
+               float.IsFinite(value.M21) && float.IsFinite(value.M22) &&
+               float.IsFinite(value.M23) && float.IsFinite(value.M24) &&
+               float.IsFinite(value.M31) && float.IsFinite(value.M32) &&
+               float.IsFinite(value.M33) && float.IsFinite(value.M34) &&
+               float.IsFinite(value.M41) && float.IsFinite(value.M42) &&
+               float.IsFinite(value.M43) && float.IsFinite(value.M44);
+    }
 
-    private static float F32(ReadOnlySpan<byte> bytes, int offset) =>
-        BinaryPrimitives.ReadSingleLittleEndian(bytes[offset..]);
+    private static float F32(ReadOnlySpan<byte> bytes, int offset)
+    {
+        return BinaryPrimitives.ReadSingleLittleEndian(bytes[offset..]);
+    }
 
     private static void SetComponent(ref Vector4 vector, int index, float value)
     {
@@ -1207,14 +1242,20 @@ public static class Gr2ModelBuilder
         }
     }
 
-    private static InvalidDataException Invalid(Gr2TypeTree tree, string detail) =>
-        new($"{tree.File.Container.Name}: {detail}.");
+    private static InvalidDataException Invalid(Gr2TypeTree tree, string detail)
+    {
+        return new InvalidDataException($"{tree.File.Container.Name}: {detail}.");
+    }
 
-    private static InvalidDataException Invalid(Gr2AnimationClip source, string detail) =>
-        new($"{source.Source}: {detail}.");
+    private static InvalidDataException Invalid(Gr2AnimationClip source, string detail)
+    {
+        return new InvalidDataException($"{source.Source}: {detail}.");
+    }
 
-    private static InvalidDataException Invalid(Gr2AnimationCurve source, string detail) =>
-        new($"{source.Source}: {detail}.");
+    private static InvalidDataException Invalid(Gr2AnimationCurve source, string detail)
+    {
+        return new InvalidDataException($"{source.Source}: {detail}.");
+    }
 
     private sealed class BuildContext(
         Gr2TypeTree tree,
@@ -1224,14 +1265,14 @@ public static class Gr2ModelBuilder
         IReadOnlyList<Gr2AnimationClip>? sourceAnimations)
     {
         private const int MaximumAnimationIntervals = 1_000_000;
+        private readonly HashSet<string> animationNames = new(StringComparer.Ordinal);
 
         private readonly Dictionary<Gr2AnimationClip, ModelSkeletalAnimation> animations = [];
         private readonly Dictionary<Gr2AnimationClip, float[]> animationTimes = [];
         private readonly Dictionary<Gr2Address, int> materials = [];
-        private readonly Dictionary<Gr2Address, int?> textures = [];
         private readonly Dictionary<Gr2Address, Gr2Object?> materialTextures = [];
-        private readonly HashSet<string> animationNames = new(StringComparer.Ordinal);
         private readonly HashSet<string> nodeNames = new(StringComparer.Ordinal);
+        private readonly Dictionary<Gr2Address, int?> textures = [];
 
         public Gr2TypeTree Tree { get; } = tree;
 
@@ -1250,7 +1291,7 @@ public static class Gr2ModelBuilder
             var animation = new ModelSkeletalAnimation
             {
                 Name = AnimationName(source.Name),
-                Duration = source.Duration,
+                Duration = source.Duration
             };
             animations.Add(source, animation);
             Document.SkeletalAnimations.Add(animation);
@@ -1369,7 +1410,7 @@ public static class Gr2ModelBuilder
                 Name = materialName,
                 TextureIndex = textureIndex,
                 DoubleSided = true,
-                Unlit = true,
+                Unlit = true
             };
             if (textureIndex is { } index)
             {
@@ -1454,8 +1495,8 @@ public static class Gr2ModelBuilder
                     var mapBinding = maps[index];
                     var usage = mapBinding is null ? null : ReadString(mapBinding, "Usage");
                     var baseColor = string.Equals(
-                        usage, "Diffuse Color", StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(usage, "color", StringComparison.OrdinalIgnoreCase);
+                                        usage, "Diffuse Color", StringComparison.OrdinalIgnoreCase) ||
+                                    string.Equals(usage, "color", StringComparison.OrdinalIgnoreCase);
                     if (mapBinding is null || !baseColor ||
                         ReadObject(mapBinding, "Map") is not { } nested)
                     {

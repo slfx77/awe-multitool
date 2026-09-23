@@ -1,5 +1,4 @@
 using AweMultitool.Core.Formats.Granny;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
@@ -16,7 +15,7 @@ public sealed class GrannyExportLayoutTests
             GrannyExportLayout.RelativeSourcePath(nested, inputRoot));
         Assert.Equal(
             "top01_model.GR2",
-            GrannyExportLayout.RelativeSourcePath(nested, inputRoot: null));
+            GrannyExportLayout.RelativeSourcePath(nested, null));
     }
 
     [Fact]
@@ -52,7 +51,7 @@ public sealed class GrannyExportLayoutTests
         Assert.Equal(
             [
                 Path.Combine("Models", "shared.gr2"),
-                Path.Combine("Models", "shared-grn.grn"),
+                Path.Combine("Models", "shared-grn.grn")
             ],
             plans.Select(plan => plan.RelativeSourcePath));
 
@@ -74,8 +73,8 @@ public sealed class GrannyExportLayoutTests
     {
         var sources = new[] { "foo.gr2", "FOO.GR2", "Foo.Gr2" };
 
-        var forward = GrannyExportLayout.PlanSources(sources, inputRoot: null);
-        var reverse = GrannyExportLayout.PlanSources(sources.Reverse(), inputRoot: null);
+        var forward = GrannyExportLayout.PlanSources(sources, null);
+        var reverse = GrannyExportLayout.PlanSources(sources.Reverse(), null);
 
         Assert.Equal(forward, reverse);
         Assert.Equal(
@@ -89,7 +88,7 @@ public sealed class GrannyExportLayoutTests
     public void PortableDestinationCollisionsReceiveDistinctPlannedIdentities(
         string first, string second)
     {
-        var plans = GrannyExportLayout.PlanSources([first, second], inputRoot: null);
+        var plans = GrannyExportLayout.PlanSources([first, second], null);
         var outputRoot = Path.GetFullPath(Path.Combine("output", "portable-models"));
         var destinations = plans
             .Select(plan => GrannyExportLayout.ModelPath(outputRoot, plan.RelativeSourcePath))
@@ -109,7 +108,7 @@ public sealed class GrannyExportLayoutTests
             "scenes", "L00_Minigames", "Javver", "models", "trashcan_model.GR2");
 
         var output = GrannyExportLayout.TexturePath(
-            outputRoot, relativeModel, ordinal: 5, artistPath);
+            outputRoot, relativeModel, 5, artistPath);
 
         Assert.Equal(
             Path.Combine(
@@ -128,9 +127,9 @@ public sealed class GrannyExportLayoutTests
         var relativeModel = Path.Combine("models", "person.grn");
 
         var fallback = GrannyExportLayout.TexturePath(
-            outputRoot, relativeModel, ordinal: 1, textureSourceName: null);
+            outputRoot, relativeModel, 1, null);
         var unsafeName = GrannyExportLayout.TexturePath(
-            outputRoot, relativeModel, ordinal: 2, "C:\\artist\\bad<>:\"|?*.bmp");
+            outputRoot, relativeModel, 2, "C:\\artist\\bad<>:\"|?*.bmp");
 
         Assert.Equal(
             Path.Combine(outputRoot, "models", "person", "1-texture.png"),

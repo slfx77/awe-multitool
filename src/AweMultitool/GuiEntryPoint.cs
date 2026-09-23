@@ -13,8 +13,8 @@ internal static class GuiEntryPoint
 {
     internal static int Run(string[] args)
     {
-        // A bare directory argument opens that folder at startup.
-        App.StartupFolder = Array.Find(args, static a => Directory.Exists(a));
+        // A bare folder or archive path becomes the Explore source at startup.
+        App.StartupSource = Array.Find(args, static a => Directory.Exists(a) || File.Exists(a));
 
         AppDomain.CurrentDomain.UnhandledException += static (_, e) =>
             Console.WriteLine($"[AweMultitool] Fatal: {e.ExceptionObject}");

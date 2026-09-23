@@ -3,21 +3,21 @@ using System.Buffers.Binary;
 namespace AweMultitool.Core.Formats.Audio;
 
 /// <summary>
-/// Renders a looping sound as one plain RIFF: the lead-in, then the loop region repeated.
+///     Renders a looping sound as one plain RIFF: the lead-in, then the loop region repeated.
 /// </summary>
 /// <remarks>
-/// <para>
-/// The obvious way to honour a <c>smpl</c> loop is to watch the playback position and seek back to
-/// the loop start on passing its end. That does not work. Setting a media session's position flushes
-/// and re-primes the decoder, so the seam is a gap of tens of milliseconds plus a seek that is not
-/// sample-accurate — and no timer interval fixes it. On <c>bg arcade</c> the lead-in is 768 frames,
-/// 70 ms, so the seek error is comparable to the whole lead-in: a stutter rather than a loop.
-/// </para>
-/// <para>
-/// Splicing the bytes instead makes the loop exact, because nothing ever seeks. Every sound in this
-/// game that carries a loop is PCM (all 50 of them), so a splice is always available — see
-/// <c>docs/formats/omt-wave.md</c>.
-/// </para>
+///     <para>
+///         The obvious way to honour a <c>smpl</c> loop is to watch the playback position and seek back to
+///         the loop start on passing its end. That does not work. Setting a media session's position flushes
+///         and re-primes the decoder, so the seam is a gap of tens of milliseconds plus a seek that is not
+///         sample-accurate — and no timer interval fixes it. On <c>bg arcade</c> the lead-in is 768 frames,
+///         70 ms, so the seek error is comparable to the whole lead-in: a stutter rather than a loop.
+///     </para>
+///     <para>
+///         Splicing the bytes instead makes the loop exact, because nothing ever seeks. Every sound in this
+///         game that carries a loop is PCM (all 50 of them), so a splice is always available — see
+///         <c>docs/formats/omt-wave.md</c>.
+///     </para>
 /// </remarks>
 public static class WaveLoopRenderer
 {
@@ -28,9 +28,9 @@ public static class WaveLoopRenderer
     private const int HeaderLength = 12 + 8 + FmtChunkSize + 8;
 
     /// <summary>
-    /// Whether <see cref="Render"/> can splice this sound. False means the caller should play the
-    /// payload as it stands: 825 sounds carry no loop at all, and the corpus's one MPEG payload could
-    /// not be spliced even if it did.
+    ///     Whether <see cref="Render" /> can splice this sound. False means the caller should play the
+    ///     payload as it stands: 825 sounds carry no loop at all, and the corpus's one MPEG payload could
+    ///     not be spliced even if it did.
     /// </summary>
     public static bool CanRender(WaveFile wave)
     {
@@ -48,15 +48,15 @@ public static class WaveLoopRenderer
     }
 
     /// <summary>
-    /// Builds <c>[0, loopEnd] + repeats × [loopStart, loopEnd]</c> as a self-contained RIFF.
+    ///     Builds <c>[0, loopEnd] + repeats × [loopStart, loopEnd]</c> as a self-contained RIFF.
     /// </summary>
-    /// <param name="wave">A parsed sound for which <see cref="CanRender"/> is true.</param>
-    /// <param name="payload">The bytes <paramref name="wave"/> was read from.</param>
+    /// <param name="wave">A parsed sound for which <see cref="CanRender" /> is true.</param>
+    /// <param name="payload">The bytes <paramref name="wave" /> was read from.</param>
     /// <param name="repeats">Extra passes over the loop region, beyond the one already in the lead-in.</param>
     /// <remarks>
-    /// The rendered copy carries only <c>fmt </c> and <c>data</c>. Keeping <c>smpl</c> would be
-    /// actively wrong — its frame numbers address the original, and a player acting on them would
-    /// loop the wrong region of a file that already repeats.
+    ///     The rendered copy carries only <c>fmt </c> and <c>data</c>. Keeping <c>smpl</c> would be
+    ///     actively wrong — its frame numbers address the original, and a player acting on them would
+    ///     loop the wrong region of a file that already repeats.
     /// </remarks>
     public static byte[] Render(WaveFile wave, ReadOnlySpan<byte> payload, int repeats)
     {
@@ -75,10 +75,10 @@ public static class WaveLoopRenderer
 
         // smpl loop bounds name the last frame inside the loop, not one past it.
         var loopStart = loop.Start * align;
-        var loopEnd = Math.Min(((loop.End + 1) * align), data.Length);
+        var loopEnd = Math.Min((loop.End + 1) * align, data.Length);
         var body = data[loopStart..loopEnd];
 
-        var audioLength = loopEnd + (repeats * body.Length);
+        var audioLength = loopEnd + repeats * body.Length;
         var padded = audioLength + (audioLength & 1);
         var output = new byte[HeaderLength + padded];
 
@@ -98,8 +98,8 @@ public static class WaveLoopRenderer
     }
 
     /// <summary>
-    /// How many repeats give at least <paramref name="minimum"/> of audio, so a preview does not run
-    /// out while someone is listening to it.
+    ///     How many repeats give at least <paramref name="minimum" /> of audio, so a preview does not run
+    ///     out while someone is listening to it.
     /// </summary>
     public static int RepeatsFor(WaveFile wave, TimeSpan minimum, int cap = 64)
     {

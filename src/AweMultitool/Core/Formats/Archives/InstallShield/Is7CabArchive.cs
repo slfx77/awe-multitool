@@ -4,15 +4,15 @@ using AweMultitool.Core.BinaryIO;
 namespace AweMultitool.Core.Formats.Archives.InstallShield;
 
 /// <summary>
-/// File-table reader for InstallShield cabinet major version 7. Format specification:
-/// <c>docs/formats/installshield7-cab.md</c>.
+///     File-table reader for InstallShield cabinet major version 7. Format specification:
+///     <c>docs/formats/installshield7-cab.md</c>.
 /// </summary>
 /// <remarks>
-/// Version 5 reaches each file descriptor through the same offset array that carries the directory
-/// names. Version 7 does not: descriptors are a flat, fixed-stride array beginning immediately after
-/// the directory-name offsets, and their sizes and offsets are 64-bit. Everything else — the common
-/// header, the directory-name table, the DEFLATE block chain — is unchanged, which is why only the
-/// table reader is version-specific.
+///     Version 5 reaches each file descriptor through the same offset array that carries the directory
+///     names. Version 7 does not: descriptors are a flat, fixed-stride array beginning immediately after
+///     the directory-name offsets, and their sizes and offsets are 64-bit. Everything else — the common
+///     header, the directory-name table, the DEFLATE block chain — is unchanged, which is why only the
+///     table reader is version-specific.
 /// </remarks>
 public static class Is7CabArchive
 {
@@ -58,7 +58,7 @@ public static class Is7CabArchive
         var directories = new string[directoryCount];
         for (var i = 0; i < directoryCount; i++)
         {
-            var slot = (int)BinaryPrimitives.ReadUInt32LittleEndian(header[(tableBase + (i * 4))..]);
+            var slot = (int)BinaryPrimitives.ReadUInt32LittleEndian(header[(tableBase + i * 4)..]);
             directories[i] = InstallShieldCabinet.ReadCString(header, tableBase + slot);
         }
 
@@ -73,7 +73,7 @@ public static class Is7CabArchive
         var entries = new List<ArchiveEntry>(fileCount);
         for (var i = 0; i < fileCount; i++)
         {
-            var p = descriptorBase + (i * FileDescriptorSize);
+            var p = descriptorBase + i * FileDescriptorSize;
             var flags = BinaryPrimitives.ReadUInt16LittleEndian(header[p..]);
             var expandedSize = BinaryPrimitives.ReadUInt64LittleEndian(header[(p + 0x02)..]);
             var compressedSize = BinaryPrimitives.ReadUInt64LittleEndian(header[(p + 0x0A)..]);
@@ -103,7 +103,7 @@ public static class Is7CabArchive
                 // A descriptor with LINK_PREVIOUS at +0x54 is a de-duplicated alias, but in every
                 // disc examined its own offset, sizes and volume are identical to its target's, so
                 // reading it in place needs no link traversal.
-                Volume = volume == 0 ? 1 : volume,
+                Volume = volume == 0 ? 1 : volume
             });
         }
 

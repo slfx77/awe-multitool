@@ -3,22 +3,14 @@ using AweMultitool.Core.Formats.Mesh.Conversion;
 
 namespace AweMultitool.Tests.Helpers;
 
-internal readonly record struct EdgeStretchMetrics(
-    float Maximum, float WorstFrameP99, int Edges, int WorstFrameOverThree);
-
-internal readonly record struct ScaleAwareEdgeChangeMetrics(
-    float WorstFrameP99OverBindP99,
-    float MaximumOverLongestBind,
-    int Edges);
-
 /// <summary>Evaluates skeletal animation directly from the renderer-neutral model IR.</summary>
 internal static class SkinnedAnimationAssert
 {
     /// <summary>
-    /// Samples every key and 61 evenly spaced times. <see cref="EdgeStretchMetrics.Maximum"/> is the
-    /// largest animated/rest edge-length ratio anywhere in the clip; the percentile and count are
-    /// the worst values in any one frame. Measuring those per frame avoids combining a left seam at
-    /// one time with a right seam at another into a broad tear that never actually appears.
+    ///     Samples every key and 61 evenly spaced times. <see cref="EdgeStretchMetrics.Maximum" /> is the
+    ///     largest animated/rest edge-length ratio anywhere in the clip; the percentile and count are
+    ///     the worst values in any one frame. Measuring those per frame avoids combining a left seam at
+    ///     one time with a right seam at another into a broad tear that never actually appears.
     /// </summary>
     public static EdgeStretchMetrics Measure(ModelDocument document)
     {
@@ -88,10 +80,10 @@ internal static class SkinnedAnimationAssert
     }
 
     /// <summary>
-    /// Measures absolute edge-length change against the model's own edge scale. Unlike a per-edge
-    /// ratio, this cannot turn motion across an almost-zero seam into an arbitrarily large result.
-    /// A broad score of one means the worst frame's 99th-percentile length change equals the bind
-    /// mesh's 99th-percentile edge length; the maximum score uses the longest bind edge.
+    ///     Measures absolute edge-length change against the model's own edge scale. Unlike a per-edge
+    ///     ratio, this cannot turn motion across an almost-zero seam into an arbitrarily large result.
+    ///     A broad score of one means the worst frame's 99th-percentile length change equals the bind
+    ///     mesh's 99th-percentile edge length; the maximum score uses the longest bind edge.
     /// </summary>
     public static ScaleAwareEdgeChangeMetrics MeasureScaleAware(ModelDocument document)
     {
@@ -200,7 +192,10 @@ internal static class SkinnedAnimationAssert
 
         return [.. edges];
 
-        void Add(int a, int b) => edges.Add(a < b ? (a, b) : (b, a));
+        void Add(int a, int b)
+        {
+            edges.Add(a < b ? (a, b) : (b, a));
+        }
     }
 
     private static Matrix4x4[] WorldTransforms(
@@ -292,12 +287,16 @@ internal static class SkinnedAnimationAssert
         return deformed;
     }
 
-    private static Matrix4x4 NodeLocal(ModelNode node) =>
-        node.LocalTrs is { } trs ? Compose(trs) : node.Transform;
+    private static Matrix4x4 NodeLocal(ModelNode node)
+    {
+        return node.LocalTrs is { } trs ? Compose(trs) : node.Transform;
+    }
 
-    private static Matrix4x4 Compose(ModelTrs value) =>
-        Matrix4x4.CreateScale(value.Scale) * Matrix4x4.CreateFromQuaternion(value.Rotation) *
-        Matrix4x4.CreateTranslation(value.Translation);
+    private static Matrix4x4 Compose(ModelTrs value)
+    {
+        return Matrix4x4.CreateScale(value.Scale) * Matrix4x4.CreateFromQuaternion(value.Rotation) *
+               Matrix4x4.CreateTranslation(value.Translation);
+    }
 
     private static Quaternion Sample(IReadOnlyList<float> times, IReadOnlyList<Quaternion> values, float time)
     {
@@ -312,9 +311,9 @@ internal static class SkinnedAnimationAssert
     }
 
     /// <summary>
-    /// Samples an authored matrix without decomposition. <see cref="ModelKeyframeInterpolation.StepNext"/>
-    /// deliberately follows Granny's degree-zero convention: a time exactly on a knot selects the
-    /// following control, unless it is the final knot.
+    ///     Samples an authored matrix without decomposition. <see cref="ModelKeyframeInterpolation.StepNext" />
+    ///     deliberately follows Granny's degree-zero convention: a time exactly on a knot selects the
+    ///     following control, unless it is the final knot.
     /// </summary>
     internal static Matrix4x4 SampleMatrix(ModelMatrixTrack track, float time)
     {
@@ -377,8 +376,10 @@ internal static class SkinnedAnimationAssert
             Lerp(before.M41, after.M41), Lerp(before.M42, after.M42),
             Lerp(before.M43, after.M43), Lerp(before.M44, after.M44));
 
-        float Lerp(float left, float right) =>
-            (float)((left * (1 - amount)) + (right * amount));
+        float Lerp(float left, float right)
+        {
+            return (float)((left * (1 - amount)) + (right * amount));
+        }
     }
 
     private static (int Before, int After, float Amount) Segment(
@@ -402,11 +403,14 @@ internal static class SkinnedAnimationAssert
         return (last, last, 0f);
     }
 
-    private static float Component(Vector4 value, int index) => index switch
+    private static float Component(Vector4 value, int index)
     {
-        0 => value.X,
-        1 => value.Y,
-        2 => value.Z,
-        _ => value.W,
-    };
+        return index switch
+        {
+            0 => value.X,
+            1 => value.Y,
+            2 => value.Z,
+            _ => value.W
+        };
+    }
 }

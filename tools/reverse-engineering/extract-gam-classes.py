@@ -36,7 +36,7 @@ import pe
 # defaults reproduce the committed Jimmy Neutron gam-classes.json byte for byte.
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 ASSETS = os.path.join(REPO_ROOT, 'src', 'AweMultitool', 'Assets')
-DEFAULT_BUILD = 'Jimmy Neutron Boy Genius (2001-10-1, PC - Final)'
+DEFAULT_BUILD = 'Jimmy Neutron Boy Genius (2001-10-2, PC - Final)'
 
 _ap = argparse.ArgumentParser(description='Recover the .gam entity class tables from an AWE executable.')
 _ap.add_argument('--build', default=DEFAULT_BUILD,

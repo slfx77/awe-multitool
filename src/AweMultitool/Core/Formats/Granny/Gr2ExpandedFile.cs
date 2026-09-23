@@ -5,45 +5,13 @@ using AweMultitool.Core.BinaryIO;
 namespace AweMultitool.Core.Formats.Granny;
 
 /// <summary>
-/// One decompressed Granny 2 section. Its bytes remain in their own logical address space; pointer
-/// fix-ups are represented by <see cref="Relocations"/> rather than written into the byte array.
-/// </summary>
-public sealed class Gr2ExpandedSection
-{
-    internal Gr2ExpandedSection(
-        Gr2Section source,
-        ReadOnlyMemory<byte> data,
-        IReadOnlyDictionary<int, Gr2Address> relocations)
-    {
-        Source = source;
-        Data = data;
-        Relocations = relocations;
-    }
-
-    public Gr2Section Source { get; }
-
-    public int Index => Source.Index;
-
-    public ReadOnlyMemory<byte> Data { get; }
-
-    /// <summary>Pointer-slot offset to logical target address.</summary>
-    public IReadOnlyDictionary<int, Gr2Address> Relocations { get; }
-
-    /// <summary>
-    /// Byte-order marshalling metadata retained from the container. AWE's files and the managed
-    /// reader are both little-endian, so no marshalling transform is needed here.
-    /// </summary>
-    public IReadOnlyList<Gr2Marshalling> Marshalling => Source.Marshalling;
-}
-
-/// <summary>
-/// A fully decompressed Granny 2 file with bounds-checked reads over independent section address
-/// spaces.
+///     A fully decompressed Granny 2 file with bounds-checked reads over independent section address
+///     spaces.
 /// </summary>
 /// <remarks>
-/// A file pointer is not a process pointer. It is a four-byte slot whose source and target are named
-/// by a relocation record. Keeping that relationship as metadata avoids rebasing 32-bit file values
-/// into native pointers and works identically in the x64 and trimmed cross-platform builds.
+///     A file pointer is not a process pointer. It is a four-byte slot whose source and target are named
+///     by a relocation record. Keeping that relationship as metadata avoids rebasing 32-bit file values
+///     into native pointers and works identically in the x64 and trimmed cross-platform builds.
 /// </remarks>
 public sealed class Gr2ExpandedFile
 {
@@ -77,7 +45,7 @@ public sealed class Gr2ExpandedFile
                 Gr2Compression.Oodle0 => Gr2Oodle0Decoder.Decode(section),
                 Gr2Compression.Oodle1 => Gr2Oodle1Decoder.Decode(section),
                 _ => throw Invalid(container,
-                    $"section {index} uses unknown compression {(uint)section.Compression}"),
+                    $"section {index} uses unknown compression {(uint)section.Compression}")
             };
 
             if (decoded[index].Length != section.ExpandedDataSize)
@@ -153,27 +121,45 @@ public sealed class Gr2ExpandedFile
         return Sections[address.Section].Data.Slice(address.Offset, length);
     }
 
-    public byte ReadUInt8(Gr2Address address) => Slice(address, 1).Span[0];
+    public byte ReadUInt8(Gr2Address address)
+    {
+        return Slice(address, 1).Span[0];
+    }
 
-    public sbyte ReadInt8(Gr2Address address) => unchecked((sbyte)ReadUInt8(address));
+    public sbyte ReadInt8(Gr2Address address)
+    {
+        return unchecked((sbyte)ReadUInt8(address));
+    }
 
-    public ushort ReadUInt16(Gr2Address address) =>
-        BinaryPrimitives.ReadUInt16LittleEndian(Slice(address, 2).Span);
+    public ushort ReadUInt16(Gr2Address address)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(Slice(address, 2).Span);
+    }
 
-    public short ReadInt16(Gr2Address address) =>
-        BinaryPrimitives.ReadInt16LittleEndian(Slice(address, 2).Span);
+    public short ReadInt16(Gr2Address address)
+    {
+        return BinaryPrimitives.ReadInt16LittleEndian(Slice(address, 2).Span);
+    }
 
-    public uint ReadUInt32(Gr2Address address) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(Slice(address, 4).Span);
+    public uint ReadUInt32(Gr2Address address)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(Slice(address, 4).Span);
+    }
 
-    public int ReadInt32(Gr2Address address) =>
-        BinaryPrimitives.ReadInt32LittleEndian(Slice(address, 4).Span);
+    public int ReadInt32(Gr2Address address)
+    {
+        return BinaryPrimitives.ReadInt32LittleEndian(Slice(address, 4).Span);
+    }
 
-    public float ReadSingle(Gr2Address address) =>
-        BinaryPrimitives.ReadSingleLittleEndian(Slice(address, 4).Span);
+    public float ReadSingle(Gr2Address address)
+    {
+        return BinaryPrimitives.ReadSingleLittleEndian(Slice(address, 4).Span);
+    }
 
-    public Half ReadHalf(Gr2Address address) =>
-        BitConverter.UInt16BitsToHalf(ReadUInt16(address));
+    public Half ReadHalf(Gr2Address address)
+    {
+        return BitConverter.UInt16BitsToHalf(ReadUInt16(address));
+    }
 
     /// <summary>Looks up relocation metadata for a pointer slot.</summary>
     public bool TryGetRelocation(Gr2Address source, out Gr2Address target)
@@ -188,8 +174,8 @@ public sealed class Gr2ExpandedFile
     }
 
     /// <summary>
-    /// Reads a file pointer. A relocated slot yields its logical target, a literal zero is null, and
-    /// any other unrelocated value is malformed.
+    ///     Reads a file pointer. A relocated slot yields its logical target, a literal zero is null, and
+    ///     any other unrelocated value is malformed.
     /// </summary>
     public Gr2Address? ReadPointer(Gr2Address source)
     {
@@ -223,8 +209,10 @@ public sealed class Gr2ExpandedFile
     }
 
     /// <summary>Resolves a string pointer, returning null for a null file pointer.</summary>
-    public string? ReadStringPointer(Gr2Address source) =>
-        ReadPointer(source) is { } target ? ReadString(target) : null;
+    public string? ReadStringPointer(Gr2Address source)
+    {
+        return ReadPointer(source) is { } target ? ReadString(target) : null;
+    }
 
     private Gr2ExpandedSection Section(int index)
     {
@@ -245,13 +233,19 @@ public sealed class Gr2ExpandedFile
     }
 
     private static bool IsAddressWithin(
-        Gr2Address address, ReadOnlyMemory<byte>[] sections) =>
-        (uint)address.Section < (uint)sections.Length &&
-        (uint)address.Offset < (uint)sections[address.Section].Length;
+        Gr2Address address, ReadOnlyMemory<byte>[] sections)
+    {
+        return (uint)address.Section < (uint)sections.Length &&
+               (uint)address.Offset < (uint)sections[address.Section].Length;
+    }
 
-    private static bool IsRangeWithin(long offset, long length, long available) =>
-        offset >= 0 && length >= 0 && offset <= available && length <= available - offset;
+    private static bool IsRangeWithin(long offset, long length, long available)
+    {
+        return offset >= 0 && length >= 0 && offset <= available && length <= available - offset;
+    }
 
-    private static InvalidDataException Invalid(Gr2Container container, string detail) =>
-        new($"{container.Name}: {detail}.");
+    private static InvalidDataException Invalid(Gr2Container container, string detail)
+    {
+        return new InvalidDataException($"{container.Name}: {detail}.");
+    }
 }

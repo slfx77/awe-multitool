@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy"
-      content="default-src 'none'; base-uri 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://model-viewer-payload blob: data:; img-src 'self' blob: data:; worker-src 'self' blob:" />
-<title>Jimmy PC Tool viewer</title>
-<style>
+	<meta charset="utf-8"/>
+	<meta http-equiv="Content-Security-Policy"
+	      content="default-src 'none'; base-uri 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://model-viewer-payload blob: data:; img-src 'self' blob: data:; worker-src 'self' blob:"/>
+	<title>AWE model viewer</title>
+	<style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #12161f; }
   #canvas-host { position: absolute; inset: 0; }
   #status {
@@ -19,7 +19,7 @@
     font: 11px "Segoe UI", system-ui, sans-serif; pointer-events: none;
   }
 </style>
-<script type="importmap">
+	<script type="importmap">
 { "imports": { "three": "./three/three.module.min.js" } }
 </script>
 </head>
@@ -524,7 +524,35 @@ function updateBillboards() {
   }
 }
 
-let idlePrompt = 'Select a level to preview.';
+let displayStrings = {
+  'Viewer.Title': 'AWE model viewer',
+  'Viewer.Loading': 'Loading...',
+  'Viewer.Failed': 'Failed to load model',
+  'Viewer.ContextLost': 'Graphics context lost, restoring...',
+  'Viewer.Converting': 'Converting…',
+  'Viewer.HintLevel': 'WASD move · Q/E down/up · Space jump · drag to look · F fly/walk · O orbit · P copy pose',
+  'Viewer.HintModel': 'WASD move · Q/E down/up · drag to look · F fly/walk · O orbit · P copy pose',
+  idle: 'Select a level to preview.'
+};
+let idlePrompt = displayStrings.idle;
+let statusResource = 'idle';
+let displayedLevel = false;
+
+/** Replaces display strings without changing any scene, pose, camera or animation state. */
+function setDisplayStrings(strings) {
+  Object.assign(displayStrings, strings);
+  document.title = displayStrings['Viewer.Title'];
+  idlePrompt = displayStrings.idle;
+  if (statusResource) status.textContent = displayStrings[statusResource];
+  if (modelRoot) hint.textContent = displayStrings[displayedLevel ? 'Viewer.HintLevel' : 'Viewer.HintModel'];
+}
+
+/** Shows a retained resource so an in-flight status follows a language change. */
+function setStatusKey(key) {
+  statusResource = key;
+  status.textContent = displayStrings[key] || key;
+  status.classList.remove('hidden');
+}
 
 function setIdlePrompt(text) {
   idlePrompt = text || idlePrompt;
@@ -535,6 +563,7 @@ function setIdlePrompt(text) {
 // as opposed to the idle state before any selection.
 function clearModel(reason) {
   unloadCurrent();
+  statusResource = reason ? null : 'idle';
   status.textContent = reason || idlePrompt;
   status.classList.remove('hidden');
   hint.textContent = '';
@@ -543,7 +572,9 @@ function clearModel(reason) {
 async function loadModel(url, isLevel, preserveCamera, eyeHeightHint) {
   walkEyeHeightHint = eyeHeightHint > 0 ? eyeHeightHint : 0;
   const saved = preserveCamera && modelRoot ? captureCamera() : null;
-  status.textContent = 'Loading...';
+  displayedLevel = isLevel;
+  statusResource = 'Viewer.Loading';
+  status.textContent = displayStrings[statusResource];
   status.classList.remove('hidden');
   unloadCurrent();
   const generation = loadGeneration;
@@ -575,16 +606,16 @@ async function loadModel(url, isLevel, preserveCamera, eyeHeightHint) {
       updateSky();
       canvas.focus();
       status.classList.add('hidden');
-      hint.textContent = isLevel
-        ? 'WASD move · Q/E down/up · Space jump · drag to look · F fly/walk · O orbit · P copy pose'
-        : 'WASD move · Q/E down/up · drag to look · F fly/walk · O orbit · P copy pose';
+      hint.textContent = displayStrings[isLevel ? 'Viewer.HintLevel' : 'Viewer.HintModel'];
       post({ type: 'loaded', clips: clipCount, diagnostics: describeScene(modelRoot) });
     }, error => {
-      status.textContent = 'Failed to load model';
+      statusResource = 'Viewer.Failed';
+      status.textContent = displayStrings[statusResource];
       post({ type: 'error', message: String(error && error.message ? error.message : error) });
     });
   } catch (e) {
-    status.textContent = 'Failed to load model';
+    statusResource = 'Viewer.Failed';
+      status.textContent = displayStrings[statusResource];
     post({ type: 'error', message: String(e && e.message ? e.message : e) });
   }
 }
@@ -1038,7 +1069,7 @@ canvas.addEventListener('webglcontextlost', e => {
   // Preventing the default is what makes the context restorable at all.
   e.preventDefault();
   contextLost = true;
-  setStatus('Graphics context lost, restoring...');
+  setStatusKey('Viewer.ContextLost');
   post({ type: 'contextlost' });
 }, false);
 
@@ -1080,6 +1111,7 @@ window.addEventListener('resize', resize);
 resize();
 
 function setStatus(text) {
+  statusResource = null;
   status.textContent = text;
   status.classList.remove('hidden');
 }
@@ -1087,6 +1119,8 @@ function setStatus(text) {
 window.loadModel = loadModel;
 window.clearModel = clearModel;
 window.setIdlePrompt = setIdlePrompt;
+window.setDisplayStrings = setDisplayStrings;
+window.setStatusKey = setStatusKey;
 window.setStatus = setStatus;
 window.setControlMode = setControlMode;
 window.setViewPreset = setViewPreset;

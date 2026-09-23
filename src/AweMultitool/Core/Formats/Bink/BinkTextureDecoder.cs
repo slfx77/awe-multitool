@@ -4,10 +4,10 @@ namespace AweMultitool.Core.Formats.Bink;
 
 /// <summary>Decodes the single-frame <c>BIKi</c> images embedded in Granny 1 textures.</summary>
 /// <remarks>
-/// This intentionally implements only the container profile present in the staged Granny 1 corpus:
-/// one key frame, no audio tracks, even 4:2:0 dimensions, and optional alpha. The video-plane
-/// implementation is derived from FFmpeg's LGPL-2.1-or-later Bink decoder; provenance is recorded in
-/// <c>THIRD-PARTY-NOTICES.md</c>.
+///     This intentionally implements only the container profile present in the staged Granny 1 corpus:
+///     one key frame, no audio tracks, even 4:2:0 dimensions, and optional alpha. The video-plane
+///     implementation is derived from FFmpeg's LGPL-2.1-or-later Bink decoder; provenance is recorded in
+///     <c>THIRD-PARTY-NOTICES.md</c>.
 /// </remarks>
 internal static class BinkTextureDecoder
 {
@@ -19,8 +19,8 @@ internal static class BinkTextureDecoder
     private const uint KnownFlags = AlphaFlag;
 
     /// <summary>
-    /// Decodes one complete Bink container whose first bytes are <c>BIKi</c>, optionally requiring
-    /// dimensions and alpha that agree with its enclosing Granny record.
+    ///     Decodes one complete Bink container whose first bytes are <c>BIKi</c>, optionally requiring
+    ///     dimensions and alpha that agree with its enclosing Granny record.
     /// </summary>
     public static BinkImage Decode(
         ReadOnlyMemory<byte> bink,
@@ -29,7 +29,7 @@ internal static class BinkTextureDecoder
         bool? expectedAlpha = null)
     {
         var bytes = bink.Span;
-        var minimumSize = HeaderSize + (FrameIndexEntries * sizeof(uint));
+        var minimumSize = HeaderSize + FrameIndexEntries * sizeof(uint);
         if (bytes.Length < minimumSize)
         {
             throw Invalid("container is truncated");
@@ -152,7 +152,7 @@ internal static class BinkTextureDecoder
             Width = width,
             Height = height,
             HasAlpha = hasAlpha,
-            Rgba = ConvertToRgba(luma, chromaU, chromaV, alpha, width, height),
+            Rgba = ConvertToRgba(luma, chromaU, chromaV, alpha, width, height)
         };
     }
 
@@ -207,11 +207,11 @@ internal static class BinkTextureDecoder
         var chromaWidth = width / 2;
         for (var y = 0; y < height; y++)
         {
-            var chromaRow = (y / 2) * chromaWidth;
+            var chromaRow = y / 2 * chromaWidth;
             for (var x = 0; x < width; x++)
             {
-                var source = (y * width) + x;
-                var chroma = chromaRow + (x / 2);
+                var source = y * width + x;
+                var chroma = chromaRow + x / 2;
                 var yy = Math.Max(luma[source] - 16, 0);
                 var uu = chromaU[chroma] - 128;
                 var vv = chromaV[chroma] - 128;
@@ -221,10 +221,10 @@ internal static class BinkTextureDecoder
                 // lookup-table construction used by contemporary integer converters.
                 var scaledY = (76_309 * yy) >> 16;
                 var target = source * 4;
-                rgba[target] = ClampToByte(scaledY + ((104_597 * vv) / 65_536));
+                rgba[target] = ClampToByte(scaledY + 104_597 * vv / 65_536);
                 rgba[target + 1] = ClampToByte(
-                    scaledY - ((25_675 * uu) / 65_536) - ((53_279 * vv) / 65_536));
-                rgba[target + 2] = ClampToByte(scaledY + ((132_201 * uu) / 65_536));
+                    scaledY - 25_675 * uu / 65_536 - 53_279 * vv / 65_536);
+                rgba[target + 2] = ClampToByte(scaledY + 132_201 * uu / 65_536);
                 rgba[target + 3] = alpha.IsEmpty ? byte.MaxValue : alpha[source];
             }
         }
@@ -242,7 +242,10 @@ internal static class BinkTextureDecoder
         return (int)value;
     }
 
-    private static byte ClampToByte(int value) => (byte)Math.Clamp(value, 0, byte.MaxValue);
+    private static byte ClampToByte(int value)
+    {
+        return (byte)Math.Clamp(value, 0, byte.MaxValue);
+    }
 
     private static uint ReadUInt32(ReadOnlySpan<byte> bytes, int offset)
     {
@@ -254,6 +257,8 @@ internal static class BinkTextureDecoder
         return BinaryPrimitives.ReadUInt32LittleEndian(bytes[offset..]);
     }
 
-    private static InvalidDataException Invalid(string detail) =>
-        new($"Invalid BIKi texture: {detail}.");
+    private static InvalidDataException Invalid(string detail)
+    {
+        return new InvalidDataException($"Invalid BIKi texture: {detail}.");
+    }
 }

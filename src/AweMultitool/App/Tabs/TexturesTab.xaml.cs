@@ -1,51 +1,60 @@
+using Slfx77.Multitool.WinUI.Browsing;
+using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.WinUI.Images;
 using System.Collections.ObjectModel;
 using AweMultitool.Core.Formats.Canvas;
+using AweMultitool.Core.Formats.Images;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace AweMultitool;
 
 /// <summary>
-/// Browses the game's images as a gallery: every <c>Canv</c> chunk, the loose files beside the
-/// containers, and what is still readable in container free space.
+///     Browses the game's images as a gallery: every <c>Canv</c> chunk, the loose files beside the
+///     containers, and what is still readable in container free space.
 /// </summary>
 /// <remarks>
-/// A gallery rather than a list because the names carry almost nothing — <c>16a</c>, <c>800</c> and
-/// <c>canvas_0001a2f0</c> say nothing about what they draw, and most of the art is a sprite frame or a
-/// font glyph that is recognisable at a glance and by no other means.
+///     A gallery rather than a list because the names carry almost nothing — <c>16a</c>, <c>800</c> and
+///     <c>canvas_0001a2f0</c> say nothing about what they draw, and most of the art is a sprite frame or a
+///     font glyph that is recognisable at a glance and by no other means.
 /// </remarks>
 public sealed partial class TexturesTab : UserControl, IDisposable
 {
-    /// <summary>Gallery cell size in DIPs; the tile art is generated for this square.</summary>
-    private const int ThumbnailCellDips = 96;
+    /// <summary>The shared native view retaining source binding and preview selection.</summary>
+    private GridView Gallery => TextureGallery.ItemsView;
+
+    private readonly LatestOnlyJob _containerJob = new();
+    private readonly ExportRun _export;
+    private readonly ObservableCollection<CanvasGalleryItem> _gallery = [];
+    private readonly LatestOnlyJob _previewJob = new();
 
     private readonly ObservableCollection<ListRow> _sources = [];
-    private readonly ObservableCollection<CanvasGalleryItem> _gallery = [];
-    private readonly LatestOnlyJob _containerJob = new();
-    private readonly LatestOnlyJob _previewJob = new();
-    private readonly ExportRun _export;
 
     private IReadOnlyList<CanvasSource> _catalogue = [];
-    private List<CanvasGalleryItem> _items = [];
-    private ThumbnailLoader? _thumbnails;
-    private ITextureSource? _source;
-    private CanvasRef? _selected;
-    private CanvasImage? _selectedImage;
 
     /// <summary>
-    /// False until the constructor finishes. A control declaring an initial state — the Recovered box
-    /// is checked, both filter combos select index 0 — raises its change event during
-    /// <c>InitializeComponent</c>, when the fields those handlers touch are still null.
+    ///     False until the constructor finishes. A control declaring an initial state — the Recovered box
+    ///     is checked, both filter combos select index 0 — raises its change event during
+    ///     <c>InitializeComponent</c>, when the fields those handlers touch are still null.
     /// </summary>
     private bool _constructed;
+
     private bool _disposed;
     private SharedFolderBinding? _folder;
+    private List<CanvasGalleryItem> _items = [];
+    private CanvasRef? _selected;
+    private CanvasImage? _selectedImage;
+    private ITextureSource? _source;
+    private CancellationToken _sourceCancellation;
+    private ThumbnailLoader<CanvasRef>? _thumbnails;
 
     public TexturesTab()
     {
         InitializeComponent();
         SourceList.ItemsSource = _sources;
         Gallery.ItemsSource = _gallery;
+        Gallery.SelectionChanged += Gallery_SelectionChanged;
+        TextureGallery.ThumbnailRequested += OnThumbnailRequested;
         _export = new ExportRun(ExportProgress, ExportStatus);
 
         Loaded += OnLoaded;
@@ -60,11 +69,15 @@ public sealed partial class TexturesTab : UserControl, IDisposable
         }
 
         _disposed = true;
+        Loaded -= OnLoaded;
+        Gallery.SelectionChanged -= Gallery_SelectionChanged;
+        TextureGallery.ThumbnailRequested -= OnThumbnailRequested;
         _folder?.Dispose();
         _containerJob.Dispose();
         _previewJob.Dispose();
         _export.Dispose();
         _thumbnails?.Dispose();
+        TextureGallery.Dispose();
     }
 
     // Every async void handler below is wrapped: an exception escaping one has no caller to observe
@@ -72,6 +85,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
+        if (_disposed) return;
 
         try
         {
@@ -81,10 +95,10 @@ public sealed partial class TexturesTab : UserControl, IDisposable
             // Generated at device resolution so a 150% display gets a sharp tile rather than one
             // scaled up by the compositor.
             var scale = XamlRoot is { RasterizationScale: > 0 } root ? root.RasterizationScale : 1.0;
-            _thumbnails = new ThumbnailLoader(
-                DispatcherQueue, (int)Math.Round(ThumbnailCellDips * scale), scale);
+            _thumbnails = new ThumbnailLoader<CanvasRef>(
+                DispatcherQueue, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale), scale);
 
-            Preview.SetPlaceholder("Select an image to preview.");
+            Preview.SetPlaceholderKey("Viewer.IdleImage");
 
             _folder = new SharedFolderBinding(
                 this, nameof(TexturesTab), path => FolderText.Text = path, LoadAsync);
@@ -112,11 +126,26 @@ public sealed partial class TexturesTab : UserControl, IDisposable
         }
     }
 
-    private async Task LoadAsync(string root)
+    private async Task LoadAsync(string root, CancellationToken cancellationToken)
     {
-        TabChrome.SetStatus("Scanning for images…");
+        _sourceCancellation = cancellationToken;
+        _containerJob.Cancel();
+        _previewJob.Cancel();
+        _thumbnails?.ClearSession();
+        _source = null;
+        _sources.Clear();
+        _catalogue = [];
+        _selected = null;
+        _selectedImage = null;
+        _items.Clear();
+        _gallery.Clear();
+        ExportContainerButton.IsEnabled = false;
+        ExportSelectedButton.IsEnabled = false;
+        Preview.SetPlaceholderKey("Viewer.IdleImage");
+        TabChrome.SetStatusResource("Status.TexturesTabxaml.1");
 
-        var catalogue = await Task.Run(() => CanvasCatalog.Scan(root));
+        var catalogue = await Task.Run(() => CanvasCatalog.Scan(root, cancellationToken), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         _catalogue = catalogue;
 
         _sources.Clear();
@@ -127,13 +156,13 @@ public sealed partial class TexturesTab : UserControl, IDisposable
                 Source = source,
                 Items = source.Live,
                 DisplayName = source.DisplayName,
-                Summary = $"{source.Live.Count} image(s)",
+                Summary = $"{source.Live.Count} image(s)"
             });
         }
 
         var total = catalogue.Sum(source => source.Live.Count);
         var containers = catalogue.Count(source => !source.IsLooseFiles);
-        TabChrome.SetStatus($"Found {total} image(s) across {containers} container(s) and loose files.");
+        TabChrome.SetStatusResource("Status.TexturesTabxaml.2", total, containers);
 
         if (_sources.Count > 0)
         {
@@ -143,7 +172,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable
 
     private async void SourceList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!_constructed)
+        if (!_constructed || _disposed)
         {
             return;
         }
@@ -160,7 +189,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable
 
     private async void Recovered_Changed(object sender, RoutedEventArgs e)
     {
-        if (!_constructed)
+        if (!_constructed || _disposed)
         {
             return;
         }
@@ -188,7 +217,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable
 
         await _containerJob.RunAsync(
             _ => ReadSource(source, includeRecovered),
-            result => PresentSource(source, result));
+            result => PresentSource(source, result), _sourceCancellation);
     }
 
     private static (ITextureSource Source, IReadOnlyList<CanvasRef> Items) ReadSource(
@@ -225,14 +254,27 @@ public sealed partial class TexturesTab : UserControl, IDisposable
         CanvasSource source, (ITextureSource Source, IReadOnlyList<CanvasRef> Items) result)
     {
         _source = result.Source;
-        _items = [.. result.Items.Select(item => new CanvasGalleryItem
-        {
-            Reference = item,
-            DisplayName = item.Name,
-        })];
+        _items =
+        [
+            .. result.Items.Select(item => new CanvasGalleryItem
+            {
+                Reference = item,
+                DisplayName = item.Name
+            })
+        ];
 
         // The session must exist before any tile is realized, or the first screenful never decodes.
-        _thumbnails?.BeginSession(result.Source);
+        var thumbnailSource = result.Source;
+        _thumbnails?.BeginSession((reference, cellPixels, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                var image = CanvasThumbnailer.Fit(thumbnailSource.Decode(reference), cellPixels);
+                return new Slfx77.Multitool.Core.Media.DecodedImage(image.Width, image.Height, image.Rgba);
+            }
+            catch (Exception error) when (LooseImageFile.IsDecodeFailure(error)) { return null; }
+        }, _sourceCancellation);
         ApplyFilter();
 
         var recovered = result.Items.Count(item => item.Origin == CanvasOrigin.Recovered);
@@ -249,7 +291,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable
 
     private void ApplyFilter()
     {
-        if (!_constructed)
+        if (!_constructed || _disposed)
         {
             return;
         }
@@ -260,19 +302,11 @@ public sealed partial class TexturesTab : UserControl, IDisposable
         var transparentOnly = TransparentOnly.IsChecked == true;
 
         _gallery.Clear();
-        foreach (var item in _items)
+        foreach (var item in _items.Where(item => MatchesName(item, name) &&
+                     MatchesDepth(item, depth) && MatchesSize(item, size) &&
+                     MatchesTransparency(item, transparentOnly)))
         {
-            // Tiles are reused across filter passes, so a stale thumbnail would otherwise persist
-            // against a recycled container.
-            item.IsRealized = false;
-
-            if (MatchesName(item, name) &&
-                MatchesDepth(item, depth) &&
-                MatchesSize(item, size) &&
-                MatchesTransparency(item, transparentOnly))
-            {
-                _gallery.Add(item);
-            }
+            _gallery.Add(item);
         }
 
         ExportContainerButton.IsEnabled = _gallery.Count > 0;
@@ -283,8 +317,8 @@ public sealed partial class TexturesTab : UserControl, IDisposable
         item.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Depth filter. 24-bit is here because the later games' loose JPEGs and Targas are almost all
-    /// truecolour, and before loose files reported their real depth they matched nothing but "any".
+    ///     Depth filter. 24-bit is here because the later games' loose JPEGs and Targas are almost all
+    ///     truecolour, and before loose files reported their real depth they matched nothing but "any".
     /// </summary>
     private static bool MatchesDepth(CanvasGalleryItem item, int selection) => selection switch
     {
@@ -292,7 +326,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable
         2 => item.Reference.Info?.Depth == 16,
         3 => item.Reference.Info?.Depth == 24,
         4 => item.Reference.Info?.Depth == 32,
-        _ => true,
+        _ => true
     };
 
     private static bool MatchesSize(CanvasGalleryItem item, int selection)
@@ -313,58 +347,47 @@ public sealed partial class TexturesTab : UserControl, IDisposable
             1 => longest <= 16,
             2 => longest is > 16 and <= 128,
             3 => longest > 128,
-            _ => true,
+            _ => true
         };
     }
 
     private static bool MatchesTransparency(CanvasGalleryItem item, bool required) =>
         !required || item.Reference.Info?.HasTransparency == true;
 
-    private void Gallery_ContainerContentChanging(
-        ListViewBase sender, ContainerContentChangingEventArgs args)
+    /// <summary>Connects the shared gallery's completed tile bindings to the typed source decoder.</summary>
+    /// <param name="sender">The retained shared thumbnail gallery.</param>
+    /// <param name="tile">The exact source tile whose thumbnail is requested.</param>
+    private void OnThumbnailRequested(object? sender, ThumbnailTile tile)
     {
-        if (args.Item is not CanvasGalleryItem item)
-        {
-            return;
-        }
-
-        if (args.InRecycleQueue)
-        {
-            item.IsRealized = false;
-            return;
-        }
-
-        // Phase 0 must run the template's bindings normally, so the thumbnail request waits for a
-        // later phase rather than marking the container handled.
-        if (args.Phase == 0)
-        {
-            args.RegisterUpdateCallback(1, Gallery_ContainerContentChanging);
-            return;
-        }
-
-        item.IsRealized = true;
-        _thumbnails?.Request(item);
+        if (!_disposed && tile is CanvasGalleryItem item) _thumbnails?.Request(item);
     }
 
+    /// <summary>Retires prior preview pixels and work before adopting a new focus or clearing selection.</summary>
     private async void Gallery_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!_constructed)
+        if (!_constructed || _disposed)
         {
             return;
         }
 
         try
         {
+            _previewJob.Cancel();
+            _selectedImage = null;
+            Preview.Clear();
+            DetailsFacts.Children.Clear();
+            DetailsNote.Text = string.Empty;
+            DetailsNote.Visibility = Visibility.Collapsed;
             if (Gallery.SelectedItem is not CanvasGalleryItem item)
             {
                 _selected = null;
-                _selectedImage = null;
                 ExportSelectedButton.IsEnabled = false;
-                Preview.Clear();
+                UiText.Bind(DetailsName, TextBlock.TextProperty, "Common.NothingSelected");
                 return;
             }
 
             _selected = item.Reference;
+            UiText.SetValue(DetailsName, TextBlock.TextProperty, item.Reference.Name);
             ExportSelectedButton.IsEnabled = true;
             Preview.SetLoading(true);
 
@@ -377,7 +400,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable
 
             await _previewJob.RunAsync(
                 _ => source.Decode(reference),
-                image => ShowPreview(reference, image));
+                image => ShowPreview(reference, image), _sourceCancellation);
         }
         catch (Exception ex)
         {
@@ -398,7 +421,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable
     private void PanelSelector_SelectionChanged(
         SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        if (!_constructed)
+        if (!_constructed || _disposed)
         {
             return;
         }

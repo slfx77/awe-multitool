@@ -29,20 +29,6 @@ internal static class BinkPlaneDecoder
     private const int BlockSide = 8;
     private const int BlockArea = BlockSide * BlockSide;
 
-    private enum BlockType : byte
-    {
-        Skip = 0,
-        Scaled = 1,
-        Motion = 2,
-        Run = 3,
-        Residue = 4,
-        Intra = 5,
-        Fill = 6,
-        Inter = 7,
-        Pattern = 8,
-        Raw = 9,
-    }
-
     public static byte[] Decode(BinkBitReader reader, int width, int height)
     {
         ArgumentNullException.ThrowIfNull(reader);
@@ -67,7 +53,7 @@ internal static class BinkPlaneDecoder
                 // The encoded block grid repeats a 16x16 marker on its covered row/column.
                 // Those companion markers consume two horizontal block positions and no payload.
                 if (type == BlockType.Scaled &&
-                    (((blockY & 1) != 0) || ((blockX & 1) != 0)))
+                    ((blockY & 1) != 0 || (blockX & 1) != 0))
                 {
                     blockX += 2;
                     continue;
@@ -137,7 +123,7 @@ internal static class BinkPlaneDecoder
                         BinkDsp.ReadDctCoefficients(
                             reader,
                             coefficients,
-                            initialQuantizer: -1,
+                            -1,
                             BinkQuantizationKind.Intra);
                         BinkDsp.IdctPut(
                             paddedPlane, stride, paddedHeight, stride, x, y, coefficients);
@@ -170,7 +156,7 @@ internal static class BinkPlaneDecoder
                         BinkDsp.ReadDctCoefficients(
                             reader,
                             coefficients,
-                            initialQuantizer: -1,
+                            -1,
                             BinkQuantizationKind.Inter);
                         BinkDsp.IdctAdd(
                             paddedPlane, stride, paddedHeight, stride, x, y, coefficients);
@@ -241,7 +227,7 @@ internal static class BinkPlaneDecoder
                 BinkDsp.ReadDctCoefficients(
                     reader,
                     coefficients,
-                    initialQuantizer: -1,
+                    -1,
                     BinkQuantizationKind.Intra);
                 BinkDsp.IdctPut(pixels, BlockSide, BlockSide, BlockSide, 0, 0, coefficients);
                 break;
@@ -324,8 +310,7 @@ internal static class BinkPlaneDecoder
                     pixels[scan[decoded++]] = bundles.Color();
                 }
             }
-        }
-        while (decoded < BlockArea - 1);
+        } while (decoded < BlockArea - 1);
 
         if (decoded == BlockArea - 1)
         {
@@ -405,5 +390,19 @@ internal static class BinkPlaneDecoder
         }
 
         return result;
+    }
+
+    private enum BlockType : byte
+    {
+        Skip = 0,
+        Scaled = 1,
+        Motion = 2,
+        Run = 3,
+        Residue = 4,
+        Intra = 5,
+        Fill = 6,
+        Inter = 7,
+        Pattern = 8,
+        Raw = 9
     }
 }

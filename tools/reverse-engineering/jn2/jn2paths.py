@@ -21,7 +21,7 @@ JN1_DATA = os.path.join(
     REPO_ROOT,
     "Sample",
     "Builds",
-    "Jimmy Neutron Boy Genius (2001-10-1, PC - Final)",
+    "Jimmy Neutron Boy Genius (2001-10-2, PC - Final)",
     "DATA1",
 )
 

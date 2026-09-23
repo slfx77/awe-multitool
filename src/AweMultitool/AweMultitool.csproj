@@ -40,14 +40,20 @@
     <InternalsVisibleTo Include="AweMultitool.Tests" />
   </ItemGroup>
 
-  <!-- Shared packages -->
+  <!-- Shared projects from the pinned submodule -->
   <ItemGroup>
-    <PackageReference Include="SharpGLTF.Toolkit" Version="1.0.6" />
+    <ProjectReference Include="../../shared/Multitool.Shared/src/Slfx77.Multitool.Core/Slfx77.Multitool.Core.csproj"
+                      AdditionalProperties="TargetFramework=net10.0;TargetFrameworks=;RuntimeIdentifier=;RuntimeIdentifiers=;SelfContained=false;PublishSingleFile=false"
+                      GlobalPropertiesToRemove="TargetFramework;TargetFrameworks;RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishSingleFile" />
+    <ProjectReference Include="../../shared/Multitool.Shared/src/Slfx77.Multitool.Media/Slfx77.Multitool.Media.csproj"
+                      AdditionalProperties="TargetFramework=net10.0;TargetFrameworks=;RuntimeIdentifier=;RuntimeIdentifiers=;SelfContained=false;PublishSingleFile=false"
+                      GlobalPropertiesToRemove="TargetFramework;TargetFrameworks;RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishSingleFile" />
+    <PackageReference Include="SharpGLTF.Toolkit" />
     <!-- ImageSharp 4 requires a renewable build-time key for direct dependencies, including OSS.
          Stay on the advisory-free v3 line until the project accepts that CI/contributor burden. -->
-    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
-    <PackageReference Include="System.CommandLine" Version="2.0.11" />
-    <PackageReference Include="Spectre.Console" Version="0.57.2" />
+    <PackageReference Include="SixLabors.ImageSharp" />
+    <PackageReference Include="System.CommandLine" />
+    <PackageReference Include="Spectre.Console" />
   </ItemGroup>
 
   <!-- Keep third-party notices and license texts visible beside single-file application publishes. -->
@@ -71,15 +77,19 @@
 
   <!-- Windows GUI packages. WinUI 3 was renamed back to "WinUI" in WindowsAppSDK 2.0. -->
   <ItemGroup Condition="$(TargetFramework.Contains('windows'))">
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.4.0" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2705" />
-    <PackageReference Include="CommunityToolkit.WinUI.Controls.Sizers" Version="8.2.251219" />
+    <ProjectReference Include="../../shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Slfx77.Multitool.WinUI.csproj"
+                      AdditionalProperties="TargetFramework=net10.0-windows10.0.19041.0;TargetFrameworks=;RuntimeIdentifier=;RuntimeIdentifiers=;SelfContained=false;PublishSingleFile=false"
+                      GlobalPropertiesToRemove="TargetFramework;TargetFrameworks;RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishSingleFile" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Sizers" />
   </ItemGroup>
 
   <!-- The engine's own mesh-to-class-to-texture table, recovered from Neutron.exe. Embedded rather
        than copied, because every code path that reads a .ASE needs it and neither fact it carries
        is present in the mesh files. Belongs to both target frameworks. -->
   <ItemGroup>
+    <EmbeddedResource Include="Resources\en-US.json" />
     <EmbeddedResource Include="Assets\ase-classes.json" />
     <EmbeddedResource Include="Assets\gam-classes.json" />
     <EmbeddedResource Include="Assets\gam-classes-jn2.json" />

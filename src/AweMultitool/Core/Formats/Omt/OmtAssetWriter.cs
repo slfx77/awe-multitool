@@ -5,13 +5,13 @@ using AweMultitool.Core.Formats.Canvas;
 namespace AweMultitool.Core.Formats.Omt;
 
 /// <summary>
-/// Writes one extracted asset to disk, in the layout every other path in the tool uses.
+///     Writes one extracted asset to disk, in the layout every other path in the tool uses.
 /// </summary>
 /// <remarks>
-/// Both the CLI verbs and the GUI export through here, which is what keeps their output trees
-/// interchangeable rather than merely similar. Paths go through
-/// <see cref="ArchiveExtractionPath.Resolve"/>, so a chunk name carrying separators or traversal
-/// cannot escape the output directory.
+///     Both the CLI verbs and the GUI export through here, which is what keeps their output trees
+///     interchangeable rather than merely similar. Paths go through
+///     <see cref="ArchiveExtractionPath.Resolve" />, so a chunk name carrying separators or traversal
+///     cannot escape the output directory.
 /// </remarks>
 public static class OmtAssetWriter
 {
@@ -36,8 +36,8 @@ public static class OmtAssetWriter
     }
 
     /// <summary>
-    /// Writes a sound payload verbatim. An OMT <c>Wave</c> chunk is already a complete RIFF file, so
-    /// there is nothing to encode.
+    ///     Writes a sound payload verbatim. An OMT <c>Wave</c> chunk is already a complete RIFF file, so
+    ///     there is nothing to encode.
     /// </summary>
     public static string WriteWave(ReadOnlySpan<byte> payload, string name, string directory)
     {
@@ -48,7 +48,7 @@ public static class OmtAssetWriter
     }
 
     /// <summary>
-    /// Writes a carved payload: canvases decoded to PNG so they are viewable, everything else raw.
+    ///     Writes a carved payload: canvases decoded to PNG so they are viewable, everything else raw.
     /// </summary>
     public static string WriteCarved(ReadOnlySpan<byte> payload, CarvedAsset asset, string directory)
     {

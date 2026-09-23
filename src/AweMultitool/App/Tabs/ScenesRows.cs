@@ -16,8 +16,8 @@ public sealed class SceneLayerRow : ListRow
     public required SceneBody Body { get; init; }
 
     /// <summary>
-    /// Stable identity within the source scene. Art names are not identities: one name can occur in
-    /// several records at different positions.
+    ///     Stable identity within the source scene. Art names are not identities: one name can occur in
+    ///     several records at different positions.
     /// </summary>
     public int RecordOffset => Body.Record.Offset;
 
@@ -38,8 +38,8 @@ public sealed class SceneLayerRow : ListRow
 }
 
 /// <summary>
-/// Everything one composited room contributes to the preview and details panes, carried back from the
-/// background render in a single object so <see cref="LatestOnlyJob"/> can drop a superseded one whole.
+///     Everything one composited room contributes to the preview and details panes, carried back from the
+///     background render in a single object so <see cref="LatestOnlyJob" /> can drop a superseded one whole.
 /// </summary>
 internal sealed record SceneRender(
     SceneEntry Entry,

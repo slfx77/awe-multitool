@@ -1,13 +1,11 @@
 using AweMultitool.Core.Install;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Install;
 
 /// <summary>
-/// The synthetic cases build a file with the right length and the right three bytes in the right
-/// place, so the whole decision path runs without the game present. The last test is the one that
-/// needs the corpus: only a real executable proves the offsets and hashes are the real ones.
+///     The synthetic cases build a file with the right length and the right three bytes in the right
+///     place, so the whole decision path runs without the game present. The last test is the one that
+///     needs the corpus: only a real executable proves the offsets and hashes are the real ones.
 /// </summary>
 public sealed class CdCheckPatchTests(TestPaths paths) : IDisposable
 {
@@ -15,13 +13,13 @@ public sealed class CdCheckPatchTests(TestPaths paths) : IDisposable
 
     public void Dispose()
     {
-        Directory.Delete(_dir, recursive: true);
+        Directory.Delete(_dir, true);
         GC.SuppressFinalize(this);
     }
 
     /// <summary>
-    /// A stand-in for the retail executable: correct length, the disc check's prologue at the right
-    /// offset, and a target whose "original" hash is whatever this file happens to be.
+    ///     A stand-in for the retail executable: correct length, the disc check's prologue at the right
+    ///     offset, and a target whose "original" hash is whatever this file happens to be.
     /// </summary>
     private (CdCheckTarget Target, string Path) MakeFake(string name = "Neutron.exe")
     {
@@ -42,7 +40,7 @@ public sealed class CdCheckPatchTests(TestPaths paths) : IDisposable
         CdCheckPatch.OriginalCode.CopyTo(bytes.AsSpan((int)real.Offset));
         File.WriteAllBytes(path, bytes);
 
-        return (new CdCheckTarget(name, real.Offset, originalHash, patchedHash, Required: true), path);
+        return (new CdCheckTarget(name, real.Offset, originalHash, patchedHash, true), path);
     }
 
     [Fact]
@@ -124,8 +122,7 @@ public sealed class CdCheckPatchTests(TestPaths paths) : IDisposable
         bytes[(int)target.Offset] = 0x90;
         File.WriteAllBytes(path, bytes);
 
-        Assert.Throws<InvalidDataException>(
-            () => CdCheckPatch.Apply(CdCheckPatch.Inspect(_dir, target), force: true));
+        Assert.Throws<InvalidDataException>(() => CdCheckPatch.Apply(CdCheckPatch.Inspect(_dir, target), true));
         Assert.Equal(bytes, File.ReadAllBytes(path));
     }
 
@@ -157,8 +154,8 @@ public sealed class CdCheckPatchTests(TestPaths paths) : IDisposable
     }
 
     /// <summary>
-    /// The one test that uses a real executable. The synthetic cases prove the logic; this proves the
-    /// offsets and the published hashes describe the actual 2001 build.
+    ///     The one test that uses a real executable. The synthetic cases prove the logic; this proves the
+    ///     offsets and the published hashes describe the actual 2001 build.
     /// </summary>
     [Fact]
     public void RealExecutablesPatchToThePublishedHashes()
@@ -174,7 +171,7 @@ public sealed class CdCheckPatchTests(TestPaths paths) : IDisposable
             }
 
             var working = Path.Combine(_dir, target.FileName);
-            File.Copy(source, working, overwrite: true);
+            File.Copy(source, working, true);
             File.Delete(Path.Combine(_dir, target.FileName + CdCheckPatch.BackupSuffix));
 
             var status = CdCheckPatch.Inspect(_dir, target);

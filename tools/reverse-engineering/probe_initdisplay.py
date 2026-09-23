@@ -1,7 +1,8 @@
 import struct
 import pe
+from _paths import NEUTRON_EXE
 
-path = r'c:\Users\mmc99\source\repos\AweMultitool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1\Neutron.exe'
+path = NEUTRON_EXE
 b, base, secs = pe.load(path)
 text = next(s for s in secs if s[0] == '.text')
 TLO, THI = base + text[1], base + text[1] + text[2]

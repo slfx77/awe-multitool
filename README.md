@@ -44,7 +44,28 @@ dotnet build
 dotnet run --project src/AweMultitool -- --help
 ```
 
-Running the executable with no verb opens the GUI; any verb keeps it on the command line.
+On Windows, running the executable with no verb opens the GUI; any verb keeps it on the command
+line. The portable `net10.0` target runs the CLI on other operating systems.
+
+Explore opens one source for **Data**, **Maps**, and **Assets**. For a game folder, Data shows scripts, dialogue and
+entity records; Maps contains levels, scenes and collision grids; Assets contains models, textures
+and audio. The source header refreshes all views, and changing views retains native preview
+controls. Settings saves the shared theme and language preferences; the equivalent portable
+command is `AweMultitool preferences --theme dark --language en-US`. See
+[the modernization milestone](docs/modernization.md) for build instructions, validation and scope.
+
+**Open archive...** browses an InstallShield header/cabinet without extracting the installation.
+Data shows every original file-table record; Assets previews standalone images and WAVE audio.
+Filter the catalog, check records, and export selected originals while preserving duplicate paths as
+distinct identities. Maps and companion-based native previews continue to use game folders.
+The portable JSON equivalent requires explicit record IDs for export:
+
+```text
+AweMultitool archive-browse data1.hdr
+AweMultitool archive-browse data1.hdr --entry records/00000000 records/00000001 -o selected
+```
+
+See [archive identities, limits and acceptance evidence](docs/formats/archive-explore.md).
 
 Extraction starts at the installer, and both cabinet versions are handled automatically:
 
@@ -62,13 +83,25 @@ The later games add three more verbs. `script` decodes the obfuscated tables tha
 dialogue and every gameplay script, `scene` reads the room descriptions — the layer list, the
 walkable-area grid and the chapter index — and `entity` reads the fourth generation's entity data:
 binary level files, plain `.def` class descriptions and `.txt` scripts. The GUI's
-**Gen 4 grids** tab previews and exports the level files' 512×512 collision-group rasters:
+**Maps → Walk grids** pane previews and exports the level files' 512×512 collision-group rasters:
 
 ```
 AweMultitool script extracted -o txt --tsv dialogue.tsv
 AweMultitool scene  extracted -j json --grid grids --render rooms
 AweMultitool entity extracted -o out --json json --grid grids
 ```
+
+`dialogue-audio` reports exact scene-relative audio matches for the LCP PC SBT/VO layout, including
+missing, ambiguous and unsupported rows. Select a source line with `--row` to export its original
+WAVE; existing output files are refused. The Scripts details pane can preview uniquely matched
+rows. Other games' naming schemes remain unsupported by this adapter.
+
+```text
+AweMultitool dialogue-audio DATA1/Dialogue/BM_Front.sbt
+AweMultitool dialogue-audio DATA1/Dialogue/BM_Front.sbt --row 1 -o exported
+```
+
+See [dialogue/audio identity and corpus evidence](docs/formats/dialogue-audio-binding.md).
 
 The 3D exporters share one glTF path. `mesh` handles OMT props and levels, `ase` handles the first
 game's character sources, and `granny` handles both Granny generations. Granny 1 animation is
@@ -99,12 +132,12 @@ AweMultitool capture props.omt --shape-id 417 -o prop.png
 Capture writes PNG only and refuses to replace an existing file unless `--force` is supplied.
 Direct GLB input must be self-contained; external buffer and image URI files are not staged.
 
-The GUI's Models tab can browse `.ASE`, `.grn`, `.gr2`, `.glb`, and OMT shape sources; separate
+The GUI's Assets → Meshes pane can browse `.ASE`, `.grn`, `.gr2`, `.glb`, and OMT shape sources; separate
 Granny 2 animation remains an explicit file-picker action. See
 [granny1.md](docs/formats/granny1.md) and [granny2.md](docs/formats/granny2.md) for the verified
 format boundaries.
 
-The Scenes tab also exposes the background and every authored `2DOB` placement independently.
+The Maps → 2D scenes pane also exposes the background and every authored `2DOB` placement independently.
 Export Selected follows that visibility snapshot; Export All writes canonical complete rooms.
 
 ## Playing Jimmy Neutron on Windows 11
@@ -136,11 +169,12 @@ Add `--dry-run` to see what it would do first; `--restore` puts everything back.
 | `docs/re/` | Executable behaviour: the disc check, display and windowing, input |
 | `docs/guides/` | The Windows 11 guide |
 | `tools/` | Python probes and the headless Ghidra pipeline used to derive the above |
+| `../CorpusTool/profiles/AweMultitool.json` | The private test corpus definition: which discs, how each is dated, expanded and stored. Built into the git-ignored `Sample/` by the sibling CorpusTool repository (see `CLAUDE.md`) |
 | `tests/` | xUnit tests. Corpus-dependent ones skip when the games are absent, so a bare clone runs green |
 
 ## License
 
-AweMultitool is MIT-licensed (see [LICENSE](LICENSE)). A few files adapt third-party
+AweMultitool is 0BSD-licensed (see [LICENSE](LICENSE)). A few files adapt third-party
 open-source code under their own licenses — most notably the Bink texture decoder in
 `src/AweMultitool/Core/Formats/Bink/`, which adapts FFmpeg's LGPL-2.1-or-later Bink decoder,
 and the Granny 2 Oodle decompressors, which adapt MIT/Boost-licensed implementations. Each

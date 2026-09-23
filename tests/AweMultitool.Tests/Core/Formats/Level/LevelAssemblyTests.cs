@@ -2,13 +2,11 @@ using System.Numerics;
 using System.Text.Json;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Mesh.Conversion;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Level;
 
 /// <summary>
-/// Gates for assembling a level from its container plus its entity file.
+///     Gates for assembling a level from its container plus its entity file.
 /// </summary>
 public sealed class LevelAssemblyTests(TestPaths paths)
 {
@@ -46,8 +44,8 @@ public sealed class LevelAssemblyTests(TestPaths paths)
     }
 
     /// <summary>
-    /// The story-progress filter reproduces the game's entity gate: the check decompiled at
-    /// <c>0x40e340</c>, driven by the <c>scene</c> task's single rising counter.
+    ///     The story-progress filter reproduces the game's entity gate: the check decompiled at
+    ///     <c>0x40e340</c>, driven by the <c>scene</c> task's single rising counter.
     /// </summary>
     [CorpusFact]
     public void StoryProgressFiltersTheLevelPopulation()
@@ -67,7 +65,7 @@ public sealed class LevelAssemblyTests(TestPaths paths)
         {
             var result = LevelAssembler.Build(path, new LevelAssemblyOptions
             {
-                StoryProgress = progress,
+                StoryProgress = progress
             });
             return result.SpriteCount + result.MeshCount;
         }
@@ -194,14 +192,14 @@ public sealed class LevelAssemblyTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Arrows are world art in both games, despite raising the editor-only byte like any marker.
+    ///     Arrows are world art in both games, despite raising the editor-only byte like any marker.
     /// </summary>
     /// <remarks>
-    /// They mark the doors the player can enter, and they bob. <c>C3DArrow</c> overrides a slot of
-    /// its own vtable with a routine that reads its <c>RequiredTask</c> counter and shows itself
-    /// when <c>ExactLevel</c> matches or <c>RequiredLevel</c> is reached — <c>0x40f620</c> in the
-    /// first game, <c>0x420710</c> in the sequel. Reading the byte as a verdict rather than as a
-    /// starting state hid all 47 of the first game's arrows, which is the mistake this pins.
+    ///     They mark the doors the player can enter, and they bob. <c>C3DArrow</c> overrides a slot of
+    ///     its own vtable with a routine that reads its <c>RequiredTask</c> counter and shows itself
+    ///     when <c>ExactLevel</c> matches or <c>RequiredLevel</c> is reached — <c>0x40f620</c> in the
+    ///     first game, <c>0x420710</c> in the sequel. Reading the byte as a verdict rather than as a
+    ///     starting state hid all 47 of the first game's arrows, which is the mistake this pins.
     /// </remarks>
     [CorpusFact]
     public void ArrowsAreWorldArtEvenThoughTheyAreEditorFlagged()
@@ -225,15 +223,15 @@ public sealed class LevelAssemblyTests(TestPaths paths)
     }
 
     /// <summary>
-    /// The sequel assembles with its own class table: bodies for its Granny characters, canopies on
-    /// its trees, and its checkpoint markers in the editor layer rather than the world.
+    ///     The sequel assembles with its own class table: bodies for its Granny characters, canopies on
+    ///     its trees, and its checkpoint markers in the editor layer rather than the world.
     /// </summary>
     /// <remarks>
-    /// The checkpoints are the case that broke the old rule. The first game kept its markers in
-    /// <c>icons.omt</c>, so filtering by container name reproduced what the player saw. The sequel
-    /// gives <c>C3DCheckPoint</c> a canvas in <c>sprites.omt</c> — the world database — and the
-    /// engine hides it by class instead (the byte its constructor raises at <c>0x426e8e</c>). A
-    /// name-based filter draws all 296 of them.
+    ///     The checkpoints are the case that broke the old rule. The first game kept its markers in
+    ///     <c>icons.omt</c>, so filtering by container name reproduced what the player saw. The sequel
+    ///     gives <c>C3DCheckPoint</c> a canvas in <c>sprites.omt</c> — the world database — and the
+    ///     engine hides it by class instead (the byte its constructor raises at <c>0x426e8e</c>). A
+    ///     name-based filter draws all 296 of them.
     /// </remarks>
     [CorpusFact]
     public void TheSequelAssemblesWithItsOwnRules()
@@ -251,9 +249,11 @@ public sealed class LevelAssemblyTests(TestPaths paths)
         Assert.Empty(world.Warnings);
         Assert.Equal(458, world.EntityCount);
 
-        static int Count(LevelAssemblyResult result, string code) =>
-            result.Document.Nodes.Count(node =>
+        static int Count(LevelAssemblyResult result, string code)
+        {
+            return result.Document.Nodes.Count(node =>
                 node.Billboard is not null && node.Name.Contains($"[{code}]", StringComparison.Ordinal));
+        }
 
         // Checkpoints: none in the world, all 18 in the editor layer.
         Assert.Equal(0, Count(world, "3CHK"));
@@ -280,8 +280,8 @@ public sealed class LevelAssemblyTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Every sequel container that has an entity file assembles and exports, with no unresolved art
-    /// beyond the assets its own install does not ship.
+    ///     Every sequel container that has an entity file assembles and exports, with no unresolved art
+    ///     beyond the assets its own install does not ship.
     /// </summary>
     [CorpusFact]
     public void EverySequelLevelAssemblesCleanly()
@@ -298,8 +298,10 @@ public sealed class LevelAssemblyTests(TestPaths paths)
         Assert.Equal(22, scenarios.Select(static item => item.ContainerPath)
             .Distinct(StringComparer.OrdinalIgnoreCase).Count());
 
-        static string[] EntityStems(IEnumerable<LevelScenario> values) =>
-            [.. values.Select(static item => item.EntityStem).Order(StringComparer.OrdinalIgnoreCase)];
+        static string[] EntityStems(IEnumerable<LevelScenario> values)
+        {
+            return [.. values.Select(static item => item.EntityStem).Order(StringComparer.OrdinalIgnoreCase)];
+        }
 
         Assert.Equal(
             ["Level3", "Level3e"],
@@ -319,7 +321,7 @@ public sealed class LevelAssemblyTests(TestPaths paths)
 
         var promotion = Assert.Single(scenarios, static item =>
             item.EntityStem.Equals("Promotion", StringComparison.OrdinalIgnoreCase));
-        Assert.Equal("Bonus01", promotion.ContainerStem, ignoreCase: true);
+        Assert.Equal("Bonus01", promotion.ContainerStem, true);
         var unrelatedPromotion = negatron.File("omt/promotion.omt")!;
         Assert.Empty(LevelAssembler.Scenarios(unrelatedPromotion));
         Assert.Throws<ArgumentException>(() => LevelAssembler.Build(
@@ -353,7 +355,7 @@ public sealed class LevelAssemblyTests(TestPaths paths)
             Assert.Equal(
                 Path.GetFullPath(scenario.EntityFilePath),
                 Path.GetFullPath(result.EntityFilePath!),
-                ignoreCase: true);
+                true);
             warnings.AddRange(result.Warnings);
 
             var (glb, triangles) = GltfModelExporter.BuildGlbBytes(result.Document);
@@ -369,7 +371,7 @@ public sealed class LevelAssemblyTests(TestPaths paths)
             [
                 "Mesh 'ultrastop.ASE' was not found beside the level.",
                 "Sprite database 'sprites.omt' has no canvas with chunk id 310.",
-                "Sprite database 'sprites.omt' has no canvas with chunk id 400.",
+                "Sprite database 'sprites.omt' has no canvas with chunk id 400."
             ],
             warnings.Distinct().Order(StringComparer.Ordinal));
     }
@@ -444,7 +446,7 @@ public sealed class LevelAssemblyTests(TestPaths paths)
         Assert.True(triangles > 0);
         SkinnedGlbAssert.IsSkinned(
             glb, "level1b", document.Nodes.Count, document.Skins[0].JointNodeIndices.Length,
-            expectAnimation: false);
+            false);
 
         var root = ReadGlbJson(glb);
         var exportedSkinnedNodes = root.GetProperty("nodes").EnumerateArray()
@@ -452,7 +454,8 @@ public sealed class LevelAssemblyTests(TestPaths paths)
             .ToList();
         Assert.Equal(2, exportedSkinnedNodes.Count);
         Assert.Single(exportedSkinnedNodes.Select(static node => node.GetProperty("mesh").GetInt32()).Distinct());
-        Assert.Equal(2, exportedSkinnedNodes.Select(static node => node.GetProperty("skin").GetInt32()).Distinct().Count());
+        Assert.Equal(2,
+            exportedSkinnedNodes.Select(static node => node.GetProperty("skin").GetInt32()).Distinct().Count());
     }
 
     private static IEnumerable<int> Descendants(ModelDocument document, int parent)
@@ -524,13 +527,16 @@ public sealed class LevelAssemblyTests(TestPaths paths)
         }
     }
 
-    private static float Component(Vector4 value, int index) => index switch
+    private static float Component(Vector4 value, int index)
     {
-        0 => value.X,
-        1 => value.Y,
-        2 => value.Z,
-        _ => value.W,
-    };
+        return index switch
+        {
+            0 => value.X,
+            1 => value.Y,
+            2 => value.Z,
+            _ => value.W
+        };
+    }
 
     private static JsonElement ReadGlbJson(byte[] glb)
     {

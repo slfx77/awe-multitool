@@ -1,13 +1,11 @@
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
 /// <summary>
-/// Gates for the class table recovered from <c>Neutron.exe</c> — which mesh belongs to which
-/// character, and which skin it wears.
+///     Gates for the class table recovered from <c>Neutron.exe</c> — which mesh belongs to which
+///     character, and which skin it wears.
 /// </summary>
 public sealed class AseClassTableTests(TestPaths paths)
 {
@@ -25,8 +23,8 @@ public sealed class AseClassTableTests(TestPaths paths)
     }
 
     /// <summary>
-    /// The binding that makes Carl render: his material asks for a bitmap that never shipped, and
-    /// only the class table knows the skin is <c>carl.png</c>.
+    ///     The binding that makes Carl render: his material asks for a bitmap that never shipped, and
+    ///     only the class table knows the skin is <c>carl.png</c>.
     /// </summary>
     [Fact]
     public void CarlIsBoundToTheTextureThatShippedRatherThanTheOneHisMaterialNames()
@@ -44,9 +42,9 @@ public sealed class AseClassTableTests(TestPaths paths)
     }
 
     /// <summary>
-    /// A class can register several skins into numbered slots, and slot 0 is what the engine draws
-    /// by default. Taking any other slot dresses Jimmy in <c>jimyshock.png</c> — the electrocution
-    /// gag's X-ray skeleton — for every frame of every animation.
+    ///     A class can register several skins into numbered slots, and slot 0 is what the engine draws
+    ///     by default. Taking any other slot dresses Jimmy in <c>jimyshock.png</c> — the electrocution
+    ///     gag's X-ray skeleton — for every frame of every animation.
     /// </summary>
     [Fact]
     public void MeshesWearTheirClassesDefaultSkinNotAGagVariant()
@@ -87,9 +85,9 @@ public sealed class AseClassTableTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Opening the disc root must behave like opening the installed directory inside it. The root
-    /// also holds the installer payload, and a texture search that wanders into it resolves names
-    /// against whatever it finds first.
+    ///     Opening the disc root must behave like opening the installed directory inside it. The root
+    ///     also holds the installer payload, and a texture search that wanders into it resolves names
+    ///     against whatever it finds first.
     /// </summary>
     [CorpusFact]
     public void TextureLookupAnchorsOnTheInstalledDirectoryWhicheverAncestorIsOpened()

@@ -4,33 +4,33 @@ using Microsoft.UI.Xaml.Controls;
 namespace AweMultitool;
 
 /// <summary>
-/// Drives an export panel's progress bar and status line, so a tab supplies only the bytes.
+///     Drives an export panel's progress bar and status line, so a tab supplies only the bytes.
 /// </summary>
 /// <remarks>
-/// The controls are constructor state rather than parameters, which keeps <see cref="RunAsync"/> to a
-/// signature worth reading. It also owns the one thing easy to forget in a hand-written export: hiding
-/// the progress bar again when the run throws.
+///     The controls are constructor state rather than parameters, which keeps <see cref="RunAsync" /> to a
+///     signature worth reading. It also owns the one thing easy to forget in a hand-written export: hiding
+///     the progress bar again when the run throws.
 /// </remarks>
 internal sealed class ExportRun(ProgressBar progress, TextBlock status) : IDisposable
 {
     private readonly object _gate = new();
-    private CancellationTokenSource? _cts;
     private Task _completion = Task.CompletedTask;
+    private CancellationTokenSource? _cts;
     private bool _disposed;
 
     /// <summary>True while a run is in flight, so a tab can show its cancel button.</summary>
     public bool IsRunning => Volatile.Read(ref _cts) is not null;
 
     /// <summary>
-    /// Writes every item off the UI thread, ticking the bar between them.
+    ///     Writes every item off the UI thread, ticking the bar between them.
     /// </summary>
     /// <param name="items">What to write. Group these by container before calling; see the remarks.</param>
     /// <param name="noun">Singular name for the thing being written, e.g. <c>texture</c>.</param>
     /// <param name="writeOne">Returns true when the item produced a file.</param>
     /// <remarks>
-    /// This iterates an opaque list and never opens a file itself. Batching reads — one open handle per
-    /// container across a run of items — belongs to the caller, because only it knows which items share
-    /// a source. Exporting 1614 canvases without that reopens containers 1614 times.
+    ///     This iterates an opaque list and never opens a file itself. Batching reads — one open handle per
+    ///     container across a run of items — belongs to the caller, because only it knows which items share
+    ///     a source. Exporting 1614 canvases without that reopens containers 1614 times.
     /// </remarks>
     public Task<int> RunAsync<T>(
         IReadOnlyList<T> items, string noun, Func<T, CancellationToken, bool> writeOne)
@@ -84,7 +84,7 @@ internal sealed class ExportRun(ProgressBar progress, TextBlock status) : IDispo
             status.Text = $"Cancelled after {written} {noun}(s).";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                      or InvalidDataException or ArgumentException)
+                                       or InvalidDataException or ArgumentException)
         {
             status.Text = $"Export failed: {ex.Message}";
         }

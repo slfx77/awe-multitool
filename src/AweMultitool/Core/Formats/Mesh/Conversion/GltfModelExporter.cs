@@ -10,6 +10,8 @@ using SharpGLTF.Materials;
 using SharpGLTF.Memory;
 using SharpGLTF.Scenes;
 using SharpGLTF.Schema2;
+using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Media.Models;
 using AlphaMode = SharpGLTF.Materials.AlphaMode;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
@@ -20,53 +22,54 @@ using SkinnedGltfVertex = VertexBuilder<VertexPositionNormal, VertexColor1Textur
 using SkinnedGltfMesh = MeshBuilder<VertexPositionNormal, VertexColor1Texture1, VertexJoints4>;
 
 /// <summary>
-/// Builds a glTF 2.0 binary (GLB) from a <see cref="ModelDocument"/>.
+///     Builds a glTF 2.0 binary (GLB) from a <see cref="ModelDocument" />.
 /// </summary>
 public static class GltfModelExporter
 {
     private const string MatrixAnimationExtrasName = "aweMatrixAnimations";
     private const string MatrixTargetMarker = "__aweMatrixSourceNode";
 
+    private static readonly MaterialBuilder DefaultMaterial =
+        new MaterialBuilder("default").WithUnlitShader().WithDoubleSide(true);
+
     /// <summary>
-    /// Builds a GLB in memory for this tool's own viewer. Returns <c>(null, 0)</c> when the
-    /// document has no geometry.
+    ///     Builds a GLB in memory for this tool's own viewer. Returns <c>(null, 0)</c> when the
+    ///     document has no geometry.
     /// </summary>
     /// <remarks>
-    /// Additive effects keep their original art and carry a <c>blend: "add"</c> tag, because the
-    /// viewer reproduces the engine's blending exactly. The on-disk export bakes instead — see
-    /// <see cref="Save"/>.
+    ///     Additive effects keep their original art and carry a <c>blend: "add"</c> tag, because the
+    ///     viewer reproduces the engine's blending exactly. The on-disk export bakes instead — see
+    ///     <see cref="Save" />.
     /// </remarks>
     public static (byte[]? GlbBytes, int Triangles) BuildGlbBytes(ModelDocument document)
     {
-        var (model, triangles) = BuildModel(document, bakeAdditiveAlpha: false);
+        var (model, triangles) = BuildModel(document, false);
         if (model is null)
         {
             return (null, 0);
         }
 
-        using var buffer = new MemoryStream();
-        model.WriteGLB(buffer);
-        return (buffer.ToArray(), triangles);
+        var intermediate = new GltfDocument(model, "Awe", document.Name, GltfExportIntent.Viewer);
+        return (GltfExporter.Encode(intermediate), triangles);
     }
 
     /// <summary>
-    /// Writes a GLB to disk. The output directory is only created once the model is valid.
+    ///     Writes a GLB to disk. The output directory is only created once the model is valid.
     /// </summary>
     /// <remarks>
-    /// A file has to stand on its own in Blender or a web viewer, none of which know this tool's
-    /// tags, so additive effects have their transparency baked into the image here.
+    ///     A file has to stand on its own in Blender or a web viewer, none of which know this tool's
+    ///     tags, so additive effects have their transparency baked into the image here.
     /// </remarks>
     public static (string? OutputPath, int Triangles) Save(ModelDocument document, string outputDirectory, string stem)
     {
-        var (model, triangles) = BuildModel(document, bakeAdditiveAlpha: true);
+        var (model, triangles) = BuildModel(document, true);
         if (model is null)
         {
             return (null, 0);
         }
 
-        Directory.CreateDirectory(outputDirectory);
-        var outputPath = Path.Combine(outputDirectory, stem + ".glb");
-        model.SaveGLB(outputPath);
+        var intermediate = new GltfDocument(model, "Awe", document.Name, GltfExportIntent.Interchange);
+        var outputPath = GltfExporter.Save(intermediate, outputDirectory, stem, overwrite: true);
         return (outputPath, triangles);
     }
 
@@ -74,6 +77,14 @@ public static class GltfModelExporter
         ModelDocument document, bool bakeAdditiveAlpha)
     {
         ArgumentNullException.ThrowIfNull(document);
+
+        if (AseNeutralSceneAdapter.TryAdapt(document, out var neutral, out _, CancellationToken.None))
+        {
+            var intent = bakeAdditiveAlpha ? GltfExportIntent.Interchange : GltfExportIntent.Viewer;
+            var graph = SceneGltfBuilder.Build(neutral, intent);
+            GltfNormalSmoother.SmoothNormals(graph.Model);
+            return (graph.Model, SceneValidation.CountSceneTriangles(neutral));
+        }
 
         if (document.SkeletalAnimations.Any(static clip => clip.MatrixTracks.Count > 0) &&
             document.Skins.Count == 0)
@@ -121,12 +132,12 @@ public static class GltfModelExporter
     }
 
     /// <summary>
-    /// The skinned path: the node hierarchy is reproduced as a glTF node tree so the skeleton
-    /// survives, meshes bind to their skin's joints, and each bone track becomes a node animation.
+    ///     The skinned path: the node hierarchy is reproduced as a glTF node tree so the skeleton
+    ///     survives, meshes bind to their skin's joints, and each bone track becomes a node animation.
     /// </summary>
     /// <remarks>
-    /// Nothing here touches the rigid path's methods, so a document with no skins never reaches it
-    /// and its export is byte-identical to before.
+    ///     Nothing here touches the rigid path's methods, so a document with no skins never reaches it
+    ///     and its export is byte-identical to before.
     /// </remarks>
     private static (ModelRoot? Model, int Triangles) BuildSkinnedModel(
         ModelDocument document, SceneBuilder scene, IReadOnlyList<MaterialBuilder> materials)
@@ -137,7 +148,7 @@ public static class GltfModelExporter
         foreach (var root in SkinnedRoots(document))
         {
             BuildNodeTree(
-                document, root, null, builders, effectiveSky, visited, inheritedSky: false);
+                document, root, null, builders, effectiveSky, visited, false);
         }
 
         var totalTriangles = 0;
@@ -213,7 +224,7 @@ public static class GltfModelExporter
         return Enumerable.Range(0, document.Nodes.Count).Where(index => !children.Contains(index));
     }
 
-    /// <summary>Reproduces one node and its descendants as a <see cref="NodeBuilder"/> subtree.</summary>
+    /// <summary>Reproduces one node and its descendants as a <see cref="NodeBuilder" /> subtree.</summary>
     private static void BuildNodeTree(
         ModelDocument document, int index, NodeBuilder? parent, NodeBuilder?[] builders,
         bool[] effectiveSky, HashSet<int> visited, bool inheritedSky)
@@ -261,7 +272,7 @@ public static class GltfModelExporter
             var nodeIndex = skin.JointNodeIndices[j];
             if ((uint)nodeIndex >= (uint)builders.Length || builders[nodeIndex] is not { } joint)
             {
-                return 0;   // a skin whose joints were never built cannot be posed
+                return 0; // a skin whose joints were never built cannot be posed
             }
 
             bindings[j] = (joint, skin.InverseBindMatrices[j]);
@@ -401,12 +412,12 @@ public static class GltfModelExporter
     }
 
     /// <summary>
-    /// Validates the custom matrix-animation surface before any accessor or metadata is emitted.
+    ///     Validates the custom matrix-animation surface before any accessor or metadata is emitted.
     /// </summary>
     /// <remarks>
-    /// Matrix tracks deliberately target raw-matrix child nodes, while ordinary glTF translation
-    /// and rotation continue to target their animated parents. Rejecting overlap here prevents a
-    /// viewer from having two different transform representations fight over the same node.
+    ///     Matrix tracks deliberately target raw-matrix child nodes, while ordinary glTF translation
+    ///     and rotation continue to target their animated parents. Rejecting overlap here prevents a
+    ///     viewer from having two different transform representations fight over the same node.
     /// </remarks>
     private static HashSet<int> ValidateMatrixAnimations(
         ModelDocument document, NodeBuilder?[] builders)
@@ -431,7 +442,7 @@ public static class GltfModelExporter
             if (document.SkeletalAnimations.Count(candidate =>
                     string.Equals(candidate.Name, clip.Name, StringComparison.Ordinal)) != 1 ||
                 (hasMorphAnimation &&
-                    string.Equals(morphAnimationName, clip.Name, StringComparison.Ordinal)))
+                 string.Equals(morphAnimationName, clip.Name, StringComparison.Ordinal)))
             {
                 throw new InvalidDataException(
                     $"Matrix animation clip name '{clip.Name}' is ambiguous in the document.");
@@ -533,9 +544,9 @@ public static class GltfModelExporter
     }
 
     /// <summary>
-    /// Tags only custom-matrix targets so their source indices survive SceneBuilder conversion.
-    /// The markers are private transport state and are removed from the schema nodes immediately
-    /// after conversion.
+    ///     Tags only custom-matrix targets so their source indices survive SceneBuilder conversion.
+    ///     The markers are private transport state and are removed from the schema nodes immediately
+    ///     after conversion.
     /// </summary>
     private static void MarkMatrixTargets(NodeBuilder?[] builders, IReadOnlySet<int> targets)
     {
@@ -604,9 +615,9 @@ public static class GltfModelExporter
     }
 
     /// <summary>
-    /// Carries full local matrices in application extras backed by ordinary binary accessors.
-    /// Standard glTF has no matrix animation target, so these tracks never enter its animation
-    /// channels and generic consumers retain the valid bind pose and parent TR animation.
+    ///     Carries full local matrices in application extras backed by ordinary binary accessors.
+    ///     Standard glTF has no matrix animation target, so these tracks never enter its animation
+    ///     channels and generic consumers retain the valid bind pose and parent TR animation.
     /// </summary>
     private static void AddMatrixAnimations(
         ModelRoot model, ModelDocument document, Dictionary<int, int> targetNodes)
@@ -630,7 +641,7 @@ public static class GltfModelExporter
             var clipObject = new JsonObject
             {
                 ["name"] = clip.Name,
-                ["duration"] = clip.Duration,
+                ["duration"] = clip.Duration
             };
 
             var standardAnimations = model.LogicalAnimations
@@ -670,8 +681,8 @@ public static class GltfModelExporter
                     {
                         ModelKeyframeInterpolation.StepNext => "STEP_NEXT",
                         ModelKeyframeInterpolation.Linear => "LINEAR",
-                        _ => throw new UnreachableException(),
-                    },
+                        _ => throw new UnreachableException()
+                    }
                 });
             }
 
@@ -682,7 +693,7 @@ public static class GltfModelExporter
         rootExtras[MatrixAnimationExtrasName] = new JsonObject
         {
             ["version"] = 1,
-            ["clips"] = clips,
+            ["clips"] = clips
         };
         model.Extras = rootExtras;
     }
@@ -698,7 +709,7 @@ public static class GltfModelExporter
         }
 
         var view = model.UseBufferView(
-            bytes, byteOffset: 0, byteLength: bytes.Length, byteStride: 0, target: null);
+            bytes, 0, bytes.Length, 0, null);
         var accessorIndex = model.LogicalAccessors.Count;
         var accessor = model.CreateAccessor(name);
         accessor.SetData(view, 0, values.Count, new AttributeFormat(dimensions, EncodingType.FLOAT));
@@ -714,14 +725,26 @@ public static class GltfModelExporter
         var offset = 0;
         foreach (var value in values)
         {
-            Write(value.M11); Write(value.M12); Write(value.M13); Write(value.M14);
-            Write(value.M21); Write(value.M22); Write(value.M23); Write(value.M24);
-            Write(value.M31); Write(value.M32); Write(value.M33); Write(value.M34);
-            Write(value.M41); Write(value.M42); Write(value.M43); Write(value.M44);
+            Write(value.M11);
+            Write(value.M12);
+            Write(value.M13);
+            Write(value.M14);
+            Write(value.M21);
+            Write(value.M22);
+            Write(value.M23);
+            Write(value.M24);
+            Write(value.M31);
+            Write(value.M32);
+            Write(value.M33);
+            Write(value.M34);
+            Write(value.M41);
+            Write(value.M42);
+            Write(value.M43);
+            Write(value.M44);
         }
 
         var view = model.UseBufferView(
-            bytes, byteOffset: 0, byteLength: bytes.Length, byteStride: 0, target: null);
+            bytes, 0, bytes.Length, 0, null);
         var accessorIndex = model.LogicalAccessors.Count;
         var accessor = model.CreateAccessor(name);
         accessor.SetData(
@@ -736,20 +759,22 @@ public static class GltfModelExporter
         }
     }
 
-    private static bool IsFinite(Matrix4x4 value) =>
-        float.IsFinite(value.M11) && float.IsFinite(value.M12) &&
-        float.IsFinite(value.M13) && float.IsFinite(value.M14) &&
-        float.IsFinite(value.M21) && float.IsFinite(value.M22) &&
-        float.IsFinite(value.M23) && float.IsFinite(value.M24) &&
-        float.IsFinite(value.M31) && float.IsFinite(value.M32) &&
-        float.IsFinite(value.M33) && float.IsFinite(value.M34) &&
-        float.IsFinite(value.M41) && float.IsFinite(value.M42) &&
-        float.IsFinite(value.M43) && float.IsFinite(value.M44);
+    private static bool IsFinite(Matrix4x4 value)
+    {
+        return float.IsFinite(value.M11) && float.IsFinite(value.M12) &&
+               float.IsFinite(value.M13) && float.IsFinite(value.M14) &&
+               float.IsFinite(value.M21) && float.IsFinite(value.M22) &&
+               float.IsFinite(value.M23) && float.IsFinite(value.M24) &&
+               float.IsFinite(value.M31) && float.IsFinite(value.M32) &&
+               float.IsFinite(value.M33) && float.IsFinite(value.M34) &&
+               float.IsFinite(value.M41) && float.IsFinite(value.M42) &&
+               float.IsFinite(value.M43) && float.IsFinite(value.M44);
+    }
 
     /// <summary>
-    /// Walks the node tree, accumulating world transforms. The IR hierarchy is flattened: each
-    /// mesh-bearing node is added to the scene with its composed world matrix rather than being
-    /// reproduced as a glTF node tree.
+    ///     Walks the node tree, accumulating world transforms. The IR hierarchy is flattened: each
+    ///     mesh-bearing node is added to the scene with its composed world matrix rather than being
+    ///     reproduced as a glTF node tree.
     /// </summary>
     private static int AddNodeRecursive(
         SceneBuilder scene, ModelDocument document, IReadOnlyList<MaterialBuilder> materials,
@@ -796,13 +821,13 @@ public static class GltfModelExporter
     }
 
     /// <summary>
-    /// The node's runtime intent as glTF <c>extras</c>, or <see langword="null"/> when it has none.
+    ///     The node's runtime intent as glTF <c>extras</c>, or <see langword="null" /> when it has none.
     /// </summary>
     /// <remarks>
-    /// glTF cannot express "face the camera", "surround the camera" or "cycle these frames", so the
-    /// intent rides along as node extras and arrives in three.js as <c>userData</c>. A flipbook
-    /// frame travels as one compact string, <c>"group:frame:count:periodMs"</c> — the viewer
-    /// reassembles the groups; any other importer sees a stack of quads.
+    ///     glTF cannot express "face the camera", "surround the camera" or "cycle these frames", so the
+    ///     intent rides along as node extras and arrives in three.js as <c>userData</c>. A flipbook
+    ///     frame travels as one compact string, <c>"group:frame:count:periodMs"</c> — the viewer
+    ///     reassembles the groups; any other importer sees a stack of quads.
     /// </remarks>
     private static JsonObject? BuildExtras(ModelNode node, bool sky)
     {
@@ -833,12 +858,12 @@ public static class GltfModelExporter
     }
 
     /// <summary>
-    /// Builds each mesh once and reuses the builder for every node that references it.
+    ///     Builds each mesh once and reuses the builder for every node that references it.
     /// </summary>
     /// <remarks>
-    /// SharpGLTF keys instancing on the mesh builder instance, so reusing one emits a single glTF
-    /// mesh with several nodes pointing at it. Rebuilding per node would duplicate the geometry —
-    /// which matters as soon as a level places hundreds of copies of the same sprite quad.
+    ///     SharpGLTF keys instancing on the mesh builder instance, so reusing one emits a single glTF
+    ///     mesh with several nodes pointing at it. Rebuilding per node would duplicate the geometry —
+    ///     which matters as soon as a level places hundreds of copies of the same sprite quad.
     /// </remarks>
     private static (GltfMesh? Mesh, int Triangles) GetOrBuildMesh(
         ModelDocument document, IReadOnlyList<MaterialBuilder> materials,
@@ -866,13 +891,13 @@ public static class GltfModelExporter
     }
 
     /// <summary>
-    /// Adds a primitive's animation poses as glTF morph targets.
+    ///     Adds a primitive's animation poses as glTF morph targets.
     /// </summary>
     /// <remarks>
-    /// SharpGLTF keys a target's deltas by the rest-pose vertex rather than by index, so every
-    /// duplicated corner sharing a position moves together. That is what the source intends —
-    /// duplicated corners all came from one Max vertex — with the single caveat that two distinct
-    /// vertices sitting at exactly the same rest position would be welded for animation purposes.
+    ///     SharpGLTF keys a target's deltas by the rest-pose vertex rather than by index, so every
+    ///     duplicated corner sharing a position moves together. That is what the source intends —
+    ///     duplicated corners all came from one Max vertex — with the single caveat that two distinct
+    ///     vertices sitting at exactly the same rest position would be welded for animation purposes.
     /// </remarks>
     private static void AddMorphTargets(GltfMesh mesh, ModelPrimitive primitive)
     {
@@ -898,17 +923,16 @@ public static class GltfModelExporter
                     new VertexPositionNormal(vertex.Position, vertex.Normal),
                     new VertexGeometryDelta(deltas[v], Vector3.Zero, Vector3.Zero));
             }
-
         }
     }
 
     /// <summary>
-    /// Drives the morph weights so the poses play back in order, each held for its own keyframe.
+    ///     Drives the morph weights so the poses play back in order, each held for its own keyframe.
     /// </summary>
     /// <remarks>
-    /// Applied to the finished model rather than through the scene builder, because only here is the
-    /// exported target count knowable — the weight track has to be exactly as wide as the mesh's
-    /// morph targets, and a builder-side count can disagree with what conversion produced.
+    ///     Applied to the finished model rather than through the scene builder, because only here is the
+    ///     exported target count knowable — the weight track has to be exactly as wide as the mesh's
+    ///     morph targets, and a builder-side count can disagree with what conversion produced.
     /// </remarks>
     private static void AddMorphAnimation(ModelRoot model, ModelDocument document)
     {
@@ -935,9 +959,9 @@ public static class GltfModelExporter
             }
 
             var times = node.Mesh?.Name is { } meshName &&
-                timesByMeshName.TryGetValue(meshName, out var own)
-                    ? own
-                    : shared;
+                        timesByMeshName.TryGetValue(meshName, out var own)
+                ? own
+                : shared;
 
             var keyframes = new Dictionary<float, ArraySegment<float>>();
             for (var pose = 0; pose <= targets; pose++)
@@ -955,13 +979,13 @@ public static class GltfModelExporter
             }
 
             track ??= model.CreateAnimation(name);
-            track.CreateMorphChannel(node, keyframes, targets, linear: true);
+            track.CreateMorphChannel(node, keyframes, targets, true);
         }
     }
 
     /// <summary>
-    /// Triangles a mesh contributes on a repeat instancing, counted the same way
-    /// <see cref="AddTriangles"/> does: indices addressing a vertex that does not exist are dropped.
+    ///     Triangles a mesh contributes on a repeat instancing, counted the same way
+    ///     <see cref="AddTriangles" /> does: indices addressing a vertex that does not exist are dropped.
     /// </summary>
     private static int CountTriangles(ModelMesh modelMesh)
     {
@@ -979,8 +1003,10 @@ public static class GltfModelExporter
 
         return triangles;
 
-        static bool IsInRange(ModelPrimitive primitive, int i) =>
-            (uint)primitive.Indices[i] < (uint)primitive.Vertices.Length;
+        static bool IsInRange(ModelPrimitive primitive, int i)
+        {
+            return (uint)primitive.Indices[i] < (uint)primitive.Vertices.Length;
+        }
     }
 
     private static int AddTriangles(
@@ -1020,17 +1046,19 @@ public static class GltfModelExporter
         return triangles;
     }
 
-    private static GltfVertex MakeVertex(ModelVertex vertex) => new(
-        new VertexPositionNormal(vertex.Position, vertex.Normal),
-        new VertexColor1Texture1(vertex.Color, vertex.TexCoord));
+    private static GltfVertex MakeVertex(ModelVertex vertex)
+    {
+        return new GltfVertex(
+            new VertexPositionNormal(vertex.Position, vertex.Normal),
+            new VertexColor1Texture1(vertex.Color, vertex.TexCoord));
+    }
 
-    private static MaterialBuilder ResolveMaterial(ModelPrimitive primitive, IReadOnlyList<MaterialBuilder> materials) =>
-        primitive.MaterialIndex >= 0 && primitive.MaterialIndex < materials.Count
+    private static MaterialBuilder ResolveMaterial(ModelPrimitive primitive, IReadOnlyList<MaterialBuilder> materials)
+    {
+        return primitive.MaterialIndex >= 0 && primitive.MaterialIndex < materials.Count
             ? materials[primitive.MaterialIndex]
             : DefaultMaterial;
-
-    private static readonly MaterialBuilder DefaultMaterial =
-        new MaterialBuilder("default").WithUnlitShader().WithDoubleSide(true);
+    }
 
     private static MaterialBuilder BuildMaterial(
         RenderMaterial material,
@@ -1099,8 +1127,6 @@ public static class GltfModelExporter
                 }
 
                 break;
-            default:
-                break; // OPAQUE is the implicit default and must not be set explicitly.
         }
 
         return builder;

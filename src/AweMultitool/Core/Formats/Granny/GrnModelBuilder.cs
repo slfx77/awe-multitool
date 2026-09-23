@@ -6,18 +6,18 @@ using AweMultitool.Core.Formats.Mesh.Conversion;
 namespace AweMultitool.Core.Formats.Granny;
 
 /// <summary>
-/// Turns a Granny 1 file into a skinned <see cref="ModelDocument"/>: the skeleton becomes a node tree
-/// and a shared skin, while every model-mesh binding becomes deformable geometry.
+///     Turns a Granny 1 file into a skinned <see cref="ModelDocument" />: the skeleton becomes a node tree
+///     and a shared skin, while every model-mesh binding becomes deformable geometry.
 /// </summary>
 /// <remarks>
-/// The triangle list (<c>0901</c>) interleaves two views of each real face. Real triangle <c>i</c> is
-/// six words: <c>6i, 6i+1, 6i+2</c> index the deformable <em>positions</em> (<c>0801</c>), and
-/// <c>6i+3, 6i+4, 6i+5</c> index the <em>render vertices</em>. There are more render vertices than
-/// positions — a hard edge or UV seam splits one position into several — and normals (<c>0802</c>) are
-/// one per render vertex, so a corner takes its position and skin from the even index and its normal
-/// from the odd one. <c>0e06.word0</c> declares the real-triangle count. Its entries are aligned to
-/// those triangles and contain a sequence alone, one UV-index triplet, or two UV-index triplets
-/// interleaved per corner; the dual variant's second channel is the normalized texture UV.
+///     The triangle list (<c>0901</c>) interleaves two views of each real face. Real triangle <c>i</c> is
+///     six words: <c>6i, 6i+1, 6i+2</c> index the deformable <em>positions</em> (<c>0801</c>), and
+///     <c>6i+3, 6i+4, 6i+5</c> index the <em>render vertices</em>. There are more render vertices than
+///     positions — a hard edge or UV seam splits one position into several — and normals (<c>0802</c>) are
+///     one per render vertex, so a corner takes its position and skin from the even index and its normal
+///     from the odd one. <c>0e06.word0</c> declares the real-triangle count. Its entries are aligned to
+///     those triangles and contain a sequence alone, one UV-index triplet, or two UV-index triplets
+///     interleaved per corner; the dual variant's second channel is the normalized texture UV.
 /// </remarks>
 public static class GrnModelBuilder
 {
@@ -48,30 +48,35 @@ public static class GrnModelBuilder
     private const int MetadataReference = 0x0f04;
 
     private const int Vec3Stride = 12;
-    private const int UvHeader = 4;      // 0803: dimension; 0e06: triangle count
+    private const int UvHeader = 4; // 0803: dimension; 0e06: triangle count
     private const int UvStride = 12;
-    private const int NoUvEntryStride = 4;     // u32 sequence only
+    private const int NoUvEntryStride = 4; // u32 sequence only
     private const int SingleUvEntryStride = 16; // u32 sequence + one u32[3] UV-index set
-    private const int DualUvEntryStride = 28;   // u32 sequence + two u32[3] UV-index sets
+    private const int DualUvEntryStride = 28; // u32 sequence + two u32[3] UV-index sets
     private const int RawTextureHeader = 12;
     private const double MissingFingerprintCost = 1d;
     private const double InvalidMatchCost = 1e12d;
 
+    private static readonly Matrix4x4 YUpMatrix = Matrix4x4.CreateRotationX(-MathF.PI / 2);
+
+    private static readonly ModelTrs YUpTrs = new(
+        Vector3.Zero, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2), Vector3.One);
+
     /// <summary>
-    /// Builds a skinned document, or returns null when the file carries no mesh.
+    ///     Builds a skinned document, or returns null when the file carries no mesh.
     /// </summary>
     /// <param name="resolveTexture">
-    /// Given the texture name the model records, returns a decoded texture, or null. A slot's own
-    /// internal pixels — raw RGBA or the observed single-frame Granny 1 BIKi profile — always win;
-    /// the resolver covers only slots whose payload is absent or undecodable. For a multi-texture
-    /// model, a resolver's differently named fallback is rejected so one material cannot silently
-    /// receive another's art.
+    ///     Given the texture name the model records, returns a decoded texture, or null. A slot's own
+    ///     internal pixels — raw RGBA or the observed single-frame Granny 1 BIKi profile — always win;
+    ///     the resolver covers only slots whose payload is absent or undecodable. For a multi-texture
+    ///     model, a resolver's differently named fallback is rejected so one material cannot silently
+    ///     receive another's art.
     /// </param>
     /// <param name="animate">
-    /// When set and the file is self-contained — it carries its own animation tracks, one per bone
-    /// alongside the mesh — the model plays that animation. A model whose animations live in separate
-    /// sibling files stays at its bind pose: retargeting one skeleton's clip onto another cannot be done
-    /// correctly without the bone names this format does not record, so it is not attempted.
+    ///     When set and the file is self-contained — it carries its own animation tracks, one per bone
+    ///     alongside the mesh — the model plays that animation. A model whose animations live in separate
+    ///     sibling files stays at its bind pose: retargeting one skeleton's clip onto another cannot be done
+    ///     correctly without the bone names this format does not record, so it is not attempted.
     /// </param>
     public static ModelDocument? Build(
         GrannyFile grn,
@@ -117,7 +122,7 @@ public static class GrnModelBuilder
             {
                 Name = sources.Meshes.Length == 1 ? "mesh" : $"mesh{source.MeshId}",
                 MeshIndex = index,
-                SkinIndex = 0,
+                SkinIndex = 0
             });
             meshNodes.Add(document.Nodes.Count - 1);
         }
@@ -145,30 +150,11 @@ public static class GrnModelBuilder
         return document;
     }
 
-    private sealed record ModelSources(
-        MeshSource[] Meshes, MaterialSource[] Materials, TextureSource[] Textures);
-
-    private sealed record MeshSource(
-        int MeshId,
-        GrannyRecord PositionRecord,
-        GrannyRecord? NormalRecord,
-        GrannyRecord? PrimaryTexCoordRecord,
-        GrannyRecord? SecondaryTexCoordRecord,
-        GrannyRecord TopologyRecord,
-        GrannyRecord UvIndexRecord,
-        GrannyRecord SkinRecord,
-        int[] SkinBones,
-        int MaterialIndex);
-
-    private sealed record MaterialSource(Vector4 BaseColor, int? TextureSlot);
-
-    private sealed record TextureSource(string? FileName, GrannyRecord[] PixelRecords);
-
     /// <summary>
-    /// Joins Granny's parallel geometry, binding, surface, material and texture tables. The geometry
-    /// groups are not in model-mesh order: each traversal-ordered <c>0c03</c> binding names a one-based
-    /// <c>0601</c> geometry ID, owns its palette, and shares its zero-based binding ordinal with
-    /// <c>0e02.word0</c>.
+    ///     Joins Granny's parallel geometry, binding, surface, material and texture tables. The geometry
+    ///     groups are not in model-mesh order: each traversal-ordered <c>0c03</c> binding names a one-based
+    ///     <c>0601</c> geometry ID, owns its palette, and shares its zero-based binding ordinal with
+    ///     <c>0e02.word0</c>.
     /// </summary>
     private static bool TryReadModelTables(GrannySection body, int boneCount, out ModelSources sources)
     {
@@ -181,7 +167,7 @@ public static class GrnModelBuilder
         }
 
         if (materials.Any(material => material.TextureSlot is { } slot &&
-                (uint)slot >= (uint)textures.Length))
+                                      (uint)slot >= (uint)textures.Length))
         {
             return false;
         }
@@ -240,7 +226,7 @@ public static class GrnModelBuilder
             var geometryId = LittleEndian.U32(binding.Payload.Span, 0);
             if (geometryId == 0 || geometryId > (uint)geometryIndices.Length || geometrySeen[(int)geometryId - 1])
             {
-                return false;   // the binding table must be a permutation of every geometry
+                return false; // the binding table must be a permutation of every geometry
             }
 
             geometrySeen[(int)geometryId - 1] = true;
@@ -424,7 +410,7 @@ public static class GrnModelBuilder
                         Path.GetFileNameWithoutExtension(texture.Name),
                         StringComparison.OrdinalIgnoreCase))
                 {
-                    texture = null;   // a sibling-container fallback selected another material's canvas
+                    texture = null; // a sibling-container fallback selected another material's canvas
                 }
             }
 
@@ -444,8 +430,8 @@ public static class GrnModelBuilder
             {
                 Name = sources.Count == 1 ? "granny" : $"granny_material{slot + 1}",
                 BaseColor = source.BaseColor,
-                DoubleSided = true,     // the two representations disagree on winding; sidestep it
-                Unlit = true,
+                DoubleSided = true, // the two representations disagree on winding; sidestep it
+                Unlit = true
             };
 
             if (source.TextureSlot is { } textureSlot && textureIndices[textureSlot] is { } textureIndex)
@@ -485,7 +471,7 @@ public static class GrnModelBuilder
             0 => DecodeUncompressedTexture(payload, name, width, height),
             4 => DecodeBinkTexture(record.Payload[RawTextureHeader..], name, width, height, false),
             5 => DecodeBinkTexture(record.Payload[RawTextureHeader..], name, width, height, true),
-            _ => null,
+            _ => null
         };
     }
 
@@ -549,7 +535,7 @@ public static class GrnModelBuilder
             Width = width,
             Height = height,
             HasTransparency = hasTransparency,
-            HasSoftAlpha = hasSoftAlpha,
+            HasSoftAlpha = hasSoftAlpha
         };
     }
 
@@ -608,7 +594,8 @@ public static class GrnModelBuilder
             }
 
             var keyIndex = LittleEndian.U32(property.Payload.Span, 0);
-            if (keyIndex >= (uint)strings.Length || !string.Equals(strings[(int)keyIndex], key, StringComparison.Ordinal))
+            if (keyIndex >= (uint)strings.Length ||
+                !string.Equals(strings[(int)keyIndex], key, StringComparison.Ordinal))
             {
                 continue;
             }
@@ -691,6 +678,7 @@ public static class GrnModelBuilder
         {
             return [];
         }
+
         var result = new List<int>();
         for (var index = parentIndex + 1; index <= end; index++)
         {
@@ -702,11 +690,6 @@ public static class GrnModelBuilder
 
         return [.. result];
     }
-
-    private static readonly Matrix4x4 YUpMatrix = Matrix4x4.CreateRotationX(-MathF.PI / 2);
-
-    private static readonly ModelTrs YUpTrs = new(
-        Vector3.Zero, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2), Vector3.One);
 
     private static (ModelSkin Skin, int RootBone, ModelTrs[] Trs) BuildSkeleton(
         ModelDocument document, GrannyRecord[] bones)
@@ -721,7 +704,7 @@ public static class GrnModelBuilder
         for (var b = 0; b < bones.Length; b++)
         {
             var animated = Matrix4x4.CreateFromQuaternion(trs[b].Rotation) *
-                Matrix4x4.CreateTranslation(trs[b].Translation);
+                           Matrix4x4.CreateTranslation(trs[b].Translation);
             document.Nodes.Add(new ModelNode { Name = $"bone{b}", Transform = animated, LocalTrs = trs[b] });
         }
 
@@ -755,7 +738,7 @@ public static class GrnModelBuilder
             Name = "skeleton",
             JointNodeIndices = joints,
             InverseBindMatrices = inverseBind,
-            SkeletonRootNodeIndex = rootBone < 0 ? 0 : rootBone,
+            SkeletonRootNodeIndex = rootBone < 0 ? 0 : rootBone
         };
         return (skin, rootBone < 0 ? 0 : rootBone, trs);
     }
@@ -774,9 +757,10 @@ public static class GrnModelBuilder
         {
             var span = bones[b].Payload.Span;
             var parentIndex = (int)LittleEndian.U32(span, 0);
-            parent[b] = parentIndex == b ? -1 : parentIndex;   // a bone whose parent is itself is a root
+            parent[b] = parentIndex == b ? -1 : parentIndex; // a bone whose parent is itself is a root
 
-            var position = new Vector3(LittleEndian.F32(span, 4), LittleEndian.F32(span, 8), LittleEndian.F32(span, 12));
+            var position = new Vector3(LittleEndian.F32(span, 4), LittleEndian.F32(span, 8),
+                LittleEndian.F32(span, 12));
             var orientation = NormalizeOrIdentity(new Quaternion(
                 LittleEndian.F32(span, 16), LittleEndian.F32(span, 20),
                 LittleEndian.F32(span, 24), LittleEndian.F32(span, 28)));
@@ -788,7 +772,7 @@ public static class GrnModelBuilder
 
             // Compose scale-shear, then orientation, then position (row-vector convention).
             local[b] = scaleShear[b] * Matrix4x4.CreateFromQuaternion(orientation) *
-                Matrix4x4.CreateTranslation(position);
+                       Matrix4x4.CreateTranslation(position);
             trs[b] = new ModelTrs(position, orientation, Vector3.One);
         }
 
@@ -811,7 +795,7 @@ public static class GrnModelBuilder
 
             if (state[bone] == 1)
             {
-                return local[bone];   // malformed cycle: stop it at the repeated node
+                return local[bone]; // malformed cycle: stop it at the repeated node
             }
 
             state[bone] = 1;
@@ -825,13 +809,13 @@ public static class GrnModelBuilder
     }
 
     /// <summary>
-    /// A glTF node transform must decompose to translation, rotation and axis-aligned scale — it cannot
-    /// carry shear. Granny's scale-shear is a symmetric stretch: its diagonal is the per-axis scale and
-    /// the off-diagonal is a shear the engine applies with the raw matrix. When the matrix will not
-    /// decompose, keep the diagonal scale and drop the shear. The bind pose is unaffected — a bone's bind
-    /// joint matrix is the identity for any consistent bind, so the mesh shows exactly as authored — and
-    /// no animated model in the corpus carries shear, so animation is unchanged; only a static export
-    /// (SBWet_Model) loses a shear glTF could never have represented, in exchange for exporting at all.
+    ///     A glTF node transform must decompose to translation, rotation and axis-aligned scale — it cannot
+    ///     carry shear. Granny's scale-shear is a symmetric stretch: its diagonal is the per-axis scale and
+    ///     the off-diagonal is a shear the engine applies with the raw matrix. When the matrix will not
+    ///     decompose, keep the diagonal scale and drop the shear. The bind pose is unaffected — a bone's bind
+    ///     joint matrix is the identity for any consistent bind, so the mesh shows exactly as authored — and
+    ///     no animated model in the corpus carries shear, so animation is unchanged; only a static export
+    ///     (SBWet_Model) loses a shear glTF could never have represented, in exchange for exporting at all.
     /// </summary>
     private static Matrix4x4 TrsRepresentable(Matrix4x4 scaleShear)
     {
@@ -845,21 +829,21 @@ public static class GrnModelBuilder
     }
 
     /// <summary>
-    /// Plays a self-contained file's own animation: such a file carries one <c>0x1204</c> track per bone
-    /// beside the mesh. The tracks are <em>not</em> in bone order, though — track <c>k</c> does not drive
-    /// bone <c>k</c>. Each track's first transform is its bone's bind fingerprint (usually exact, with a
-    /// few small authored gaps), so every bone is matched to the closest track start. Rotation alone is
-    /// often ambiguous (many helper bones use the identity quaternion), so the first translation
-    /// participates and the complete one-to-one assignment is solved globally. The curves are applied
-    /// relative to their first key so a clip that starts just off bind remains continuous with the
-    /// mesh's authored pose.
+    ///     Plays a self-contained file's own animation: such a file carries one <c>0x1204</c> track per bone
+    ///     beside the mesh. The tracks are <em>not</em> in bone order, though — track <c>k</c> does not drive
+    ///     bone <c>k</c>. Each track's first transform is its bone's bind fingerprint (usually exact, with a
+    ///     few small authored gaps), so every bone is matched to the closest track start. Rotation alone is
+    ///     often ambiguous (many helper bones use the identity quaternion), so the first translation
+    ///     participates and the complete one-to-one assignment is solved globally. The curves are applied
+    ///     relative to their first key so a clip that starts just off bind remains continuous with the
+    ///     mesh's authored pose.
     /// </summary>
     private static void AttachSelfAnimation(ModelDocument document, ModelTrs[] rest, GrannyFile grn, string name)
     {
         var clip = GrnAnimation.Decode(grn, name);
         if (clip is null || clip.Tracks.Count != rest.Length)
         {
-            return;   // not self-contained — the tracks do not line up one per bone with this skeleton
+            return; // not self-contained — the tracks do not line up one per bone with this skeleton
         }
 
         var trackOfBone = MatchTracksToBones(rest, clip.Tracks);
@@ -882,7 +866,7 @@ public static class GrnModelBuilder
                 }
 
                 animation.Tracks.Add(new ModelBoneTrack(
-                    bone, curves.OrientationTimes, Translations: null, rotations, Scales: null));
+                    bone, curves.OrientationTimes, null, rotations, null));
             }
 
             if (curves.Positions.Count > 0 && HasVectorMotion(curves.Positions))
@@ -894,7 +878,7 @@ public static class GrnModelBuilder
                 }
 
                 animation.Tracks.Add(new ModelBoneTrack(
-                    bone, curves.PositionTimes, translations, Rotations: null, Scales: null));
+                    bone, curves.PositionTimes, translations, null, null));
             }
 
             // Scale keys are full 3x3 scale/shear matrices, not independent XYZ scale. None of the
@@ -909,10 +893,10 @@ public static class GrnModelBuilder
     }
 
     /// <summary>
-    /// Matches each bone to the track that animates it — the one whose first orientation is the bone's
-    /// bind. Quaternion magnitude is not rotation, so both sides are normalized; first translation
-    /// disambiguates the many identity-rotation helper bones. A global minimum-cost assignment avoids a
-    /// locally cheap pair consuming the only correct track for another bone.
+    ///     Matches each bone to the track that animates it — the one whose first orientation is the bone's
+    ///     bind. Quaternion magnitude is not rotation, so both sides are normalized; first translation
+    ///     disambiguates the many identity-rotation helper bones. A global minimum-cost assignment avoids a
+    ///     locally cheap pair consuming the only correct track for another bone.
     /// </summary>
     internal static int[] MatchTracksToBones(ModelTrs[] rest, IReadOnlyList<GrnBoneCurves> tracks)
     {
@@ -1011,16 +995,14 @@ public static class GrnModelBuilder
                 }
 
                 column0 = column1;
-            }
-            while (rowOfColumn[column0] != 0);
+            } while (rowOfColumn[column0] != 0);
 
             do
             {
                 var column1 = previousColumn[column0];
                 rowOfColumn[column0] = rowOfColumn[column1];
                 column0 = column1;
-            }
-            while (column0 != 0);
+            } while (column0 != 0);
         }
 
         var result = new int[count];
@@ -1050,28 +1032,38 @@ public static class GrnModelBuilder
     }
 
     /// <summary>
-    /// Applies a track's motion relative to its first key while preserving the bone's authored bind.
-    /// <see cref="Quaternion"/> multiplication reverses <see cref="Matrix4x4"/> row-vector order, so
-    /// the operands here correspond to matrix <c>bind * inverse(start) * current</c>.
+    ///     Applies a track's motion relative to its first key while preserving the bone's authored bind.
+    ///     <see cref="Quaternion" /> multiplication reverses <see cref="Matrix4x4" /> row-vector order, so
+    ///     the operands here correspond to matrix <c>bind * inverse(start) * current</c>.
     /// </summary>
-    internal static Quaternion BindRelativeRotation(Quaternion bind, Quaternion start, Quaternion current) =>
-        NormalizeOrIdentity(
+    internal static Quaternion BindRelativeRotation(Quaternion bind, Quaternion start, Quaternion current)
+    {
+        return NormalizeOrIdentity(
             NormalizeOrIdentity(current) * Quaternion.Inverse(NormalizeOrIdentity(start)) *
             NormalizeOrIdentity(bind));
+    }
 
-    private static Quaternion NormalizeOrIdentity(Quaternion value) =>
-        IsFinite(value) && value.LengthSquared() > 1e-12f ? Quaternion.Normalize(value) : Quaternion.Identity;
+    private static Quaternion NormalizeOrIdentity(Quaternion value)
+    {
+        return IsFinite(value) && value.LengthSquared() > 1e-12f ? Quaternion.Normalize(value) : Quaternion.Identity;
+    }
 
-    private static bool IsFinite(Quaternion value) =>
-        float.IsFinite(value.X) && float.IsFinite(value.Y) &&
-        float.IsFinite(value.Z) && float.IsFinite(value.W);
+    private static bool IsFinite(Quaternion value)
+    {
+        return float.IsFinite(value.X) && float.IsFinite(value.Y) &&
+               float.IsFinite(value.Z) && float.IsFinite(value.W);
+    }
 
-    private static bool IsFinite(Vector3 value) =>
-        float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+    private static bool IsFinite(Vector3 value)
+    {
+        return float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+    }
 
-    private static bool IsFinite(Vector4 value) =>
-        float.IsFinite(value.X) && float.IsFinite(value.Y) &&
-        float.IsFinite(value.Z) && float.IsFinite(value.W);
+    private static bool IsFinite(Vector4 value)
+    {
+        return float.IsFinite(value.X) && float.IsFinite(value.Y) &&
+               float.IsFinite(value.Z) && float.IsFinite(value.W);
+    }
 
     private static bool HasVectorMotion(IReadOnlyList<Vector3> values)
     {
@@ -1093,7 +1085,7 @@ public static class GrnModelBuilder
         GrannyRecord? skin, int boneCount, IReadOnlyList<int> skinBones, int materialIndex)
     {
         var pos = positions.Payload.Span;
-        ReadOnlySpan<byte> nrm = normals is not null ? normals.Payload.Span : default;
+        var nrm = normals is not null ? normals.Payload.Span : default;
         var idx = topology.Payload.Span;
         var e06 = uvIndices.Payload.Span;
 
@@ -1113,7 +1105,7 @@ public static class GrnModelBuilder
 
         var realTriangles = uvEntryStride == 0 ? 0 : (int)declaredTriangles;
         var texCoords = uvEntryStride == DualUvEntryStride ? secondaryTexCoords : primaryTexCoords;
-        ReadOnlySpan<byte> uv = texCoords is not null ? texCoords.Payload.Span : default;
+        var uv = texCoords is not null ? texCoords.Payload.Span : default;
         var uvCount = uv.Length >= UvHeader ? (uv.Length - UvHeader) / UvStride : 0;
         if (positionCount == 0 || realTriangles == 0 || realTriangles > topologyCapacity)
         {
@@ -1138,8 +1130,8 @@ public static class GrnModelBuilder
                 // normal, one per render vertex in 0802 — there are more render vertices than positions
                 // (hard edges and UV seams split a position into several), so a normal read by position
                 // index is the wrong one, which shades the model as a mass of black facets.
-                var position = (int)LittleEndian.U32(idx, (i * 24) + (j * 4));
-                var renderVertex = (int)LittleEndian.U32(idx, (i * 24) + 12 + (j * 4));
+                var position = (int)LittleEndian.U32(idx, i * 24 + j * 4);
+                var renderVertex = (int)LittleEndian.U32(idx, i * 24 + 12 + j * 4);
                 // Four models interleave a second UV channel per corner:
                 // {sequence, uv0[0], uv1[0], uv0[1], uv1[1], uv0[2], uv1[2]}. The second channel
                 // is the normalized texture-atlas UV; the first is auxiliary/projected data.
@@ -1149,8 +1141,9 @@ public static class GrnModelBuilder
                     var uvCornerStride = uvEntryStride == DualUvEntryStride ? 8 : 4;
                     var uvChannelOffset = uvEntryStride == DualUvEntryStride ? 4 : 0;
                     texel = (int)LittleEndian.U32(
-                        e06, UvHeader + (i * uvEntryStride) + 4 + uvChannelOffset + (j * uvCornerStride));
+                        e06, UvHeader + i * uvEntryStride + 4 + uvChannelOffset + j * uvCornerStride);
                 }
+
                 if ((uint)position >= (uint)positionCount)
                 {
                     ok = false;
@@ -1168,7 +1161,7 @@ public static class GrnModelBuilder
                             : Vector3.UnitZ,
                         Vector4.One,
                         (uint)texel < (uint)uvCount
-                            ? Vec2(uv, UvHeader + (texel * UvStride))
+                            ? Vec2(uv, UvHeader + texel * UvStride)
                             : Vector2.Zero));
                     vertexSkins.Add(bindings[position]);
                 }
@@ -1196,15 +1189,15 @@ public static class GrnModelBuilder
             MaterialIndex = materialIndex,
             Vertices = [.. vertices],
             Indices = [.. indices],
-            VertexSkin = vertexSkins,
+            VertexSkin = vertexSkins
         });
         return mesh;
     }
 
     /// <summary>
-    /// The <c>0c0a</c> array is the skin's bone palette. Its first word names a <c>0506</c> bone;
-    /// <c>0702</c> influences address slots in this array rather than bones directly. Its owning
-    /// <c>0c03.word0</c> is a one-based <c>0601</c> geometry reference, not model-mesh order.
+    ///     The <c>0c0a</c> array is the skin's bone palette. Its first word names a <c>0506</c> bone;
+    ///     <c>0702</c> influences address slots in this array rather than bones directly. Its owning
+    ///     <c>0c03.word0</c> is a one-based <c>0601</c> geometry reference, not model-mesh order.
     /// </summary>
     internal static int[] ReadSkinBonePalette(GrannySection body, int geometryId, int boneCount)
     {
@@ -1214,7 +1207,8 @@ public static class GrnModelBuilder
             if (record.Code == SkinBoneGroup && record.Payload.Length >= 4 &&
                 LittleEndian.U32(record.Payload.Span, 0) == (uint)geometryId)
             {
-                return DecodeSkinBonePalette(body.Subtree(index).Where(static child => child.Code == SkinBone), boneCount);
+                return DecodeSkinBonePalette(body.Subtree(index).Where(static child => child.Code == SkinBone),
+                    boneCount);
             }
         }
 
@@ -1236,20 +1230,24 @@ public static class GrnModelBuilder
     }
 
     /// <summary>
-    /// Parses the per-position skin bindings — <c>0702</c> is <c>{count, maxPaletteSlot,
-    /// maxInfluences}</c>, then an influence count and that many <c>{paletteSlot, weight}</c> pairs
-    /// per position. glTF permits four influences, so the strongest four are retained and normalized;
-    /// an explicitly unweighted vertex is attached to the identity root instead of emitting an invalid
-    /// zero-sum binding.
+    ///     Parses the per-position skin bindings — <c>0702</c> is
+    ///     <c>
+    ///         {count, maxPaletteSlot,
+    ///         maxInfluences}
+    ///     </c>
+    ///     , then an influence count and that many <c>{paletteSlot, weight}</c> pairs
+    ///     per position. glTF permits four influences, so the strongest four are retained and normalized;
+    ///     an explicitly unweighted vertex is attached to the identity root instead of emitting an invalid
+    ///     zero-sum binding.
     /// </summary>
     internal static ModelVertexSkin[] ParseSkin(
         GrannyRecord? skin, int positionCount, int boneCount, IReadOnlyList<int>? bonePalette = null)
     {
         var bindings = new ModelVertexSkin[positionCount];
         var fallbackBone = skin is not null && skin.Payload.Length >= 12 &&
-            LittleEndian.U32(skin.Payload.Span, 0) == 0
-                ? MapSkinBone(0, boneCount, bonePalette)
-                : 0;
+                           LittleEndian.U32(skin.Payload.Span, 0) == 0
+            ? MapSkinBone(0, boneCount, bonePalette)
+            : 0;
         Array.Fill(bindings, new ModelVertexSkin(
             new Vector4(fallbackBone, 0, 0, 0), new Vector4(1, 0, 0, 0)));
         if (skin is null || skin.Payload.Length < 12)
@@ -1322,18 +1320,44 @@ public static class GrnModelBuilder
         if (bonePalette is { Count: > 0 })
         {
             return (uint)paletteSlot < (uint)bonePalette.Count &&
-                (uint)bonePalette[paletteSlot] < (uint)boneCount
-                    ? bonePalette[paletteSlot]
-                    : 0;
+                   (uint)bonePalette[paletteSlot] < (uint)boneCount
+                ? bonePalette[paletteSlot]
+                : 0;
         }
 
         return (uint)paletteSlot < (uint)boneCount ? paletteSlot : 0;
     }
 
-    private static Vector3 Vec3(ReadOnlySpan<byte> span, int offset) =>
-        new(LittleEndian.F32(span, offset), LittleEndian.F32(span, offset + 4), LittleEndian.F32(span, offset + 8));
+    private static Vector3 Vec3(ReadOnlySpan<byte> span, int offset)
+    {
+        return new Vector3(LittleEndian.F32(span, offset), LittleEndian.F32(span, offset + 4),
+            LittleEndian.F32(span, offset + 8));
+    }
 
 
-    private static Vector2 Vec2(ReadOnlySpan<byte> span, int offset) =>
-        new(LittleEndian.F32(span, offset), LittleEndian.F32(span, offset + 4));
+    private static Vector2 Vec2(ReadOnlySpan<byte> span, int offset)
+    {
+        return new Vector2(LittleEndian.F32(span, offset), LittleEndian.F32(span, offset + 4));
+    }
+
+    private sealed record ModelSources(
+        MeshSource[] Meshes,
+        MaterialSource[] Materials,
+        TextureSource[] Textures);
+
+    private sealed record MeshSource(
+        int MeshId,
+        GrannyRecord PositionRecord,
+        GrannyRecord? NormalRecord,
+        GrannyRecord? PrimaryTexCoordRecord,
+        GrannyRecord? SecondaryTexCoordRecord,
+        GrannyRecord TopologyRecord,
+        GrannyRecord UvIndexRecord,
+        GrannyRecord SkinRecord,
+        int[] SkinBones,
+        int MaterialIndex);
+
+    private sealed record MaterialSource(Vector4 BaseColor, int? TextureSlot);
+
+    private sealed record TextureSource(string? FileName, GrannyRecord[] PixelRecords);
 }

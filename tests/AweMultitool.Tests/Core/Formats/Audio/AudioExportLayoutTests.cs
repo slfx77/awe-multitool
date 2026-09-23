@@ -47,11 +47,14 @@ public sealed class AudioExportLayoutTests
         Assert.Equal("voices/bad_-sbv", AudioExportLayout.LooseName(invalidB, taken));
     }
 
-    private static AudioRef Loose(string relativePath) => new()
+    private static AudioRef Loose(string relativePath)
     {
-        Origin = AudioOrigin.LooseFile,
-        SourcePath = relativePath,
-        RelativePath = relativePath,
-        Name = Path.GetFileNameWithoutExtension(relativePath),
-    };
+        return new AudioRef
+        {
+            Origin = AudioOrigin.LooseFile,
+            SourcePath = relativePath,
+            RelativePath = relativePath,
+            Name = Path.GetFileNameWithoutExtension(relativePath)
+        };
+    }
 }

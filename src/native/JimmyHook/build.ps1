@@ -11,7 +11,9 @@ param(
     # Copy the built DLL (and controls.ini, if missing) into the game folder.
     [switch]$Deploy,
 
-    [string]$GameDir = 'C:\Users\mmc99\source\repos\AweMultitool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
+    # The PLAYABLE copy. The corpus build under Sample\Builds stays pristine; the patched install
+    # (disc check removed, DirectDraw wrapper, this hook) lives under Sample\Playable.
+    [string]$GameDir = (Join-Path $PSScriptRoot '..\..\..\Sample\Playable\Jimmy Neutron Boy Genius\DATA1')
 )
 
 $ErrorActionPreference = 'Stop'

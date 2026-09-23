@@ -1,86 +1,87 @@
 <?xml version="1.0" encoding="utf-8"?>
 
 <UserControl
-  x:Class="AweMultitool.LevelsTab"
-  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  xmlns:local="using:AweMultitool"
-  xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+    x:Class="AweMultitool.LevelsTab"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:AweMultitool"
+    xmlns:local="using:AweMultitool"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
-  <Grid Padding="16">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-    </Grid.RowDefinitions>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="320" MinWidth="220" />
-      <ColumnDefinition Width="8" />
-      <ColumnDefinition Width="*" MinWidth="320" />
-    </Grid.ColumnDefinitions>
-
-    <StackPanel Grid.Row="0" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
-      <Button x:Name="BrowseButton" Content="Open game folder…" Click="Browse_Click" />
-      <CheckBox x:Name="SpritesCheckBox"
-                Content="Entities"
-                IsChecked="True"
-                VerticalAlignment="Center"
-                Checked="Layers_Changed"
-                Unchecked="Layers_Changed"
-                ToolTipService.ToolTip="Place what the level's .gam file declares: sprite billboards (tree canopies, pickups, arrows) and entity meshes (the phone booth, doors, rocks, characters). The containers hold only the bare world without these." />
-      <CheckBox x:Name="IconsCheckBox"
-                Content="Editor icons"
-                VerticalAlignment="Center"
-                Checked="Layers_Changed"
-                Unchecked="Layers_Changed"
-                ToolTipService.ToolTip="Show the markers logic objects carry — cameras, patrol points, triggers and sounds. These were never visible in the game." />
-      <CheckBox x:Name="CollisionCheckBox"
-                Content="Collision"
-                VerticalAlignment="Center"
-                Checked="Layers_Changed"
-                Unchecked="Layers_Changed"
-                ToolTipService.ToolTip="Draw the BLOCKING_* volumes the engine never renders. They enclose the level, so this hides everything from outside." />
-      <ComboBox x:Name="StoryCombo"
-                MinWidth="150"
-                VerticalAlignment="Center"
-                SelectionChanged="Story_Changed"
-                ToolTipService.ToolTip="Show the level as it stands at one moment of the story. The game tracks a single progress number (1–550 across the whole game), and each entity declares when it appears and disappears; the steps listed are the values at which this level's population changes." />
-      <TextBlock x:Name="FolderText"
-                 VerticalAlignment="Center"
-                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                 TextTrimming="CharacterEllipsis" />
-    </StackPanel>
-
-    <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource CardBorderStyle}">
-      <Grid>
+    <Grid Padding="16">
         <Grid.RowDefinitions>
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <TextBlock Grid.Row="0" Text="Levels" Margin="12,10"
-                   Style="{StaticResource BodyStrongTextBlockStyle}" />
-        <ListView x:Name="LevelList"
-                  Grid.Row="1"
-                  SelectionMode="Single"
-                  SelectionChanged="LevelList_SelectionChanged">
-          <ListView.ItemTemplate>
-            <DataTemplate x:DataType="local:LevelEntry">
-              <StackPanel Padding="0,6" AutomationProperties.Name="{x:Bind DisplayName}">
-                <TextBlock Text="{x:Bind DisplayName}" />
-                <TextBlock Text="{x:Bind Summary}"
-                           Style="{StaticResource CaptionTextBlockStyle}"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-              </StackPanel>
-            </DataTemplate>
-          </ListView.ItemTemplate>
-        </ListView>
-      </Grid>
-    </Border>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="320" MinWidth="220" />
+            <ColumnDefinition Width="8" />
+            <ColumnDefinition Width="*" MinWidth="320" />
+        </Grid.ColumnDefinitions>
 
-    <controls:GridSplitter Grid.Row="1" Grid.Column="1" Width="8"
-                           ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" />
+        <StackPanel Grid.Row="0" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
+            <Button Visibility="Collapsed" x:Name="BrowseButton" Click="Browse_Click" loc:UiText.Resources="Content=Gui.LevelsTab.BrowseButton.Content" />
+            <CheckBox x:Name="SpritesCheckBox"
+                     
+                      IsChecked="True"
+                      VerticalAlignment="Center"
+                      Checked="Layers_Changed"
+                      Unchecked="Layers_Changed" loc:UiText.Resources="Content=Gui.LevelsTab.SpritesCheckBox.Content;ToolTip=Gui.LevelsTab.SpritesCheckBox.ToolTip"
+                      />
+            <CheckBox x:Name="IconsCheckBox"
+                     
+                      VerticalAlignment="Center"
+                      Checked="Layers_Changed"
+                      Unchecked="Layers_Changed" loc:UiText.Resources="Content=Gui.LevelsTab.IconsCheckBox.Content;ToolTip=Gui.LevelsTab.IconsCheckBox.ToolTip"
+                      />
+            <CheckBox x:Name="CollisionCheckBox"
+                     
+                      VerticalAlignment="Center"
+                      Checked="Layers_Changed"
+                      Unchecked="Layers_Changed" loc:UiText.Resources="Content=Gui.LevelsTab.CollisionCheckBox.Content;ToolTip=Gui.LevelsTab.CollisionCheckBox.ToolTip"
+                      />
+            <ComboBox x:Name="StoryCombo"
+                      MinWidth="150"
+                      VerticalAlignment="Center"
+                      SelectionChanged="Story_Changed" loc:UiText.Resources="ToolTip=Gui.LevelsTab.StoryCombo.ToolTip"
+                      />
+            <TextBlock Visibility="Collapsed" x:Name="FolderText"
+                       VerticalAlignment="Center"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       TextTrimming="CharacterEllipsis" />
+        </StackPanel>
 
-    <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource CardBorderStyle}">
-      <local:ModelViewerControl x:Name="ModelViewer" />
-    </Border>
-  </Grid>
+        <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource CardBorderStyle}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Margin="12,10"
+                           Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Gui.LevelsTab.Levels.Text" />
+                <ListView x:Name="LevelList"
+                          Grid.Row="1"
+                          SelectionMode="Single"
+                          SelectionChanged="LevelList_SelectionChanged">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="local:LevelEntry">
+                            <StackPanel Padding="0,6" AutomationProperties.Name="{x:Bind DisplayName}">
+                                <TextBlock Text="{x:Bind DisplayName}" />
+                                <TextBlock Text="{x:Bind Summary}"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Grid>
+        </Border>
+
+        <controls:GridSplitter Grid.Row="1" Grid.Column="1" Width="8"
+                               ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" />
+
+        <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+            <local:ModelViewerControl x:Name="ModelViewer" />
+        </Border>
+    </Grid>
 </UserControl>

@@ -2,8 +2,6 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 using AweMultitool.Core.Formats.Archives.InstallShield;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Archives;
 
@@ -17,10 +15,10 @@ public sealed class InstallShieldCabinetTests(TestPaths paths)
     }
 
     /// <summary>
-    /// The version word is itself versioned: a leading <c>0x01</c> byte selects a nibble field.
-    /// Jimmy Neutron ships <c>0x01005201</c> and the later AWE discs <c>0x01007000</c>, and reading
-    /// a version-7 header with the version-5 descriptor layout yields plausible directory names
-    /// followed by garbage — so the dispatch has to happen before anything else is read.
+    ///     The version word is itself versioned: a leading <c>0x01</c> byte selects a nibble field.
+    ///     Jimmy Neutron ships <c>0x01005201</c> and the later AWE discs <c>0x01007000</c>, and reading
+    ///     a version-7 header with the version-5 descriptor layout yields plausible directory names
+    ///     followed by garbage — so the dispatch has to happen before anything else is read.
     /// </summary>
     [Theory]
     [InlineData(0x01005201u, 5)]
@@ -46,9 +44,9 @@ public sealed class InstallShieldCabinetTests(TestPaths paths)
     }
 
     /// <summary>
-    /// The block chain is the part most likely to be got wrong: each block is an independent DEFLATE
-    /// stream, so a decoder that assumes a shared window corrupts everything after the first block.
-    /// This fixture is synthetic, so it runs without the copyrighted corpus.
+    ///     The block chain is the part most likely to be got wrong: each block is an independent DEFLATE
+    ///     stream, so a decoder that assumes a shared window corrupts everything after the first block.
+    ///     This fixture is synthetic, so it runs without the copyrighted corpus.
     /// </summary>
     [Fact]
     public void InflatesAMultiBlockChain()
@@ -88,8 +86,8 @@ public sealed class InstallShieldCabinetTests(TestPaths paths)
         stored.Write(block);
 
         // Claim twice as much data as the single block can produce.
-        var ex = Assert.Throws<InvalidDataException>(
-            () => InstallShieldCabinet.InflateBlockChain(stored.ToArray(), payload.Length * 2, "truncated"));
+        var ex = Assert.Throws<InvalidDataException>(() =>
+            InstallShieldCabinet.InflateBlockChain(stored.ToArray(), payload.Length * 2, "truncated"));
         Assert.Contains("truncated", ex.Message, StringComparison.Ordinal);
     }
 
@@ -115,7 +113,7 @@ public sealed class InstallShieldCabinetTests(TestPaths paths)
     private static byte[] Deflate(ReadOnlySpan<byte> input)
     {
         using var output = new MemoryStream();
-        using (var deflate = new DeflateStream(output, CompressionLevel.Optimal, leaveOpen: true))
+        using (var deflate = new DeflateStream(output, CompressionLevel.Optimal, true))
         {
             deflate.Write(input);
         }

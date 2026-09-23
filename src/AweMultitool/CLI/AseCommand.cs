@@ -14,24 +14,24 @@ public static class AseCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "An .ASE file, or a directory of them",
+            Description = "An .ASE file, or a directory of them"
         };
         var outputOption = new Option<string>("-o", "--output")
         {
             Description = "Output directory for .glb files",
-            DefaultValueFactory = _ => "TestOutput",
+            DefaultValueFactory = _ => "TestOutput"
         };
         var noTexturesOption = new Option<bool>("--no-textures")
         {
-            Description = "Skip texture lookup, exporting untextured geometry",
+            Description = "Skip texture lookup, exporting untextured geometry"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Report every exported model",
+            Description = "Report every exported model"
         };
         var groupsOption = new Option<bool>("-g", "--groups")
         {
-            Description = "List the characters the meshes group into, and exit without exporting",
+            Description = "List the characters the meshes group into, and exit without exporting"
         };
 
         var command = new Command("ase", "Export 3ds Max ASCII meshes (.ASE) to glTF (.glb)");
@@ -65,7 +65,16 @@ public static class AseCommand
         }
 
         var table = AseClassTable.Default;
-        var characters = new AseCompanionIndex(directory, table).GroupCharacters();
+        IReadOnlyList<AseCompanionIndex.AseCharacter> characters;
+        try
+        {
+            characters = new AseCompanionIndex(directory, table).GroupCharacters();
+        }
+        catch (InvalidDataException ex)
+        {
+            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            return 1;
+        }
 
         foreach (var character in characters)
         {
@@ -106,7 +115,7 @@ public static class AseCommand
         string[] files;
         if (Directory.Exists(input))
         {
-            files = Directory.GetFiles(input, "*.ase", SearchOption.AllDirectories);
+            files = AseFileDiscovery.FindFiles(input, SearchOption.AllDirectories);
         }
         else if (File.Exists(input))
         {
@@ -118,8 +127,6 @@ public static class AseCommand
             return 1;
         }
 
-        Array.Sort(files, StringComparer.OrdinalIgnoreCase);
-
         var stopwatch = Stopwatch.StartNew();
         var exported = 0;
         var failed = 0;
@@ -129,9 +136,7 @@ public static class AseCommand
 
         // Animation files carry no surface of their own; they borrow one from the character's base
         // mesh, which lives beside them.
-        var companions = files.Length > 0 && Path.GetDirectoryName(Path.GetFullPath(files[0])) is { } dir
-            ? new AseCompanionIndex(dir)
-            : null;
+        var companions = new Dictionary<string, AseCompanionIndex>(StringComparer.Ordinal);
         var borrowed = 0;
 
         foreach (var file in files)
@@ -140,8 +145,16 @@ public static class AseCommand
 
             try
             {
-                var scene = AseParser.Parse(File.ReadAllText(file), Path.GetFileNameWithoutExtension(file));
-                var donor = companions?.FindDonor(scene, file);
+                var directory = Path.GetDirectoryName(Path.GetFullPath(file))!;
+                if (!companions.TryGetValue(directory, out var companionIndex))
+                {
+                    companionIndex = new AseCompanionIndex(directory);
+                    companions.Add(directory, companionIndex);
+                }
+
+                var sourcePath = companionIndex.ResolveSourcePath(file);
+                var scene = AseParser.ParseFile(sourcePath);
+                var donor = companionIndex.FindDonor(scene, sourcePath);
                 var document = AseSceneBuilder.Build(scene, textures, donor);
                 if (donor is not null)
                 {

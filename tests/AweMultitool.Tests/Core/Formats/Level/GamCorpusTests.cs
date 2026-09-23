@@ -1,13 +1,11 @@
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Omt;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Level;
 
 /// <summary>
-/// Acceptance gates for the <c>.gam</c> entity layer. Exact counts are asserted so a partial parse
-/// fails loudly rather than quietly reading fewer objects.
+///     Acceptance gates for the <c>.gam</c> entity layer. Exact counts are asserted so a partial parse
+///     fails loudly rather than quietly reading fewer objects.
 /// </summary>
 public sealed class GamCorpusTests(TestPaths paths)
 {
@@ -56,9 +54,9 @@ public sealed class GamCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Every object's trailing checksum verifies. The parser mirrors the engine's additive rule
-    /// (<c>read_class</c> at <c>0x473b30</c>), so a decode regression in any dword-valued property
-    /// breaks this loudly rather than reading plausible-but-wrong values.
+    ///     Every object's trailing checksum verifies. The parser mirrors the engine's additive rule
+    ///     (<c>read_class</c> at <c>0x473b30</c>), so a decode regression in any dword-valued property
+    ///     breaks this loudly rather than reading plausible-but-wrong values.
     /// </summary>
     [CorpusFact]
     public void EveryObjectChecksumVerifies()
@@ -75,8 +73,8 @@ public sealed class GamCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Every object carries the placement fields the assembler relies on. Four of the 3,299 are
-    /// stubs with no properties at all, which is why this counts rather than asserting on all.
+    ///     Every object carries the placement fields the assembler relies on. Four of the 3,299 are
+    ///     stubs with no properties at all, which is why this counts rather than asserting on all.
     /// </summary>
     [CorpusFact]
     public void EveryPopulatedObjectCarriesAPosition()
@@ -109,15 +107,15 @@ public sealed class GamCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Every <c>SpriteIndex</c> must address a real canvas in the container <c>SpriteDatabase</c>
-    /// names. This is the assumption the billboard layer rests on: the index is a chunk id, not a
-    /// position in the directory.
+    ///     Every <c>SpriteIndex</c> must address a real canvas in the container <c>SpriteDatabase</c>
+    ///     names. This is the assumption the billboard layer rests on: the index is a chunk id, not a
+    ///     position in the directory.
     /// </summary>
     /// <remarks>
-    /// One reference in the shipped data dangles — <c>C3DLEAVES</c> in <c>Level1.gam</c> asks
-    /// <c>icons.omt</c> for chunk 45, and that container holds only ids 0 to 11. It is an editor
-    /// marker rather than anything the player saw, and every world sprite resolves. Pinning it here
-    /// keeps a second dangling reference from slipping in unnoticed.
+    ///     One reference in the shipped data dangles — <c>C3DLEAVES</c> in <c>Level1.gam</c> asks
+    ///     <c>icons.omt</c> for chunk 45, and that container holds only ids 0 to 11. It is an editor
+    ///     marker rather than anything the player saw, and every world sprite resolves. Pinning it here
+    ///     keeps a second dangling reference from slipping in unnoticed.
     /// </remarks>
     [CorpusFact]
     public void EverySpriteReferenceResolvesToACanvas()
@@ -165,8 +163,8 @@ public sealed class GamCorpusTests(TestPaths paths)
 
     private HashSet<int> LoadCanvasIds(string fileName)
     {
-        var path = paths.OmtFiles.FirstOrDefault(
-            candidate => string.Equals(Path.GetFileName(candidate), fileName, StringComparison.OrdinalIgnoreCase));
+        var path = paths.OmtFiles.FirstOrDefault(candidate =>
+            string.Equals(Path.GetFileName(candidate), fileName, StringComparison.OrdinalIgnoreCase));
 
         Assert.NotNull(path);
         return OmtFile.GetFileList(File.ReadAllBytes(path))

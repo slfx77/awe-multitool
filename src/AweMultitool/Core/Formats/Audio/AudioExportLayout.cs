@@ -6,9 +6,9 @@ namespace AweMultitool.Core.Formats.Audio;
 internal static class AudioExportLayout
 {
     /// <summary>
-    /// Reserves a flat output directory for one OMT source. The <c>loose</c> pseudo-source is
-    /// always reserved, and repeated container stems receive deterministic suffixes rather than
-    /// sharing a directory and overwriting equal chunk names.
+    ///     Reserves a flat output directory for one OMT source. The <c>loose</c> pseudo-source is
+    ///     always reserved, and repeated container stems receive deterministic suffixes rather than
+    ///     sharing a directory and overwriting equal chunk names.
     /// </summary>
     public static string ContainerName(string sourcePath, HashSet<string> taken)
     {
@@ -41,8 +41,8 @@ internal static class AudioExportLayout
     }
 
     /// <summary>
-    /// Returns the extensionless path below <c>loose/</c>, preserving the source tree and retaining
-    /// both files when different source extensions collapse to the same WAVE name.
+    ///     Returns the extensionless path below <c>loose/</c>, preserving the source tree and retaining
+    ///     both files when different source extensions collapse to the same WAVE name.
     /// </summary>
     public static string LooseName(AudioRef item, HashSet<string> taken)
     {
@@ -75,8 +75,8 @@ internal static class AudioExportLayout
     }
 
     /// <summary>
-    /// Returns a safe, unique extensionless name for one sound inside an output directory. OMT
-    /// metadata is untrusted and two distinct names can collapse after portable sanitisation.
+    ///     Returns a safe, unique extensionless name for one sound inside an output directory. OMT
+    ///     metadata is untrusted and two distinct names can collapse after portable sanitisation.
     /// </summary>
     public static string SoundName(string logicalName, HashSet<string> taken)
     {

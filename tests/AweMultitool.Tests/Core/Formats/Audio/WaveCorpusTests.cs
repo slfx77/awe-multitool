@@ -1,13 +1,11 @@
 using AweMultitool.Core.Formats.Audio;
 using AweMultitool.Core.Formats.Omt;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Audio;
 
 /// <summary>
-/// Whole-corpus acceptance gates for the RIFF reader. Counts are recovered from the retail disc, so a
-/// regression shows up as a census mismatch rather than a silent partial parse.
+///     Whole-corpus acceptance gates for the RIFF reader. Counts are recovered from the retail disc, so a
+///     regression shows up as a census mismatch rather than a silent partial parse.
 /// </summary>
 public sealed class WaveCorpusTests(TestPaths paths)
 {
@@ -83,8 +81,8 @@ public sealed class WaveCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// The RIFF size field must account for the whole chunk. A mismatch would mean the container is
-    /// storing something other than a self-contained file, which extraction depends on.
+    ///     The RIFF size field must account for the whole chunk. A mismatch would mean the container is
+    ///     storing something other than a self-contained file, which extraction depends on.
     /// </summary>
     [CorpusFact]
     public void EverySoundDeclaresItsOwnLengthExactly()
@@ -100,8 +98,8 @@ public sealed class WaveCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Every loop point must address real audio. The music relies on these to repeat seamlessly, so a
-    /// loop running past the end of the data would be a decoding error rather than a quirk.
+    ///     Every loop point must address real audio. The music relies on these to repeat seamlessly, so a
+    ///     loop running past the end of the data would be a decoding error rather than a quirk.
     /// </summary>
     [CorpusFact]
     public void EveryLoopPointLiesInsideItsAudio()

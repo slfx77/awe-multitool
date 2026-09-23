@@ -1,7 +1,5 @@
 using System.Security.Cryptography;
 using AweMultitool.Core.Formats.Granny;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
@@ -37,8 +35,8 @@ public sealed class Gr2Oodle1DecoderTests(TestPaths paths)
             foreach (var path in build.Gr2Files)
             {
                 var container = Gr2Container.Parse(File.ReadAllBytes(path), Path.GetFileName(path));
-                foreach (var section in container.Sections.Where(
-                             section => section.Compression == Gr2Compression.Oodle1))
+                foreach (var section in
+                         container.Sections.Where(section => section.Compression == Gr2Compression.Oodle1))
                 {
                     var expanded = Gr2Oodle1Decoder.Decode(section);
                     Assert.Equal(section.ExpandedDataSize, expanded.Length);
@@ -63,7 +61,7 @@ public sealed class Gr2Oodle1DecoderTests(TestPaths paths)
             Path.Combine(paths.RepoRoot, "tools", "oracle", "Granny2Oracle", "bin", "Debug",
                 "net10.0", "Granny2Oracle.dll"),
             Path.Combine(paths.RepoRoot, "tools", "oracle", "Granny2Oracle", "bin", "Release",
-                "net10.0", "Granny2Oracle.dll"),
+                "net10.0", "Granny2Oracle.dll")
         }.FirstOrDefault(File.Exists);
         var runtime = paths.Build(AweGame.Movie)?.File("granny2.dll");
         Assert.SkipUnless(File.Exists(x86Dotnet) && oracle is not null && runtime is not null,
@@ -77,8 +75,8 @@ public sealed class Gr2Oodle1DecoderTests(TestPaths paths)
             foreach (var path in build.Gr2Files.Order(StringComparer.OrdinalIgnoreCase))
             {
                 var container = Gr2Container.Parse(File.ReadAllBytes(path), Path.GetFileName(path));
-                foreach (var section in container.Sections.Where(
-                             section => section.Compression == Gr2Compression.Oodle1))
+                foreach (var section in
+                         container.Sections.Where(section => section.Compression == Gr2Compression.Oodle1))
                 {
                     var managed = Gr2Oodle1Decoder.Decode(section);
                     sections++;
@@ -105,7 +103,7 @@ public sealed class Gr2Oodle1DecoderTests(TestPaths paths)
     public void RejectsAnInvalidStopOrder()
     {
         var error = Assert.Throws<InvalidDataException>(() =>
-            Gr2Oodle1Decoder.Decompress([0], expandedSize: 1, first16Bit: 1, first8Bit: 0));
+            Gr2Oodle1Decoder.Decompress([0], 1, 1, 0));
 
         Assert.Contains("stops are invalid", error.Message);
     }
@@ -114,7 +112,7 @@ public sealed class Gr2Oodle1DecoderTests(TestPaths paths)
     public void RejectsATruncatedNonEmptyStream()
     {
         var error = Assert.Throws<InvalidDataException>(() =>
-            Gr2Oodle1Decoder.Decompress(new byte[36], expandedSize: 1, first16Bit: 0, first8Bit: 0));
+            Gr2Oodle1Decoder.Decompress(new byte[36], 1, 0, 0));
 
         Assert.Contains("too short", error.Message);
     }

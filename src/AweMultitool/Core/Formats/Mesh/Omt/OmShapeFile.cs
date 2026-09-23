@@ -3,65 +3,26 @@ using AweMultitool.Core.BinaryIO;
 
 namespace AweMultitool.Core.Formats.Mesh.Omt;
 
-/// <summary>One corner of a polygon: which vertex and normal it uses, and its texture coordinate.</summary>
-public readonly record struct OmPolygonVertex(int VertexIndex, int NormalIndex, float U, float V);
-
 /// <summary>
-/// A convex polygon. Since OMT 2.0 a polygon may have any number of corners, so consumers must
-/// triangulate rather than assume triangles or quads.
-/// </summary>
-public sealed class OmPolygon
-{
-    public required OmPolygonVertex[] Vertices { get; init; }
-
-    public Vector3 Normal { get; init; }
-
-    public bool TwoSided { get; init; }
-
-    /// <summary>Chunk id of the <c>3DMa</c> material, or -1 when the polygon is untextured.</summary>
-    public int MaterialChunkId { get; init; } = -1;
-}
-
-/// <summary>A parsed <c>3DSh</c> chunk.</summary>
-public sealed class OmShape
-{
-    public required string Name { get; init; }
-
-    public int Version { get; init; }
-
-    /// <summary>Centre and radius of the visual sphere, in level world coordinates.</summary>
-    public Vector4 VisualSphere { get; init; }
-
-    public required Vector3[] Vertices { get; init; }
-
-    public required Vector3[] Normals { get; init; }
-
-    public required OmPolygon[] Polygons { get; init; }
-
-    /// <summary>Bytes consumed. Equal to the chunk size for a well-formed shape.</summary>
-    public int BytesConsumed { get; init; }
-
-    /// <summary>Triangles produced by fan-triangulating every polygon.</summary>
-    public int TriangleCount => Polygons.Sum(polygon => Math.Max(polygon.Vertices.Length - 2, 0));
-}
-
-/// <summary>
-/// Reader for Open Media Toolkit <c>3DSh</c> shape chunks (payload magic <c>3DSP</c>).
+///     Reader for Open Media Toolkit <c>3DSh</c> shape chunks (payload magic <c>3DSP</c>).
 /// </summary>
 /// <remarks>
-/// <para>Specification and evidence trail: <c>docs/formats/omt-shape.md</c>.</para>
-/// <para>
-/// Big-endian throughout, and <c>bool</c> is stored as a 16-bit value. The polygon record has two
-/// layouts selected by the <em>shape</em> version: this game ships version 2, which uses the legacy
-/// branch where a corner is <c>(vertexIndex, u, v, normalIndex)</c> rather than the later
-/// <c>(vertexIndex, normalIndex, colorIndex, u, v)</c>.
-/// </para>
+///     <para>Specification and evidence trail: <c>docs/formats/omt-shape.md</c>.</para>
+///     <para>
+///         Big-endian throughout, and <c>bool</c> is stored as a 16-bit value. The polygon record has two
+///         layouts selected by the <em>shape</em> version: this game ships version 2, which uses the legacy
+///         branch where a corner is <c>(vertexIndex, u, v, normalIndex)</c> rather than the later
+///         <c>(vertexIndex, normalIndex, colorIndex, u, v)</c>.
+///     </para>
 /// </remarks>
 public static class OmShapeFile
 {
     private const int MaxSupportedVersion = 5;
 
-    public static bool IsShape(ReadOnlySpan<byte> payload) => BigEndian.TagEquals(payload, 0, "3DSP");
+    public static bool IsShape(ReadOnlySpan<byte> payload)
+    {
+        return BigEndian.TagEquals(payload, 0, "3DSP");
+    }
 
     public static OmShape Parse(ReadOnlySpan<byte> payload, string name = "shape")
     {
@@ -126,7 +87,7 @@ public static class OmShapeFile
             Vertices = vertices,
             Normals = normals,
             Polygons = polygons,
-            BytesConsumed = p,
+            BytesConsumed = p
         };
     }
 
@@ -213,13 +174,13 @@ public static class OmShapeFile
             Vertices = corners,
             Normal = normal,
             TwoSided = twoSided,
-            MaterialChunkId = materialChunkId,
+            MaterialChunkId = materialChunkId
         };
     }
 
     /// <summary>
-    /// Reads an <c>OMediaDBObjectStreamLink</c>: a 16-bit "filled" flag, then a chunk type and id.
-    /// The id addresses a chunk in the containing database, not an array index.
+    ///     Reads an <c>OMediaDBObjectStreamLink</c>: a 16-bit "filled" flag, then a chunk type and id.
+    ///     The id addresses a chunk in the containing database, not an array index.
     /// </summary>
     internal static int ReadStreamLink(ReadOnlySpan<byte> payload, ref int p, string name, int index)
     {

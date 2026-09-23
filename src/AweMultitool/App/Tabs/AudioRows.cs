@@ -8,8 +8,8 @@ public sealed class AudioContainerRow : ContainerRow
     public required AudioSource Source { get; init; }
 
     /// <summary>
-    /// Built on first expansion, because recovering a container's free space is far more expensive
-    /// than reading its directory and most containers are never opened.
+    ///     Built on first expansion, because recovering a container's free space is far more expensive
+    ///     than reading its directory and most containers are never opened.
     /// </summary>
     internal List<ListRow>? CachedChildren { get; set; }
 
@@ -28,7 +28,7 @@ public sealed class AudioEntryRow : ListRow
         {
             AudioOrigin.Recovered => "recovered",
             AudioOrigin.LooseFile => "loose",
-            _ => "",
+            _ => ""
         };
 
     /// <summary>Summary line for the list: format and duration, or why neither is known.</summary>

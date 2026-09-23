@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
 using AweMultitool.Core.Formats.Gen4;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Gen4;
 
@@ -45,7 +44,7 @@ public sealed class LevelFileTests
         const int trailerLength = 1;
         const int animationCountInTail = 712;
 
-        var tailLength = checked(objectTailBase + ((int)animationCount * animationStride));
+        var tailLength = checked(objectTailBase + (int)animationCount * animationStride);
         var data = new byte[
             headerLength + objectPrefix + tailLength + trailerLength + LevelDocument.WalkGridBytes];
         BinaryPrimitives.WriteUInt32LittleEndian(data, LevelDocument.FormatVersion);

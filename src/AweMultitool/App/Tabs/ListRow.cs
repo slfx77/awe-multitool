@@ -5,20 +5,20 @@ using Microsoft.UI.Xaml;
 namespace AweMultitool;
 
 /// <summary>
-/// What a row in a browser list shows, whatever kind of thing it stands for.
+///     What a row in a browser list shows, whatever kind of thing it stands for.
 /// </summary>
 /// <remarks>
-/// <para>
-/// One row type rather than a DataTemplateSelector: the list is flat and only one level deep, and a
-/// single compiled template binds against a single <c>x:DataType</c> without needing the selector to
-/// be resolvable from markup. Change notification lives here because the template's one-way chevron
-/// binding compiles against this type, and a binding can only observe the type it binds.
-/// </para>
-/// <para>
-/// <b>A binding that must update after the row is built has to be <c>Mode=OneWay</c></b> — <c>x:Bind</c>
-/// is <c>OneTime</c> by default — and <see cref="OnPropertyChanged"/> must be raised on the UI thread.
-/// Raising it from a background continuation throws <c>RPC_E_WRONG_THREAD</c>.
-/// </para>
+///     <para>
+///         One row type rather than a DataTemplateSelector: the list is flat and only one level deep, and a
+///         single compiled template binds against a single <c>x:DataType</c> without needing the selector to
+///         be resolvable from markup. Change notification lives here because the template's one-way chevron
+///         binding compiles against this type, and a binding can only observe the type it binds.
+///     </para>
+///     <para>
+///         <b>A binding that must update after the row is built has to be <c>Mode=OneWay</c></b> — <c>x:Bind</c>
+///         is <c>OneTime</c> by default — and <see cref="OnPropertyChanged" /> must be raised on the UI thread.
+///         Raising it from a background continuation throws <c>RPC_E_WRONG_THREAD</c>.
+///     </para>
 /// </remarks>
 public abstract class ListRow : INotifyPropertyChanged
 {
@@ -35,8 +35,8 @@ public abstract class ListRow : INotifyPropertyChanged
     public virtual Visibility ChevronVisibility => Visibility.Collapsed;
 
     /// <summary>
-    /// A short word marking rows that are not ordinary live assets — <c>recovered</c> for something
-    /// carved out of free space, <c>loose</c> for a file shipped outside a container.
+    ///     A short word marking rows that are not ordinary live assets — <c>recovered</c> for something
+    ///     carved out of free space, <c>loose</c> for a file shipped outside a container.
     /// </summary>
     public virtual string Badge => "";
 
@@ -55,13 +55,13 @@ public abstract class ListRow : INotifyPropertyChanged
 }
 
 /// <summary>
-/// A row that expands to reveal the rows beneath it.
+///     A row that expands to reveal the rows beneath it.
 /// </summary>
 /// <remarks>
-/// This overrides <see cref="ListRow.ChevronVisibility"/> — the property the item template actually
-/// binds — rather than declaring a differently named one beside it. A container that declares its own
-/// <c>ExpanderVisibility</c> instead inherits the base's <see cref="Visibility.Collapsed"/> and draws
-/// no chevron at all, which is what the Models tab did before this type existed.
+///     This overrides <see cref="ListRow.ChevronVisibility" /> — the property the item template actually
+///     binds — rather than declaring a differently named one beside it. A container that declares its own
+///     <c>ExpanderVisibility</c> instead inherits the base's <see cref="Visibility.Collapsed" /> and draws
+///     no chevron at all, which is what the Models tab did before this type existed.
 /// </remarks>
 public abstract class ContainerRow : ListRow
 {

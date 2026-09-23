@@ -1,13 +1,13 @@
 namespace AweMultitool;
 
 /// <summary>
-/// Runs one background job at a time on behalf of a consumer, and guarantees a superseded job's
-/// result is never applied.
+///     Runs one background job at a time on behalf of a consumer, and guarantees a superseded job's
+///     result is never applied.
 /// </summary>
 /// <remarks>
-/// The replacement is published before the previous operation is cancelled. Each invocation owns
-/// and disposes its own token source; no newer invocation may dispose state an older invocation is
-/// still inspecting.
+///     The replacement is published before the previous operation is cancelled. Each invocation owns
+///     and disposes its own token source; no newer invocation may dispose state an older invocation is
+///     still inspecting.
 /// </remarks>
 internal sealed class LatestOnlyJob : IDisposable
 {
@@ -15,11 +15,30 @@ internal sealed class LatestOnlyJob : IDisposable
     private CancellationTokenSource? _current;
     private bool _disposed;
 
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            var current = _current;
+            _current = null;
+            current?.Cancel();
+        }
+    }
+
     /// <summary>
-    /// Runs <paramref name="work"/> off the calling thread, then invokes <paramref name="apply"/> on
-    /// the captured context, but only if no newer job has started in the meantime.
+    ///     Runs <paramref name="work" /> off the calling thread, then invokes <paramref name="apply" /> on
+    ///     the captured context, but only if no newer job has started in the meantime.
     /// </summary>
-    public async Task RunAsync<T>(Func<CancellationToken, T> work, Action<T> apply)
+    public Task RunAsync<T>(Func<CancellationToken, T> work, Action<T> apply) => RunAsync(work, apply, CancellationToken.None);
+
+    /// <summary>Runs a latest-only job linked to an owning source lifetime.</summary>
+    public async Task RunAsync<T>(Func<CancellationToken, T> work, Action<T> apply, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(work);
         ArgumentNullException.ThrowIfNull(apply);
@@ -28,7 +47,7 @@ internal sealed class LatestOnlyJob : IDisposable
         CancellationToken token;
         lock (_gate)
         {
-            cts = new CancellationTokenSource();
+            cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             token = cts.Token;
 
             // Publish first: an older continuation must see the replacement before its cancellation
@@ -87,22 +106,6 @@ internal sealed class LatestOnlyJob : IDisposable
     {
         lock (_gate)
         {
-            var current = _current;
-            _current = null;
-            current?.Cancel();
-        }
-    }
-
-    public void Dispose()
-    {
-        lock (_gate)
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            _disposed = true;
             var current = _current;
             _current = null;
             current?.Cancel();

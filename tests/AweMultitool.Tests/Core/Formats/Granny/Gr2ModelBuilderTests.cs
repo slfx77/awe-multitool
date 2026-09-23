@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using AweMultitool.Core.Formats.Granny;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
@@ -33,16 +32,16 @@ public sealed class Gr2ModelBuilderTests
             default,
             Gr2MemberType.Real32,
             "Position",
-            referenceType: null,
-            arrayWidth: 3,
-            elementCount: 3,
-            objectOffset: 4,
-            unitSize: 4,
-            size: 12,
-            extra0: 0,
-            extra1: 0,
-            extra2: 0,
-            scratch: 0);
+            null,
+            3,
+            3,
+            4,
+            4,
+            12,
+            0,
+            0,
+            0,
+            0);
 
         Assert.Throws<InvalidDataException>(() =>
             Gr2ModelBuilder.ReadScalar(new byte[8], member, 1));
@@ -50,19 +49,21 @@ public sealed class Gr2ModelBuilderTests
             Gr2ModelBuilder.ReadScalar(new byte[16], member, 3));
     }
 
-    private static Gr2TypeMember Member(Gr2MemberType type, int offset, int unitSize) =>
-        new(
+    private static Gr2TypeMember Member(Gr2MemberType type, int offset, int unitSize)
+    {
+        return new Gr2TypeMember(
             default,
             type,
             type.ToString(),
-            referenceType: null,
-            arrayWidth: 0,
-            elementCount: 1,
-            objectOffset: offset,
+            null,
+            0,
+            1,
+            offset,
             unitSize,
-            size: unitSize,
-            extra0: 0,
-            extra1: 0,
-            extra2: 0,
-            scratch: 0);
+            unitSize,
+            0,
+            0,
+            0,
+            0);
+    }
 }

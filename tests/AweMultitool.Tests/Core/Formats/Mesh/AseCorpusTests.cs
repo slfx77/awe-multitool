@@ -1,21 +1,20 @@
 using System.Numerics;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
 /// <summary>
-/// Acceptance gates for the 3ds Max ASCII character meshes.
+///     Acceptance gates for the 3ds Max ASCII character meshes.
 /// </summary>
 public sealed class AseCorpusTests(TestPaths paths)
 {
     private const int ExpectedFiles = 254;
     private const int ExpectedAnimatedFiles = 171;
+
     /// <summary>
-    /// Drawn triangles. Excludes the 482 belonging to the Max Biped rigs that two files export as
-    /// solid geometry alongside their character.
+    ///     Drawn triangles. Excludes the 482 belonging to the Max Biped rigs that two files export as
+    ///     solid geometry alongside their character.
     /// </summary>
     private const int ExpectedTriangles = 73_447;
 
@@ -130,14 +129,14 @@ public sealed class AseCorpusTests(TestPaths paths)
         Assert.Equal(
             [
                 "cageopen", "cement", "door01", "doorcave", "enter", "fireplacedoors", "grass",
-                "jdoor", "pipes", "press", "props", "waste1", "water",
+                "jdoor", "pipes", "press", "props", "waste1", "water"
             ],
             textures.Missing.Order(StringComparer.OrdinalIgnoreCase).ToArray());
     }
 
     /// <summary>
-    /// Max is right-handed Z-up and glTF right-handed Y-up, so the conversion must lift the model
-    /// upright rather than leaving it on its face.
+    ///     Max is right-handed Z-up and glTF right-handed Y-up, so the conversion must lift the model
+    ///     upright rather than leaving it on its face.
     /// </summary>
     [CorpusFact]
     public void MaxCoordinatesConvertToAnUprightYUpModel()
@@ -175,8 +174,8 @@ public sealed class AseCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// The animation files carry no surface of their own and borrow one from the character's base
-    /// mesh, which is the only file of the set that ships texture coordinates and a material.
+    ///     The animation files carry no surface of their own and borrow one from the character's base
+    ///     mesh, which is the only file of the set that ships texture coordinates and a material.
     /// </summary>
     [CorpusFact]
     public void AnimationFilesBorrowTheirSurfaceFromTheCharacterBaseMesh()
@@ -193,8 +192,7 @@ public sealed class AseCorpusTests(TestPaths paths)
         foreach (var file in paths.AseFiles)
         {
             var scene = AseParser.ParseFile(file);
-            var hasOwnSurface = scene.Objects.Any(
-                static o => o.Frames.Count > 0 && o.Frames[0].TexCoords.Length > 0);
+            var hasOwnSurface = scene.Objects.Any(static o => o.Frames.Count > 0 && o.Frames[0].TexCoords.Length > 0);
             if (hasOwnSurface)
             {
                 continue;
@@ -227,7 +225,7 @@ public sealed class AseCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Files group into characters: one textured base plus the poses that borrow its surface.
+    ///     Files group into characters: one textured base plus the poses that borrow its surface.
     /// </summary>
     [CorpusFact]
     public void FilesGroupIntoCharactersRatherThanOneEntryPerPose()
@@ -259,16 +257,16 @@ public sealed class AseCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Files the class table never names still reach their character when an exact topology match
-    /// backs up the shared filename.
+    ///     Files the class table never names still reach their character when an exact topology match
+    ///     backs up the shared filename.
     /// </summary>
     /// <remarks>
-    /// Both directions matter. The disc holds 79 meshes the executable does not load, and the two
-    /// checked here are the ones the collapsed group name cannot reach on its own: Hugh's named
-    /// files share <c>abductst</c>, and Girl Eating Plant's rest pose carries a surface, which the
-    /// name rule refuses. The water planes are the counter-example — <c>waterlevel4</c> shares five
-    /// characters with <c>waterhydrant</c> and is a box like every other box, so topology alone
-    /// would hand the hydrant a level's worth of water.
+    ///     Both directions matter. The disc holds 79 meshes the executable does not load, and the two
+    ///     checked here are the ones the collapsed group name cannot reach on its own: Hugh's named
+    ///     files share <c>abductst</c>, and Girl Eating Plant's rest pose carries a surface, which the
+    ///     name rule refuses. The water planes are the counter-example — <c>waterlevel4</c> shares five
+    ///     characters with <c>waterhydrant</c> and is a box like every other box, so topology alone
+    ///     would hand the hydrant a level's worth of water.
     /// </remarks>
     [CorpusFact]
     public void UnnamedMeshesJoinTheirCharacterOnlyWhenTopologyAgrees()
@@ -277,11 +275,13 @@ public sealed class AseCorpusTests(TestPaths paths)
 
         var characters = new AseCompanionIndex(paths.AseDir!).GroupCharacters();
 
-        static IEnumerable<string> Members(AseCompanionIndex.AseCharacter character) =>
-            character.AnimationPaths
+        static IEnumerable<string> Members(AseCompanionIndex.AseCharacter character)
+        {
+            return character.AnimationPaths
                 .Append(character.BasePath)
                 .Select(Path.GetFileNameWithoutExtension)
                 .Select(name => name!);
+        }
 
         var hugh = characters.Single(c => c.ClassName == "C3DAbductee");
         Assert.Contains("abductwave", Members(hugh));
@@ -292,11 +292,12 @@ public sealed class AseCorpusTests(TestPaths paths)
         Assert.Equal(3, plant.AnimationPaths.Count);
 
         var hydrant = characters.Single(c => c.ClassName == "C3DHydrant");
-        Assert.DoesNotContain(Members(hydrant), name => name.StartsWith("waterlevel", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(Members(hydrant),
+            name => name.StartsWith("waterlevel", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
-    /// Animated objects carry their poses as morph targets, timed from the scene's tick values.
+    ///     Animated objects carry their poses as morph targets, timed from the scene's tick values.
     /// </summary>
     [CorpusFact]
     public void AnimatedMeshesCarryMorphTargetsAndAscendingKeyframes()

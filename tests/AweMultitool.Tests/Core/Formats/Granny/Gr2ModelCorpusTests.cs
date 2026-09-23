@@ -2,10 +2,8 @@ using System.Numerics;
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
-using AweMultitool.Tests.Helpers;
-using SharpGLTF.Schema2;
 using SharpGLTF.Scenes;
-using Xunit;
+using SharpGLTF.Schema2;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
@@ -33,7 +31,7 @@ public sealed class Gr2ModelCorpusTests(TestPaths paths)
                     Width = 1,
                     Height = 1,
                     PngBytes = ImageWriter.WritePngToMemory(
-                        1, 1, new byte[] { 255, 255, 255, 255 }),
+                        1, 1, new byte[] { 255, 255, 255, 255 })
                 };
             });
 
@@ -67,12 +65,12 @@ public sealed class Gr2ModelCorpusTests(TestPaths paths)
             node.ChildNodeIndices.Contains(meshNodeIndex));
         Assert.True(parentIndex >= 0);
         AssertIdentity(document.Nodes[meshNodeIndex].Transform *
-            document.Nodes[parentIndex].Transform);
+                       document.Nodes[parentIndex].Transform);
 
         var (glb, triangles) = GltfModelExporter.BuildGlbBytes(document);
         Assert.NotNull(glb);
         Assert.Equal(324, triangles);
-        using var stream = new MemoryStream(glb, writable: false);
+        using var stream = new MemoryStream(glb, false);
         Assert.NotEmpty(ModelRoot.ReadGLB(stream).LogicalScenes);
     }
 
@@ -144,19 +142,19 @@ public sealed class Gr2ModelCorpusTests(TestPaths paths)
         var expectedMalformed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "BattleForBikiniBottom|Models/People/Triviabot/Triviabot_Model.GR2|" +
-                "Mesh 'Bot' contains a non-finite vertex at row 17|uv=<NaN, -2.1059141E+37>",
+            "Mesh 'Bot' contains a non-finite vertex at row 17|uv=<NaN, -2.1059141E+37>",
             "Movie|Items/Chapter5/flashlight2b_model.GR2|" +
-                "Mesh 'Flashlight' contains a non-finite vertex at row 158|uv=<NaN, NaN>",
+            "Mesh 'Flashlight' contains a non-finite vertex at row 158|uv=<NaN, NaN>",
             "Movie|Items/Chapter5/flashlighta_model.GR2|" +
-                "Mesh 'Flashlight' contains a non-finite vertex at row 158|uv=<NaN, NaN>",
+            "Mesh 'Flashlight' contains a non-finite vertex at row 158|uv=<NaN, NaN>",
             "Movie|Items/Chapter5/flashlightb_model.GR2|" +
-                "Mesh 'Flashlight' contains a non-finite vertex at row 158|uv=<NaN, NaN>",
+            "Mesh 'Flashlight' contains a non-finite vertex at row 158|uv=<NaN, NaN>",
             "LightsCameraPants|Models/dutchman/dutchman_model.GR2|" +
-                "transform 'Transform' is non-finite",
+            "transform 'Transform' is non-finite",
             "LightsCameraPants|Models/dutchman_show/dutchman_model.GR2|" +
-                "transform 'Transform' is non-finite",
+            "transform 'Transform' is non-finite",
             "LightsCameraPants|Models/dutchman/clothing/costume3_model.GR2|" +
-                "transform 'Transform' is non-finite",
+            "transform 'Transform' is non-finite"
         };
         var malformed = 0;
         foreach (var build in paths.Gr2Games)
@@ -181,9 +179,9 @@ public sealed class Gr2ModelCorpusTests(TestPaths paths)
                     {
                         var parts = candidate.Split('|');
                         return candidate.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
-                            exception.Message.Contains(parts[2], StringComparison.Ordinal) &&
-                            (parts.Length == 3 || exception.Message.Contains(
-                                parts[3], StringComparison.Ordinal));
+                               exception.Message.Contains(parts[2], StringComparison.Ordinal) &&
+                               (parts.Length == 3 || exception.Message.Contains(
+                                   parts[3], StringComparison.Ordinal));
                     });
                     if (exception is InvalidDataException && expected is not null)
                     {
@@ -194,6 +192,7 @@ public sealed class Gr2ModelCorpusTests(TestPaths paths)
 
                     throw new InvalidDataException($"Failed to build {path}.", exception);
                 }
+
                 if (document is null)
                 {
                     continue;
@@ -228,9 +227,11 @@ public sealed class Gr2ModelCorpusTests(TestPaths paths)
         return Gr2ModelBuilder.Build(tree, Path.GetFileNameWithoutExtension(path))!;
     }
 
-    private static int VertexCount(ModelDocument document) =>
-        document.Meshes.Sum(mesh =>
+    private static int VertexCount(ModelDocument document)
+    {
+        return document.Meshes.Sum(mesh =>
             mesh.Primitives.Count == 0 ? 0 : mesh.Primitives[0].Vertices.Length);
+    }
 
     private static void AssertValidGlb(ModelDocument document, int expectedTriangles)
     {
@@ -238,7 +239,7 @@ public sealed class Gr2ModelCorpusTests(TestPaths paths)
         var (glb, triangles) = GltfModelExporter.BuildGlbBytes(document);
         Assert.NotNull(glb);
         Assert.Equal(expectedTriangles, triangles);
-        using var stream = new MemoryStream(glb, writable: false);
+        using var stream = new MemoryStream(glb, false);
         var parsed = ModelRoot.ReadGLB(stream);
         Assert.True(parsed.LogicalSkins.Count >= document.Skins.Count);
         Assert.All(parsed.LogicalSkins, skin => Assert.True(skin.JointsCount > 0));
@@ -251,7 +252,7 @@ public sealed class Gr2ModelCorpusTests(TestPaths paths)
         var visited = new HashSet<int>();
         foreach (var root in document.Scenes.SelectMany(scene => scene.RootNodeIndices))
         {
-            Build(root, parent: null);
+            Build(root, null);
         }
 
         foreach (var skin in document.Skins)
@@ -295,7 +296,7 @@ public sealed class Gr2ModelCorpusTests(TestPaths paths)
             positions.Max(value => value.Y),
             positions.Max(value => value.Z));
         Assert.True(Vector3.Distance(low, actualLow) < 2e-3f &&
-            Vector3.Distance(high, actualHigh) < 2e-3f,
+                    Vector3.Distance(high, actualHigh) < 2e-3f,
             $"Expected [{low}..{high}], actual [{actualLow}..{actualHigh}].");
     }
 
@@ -307,14 +308,14 @@ public sealed class Gr2ModelCorpusTests(TestPaths paths)
             matrix.M11, matrix.M12, matrix.M13, matrix.M14,
             matrix.M21, matrix.M22, matrix.M23, matrix.M24,
             matrix.M31, matrix.M32, matrix.M33, matrix.M34,
-            matrix.M41, matrix.M42, matrix.M43, matrix.M44,
+            matrix.M41, matrix.M42, matrix.M43, matrix.M44
         ];
         ReadOnlySpan<float> expected =
         [
             1, 0, 0, 0,
             0, 1, 0, 0,
             0, 0, 1, 0,
-            0, 0, 0, 1,
+            0, 0, 0, 1
         ];
         for (var index = 0; index < actual.Length; index++)
         {

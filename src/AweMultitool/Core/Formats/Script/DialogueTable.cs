@@ -1,55 +1,32 @@
 namespace AweMultitool.Core.Formats.Script;
 
-/// <summary>One row of a conversation table.</summary>
-public sealed class DialogueRow
-{
-    /// <summary>Position in the table, from zero, not counting the header row.</summary>
-    public required int Index { get; init; }
-
-    /// <summary>The row's tab-separated fields, exactly as many as it actually has.</summary>
-    public required IReadOnlyList<string> Fields { get; init; }
-
-    /// <summary>The field at <paramref name="column"/>, or empty when the row is shorter than that.</summary>
-    public string Field(int column) =>
-        column >= 0 && column < Fields.Count ? Fields[column] : "";
-
-    /// <summary>Which scene the line belongs to.</summary>
-    public string Scene { get; init; } = "";
-
-    /// <summary>Who says it.</summary>
-    public string Speaker { get; init; } = "";
-
-    /// <summary>What they say.</summary>
-    public string Line { get; init; } = "";
-}
-
 /// <summary>
-/// The conversation view of a script table: a header row naming the columns, then one row per line
-/// of dialogue.
+///     The conversation view of a script table: a header row naming the columns, then one row per line
+///     of dialogue.
 /// </summary>
 /// <remarks>
-/// <para>Specification and evidence trail: <c>docs/formats/awe-script-tables.md</c>.</para>
-/// <para>
-/// This sits above <see cref="ScriptTableFile"/> rather than inside it, and takes text rather than
-/// bytes, because the same table reaches the tool two different ways. The generation-2 and
-/// generation-3 games store it obfuscated inside a line table; <i>Nighty Nightmare</i> ships
-/// <c>dialogue.txt</c>, which is the identical schema as plain text with no container and no
-/// obfuscation. Parsing from text covers both, so the tool reads dialogue from six games rather than
-/// five without a second reader.
-/// </para>
-/// <para>
-/// <b>Columns are discovered, never assumed.</b> Four different header rows appear across the 258
-/// tables that carry one — 247 with eleven columns, ten with ten, one with thirteen, and the last
-/// column spelled <c>Stage Directions</c> in 150 files and <c>Stage Direction</c> in 97. Rows are
-/// ragged against their own header too, so a field past the end of a row reads as empty rather than
-/// throwing.
-/// </para>
-/// <para>
-/// Quotation marks are content, not syntax. There is no escaping mechanism — the delimiter is a tab,
-/// which never appears inside a field — and the quotes that surround some lines and not others are
-/// the writers' own convention for speech. Stripping them would discard information that cannot be
-/// put back.
-/// </para>
+///     <para>Specification and evidence trail: <c>docs/formats/awe-script-tables.md</c>.</para>
+///     <para>
+///         This sits above <see cref="ScriptTableFile" /> rather than inside it, and takes text rather than
+///         bytes, because the same table reaches the tool two different ways. The generation-2 and
+///         generation-3 games store it obfuscated inside a line table; <i>Nighty Nightmare</i> ships
+///         <c>dialogue.txt</c>, which is the identical schema as plain text with no container and no
+///         obfuscation. Parsing from text covers both, so the tool reads dialogue from six games rather than
+///         five without a second reader.
+///     </para>
+///     <para>
+///         <b>Columns are discovered, never assumed.</b> Four different header rows appear across the 258
+///         tables that carry one — 247 with eleven columns, ten with ten, one with thirteen, and the last
+///         column spelled <c>Stage Directions</c> in 150 files and <c>Stage Direction</c> in 97. Rows are
+///         ragged against their own header too, so a field past the end of a row reads as empty rather than
+///         throwing.
+///     </para>
+///     <para>
+///         Quotation marks are content, not syntax. There is no escaping mechanism — the delimiter is a tab,
+///         which never appears inside a field — and the quotes that surround some lines and not others are
+///         the writers' own convention for speech. Stripping them would discard information that cannot be
+///         put back.
+///     </para>
 /// </remarks>
 public sealed class DialogueTable
 {
@@ -71,7 +48,7 @@ public sealed class DialogueTable
     /// <summary>Every row after the header, in file order.</summary>
     public IReadOnlyList<DialogueRow> Rows { get; }
 
-    /// <summary>Whether <paramref name="text"/> opens with a dialogue header row.</summary>
+    /// <summary>Whether <paramref name="text" /> opens with a dialogue header row.</summary>
     public static bool IsDialogue(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -112,7 +89,7 @@ public sealed class DialogueTable
                 Fields = fields,
                 Scene = At(fields, scene),
                 Speaker = At(fields, speaker),
-                Line = At(fields, line),
+                Line = At(fields, line)
             });
         }
 
@@ -127,14 +104,17 @@ public sealed class DialogueTable
     }
 
     /// <summary>
-    /// The column named <paramref name="columnName"/>, or -1 when this table has no such column.
+    ///     The column named <paramref name="columnName" />, or -1 when this table has no such column.
     /// </summary>
     /// <remarks>
-    /// Matched case-insensitively and trimmed, and singular and plural are treated as the same name,
-    /// because the corpus spells the last column both <c>Stage Direction</c> and
-    /// <c>Stage Directions</c>.
+    ///     Matched case-insensitively and trimmed, and singular and plural are treated as the same name,
+    ///     because the corpus spells the last column both <c>Stage Direction</c> and
+    ///     <c>Stage Directions</c>.
     /// </remarks>
-    public int IndexOf(string columnName) => IndexOf(Columns, columnName);
+    public int IndexOf(string columnName)
+    {
+        return IndexOf(Columns, columnName);
+    }
 
     private static int IndexOf(IReadOnlyList<string> columns, string columnName)
     {
@@ -151,6 +131,8 @@ public sealed class DialogueTable
         return -1;
     }
 
-    private static string At(string[] fields, int column) =>
-        column >= 0 && column < fields.Length ? fields[column] : "";
+    private static string At(string[] fields, int column)
+    {
+        return column >= 0 && column < fields.Length ? fields[column] : "";
+    }
 }

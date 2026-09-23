@@ -24,7 +24,7 @@
 namespace AweMultitool.Core.Formats.Bink;
 
 /// <summary>
-/// One of Bink1's fixed nibble Huffman trees together with the per-plane leaf permutation.
+///     One of Bink1's fixed nibble Huffman trees together with the per-plane leaf permutation.
 /// </summary>
 internal sealed class BinkHuffmanTree
 {

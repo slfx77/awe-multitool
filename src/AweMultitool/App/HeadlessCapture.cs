@@ -11,23 +11,28 @@ namespace AweMultitool;
 public sealed record CapturePose(double X, double Y, double Z, double Yaw, double Pitch, double Fov);
 
 /// <summary>
-/// Renders a GLB through the same three.js page the GUI uses — off screen — and saves a PNG.
+///     Renders a GLB through the same three.js page the GUI uses — off screen — and saves a PNG.
 /// </summary>
 /// <remarks>
-/// <para>
-/// This is the consumer for the arguments P copies in the viewer: a spot found interactively can be
-/// reproduced from the command line, which is also what makes visual regressions scriptable.
-/// </para>
-/// <para>
-/// WebView2 needs a window and a dispatcher. The window is an off-screen <c>STATIC</c> popup that
-/// never activates; the dispatcher comes from <see cref="DispatcherQueueController"/> on a
-/// dedicated thread, which pumps for the WinRT async machinery without a message loop of our own.
-/// </para>
+///     <para>
+///         This is the consumer for the arguments P copies in the viewer: a spot found interactively can be
+///         reproduced from the command line, which is also what makes visual regressions scriptable.
+///     </para>
+///     <para>
+///         WebView2 needs a window and a dispatcher. The window is an off-screen <c>STATIC</c> popup that
+///         never activates; the dispatcher comes from <see cref="DispatcherQueueController" /> on a
+///         dedicated thread, which pumps for the WinRT async machinery without a message loop of our own.
+///     </para>
 /// </remarks>
 internal static class HeadlessCapture
 {
     private const string VirtualHost = "model-viewer-assets";
     private const string PayloadHost = "model-viewer-payload";
+
+    private const uint WsPopup = 0x8000_0000;
+    private const uint WsExToolWindow = 0x0000_0080;
+    private const uint WsExNoActivate = 0x0800_0000;
+    private const int SwShowNoActivate = 4;
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern nint CreateWindowExW(
@@ -42,18 +47,6 @@ internal static class HeadlessCapture
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DestroyWindow(nint hwnd);
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct NativeMessage
-    {
-        public nint Hwnd;
-        public uint Message;
-        public nuint WParam;
-        public nint LParam;
-        public uint Time;
-        public int X;
-        public int Y;
-    }
-
     [DllImport("user32.dll")]
     private static extern int GetMessageW(out NativeMessage message, nint hwnd, uint filterMin, uint filterMax);
 
@@ -66,11 +59,6 @@ internal static class HeadlessCapture
 
     [DllImport("user32.dll")]
     private static extern void PostQuitMessage(int exitCode);
-
-    private const uint WsPopup = 0x8000_0000;
-    private const uint WsExToolWindow = 0x0000_0080;
-    private const uint WsExNoActivate = 0x0800_0000;
-    private const int SwShowNoActivate = 4;
 
     public static int Run(
         byte[] glbBytes, bool isLevel, CapturePose? pose, int width, int height, string outputPath,
@@ -284,5 +272,17 @@ internal static class HeadlessCapture
                 // Per-capture temporary data only; the next run uses a different directory.
             }
         }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeMessage
+    {
+        public nint Hwnd;
+        public uint Message;
+        public nuint WParam;
+        public nint LParam;
+        public uint Time;
+        public int X;
+        public int Y;
     }
 }

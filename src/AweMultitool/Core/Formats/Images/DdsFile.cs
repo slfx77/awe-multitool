@@ -4,34 +4,26 @@ using AweMultitool.Core.Formats.Canvas;
 
 namespace AweMultitool.Core.Formats.Images;
 
-/// <summary>What a DirectDraw Surface declares, read without touching its pixels.</summary>
-/// <param name="FourCc">
-/// The pixel-format four-character code, or <c>""</c> when the format is described by channel masks
-/// instead — which is every file in this corpus.
-/// </param>
-public sealed record DdsInfo(
-    int Width, int Height, int Depth, int MipMapCount, string FourCc, bool HasAlpha);
-
 /// <summary>
-/// Reader for Microsoft DirectDraw Surface files, in the uncompressed mask-described layouts.
+///     Reader for Microsoft DirectDraw Surface files, in the uncompressed mask-described layouts.
 /// </summary>
 /// <remarks>
-/// <para>Specification and evidence trail: <c>docs/formats/dds.md</c>.</para>
-/// <para>
-/// <b>DDS is little-endian</b>, unlike every Open Media Toolkit structure in this tool, so nothing
-/// here goes through <see cref="BigEndian"/>.
-/// </para>
-/// <para>
-/// Only the uncompressed cases are implemented, because only those ship. All five files in the
-/// corpus are <i>Nighty Nightmare</i>'s coloured spotlights, 256 x 220 with no mipmaps and an empty
-/// pixel-format code. Four are 32-bit with masks in B, G, R, A order; one, <c>LightBlak.dds</c>, is
-/// 8-bit alpha only. A block-compressed file raises <see cref="NotSupportedException"/> naming its
-/// code rather than being guessed at.
-/// </para>
-/// <para>
-/// Channels are extracted through their masks rather than by a per-layout branch, so the two shapes
-/// that ship and the 16-bit ones that do not both fall out of the same arithmetic.
-/// </para>
+///     <para>Specification and evidence trail: <c>docs/formats/dds.md</c>.</para>
+///     <para>
+///         <b>DDS is little-endian</b>, unlike every Open Media Toolkit structure in this tool, so nothing
+///         here goes through <see cref="BigEndian" />.
+///     </para>
+///     <para>
+///         Only the uncompressed cases are implemented, because only those ship. All five files in the
+///         corpus are <i>Nighty Nightmare</i>'s coloured spotlights, 256 x 220 with no mipmaps and an empty
+///         pixel-format code. Four are 32-bit with masks in B, G, R, A order; one, <c>LightBlak.dds</c>, is
+///         8-bit alpha only. A block-compressed file raises <see cref="NotSupportedException" /> naming its
+///         code rather than being guessed at.
+///     </para>
+///     <para>
+///         Channels are extracted through their masks rather than by a per-layout branch, so the two shapes
+///         that ship and the 16-bit ones that do not both fall out of the same arithmetic.
+///     </para>
 /// </remarks>
 public static class DdsFile
 {
@@ -57,14 +49,16 @@ public static class DdsFile
     private const uint Volume = 0x200000;
 
     /// <summary>
-    /// A surface larger than this is taken as a desynchronised read. The largest in the corpus is
-    /// 256 x 220.
+    ///     A surface larger than this is taken as a desynchronised read. The largest in the corpus is
+    ///     256 x 220.
     /// </summary>
     private const int MaxPlausibleDimension = 65536;
 
-    /// <summary>Whether <paramref name="payload"/> opens with the DDS magic.</summary>
-    public static bool IsDds(ReadOnlySpan<byte> payload) =>
-        payload.Length >= 4 && LittleEndian.TagEquals(payload, 0, "DDS ");
+    /// <summary>Whether <paramref name="payload" /> opens with the DDS magic.</summary>
+    public static bool IsDds(ReadOnlySpan<byte> payload)
+    {
+        return payload.Length >= 4 && LittleEndian.TagEquals(payload, 0, "DDS ");
+    }
 
     /// <summary>Reads the header without decoding any pixels.</summary>
     public static DdsInfo ReadInfo(ReadOnlySpan<byte> payload, string name = "surface")
@@ -95,11 +89,11 @@ public static class DdsFile
 
         for (var y = 0; y < header.Height; y++)
         {
-            var row = HeaderSize + (y * pitch);
+            var row = HeaderSize + y * pitch;
             for (var x = 0; x < header.Width; x++)
             {
-                var raw = ReadPixel(payload, row + (x * bytesPerPixel), bytesPerPixel);
-                var target = ((y * header.Width) + x) * 4;
+                var raw = ReadPixel(payload, row + x * bytesPerPixel, bytesPerPixel);
+                var target = (y * header.Width + x) * 4;
 
                 rgba[target] = colourless ? (byte)0xFF : Channel(raw, header.RedMask);
                 rgba[target + 1] = colourless ? (byte)0xFF : Channel(raw, header.GreenMask);
@@ -113,9 +107,9 @@ public static class DdsFile
 
     /// <summary>Extracts one channel and scales it to eight bits.</summary>
     /// <remarks>
-    /// The shift and width come from the mask, so a 32-bit surface whose red sits at bits 16-23 —
-    /// which is byte order B, G, R, A on disc — needs no swapping branch, and a 5- or 6-bit channel
-    /// from a 16-bit surface scales exactly rather than by a shift that would lose its top values.
+    ///     The shift and width come from the mask, so a 32-bit surface whose red sits at bits 16-23 —
+    ///     which is byte order B, G, R, A on disc — needs no swapping branch, and a 5- or 6-bit channel
+    ///     from a 16-bit surface scales exactly rather than by a shift that would lose its top values.
     /// </remarks>
     private static byte Channel(uint raw, uint mask)
     {
@@ -128,17 +122,19 @@ public static class DdsFile
         var width = BitOperations.PopCount(mask);
         var value = (raw & mask) >> shift;
         var maximum = (1u << width) - 1u;
-        return (byte)((value * 255u) / maximum);
+        return (byte)(value * 255u / maximum);
     }
 
-    private static uint ReadPixel(ReadOnlySpan<byte> payload, int offset, int bytesPerPixel) =>
-        bytesPerPixel switch
+    private static uint ReadPixel(ReadOnlySpan<byte> payload, int offset, int bytesPerPixel)
+    {
+        return bytesPerPixel switch
         {
             1 => payload[offset],
             2 => LittleEndian.U16(payload, offset),
             3 => (uint)(payload[offset] | (payload[offset + 1] << 8) | (payload[offset + 2] << 16)),
-            _ => LittleEndian.U32(payload, offset),
+            _ => LittleEndian.U32(payload, offset)
         };
+    }
 
     private static DdsHeader ReadHeader(ReadOnlySpan<byte> payload, string name)
     {
@@ -221,7 +217,7 @@ public static class DdsFile
 
         // The declared pitch is honoured only when it is at least the row's real width and the
         // surface still fits; several writers leave it stale or zero.
-        var minimumPitch = ((width * bitsPerPixel) + 7) / 8;
+        var minimumPitch = (width * bitsPerPixel + 7) / 8;
         var pitch = minimumPitch;
         if ((flags & PitchPresent) != 0)
         {
@@ -244,7 +240,7 @@ public static class DdsFile
             RedMask = LittleEndian.U32(payload, 92),
             GreenMask = LittleEndian.U32(payload, 96),
             BlueMask = LittleEndian.U32(payload, 100),
-            AlphaMask = LittleEndian.U32(payload, 104),
+            AlphaMask = LittleEndian.U32(payload, 104)
         };
     }
 

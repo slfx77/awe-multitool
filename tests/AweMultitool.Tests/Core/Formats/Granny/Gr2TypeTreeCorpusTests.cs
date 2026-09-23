@@ -1,6 +1,4 @@
 using AweMultitool.Core.Formats.Granny;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
@@ -50,6 +48,7 @@ public sealed class Gr2TypeTreeCorpusTests(TestPaths paths)
                         throw new InvalidDataException(
                             $"{Path.GetFileName(path)} failed schema walk at {address}", error);
                     }
+
                     schemas++;
                     members += type.Members.Count;
                     foreach (var reference in type.Members.Select(member => member.ReferenceType))

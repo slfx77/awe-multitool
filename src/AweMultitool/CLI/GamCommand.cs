@@ -11,19 +11,19 @@ public static class GamCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "A .gam file, or a directory of them",
+            Description = "A .gam file, or a directory of them"
         };
         var jsonOption = new Option<string?>("-j", "--json")
         {
-            Description = "Write one .json per level to this directory",
+            Description = "Write one .json per level to this directory"
         };
         var classOption = new Option<string?>("-c", "--class")
         {
-            Description = "List only objects of this class code or object tag, with every property",
+            Description = "List only objects of this class code or object tag, with every property"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Report every object rather than a class census",
+            Description = "Report every object rather than a class census"
         };
 
         var command = new Command("gam", "Inspect level entity placement (.gam)");
@@ -168,5 +168,4 @@ public static class GamCommand
             }
         }
     }
-
 }

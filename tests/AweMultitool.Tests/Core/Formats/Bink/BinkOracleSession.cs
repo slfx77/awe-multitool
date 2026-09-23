@@ -4,16 +4,16 @@ using System.Diagnostics;
 namespace AweMultitool.Tests.Core.Formats.Bink;
 
 /// <summary>
-/// Persistent x86 connection to the developer-only Bink oracle. The game DLL remains in a child
-/// process; tests exchange complete <c>BIKi</c> files and raw RGBA through a bounded binary protocol.
+///     Persistent x86 connection to the developer-only Bink oracle. The game DLL remains in a child
+///     process; tests exchange complete <c>BIKi</c> files and raw RGBA through a bounded binary protocol.
 /// </summary>
 internal sealed class BinkOracleSession : IDisposable
 {
     private static readonly TimeSpan ResponseTimeout = TimeSpan.FromSeconds(30);
-
-    private readonly Process process;
     private readonly Stream input;
     private readonly Stream output;
+
+    private readonly Process process;
     private readonly Task<string> standardError;
 
     public BinkOracleSession(string x86Dotnet, string oracle, string runtime)
@@ -24,7 +24,7 @@ internal sealed class BinkOracleSession : IDisposable
             CreateNoWindow = true,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
-            RedirectStandardError = true,
+            RedirectStandardError = true
         };
         start.ArgumentList.Add(oracle);
         start.ArgumentList.Add("--framed");
@@ -32,10 +32,24 @@ internal sealed class BinkOracleSession : IDisposable
         start.ArgumentList.Add(runtime);
 
         process = Process.Start(start) ??
-            throw new InvalidOperationException("Could not start the developer-only Bink oracle.");
+                  throw new InvalidOperationException("Could not start the developer-only Bink oracle.");
         input = process.StandardInput.BaseStream;
         output = process.StandardOutput.BaseStream;
         standardError = process.StandardError.ReadToEndAsync();
+    }
+
+    public void Dispose()
+    {
+        input.Dispose();
+        if (!process.WaitForExit(5_000))
+        {
+            process.Kill(true);
+            process.WaitForExit();
+        }
+
+        output.Dispose();
+        _ = standardError.GetAwaiter().GetResult();
+        process.Dispose();
     }
 
     public OracleBinkImage Decode(ReadOnlySpan<byte> bink)
@@ -78,20 +92,4 @@ internal sealed class BinkOracleSession : IDisposable
                 $"Bink oracle did not answer within {ResponseTimeout.TotalSeconds} seconds.", error);
         }
     }
-
-    public void Dispose()
-    {
-        input.Dispose();
-        if (!process.WaitForExit(5_000))
-        {
-            process.Kill(entireProcessTree: true);
-            process.WaitForExit();
-        }
-
-        output.Dispose();
-        _ = standardError.GetAwaiter().GetResult();
-        process.Dispose();
-    }
 }
-
-internal sealed record OracleBinkImage(int Width, int Height, byte[] Rgba);

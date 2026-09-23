@@ -1,0 +1,105 @@
+using System.CommandLine;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using AweMultitool.Core.Browsing;
+
+namespace AweMultitool.CLI;
+
+/// <summary>Catalogs cabinet records and exports explicitly selected original payloads as structured JSON.</summary>
+public static class ArchiveBrowseCommand
+{
+    /// <summary>Registers exact record selection; the existing archive extraction verb is unchanged.</summary>
+    public static Command Create()
+    {
+        var input = new Argument<string>("input") { Description = "InstallShield DATA1.HDR or DATA1.CAB (versions 5 and 7 verified)" };
+        var entries = new Option<string[]>("--entry") { Description = "Exact record identity from the catalog; repeat for multiple records", AllowMultipleArgumentsPerToken = true };
+        var output = new Option<string?>("-o", "--output") { Description = "Export selected originals below this directory; existing files are refused" };
+        var command = new Command("archive-browse", "Browse InstallShield archive records and export explicit identities as JSON");
+        command.Arguments.Add(input);
+        command.Options.Add(entries);
+        command.Options.Add(output);
+        command.SetAction((parse, token) => ExecuteAsync(parse.GetValue(input)!, parse.GetValue(entries) ?? [],
+            parse.GetValue(output), Console.Out, Console.Error, token));
+        return command;
+    }
+
+    /// <summary>Validates all requested identities before writes and reports each export failure independently.</summary>
+    internal static async Task<int> ExecuteAsync(string input, IReadOnlyList<string> identities, string? output,
+        TextWriter standardOutput, TextWriter standardError, CancellationToken cancellationToken)
+    {
+        if (output is not null && identities.Count == 0)
+        {
+            await standardError.WriteLineAsync("--output requires one or more explicit --entry identities from the catalog.");
+            return 2;
+        }
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await using var source = new InstallShieldAssetSource(input);
+            var requested = identities.ToHashSet(StringComparer.Ordinal);
+            var rows = source.Catalog.Where(entry => requested.Count == 0 || requested.Contains(entry.Reference.Path)).ToArray();
+            if (requested.Count > 0 && rows.Length != requested.Count)
+            {
+                await standardError.WriteLineAsync("At least one --entry identity is absent from this cabinet. Use exact records/00000000 identifiers.");
+                return 2;
+            }
+            var json = ToJson(source, rows);
+            var exports = new JsonArray();
+            var failed = false;
+            if (output is not null)
+            {
+                foreach (var reference in rows.Select(entry => entry.Reference))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    try
+                    {
+                        var result = await CabinetExportService.ExportAsync(source, reference, output, cancellationToken);
+                        exports.Add(new JsonObject { ["id"] = result.Identity, ["path"] = result.OutputPath,
+                            ["bytes"] = result.Length, ["sha256"] = result.Sha256, ["error"] = null });
+                    }
+                    catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
+                    {
+                        failed = true;
+                        exports.Add(new JsonObject { ["id"] = reference.Path, ["error"] = ex.Message });
+                    }
+                }
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            json["exports"] = exports;
+            await standardOutput.WriteLineAsync(json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            return failed ? 1 : 0;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return 130; }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            await standardError.WriteLineAsync(ex.Message);
+            return 1;
+        }
+    }
+
+    /// <summary>Uses primitive JSON nodes so trimmed portable publishing preserves all record metadata.</summary>
+    internal static JsonObject ToJson(InstallShieldAssetSource source, IReadOnlyList<CabinetCatalogEntry> entries)
+    {
+        var rows = new JsonArray();
+        foreach (var entry in entries)
+            rows.Add(new JsonObject
+            {
+                ["id"] = entry.Reference.Path, ["index"] = entry.Index, ["originalPath"] = entry.OriginalPath,
+                ["bytes"] = entry.Length, ["storedBytes"] = entry.StoredLength, ["volume"] = entry.Volume,
+                ["offset"] = entry.Offset, ["compressed"] = entry.IsCompressed, ["exportPath"] = entry.ExportPath,
+                ["conflictingPath"] = entry.HasConflictingPath, ["withinReadLimit"] = entry.CanRead
+            });
+        return new JsonObject
+        {
+            ["schemaVersion"] = 1, ["sourceId"] = source.Id, ["headerPath"] = source.HeaderPath,
+            ["headerSha256"] = source.HeaderSha256, ["majorVersion"] = source.MajorVersion,
+            ["totalEntries"] = source.Catalog.Count, ["entries"] = rows,
+            ["capabilities"] = new JsonObject
+            {
+                ["catalog"] = true, ["selectedRawExport"] = true, ["maximumEntryBytes"] = InstallShieldAssetSource.MaximumEntryBytes,
+                ["nestedArchiveBrowsing"] = false, ["spanningPayloads"] = false, ["obfuscatedPayloads"] = false,
+                ["nativeCompanionPreviews"] = false, ["cancellation"] = "Before and after each bounded native decode, and during output copying."
+            }
+        };
+    }
+}

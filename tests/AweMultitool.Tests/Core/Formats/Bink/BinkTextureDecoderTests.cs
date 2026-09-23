@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using AweMultitool.Core.Formats.Bink;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Bink;
 
@@ -202,20 +201,22 @@ public sealed class BinkTextureDecoderTests
         var bink = new byte[length];
         "BIKi"u8.CopyTo(bink);
         Write(bink, 4, checked((uint)bink.Length - 8));
-        Write(bink, 8, 1);      // one frame
+        Write(bink, 8, 1); // one frame
         Write(bink, 12, checked((uint)length - 52)); // largest-frame size
-        Write(bink, 16, 1);     // repeated frame count in BIKi
-        Write(bink, 20, 2);     // width
-        Write(bink, 24, 2);     // height
-        Write(bink, 28, 1);     // frame-rate numerator
-        Write(bink, 32, 1);     // frame-rate denominator
-        Write(bink, 36, 0);     // video flags
-        Write(bink, 40, 0);     // audio tracks
-        Write(bink, 44, 53);    // frame offset 52, low bit marks a key frame
+        Write(bink, 16, 1); // repeated frame count in BIKi
+        Write(bink, 20, 2); // width
+        Write(bink, 24, 2); // height
+        Write(bink, 28, 1); // frame-rate numerator
+        Write(bink, 32, 1); // frame-rate denominator
+        Write(bink, 36, 0); // video flags
+        Write(bink, 40, 0); // audio tracks
+        Write(bink, 44, 53); // frame offset 52, low bit marks a key frame
         Write(bink, 48, checked((uint)length)); // terminal frame index
         return bink;
     }
 
-    private static void Write(Span<byte> destination, int offset, uint value) =>
+    private static void Write(Span<byte> destination, int offset, uint value)
+    {
         BinaryPrimitives.WriteUInt32LittleEndian(destination[offset..], value);
+    }
 }

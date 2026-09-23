@@ -2,25 +2,6 @@ using AweMultitool.Core.Formats.Mesh.Conversion;
 
 namespace AweMultitool.Core.Formats.Granny;
 
-/// <summary>Why one reflected Granny texture can or cannot be exported by the managed app.</summary>
-public enum GrannyTextureExportKind
-{
-    Decoded,
-    ProprietaryBink,
-    Unsupported,
-}
-
-/// <summary>
-/// One export slot. Granny 2 retains the reflected one-based source ordinal even when a slot is
-/// skipped; a built Granny 1 document uses its compact decoded-texture order.
-/// </summary>
-public sealed record GrannyTextureExportItem(
-    int Ordinal,
-    string? SourceName,
-    int? Encoding,
-    GrannyTextureExportKind Kind,
-    ModelTexture? Texture);
-
 /// <summary>Enumerates and writes Granny textures without invoking proprietary runtime callbacks.</summary>
 public static class GrannyTextureExporter
 {
@@ -28,17 +9,20 @@ public static class GrannyTextureExporter
     public static IReadOnlyList<GrannyTextureExportItem> FromDocument(ModelDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        return [.. document.Textures.Select((texture, index) => new GrannyTextureExportItem(
-            index + 1,
-            texture.Name,
-            Encoding: null,
-            GrannyTextureExportKind.Decoded,
-            texture))];
+        return
+        [
+            .. document.Textures.Select((texture, index) => new GrannyTextureExportItem(
+                index + 1,
+                texture.Name,
+                null,
+                GrannyTextureExportKind.Decoded,
+                texture))
+        ];
     }
 
     /// <summary>
-    /// Every reflected Granny 2 texture. Raw and S3TC are decoded; encoding 3 is reported as
-    /// proprietary Bink and deliberately left untouched; any other encoding is unsupported.
+    ///     Every reflected Granny 2 texture. Raw and S3TC are decoded; encoding 3 is reported as
+    ///     proprietary Bink and deliberately left untouched; any other encoding is unsupported.
     /// </summary>
     public static IReadOnlyList<GrannyTextureExportItem> FromGranny2(Gr2TypeTree tree)
     {
@@ -72,8 +56,8 @@ public static class GrannyTextureExporter
             }
 
             var texture = Gr2TextureDecoder.Decode(source, $"texture{ordinal}") ??
-                throw new InvalidDataException(
-                    $"Texture {ordinal} uses supported encoding {encoding} but did not decode.");
+                          throw new InvalidDataException(
+                              $"Texture {ordinal} uses supported encoding {encoding} but did not decode.");
             result.Add(new GrannyTextureExportItem(
                 ordinal, sourceName, encoding, GrannyTextureExportKind.Decoded, texture));
         }

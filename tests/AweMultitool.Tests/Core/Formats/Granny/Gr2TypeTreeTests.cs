@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using AweMultitool.Core.Formats.Granny;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
@@ -23,7 +22,7 @@ public sealed class Gr2TypeTreeTests
 
         var point = Assert.IsType<Gr2Object>(tree.RootObject["Point"].ReadObject());
         Assert.Equal(1.5f, point["X"].ReadSingle());
-        Assert.Equal(5, point["Flags"].ReadUInt16(0));
+        Assert.Equal(5, point["Flags"].ReadUInt16());
         Assert.Equal(9, point["Flags"].ReadUInt16(1));
 
         var direct = tree.RootObject["Items"].ReadObjects();
@@ -73,7 +72,7 @@ public sealed class Gr2TypeTreeTests
                     first,
                     [new Gr2Relocation(0, new Gr2Address(1, 0))],
                     [new Gr2Marshalling(1, 0, new Gr2Address(1, 0))]),
-                Section(1, second, []),
+                Section(1, second, [])
             ],
             new Gr2Address(0, 0),
             new Gr2Address(0, 0));
@@ -127,7 +126,7 @@ public sealed class Gr2TypeTreeTests
         var data = new byte[1_024];
         var expectedSizes = new[]
         {
-            4, 8, 8, 8, 8, 12, 4, 68, 4, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 2, 4,
+            4, 8, 8, 8, 8, 12, 4, 68, 4, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 2, 4
         };
         for (var index = 0; index < expectedSizes.Length; index++)
         {
@@ -135,7 +134,7 @@ public sealed class Gr2TypeTreeTests
             if (index >= 3)
             {
                 // +8 is unused for dynamic/scalar kinds and may retain a stale native value.
-                Write(data, (index * 32) + 8, 0x1fb030b8);
+                Write(data, index * 32 + 8, 0x1fb030b8);
             }
         }
 
@@ -155,7 +154,7 @@ public sealed class Gr2TypeTreeTests
     public void InlineMemberLayoutIgnoresArrayWidthLikeBothShippedRuntimes()
     {
         var data = new byte[256];
-        WriteMember(data, 0, Gr2MemberType.Inline, arrayWidth: 3);
+        WriteMember(data, 0, Gr2MemberType.Inline, 3);
         WriteMember(data, 32, Gr2MemberType.End);
         WriteMember(data, 64, Gr2MemberType.Real32);
         WriteMember(data, 96, Gr2MemberType.End);
@@ -223,9 +222,9 @@ public sealed class Gr2TypeTreeTests
 
         Member(0, Gr2MemberType.UInt32, "Count");
         Member(32, Gr2MemberType.String, "Title");
-        Member(64, Gr2MemberType.Inline, "Point", referenceType: 288);
-        Member(96, Gr2MemberType.ReferenceToArray, "Items", referenceType: 384);
-        Member(128, Gr2MemberType.ArrayOfReferences, "ItemRefs", referenceType: 384);
+        Member(64, Gr2MemberType.Inline, "Point", 288);
+        Member(96, Gr2MemberType.ReferenceToArray, "Items", 384);
+        Member(128, Gr2MemberType.ArrayOfReferences, "ItemRefs", 384);
         Member(160, Gr2MemberType.VariantReference, "Variant");
         Member(192, Gr2MemberType.ReferenceToVariantArray, "Variants");
         Member(224, Gr2MemberType.EmptyReference, "Empty");
@@ -239,20 +238,20 @@ public sealed class Gr2TypeTreeTests
         WriteMember(data, 416, Gr2MemberType.End);
 
         Write(data, 448, 42);
-        Relocate(452, 560);                       // Title
-        WriteSingle(data, 456, 1.5f);             // inline Point
+        Relocate(452, 560); // Title
+        WriteSingle(data, 456, 1.5f); // inline Point
         Write(data, 460, 5);
         WriteUInt16(data, 462, 9);
-        Write(data, 464, 2);                      // direct Items
+        Write(data, 464, 2); // direct Items
         Relocate(468, 512);
-        Write(data, 472, 2);                      // ItemRefs pointer table
+        Write(data, 472, 2); // ItemRefs pointer table
         Relocate(476, 528);
-        Relocate(480, 384);                       // Variant type then object
+        Relocate(480, 384); // Variant type then object
         Relocate(484, 536);
-        Relocate(488, 384);                       // Variant array type, count, data
+        Relocate(488, 384); // Variant array type, count, data
         Write(data, 492, 2);
         Relocate(496, 540);
-        Write(data, 500, 0);                      // EmptyReference
+        Write(data, 500, 0); // EmptyReference
 
         Write(data, 512, 7);
         Write(data, 516, 9);
@@ -299,8 +298,9 @@ public sealed class Gr2TypeTreeTests
     private static Gr2Container Container(
         IReadOnlyList<Gr2Section> sections,
         Gr2Address rootType,
-        Gr2Address rootObject) =>
-        new()
+        Gr2Address rootObject)
+    {
+        return new Gr2Container
         {
             Name = "synthetic.gr2",
             HeaderSize = 0,
@@ -313,15 +313,17 @@ public sealed class Gr2TypeTreeTests
             RootObject = rootObject,
             TypeTag = 0x8000000b,
             ExtraTags = [0u, 0u, 0u, 0u],
-            Sections = sections,
+            Sections = sections
         };
+    }
 
     private static Gr2Section Section(
         int index,
         byte[] data,
         IReadOnlyList<Gr2Relocation> relocations,
-        IReadOnlyList<Gr2Marshalling>? marshalling = null) =>
-        new()
+        IReadOnlyList<Gr2Marshalling>? marshalling = null)
+    {
+        return new Gr2Section
         {
             Index = index,
             Compression = Gr2Compression.None,
@@ -335,8 +337,9 @@ public sealed class Gr2TypeTreeTests
             Relocations = relocations,
             MarshallingOffset = 0,
             Marshalling = marshalling ?? [],
-            Data = data,
+            Data = data
         };
+    }
 
     private static void WriteMember(
         byte[] data, int offset, Gr2MemberType type, int arrayWidth = 0)
@@ -356,12 +359,18 @@ public sealed class Gr2TypeTreeTests
         return text.Length + 1;
     }
 
-    private static void WriteSingle(byte[] data, int offset, float value) =>
+    private static void WriteSingle(byte[] data, int offset, float value)
+    {
         Write(data, offset, BitConverter.SingleToUInt32Bits(value));
+    }
 
-    private static void WriteUInt16(byte[] data, int offset, ushort value) =>
+    private static void WriteUInt16(byte[] data, int offset, ushort value)
+    {
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset), value);
+    }
 
-    private static void Write(byte[] data, int offset, uint value) =>
+    private static void Write(byte[] data, int offset, uint value)
+    {
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
+    }
 }

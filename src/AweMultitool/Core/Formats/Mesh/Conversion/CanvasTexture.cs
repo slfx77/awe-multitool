@@ -6,14 +6,14 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>Turns an image from any store into a texture the model pipeline can carry.</summary>
 /// <remarks>
-/// This is the seam between <see cref="ITextureSource"/>, which knows how to get pixels, and
-/// <see cref="ModelDocument"/>, which carries them. It lives on the mesh side so that
-/// <c>Core.Formats.Canvas</c> keeps no dependency on <c>Core.Formats.Mesh</c> — today that edge runs
-/// one way only, and it is worth keeping that way.
+///     This is the seam between <see cref="ITextureSource" />, which knows how to get pixels, and
+///     <see cref="ModelDocument" />, which carries them. It lives on the mesh side so that
+///     <c>Core.Formats.Canvas</c> keeps no dependency on <c>Core.Formats.Mesh</c> — today that edge runs
+///     one way only, and it is worth keeping that way.
 /// </remarks>
 public static class CanvasTexture
 {
-    /// <summary>Decodes one <c>Canv</c> chunk to a PNG-backed <see cref="ModelTexture"/>.</summary>
+    /// <summary>Decodes one <c>Canv</c> chunk to a PNG-backed <see cref="ModelTexture" />.</summary>
     public static ModelTexture Create(ReadOnlySpan<byte> container, ArchiveEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -35,7 +35,7 @@ public static class CanvasTexture
             Width = encoded.Width,
             Height = encoded.Height,
             HasTransparency = encoded.HasTransparency,
-            HasSoftAlpha = encoded.HasSoftAlpha,
+            HasSoftAlpha = encoded.HasSoftAlpha
         };
     }
 }

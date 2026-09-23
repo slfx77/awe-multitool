@@ -1,7 +1,8 @@
 import struct, os
 import pe
+from _paths import DATA1
 
-D = r'c:\Users\mmc99\source\repos\AweMultitool\Sample\Builds\Jimmy Neutron Boy Genius (2001-10-1, PC - Final)\DATA1'
+D = DATA1
 
 def cstr(b, off, maxlen=128):
     end = b.find(b'\0', off, off + maxlen)

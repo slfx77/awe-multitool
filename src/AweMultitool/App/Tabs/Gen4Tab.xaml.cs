@@ -1,3 +1,5 @@
+using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.WinUI.Images;
 using System.Collections.ObjectModel;
 using AweMultitool.Core.Formats.Gen4;
 using Microsoft.UI.Xaml;
@@ -6,21 +8,21 @@ using Microsoft.UI.Xaml.Controls;
 namespace AweMultitool;
 
 /// <summary>
-/// Browses Nighty Nightmare's generation-4 level files and previews their fixed walk-grid raster.
+///     Browses Nighty Nightmare's generation-4 level files and previews their fixed walk-grid raster.
 /// </summary>
 public sealed partial class Gen4Tab : UserControl, IDisposable
 {
+    private readonly ExportRun _export;
+    private readonly LatestOnlyJob _renderJob = new();
     private readonly ObservableCollection<ListRow> _rows = [];
     private readonly LatestOnlyJob _scanJob = new();
-    private readonly LatestOnlyJob _renderJob = new();
-    private readonly ExportRun _export;
-
-    private IReadOnlyList<Gen4LevelEntry> _entries = [];
-    private Gen4LevelEntry? _selected;
-    private string? _root;
     private bool _constructed;
     private bool _disposed;
+
+    private IReadOnlyList<Gen4LevelEntry> _entries = [];
     private SharedFolderBinding? _folder;
+    private string? _root;
+    private Gen4LevelEntry? _selected;
 
     public Gen4Tab()
     {
@@ -54,7 +56,7 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
         {
             PanelSelector.SelectedItem = DetailsPanelItem;
             _ = new PanelWidthClamp(ContentColumnsGrid, FilesColumn, PreviewColumn, SidePanelColumn);
-            Preview.SetPlaceholder("Select a generation-4 level to preview its walk grid.");
+            Preview.SetPlaceholderKey("Viewer.IdleGrid");
 
             _folder = new SharedFolderBinding(
                 this, nameof(Gen4Tab), path => FolderText.Text = path, LoadAsync);
@@ -81,7 +83,7 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
         }
     }
 
-    private Task LoadAsync(string root)
+    private Task LoadAsync(string root, CancellationToken cancellationToken)
     {
         _renderJob.Cancel();
         _export.Cancel();
@@ -92,13 +94,13 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
         ExportSelectedButton.IsEnabled = false;
         ExportAllButton.IsEnabled = false;
         Preview.Clear();
-        Preview.SetPlaceholder("Select a generation-4 level to preview its walk grid.");
+        Preview.SetPlaceholderKey("Viewer.IdleGrid");
         ResetDetails();
-        TabChrome.SetStatus("Scanning for generation-4 levels…");
+        TabChrome.SetStatusResource("Status.Gen4Tabxaml.1");
 
         return _scanJob.RunAsync(
             token => Scan(root, token),
-            entries => ShowCatalog(root, entries));
+            entries => ShowCatalog(root, entries), cancellationToken);
     }
 
     private static List<Gen4LevelEntry> Scan(
@@ -130,7 +132,7 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
                         : $"{area} · {document.Name}",
                     ObjectCount = document.Objects.Count,
                     PropertyCount = document.Objects.Sum(entity => entity.Properties.Count),
-                    HasWalkGrid = document.HasWalkGrid,
+                    HasWalkGrid = document.HasWalkGrid
                 });
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -156,15 +158,13 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
                 Entry = entry,
                 DisplayName = entry.DisplayName,
                 Summary = $"{entry.ObjectCount:N0} object(s) · " +
-                          (entry.HasWalkGrid ? "marked grid" : "empty grid"),
+                          (entry.HasWalkGrid ? "marked grid" : "empty grid")
             });
         }
 
         var marked = entries.Count(entry => entry.HasWalkGrid);
         ExportAllButton.IsEnabled = marked > 0;
-        TabChrome.SetStatus(
-            $"Found {entries.Count} generation-4 level(s): {marked} marked grid(s), " +
-            $"{entries.Count - marked} empty.");
+        TabChrome.SetStatusResource("Status.Gen4Tabxaml.2", entries.Count, marked, entries.Count - marked);
     }
 
     private async void FileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -196,7 +196,7 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
                 _selected = null;
                 ExportSelectedButton.IsEnabled = false;
                 Preview.Clear();
-                Preview.SetPlaceholder("Select a generation-4 level to preview its walk grid.");
+                Preview.SetPlaceholderKey("Viewer.IdleGrid");
                 ResetDetails();
                 return;
             }
@@ -245,7 +245,7 @@ public sealed partial class Gen4Tab : UserControl, IDisposable
         if (render.Grid.MarkedCells == 0 && render.Grid.ObjectMarkers.Count == 0)
         {
             Preview.Clear();
-            Preview.SetPlaceholder("This level writes an empty 512 × 512 walk grid.");
+            Preview.SetPlaceholderKey("Viewer.EmptyGrid");
         }
         else
         {

@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
-using AweMultitool.Tests.Helpers;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
@@ -13,8 +12,8 @@ public sealed class GrannyModelLoaderTests(TestPaths paths)
     {
         var exception = Assert.Throws<ArgumentException>(() => GrannyModelLoader.Load(
             "not-present.grn",
-            animateOwnAnimation: true,
-            animationPath: "not-present.gr2"));
+            true,
+            "not-present.gr2"));
 
         Assert.Contains("cannot use", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -36,14 +35,14 @@ public sealed class GrannyModelLoaderTests(TestPaths paths)
         Assert.True(info.HasOwnAnimation);
 
         var still = GrannyModelLoader.Load(path, textures);
-        var animated = GrannyModelLoader.Load(path, textures, animateOwnAnimation: true);
+        var animated = GrannyModelLoader.Load(path, textures, true);
 
         Assert.NotNull(still);
         Assert.Empty(still.SkeletalAnimations);
         Assert.NotNull(animated);
         Assert.Single(animated.SkeletalAnimations);
         Assert.Throws<InvalidDataException>(() => GrannyModelLoader.Load(
-            basePath, textures, animateOwnAnimation: true));
+            basePath, textures, true));
     }
 
     [CorpusFact]
@@ -76,9 +75,9 @@ public sealed class GrannyModelLoaderTests(TestPaths paths)
     }
 
     /// <summary>
-    /// The browser's structural probe and the complete builders agree for every well-formed file,
-    /// so scanning cannot silently omit a valid untextured model or offer an animation-only helper.
-    /// Malformed model inputs are intentionally outside this equality gate.
+    ///     The browser's structural probe and the complete builders agree for every well-formed file,
+    ///     so scanning cannot silently omit a valid untextured model or offer an animation-only helper.
+    ///     Malformed model inputs are intentionally outside this equality gate.
     /// </summary>
     [CorpusFact]
     public void InspectMatchesTheBuildersAcrossTheGrannyCorpus()
@@ -107,7 +106,7 @@ public sealed class GrannyModelLoaderTests(TestPaths paths)
                 if (info.IsGranny2 || info.HasModel != hasDocument)
                 {
                     mismatches.Add($"{build.Game}|{Path.GetRelativePath(build.InstalledDir, path)}|" +
-                        $"inspect={info.HasModel}|build={hasDocument}");
+                                   $"inspect={info.HasModel}|build={hasDocument}");
                 }
             }
         }
@@ -135,10 +134,10 @@ public sealed class GrannyModelLoaderTests(TestPaths paths)
                     continue;
                 }
 
-                if (!info.IsGranny2 || info.HasModel != (document is not null))
+                if (!info.IsGranny2 || info.HasModel != document is not null)
                 {
                     mismatches.Add($"{build.Game}|{Path.GetRelativePath(build.InstalledDir, path)}|" +
-                        $"inspect={info.HasModel}|build={document is not null}");
+                                   $"inspect={info.HasModel}|build={document is not null}");
                 }
             }
         }

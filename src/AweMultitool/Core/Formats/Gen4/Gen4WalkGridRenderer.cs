@@ -1,59 +1,20 @@
-using System.Collections.ObjectModel;
 using System.Numerics;
 using AweMultitool.Core.Formats.Canvas;
 
 namespace AweMultitool.Core.Formats.Gen4;
 
-/// <summary>The smallest row-major rectangle containing every marked walk-grid cell.</summary>
-public readonly record struct Gen4WalkGridBounds(int X, int Y, int Width, int Height)
-{
-    public int Right => X + Width - 1;
-
-    public int Bottom => Y + Height - 1;
-}
-
-/// <summary>One integer cell addressed by the engine, in stored column/row order.</summary>
-public readonly record struct Gen4GridCell(int Column, int Row);
-
-/// <summary>One 3D level object projected onto the walk-grid raster.</summary>
-public sealed record Gen4ObjectMarker(
-    LevelObject Entity,
-    Vector3 WorldPosition,
-    Vector2 GridPosition,
-    Gen4GridCell Cell);
-
-/// <summary>A rendered generation-4 walk grid and the measurements made during the same pass.</summary>
-public sealed record Gen4WalkGridRender
-{
-    public required CanvasImage Image { get; init; }
-
-    /// <summary>One count for each possible byte value, indexed by that value.</summary>
-    public required ReadOnlyCollection<int> CellCounts { get; init; }
-
-    /// <summary>The bounds of all nonzero cells, or <see langword="null"/> for an empty grid.</summary>
-    public Gen4WalkGridBounds? MarkedBounds { get; init; }
-
-    public int MarkedCells { get; init; }
-
-    /// <summary>Nonzero cells outside the corpus's known values 1 through 4.</summary>
-    public int UnknownCells { get; init; }
-
-    /// <summary>The projected 3D objects drawn over this image, empty for a raw grid render.</summary>
-    public required ReadOnlyCollection<Gen4ObjectMarker> ObjectMarkers { get; init; }
-}
-
 /// <summary>
-/// Turns Nighty Nightmare's fixed 512×512 byte raster into the transparent colour overlay shared by
-/// the CLI and GUI.
+///     Turns Nighty Nightmare's fixed 512×512 byte raster into the transparent colour overlay shared by
+///     the CLI and GUI.
 /// </summary>
 /// <remarks>
-/// Storage is displayed row-major without a flip: byte <c>y*512+x</c> becomes pixel <c>(x,y)</c>.
-/// The engine starts activation slot zero inactive and slots 1 through 9 active; the corpus stores
-/// only groups zero through 4 and its scripts toggle groups 1 through 4 with
-/// <c>SETCOLLISIONGRID</c>. The colours are categorical display choices, not engine colours. Other
-/// nonzero values are magenta so newly observed data stays visible. Optional object
-/// markers show authored initial positions only: scripts can move them, and a marker does not claim
-/// that its object queries or belongs to the collision group beneath it.
+///     Storage is displayed row-major without a flip: byte <c>y*512+x</c> becomes pixel <c>(x,y)</c>.
+///     The engine starts activation slot zero inactive and slots 1 through 9 active; the corpus stores
+///     only groups zero through 4 and its scripts toggle groups 1 through 4 with
+///     <c>SETCOLLISIONGRID</c>. The colours are categorical display choices, not engine colours. Other
+///     nonzero values are magenta so newly observed data stays visible. Optional object
+///     markers show authored initial positions only: scripts can move them, and a marker does not claim
+///     that its object queries or belongs to the collision group beneath it.
 /// </remarks>
 public static class Gen4WalkGridRenderer
 {
@@ -90,8 +51,10 @@ public static class Gen4WalkGridRenderer
     }
 
     /// <summary>Renders exactly one 512×512 grid.</summary>
-    public static Gen4WalkGridRender Render(ReadOnlySpan<byte> cells) =>
-        Render(cells, CancellationToken.None);
+    public static Gen4WalkGridRender Render(ReadOnlySpan<byte> cells)
+    {
+        return Render(cells, CancellationToken.None);
+    }
 
     /// <summary>Renders exactly one 512×512 grid while observing cancellation between rows.</summary>
     public static Gen4WalkGridRender Render(
@@ -119,7 +82,7 @@ public static class Gen4WalkGridRenderer
 
             for (var x = 0; x < LevelDocument.WalkGridSide; x++)
             {
-                var index = (y * LevelDocument.WalkGridSide) + x;
+                var index = y * LevelDocument.WalkGridSide + x;
                 var value = cells[index];
                 counts[value]++;
 
@@ -156,23 +119,26 @@ public static class Gen4WalkGridRenderer
             MarkedBounds = marked == 0
                 ? null
                 : new Gen4WalkGridBounds(
-                    minX, minY, (maxX - minX) + 1, (maxY - minY) + 1),
+                    minX, minY, maxX - minX + 1, maxY - minY + 1),
             MarkedCells = marked,
             UnknownCells = unknown,
-            ObjectMarkers = Array.AsReadOnly(Array.Empty<Gen4ObjectMarker>()),
+            ObjectMarkers = Array.AsReadOnly(Array.Empty<Gen4ObjectMarker>())
         };
     }
 
     /// <summary>
-    /// Projects world X/Y onto fractional stored grid column/row using the recovered runtime lookup.
-    /// Z is vertical and does not enter the map.
+    ///     Projects world X/Y onto fractional stored grid column/row using the recovered runtime lookup.
+    ///     Z is vertical and does not enter the map.
     /// </summary>
-    public static Vector2 WorldToGrid(Vector2 world) => new(
-        WorldOriginCell - (world.Y / WorldUnitsPerCell),
-        WorldOriginCell + (world.X / WorldUnitsPerCell));
+    public static Vector2 WorldToGrid(Vector2 world)
+    {
+        return new Vector2(
+            WorldOriginCell - (world.Y / WorldUnitsPerCell),
+            WorldOriginCell + (world.X / WorldUnitsPerCell));
+    }
 
     /// <summary>
-    /// Converts world X/Y to the exact integer cell selected by the engine's truncating lookup.
+    ///     Converts world X/Y to the exact integer cell selected by the engine's truncating lookup.
     /// </summary>
     public static Gen4GridCell WorldToCell(Vector2 world)
     {
@@ -187,20 +153,26 @@ public static class Gen4WalkGridRenderer
     }
 
     /// <summary>Maps a fractional stored grid column/row back to world X/Y.</summary>
-    public static Vector2 GridToWorld(Vector2 grid) => new(
-        WorldUnitsPerCell * (grid.Y - WorldOriginCell),
-        WorldUnitsPerCell * (WorldOriginCell - grid.X));
+    public static Vector2 GridToWorld(Vector2 grid)
+    {
+        return new Vector2(
+            WorldUnitsPerCell * (grid.Y - WorldOriginCell),
+            WorldUnitsPerCell * (WorldOriginCell - grid.X));
+    }
 
     /// <summary>The stable display colour for one stored cell value, as straight RGBA.</summary>
-    public static (byte R, byte G, byte B, byte A) Color(byte cell) => cell switch
+    public static (byte R, byte G, byte B, byte A) Color(byte cell)
     {
-        0 => (0x00, 0x00, 0x00, 0x00),
-        1 => (0x4C, 0xAF, 0x50, 0xFF),
-        2 => (0xFF, 0xC1, 0x07, 0xFF),
-        3 => (0xF4, 0x43, 0x36, 0xFF),
-        4 => (0x21, 0x96, 0xF3, 0xFF),
-        _ => (0x9C, 0x27, 0xB0, 0xFF),
-    };
+        return cell switch
+        {
+            0 => (0x00, 0x00, 0x00, 0x00),
+            1 => (0x4C, 0xAF, 0x50, 0xFF),
+            2 => (0xFF, 0xC1, 0x07, 0xFF),
+            3 => (0xF4, 0x43, 0x36, 0xFF),
+            4 => (0x21, 0x96, 0xF3, 0xFF),
+            _ => (0x9C, 0x27, 0xB0, 0xFF)
+        };
+    }
 
     private static Gen4WalkGridRender AddObjectMarkers(
         Gen4WalkGridRender grid,
@@ -256,7 +228,7 @@ public static class Gen4WalkGridRenderer
         return grid with
         {
             Image = grid.Image with { Rgba = rgba },
-            ObjectMarkers = Array.AsReadOnly(markers.ToArray()),
+            ObjectMarkers = Array.AsReadOnly(markers.ToArray())
         };
     }
 
@@ -267,7 +239,7 @@ public static class Gen4WalkGridRenderer
             return;
         }
 
-        var offset = ((y * LevelDocument.WalkGridSide) + x) * 4;
+        var offset = (y * LevelDocument.WalkGridSide + x) * 4;
         rgba[offset] = r;
         rgba[offset + 1] = g;
         rgba[offset + 2] = b;

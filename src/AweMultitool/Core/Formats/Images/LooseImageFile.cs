@@ -1,43 +1,25 @@
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Canvas;
 using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats;
+using SixLabors.ImageSharp.Formats.Png;
+using SixLabors.ImageSharp.Formats.Tga;
 using SixLabors.ImageSharp.PixelFormats;
 
 namespace AweMultitool.Core.Formats.Images;
 
 /// <summary>
-/// An image in the form its store already held it, plus the two facts a material needs.
-/// </summary>
-/// <param name="Png">
-/// PNG bytes. For a loose PNG these are the file's own bytes untouched, so the decode the model
-/// pipeline would otherwise pay for never happens.
-/// </param>
-/// <param name="HasTransparency">
-/// Measured, not declared: some pixel is not fully opaque. Assuming it instead costs a texture its
-/// anti-aliasing, because alpha testing cannot anti-alias.
-/// </param>
-/// <param name="HasSoftAlpha">
-/// Measured: some pixel's alpha is strictly between 0 and 255. False for every OMT canvas by
-/// construction, and that is the difference between a texture that alpha-tests correctly and one
-/// that must blend.
-/// </param>
-public sealed record EncodedTexture(
-    byte[] Png, int Width, int Height, bool HasTransparency, bool HasSoftAlpha);
-
-/// <summary>
-/// Reads a loose image file in any format the corpus ships.
+///     Reads a loose image file in any format the corpus ships.
 /// </summary>
 /// <remarks>
-/// <para>
-/// The format is sniffed, never taken from the extension, for two reasons both drawn from real
-/// files: <c>png/yokspy.png</c> is a Windows bitmap under a <c>.png</c> name, and generation 3
-/// renames ordinary JPEG and Targa to <c>.sbg</c> and <c>.sba</c>.
-/// </para>
-/// <para>
-/// ImageSharp reads every format in the corpus except DDS, which <see cref="DdsFile"/> covers, so
-/// this class is a branch and no codec of its own.
-/// </para>
+///     <para>
+///         The format is sniffed, never taken from the extension, for two reasons both drawn from real
+///         files: <c>png/yokspy.png</c> is a Windows bitmap under a <c>.png</c> name, and generation 3
+///         renames ordinary JPEG and Targa to <c>.sbg</c> and <c>.sba</c>.
+///     </para>
+///     <para>
+///         ImageSharp reads every format in the corpus except DDS, which <see cref="DdsFile" /> covers, so
+///         this class is a branch and no codec of its own.
+///     </para>
 /// </remarks>
 public static class LooseImageFile
 {
@@ -65,7 +47,7 @@ public static class LooseImageFile
     }
 
     /// <summary>
-    /// Header facts only, or null when nothing will identify the file.
+    ///     Header facts only, or null when nothing will identify the file.
     /// </summary>
     public static CanvasInfo? Identify(string path)
     {
@@ -84,18 +66,59 @@ public static class LooseImageFile
             }
 
             var identified = Image.Identify(bytes);
+            var alpha = identified.PixelType.AlphaRepresentation;
+            // Some decoders expose declared alpha only in their format metadata.
+            // CanvasInfo records that header mechanism, not whether decoded pixels actually use it.
+            var transparency = alpha is not (null or PixelAlphaRepresentation.None)
+                ? TransparencyKind.AlphaChannel : TransparencyKind.None;
+            if (identified.Metadata.DecodedImageFormat is PngFormat &&
+                identified.Metadata.TryGetFormatMetadata(PngFormat.Instance, out var png) && png is not null)
+            {
+                var declared = ReadPngTransparency(png);
+                if (declared != TransparencyKind.None) transparency = declared;
+            }
+            else if (alpha is null && identified.Metadata.DecodedImageFormat is TgaFormat &&
+                identified.Metadata.TryGetFormatMetadata(TgaFormat.Instance, out var tga) &&
+                tga is { AlphaChannelBits: > 0 })
+            {
+                transparency = TransparencyKind.AlphaChannel;
+            }
             return new CanvasInfo(
                 identified.Width,
                 identified.Height,
                 identified.PixelType.BitsPerPixel,
-                identified.PixelType.AlphaRepresentation is null or PixelAlphaRepresentation.None
-                    ? TransparencyKind.None
-                    : TransparencyKind.AlphaChannel);
+                transparency);
         }
         catch (Exception ex) when (IsDecodeFailure(ex))
         {
             return null;
         }
+    }
+
+    /// <summary>Reads channel, color-key, and palette transparency from identified PNG metadata without decoding image pixels.</summary>
+    /// <param name="metadata">The metadata supplied by the sniffed PNG decoder.</param>
+    /// <returns>The declared alpha or color-key mechanism, or none when the metadata supplies no transparent entry.</returns>
+    /// <remarks>
+    /// Palette inspection is limited to the decoder's color table, at most 256 entries for valid PNG input.
+    /// The API does not distinguish an all-opaque tRNS table from an absent tRNS chunk; both supply no transparent entry.
+    /// </remarks>
+    private static TransparencyKind ReadPngTransparency(PngMetadata metadata)
+    {
+        if (metadata.ColorType is PngColorType.RgbWithAlpha or PngColorType.GrayscaleWithAlpha)
+            return TransparencyKind.AlphaChannel;
+        if (metadata.ColorType is PngColorType.Rgb or PngColorType.Grayscale && metadata.TransparentColor is not null)
+            return TransparencyKind.ColorKey;
+        if (metadata.ColorType != PngColorType.Palette || metadata.ColorTable is not { } palette)
+            return TransparencyKind.None;
+
+        var transparency = TransparencyKind.None;
+        foreach (var color in palette.Span)
+        {
+            var alpha = color.ToPixel<Rgba32>().A;
+            if (alpha is > 0 and < 255) return TransparencyKind.AlphaChannel;
+            if (alpha == 0) transparency = TransparencyKind.ColorKey;
+        }
+        return transparency;
     }
 
     /// <summary>PNG bytes, passed through untouched when the file already is one.</summary>
@@ -139,21 +162,23 @@ public static class LooseImageFile
     }
 
     /// <summary>
-    /// Whether an exception means "these bytes are not a readable image" rather than a defect.
+    ///     Whether an exception means "these bytes are not a readable image" rather than a defect.
     /// </summary>
     /// <remarks>
-    /// ImageSharp's <see cref="UnknownImageFormatException"/> and
-    /// <see cref="InvalidImageContentException"/> derive from <see cref="ImageFormatException"/>,
-    /// which derives from <see cref="Exception"/> and from nothing else this codebase catches.
-    /// Spelling that out once, here, is what stops a catch filter elsewhere from silently missing
-    /// them — which is exactly what happened in <c>GameTextureLibrary</c>, where one Paint Shop Pro
-    /// file under a <c>.png</c> name ended every mesh conversion.
+    ///     ImageSharp's <see cref="UnknownImageFormatException" /> and
+    ///     <see cref="InvalidImageContentException" /> derive from <see cref="ImageFormatException" />,
+    ///     which derives from <see cref="Exception" /> and from nothing else this codebase catches.
+    ///     Spelling that out once, here, is what stops a catch filter elsewhere from silently missing
+    ///     them — which is exactly what happened in <c>GameTextureLibrary</c>, where one Paint Shop Pro
+    ///     file under a <c>.png</c> name ended every mesh conversion.
     /// </remarks>
-    public static bool IsDecodeFailure(Exception exception) =>
-        exception is not ArgumentNullException &&
-        exception is ImageFormatException or InvalidDataException or NotSupportedException
-                  or IOException or UnauthorizedAccessException
-                  or ArgumentException or OverflowException or IndexOutOfRangeException;
+    public static bool IsDecodeFailure(Exception exception)
+    {
+        return exception is not ArgumentNullException &&
+               exception is ImageFormatException or InvalidDataException or NotSupportedException
+                   or IOException or UnauthorizedAccessException
+                   or ArgumentException or OverflowException or IndexOutOfRangeException;
+    }
 
     /// <summary>One pass answering both alpha questions at once.</summary>
     private static (bool Any, bool Soft) MeasureAlpha(byte[] encoded)

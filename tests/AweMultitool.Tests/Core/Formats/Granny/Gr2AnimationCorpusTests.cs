@@ -35,7 +35,7 @@ public sealed class Gr2AnimationCorpusTests(TestPaths paths)
             ["LightsCameraPants|Models/dutchman_show/dutchman_idle2.GR2"] = nonFinite,
             ["LightsCameraPants|Models/dutchman_show/dutchman_idlet1.GR2"] = nonFinite,
             ["LightsCameraPants|Models/dutchman_show/dutchman_idlet2.GR2"] = nonFinite,
-            ["LightsCameraPants|Models/dutchman_show/dutchman_walk.GR2"] = nonFinite,
+            ["LightsCameraPants|Models/dutchman_show/dutchman_walk.GR2"] = nonFinite
         };
         var readableFiles = 0;
         var rejectedFiles = 0;
@@ -222,8 +222,10 @@ public sealed class Gr2AnimationCorpusTests(TestPaths paths)
     }
 
     private static float MaximumAbsolute(
-        float first, float second, float third, float fourth, float fifth, float sixth) =>
-        MathF.Max(
+        float first, float second, float third, float fourth, float fifth, float sixth)
+    {
+        return MathF.Max(
             MathF.Max(MathF.Max(MathF.Abs(first), MathF.Abs(second)), MathF.Abs(third)),
             MathF.Max(MathF.Max(MathF.Abs(fourth), MathF.Abs(fifth)), MathF.Abs(sixth)));
+    }
 }

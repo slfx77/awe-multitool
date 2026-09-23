@@ -5,13 +5,13 @@ using AweMultitool.Core.Formats.Archives;
 namespace AweMultitool.Core.Formats.DiscImage;
 
 /// <summary>
-/// Reads the ISO9660 filesystem out of a CD image, handling both plain 2048-byte-per-sector
-/// <c>.iso</c> files and raw 2352-byte-per-sector <c>.bin</c> dumps.
+///     Reads the ISO9660 filesystem out of a CD image, handling both plain 2048-byte-per-sector
+///     <c>.iso</c> files and raw 2352-byte-per-sector <c>.bin</c> dumps.
 /// </summary>
 /// <remarks>
-/// Raw sectors carry a 12-byte sync pattern and 4-byte header before the user data and 288 bytes of
-/// error correction after it, so Mode 1 payload starts at +16 and Mode 2 at +24. The retail
-/// <c>Jimmy Neutron: Boy Genius</c> disc is a single MODE1/2352 track.
+///     Raw sectors carry a 12-byte sync pattern and 4-byte header before the user data and 288 bytes of
+///     error correction after it, so Mode 1 payload starts at +16 and Mode 2 at +24. The retail
+///     <c>Jimmy Neutron: Boy Genius</c> disc is a single MODE1/2352 track.
 /// </remarks>
 public static class DiscImageArchive
 {
@@ -121,11 +121,13 @@ public static class DiscImageArchive
     }
 
     /// <summary>Resolves a <c>.cue</c> to the binary track it references; other paths pass through.</summary>
-    internal static string ResolveImagePath(string path) =>
-        string.Equals(Path.GetExtension(path), ".cue", StringComparison.OrdinalIgnoreCase)
+    internal static string ResolveImagePath(string path)
+    {
+        return string.Equals(Path.GetExtension(path), ".cue", StringComparison.OrdinalIgnoreCase)
             ? ResolveTrackFile(path)
-                ?? throw new FileNotFoundException($"Cue sheet '{path}' references no readable track file.")
+              ?? throw new FileNotFoundException($"Cue sheet '{path}' references no readable track file.")
             : path;
+    }
 
     private static string? ResolveTrackFile(string cuePath)
     {
@@ -167,7 +169,7 @@ public static class DiscImageArchive
     {
         Span<byte> probe = stackalloc byte[12];
         stream.Position = 0;
-        if (stream.ReadAtLeast(probe, 12, throwOnEndOfStream: false) == 12 &&
+        if (stream.ReadAtLeast(probe, 12, false) == 12 &&
             probe.SequenceEqual(SyncPattern) &&
             stream.Length % RawSectorSize == 0)
         {
@@ -200,7 +202,7 @@ public static class DiscImageArchive
             if (recordLength == 0)
             {
                 // Directory records never straddle a sector boundary; a zero length means padding.
-                position = ((position / UserDataSize) + 1) * UserDataSize;
+                position = (position / UserDataSize + 1) * UserDataSize;
                 continue;
             }
 
@@ -237,7 +239,7 @@ public static class DiscImageArchive
                     Name = name,
                     Directory = path,
                     Size = childLength,
-                    Offset = childExtent, // an LBA, not a byte offset
+                    Offset = childExtent // an LBA, not a byte offset
                 });
             }
 

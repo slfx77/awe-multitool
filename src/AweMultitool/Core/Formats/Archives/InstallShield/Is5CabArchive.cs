@@ -4,14 +4,14 @@ using AweMultitool.Core.BinaryIO;
 namespace AweMultitool.Core.Formats.Archives.InstallShield;
 
 /// <summary>
-/// File-table reader for InstallShield cabinet major version 5. Format specification:
-/// <c>docs/formats/installshield5-cab.md</c>.
+///     File-table reader for InstallShield cabinet major version 5. Format specification:
+///     <c>docs/formats/installshield5-cab.md</c>.
 /// </summary>
 /// <remarks>
-/// Version 5 reaches every file descriptor through the same offset array that carries the directory
-/// names, and its sizes and offsets are 32-bit. Compare <see cref="Is7CabArchive"/>, which is the
-/// same format with a different descriptor layout; the payload codec is shared and lives on
-/// <see cref="InstallShieldCabinet"/>.
+///     Version 5 reaches every file descriptor through the same offset array that carries the directory
+///     names, and its sizes and offsets are 32-bit. Compare <see cref="Is7CabArchive" />, which is the
+///     same format with a different descriptor layout; the payload codec is shared and lives on
+///     <see cref="InstallShieldCabinet" />.
 /// </remarks>
 public static class Is5CabArchive
 {
@@ -56,7 +56,7 @@ public static class Is5CabArchive
         var slots = new int[slotCount];
         for (var i = 0; i < slotCount; i++)
         {
-            slots[i] = (int)BinaryPrimitives.ReadUInt32LittleEndian(header[(tableBase + (i * 4))..]);
+            slots[i] = (int)BinaryPrimitives.ReadUInt32LittleEndian(header[(tableBase + i * 4)..]);
         }
 
         var directories = new string[directoryCount];
@@ -99,7 +99,7 @@ public static class Is5CabArchive
                 Size = expandedSize,
                 CompressedSize = compressedSize,
                 Offset = dataOffset,
-                IsCompressed = (flags & InstallShieldCabinet.FlagCompressed) != 0,
+                IsCompressed = (flags & InstallShieldCabinet.FlagCompressed) != 0
             });
         }
 

@@ -3,61 +3,19 @@ using System.Text;
 
 namespace AweMultitool.Core.Formats.Audio;
 
-/// <summary>Known <c>wFormatTag</c> values; the corpus uses only PCM and one MPEG Layer-3.</summary>
-public enum WaveFormatTag
-{
-    Unknown = 0,
-    Pcm = 0x0001,
-    MsAdpcm = 0x0002,
-    IeeeFloat = 0x0003,
-    ALaw = 0x0006,
-    MuLaw = 0x0007,
-    ImaAdpcm = 0x0011,
-    MpegLayer3 = 0x0055,
-    Extensible = 0xFFFE,
-}
-
-/// <summary>The <c>fmt </c> chunk.</summary>
-public readonly record struct WaveFormat(
-    WaveFormatTag Tag,
-    int Channels,
-    int SampleRate,
-    int ByteRate,
-    int BlockAlign,
-    int BitsPerSample)
-{
-    /// <summary>True when the payload is plain interleaved PCM that any player can render.</summary>
-    public bool IsPcm => Tag == WaveFormatTag.Pcm;
-
-    public string Describe() =>
-        $"{SampleRate} Hz {Channels}ch " +
-        (BitsPerSample > 0 ? $"{BitsPerSample}-bit " : "") +
-        (Tag == WaveFormatTag.Unknown ? "tag ?" : Tag.ToString());
-}
-
-/// <summary>One <c>smpl</c> loop region, in sample frames.</summary>
-public readonly record struct WaveLoop(int Start, int End, int Type, int PlayCount)
-{
-    /// <summary>Zero means "loop forever", which is how every looping cue in this game is authored.</summary>
-    public bool IsInfinite => PlayCount == 0;
-}
-
-/// <summary>One <c>cue </c> marker, in sample frames, with its <c>adtl</c> label when present.</summary>
-public readonly record struct WaveCue(int Id, int Position, string Label);
-
 /// <summary>
-/// Reader for a RIFF WAVE payload — the verbatim contents of an OMT <c>Wave</c> chunk.
+///     Reader for a RIFF WAVE payload — the verbatim contents of an OMT <c>Wave</c> chunk.
 /// </summary>
 /// <remarks>
-/// <para>
-/// <b>RIFF is little-endian</b>, unlike every other structure in this game. The surrounding OMT
-/// container is big-endian, so this is the one reader that must not use
-/// <see cref="BinaryIO.BigEndian"/>.
-/// </para>
-/// <para>
-/// Beyond <c>fmt </c> and <c>data</c> the corpus carries authoring metadata worth surfacing:
-/// <c>smpl</c> loop points on the music, <c>cue </c> markers, and <c>LIST</c>/<c>INFO</c> credits.
-/// </para>
+///     <para>
+///         <b>RIFF is little-endian</b>, unlike every other structure in this game. The surrounding OMT
+///         container is big-endian, so this is the one reader that must not use
+///         <see cref="BinaryIO.BigEndian" />.
+///     </para>
+///     <para>
+///         Beyond <c>fmt </c> and <c>data</c> the corpus carries authoring metadata worth surfacing:
+///         <c>smpl</c> loop points on the music, <c>cue </c> markers, and <c>LIST</c>/<c>INFO</c> credits.
+///     </para>
 /// </remarks>
 public sealed class WaveFile
 {
@@ -80,8 +38,8 @@ public sealed class WaveFile
     public IReadOnlyList<WaveCue> Cues { get; private init; } = [];
 
     /// <summary>
-    /// <c>LIST</c>/<c>INFO</c> tags keyed by their four-character code — <c>ICRD</c> (date),
-    /// <c>IENG</c> (engineer), <c>ISFT</c> (authoring tool), <c>ISBJ</c> (subject).
+    ///     <c>LIST</c>/<c>INFO</c> tags keyed by their four-character code — <c>ICRD</c> (date),
+    ///     <c>IENG</c> (engineer), <c>ISFT</c> (authoring tool), <c>ISBJ</c> (subject).
     /// </summary>
     public IReadOnlyDictionary<string, string> Info { get; private init; } =
         new Dictionary<string, string>(StringComparer.Ordinal);
@@ -90,8 +48,8 @@ public sealed class WaveFile
     public IReadOnlyList<string> ChunkOrder { get; private init; } = [];
 
     /// <summary>
-    /// Playing time. Prefers a <c>fact</c> frame count, then the PCM byte rate; a compressed payload
-    /// without <c>fact</c> cannot be timed from the header alone and yields <see cref="TimeSpan.Zero"/>.
+    ///     Playing time. Prefers a <c>fact</c> frame count, then the PCM byte rate; a compressed payload
+    ///     without <c>fact</c> cannot be timed from the header alone and yields <see cref="TimeSpan.Zero" />.
     /// </summary>
     public TimeSpan Duration
     {
@@ -127,17 +85,21 @@ public sealed class WaveFile
         }
     }
 
-    public static bool IsWave(ReadOnlySpan<byte> data) =>
-        data.Length >= 12 &&
-        data[..4].SequenceEqual("RIFF"u8) &&
-        data.Slice(8, 4).SequenceEqual("WAVE"u8);
+    public static bool IsWave(ReadOnlySpan<byte> data)
+    {
+        return data.Length >= 12 &&
+               data[..4].SequenceEqual("RIFF"u8) &&
+               data.Slice(8, 4).SequenceEqual("WAVE"u8);
+    }
 
     /// <summary>
-    /// Total length declared by the RIFF header, which is 8 bytes less than the file. Used by the
-    /// carver to bound a recovered payload.
+    ///     Total length declared by the RIFF header, which is 8 bytes less than the file. Used by the
+    ///     carver to bound a recovered payload.
     /// </summary>
-    public static long DeclaredLength(ReadOnlySpan<byte> data) =>
-        IsWave(data) ? (long)BinaryPrimitives.ReadUInt32LittleEndian(data[4..]) + 8 : -1;
+    public static long DeclaredLength(ReadOnlySpan<byte> data)
+    {
+        return IsWave(data) ? (long)BinaryPrimitives.ReadUInt32LittleEndian(data[4..]) + 8 : -1;
+    }
 
     public static WaveFile Read(ReadOnlySpan<byte> data)
     {
@@ -196,8 +158,6 @@ public sealed class WaveFile
                 case "LIST":
                     ReadList(body, info, labels);
                     break;
-                default:
-                    break;
             }
 
             // Chunks are word-aligned: an odd body carries a pad byte that is not counted in `size`.
@@ -221,10 +181,13 @@ public sealed class WaveFile
             DataLength = dataLength,
             FactSampleCount = factCount,
             Loops = loops,
-            Cues = [.. cues.Select(cue =>
-                labels.TryGetValue(cue.Id, out var label) ? cue with { Label = label } : cue)],
+            Cues =
+            [
+                .. cues.Select(cue =>
+                    labels.TryGetValue(cue.Id, out var label) ? cue with { Label = label } : cue)
+            ],
             Info = info,
-            ChunkOrder = order,
+            ChunkOrder = order
         };
     }
 
@@ -237,12 +200,12 @@ public sealed class WaveFile
 
         var tag = BinaryPrimitives.ReadUInt16LittleEndian(body);
         return new WaveFormat(
-            Tag: Enum.IsDefined((WaveFormatTag)tag) ? (WaveFormatTag)tag : WaveFormatTag.Unknown,
-            Channels: BinaryPrimitives.ReadUInt16LittleEndian(body[2..]),
-            SampleRate: (int)BinaryPrimitives.ReadUInt32LittleEndian(body[4..]),
-            ByteRate: (int)BinaryPrimitives.ReadUInt32LittleEndian(body[8..]),
-            BlockAlign: BinaryPrimitives.ReadUInt16LittleEndian(body[12..]),
-            BitsPerSample: BinaryPrimitives.ReadUInt16LittleEndian(body[14..]));
+            Enum.IsDefined((WaveFormatTag)tag) ? (WaveFormatTag)tag : WaveFormatTag.Unknown,
+            BinaryPrimitives.ReadUInt16LittleEndian(body[2..]),
+            (int)BinaryPrimitives.ReadUInt32LittleEndian(body[4..]),
+            (int)BinaryPrimitives.ReadUInt32LittleEndian(body[8..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(body[12..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(body[14..]));
     }
 
     /// <summary>Reads the loop table that follows the 36-byte <c>smpl</c> preamble.</summary>
@@ -258,10 +221,10 @@ public sealed class WaveFile
         for (var i = 0; i < count && position + 24 <= body.Length; i++, position += 24)
         {
             loops.Add(new WaveLoop(
-                Start: (int)BinaryPrimitives.ReadUInt32LittleEndian(body[(position + 8)..]),
-                End: (int)BinaryPrimitives.ReadUInt32LittleEndian(body[(position + 12)..]),
-                Type: (int)BinaryPrimitives.ReadUInt32LittleEndian(body[(position + 4)..]),
-                PlayCount: (int)BinaryPrimitives.ReadUInt32LittleEndian(body[(position + 20)..])));
+                (int)BinaryPrimitives.ReadUInt32LittleEndian(body[(position + 8)..]),
+                (int)BinaryPrimitives.ReadUInt32LittleEndian(body[(position + 12)..]),
+                (int)BinaryPrimitives.ReadUInt32LittleEndian(body[(position + 4)..]),
+                (int)BinaryPrimitives.ReadUInt32LittleEndian(body[(position + 20)..])));
         }
     }
 
@@ -278,11 +241,11 @@ public sealed class WaveFile
         for (var i = 0; i < count && position + 24 <= body.Length; i++, position += 24)
         {
             cues.Add(new WaveCue(
-                Id: (int)BinaryPrimitives.ReadUInt32LittleEndian(body[position..]),
+                (int)BinaryPrimitives.ReadUInt32LittleEndian(body[position..]),
                 // Byte 20 is the sample offset within the data chunk; byte 4 is a play-order position
                 // that is only meaningful for segmented streams.
-                Position: (int)BinaryPrimitives.ReadUInt32LittleEndian(body[(position + 20)..]),
-                Label: ""));
+                (int)BinaryPrimitives.ReadUInt32LittleEndian(body[(position + 20)..]),
+                ""));
         }
     }
 

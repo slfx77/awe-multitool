@@ -1,18 +1,16 @@
+using System.Numerics;
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Gen4;
-using AweMultitool.Tests.Helpers;
-using System.Numerics;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Gen4;
 
 /// <summary>
-/// Acceptance gates for the generation-4 entity readers, pinned to the corpus census.
+///     Acceptance gates for the generation-4 entity readers, pinned to the corpus census.
 /// </summary>
 /// <remarks>
-/// The level format states no lengths, so byte-exact consumption is the only integrity check — and
-/// reaching the pinned object total with all sixteen files whole is only possible when the class-tail
-/// dispatch is right, which is what makes these totals a real gate rather than a tautology.
+///     The level format states no lengths, so byte-exact consumption is the only integrity check — and
+///     reaching the pinned object total with all sixteen files whole is only possible when the class-tail
+///     dispatch is right, which is what makes these totals a real gate rather than a tautology.
 /// </remarks>
 public sealed class Gen4CorpusTests(TestPaths paths)
 {
@@ -103,7 +101,7 @@ public sealed class Gen4CorpusTests(TestPaths paths)
             ["star1/patfly"] = new(82, 64, 117, 76),
             ["star1/pathappy"] = new(129, 110, 134, 190),
             ["star2/patbad"] = new(96, 101, 363, 252),
-            ["whale/plankbad"] = new(73, 45, 213, 202),
+            ["whale/plankbad"] = new(73, 45, 213, 202)
         };
         var totals = new int[byte.MaxValue + 1];
         var markedFiles = 0;
@@ -158,7 +156,7 @@ public sealed class Gen4CorpusTests(TestPaths paths)
         {
             ["BLOCKADE"] = 2,
             ["BLOCKADE2"] = 3,
-            ["BLOCKADE3"] = 4,
+            ["BLOCKADE3"] = 4
         };
 
         foreach (var (name, group) in expected)
@@ -166,11 +164,11 @@ public sealed class Gen4CorpusTests(TestPaths paths)
             var entity = Assert.Single(spongebob.Objects, item =>
                 string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
             Assert.True(entity.TryGetPosition(out var world));
-            var cell = Gen4WalkGridRenderer.WorldToCell(new(world.X, world.Y));
+            var cell = Gen4WalkGridRenderer.WorldToCell(new Vector2(world.X, world.Y));
 
             // BLOCKADE2's authored origin sits one cell beside its group-3 raster; the other two
             // land on their exact group. This is still the asymmetric anchor that proves both axes.
-            var observed = spongebob.WalkGrid[(cell.Row * LevelDocument.WalkGridSide) + cell.Column];
+            var observed = spongebob.WalkGrid[cell.Row * LevelDocument.WalkGridSide + cell.Column];
             if (name == "BLOCKADE2")
             {
                 Assert.Contains(group, Neighbours(spongebob.WalkGrid, cell));
@@ -197,7 +195,7 @@ public sealed class Gen4CorpusTests(TestPaths paths)
 
         Assert.True(checkpoint.TryGetPosition(out var world));
         Assert.Equal("250.000000,250.000000,0.000000", checkpoint.Value("SCALE"));
-        var centre = Gen4WalkGridRenderer.WorldToGrid(new(world.X, world.Y));
+        var centre = Gen4WalkGridRenderer.WorldToGrid(new Vector2(world.X, world.Y));
         var nearest = default(Gen4GridCell);
         var nearestDistance = float.MaxValue;
 
@@ -205,7 +203,7 @@ public sealed class Gen4CorpusTests(TestPaths paths)
         {
             for (var column = 0; column < LevelDocument.WalkGridSide; column++)
             {
-                if (patfly.WalkGrid[(row * LevelDocument.WalkGridSide) + column] != 1)
+                if (patfly.WalkGrid[row * LevelDocument.WalkGridSide + column] != 1)
                 {
                     continue;
                 }
@@ -248,7 +246,7 @@ public sealed class Gen4CorpusTests(TestPaths paths)
             ["star2/hud"] = (41, 983),
             ["star2/patbad"] = (1_269, 48_336),
             ["whale/hud"] = (15, 218),
-            ["whale/plankbad"] = (658, 23_926),
+            ["whale/plankbad"] = (658, 23_926)
         };
 
         foreach (var file in build!.Levelfiles)
@@ -273,7 +271,7 @@ public sealed class Gen4CorpusTests(TestPaths paths)
                  column <= Math.Min(LevelDocument.WalkGridSide - 1, centre.Column + 1);
                  column++)
             {
-                yield return grid[(row * LevelDocument.WalkGridSide) + column];
+                yield return grid[row * LevelDocument.WalkGridSide + column];
             }
         }
     }

@@ -1,13 +1,11 @@
 using AweMultitool.Core.Formats.Script;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Script;
 
 /// <summary>
-/// Acceptance gates for the obfuscated script and dialogue tables. The format carries no magic, no
-/// version and no checksum, so exact byte consumption is the only integrity check it has — which is
-/// why these tests assert it per file rather than merely counting lines.
+///     Acceptance gates for the obfuscated script and dialogue tables. The format carries no magic, no
+///     version and no checksum, so exact byte consumption is the only integrity check it has — which is
+///     why these tests assert it per file rather than merely counting lines.
 /// </summary>
 public sealed class ScriptTableCorpusTests(TestPaths paths)
 {
@@ -81,14 +79,14 @@ public sealed class ScriptTableCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Everything the sniffer turns away is a save file, and nothing it turns away is a script.
+    ///     Everything the sniffer turns away is a save file, and nothing it turns away is a script.
     /// </summary>
     /// <remarks>
-    /// Employee of the Month installs a hundred save slots plus a quick save under the same
-    /// extension its scripts use, and Battle for Bikini Bottom installs <c>users.sb3</c>. All 102
-    /// declare no lines and then carry bytes anyway, so the exact-consumption rule rejects them with
-    /// no heuristic — while the five tables that legitimately declare no lines are exactly two bytes
-    /// long and pass.
+    ///     Employee of the Month installs a hundred save slots plus a quick save under the same
+    ///     extension its scripts use, and Battle for Bikini Bottom installs <c>users.sb3</c>. All 102
+    ///     declare no lines and then carry bytes anyway, so the exact-consumption rule rejects them with
+    ///     no heuristic — while the five tables that legitimately declare no lines are exactly two bytes
+    ///     long and pass.
     /// </remarks>
     [CorpusFact]
     public void TheSaveFilesSharingTheScriptExtensionsAreRejected()
@@ -112,12 +110,12 @@ public sealed class ScriptTableCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// The text is Windows-1252, and reverting to Latin-1 would destroy 650 bytes silently.
+    ///     The text is Windows-1252, and reverting to Latin-1 would destroy 650 bytes silently.
     /// </summary>
     /// <remarks>
-    /// Latin-1 maps 0x80-0x9F to C1 control characters, which are invisible — so the line counts
-    /// would stay right while every apostrophe and ellipsis in five games' dialogue disappeared.
-    /// This asserts on the control range specifically, so that regression fails loudly.
+    ///     Latin-1 maps 0x80-0x9F to C1 control characters, which are invisible — so the line counts
+    ///     would stay right while every apostrophe and ellipsis in five games' dialogue disappeared.
+    ///     This asserts on the control range specifically, so that regression fails loudly.
     /// </remarks>
     [CorpusFact]
     public void TypographyDecodesAsWindows1252RatherThanControlCharacters()
@@ -187,8 +185,8 @@ public sealed class ScriptTableCorpusTests(TestPaths paths)
     }
 
     /// <summary>
-    /// Each game contributes the tables and lines it is known to, so a regression that loses one
-    /// game's worth of content cannot hide inside a correct corpus total.
+    ///     Each game contributes the tables and lines it is known to, so a regression that loses one
+    ///     game's worth of content cannot hide inside a correct corpus total.
     /// </summary>
     [CorpusTheory]
     [InlineData(AweGame.EmployeeOfTheMonth, 220, 3002)]

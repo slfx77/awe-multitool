@@ -2,15 +2,9 @@ using AweMultitool.Core.Formats.Mesh.Conversion;
 
 namespace AweMultitool.Core.Formats.Granny;
 
-/// <summary>The Granny generation and inexpensive model facts needed by source browsers.</summary>
-public sealed record GrannyModelInfo(
-    bool IsGranny2,
-    bool HasModel,
-    bool HasOwnAnimation);
-
 /// <summary>
-/// Loads one Granny model into the shared renderer-neutral document, with animation only when the
-/// caller asks for the model's own Granny 1 clip or supplies one exact Granny 2 source file.
+///     Loads one Granny model into the shared renderer-neutral document, with animation only when the
+///     caller asks for the model's own Granny 1 clip or supplies one exact Granny 2 source file.
 /// </summary>
 public static class GrannyModelLoader
 {
@@ -21,14 +15,14 @@ public static class GrannyModelLoader
     private const int GrnTrack = 0x1204;
 
     /// <summary>
-    /// Loads a model and resolves external art from the installed payload containing it.
+    ///     Loads a model and resolves external art from the installed payload containing it.
     /// </summary>
     /// <param name="animateOwnAnimation">
-    /// Plays a Granny 1 file's own self-contained clip. This is invalid for Granny 2, whose
-    /// animation selection is always an explicit file path.
+    ///     Plays a Granny 1 file's own self-contained clip. This is invalid for Granny 2, whose
+    ///     animation selection is always an explicit file path.
     /// </param>
     /// <param name="animationPath">
-    /// An explicitly selected Granny 2 animation file. No sibling is discovered or guessed.
+    ///     An explicitly selected Granny 2 animation file. No sibling is discovered or guessed.
     /// </param>
     public static ModelDocument? Load(
         string modelPath,
@@ -41,7 +35,7 @@ public static class GrannyModelLoader
     }
 
     /// <summary>
-    /// Loads a model while reusing an installed game's texture index across multiple selections.
+    ///     Loads a model while reusing an installed game's texture index across multiple selections.
     /// </summary>
     public static ModelDocument? Load(
         string modelPath,
@@ -70,7 +64,7 @@ public static class GrannyModelLoader
                     modelTree,
                     modelName,
                     textureName => textureLibrary.Resolve(
-                        modelPath, textureName, allowSiblingFallback: false))
+                        modelPath, textureName, false))
                 : BuildAnimatedGranny2(
                     modelTree, modelPath, modelName, animationPath, textureLibrary);
 
@@ -114,8 +108,8 @@ public static class GrannyModelLoader
     }
 
     /// <summary>
-    /// Reads only enough structure to decide whether a source browser should offer the file as a
-    /// model. It does not decode geometry, textures, or animation curves.
+    ///     Reads only enough structure to decide whether a source browser should offer the file as a
+    ///     model. It does not decode geometry, textures, or animation curves.
     /// </summary>
     public static GrannyModelInfo Inspect(string path)
     {
@@ -125,9 +119,9 @@ public static class GrannyModelLoader
         {
             var tree = ParseGranny2(data, path);
             return new GrannyModelInfo(
-                IsGranny2: true,
-                HasModel: HasRenderableGranny2Binding(tree),
-                HasOwnAnimation: false);
+                true,
+                HasRenderableGranny2Binding(tree),
+                false);
         }
 
         if (!GrannyFile.IsGranny(data))
@@ -141,13 +135,13 @@ public static class GrannyModelLoader
         var bones = records.Count(static record => record.Code == GrnBone);
         var tracks = records.Count(static record => record.Code == GrnTrack);
         var hasModel = bones > 0 &&
-            records.Any(static record => record.Code == GrnGeometry) &&
-            records.Any(static record => record.Code == GrnBinding) &&
-            records.Any(static record => record.Code == GrnSurface);
+                       records.Any(static record => record.Code == GrnGeometry) &&
+                       records.Any(static record => record.Code == GrnBinding) &&
+                       records.Any(static record => record.Code == GrnSurface);
         return new GrannyModelInfo(
-            IsGranny2: false,
-            HasModel: hasModel,
-            HasOwnAnimation: hasModel && tracks == bones);
+            false,
+            hasModel,
+            hasModel && tracks == bones);
     }
 
     private static ModelDocument? BuildAnimatedGranny2(
@@ -182,11 +176,13 @@ public static class GrannyModelLoader
             animationTree,
             modelName,
             textureName => textureLibrary.Resolve(
-                modelPath, textureName, allowSiblingFallback: false));
+                modelPath, textureName, false));
     }
 
-    private static Gr2TypeTree ParseGranny2(byte[] data, string path) =>
-        Gr2TypeTree.Parse(Gr2Container.Parse(data, Path.GetFileName(path)));
+    private static Gr2TypeTree ParseGranny2(byte[] data, string path)
+    {
+        return Gr2TypeTree.Parse(Gr2Container.Parse(data, Path.GetFileName(path)));
+    }
 
     private static void ValidateAnimationSelection(
         bool animateOwnAnimation,
@@ -204,14 +200,16 @@ public static class GrannyModelLoader
         }
     }
 
-    private static bool HasAnimationChannels(ModelDocument document) =>
-        document.SkeletalAnimations.Any(clip =>
+    private static bool HasAnimationChannels(ModelDocument document)
+    {
+        return document.SkeletalAnimations.Any(clip =>
             clip.Tracks.Any(track =>
                 track.Translations is { Count: > 0 } ||
                 track.Rotations is { Count: > 0 } ||
                 track.Scales is { Count: > 0 }) ||
             clip.MatrixTracks.Any(track =>
                 track.Times.Count > 0 && track.Matrices.Count > 0));
+    }
 
     private static bool HasRenderableGranny2Binding(Gr2TypeTree tree)
     {
@@ -250,15 +248,17 @@ public static class GrannyModelLoader
         var vertexData = FindMember(mesh, "PrimaryVertexData")?.ReadObject();
         var topology = FindMember(mesh, "PrimaryTopology")?.ReadObject();
         return materials is { Count: > 0 } &&
-            vertexData is not null &&
-            FindMember(vertexData, "Vertices")?.ReadObjects().Count > 0 &&
-            topology is not null &&
-            FindMember(topology, "Groups")?.ReadObjects().Count > 0;
+               vertexData is not null &&
+               FindMember(vertexData, "Vertices")?.ReadObjects().Count > 0 &&
+               topology is not null &&
+               FindMember(topology, "Groups")?.ReadObjects().Count > 0;
     }
 
-    private static Gr2ObjectMember? FindMember(Gr2Object value, string name) =>
-        value.Members.FirstOrDefault(member =>
+    private static Gr2ObjectMember? FindMember(Gr2Object value, string name)
+    {
+        return value.Members.FirstOrDefault(member =>
             string.Equals(member.Definition.Name, name, StringComparison.Ordinal));
+    }
 
     private static string FindInstallRoot(string modelPath)
     {

@@ -3,7 +3,6 @@ using System.Numerics;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Images;
 using AweMultitool.Core.Formats.Mesh.Conversion;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
@@ -22,14 +21,14 @@ public sealed class GrnModelBuilderTests
         var rest = new[]
         {
             new ModelTrs(new Vector3(0, 0, 0), rotation, Vector3.One),
-            new ModelTrs(new Vector3(5, 0, 0), rotation, Vector3.One),
+            new ModelTrs(new Vector3(5, 0, 0), rotation, Vector3.One)
         };
         var tracks = new[]
         {
             Curves(new Vector3(5, 0, 0), rotation),
             // A scaled, sign-flipped quaternion is the same rotation as the first bone's bind.
             Curves(Vector3.Zero, new Quaternion(
-                -rotation.X * 2, -rotation.Y * 2, -rotation.Z * 2, -rotation.W * 2)),
+                -rotation.X * 2, -rotation.Y * 2, -rotation.Z * 2, -rotation.W * 2))
         };
 
         Assert.Equal(Reversed, GrnModelBuilder.MatchTracksToBones(rest, tracks));
@@ -44,8 +43,8 @@ public sealed class GrnModelBuilderTests
 
         var result = GrnModelBuilder.BindRelativeRotation(bind, start, current);
         var expected = Matrix4x4.CreateFromQuaternion(bind) *
-            Matrix4x4.CreateFromQuaternion(Quaternion.Inverse(start)) *
-            Matrix4x4.CreateFromQuaternion(current);
+                       Matrix4x4.CreateFromQuaternion(Quaternion.Inverse(start)) *
+                       Matrix4x4.CreateFromQuaternion(current);
         var actual = Matrix4x4.CreateFromQuaternion(result);
 
         foreach (var axis in Basis)
@@ -64,12 +63,12 @@ public sealed class GrnModelBuilderTests
         var rest = new[]
         {
             new ModelTrs(new Vector3(0, 0, 0), Quaternion.Identity, Vector3.One),
-            new ModelTrs(new Vector3(5, 0, 0), Quaternion.Identity, Vector3.One),
+            new ModelTrs(new Vector3(5, 0, 0), Quaternion.Identity, Vector3.One)
         };
         var tracks = new[]
         {
             Curves(new Vector3(4, 0, 0), Quaternion.Identity),
-            Curves(new Vector3(10, 0, 0), Quaternion.Identity),
+            Curves(new Vector3(10, 0, 0), Quaternion.Identity)
         };
 
         // Cheapest-first takes bone1->track0 (distance 1), stranding bone0 with track1 (distance 10).
@@ -84,12 +83,12 @@ public sealed class GrnModelBuilderTests
         var rest = new[]
         {
             new ModelTrs(new Vector3(float.NaN, 0, 0), Quaternion.Identity, Vector3.One),
-            new ModelTrs(new Vector3(5, 0, 0), rotation, Vector3.One),
+            new ModelTrs(new Vector3(5, 0, 0), rotation, Vector3.One)
         };
         var tracks = new[]
         {
             Curves(new Vector3(5, 0, 0), rotation),
-            Curves(Vector3.Zero, Quaternion.Identity),
+            Curves(Vector3.Zero, Quaternion.Identity)
         };
 
         Assert.Equal(Reversed, GrnModelBuilder.MatchTracksToBones(rest, tracks));
@@ -101,12 +100,12 @@ public sealed class GrnModelBuilderTests
         var rest = new[]
         {
             new ModelTrs(Vector3.Zero, Quaternion.Identity, Vector3.One),
-            new ModelTrs(new Vector3(5, 0, 0), Quaternion.Identity, Vector3.One),
+            new ModelTrs(new Vector3(5, 0, 0), Quaternion.Identity, Vector3.One)
         };
         var tracks = new[]
         {
             PositionCurves(new Vector3(5, 0, 0)),
-            PositionCurves(Vector3.Zero),
+            PositionCurves(Vector3.Zero)
         };
 
         Assert.Equal(Reversed, GrnModelBuilder.MatchTracksToBones(rest, tracks));
@@ -118,12 +117,12 @@ public sealed class GrnModelBuilderTests
         var rest = new[]
         {
             new ModelTrs(Vector3.Zero, Quaternion.Identity, Vector3.One),
-            new ModelTrs(new Vector3(5, 0, 0), Quaternion.Identity, Vector3.One),
+            new ModelTrs(new Vector3(5, 0, 0), Quaternion.Identity, Vector3.One)
         };
         var tracks = new[]
         {
             OrientationCurves(Quaternion.Identity),
-            Curves(Vector3.Zero, Quaternion.Identity),
+            Curves(Vector3.Zero, Quaternion.Identity)
         };
 
         Assert.Equal(Reversed, GrnModelBuilder.MatchTracksToBones(rest, tracks));
@@ -132,10 +131,10 @@ public sealed class GrnModelBuilderTests
     [Fact]
     public void SkinBindingsResolveThePaletteAndNormalizeTheStrongestFourInfluences()
     {
-        var payload = new byte[12 + 4 + (5 * 8) + 4 + 8];
-        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(0), 2);  // positions
-        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(4), 4);  // maximum palette slot
-        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(8), 5);  // maximum influences
+        var payload = new byte[12 + 4 + 5 * 8 + 4 + 8];
+        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(0), 2); // positions
+        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(4), 4); // maximum palette slot
+        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(8), 5); // maximum influences
         var offset = 12;
 
         WriteU32(5);
@@ -148,11 +147,11 @@ public sealed class GrnModelBuilderTests
         WriteInfluence(0, 0f); // Explicitly unweighted: must fall back to root joint 0.
 
         var skin = new GrannyRecord { Tag = 0xca5e0702, Payload = payload, DescendantCount = 0 };
-        var bindings = GrnModelBuilder.ParseSkin(skin, positionCount: 2, boneCount: 5, [2, 4, 1, 3, 0]);
+        var bindings = GrnModelBuilder.ParseSkin(skin, 2, 5, [2, 4, 1, 3, 0]);
 
         Assert.Equal(new Vector4(4, 3, 0, 1), bindings[0].Joints);
         Assert.Equal(1f, bindings[0].Weights.X + bindings[0].Weights.Y +
-            bindings[0].Weights.Z + bindings[0].Weights.W, 5);
+                         bindings[0].Weights.Z + bindings[0].Weights.W, 5);
         Assert.Equal(0.40f / 0.95f, bindings[0].Weights.X, 5);
         Assert.Equal(0.30f / 0.95f, bindings[0].Weights.Y, 5);
         Assert.Equal(0.15f / 0.95f, bindings[0].Weights.Z, 5);
@@ -182,15 +181,15 @@ public sealed class GrnModelBuilderTests
             Tag = GrannyFile.BodySectionTag,
             Records =
             [
-                Record(0x0c03, 2, descendants: 1),
+                Record(0x0c03, 2, 1),
                 Record(0x0c0a, 4),
-                Record(0x0c03, 1, descendants: 2),
+                Record(0x0c03, 1, 2),
                 Record(0x0c0a, 3),
-                Record(0x0c0a, 1),
-            ],
+                Record(0x0c0a, 1)
+            ]
         };
 
-        Assert.Equal(GeometryOnePalette, GrnModelBuilder.ReadSkinBonePalette(body, geometryId: 1, boneCount: 5));
+        Assert.Equal(GeometryOnePalette, GrnModelBuilder.ReadSkinBonePalette(body, 1, 5));
 
         static GrannyRecord Record(int code, uint value, int descendants = 0)
         {
@@ -200,7 +199,7 @@ public sealed class GrnModelBuilderTests
             {
                 Tag = 0xca5e0000u | (uint)code,
                 Payload = payload,
-                DescendantCount = descendants,
+                DescendantCount = descendants
             };
         }
     }
@@ -210,11 +209,11 @@ public sealed class GrnModelBuilderTests
     {
         byte[] rgba =
         [
-            255, 0, 0, 255,       0, 255, 0, 127,
-            0, 0, 255, 0,         255, 255, 255, 255,
+            255, 0, 0, 255, 0, 255, 0, 127,
+            0, 0, 255, 0, 255, 255, 255, 255
         ];
         var texture = GrnModelBuilder.DecodeRawTexture(
-            TextureRecord(width: 2, height: 2, format: 0, rgba), "corners");
+            TextureRecord(2, 2, 0, rgba), "corners");
 
         Assert.NotNull(texture);
         Assert.Equal("corners", texture!.Name);
@@ -233,14 +232,14 @@ public sealed class GrnModelBuilderTests
     public void RawTextureRejectsBinkTruncationAndOverflowWithoutAllocatingFromTheHeader()
     {
         Assert.Null(GrnModelBuilder.DecodeRawTexture(
-            TextureRecord(width: 1, height: 1, format: 4, [(byte)'B', (byte)'I', (byte)'K', (byte)'i']),
+            TextureRecord(1, 1, 4, [(byte)'B', (byte)'I', (byte)'K', (byte)'i']),
             "bink"));
         Assert.Null(GrnModelBuilder.DecodeRawTexture(
-            TextureRecord(width: 2, height: 2, format: 0, new byte[15]), "truncated"));
+            TextureRecord(2, 2, 0, new byte[15]), "truncated"));
         Assert.Null(GrnModelBuilder.DecodeRawTexture(
-            TextureRecord(width: uint.MaxValue, height: uint.MaxValue, format: 0, []), "overflow"));
+            TextureRecord(uint.MaxValue, uint.MaxValue, 0, []), "overflow"));
         Assert.Null(GrnModelBuilder.DecodeRawTexture(
-            TextureRecord(width: 0, height: 1, format: 0, []), "empty"));
+            TextureRecord(0, 1, 0, []), "empty"));
     }
 
     [Fact]
@@ -258,9 +257,9 @@ public sealed class GrnModelBuilderTests
                 {
                     Tag = 0xca5e0200,
                     Payload = payload,
-                    DescendantCount = 0,
-                },
-            ],
+                    DescendantCount = 0
+                }
+            ]
         };
 
         Assert.False(GrnModelBuilder.TryReadStrings(body, out var strings));
@@ -275,38 +274,38 @@ public sealed class GrnModelBuilderTests
             Tag = GrannyFile.BodySectionTag,
             Records =
             [
-                Record(0x0506, BonePayload(parent: 0)),
-                Record(0x0506, BonePayload(parent: 0)),
+                Record(0x0506, BonePayload(0)),
+                Record(0x0506, BonePayload(0)),
 
                 Record(0x0602, descendants: 9),
-                    Record(0x0601, descendants: 4),
-                        Record(0x0801, FloatPayload(10, 0, 0, 11, 0, 0, 10, 1, 0)),
-                        Record(0x0803, UvPayload((0, 0), (1, 0), (0, 1))),
-                        Record(0x0901, UIntPayload(0, 1, 2, 0, 1, 2)),
-                        Record(0x0702, new byte[12]),
-                    Record(0x0601, descendants: 3),
-                        Record(0x0801, FloatPayload(20, 0, 0, 21, 0, 0, 20, 1, 0)),
-                        Record(0x0901, UIntPayload(0, 1, 2, 0, 1, 2)),
-                        Record(0x0702, new byte[12]),
+                Record(0x0601, descendants: 4),
+                Record(0x0801, FloatPayload(10, 0, 0, 11, 0, 0, 10, 1, 0)),
+                Record(0x0803, UvPayload((0, 0), (1, 0), (0, 1))),
+                Record(0x0901, UIntPayload(0, 1, 2, 0, 1, 2)),
+                Record(0x0702, new byte[12]),
+                Record(0x0601, descendants: 3),
+                Record(0x0801, FloatPayload(20, 0, 0, 21, 0, 0, 20, 1, 0)),
+                Record(0x0901, UIntPayload(0, 1, 2, 0, 1, 2)),
+                Record(0x0702, new byte[12]),
 
                 Record(0x0d01, descendants: 4),
-                    Record(0x0d00, descendants: 1),
-                        Record(0x0d02, FloatPayload(1, 0, 0, 1)),
-                    Record(0x0d00, descendants: 1),
-                        Record(0x0d02, FloatPayload(0, 1, 0, 1)),
+                Record(0x0d00, descendants: 1),
+                Record(0x0d02, FloatPayload(1, 0, 0, 1)),
+                Record(0x0d00, descendants: 1),
+                Record(0x0d02, FloatPayload(0, 1, 0, 1)),
 
                 // Binding slot zero deliberately references geometry two and bone one.
-                Record(0x0c03, UIntPayload(2), descendants: 1),
-                    Record(0x0c0a, UIntPayload(1)),
-                Record(0x0c03, UIntPayload(1), descendants: 1),
-                    Record(0x0c0a, UIntPayload(0)),
+                Record(0x0c03, UIntPayload(2), 1),
+                Record(0x0c0a, UIntPayload(1)),
+                Record(0x0c03, UIntPayload(1), 1),
+                Record(0x0c0a, UIntPayload(0)),
 
                 // Reverse traversal order proves word0, not encounter order, selects the slot.
-                Record(0x0e02, UIntPayload(1, 1), descendants: 1),
-                    Record(0x0e06, UIntPayload(1, 0, 0, 1, 2)),
-                Record(0x0e02, UIntPayload(0, 2), descendants: 1),
-                    Record(0x0e06, UIntPayload(1, 0)),
-            ],
+                Record(0x0e02, UIntPayload(1, 1), 1),
+                Record(0x0e06, UIntPayload(1, 0, 0, 1, 2)),
+                Record(0x0e02, UIntPayload(0, 2), 1),
+                Record(0x0e06, UIntPayload(1, 0))
+            ]
         };
         var file = new GrannyFile { Name = "tables.grn", Sections = [body] };
 
@@ -316,10 +315,8 @@ public sealed class GrnModelBuilderTests
         Assert.Equal(2, document!.Meshes.Count);
         Assert.Equal(2, document.TriangleCount);
         Assert.Equal([1, 0], document.Meshes.Select(mesh => mesh.Primitives.Single().MaterialIndex));
-        Assert.Equal([20f, 10f], document.Meshes.Select(
-            mesh => mesh.Primitives.Single().Vertices[0].Position.X));
-        Assert.Equal([1f, 0f], document.Meshes.Select(
-            mesh => mesh.Primitives.Single().VertexSkin![0].Joints.X));
+        Assert.Equal([20f, 10f], document.Meshes.Select(mesh => mesh.Primitives.Single().Vertices[0].Position.X));
+        Assert.Equal([1f, 0f], document.Meshes.Select(mesh => mesh.Primitives.Single().VertexSkin![0].Joints.X));
         Assert.Equal(new Vector4(1, 0, 0, 1), document.Materials[0].BaseColor);
         Assert.Equal(new Vector4(0, 1, 0, 1), document.Materials[1].BaseColor);
         Assert.All(document.Meshes[0].Primitives.Single().Vertices,
@@ -335,7 +332,7 @@ public sealed class GrnModelBuilderTests
         var payload = new byte[12];
         var skin = new GrannyRecord { Tag = 0xca5e0702, Payload = payload, DescendantCount = 0 };
 
-        var bindings = GrnModelBuilder.ParseSkin(skin, positionCount: 2, boneCount: 5, SingletonPalette);
+        var bindings = GrnModelBuilder.ParseSkin(skin, 2, 5, SingletonPalette);
 
         Assert.All(bindings, binding =>
         {
@@ -344,35 +341,44 @@ public sealed class GrnModelBuilderTests
         });
     }
 
-    private static GrnBoneCurves Curves(Vector3 position, Quaternion orientation) => new()
+    private static GrnBoneCurves Curves(Vector3 position, Quaternion orientation)
     {
-        PositionTimes = [0f],
-        Positions = [position],
-        OrientationTimes = [0f],
-        Orientations = [orientation],
-        ScaleTimes = [],
-        Scales = [],
-    };
+        return new GrnBoneCurves
+        {
+            PositionTimes = [0f],
+            Positions = [position],
+            OrientationTimes = [0f],
+            Orientations = [orientation],
+            ScaleTimes = [],
+            Scales = []
+        };
+    }
 
-    private static GrnBoneCurves PositionCurves(Vector3 position) => new()
+    private static GrnBoneCurves PositionCurves(Vector3 position)
     {
-        PositionTimes = [0f],
-        Positions = [position],
-        OrientationTimes = [],
-        Orientations = [],
-        ScaleTimes = [],
-        Scales = [],
-    };
+        return new GrnBoneCurves
+        {
+            PositionTimes = [0f],
+            Positions = [position],
+            OrientationTimes = [],
+            Orientations = [],
+            ScaleTimes = [],
+            Scales = []
+        };
+    }
 
-    private static GrnBoneCurves OrientationCurves(Quaternion orientation) => new()
+    private static GrnBoneCurves OrientationCurves(Quaternion orientation)
     {
-        PositionTimes = [],
-        Positions = [],
-        OrientationTimes = [0f],
-        Orientations = [orientation],
-        ScaleTimes = [],
-        Scales = [],
-    };
+        return new GrnBoneCurves
+        {
+            PositionTimes = [],
+            Positions = [],
+            OrientationTimes = [0f],
+            Orientations = [orientation],
+            ScaleTimes = [],
+            Scales = []
+        };
+    }
 
     private static GrannyRecord TextureRecord(uint width, uint height, uint format, byte[] pixels)
     {
@@ -384,12 +390,15 @@ public sealed class GrnModelBuilderTests
         return new GrannyRecord { Tag = 0xca5e0303, Payload = payload, DescendantCount = 0 };
     }
 
-    private static GrannyRecord Record(int code, byte[]? payload = null, int descendants = 0) => new()
+    private static GrannyRecord Record(int code, byte[]? payload = null, int descendants = 0)
     {
-        Tag = 0xca5e0000u | (uint)code,
-        Payload = payload ?? Array.Empty<byte>(),
-        DescendantCount = descendants,
-    };
+        return new GrannyRecord
+        {
+            Tag = 0xca5e0000u | (uint)code,
+            Payload = payload ?? Array.Empty<byte>(),
+            DescendantCount = descendants
+        };
+    }
 
     private static byte[] UIntPayload(params uint[] values)
     {
@@ -415,12 +424,12 @@ public sealed class GrnModelBuilderTests
 
     private static byte[] UvPayload(params (float U, float V)[] values)
     {
-        var payload = new byte[4 + (values.Length * 12)];
+        var payload = new byte[4 + values.Length * 12];
         BinaryPrimitives.WriteUInt32LittleEndian(payload, (uint)values.Length);
         for (var index = 0; index < values.Length; index++)
         {
-            BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(4 + (index * 12)), values[index].U);
-            BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(8 + (index * 12)), values[index].V);
+            BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(4 + index * 12), values[index].U);
+            BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(8 + index * 12), values[index].V);
         }
 
         return payload;

@@ -24,10 +24,10 @@
 namespace AweMultitool.Core.Formats.Bink;
 
 /// <summary>
-/// Stateful BIKi entropy bundles. Each bundle may decode values for several block rows at once, so
-/// unread entries survive calls to <see cref="ReadRow"/> and a zero count permanently ends only that
-/// bundle. Bundle semantics follow the public MultimediaWiki Bink description, with count and mode
-/// behavior checked against the BIKi corpus and the pinned reference implementation above.
+///     Stateful BIKi entropy bundles. Each bundle may decode values for several block rows at once, so
+///     unread entries survive calls to <see cref="ReadRow" /> and a zero count permanently ends only that
+///     bundle. Bundle semantics follow the public MultimediaWiki Bink description, with count and mode
+///     behavior checked against the BIKi corpus and the pinned reference implementation above.
 /// </summary>
 internal sealed class BinkBundles
 {
@@ -37,26 +37,26 @@ internal sealed class BinkBundles
     private static readonly int[] BlockRepeatLengths = { 4, 8, 12, 32 };
 
     private readonly ValueBundle<byte> _blockTypes;
-    private readonly ValueBundle<byte> _subBlockTypes;
-    private readonly ValueBundle<byte> _colors;
-    private readonly ValueBundle<byte> _patterns;
-    private readonly ValueBundle<sbyte> _motionX;
-    private readonly ValueBundle<sbyte> _motionY;
-    private readonly ValueBundle<short> _intraDc;
-    private readonly ValueBundle<short> _interDc;
-    private readonly ValueBundle<byte> _runs;
 
     private readonly BinkHuffmanTree _blockTypeTree;
-    private readonly BinkHuffmanTree _subBlockTypeTree;
     private readonly BinkHuffmanTree[] _colorHighTrees;
     private readonly BinkHuffmanTree _colorLowTree;
-    private readonly BinkHuffmanTree _patternTree;
+    private readonly ValueBundle<byte> _colors;
+    private readonly ValueBundle<short> _interDc;
+    private readonly ValueBundle<short> _intraDc;
+    private readonly ValueBundle<sbyte> _motionX;
     private readonly BinkHuffmanTree _motionXTree;
+    private readonly ValueBundle<sbyte> _motionY;
     private readonly BinkHuffmanTree _motionYTree;
+    private readonly ValueBundle<byte> _patterns;
+    private readonly BinkHuffmanTree _patternTree;
+    private readonly ValueBundle<byte> _runs;
     private readonly BinkHuffmanTree _runTree;
+    private readonly ValueBundle<byte> _subBlockTypes;
+    private readonly BinkHuffmanTree _subBlockTypeTree;
+    private bool _faulted;
 
     private int _lastColorHighNibble;
-    private bool _faulted;
 
     private BinkBundles(
         BundleWidths widths,
@@ -124,8 +124,8 @@ internal sealed class BinkBundles
     }
 
     /// <summary>
-    /// Refills each exhausted bundle in bitstream order. Bundles with unread entries or a terminal
-    /// zero count consume no bits.
+    ///     Refills each exhausted bundle in bitstream order. Bundles with unread entries or a terminal
+    ///     zero count consume no bits.
     /// </summary>
     public void ReadRow(BinkBitReader reader)
     {
@@ -140,8 +140,8 @@ internal sealed class BinkBundles
             ReadPatterns(reader);
             ReadMotionValues(reader, _motionX, _motionXTree);
             ReadMotionValues(reader, _motionY, _motionYTree);
-            ReadDcValues(reader, _intraDc, signedInitialValue: false);
-            ReadDcValues(reader, _interDc, signedInitialValue: true);
+            ReadDcValues(reader, _intraDc, false);
+            ReadDcValues(reader, _interDc, true);
             ReadRuns(reader);
         }
         catch (InvalidDataException)
@@ -151,23 +151,50 @@ internal sealed class BinkBundles
         }
     }
 
-    public byte BlockType() => Take(_blockTypes);
+    public byte BlockType()
+    {
+        return Take(_blockTypes);
+    }
 
-    public byte SubBlockType() => Take(_subBlockTypes);
+    public byte SubBlockType()
+    {
+        return Take(_subBlockTypes);
+    }
 
-    public byte Color() => Take(_colors);
+    public byte Color()
+    {
+        return Take(_colors);
+    }
 
-    public byte Pattern() => Take(_patterns);
+    public byte Pattern()
+    {
+        return Take(_patterns);
+    }
 
-    public sbyte MotionX() => Take(_motionX);
+    public sbyte MotionX()
+    {
+        return Take(_motionX);
+    }
 
-    public sbyte MotionY() => Take(_motionY);
+    public sbyte MotionY()
+    {
+        return Take(_motionY);
+    }
 
-    public short IntraDc() => Take(_intraDc);
+    public short IntraDc()
+    {
+        return Take(_intraDc);
+    }
 
-    public short InterDc() => Take(_interDc);
+    public short InterDc()
+    {
+        return Take(_interDc);
+    }
 
-    public byte Run() => Take(_runs);
+    public byte Run()
+    {
+        return Take(_runs);
+    }
 
     private static void ReadBlockTypes(
         BinkBitReader reader,
@@ -273,13 +300,13 @@ internal sealed class BinkBundles
         var values = new sbyte[count];
         if (reader.GetBit() != 0)
         {
-            Array.Fill(values, ReadSignedNibble(reader, tree, raw: true));
+            Array.Fill(values, ReadSignedNibble(reader, tree, true));
         }
         else
         {
             for (var i = 0; i < values.Length; i++)
             {
-                values[i] = ReadSignedNibble(reader, tree, raw: false);
+                values[i] = ReadSignedNibble(reader, tree, false);
             }
         }
 
@@ -378,13 +405,13 @@ internal sealed class BinkBundles
 
     private sealed class ValueBundle<T>
     {
-        private readonly string _name;
         private readonly int _countBitWidth;
+        private readonly string _name;
+        private int _pendingCount;
+        private int _position;
+        private bool _terminal;
 
         private T[] _values = Array.Empty<T>();
-        private int _position;
-        private int _pendingCount;
-        private bool _terminal;
 
         public ValueBundle(string name, int countBitWidth)
         {
@@ -432,7 +459,8 @@ internal sealed class BinkBundles
             ArgumentNullException.ThrowIfNull(values);
             if (_pendingCount == 0 || values.Length != _pendingCount)
             {
-                throw new InvalidOperationException($"The Bink {_name} bundle completed with an unexpected entry count.");
+                throw new InvalidOperationException(
+                    $"The Bink {_name} bundle completed with an unexpected entry count.");
             }
 
             _values = values;
@@ -504,8 +532,7 @@ internal sealed class BinkBundles
             {
                 width++;
                 value >>= 1;
-            }
-            while (value != 0);
+            } while (value != 0);
 
             return width;
         }

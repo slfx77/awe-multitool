@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Diagnostics;
 using AweMultitool.Core.BinaryIO;
+using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
 using AweMultitool.Core.Formats.Omt;
@@ -15,21 +16,21 @@ public static class CanvasCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "An .omt file, a directory of them, or a raw OmCv payload",
+            Description = "An .omt file, a directory of them, or a raw OmCv payload"
         };
         var outputOption = new Option<string>("-o", "--output")
         {
             Description = "Output directory for PNG files",
-            DefaultValueFactory = _ => "TestOutput",
+            DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Report every canvas",
+            Description = "Report every canvas"
         };
         var looseOption = new Option<bool?>("-l", "--loose")
         {
             Description =
-                "Also decode loose image files. Defaults on when the directory holds no containers",
+                "Also decode loose image files. Defaults on when the directory holds no containers"
         };
 
         var command = new Command("canvas", "Decode game images to PNG");
@@ -170,16 +171,16 @@ public static class CanvasCommand
     }
 
     /// <summary>
-    /// The stem to write one loose image under, keeping the source extension only when dropping it
-    /// would collide.
+    ///     The stem to write one loose image under, keeping the source extension only when dropping it
+    ///     would collide.
     /// </summary>
     /// <remarks>
-    /// Every output is a PNG, so two sources whose names differ only by extension would land on the
-    /// same file. That is not hypothetical: <i>Nighty Nightmare</i> ships nine pairs — six inventory
-    /// portraits, the loading screen and two menu frames — as both a JPEG or PNG and a Targa in the
-    /// same directory, and a flat rename silently loses one of each. The first spelling in
-    /// enumeration order keeps the plain name and later ones carry their source extension, so a
-    /// tree that has no collisions is unaffected and one that does keeps every file.
+    ///     Every output is a PNG, so two sources whose names differ only by extension would land on the
+    ///     same file. That is not hypothetical: <i>Nighty Nightmare</i> ships nine pairs — six inventory
+    ///     portraits, the loading screen and two menu frames — as both a JPEG or PNG and a Targa in the
+    ///     same directory, and a flat rename silently loses one of each. The first spelling in
+    ///     enumeration order keeps the plain name and later ones carry their source extension, so a
+    ///     tree that has no collisions is unaffected and one that does keeps every file.
     /// </remarks>
     private static string OutputName(string file, string destination, HashSet<string> taken)
     {
@@ -198,7 +199,7 @@ public static class CanvasCommand
         try
         {
             var image = OmCvDecoder.Decode(payload, name);
-            var destination = Core.Formats.Archives.ArchiveExtractionPath.Resolve(output, name + ".png");
+            var destination = ArchiveExtractionPath.Resolve(output, name + ".png");
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             ImageWriter.WritePng(destination, image.Width, image.Height, image.Rgba);
             decoded++;

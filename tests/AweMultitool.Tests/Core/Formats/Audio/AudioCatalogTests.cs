@@ -1,6 +1,4 @@
 using AweMultitool.Core.Formats.Audio;
-using AweMultitool.Tests.Helpers;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Audio;
 
@@ -42,7 +40,7 @@ public sealed class AudioCatalogTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -60,7 +58,7 @@ public sealed class AudioCatalogTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -77,14 +75,14 @@ public sealed class AudioCatalogTests(TestPaths paths)
                 SourcePath = path,
                 Name = "truncated",
                 Offset = 2,
-                Length = 4,
+                Length = 4
             };
 
             Assert.Throws<EndOfStreamException>(() => AudioCatalog.ReadPayload(item));
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -113,7 +111,7 @@ public sealed class AudioCatalogTests(TestPaths paths)
             // Movie and LCP also carry one root-level music.wav beyond their .sbv dialogue sets.
             [AweGame.Movie] = 2206,
             [AweGame.LightsCameraPants] = 1845,
-            [AweGame.NightyNightmare] = 247,
+            [AweGame.NightyNightmare] = 247
         };
 
         var total = 0;
@@ -121,7 +119,7 @@ public sealed class AudioCatalogTests(TestPaths paths)
         {
             var build = paths.Build(game)!;
             var loose = AudioCatalog.Scan(
-                build.InstalledDir, TestContext.Current.CancellationToken)
+                    build.InstalledDir, TestContext.Current.CancellationToken)
                 .Single(source => source.IsLooseFiles);
 
             Assert.Equal(count, loose.Live.Count);
@@ -132,7 +130,7 @@ public sealed class AudioCatalogTests(TestPaths paths)
                 Assert.Equal(
                     Path.GetFullPath(item.SourcePath),
                     Path.GetFullPath(Path.Combine(build.InstalledDir, item.RelativePath)),
-                    ignoreCase: true);
+                    true);
                 Assert.NotNull(item.Info);
                 Assert.Equal(new FileInfo(item.SourcePath).Length, item.Length);
             });

@@ -5,9 +5,9 @@ using Microsoft.UI.Xaml;
 namespace AweMultitool;
 
 /// <summary>
-/// The export pane. Each room is composited through <see cref="SceneCompositor"/> and written as a
-/// PNG through <see cref="OmtAssetWriter"/>, so what lands on disk is the image the preview shows and
-/// its tree matches every other export in the tool.
+///     The export pane. Each room is composited through <see cref="SceneCompositor" /> and written as a
+///     PNG through <see cref="OmtAssetWriter" />, so what lands on disk is the image the preview shows and
+///     its tree matches every other export in the tool.
 /// </summary>
 public sealed partial class ScenesTab
 {
@@ -95,8 +95,8 @@ public sealed partial class ScenesTab
     private void CancelExport_Click(object sender, RoutedEventArgs e) => _export.Cancel();
 
     /// <summary>
-    /// Composites one room and writes it as a PNG. A scene that will not read or resolve is skipped so
-    /// a whole-install run still completes; the return says whether a file was produced.
+    ///     Composites one room and writes it as a PNG. A scene that will not read or resolve is skipped so
+    ///     a whole-install run still completes; the return says whether a file was produced.
     /// </summary>
     private static bool WriteScene(
         string root, string folder, SceneEntry entry, CancellationToken cancellationToken)
@@ -124,10 +124,10 @@ public sealed partial class ScenesTab
         composite.HasBackground || composite.Drawn > 0;
 
     /// <summary>
-    /// Where one room's PNG is written: the scene's directory relative to the scanned root, under the
-    /// chosen folder, so rooms that share a stem across installs keep apart. A source that no longer
-    /// sits under the root (a reload raced the scan, another drive) writes at the folder root rather
-    /// than escaping it with a rooted or <c>..</c> path.
+    ///     Where one room's PNG is written: the scene's directory relative to the scanned root, under the
+    ///     chosen folder, so rooms that share a stem across installs keep apart. A source that no longer
+    ///     sits under the root (a reload raced the scan, another drive) writes at the folder root rather
+    ///     than escaping it with a rooted or <c>..</c> path.
     /// </summary>
     private static string ExportDirectory(string root, string folder, string scenePath)
     {

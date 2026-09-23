@@ -1,6 +1,5 @@
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Images;
-using Xunit;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
@@ -14,7 +13,7 @@ public sealed class Gr2TextureDecoderTests
         byte[] pixels =
         [
             0x0f, 0xf8, 0x00, 0x80, 0xcc, 0xcc,
-            0xf0, 0x7f, 0xff, 0xff, 0xdd, 0xdd,
+            0xf0, 0x7f, 0xff, 0xff, 0xdd, 0xdd
         ];
 
         var texture = Gr2TextureDecoder.DecodeRaw(
@@ -25,7 +24,7 @@ public sealed class Gr2TextureDecoderTests
             new byte[]
             {
                 136, 0, 255, 255, 0, 0, 0, 136,
-                255, 255, 0, 119, 255, 255, 255, 255,
+                255, 255, 0, 119, 255, 255, 255, 255
             },
             decoded);
         Assert.True(texture.HasTransparency);
@@ -66,12 +65,12 @@ public sealed class Gr2TextureDecoderTests
         for (var pixel = 0; pixel < 6; pixel++)
         {
             Assert.Equal(255, decoded[pixel * 4]);
-            Assert.Equal(0, decoded[(pixel * 4) + 1]);
-            Assert.Equal(0, decoded[(pixel * 4) + 2]);
+            Assert.Equal(0, decoded[pixel * 4 + 1]);
+            Assert.Equal(0, decoded[pixel * 4 + 2]);
         }
 
         Assert.Equal([0, 17, 34, 68, 85, 102],
-            Enumerable.Range(0, 6).Select(pixel => decoded[(pixel * 4) + 3]));
+            Enumerable.Range(0, 6).Select(pixel => decoded[pixel * 4 + 3]));
         Assert.True(texture.HasTransparency);
         Assert.True(texture.HasSoftAlpha);
     }
@@ -101,12 +100,12 @@ public sealed class Gr2TextureDecoderTests
 
         Assert.Equal(
             new byte[] { 255, 0, 218, 182, 145, 109, 72, 36 },
-            Enumerable.Range(0, 8).Select(pixel => decoded[(pixel * 4) + 3]));
+            Enumerable.Range(0, 8).Select(pixel => decoded[pixel * 4 + 3]));
         Assert.All(Enumerable.Range(0, 16), pixel =>
         {
             Assert.Equal(0, decoded[pixel * 4]);
-            Assert.Equal(255, decoded[(pixel * 4) + 1]);
-            Assert.Equal(0, decoded[(pixel * 4) + 2]);
+            Assert.Equal(255, decoded[pixel * 4 + 1]);
+            Assert.Equal(0, decoded[pixel * 4 + 2]);
         });
     }
 
@@ -119,14 +118,14 @@ public sealed class Gr2TextureDecoderTests
         [
             0x00, 0x00, // endpoint 0 <= endpoint 1
             0xff, 0xff,
-            0xff, 0xff, 0xff, 0xff, // every index selects palette entry 3
+            0xff, 0xff, 0xff, 0xff // every index selects palette entry 3
         ];
 
         var texture = Gr2TextureDecoder.DecodeS3tc("dxt1", 4, 4, subFormat, block);
         var decoded = LooseImageFile.Decode(texture.PngBytes, texture.Name).Rgba;
 
         Assert.All(Enumerable.Range(0, 16), pixel =>
-            Assert.Equal(expectedAlpha, decoded[(pixel * 4) + 3]));
+            Assert.Equal(expectedAlpha, decoded[pixel * 4 + 3]));
         Assert.Equal(expectedAlpha == 0, texture.HasTransparency);
     }
 }

@@ -15,16 +15,16 @@ public static class ArchiveCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a DATA1.HDR/DATA1.CAB InstallShield cabinet or an .omt container",
+            Description = "Path to a DATA1.HDR/DATA1.CAB InstallShield cabinet or an .omt container"
         };
         var outputOption = new Option<string>("-o", "--output")
         {
             Description = "Output directory",
-            DefaultValueFactory = _ => "TestOutput",
+            DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "List every extracted file",
+            Description = "List every extracted file"
         };
 
         var command = new Command("archive", "Extract an InstallShield cabinet or OMT container");
@@ -103,7 +103,7 @@ public static class ArchiveCommand
             }
         }
 
-        return DiscImageArchive.ExtractFiles(input, output, onProgress: null, cancellationToken);
+        return DiscImageArchive.ExtractFiles(input, output, null, cancellationToken);
     }
 
     private static int ExtractCabinet(
@@ -152,7 +152,7 @@ public static class ArchiveCommand
                 Directory = entry.Directory,
                 Size = entry.Size,
                 Offset = entry.Offset,
-                Id = entry.Id,
+                Id = entry.Id
             }, bytes, verbose);
             written++;
         }

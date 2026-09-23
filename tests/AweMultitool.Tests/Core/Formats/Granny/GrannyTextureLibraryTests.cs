@@ -2,7 +2,6 @@ using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Images;
 using AweMultitool.Core.Formats.Mesh.Conversion;
-using AweMultitool.Tests.Helpers;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
@@ -36,7 +35,7 @@ public sealed class GrannyTextureLibraryTests(TestPaths paths)
             var resolved = library.Resolve(
                 Path.Combine(root, "Models", "biologist_model.GR2"),
                 @"C:\Art\Characters\biologist.bmp",
-                allowSiblingFallback: false);
+                false);
 
             Assert.NotNull(resolved);
             Assert.Equal("biologist", resolved.Name);
@@ -45,7 +44,7 @@ public sealed class GrannyTextureLibraryTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -78,14 +77,14 @@ public sealed class GrannyTextureLibraryTests(TestPaths paths)
             var resolved = library.Resolve(
                 Path.Combine(root, "Models", "biologist_model.GR2"),
                 @"C:\Art\Characters\biologist.bmp",
-                allowSiblingFallback: false);
+                false);
 
             Assert.NotNull(resolved);
             Assert.Equal((2, 1), (resolved.Width, resolved.Height));
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -116,14 +115,14 @@ public sealed class GrannyTextureLibraryTests(TestPaths paths)
             var resolved = library.Resolve(
                 Path.Combine(root, "Models", "spongebob_model.GR2"),
                 @"C:\Art\Characters\spongebob.bmp",
-                allowSiblingFallback: false);
+                false);
 
             Assert.NotNull(resolved);
             Assert.Equal((2, 1), (resolved.Width, resolved.Height));
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -153,7 +152,7 @@ public sealed class GrannyTextureLibraryTests(TestPaths paths)
         Assert.Null(library.Resolve(
             modelPath,
             @"C:\Company\Sponge Bob 5 Art\3d Characters\Biologist\biologist.bmp",
-            allowSiblingFallback: false));
+            false));
 
         var document = GrannyModelLoader.Load(modelPath, library);
         Assert.NotNull(document);

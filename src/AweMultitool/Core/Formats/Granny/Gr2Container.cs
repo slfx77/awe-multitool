@@ -2,67 +2,13 @@ using AweMultitool.Core.BinaryIO;
 
 namespace AweMultitool.Core.Formats.Granny;
 
-/// <summary>The compression applied to one Granny 2 section.</summary>
-public enum Gr2Compression : uint
-{
-    None = 0,
-    Oodle0 = 1,
-    Oodle1 = 2,
-}
-
-/// <summary>An address within one expanded Granny 2 section.</summary>
-public readonly record struct Gr2Address(int Section, int Offset);
-
-/// <summary>A pointer fix-up inside an expanded Granny 2 section.</summary>
-public readonly record struct Gr2Relocation(int SourceOffset, Gr2Address Target);
-
-/// <summary>A typed array that Granny must marshal after expanding a section.</summary>
-public readonly record struct Gr2Marshalling(
-    int Count, int Offset, Gr2Address Type);
-
 /// <summary>
-/// One section in a Granny 2 container, including the file-resident compressed bytes and its
-/// relocation and marshalling metadata.
-/// </summary>
-public sealed class Gr2Section
-{
-    public required int Index { get; init; }
-
-    public required Gr2Compression Compression { get; init; }
-
-    public required int DataOffset { get; init; }
-
-    public required int DataSize { get; init; }
-
-    public required int ExpandedDataSize { get; init; }
-
-    public required int Alignment { get; init; }
-
-    /// <summary>Expanded-byte offset at which 16-bit-marshalled values begin.</summary>
-    public required int First16Bit { get; init; }
-
-    /// <summary>Expanded-byte offset at which 8-bit values begin.</summary>
-    public required int First8Bit { get; init; }
-
-    public required int RelocationsOffset { get; init; }
-
-    public required IReadOnlyList<Gr2Relocation> Relocations { get; init; }
-
-    public required int MarshallingOffset { get; init; }
-
-    public required IReadOnlyList<Gr2Marshalling> Marshalling { get; init; }
-
-    /// <summary>The bytes stored in the file; compressed sections are not expanded by this reader.</summary>
-    public required ReadOnlyMemory<byte> Data { get; init; }
-}
-
-/// <summary>
-/// The offset-addressed Granny 2 container used by AWE's five later PC games.
+///     The offset-addressed Granny 2 container used by AWE's five later PC games.
 /// </summary>
 /// <remarks>
-/// This is deliberately separate from <see cref="GrannyFile"/>: Granny 1 is an older uncompressed
-/// tag-table format. Granny 2 has a fixed file-info block, 44-byte section records, and explicit
-/// relocation and marshalling tables. Parsing does not require either RAD compression codec.
+///     This is deliberately separate from <see cref="GrannyFile" />: Granny 1 is an older uncompressed
+///     tag-table format. Granny 2 has a fixed file-info block, 44-byte section records, and explicit
+///     relocation and marshalling tables. Parsing does not require either RAD compression codec.
 /// </remarks>
 public sealed class Gr2Container
 {
@@ -81,7 +27,7 @@ public sealed class Gr2Container
     private const int TypeTagOffset = FileInfoOffset + 36;
     private const int ExtraTagsOffset = FileInfoOffset + 40;
     private const int ExtraTagsCount = 4;
-    private const int MinimumHeaderBytes = ExtraTagsOffset + (ExtraTagsCount * 4);
+    private const int MinimumHeaderBytes = ExtraTagsOffset + ExtraTagsCount * 4;
     private const int SectionRecordSize = 44;
     private const int RelocationRecordSize = 12;
     private const int MarshallingRecordSize = 16;
@@ -89,7 +35,7 @@ public sealed class Gr2Container
     private static ReadOnlySpan<byte> Magic =>
     [
         0xb8, 0x67, 0xb0, 0xca, 0xf8, 0x6d, 0xb1, 0x0f,
-        0x84, 0x72, 0x8c, 0x7e, 0x5e, 0x19, 0x00, 0x1e,
+        0x84, 0x72, 0x8c, 0x7e, 0x5e, 0x19, 0x00, 0x1e
     ];
 
     public required string Name { get; init; }
@@ -125,7 +71,7 @@ public sealed class Gr2Container
     }
 
     /// <summary>
-    /// Parses and validates a Granny 2 container without expanding compressed section data.
+    ///     Parses and validates a Granny 2 container without expanding compressed section data.
     /// </summary>
     public static Gr2Container Parse(byte[] data, string name)
     {
@@ -169,7 +115,7 @@ public sealed class Gr2Container
         var sections = new Gr2Section[sectionCount];
         for (var index = 0; index < sectionCount; index++)
         {
-            var recordOffset = checked((int)(sectionArrayOffset + ((long)index * SectionRecordSize)));
+            var recordOffset = checked((int)(sectionArrayOffset + (long)index * SectionRecordSize));
             sections[index] = ReadSection(data, name, index, recordOffset, sectionCount);
         }
 
@@ -193,7 +139,7 @@ public sealed class Gr2Container
         var extraTags = new uint[ExtraTagsCount];
         for (var index = 0; index < extraTags.Length; index++)
         {
-            extraTags[index] = LittleEndian.U32(span, ExtraTagsOffset + (index * 4));
+            extraTags[index] = LittleEndian.U32(span, ExtraTagsOffset + index * 4);
         }
 
         return new Gr2Container
@@ -209,7 +155,7 @@ public sealed class Gr2Container
             RootObject = new Gr2Address(rootObjectSection, rootObjectDataOffset),
             TypeTag = LittleEndian.U32(span, TypeTagOffset),
             ExtraTags = extraTags,
-            Sections = sections,
+            Sections = sections
         };
     }
 
@@ -273,7 +219,7 @@ public sealed class Gr2Container
         var relocations = new Gr2Relocation[relocationsCount];
         for (var item = 0; item < relocations.Length; item++)
         {
-            var itemOffset = relocationsOffset + (item * RelocationRecordSize);
+            var itemOffset = relocationsOffset + item * RelocationRecordSize;
             var itemSpan = file.AsSpan(itemOffset, RelocationRecordSize);
             var targetSection = ToInt(
                 LittleEndian.U32(itemSpan, 4), name, $"section {index} relocation {item} target section");
@@ -294,7 +240,7 @@ public sealed class Gr2Container
         var marshalling = new Gr2Marshalling[marshallingCount];
         for (var item = 0; item < marshalling.Length; item++)
         {
-            var itemOffset = marshallingOffset + (item * MarshallingRecordSize);
+            var itemOffset = marshallingOffset + item * MarshallingRecordSize;
             var itemSpan = file.AsSpan(itemOffset, MarshallingRecordSize);
             var typeSection = ToInt(
                 LittleEndian.U32(itemSpan, 8), name, $"section {index} marshalling {item} type section");
@@ -327,7 +273,7 @@ public sealed class Gr2Container
             Relocations = relocations,
             MarshallingOffset = marshallingOffset,
             Marshalling = marshalling,
-            Data = new ReadOnlyMemory<byte>(file, dataOffset, dataSize),
+            Data = new ReadOnlyMemory<byte>(file, dataOffset, dataSize)
         };
     }
 
@@ -423,5 +369,8 @@ public sealed class Gr2Container
         return value;
     }
 
-    private static bool IsPowerOfTwo(int value) => (value & (value - 1)) == 0;
+    private static bool IsPowerOfTwo(int value)
+    {
+        return (value & (value - 1)) == 0;
+    }
 }

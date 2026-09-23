@@ -9,8 +9,7 @@
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
-    xmlns:playback="using:Slfx77.Multitool.WinUI.Playback"
-    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+    xmlns:playback="using:Slfx77.Multitool.WinUI.Playback">
 
     <Grid Padding="16">
         <Grid.RowDefinitions>
@@ -26,28 +25,28 @@
                        TextTrimming="CharacterEllipsis" />
         </StackPanel>
 
-        <Grid x:Name="ContentColumnsGrid" Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="FilesColumn" Width="280" MinWidth="180" />
-                <ColumnDefinition Width="8" />
-                <ColumnDefinition x:Name="ItemsColumn" Width="340" MinWidth="200" />
-                <ColumnDefinition Width="8" />
-                <ColumnDefinition x:Name="DetailColumn" Width="*" MinWidth="280" />
-            </Grid.ColumnDefinitions>
-
-            <layout:CollapsiblePanel x:Name="FilesPanel" Grid.Column="0">
-                <layout:CollapsiblePanel.PanelContent>
-                    <Grid RowSpacing="8">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-                        <browsing:BrowserFilterToolbar x:Name="FileSearchToolbar"
-                                                       AutomationProperties.AutomationId="Scripts.FileFilters">
-                            <browsing:BrowserFilterToolbar.Filters>
-                                <browsing:BrowserTypeFilterControl x:Name="FileTypeFilters" />
-                            </browsing:BrowserFilterToolbar.Filters>
-                        </browsing:BrowserFilterToolbar>
+        <layout:BrowserWorkspace x:Name="Workspace" Grid.Row="1"
+                                 HasCollapsiblePreview="True" FillPanel="Inspector"
+                                 InitialBrowserWidth="280" BrowserMinimumWidth="180"
+                                 InitialPreviewWidth="340" PreviewMinimumWidth="200"
+                                 InitialInspectorWidth="*" InspectorMinimumWidth="280"
+                                 BrowserPanelAutomationId="Scripts.FilesPanel"
+                                 BrowserSplitterAutomationId="Scripts.FilesSplitter"
+                                 PreviewPanelAutomationId="Scripts.ItemsPanel"
+                                 InspectorPanelAutomationId="Data.DetailsPanel"
+                                 InspectorSplitterAutomationId="Scripts.ItemsSplitter">
+            <layout:BrowserWorkspace.BrowserContent>
+                <Grid RowSpacing="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <browsing:BrowserFilterToolbar x:Name="FileSearchToolbar"
+                                                   AutomationProperties.AutomationId="Scripts.FileFilters">
+                        <browsing:BrowserFilterToolbar.Filters>
+                            <browsing:BrowserTypeFilterControl x:Name="FileTypeFilters" />
+                        </browsing:BrowserFilterToolbar.Filters>
+                    </browsing:BrowserFilterToolbar>
                     <ListView x:Name="FileList" Grid.Row="1"
                               AutomationProperties.AutomationId="Scripts.Files"
                               SelectionMode="Single"
@@ -60,71 +59,58 @@
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
-                    </Grid>
-                </layout:CollapsiblePanel.PanelContent>
-            </layout:CollapsiblePanel>
+                </Grid>
+            </layout:BrowserWorkspace.BrowserContent>
 
-            <controls:GridSplitter x:Name="FilesSplitter" Grid.Column="1"
-                                   Style="{StaticResource MultitoolColumnSplitterStyle}"
-                                   AutomationProperties.AutomationId="Scripts.FilesSplitter" />
+            <layout:BrowserWorkspace.PreviewHeader>
+                <Grid Margin="8,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="ItemsTitle" Grid.Column="0"
+                               VerticalAlignment="Center"
+                               Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Scripts.Objects" />
+                    <Button x:Name="BackButton" Grid.Column="1"
+                            IsEnabled="False" Padding="6,2"
+                            Click="Back_Click" loc:UiText.Resources="ToolTip=Gui.ScriptsTab.BackButton.ToolTip"
+                           >
+                        <FontIcon Glyph="&#xE72B;" FontSize="12" />
+                    </Button>
+                </Grid>
+            </layout:BrowserWorkspace.PreviewHeader>
+            <layout:BrowserWorkspace.PreviewContent>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <browsing:BrowserFilterToolbar x:Name="FilterBox" Grid.Row="0"
+                                                   Margin="12,0,12,8"
+                                                   AutomationProperties.AutomationId="Scripts.ItemSearch" />
+                    <ListView x:Name="ItemList" AutomationProperties.AutomationId="Scripts.Items"
+                              Grid.Row="1"
+                              SelectionMode="Single"
+                              SelectionChanged="ItemList_SelectionChanged">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="local:ListRow">
+                                <browsing:BrowserRowView RowPadding="{x:Bind Indent}"
+                                    Title="{x:Bind DisplayName}" Summary="{x:Bind Summary}"
+                                    AutomationProperties.Name="{x:Bind DisplayName}" />
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </Grid>
+            </layout:BrowserWorkspace.PreviewContent>
 
-            <layout:CollapsiblePanel x:Name="ItemsPanel" Grid.Column="2">
-                <layout:CollapsiblePanel.HeaderContent>
-                    <Grid Margin="8,4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="ItemsTitle" Grid.Column="0"
-                                   VerticalAlignment="Center"
-                                   Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Scripts.Objects" />
-                        <Button x:Name="BackButton" Grid.Column="1"
-                                IsEnabled="False" Padding="6,2"
-                                Click="Back_Click" loc:UiText.Resources="ToolTip=Gui.ScriptsTab.BackButton.ToolTip"
-                               >
-                            <FontIcon Glyph="&#xE72B;" FontSize="12" />
-                        </Button>
-                    </Grid>
-                </layout:CollapsiblePanel.HeaderContent>
-                <layout:CollapsiblePanel.PanelContent>
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-                        <browsing:BrowserFilterToolbar x:Name="FilterBox" Grid.Row="0"
-                                                       Margin="12,0,12,8"
-                                                       AutomationProperties.AutomationId="Scripts.ItemSearch" />
-                        <ListView x:Name="ItemList" AutomationProperties.AutomationId="Scripts.Items"
-                                  Grid.Row="1"
-                                  SelectionMode="Single"
-                                  SelectionChanged="ItemList_SelectionChanged">
-                            <ListView.ItemTemplate>
-                                <DataTemplate x:DataType="local:ListRow">
-                                    <browsing:BrowserRowView RowPadding="{x:Bind Indent}"
-                                        Title="{x:Bind DisplayName}" Summary="{x:Bind Summary}"
-                                        AutomationProperties.Name="{x:Bind DisplayName}" />
-                                </DataTemplate>
-                            </ListView.ItemTemplate>
-                        </ListView>
-                    </Grid>
-                </layout:CollapsiblePanel.PanelContent>
-            </layout:CollapsiblePanel>
-
-            <controls:GridSplitter x:Name="ItemsSplitter" Grid.Column="3"
-                                   Style="{StaticResource MultitoolColumnSplitterStyle}"
-                                   AutomationProperties.AutomationId="Scripts.ItemsSplitter" />
-
-            <layout:CollapsiblePanel x:Name="DetailsPanel" Grid.Column="4"
-                                     AutomationProperties.AutomationId="Data.DetailsPanel">
-                <layout:CollapsiblePanel.HeaderContent>
-                    <SelectorBar x:Name="PanelSelector" Margin="0"
-                                 SelectionChanged="PanelSelector_SelectionChanged">
-                        <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.ScriptsTab.DetailsPanelItem.Text" />
-                        <SelectorBarItem x:Name="ExportPanelItem" loc:UiText.Resources="Text=Gui.ScriptsTab.ExportPanelItem.Text" />
-                    </SelectorBar>
-                </layout:CollapsiblePanel.HeaderContent>
-                <layout:CollapsiblePanel.PanelContent>
+            <layout:BrowserWorkspace.InspectorHeader>
+                <SelectorBar x:Name="PanelSelector" Margin="0"
+                             SelectionChanged="PanelSelector_SelectionChanged">
+                    <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.ScriptsTab.DetailsPanelItem.Text" />
+                    <SelectorBarItem x:Name="ExportPanelItem" loc:UiText.Resources="Text=Gui.ScriptsTab.ExportPanelItem.Text" />
+                </SelectorBar>
+            </layout:BrowserWorkspace.InspectorHeader>
+            <layout:BrowserWorkspace.InspectorContent>
                 <Grid>
                     <documents:StructuredDetailsView x:Name="DetailsPane"
                         AutomationProperties.AutomationId="Scripts.Details">
@@ -161,8 +147,7 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
-                </layout:CollapsiblePanel.PanelContent>
-            </layout:CollapsiblePanel>
-        </Grid>
+            </layout:BrowserWorkspace.InspectorContent>
+        </layout:BrowserWorkspace>
     </Grid>
 </UserControl>

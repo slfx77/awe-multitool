@@ -20,8 +20,6 @@ namespace AweMultitool;
 public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
 {
     private WindowWorkflowContext? _workflowContext;
-    private PanelWidthClamp? _panelClamp;
-    private GridLength? _itemsWidthBeforeDetailsCollapse;
     private ExportJobPresenter<ScriptExportRequest>? _export;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
@@ -92,14 +90,9 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             DocumentText.Resource("Gui.ScriptsTab.Dialogueaudio.Text"), "Dialogue");
         _export = new ExportJobPresenter<ScriptExportRequest>(new ScriptExportOperation(),
             ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
-        FilesPanel.Initialize(FilesColumn, FilesSplitter, context.Window.Localization,
-            "Gui.ScriptsTab.Files.Text", "Scripts.FilesPanel");
-        ItemsPanel.Initialize(ItemsColumn, ItemsSplitter, context.Window.Localization,
-            "Scripts.Items", "Scripts.ItemsPanel");
-        DetailsPanel.Initialize(DetailColumn, null, context.Window.Localization,
-            "Gui.ScriptsTab.DetailsPanelItem.Text", "Data.DetailsPanel", collapseToRight: true);
-        ItemsPanel.CollapsedChanged += OnItemsPanelCollapsedChanged;
-        DetailsPanel.CollapsedChanged += OnDetailsPanelCollapsedChanged;
+        Workspace.Initialize(context.Window.Localization, "Gui.ScriptsTab.Files.Text",
+            "Gui.ScriptsTab.DetailsPanelItem.Text", "Scripts", "Scripts.Items");
+        Workspace.InspectorPanel.CollapsedChanged += OnDetailsPanelCollapsedChanged;
     }
 
     /// <summary>Publishes one shutdown marker before retiring exports, dialogue reads and native ownership.</summary>
@@ -132,7 +125,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         else completion.TrySetResult();
     }
 
-    /// <summary>Initializes the retained details, width clamp and source binding once for a live pane.</summary>
+    /// <summary>Initializes the retained details and source binding once for a live pane.</summary>
     /// <param name="sender">The mounted Scripts pane.</param>
     /// <param name="e">The initial loaded notification; retired panes do not acquire owners.</param>
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -143,7 +136,6 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         try
         {
             PanelSelector.SelectedItem = DetailsPanelItem;
-            ConfigurePanelClamp();
 
             _folder = new SharedFolderBinding(
                 Workflow, this, nameof(ScriptsTab), path => FolderText.Text = path, LoadAsync);
@@ -615,52 +607,12 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         UpdateDetailsPresentation();
     }
 
-    /// <summary>Retains the item panel's own collapsed bounds while lending it space released by the right panel.</summary>
-    /// <param name="sender">The existing item panel whose state just changed.</param>
-    /// <param name="args">The completed native collapse transition.</param>
-    private void OnItemsPanelCollapsedChanged(object? sender, EventArgs args)
-    {
-        if (!_disposed) UpdateItemsWidthForDetailsPanel();
-    }
-
-    /// <summary>Shares the released right-column space with Items and retires dialogue hidden with its retained details.</summary>
-    /// <param name="sender">The existing right panel whose state just changed.</param>
+    /// <summary>Retires dialogue hidden by the shared inspector without replacing its retained details.</summary>
+    /// <param name="sender">The shared inspector whose collapse state just changed.</param>
     /// <param name="args">The completed native collapse transition.</param>
     private void OnDetailsPanelCollapsedChanged(object? sender, EventArgs args)
     {
-        if (_disposed) return;
-        UpdateItemsWidthForDetailsPanel();
-        if (_panelClamp is not null) ConfigurePanelClamp();
-        UpdateDetailsPresentation();
-    }
-
-    /// <summary>Lends the flexible width to expanded Items only while Details is collapsed, preserving both native strip owners.</summary>
-    /// <remarks>The temporary width is restored after both panels expand; the shared controllers retain collapsed panel widths.</remarks>
-    private void UpdateItemsWidthForDetailsPanel()
-    {
-        // The boundary belongs to two independently collapsible panels, so its visibility follows both completed states.
-        ItemsSplitter.Visibility = ItemsPanel.IsCollapsed || DetailsPanel.IsCollapsed
-            ? Visibility.Collapsed : Visibility.Visible;
-        if (ItemsPanel.IsCollapsed) return;
-        if (DetailsPanel.IsCollapsed)
-        {
-            _itemsWidthBeforeDetailsCollapse ??= ItemsColumn.Width;
-            ItemsColumn.Width = new GridLength(1, GridUnitType.Star);
-        }
-        else if (_itemsWidthBeforeDetailsCollapse is { } width)
-        {
-            ItemsColumn.Width = width;
-            _itemsWidthBeforeDetailsCollapse = null;
-        }
-    }
-
-    /// <summary>Assigns the existing clamp's flexible role to the visible receiving column without duplicating its width calculation.</summary>
-    private void ConfigurePanelClamp()
-    {
-        _panelClamp?.Dispose();
-        _panelClamp = DetailsPanel.IsCollapsed
-            ? new PanelWidthClamp(ContentColumnsGrid, FilesColumn, ItemsColumn, DetailColumn)
-            : new PanelWidthClamp(ContentColumnsGrid, FilesColumn, DetailColumn, ItemsColumn);
+        if (!_disposed) UpdateDetailsPresentation();
     }
 
     /// <summary>Retires hidden dialogue and prepares the retained selected line paused when its actual details become visible again.</summary>

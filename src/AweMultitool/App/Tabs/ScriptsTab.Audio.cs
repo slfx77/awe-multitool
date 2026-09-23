@@ -180,8 +180,7 @@ public sealed partial class ScriptsTab
         List<Exception> failures = [];
         try { _detailsActivity.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }
-        ItemsPanel.CollapsedChanged -= OnItemsPanelCollapsedChanged;
-        DetailsPanel.CollapsedChanged -= OnDetailsPanelCollapsedChanged;
+        Workspace.InspectorPanel.CollapsedChanged -= OnDetailsPanelCollapsedChanged;
         FileSearchToolbar.SearchChanged -= FileSearch_Changed;
         _fileTypes.Changed -= FileTypes_Changed;
         FilterBox.SearchChanged -= Filter_SearchChanged;
@@ -198,13 +197,7 @@ public sealed partial class ScriptsTab
         _files = [];
         try { _itemFilter.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }
-        try { _panelClamp?.Dispose(); }
-        catch (Exception ex) { failures.Add(ex); }
-        try { FilesPanel.Dispose(); }
-        catch (Exception ex) { failures.Add(ex); }
-        try { ItemsPanel.Dispose(); }
-        catch (Exception ex) { failures.Add(ex); }
-        try { DetailsPanel.Dispose(); }
+        try { Workspace.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }
         try { DetailsPane.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }

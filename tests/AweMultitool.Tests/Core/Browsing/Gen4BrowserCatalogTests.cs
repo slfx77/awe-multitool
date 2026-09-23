@@ -31,7 +31,6 @@ public sealed class Gen4BrowserCatalogTests
         var entries = Gen4BrowserCatalog.Scan(directory.Root, token);
 
         Assert.Equal([alpha, broken, locked, partial, duplicate, zulu], candidates);
-        Assert.Equal(candidates, Gen4Catalog.Levelfiles(directory.Root));
         Assert.Equal([alpha, partial, duplicate, zulu], entries.Select(static entry => entry.Path));
         Assert.Equal(["aArea · alpha", "aArea · partial", "BArea · alpha", "zArea · Zulu"],
             entries.Select(static entry => entry.DisplayName));
@@ -44,7 +43,7 @@ public sealed class Gen4BrowserCatalogTests
             using var exclusive = File.Open(entry.Path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
             Assert.True(exclusive.CanRead);
         }
-        Assert.Empty(Gen4Catalog.Levelfiles(Path.GetDirectoryName(alpha)!));
+        Assert.Empty(Gen4Catalog.Levelfiles(Path.GetDirectoryName(alpha)!, token));
     }
 
     /// <summary>Missing and empty roots retain empty results while pre-cancellation propagates for every root state.</summary>

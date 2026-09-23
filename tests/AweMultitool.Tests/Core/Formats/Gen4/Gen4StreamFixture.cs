@@ -18,12 +18,12 @@ internal static class Gen4StreamFixture
     internal static byte[] MixedLevel(bool marked = true)
     {
         var sprite = Object("CGAMEOBJECT_C2DSPRITE_DERIVED", 240,
-            [("Caption"u8.ToArray(), new byte[] { 0x43, 0x61, 0x66, 0xe9, 0x20, 0x80 }),
-             ("caption"u8.ToArray(), new byte[] { 0x91, 0x71, 0x92 })]);
+            ("Caption"u8.ToArray(), new byte[] { 0x43, 0x61, 0x66, 0xe9, 0x20, 0x80 }),
+            ("caption"u8.ToArray(), new byte[] { 0x91, 0x71, 0x92 }));
         "TRPS"u8.CopyTo(sprite);
         WriteSlot(sprite.AsSpan(132, 32), [0x63, 0x61, 0x66, 0xe9]);
         var particles = Object("CGAMEOBJECT_C3DPARTICLES_DERIVED", 0,
-            [(Encoding.ASCII.GetBytes(new string('K', 32)), Encoding.ASCII.GetBytes(new string('V', 97)))]);
+            (Encoding.ASCII.GetBytes(new string('K', 32)), Encoding.ASCII.GetBytes(new string('V', 97))));
         "TRAP"u8.CopyTo(particles);
         var entity = Object("CGAMEOBJECT_C3DOBJECT_C3DANIMATEDOBJECT", 892);
         "IA3D"u8.CopyTo(entity);

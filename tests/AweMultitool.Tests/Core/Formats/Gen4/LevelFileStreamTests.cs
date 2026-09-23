@@ -195,8 +195,8 @@ public sealed class LevelFileStreamTests
     [Fact]
     public void PreconditionsAndPreCancellationDoNotTakeOwnership()
     {
-        Assert.Throws<ArgumentNullException>(() => LevelFile.Parse((Stream)null!, "null"));
-        Assert.Throws<ArgumentNullException>(() => LevelFile.IsLevelFile((Stream)null!));
+        Assert.Throws<ArgumentNullException>(() => LevelFile.Parse((Stream)null!, "null", TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentNullException>(() => LevelFile.IsLevelFile((Stream)null!, TestContext.Current.CancellationToken));
         var canceled = new CancellationToken(canceled: true);
         using var source = new ObservedStream(Gen4StreamFixture.MixedLevel());
         Assert.Equal(canceled, Assert.ThrowsAny<OperationCanceledException>(() => LevelFile.Parse(source, "cancel", canceled)).CancellationToken);
@@ -207,8 +207,8 @@ public sealed class LevelFileStreamTests
         using var unreadable = new ObservedStream(Gen4StreamFixture.MixedLevel()) { AllowRead = false };
         foreach (var invalid in new[] { nonseekable, unreadable })
         {
-            Assert.Throws<ArgumentException>(() => LevelFile.Parse(invalid, "capability"));
-            Assert.Throws<ArgumentException>(() => LevelFile.IsLevelFile(invalid));
+            Assert.Throws<ArgumentException>(() => LevelFile.Parse(invalid, "capability", TestContext.Current.CancellationToken));
+            Assert.Throws<ArgumentException>(() => LevelFile.IsLevelFile(invalid, TestContext.Current.CancellationToken));
             Assert.Equal(Gen4StreamFixture.Origin, invalid.Position);
             Assert.Equal(0, invalid.BytesRead);
             Assert.False(invalid.WasDisposed);

@@ -34,13 +34,16 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
         _selection = selection;
         _currentSnapshot = currentSnapshot;
         _catalog = catalog;
-        var extension = Path.GetExtension(entry.OriginalPath).ToLowerInvariant();
-        _audio = extension is ".wav" or ".wave" or ".ogg" or ".mp3" or ".flac" or ".aif" or ".aiff" or ".wma";
-        _timedMedia = _audio || extension is ".vid" or ".mp4" or ".avi" or ".mpg" or ".mpeg" or ".wmv" or ".bik" or ".mov" or ".webm";
+        KindId = CabinetAssetTypeHints.GetKindId(entry.OriginalPath);
+        _audio = KindId == "Audio";
+        _timedMedia = _audio || KindId == "Video";
     }
 
     /// <summary>Gets the unchanged source record used for metadata, preview focus and original export.</summary>
     public CabinetCatalogEntry Entry { get; }
+
+    /// <summary>Gets the invariant filename-kind hint used only for visibility and generic presentation.</summary>
+    public string KindId { get; }
 
     /// <summary>Shows an explicitly unknown duration for named media, or the catalog byte count, without probing payloads.</summary>
     public override string Caption => _timedMedia ? _catalog.GetString("Archive.DurationUnknown") :

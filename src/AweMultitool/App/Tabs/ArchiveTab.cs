@@ -28,6 +28,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         new(static item => new[] { item.Entry.OriginalPath, item.Entry.Reference.Path, item.Entry.ExportPath });
     private readonly BrowserFilterToolbar _toolbar = new();
     private readonly ThumbnailCacheControl _cacheActions = new();
+    private readonly BrowserTypeFilterSelection _assetTypes = new();
+    private readonly BrowserTypeFilterControl _typeFilters = new();
     private readonly ThumbnailGallery _gallery = new() { ViewMode = BrowserViewMode.List };
     private readonly Dictionary<CabinetCatalogEntry, ArchiveGalleryItem> _tiles = new(ReferenceEqualityComparer.Instance);
     private readonly CheckBox _readableOnly = new();
@@ -80,6 +82,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _cacheActions.Failed += OnThumbnailCacheFailed;
         _toolbar.Actions = _cacheActions;
         var filters = new StackPanel { Spacing = 8 };
+        filters.Children.Add(_typeFilters);
+        _assetTypes.Changed += OnAssetTypesChanged;
         UiText.Bind(_readableOnly, ContentControl.ContentProperty, "Archive.ReadableOnly");
         UiText.Bind(_renamedOnly, ContentControl.ContentProperty, "Archive.RenamedOnly");
         AutomationProperties.SetAutomationId(_readableOnly, "Archive.Filter.Readable");
@@ -172,6 +176,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _localization = localization;
         _thumbnailCache = thumbnailCache;
         _cacheActions.Initialize(thumbnailCache, localization, "Archive.ThumbnailCache.Clear");
+        _typeFilters.Initialize(_assetTypes, localization, "Archive.Filter.Types");
         workspace.Changed += OnSourceChanged;
         localization.Language.Changed += OnDisplayLanguageChanged;
         Track(InitializeToolbarAsync(viewSettings));
@@ -270,6 +275,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                     });
                 }
             _filter.ReplaceItems(_tiles.Values);
+            _assetTypes.ReplaceOptions(CabinetAssetTypeHints.CreateOptions(_tiles.Keys), resetSelection: true);
         }
         finally { _updatingSelection = false; }
         ApplyFilter();
@@ -302,6 +308,14 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     /// <param name="sender">One contextual archive filter.</param><param name="args">Its new native check state.</param>
     private void OnFilterChanged(object sender, RoutedEventArgs args) => ApplyFilter();
 
+    /// <summary>Refreshes visibility without changing the existing export-check owner or focused preview.</summary>
+    /// <param name="sender">The retained kind-selection model.</param>
+    /// <param name="args">The completed selection change.</param>
+    private void OnAssetTypesChanged(object? sender, EventArgs args)
+    {
+        if (!_updatingSelection) ApplyFilter();
+    }
+
     /// <summary>Filters existing tile objects while retaining hidden checks, focused preview and the shared layout state.</summary>
     private void ApplyFilter()
     {
@@ -311,7 +325,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _updatingSelection = true;
         try
         {
-            _filter.SetFilter(_toolbar.Query, tile => (!readableOnly || tile.Entry.CanRead) &&
+            _filter.SetFilter(_toolbar.Query, tile => _assetTypes.IsSelected(tile.KindId) && (!readableOnly || tile.Entry.CanRead) &&
                 (!renamedOnly || tile.Entry.HasConflictingPath));
             _gallery.ItemsView.SelectedItem = _focused is { } entry && _tiles.TryGetValue(entry, out var focused) &&
                 _filter.VisibleItems.Contains(focused) ? focused : null;
@@ -670,6 +684,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _toolbar.SearchChanged -= OnSearchChanged;
         _toolbar.SettingsFailed -= OnViewSettingsFailed;
         _cacheActions.Failed -= OnThumbnailCacheFailed;
+        _assetTypes.Changed -= OnAssetTypesChanged;
+        _typeFilters.Dispose();
         _readableOnly.Checked -= OnFilterChanged;
         _readableOnly.Unchecked -= OnFilterChanged;
         _renamedOnly.Checked -= OnFilterChanged;

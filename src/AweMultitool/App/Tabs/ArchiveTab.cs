@@ -16,7 +16,9 @@ using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Media.Playback;
 
 namespace AweMultitool;
 
@@ -63,6 +65,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private AssetCheckSelection<CabinetCatalogEntry>? _selection;
     private readonly List<Task> _pending = [];
     private readonly NativeMediaSession _media;
+    private readonly DecodedMediaProviderChain _mediaDecoders = new([new FfmpegDecoderProvider()]);
     private ExploreWorkspace? _workspace;
     private InstallShieldAssetSource? _source;
     private CabinetCatalogEntry? _focused;
@@ -493,7 +496,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Prepares a bounded image or admitted native audio/video file under the shared session and original source lease.</summary>
+    /// <summary>Prepares a bounded image or Windows-first media input under the shared session and original source lease.</summary>
     /// <param name="entry">The exact focused cabinet record; checks remain independent from preview.</param>
     private async Task PreviewAsync(CabinetCatalogEntry entry)
     {
@@ -510,7 +513,9 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             return;
         }
         CabinetEntryMaterialization? materialized = null;
-        using var work = CancellationTokenSource.CreateLinkedTokenSource(lease.Snapshot.CancellationToken);
+        PreparedMediaInput? preparedMedia = null;
+        var sourceToken = snapshot.CancellationToken;
+        using var work = CancellationTokenSource.CreateLinkedTokenSource(sourceToken);
         _previewWork = work;
         var token = work.Token;
         try
@@ -519,30 +524,36 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             { UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.PreviewLimit"); return; }
             UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.Loading");
             materialized = await CabinetEntryMaterialization.CreateAsync(source, entry.Reference, token);
+            var preparedPath = materialized.FilePath;
             var result = await AweOperations.PrepareArchivePreviewAsync(
-                new ArchivePreviewRequest(materialized.FilePath, MaximumPreviewPixels, NativeFileMediaProbe.ReadAsync), token);
+                new ArchivePreviewRequest(preparedPath, MaximumPreviewPixels, PrepareMediaAsync), token);
             token.ThrowIfCancellationRequested();
             if (_disposed || version != _previewVersion || !ReferenceEquals(selection, _selection) ||
-                !_workspace!.Session.IsCurrent(lease.Snapshot)) return;
-            if (result.MediaMetadata is { } metadata)
+                !_workspace!.Session.IsCurrent(snapshot)) return;
+            if (result.MediaMetadata is { } inspectedMetadata)
             {
+                // WAVE inspection intentionally keeps its existing reader and independent waveform factory.
+                // Other media has already prepared the actual owning input through the inspector callback.
+                if (preparedMedia is null) await PrepareMediaAsync(preparedPath, token);
+                token.ThrowIfCancellationRequested();
+                if (_disposed || version != _previewVersion || !ReferenceEquals(selection, _selection) ||
+                    !_workspace!.Session.IsCurrent(snapshot)) return;
+                var metadata = result.Wave ? inspectedMetadata : preparedMedia!.MediaMetadata ?? inspectedMetadata;
                 if (_tiles.TryGetValue(entry, out var tile)) tile.SetPreviewMetadata(metadata);
-                var sourceToken = lease.Snapshot.CancellationToken;
-                var preparedFile = materialized;
-                var preparedLease = lease;
                 try
                 {
+                    if (result.Waveform is { } waveform)
+                        preparedMedia!.WithWaveformSource(waveform, WavePcmSourceAdapter.CreateCacheRequest(preparedPath));
                     _playback.IsAudioOnly = metadata.VideoTrackCount == 0;
                     _playback.ShowAudioWaveform = _playback.IsAudioOnly && result.Waveform is not null;
                     Grid.SetRow(_playback, _playback.IsAudioOnly ? 1 : 2);
                     _playback.Visibility = Visibility.Visible;
-                    await _media.ReplaceAsync(_ =>
+                    await _media.ReplaceAsync(prepareToken =>
                     {
-                        var prepared = PreparedMediaInput.FromFile(preparedFile.FilePath, preparedFile, preparedLease);
-                        materialized = null;
-                        lease = null;
-                        if (result.Waveform is { } waveform)
-                            prepared.WithWaveformSource(waveform, WavePcmSourceAdapter.CreateCacheRequest(preparedFile.FilePath));
+                        prepareToken.ThrowIfCancellationRequested();
+                        token.ThrowIfCancellationRequested();
+                        var prepared = preparedMedia ?? throw new InvalidOperationException("Archive media input was already transferred.");
+                        preparedMedia = null;
                         return Task.FromResult(prepared);
                     }, cancellationToken: sourceToken);
                     if (!_disposed && version == _previewVersion && !_playbackFailed)
@@ -573,8 +584,28 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         finally
         {
             if (ReferenceEquals(_previewWork, work)) _previewWork = null;
-            try { if (materialized is not null) await materialized.DisposeAsync(); }
-            finally { if (lease is not null) await lease.DisposeAsync(); }
+            try { if (preparedMedia is not null) await preparedMedia.DisposeAsync(); }
+            finally
+            {
+                try { if (materialized is not null) await materialized.DisposeAsync(); }
+                finally { if (lease is not null) await lease.DisposeAsync(); }
+            }
+        }
+
+        // Transfers prepared bytes and their exact source lease before the owning factory can fail or cancel.
+        // The operation callback runs away from the UI; only this completed preview task publishes its result.
+        async Task<MediaFileMetadata> PrepareMediaAsync(string path, CancellationToken preparationToken)
+        {
+            var originalName = Path.GetFileName(entry.OriginalPath);
+            if (string.IsNullOrWhiteSpace(originalName)) originalName = Path.GetFileName(entry.ExportPath);
+            var input = new MediaDecoderInput(path, originalName, entry.Reference);
+            var inputOwner = new MediaInputOwner(
+                materialized ?? throw new InvalidOperationException("Archive media bytes were already transferred."),
+                lease ?? throw new InvalidOperationException("Archive source lease was already transferred."));
+            materialized = null;
+            lease = null;
+            preparedMedia = await WindowsFirstMediaInput.CreateAsync(input, inputOwner, _mediaDecoders, preparationToken);
+            return preparedMedia.MediaMetadata ?? throw new InvalidDataException("Prepared archive media has no admitted track metadata.");
         }
     }
 

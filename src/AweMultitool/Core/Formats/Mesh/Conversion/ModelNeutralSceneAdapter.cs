@@ -138,14 +138,15 @@ internal static class ModelNeutralSceneAdapter
                     SceneColorEncoding.UnsignedByteNormalized, targets, primitive.ExtrasJson,
                     skinInfluences: SkinInfluences(primitive, cancellationToken)));
             }
-            meshes.Add(new SceneMesh(mesh.Name, primitives, PoseTiming(mesh, document.Animation)));
+            meshes.Add(SceneMorphDomains.CompleteTrailingTargets(
+                new SceneMesh(mesh.Name, primitives, PoseTiming(mesh, document.Animation)), cancellationToken));
         }
 
         var nodes = document.Nodes.Select(node => Node(node, includePresentation)).ToArray();
         var skins = document.Skins.Select(static skin => new SceneSkin(skin.Name, skin.JointNodeIndices,
             skin.InverseBindMatrices, skin.SkeletonRootNodeIndex, JointNames(skin.JointNames))).ToArray();
         var scenes = Scenes(document, prepareForExport, cancellationToken);
-        var tracks = MorphTracks(document, out var durationSeconds, cancellationToken);
+        var tracks = MorphTracks(document, meshes, out var durationSeconds, cancellationToken);
         var animations = SkeletalAnimations(document, prepareForExport, cancellationToken);
         var morph = tracks.Count > 0 ? new SceneAnimation(document.Animation?.Name ?? "idle", tracks,
             durationSeconds: durationSeconds) : null;
@@ -254,9 +255,7 @@ internal static class ModelNeutralSceneAdapter
                     }
                 }
             }
-            var targets = mesh.Primitives[0].MorphTargets.Count;
-            if (mesh.Primitives.Any(primitive => primitive.MorphTargets.Count != targets))
-                return "Mixed per-primitive morph domains require the native writer.";
+            var targets = MorphTargetCount(mesh);
             if (targets == 0) continue;
             var times = mesh.FrameTimes ?? document.Animation?.FrameTimes;
             if (times is null || times.Count != targets + 1)
@@ -393,13 +392,14 @@ internal static class ModelNeutralSceneAdapter
 
     /// <summary>Creates exact-node morph channels and the existing ASE writer's zero-origin playback envelope.</summary>
     /// <param name="document">Validated ASE output whose animated meshes carry explicit pose times.</param>
+    /// <param name="meshes">Completed shared meshes in source order, providing constant-time target counts for repeated instances.</param>
     /// <param name="durationSeconds">The latest final source pose time among instantiated animated meshes, or zero without channels.</param>
     /// <param name="cancellationToken">Cancellation checked while copying each source pose and weight key.</param>
     /// <returns>Independent mesh-instance channels preserving absolute times, last-coincident-pose selection and linear weights.</returns>
     /// <remarks>The ASE writer starts playback at zero and ends at its last emitted pose key. Mesh-local times
     /// take precedence over the document fallback; neither the first key nor the scene's frame range shifts
     /// this interval. Channels hold their endpoint pose outside their own key domain.</remarks>
-    private static List<SceneMorphTrack> MorphTracks(ModelDocument document, out float durationSeconds,
+    private static List<SceneMorphTrack> MorphTracks(ModelDocument document, IReadOnlyList<SceneMesh> meshes, out float durationSeconds,
         CancellationToken cancellationToken)
     {
         var tracks = new List<SceneMorphTrack>();
@@ -410,7 +410,7 @@ internal static class ModelNeutralSceneAdapter
             if (document.Nodes[node].MeshIndex is not { } meshIndex || (uint)meshIndex >= (uint)document.Meshes.Count)
                 continue;
             var mesh = document.Meshes[meshIndex];
-            var targets = mesh.Primitives[0].MorphTargets.Count;
+            var targets = meshes[meshIndex].Primitives[0].MorphTargets.Count;
             if (targets == 0) continue;
             var times = mesh.FrameTimes ?? document.Animation!.FrameTimes;
             durationSeconds = Math.Max(durationSeconds, times[^1]);
@@ -445,23 +445,39 @@ internal static class ModelNeutralSceneAdapter
         return new JsonObject { ["aweJointNames"] = array }.ToJsonString();
     }
 
-    /// <summary>Retains the complete native pose-time domain and its coincident-key playback rule.</summary>
+    /// <summary>Retains the complete native pose-time domain, original primitive target counts and coincident-key playback rule.</summary>
+    /// <param name="mesh">Source primitives whose target slots share the same authored pose indices.</param>
+    /// <param name="animation">Fallback source times when the mesh has no local timing.</param>
+    /// <returns>Owned pose metadata, or null for a completely static mesh.</returns>
     private static string? PoseTiming(ModelMesh mesh, ModelMorphAnimation? animation)
     {
-        if (mesh.Primitives[0].MorphTargets.Count == 0) return null;
+        var targets = MorphTargetCount(mesh);
+        if (targets == 0) return null;
         var times = mesh.FrameTimes ?? animation!.FrameTimes;
         var sourceTimes = new JsonArray();
         foreach (var time in times) sourceTimes.Add((JsonNode)time);
+        var timing = new JsonObject
+        {
+            ["version"] = 1,
+            ["sourcePoseTimes"] = sourceTimes,
+            ["coincidentKeyPolicy"] = "last-authored-pose"
+        };
+        if (mesh.Primitives.Any(primitive => primitive.MorphTargets.Count != targets))
+        {
+            var counts = new JsonArray();
+            foreach (var primitive in mesh.Primitives) counts.Add((JsonNode)primitive.MorphTargets.Count);
+            timing.Add("sourceTargetCounts", counts);
+        }
         return SceneJson.Serialize(new JsonObject
         {
-            ["aweAsePoseTiming"] = new JsonObject
-            {
-                ["version"] = 1,
-                ["sourcePoseTimes"] = sourceTimes,
-                ["coincidentKeyPolicy"] = "last-authored-pose"
-            }
+            ["aweAsePoseTiming"] = timing
         });
     }
+
+    /// <summary>Finds the shared ordinal pose domain, including a static first primitive or missing trailing poses.</summary>
+    /// <param name="mesh">The already admitted nonempty primitive collection.</param>
+    /// <returns>The largest authored target count; every absent trailing slot has zero displacement.</returns>
+    private static int MorphTargetCount(ModelMesh mesh) => mesh.Primitives.Max(static primitive => primitive.MorphTargets.Count);
 
     /// <summary>Maps source blend semantics after admission; additive is available only to the native presentation route.</summary>
     private static SceneAlphaMode Alpha(ModelAlphaMode mode) => mode switch

@@ -15,5 +15,11 @@ public enum ModelKeyframeInterpolation
     ///     lookup. It holds the first control before the first knot and extrapolates the final pair
     ///     after the final knot, matching a degree-one Granny curve.
     /// </summary>
-    Linear
+    Linear,
+
+    /// <summary>
+    ///     Evaluates Granny 2 degree-two controls with its next-knot selection and terminal-knot
+    ///     extension. The matrix track retains the curve duration separately from the playback clock.
+    /// </summary>
+    QuadraticGranny2
 }

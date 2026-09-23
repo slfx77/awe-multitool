@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Operations;
+using AweMultitool.Tests.Core.Formats.Granny;
 using AweMultitool.Tests.Core.Operations;
 using SharpGLTF.Schema2;
 using SixLabors.ImageSharp;
@@ -17,6 +18,57 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 public sealed class SharedGltfMatrixExportTests
 {
     private static readonly float[] SampleTimes = [0, .25f, .75f, 1, 1.5f, 2, .25f];
+
+    /// <summary>Both maintained export paths retain the exact quadratic controls and independently authored endpoint interval.</summary>
+    /// <param name="legacy">Whether the fixture explicitly exercises the compatibility writer instead of the shared writer.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void QuadraticControlsRetainAliasesAndPosedSkin(bool legacy)
+    {
+        var source = Gr2QuadraticMatrixFixture.Create();
+        var bytes = Export(legacy ? Gr2QuadraticMatrixFixture.Create(ModelSourceKind.Generic) : source);
+        var graph = ModelRoot.ParseGLB(bytes);
+        var alias = graph.Extras!["aweMatrixAnimations"]!["clips"]![0]!["tracks"]![0]!;
+        Assert.Equal("GRANNY2_QUADRATIC", alias["interpolation"]!.GetValue<string>());
+        Assert.Equal(3, alias["curveDuration"]!.GetValue<float>());
+        if (legacy) Assert.Null(graph.Extras["multitoolMatrixAnimations"]);
+        else
+        {
+            var canonical = graph.Extras["multitoolMatrixAnimations"]!["clips"]![0]!["tracks"]![0]!;
+            Assert.True(JsonNode.DeepEquals(canonical, alias));
+        }
+        var prepared = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity,
+            TestContext.Current.CancellationToken);
+        Assert.Null(prepared.NativeUnsupportedReason);
+        var reopened = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        Assert.Equal(3, Assert.Single(Assert.Single(reopened.Animations).MatrixTracks).CurveDurationSeconds);
+        AssertPoses(source, reopened);
+    }
+
+    /// <summary>A legacy alias cannot reinterpret the endpoint interval retained by the canonical track.</summary>
+    /// <param name="defect">The independent missing, rounded or conflicting declaration.</param>
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("different")]
+    [InlineData("rounded")]
+    [InlineData("null")]
+    public void QuadraticAliasDurationConflictsFailPreparation(string defect)
+    {
+        var bytes = Rewrite(Export(Gr2QuadraticMatrixFixture.Create()), root =>
+        {
+            var alias = root["extras"]!["aweMatrixAnimations"]!["clips"]![0]!["tracks"]![0]!.AsObject();
+            switch (defect)
+            {
+                case "missing": alias.Remove("curveDuration"); break;
+                case "different": alias["curveDuration"] = 2; break;
+                case "rounded": alias["curveDuration"] = 3.0000000001; break;
+                case "null": alias["curveDuration"] = null; break;
+            }
+        });
+        Assert.Throws<InvalidDataException>(() => ModelPreviewPreparation.FromGlb(bytes, "conflicting quadratic", null,
+            TestContext.Current.CancellationToken));
+    }
 
     /// <summary>Both Granny producers preserve matrix-only clip ordering, shared accessors and exact posed skin geometry.</summary>
     /// <param name="kind">The explicit Granny producer admitted by the production preview exporter.</param>
@@ -394,6 +446,7 @@ public sealed class SharedGltfMatrixExportTests
             var track = Assert.Single(reference.MatrixTracks);
             var restoredTrack = Assert.Single(restored.MatrixTracks);
             Assert.Equal(track.Interpolation, restoredTrack.Interpolation);
+            Assert.Equal(track.CurveDurationSeconds, restoredTrack.CurveDurationSeconds);
             Assert.Equal(track.Times, restoredTrack.Times);
             Assert.Equal(track.Matrices, restoredTrack.Matrices);
             Vector3[]? firstQuarter = null;

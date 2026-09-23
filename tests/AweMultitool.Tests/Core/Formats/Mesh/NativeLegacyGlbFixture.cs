@@ -40,10 +40,11 @@ internal static class NativeLegacyGlbFixture
     }
 
     /// <summary>Creates one child-weighted triangle with both a combined TRS/matrix clip and a matrix-only next-key clip.</summary>
+    /// <param name="sourceKind">The explicit export routing policy; the geometry and authored controls stay identical.</param>
     /// <returns>Full shear controls and authored endpoint policies that ordinary TRS import cannot reconstruct.</returns>
-    internal static ModelDocument MatrixAnimation()
+    internal static ModelDocument MatrixAnimation(ModelSourceKind sourceKind = ModelSourceKind.Granny2)
     {
-        var document = new ModelDocument { Name = "Legacy matrix", SourceKind = ModelSourceKind.Granny2,
+        var document = new ModelDocument { Name = "Legacy matrix", SourceKind = sourceKind,
             SourceIdentity = "fixture:legacy-matrix" };
         document.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true, DoubleSided = true });
         document.Meshes.Add(Triangle(0, skinned: true));

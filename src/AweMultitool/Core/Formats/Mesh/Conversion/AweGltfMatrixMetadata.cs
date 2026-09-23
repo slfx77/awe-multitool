@@ -48,7 +48,7 @@ internal static class AweGltfMatrixMetadata
                 cancellationToken.ThrowIfCancellationRequested();
                 if (trackItem is not JsonObject track)
                     throw new InvalidDataException("A shared matrix animation track must be an object.");
-                aliasTracks.Add(new JsonObject
+                var aliasTrack = new JsonObject
                 {
                     ["node"] = Required(track, "node").DeepClone(),
                     ["input"] = Required(track, "input").DeepClone(),
@@ -57,9 +57,13 @@ internal static class AweGltfMatrixMetadata
                     {
                         "STEP_NEXT" => "STEP_NEXT",
                         "LINEAR_EXTRAPOLATED_END" => "LINEAR",
+                        "GRANNY2_QUADRATIC" => "GRANNY2_QUADRATIC",
                         _ => throw new NotSupportedException("The shared matrix interpolation has no exact AWE viewer equivalent.")
                     }
-                });
+                };
+                if (Required(track, "interpolation").GetValue<string>() == "GRANNY2_QUADRATIC")
+                    aliasTrack["curveDuration"] = Required(track, "curveDuration").DeepClone();
+                aliasTracks.Add(aliasTrack);
             }
             alias["tracks"] = aliasTracks;
             aliases.Add(alias);

@@ -693,11 +693,16 @@ public static class GltfModelExporter
                 }
 
                 if (track.Interpolation is not (
-                    ModelKeyframeInterpolation.StepNext or ModelKeyframeInterpolation.Linear))
+                    ModelKeyframeInterpolation.StepNext or ModelKeyframeInterpolation.Linear or
+                    ModelKeyframeInterpolation.QuadraticGranny2))
                 {
                     throw new InvalidDataException(
                         $"{context} has unsupported interpolation value {(int)track.Interpolation}.");
                 }
+
+                if (!float.IsFinite(track.CurveDurationSeconds) || track.CurveDurationSeconds < 0 ||
+                    (track.Interpolation != ModelKeyframeInterpolation.QuadraticGranny2 && track.CurveDurationSeconds != 0))
+                    throw new InvalidDataException($"{context} has an invalid quadratic curve duration.");
 
                 if (track.Times is null || track.Matrices is null)
                 {
@@ -882,7 +887,7 @@ public static class GltfModelExporter
                     $"{clip.Name}/node-{track.NodeIndex}/matrix-values",
                     track.Matrices);
 
-                tracks.Add(new JsonObject
+                var trackObject = new JsonObject
                 {
                     ["node"] = targetNodes[track.NodeIndex],
                     ["input"] = input,
@@ -891,9 +896,13 @@ public static class GltfModelExporter
                     {
                         ModelKeyframeInterpolation.StepNext => "STEP_NEXT",
                         ModelKeyframeInterpolation.Linear => "LINEAR",
+                        ModelKeyframeInterpolation.QuadraticGranny2 => "GRANNY2_QUADRATIC",
                         _ => throw new UnreachableException()
                     }
-                });
+                };
+                if (track.Interpolation == ModelKeyframeInterpolation.QuadraticGranny2)
+                    trackObject["curveDuration"] = track.CurveDurationSeconds;
+                tracks.Add(trackObject);
             }
 
             clipObject["tracks"] = tracks;

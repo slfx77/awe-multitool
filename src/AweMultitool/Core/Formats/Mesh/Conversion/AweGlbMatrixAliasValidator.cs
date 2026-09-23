@@ -95,7 +95,7 @@ internal static class AweGlbMatrixAliasValidator
         foreach (var track in tracks.EnumerateArray())
         {
             token.ThrowIfCancellationRequested();
-            Fields(track, ["node", "input", "output", "interpolation"], token);
+            Fields(track, ["node", "input", "output", "interpolation", "curveDuration"], token);
             var node = Integer(track, "node");
             if ((uint)node >= (uint)imported.Nodes.Count || !byNode.TryAdd(node, track))
                 throw Invalid($"clip '{name}' has an invalid or repeated canonical node");
@@ -103,7 +103,7 @@ internal static class AweGlbMatrixAliasValidator
         foreach (var track in aliases.EnumerateArray())
         {
             token.ThrowIfCancellationRequested();
-            Fields(track, ["node", "input", "output", "interpolation"], token);
+            Fields(track, ["node", "input", "output", "interpolation", "curveDuration"], token);
             var node = Integer(track, "node");
             if (!byNode.Remove(node, out var original))
                 throw Invalid($"clip '{name}' has a missing or repeated node alias");
@@ -111,11 +111,21 @@ internal static class AweGlbMatrixAliasValidator
             {
                 "STEP_NEXT" => "STEP_NEXT",
                 "LINEAR_EXTRAPOLATED_END" => "LINEAR",
+                "GRANNY2_QUADRATIC" => "GRANNY2_QUADRATIC",
                 _ => throw new NotSupportedException("The canonical matrix interpolation has no legacy AWE alias.")
             };
             if (Integer(track, "input") != Integer(original, "input") ||
                 Integer(track, "output") != Integer(original, "output") || Text(track, "interpolation") != interpolation)
                 throw Invalid($"clip '{name}' has conflicting matrix accessors or interpolation for node {node}");
+            var hasAliasDuration = track.TryGetProperty("curveDuration", out var aliasDuration);
+            var hasCanonicalDuration = original.TryGetProperty("curveDuration", out var canonicalDuration);
+            if (interpolation == "GRANNY2_QUADRATIC")
+            {
+                if (!hasAliasDuration || !hasCanonicalDuration || !JsonElement.DeepEquals(aliasDuration, canonicalDuration))
+                    throw Invalid($"clip '{name}' has conflicting quadratic curve duration for node {node}");
+            }
+            else if (hasAliasDuration || hasCanonicalDuration)
+                throw Invalid($"clip '{name}' supplies a quadratic curve duration for another interpolation at node {node}");
         }
     }
 

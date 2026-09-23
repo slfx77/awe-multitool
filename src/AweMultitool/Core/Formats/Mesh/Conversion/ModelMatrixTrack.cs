@@ -8,8 +8,15 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 ///     can contain shear that cannot be represented by a TRS scale vector. The times and matrices are
 ///     parallel and retain the source curve's native keys rather than renderer-specific resampling.
 /// </remarks>
+/// <param name="NodeIndex">The exact raw-matrix node targeted by this channel.</param>
+/// <param name="Times">Finite nondecreasing authored knots, including repeated or negative values.</param>
+/// <param name="Matrices">Complete affine controls parallel to the knots.</param>
+/// <param name="Interpolation">The source control evaluation convention.</param>
+/// <param name="CurveDurationSeconds">The Granny 2 quadratic terminal-knot interval, or zero for the final-knot
+/// fallback. Other interpolation policies require zero; this value does not change the clip playback duration.</param>
 public sealed record ModelMatrixTrack(
     int NodeIndex,
     IReadOnlyList<float> Times,
     IReadOnlyList<Matrix4x4> Matrices,
-    ModelKeyframeInterpolation Interpolation);
+    ModelKeyframeInterpolation Interpolation,
+    float CurveDurationSeconds = 0);

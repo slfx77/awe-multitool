@@ -76,9 +76,11 @@ internal static class AweGlbMatrixAnimationReader
                 {
                     "STEP_NEXT" => SceneMatrixInterpolation.NextKey,
                     "LINEAR" => SceneMatrixInterpolation.LinearExtrapolatedEnd,
+                    "GRANNY2_QUADRATIC" => SceneMatrixInterpolation.QuadraticGranny2,
                     _ => throw Invalid($"clip '{name}' has unsupported matrix interpolation")
                 };
-                matrices.Add(reader!.Read(node, Integer(track, "input"), Integer(track, "output"), interpolation));
+                matrices.Add(reader!.Read(node, Integer(track, "input"), Integer(track, "output"), interpolation,
+                    CurveDuration(track, interpolation)));
             }
             var restored = new SceneAnimation(name, standard?.MorphTracks ?? [], standard?.ExtrasJson,
                 standard?.TransformTracks, matrices, duration, standard?.TransformBases);
@@ -87,6 +89,25 @@ internal static class AweGlbMatrixAnimationReader
         }
         token.ThrowIfCancellationRequested();
         return result.AsReadOnly();
+    }
+
+    /// <summary>Reads the quadratic terminal-knot interval without substituting the clip playback duration.</summary>
+    /// <param name="track">The unique matrix track metadata.</param>
+    /// <param name="interpolation">The already admitted exact interpolation policy.</param>
+    /// <returns>The finite nonnegative duration, with zero retaining the final-knot fallback.</returns>
+    /// <exception cref="InvalidDataException">The field is absent for a quadratic track, invalid, or supplied for another policy.</exception>
+    private static float CurveDuration(JsonElement track, SceneMatrixInterpolation interpolation)
+    {
+        var supplied = track.TryGetProperty("curveDuration", out var value);
+        if (interpolation != SceneMatrixInterpolation.QuadraticGranny2)
+        {
+            if (supplied) throw Invalid("curveDuration is only defined for GRANNY2_QUADRATIC tracks");
+            return 0;
+        }
+        if (!supplied || value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out var precise) ||
+            !double.IsFinite(precise) || precise < 0 || !value.TryGetSingle(out var result) || !float.IsFinite(result))
+            throw Invalid("quadratic curveDuration must be present, finite and nonnegative");
+        return result;
     }
 
     /// <summary>Rejects duplicate protocol fields before any GetProperty call could silently choose a later value.</summary>

@@ -1072,6 +1072,12 @@ public static class Gr2ModelBuilder
         return values;
     }
 
+    /// <summary>Retains original scale/shear controls and the degree-specific endpoint policy without resampling or decomposition.</summary>
+    /// <param name="clip">The original animation carrying the quadratic terminal-knot interval.</param>
+    /// <param name="curve">The parsed nonempty nine-component scale/shear curve.</param>
+    /// <param name="node">The exact raw-matrix child used by the model hierarchy.</param>
+    /// <returns>The authored matrix controls, knots and interpolation state.</returns>
+    /// <exception cref="InvalidDataException">The curve has an unsupported degree, is empty or has the wrong dimension.</exception>
     internal static ModelMatrixTrack BuildMatrixTrack(
         Gr2AnimationClip clip,
         Gr2AnimationCurve curve,
@@ -1081,6 +1087,7 @@ public static class Gr2ModelBuilder
         {
             0 => ModelKeyframeInterpolation.StepNext,
             1 => ModelKeyframeInterpolation.Linear,
+            2 => ModelKeyframeInterpolation.QuadraticGranny2,
             _ => throw Invalid(
                 curve,
                 $"animation '{clip.Name}' has a non-empty degree-{curve.Degree} " +
@@ -1107,7 +1114,8 @@ public static class Gr2ModelBuilder
                 0, 0, 0, 1);
         }
 
-        return new ModelMatrixTrack(node, times, matrices, interpolation);
+        return new ModelMatrixTrack(node, times, matrices, interpolation,
+            interpolation == ModelKeyframeInterpolation.QuadraticGranny2 ? clip.Duration : 0);
     }
 
     private static T[] Repeat<T>(T value, int count)

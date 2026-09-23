@@ -8,6 +8,55 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Checks legacy identity and raw-accessor semantics independently of the retained browser.</summary>
 public sealed class AweGlbMatrixAnimationReaderTests
 {
+    /// <summary>Legacy-only quadratic metadata preserves its curve interval independently from playback duration.</summary>
+    /// <param name="curveDuration">The explicit terminal interval, including the zero fallback.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public void QuadraticDurationIsIndependentFromPlayback(float curveDuration)
+    {
+        var fixture = new AweGlbMatrixFixture();
+        fixture.Track["interpolation"] = "GRANNY2_QUADRATIC";
+        fixture.Track["curveDuration"] = curveDuration;
+        var clip = Assert.Single(Read(fixture));
+        var track = Assert.Single(clip.MatrixTracks);
+        Assert.Equal(SceneMatrixInterpolation.QuadraticGranny2, track.Interpolation);
+        Assert.Equal(curveDuration, track.CurveDurationSeconds);
+        Assert.Equal(1f, clip.DurationSeconds);
+        Assert.Equal(AweGlbMatrixFixture.Times, track.Times);
+        Assert.Equal(AweGlbMatrixFixture.Matrices, track.Matrices);
+    }
+
+    /// <summary>A required interval must be finite, nonnegative and representable before binary accessors are copied.</summary>
+    /// <param name="defect">The malformed scalar or invalid use on another policy.</param>
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("null")]
+    [InlineData("negative")]
+    [InlineData("negative-underflow")]
+    [InlineData("overflow")]
+    [InlineData("string")]
+    [InlineData("wrong-policy")]
+    public void InvalidQuadraticDurationIsRejected(string defect)
+    {
+        var fixture = new AweGlbMatrixFixture();
+        fixture.Track["interpolation"] = "GRANNY2_QUADRATIC";
+        switch (defect)
+        {
+            case "missing": break;
+            case "null": fixture.Track["curveDuration"] = null; break;
+            case "negative": fixture.Track["curveDuration"] = -1; break;
+            case "negative-underflow": fixture.Track["curveDuration"] = -1e-50; break;
+            case "overflow": fixture.Track["curveDuration"] = 1e40; break;
+            case "string": fixture.Track["curveDuration"] = "3"; break;
+            case "wrong-policy":
+                fixture.Track["interpolation"] = "LINEAR";
+                fixture.Track["curveDuration"] = 0;
+                break;
+        }
+        Assert.Throws<InvalidDataException>(() => Read(fixture));
+    }
+
     /// <summary>Strided matrices retain complete values, repeated knots, declared duration, and existing standard channels.</summary>
     [Theory]
     [InlineData("LINEAR", SceneMatrixInterpolation.LinearExtrapolatedEnd)]

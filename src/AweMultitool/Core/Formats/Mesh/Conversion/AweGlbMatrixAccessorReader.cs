@@ -47,7 +47,8 @@ internal sealed class AweGlbMatrixAccessorReader
 
     /// <summary>Checks both accessor layouts and aggregate copied-memory cost before allocating keys.</summary>
     /// <remarks>The budget includes temporary arrays and the immutable track's copies. No matrices are reduced to TRS.</remarks>
-    internal SceneMatrixTrack Read(int node, int input, int output, SceneMatrixInterpolation interpolation)
+    internal SceneMatrixTrack Read(int node, int input, int output, SceneMatrixInterpolation interpolation,
+        float curveDurationSeconds = 0)
     {
         _cancellationToken.ThrowIfCancellationRequested();
         var timesLayout = Layout(input, "SCALAR", sizeof(float));
@@ -69,7 +70,7 @@ internal sealed class AweGlbMatrixAccessorReader
             matrices[index] = Matrix(_binary.Span.Slice(matrixLayout.Offset + index * matrixLayout.Stride, 64));
         }
         _cancellationToken.ThrowIfCancellationRequested();
-        var track = new SceneMatrixTrack(node, times, matrices, interpolation);
+        var track = new SceneMatrixTrack(node, times, matrices, interpolation, curveDurationSeconds);
         _cancellationToken.ThrowIfCancellationRequested();
         return track;
     }

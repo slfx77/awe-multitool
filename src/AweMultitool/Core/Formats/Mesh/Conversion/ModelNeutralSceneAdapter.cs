@@ -626,9 +626,11 @@ internal static class ModelNeutralSceneAdapter
                 {
                     ModelKeyframeInterpolation.StepNext => SceneMatrixInterpolation.NextKey,
                     ModelKeyframeInterpolation.Linear => SceneMatrixInterpolation.LinearExtrapolatedEnd,
+                    ModelKeyframeInterpolation.QuadraticGranny2 => SceneMatrixInterpolation.QuadraticGranny2,
                     _ => throw new InvalidDataException("The model matrix interpolation is unsupported.")
                 };
-                matrices.Add(new SceneMatrixTrack(track.NodeIndex, track.Times, track.Matrices, interpolation));
+                matrices.Add(new SceneMatrixTrack(track.NodeIndex, track.Times, track.Matrices, interpolation,
+                    track.CurveDurationSeconds));
             }
             if (transforms.Count == 0 && matrices.Count == 0 && source.TransformBases.Count == 0)
                 throw new InvalidDataException("An authored skeletal clip contains no supported channels.");

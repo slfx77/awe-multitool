@@ -228,9 +228,11 @@ function unloadCurrent() {
 // Neither behavior is Three's built-in STEP/LINEAR boundary policy, so the custom matrix tracks
 // install this interpolant while remaining ordinary AnimationMixer tracks in every other respect.
 class GrannyMatrixInterpolant extends THREE.Interpolant {
-  constructor(times, values, resultBuffer, interpolation) {
+  constructor(times, values, resultBuffer, interpolation, curveDuration = 0) {
     super(times, values, 16, resultBuffer);
     this.stepNext = interpolation === 'STEP_NEXT';
+    this.quadratic = interpolation === 'GRANNY2_QUADRATIC';
+    this.curveDuration = curveDuration;
   }
 
   evaluate(time) {
@@ -255,6 +257,8 @@ class GrannyMatrixInterpolant extends THREE.Interpolant {
       return result;
     }
 
+    if (this.quadratic) return this.evaluateQuadratic(time, next);
+
     const previous = next === 0 ? 0 : next - 1;
     const start = times[previous], end = times[next];
     const amount = end > start ? (time - start) / (end - start) : 0;
@@ -262,6 +266,53 @@ class GrannyMatrixInterpolant extends THREE.Interpolant {
     for (let component = 0; component < 16; component++) {
       result[component] = values[first + component] * (1 - amount)
         + values[second + component] * amount;
+    }
+    return result;
+  }
+
+  // Evaluates original degree-two controls without baking a linear approximation or changing the
+  // clip clock. The final virtual knot uses the separately retained curve duration even when the
+  // curve is not cycling. Repeated knots keep the source evaluator's zero-denominator convention.
+  // Adapted from CarbonEngineJS format-gr2 src/core/curves.js, commit
+  // c88e9c63016b30cb021e7f204ba7af6f6f58b2d7, through Gr2AnimationCurve.EvaluateQuadratic.
+  // MIT License
+  // Copyright (c) 2026 cppctamber / CarbonEngineJS contributors
+  // Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+  // and associated documentation files (the "Software"), to deal in the Software without
+  // restriction, including without limitation the rights to use, copy, modify, merge, publish,
+  // distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+  // Software is furnished to do so, subject to the following conditions:
+  // The above copyright notice and this permission notice shall be included in all copies or
+  // substantial portions of the Software.
+  // THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+  // BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+  // NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+  // DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+  evaluateQuadratic(time, next) {
+    const times = this.parameterPositions, values = this.sampleValues, result = this.resultBuffer;
+    const previous = Math.max(0, next - 1), earlier = Math.max(0, next - 2);
+    const duration = this.curveDuration > 0 ? this.curveDuration : times[times.length - 1];
+    let afterTime = times[(next + 1) % times.length];
+    if (afterTime < times[next]) afterTime += duration;
+    const delta0 = times[next] - times[previous];
+    const delta1A = times[next] - times[earlier];
+    const delta1B = afterTime - times[previous];
+    const level0 = delta0 !== 0 ? (time - times[previous]) / delta0 : 0;
+    const level1A = delta1A !== 0 ? (time - times[earlier]) / delta1A : 0;
+    const level1B = delta1B !== 0 ? (time - times[previous]) / delta1B : 0;
+    const subtotal = level1A + level0 - level0 * level1A;
+    const currentWeight = level0 * level1B;
+    const previousWeight = subtotal - currentWeight;
+    const earlierWeight = 1 - subtotal;
+    for (let component = 0; component < 16; component++) {
+      // Keep the affine row exact; source controls carry only the affine twelve components.
+      const value = component === 15 ? 1 : component % 4 === 3 ? 0 : Math.fround(
+        earlierWeight * values[earlier * 16 + component]
+        + previousWeight * values[previous * 16 + component]
+        + currentWeight * values[next * 16 + component]);
+      if (!Number.isFinite(value)) throw new Error('Quadratic matrix animation produced a non-finite component.');
+      result[component] = value;
     }
     return result;
   }
@@ -309,8 +360,14 @@ function matrixAnimationPlugin(parser) {
           if (!trackDef || !Number.isInteger(trackDef.node) || trackDef.node < 0
               || !Number.isInteger(trackDef.input) || trackDef.input < 0
               || !Number.isInteger(trackDef.output) || trackDef.output < 0
-              || (trackDef.interpolation !== 'STEP_NEXT' && trackDef.interpolation !== 'LINEAR')) {
+              || !['STEP_NEXT', 'LINEAR', 'GRANNY2_QUADRATIC'].includes(trackDef.interpolation)) {
             throw new Error(`Matrix animation '${clipDef.name}' has invalid track metadata.`);
+          }
+          const quadratic = trackDef.interpolation === 'GRANNY2_QUADRATIC';
+          if (quadratic ? !Number.isFinite(trackDef.curveDuration) || trackDef.curveDuration < 0
+              || !Number.isFinite(Math.fround(trackDef.curveDuration))
+              : Object.hasOwn(trackDef, 'curveDuration')) {
+            throw new Error(`Matrix animation '${clipDef.name}' has invalid quadratic curve duration.`);
           }
           if (targets.has(trackDef.node)) {
             throw new Error(`Matrix animation '${clipDef.name}' targets node ${trackDef.node} twice.`);
@@ -357,7 +414,8 @@ function matrixAnimationPlugin(parser) {
           const track = new THREE.NumberKeyframeTrack(
             `${node.uuid}.matrix`, input.array, output.array);
           track.createInterpolant = resultBuffer => new GrannyMatrixInterpolant(
-            track.times, track.values, resultBuffer, trackDef.interpolation);
+            track.times, track.values, resultBuffer, trackDef.interpolation,
+            quadratic ? Math.fround(trackDef.curveDuration) : 0);
           return track;
         }));
 

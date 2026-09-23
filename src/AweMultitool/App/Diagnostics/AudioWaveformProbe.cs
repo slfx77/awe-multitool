@@ -158,7 +158,16 @@ internal static class AudioWaveformProbe
     /// <returns>Completion when the state is observed.</returns>
     private static async Task WaitAsync(Func<bool> ready, string stage, AudioTab audio, CancellationToken token)
     {
-        try { while (!ready()) await Task.Delay(25, token); }
+        Console.WriteLine("Audio waveform probe: " + stage);
+        try
+        {
+            while (!ready())
+            {
+                if (stage is "cold waveform" or "warm waveform" && audio.WaveformProbeSession.WaveformFailure is { } failure)
+                    throw new InvalidOperationException("The independent waveform failed during " + stage, failure);
+                await Task.Delay(25, token);
+            }
+        }
         catch (OperationCanceledException error)
         {
             throw new TimeoutException($"AWE waveform probe timed out during {stage}; cache hit={audio.WaveformProbeSession.WaveformCacheHit}; " +

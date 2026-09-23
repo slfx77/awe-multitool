@@ -1,6 +1,5 @@
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Images;
-using Microsoft.Win32.SafeHandles;
 using Slfx77.Multitool.Core.IO;
 
 namespace AweMultitool.Core.Formats.Canvas;
@@ -11,12 +10,7 @@ public sealed class OmtTextureSource : ITextureSource, IDisposable, IAsyncDispos
 {
     /// <summary>Maximum encoded leaf copied for thumbnail hashing; larger canvases use streaming decoding.</summary>
     public const int MaximumPayloadSnapshotBytes = 16 * 1024 * 1024;
-    private readonly byte[]? _container;
-    private readonly SafeFileHandle? _handle;
-    private readonly object _lifetimeGate = new();
-    private readonly TaskCompletionSource _drained = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private int _activeReads;
-    private bool _retired;
+    private readonly RetainedReadOnlySource _source;
 
     /// <summary>Uses existing caller-owned bytes without copying the containing payload.</summary>
     /// <param name="omtPath">The source identity carried by canvas references.</param>
@@ -26,26 +20,23 @@ public sealed class OmtTextureSource : ITextureSource, IDisposable, IAsyncDispos
         ArgumentNullException.ThrowIfNull(omtPath);
         ArgumentNullException.ThrowIfNull(container);
         Path = omtPath;
-        _container = container;
-        Length = container.LongLength;
+        _source = new RetainedReadOnlySource(container);
     }
 
-    /// <summary>Accepts ownership of an open handle and its captured extent.</summary>
+    /// <summary>Accepts ownership of a retained source and its captured extent.</summary>
     /// <param name="omtPath">The original pathname retained as identity.</param>
-    /// <param name="handle">The owned readable handle.</param>
-    /// <param name="length">The captured file length.</param>
-    private OmtTextureSource(string omtPath, SafeFileHandle handle, long length)
+    /// <param name="source">The owned readable source.</param>
+    private OmtTextureSource(string omtPath, RetainedReadOnlySource source)
     {
         Path = omtPath;
-        _handle = handle;
-        Length = length;
+        _source = source;
     }
 
     /// <summary>The source identity, which is not reopened during reads.</summary>
     public string Path { get; }
 
     /// <summary>The captured extent, independent of subsequently replaced pathnames.</summary>
-    public long Length { get; }
+    public long Length => _source.Length;
 
     /// <summary>Checks source identity without acquiring a read.</summary>
     /// <param name="reference">The occurrence to test.</param>
@@ -62,13 +53,8 @@ public sealed class OmtTextureSource : ITextureSource, IDisposable, IAsyncDispos
     /// <returns>The directory's ordered canvas occurrences.</returns>
     public IReadOnlyList<CanvasRef> ReadLive(CancellationToken cancellationToken = default)
     {
-        BeginRead(cancellationToken);
-        try
-        {
-            using var stream = OpenRange(0, Length);
-            return CanvasCatalog.ReadLive(Path, stream, cancellationToken);
-        }
-        finally { EndRead(); }
+        using var stream = OpenRange(0, Length, cancellationToken);
+        return CanvasCatalog.ReadLive(Path, stream, cancellationToken);
     }
 
     /// <summary>Carves canvases while retaining the same source for the entire scan.</summary>
@@ -76,13 +62,8 @@ public sealed class OmtTextureSource : ITextureSource, IDisposable, IAsyncDispos
     /// <returns>Recovered occurrences with original offsets and duplicate flags.</returns>
     public IReadOnlyList<CanvasRef> Recover(CancellationToken cancellationToken = default)
     {
-        BeginRead(cancellationToken);
-        try
-        {
-            using var stream = OpenRange(0, Length);
-            return CanvasCatalog.Recover(Path, stream, cancellationToken);
-        }
-        finally { EndRead(); }
+        using var stream = OpenRange(0, Length, cancellationToken);
+        return CanvasCatalog.Recover(Path, stream, cancellationToken);
     }
 
     /// <summary>Copies one small leaf for thumbnail hashing without exposing the containing bytes.</summary>
@@ -94,24 +75,19 @@ public sealed class OmtTextureSource : ITextureSource, IDisposable, IAsyncDispos
     {
         ValidateReference(reference);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(reference.Length, MaximumPayloadSnapshotBytes);
-        BeginRead(cancellationToken);
-        try
+        using var stream = OpenRange(reference.Offset, reference.Length, cancellationToken);
+        var bytes = new byte[reference.Length];
+        var offset = 0;
+        while (offset < bytes.Length)
         {
-            using var stream = OpenRange(reference.Offset, reference.Length);
-            var bytes = new byte[reference.Length];
-            var offset = 0;
-            while (offset < bytes.Length)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var read = stream.Read(bytes.AsSpan(offset, Math.Min(64 * 1024, bytes.Length - offset)));
-                if (read == 0)
-                    throw new EndOfStreamException("The canvas payload ended before its declared extent.");
-                offset += read;
-            }
             cancellationToken.ThrowIfCancellationRequested();
-            return bytes;
+            var read = stream.Read(bytes.AsSpan(offset, Math.Min(64 * 1024, bytes.Length - offset)));
+            if (read == 0)
+                throw new EndOfStreamException("The canvas payload ended before its declared extent.");
+            offset += read;
         }
-        finally { EndRead(); }
+        cancellationToken.ThrowIfCancellationRequested();
+        return bytes;
     }
 
     /// <summary>Decodes an owned occurrence through an independent bounded cursor.</summary>
@@ -126,13 +102,8 @@ public sealed class OmtTextureSource : ITextureSource, IDisposable, IAsyncDispos
     public CanvasImage Decode(CanvasRef reference, CancellationToken cancellationToken)
     {
         ValidateReference(reference);
-        BeginRead(cancellationToken);
-        try
-        {
-            using var stream = OpenRange(reference.Offset, reference.Length);
-            return OmCvDecoder.Decode(stream, reference.Name, out _, cancellationToken);
-        }
-        finally { EndRead(); }
+        using var stream = OpenRange(reference.Offset, reference.Length, cancellationToken);
+        return OmCvDecoder.Decode(stream, reference.Name, out _, cancellationToken);
     }
 
     /// <summary>Encodes one canvas as PNG with the existing binary alpha classification.</summary>
@@ -147,17 +118,12 @@ public sealed class OmtTextureSource : ITextureSource, IDisposable, IAsyncDispos
     public EncodedTexture Encode(CanvasRef reference, CancellationToken cancellationToken)
     {
         ValidateReference(reference);
-        BeginRead(cancellationToken);
-        try
-        {
-            using var stream = OpenRange(reference.Offset, reference.Length);
-            var image = OmCvDecoder.Decode(stream, reference.Name, out _, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            var encoded = EncodeImage(image);
-            cancellationToken.ThrowIfCancellationRequested();
-            return encoded;
-        }
-        finally { EndRead(); }
+        using var stream = OpenRange(reference.Offset, reference.Length, cancellationToken);
+        var image = OmCvDecoder.Decode(stream, reference.Name, out _, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        var encoded = EncodeImage(image);
+        cancellationToken.ThrowIfCancellationRequested();
+        return encoded;
     }
 
     /// <summary>Opens one read-only handle without reading or copying the payload.</summary>
@@ -166,14 +132,7 @@ public sealed class OmtTextureSource : ITextureSource, IDisposable, IAsyncDispos
     public static OmtTextureSource Open(string omtPath)
     {
         ArgumentNullException.ThrowIfNull(omtPath);
-        var handle = File.OpenHandle(omtPath, FileMode.Open, FileAccess.Read,
-            FileShare.Read | FileShare.Delete, FileOptions.RandomAccess);
-        try { return new OmtTextureSource(omtPath, handle, RandomAccess.GetLength(handle)); }
-        catch
-        {
-            handle.Dispose();
-            throw;
-        }
+        return new OmtTextureSource(omtPath, RetainedReadOnlySource.OpenFile(omtPath));
     }
 
     /// <summary>Encodes a canvas already held by a model reader without copying its encoded bytes.</summary>
@@ -185,63 +144,26 @@ public sealed class OmtTextureSource : ITextureSource, IDisposable, IAsyncDispos
 
     /// <summary>Rejects new reads immediately and closes the handle when admitted reads finish.</summary>
     /// <remarks>This method does not wait for decoding; use <see cref="DisposeAsync"/> to await release.</remarks>
-    public void Dispose()
-    {
-        lock (_lifetimeGate)
-        {
-            _retired = true;
-            CompleteRetirementIfIdle();
-        }
-    }
+    public void Dispose() => _source.Dispose();
 
     /// <summary>Rejects new reads and asynchronously waits for admitted reads and handle release.</summary>
     /// <returns>The completion of actual source retirement.</returns>
-    public ValueTask DisposeAsync()
-    {
-        Dispose();
-        return new ValueTask(_drained.Task);
-    }
+    public ValueTask DisposeAsync() => _source.DisposeAsync();
 
-    /// <summary>Admits an operation before retirement and counts its use of the handle.</summary>
-    /// <param name="cancellationToken">Rejects canceled work before admission.</param>
-    /// <exception cref="ObjectDisposedException">The source is retired.</exception>
-    private void BeginRead(CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        lock (_lifetimeGate)
-        {
-            ObjectDisposedException.ThrowIf(_retired, this);
-            _activeReads++;
-        }
-    }
-
-    /// <summary>Releases an admitted read and completes retirement after the final reader.</summary>
-    private void EndRead()
-    {
-        lock (_lifetimeGate)
-        {
-            _activeReads--;
-            CompleteRetirementIfIdle();
-        }
-    }
-
-    /// <summary>Closes the handle once under the lifetime lock when no reads remain.</summary>
-    private void CompleteRetirementIfIdle()
-    {
-        if (_retired && _activeReads == 0 && !_drained.Task.IsCompleted)
-        {
-            _handle?.Dispose();
-            _drained.TrySetResult();
-        }
-    }
-
-    /// <summary>Creates an independent cursor after its caller has acquired read admission.</summary>
+    /// <summary>Admits an independent cursor that retains the source until the operation finishes.</summary>
     /// <param name="offset">The source-relative start.</param>
     /// <param name="length">The bounded extent.</param>
-    /// <returns>A cursor borrowing the array or handle.</returns>
-    private Stream OpenRange(long offset, long length) => _container is not null
-        ? new MemoryStream(_container, checked((int)offset), checked((int)length), writable: false)
-        : new ReadOnlyFileRangeStream(_handle!, offset, length);
+    /// <param name="cancellationToken">Rejects canceled work before admission.</param>
+    /// <returns>A cursor retaining the array or handle.</returns>
+    /// <exception cref="ObjectDisposedException">This texture source is retired.</exception>
+    private Stream OpenRange(long offset, long length, CancellationToken cancellationToken)
+    {
+        try { return _source.OpenRead(offset, length, cancellationToken); }
+        catch (ObjectDisposedException)
+        {
+            throw new ObjectDisposedException(GetType().FullName);
+        }
+    }
 
     /// <summary>Rejects foreign or out-of-range occurrences before allocating output.</summary>
     /// <param name="reference">The requested occurrence.</param>

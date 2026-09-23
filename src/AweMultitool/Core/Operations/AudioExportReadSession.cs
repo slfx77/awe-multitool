@@ -1,14 +1,14 @@
 using AweMultitool.Core.Formats.Audio;
-using Microsoft.Win32.SafeHandles;
 using Slfx77.Multitool.Core.IO;
 
 namespace AweMultitool.Core.Operations;
 
 /// <summary>Retains at most one source handle while a serialized audio export reads captured occurrences.</summary>
-/// <remarks>The job owns this session independently of browser selection. Reads and disposal must not overlap; dispose only after admitted work drains.</remarks>
+/// <remarks>The job owns this session independently of browser selection. Calls are serialized; close current cursors before switching files.
+/// Disposal rejects new reads and defers current source release until admitted cursors drain.</remarks>
 internal sealed class AudioExportReadSession : IDisposable, IAsyncDisposable
 {
-    private SafeFileHandle? _handle;
+    private RetainedReadOnlySource? _source;
     private string? _path;
     private bool _disposed;
 
@@ -20,13 +20,13 @@ internal sealed class AudioExportReadSession : IDisposable, IAsyncDisposable
     /// <exception cref="EndOfStreamException">The source ends before the captured range is complete.</exception>
     /// <exception cref="IOException">Opening or reading the source fails.</exception>
     /// <remarks>A failed source switch leaves no stale handle or path. No output file is opened by this method.</remarks>
-    public ReadOnlyFileRangeStream OpenRead(AudioRef reference)
+    public Stream OpenRead(AudioRef reference)
     {
         ArgumentNullException.ThrowIfNull(reference);
-        var handle = GetHandle(reference.SourcePath);
+        var source = GetSource(reference.SourcePath);
         try
         {
-            return new ReadOnlyFileRangeStream(handle, reference.Offset, reference.Length);
+            return source.OpenRead(reference.Offset, reference.Length);
         }
         catch (ArgumentOutOfRangeException error) when (reference.Offset >= 0 && reference.Length >= 0)
         {
@@ -38,48 +38,46 @@ internal sealed class AudioExportReadSession : IDisposable, IAsyncDisposable
     /// <summary>Opens a full-source metadata cursor without reading its payload into memory.</summary>
     /// <param name="path">The source pathname whose handle remains owned by this serialized session.</param>
     /// <returns>A caller-owned cursor retained alongside later range exports from the same handle.</returns>
-    public ReadOnlyFileRangeStream OpenSource(string path)
+    public Stream OpenSource(string path)
     {
-        var handle = GetHandle(path);
-        return new ReadOnlyFileRangeStream(handle, 0, RandomAccess.GetLength(handle));
+        var source = GetSource(path);
+        return source.OpenRead(0, source.Length);
     }
 
-    /// <summary>Reuses the captured handle or closes it before admitting the next backing file.</summary>
+    /// <summary>Reuses the captured source or retires it before admitting the next backing file.</summary>
     /// <param name="path">The next source in the caller's serialized order.</param>
-    /// <returns>An owned readable handle; callers borrow it only through returned range cursors.</returns>
+    /// <returns>An owned readable source; callers borrow it only through returned range cursors.</returns>
     /// <remarks>Delete sharing allows a staged export to replace the same pathname after reading its retained bytes.
     /// External pathname replacement does not retarget this handle; in-place writes remain excluded on Windows.</remarks>
-    private SafeFileHandle GetHandle(string path)
+    private RetainedReadOnlySource GetSource(string path)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!string.Equals(_path, path, StringComparison.OrdinalIgnoreCase))
         {
-            var previous = _handle;
-            _handle = null;
+            var previous = _source;
+            _source = null;
             _path = null;
             previous?.Dispose();
-            _handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            _source = RetainedReadOnlySource.OpenFile(path);
             _path = path;
         }
-        return _handle ?? throw new InvalidOperationException("The audio source handle is unavailable.");
+        return _source ?? throw new InvalidOperationException("The audio source handle is unavailable.");
     }
 
-    /// <summary>Releases the current source handle after the owning job has drained.</summary>
-    /// <returns>Completed retirement; repeated calls do nothing.</returns>
+    /// <summary>Rejects new reads and awaits release of the current source after its cursors drain.</summary>
+    /// <returns>The same retirement completion, including after synchronous disposal.</returns>
     public ValueTask DisposeAsync()
     {
         Dispose();
-        return ValueTask.CompletedTask;
+        return _source?.DisposeAsync() ?? ValueTask.CompletedTask;
     }
 
-    /// <summary>Releases the handle after a synchronous CLI run has closed its borrowed cursors.</summary>
+    /// <summary>Rejects new reads and retires the source after its last admitted cursor closes.</summary>
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
-        var handle = _handle;
-        _handle = null;
         _path = null;
-        handle?.Dispose();
+        _source?.Dispose();
     }
 }

@@ -1,6 +1,7 @@
 using AweMultitool.Core.Formats.Scene;
 using AweMultitool.Core.Operations;
 using Microsoft.UI.Xaml;
+using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Operations;
 
 namespace AweMultitool;
@@ -8,14 +9,15 @@ namespace AweMultitool;
 /// <summary>Admits selected and complete-catalog scene exports through one shared native job presenter.</summary>
 public sealed partial class ScenesTab
 {
-    /// <summary>Captures one scene and its layer choices before opening the destination picker.</summary>
+    /// <summary>Captures one source generation, scene and layer selection before opening the destination picker.</summary>
     /// <param name="sender">The existing selected-scene command.</param>
     /// <param name="e">The native activation event.</param>
     private async void ExportSelected_Click(object sender, RoutedEventArgs e)
     {
-        if (_disposed || Workflow.IsClosing) return;
+        if (_disposed || Workflow.IsClosing || _mapSource is not { } snapshot ||
+            !Workflow.Workspace.Session.IsCurrent(snapshot)) return;
         var revision = _catalogRevision;
-        var status = WindowWorkflowContext.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
+        var status = WindowWorkflowContext.CaptureStatus(Workflow.CaptureSourceStatus(snapshot),
             () => !_disposed && revision == _catalogRevision);
         try
         {
@@ -23,10 +25,9 @@ public sealed partial class ScenesTab
             var options = SceneComposition.Snapshot(CurrentLayerOptions());
             var current = _current;
             var folder = await Workflow.Window.PickFolderAsync();
-            if (folder is null || _disposed || Workflow.IsClosing || revision != _catalogRevision) return;
+            if (folder is null || !CanExportSource(snapshot, revision)) return;
             var request = new SceneExportRequest(entry, root, folder, options, current, useRelativeLayout: true);
-            if (await RunExportAsync([request], batch: false) && !_disposed && !Workflow.IsClosing &&
-                revision == _catalogRevision)
+            if (await RunExportAsync([request], batch: false, snapshot, revision) && CanExportSource(snapshot, revision))
             {
                 var path = SceneExportOperation.GuiDestination(root, folder, entry);
                 status.SetStatus($"Wrote {Path.GetFileName(path)}.");
@@ -38,24 +39,25 @@ public sealed partial class ScenesTab
         }
     }
 
-    /// <summary>Captures the complete catalog and retains its existing full-scene batch skip rules.</summary>
+    /// <summary>Captures the complete source-owned catalog and retains its existing full-scene batch skip rules.</summary>
     /// <param name="sender">The existing all-scenes command.</param>
     /// <param name="e">The native activation event.</param>
     private async void ExportAll_Click(object sender, RoutedEventArgs e)
     {
-        if (_disposed || Workflow.IsClosing) return;
+        if (_disposed || Workflow.IsClosing || _mapSource is not { } snapshot ||
+            !Workflow.Workspace.Session.IsCurrent(snapshot)) return;
         var revision = _catalogRevision;
-        var status = WindowWorkflowContext.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
+        var status = WindowWorkflowContext.CaptureStatus(Workflow.CaptureSourceStatus(snapshot),
             () => !_disposed && revision == _catalogRevision);
         try
         {
             var entries = _entries;
             if (entries.Count == 0 || _root is not { } root) return;
             var folder = await Workflow.Window.PickFolderAsync();
-            if (folder is null || _disposed || Workflow.IsClosing || revision != _catalogRevision) return;
+            if (folder is null || !CanExportSource(snapshot, revision)) return;
             var requests = entries.Select(entry => new SceneExportRequest(entry, root, folder,
                 new SceneCompositorOptions(), requireDrawableArt: true, skipExpectedFailures: true, useRelativeLayout: true));
-            await RunExportAsync(requests, batch: true);
+            await RunExportAsync(requests, batch: true, snapshot, revision);
         }
         catch (Exception exception)
         {
@@ -66,21 +68,43 @@ public sealed partial class ScenesTab
     /// <summary>Serializes every scene export and observes processing, cancellation, cleanup and native display failures.</summary>
     /// <param name="requests">The captured ordered plan, independent of later layer or selection changes.</param>
     /// <param name="batch">Retains the legacy batch runner's expected execution failures in its local export status.</param>
+    /// <param name="snapshot">The exact source captured before the destination picker, retained through the last admitted write.</param>
+    /// <param name="revision">The catalog revision that supplied the entries and companion-resolution root.</param>
     /// <returns>Whether a write was confirmed, after processing and owned-input retirement; closure suppresses further reporting.</returns>
-    private async Task<bool> RunExportAsync(IEnumerable<SceneExportRequest> requests, bool batch)
+    private async Task<bool> RunExportAsync(IEnumerable<SceneExportRequest> requests, bool batch,
+        BrowserSnapshot snapshot, long revision)
     {
+        if (!CanExportSource(snapshot, revision)) return false;
         var export = _export ?? throw new InvalidOperationException("The scene export presenter is not bound to a window.");
-        var execution = export.RunAsync(new SequentialOperationRequest<SceneExportRequest, bool>(requests));
-        _ = Track(execution);
-        var presentation = await execution;
-        if (_disposed || Workflow.IsClosing) return false;
-        if (batch)
-            presentation.ThrowIfUnreportedFailure(error => error is
-                InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException);
-        else
-            presentation.ThrowIfUnreportedFailure();
-        return presentation.Operation.Results.Any(item => item.Result);
+        BrowserLease? inputOwner = snapshot.AcquireLease();
+        try
+        {
+            var execution = export.RunAsync(new SequentialOperationRequest<SceneExportRequest, bool>(requests),
+                inputOwner, snapshot.CancellationToken);
+            inputOwner = null;
+            _ = Track(execution);
+            var presentation = await execution;
+            if (_disposed || Workflow.IsClosing) return false;
+            if (batch)
+                presentation.ThrowIfUnreportedFailure(error => error is
+                    InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException);
+            else
+                presentation.ThrowIfUnreportedFailure();
+            return presentation.Operation.Results.Any(item => item.Result);
+        }
+        finally
+        {
+            if (inputOwner is not null) await inputOwner.DisposeAsync();
+        }
     }
+
+    /// <summary>Rejects a picker result or export admission after source replacement, catalog reload or window retirement.</summary>
+    /// <param name="snapshot">The initiating catalog's source identity, never recaptured from the current workspace.</param>
+    /// <param name="revision">The initiating catalog revision, independent of selection and layer changes.</param>
+    /// <returns>Whether that catalog and its borrowed paths are still eligible for a new export.</returns>
+    private bool CanExportSource(BrowserSnapshot snapshot, long revision) =>
+        !_disposed && !Workflow.IsClosing && revision == _catalogRevision &&
+        ReferenceEquals(_mapSource, snapshot) && Workflow.Workspace.Session.IsCurrent(snapshot);
 
     /// <summary>Requests cancellation while the shared owner retains any admitted write until it completes.</summary>
     /// <param name="sender">The existing cancel command.</param>

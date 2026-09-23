@@ -13,6 +13,7 @@ public sealed class ModelNeutralSceneAdapterTests
 {
     private static readonly float[] ClipTimes = [0, 2];
     private static readonly float[] MatrixTimes = [-1, 1, 1];
+    private static readonly int[] OrderedSceneRoots = [0, 1];
 
     /// <summary>Selected native roots remain separate while existing export still includes the ordered union of all scenes.</summary>
     [Fact]
@@ -44,7 +45,7 @@ public sealed class ModelNeutralSceneAdapterTests
 
         Assert.True(ModelNeutralSceneAdapter.TryAdaptForExport(document, out var exported, out reason, token), reason);
         var union = Assert.Single(exported.Scenes);
-        Assert.Equal(new[] { 0, 1 }, union.RootNodeIndices);
+        Assert.Equal(OrderedSceneRoots, union.RootNodeIndices);
         var bounds = NativeModelPreviewAdmission.Measure(exported, token);
         Assert.Equal(new Vector3(-4, 0, 0), bounds.Minimum);
         Assert.Equal(new Vector3(5, 1, 0), bounds.Maximum);
@@ -55,7 +56,7 @@ public sealed class ModelNeutralSceneAdapterTests
 
         document.Scenes.Clear();
         Assert.True(ModelNeutralSceneAdapter.TryAdaptForNative(document, 0, out var implicitScene, out reason, token), reason);
-        Assert.Equal(new[] { 0, 1 }, Assert.Single(implicitScene.Scenes).RootNodeIndices);
+        Assert.Equal(OrderedSceneRoots, Assert.Single(implicitScene.Scenes).RootNodeIndices);
         Assert.False(ModelNeutralSceneAdapter.TryAdaptForNative(document, 1, out _, out reason, token));
         Assert.Contains("scene index", reason, StringComparison.Ordinal);
         Assert.Throws<OperationCanceledException>(() => ModelNeutralSceneAdapter.TryAdaptForNative(document, 0,

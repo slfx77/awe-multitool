@@ -1,0 +1,27 @@
+namespace AweMultitool.Core.Operations;
+
+/// <summary>Captures an immutable prepared archive entry and the caller's decoded-image limit.</summary>
+/// <remarks>The caller owns the prepared file and keeps it unchanged until this operation and any returned waveform readers finish.
+/// Source-byte admission, materialization and playback ownership remain with the caller.</remarks>
+internal sealed class ArchivePreviewRequest
+{
+    /// <summary>Borrows an existing prepared file without opening or taking ownership of it.</summary>
+    /// <param name="preparedPath">The immutable materialized entry used for native playback or image decoding.</param>
+    /// <param name="maximumPreviewPixels">The positive maximum decoded image area admitted by the caller.</param>
+    /// <exception cref="ArgumentNullException">The prepared path is null.</exception>
+    /// <exception cref="ArgumentException">The prepared path is empty or whitespace.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The pixel limit is not positive.</exception>
+    public ArchivePreviewRequest(string preparedPath, long maximumPreviewPixels)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(preparedPath);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumPreviewPixels);
+        PreparedPath = preparedPath;
+        MaximumPreviewPixels = maximumPreviewPixels;
+    }
+
+    /// <summary>Gets the caller-owned prepared file; this request neither deletes nor rewrites it.</summary>
+    public string PreparedPath { get; }
+
+    /// <summary>Gets the largest decoded image area permitted before pixel allocation.</summary>
+    public long MaximumPreviewPixels { get; }
+}

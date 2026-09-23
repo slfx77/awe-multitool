@@ -7,14 +7,12 @@ using Slfx77.Multitool.WinUI.Playback;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Operations;
 using AweMultitool.Core.Formats.Audio;
-using AweMultitool.Core.Formats.Images;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
-using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 
 namespace AweMultitool;
@@ -508,33 +506,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             { UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.PreviewLimit"); return; }
             UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.Loading");
             materialized = await CabinetEntryMaterialization.CreateAsync(source, entry.Reference, token);
-            var preparedPath = materialized.FilePath;
-            var result = await Task.Run(async () =>
-            {
-                token.ThrowIfCancellationRequested();
-                var header = new byte[12];
-                using (var probe = File.OpenRead(preparedPath))
-                    _ = await probe.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false, cancellationToken: token);
-                if (WaveFile.IsWave(header))
-                {
-                    var waveform = await WavePcmSourceAdapter.TryCreateFileFactoryAsync(preparedPath, token);
-                    if (waveform is null)
-                    {
-                        // Preserve existing native-format admission for compressed and extended WAVE.
-                        // Only this legacy fallback retains its bounded whole-record metadata parser.
-                        var bytes = await File.ReadAllBytesAsync(preparedPath, token);
-                        _ = WaveFile.Read(bytes);
-                    }
-                    return (Wave: true, Image: (AweMultitool.Core.Formats.Canvas.CanvasImage?)null, Waveform: waveform);
-                }
-                var info = LooseImageFile.Identify(preparedPath);
-                if (info is null) throw new LocalizedPreviewException("Archive.NoPreview");
-                if (info.Width <= 0 || info.Height <= 0 || (long)info.Width * info.Height > MaximumPreviewPixels)
-                    throw new LocalizedPreviewException("Archive.PixelLimit");
-                token.ThrowIfCancellationRequested();
-                return (Wave: false, Image: LooseImageFile.Decode(preparedPath),
-                    Waveform: (Func<CancellationToken, ValueTask<IAudioSource>>?)null);
-            }, token);
+            var result = await AweOperations.PrepareArchivePreviewAsync(
+                new ArchivePreviewRequest(materialized.FilePath, MaximumPreviewPixels), token);
             token.ThrowIfCancellationRequested();
             if (_disposed || version != _previewVersion || !ReferenceEquals(selection, _selection) ||
                 !_workspace!.Session.IsCurrent(lease.Snapshot)) return;

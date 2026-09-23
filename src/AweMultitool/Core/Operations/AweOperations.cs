@@ -11,6 +11,7 @@ internal static class AweOperations
     private const string ModelTextureExportId = "model.export-texture";
     private const string DialogueAudioId = "dialogue.prepare-audio";
     private const string AudioPreviewId = "audio.prepare-preview";
+    private const string ArchivePreviewId = "archive.prepare-preview";
     private const string ArchiveExtractionId = "archive.extract";
     private const string CarvedAssetExportId = "archive.export-recovered";
     private static readonly string[] AssetInputs = ["asset"];
@@ -18,6 +19,7 @@ internal static class AweOperations
     private static readonly string[] DialogueInputs = ["sbv"];
     private static readonly string[] AudioInputs = ["wav", "omt"];
     private static readonly string[] ArchiveInputs = ["hdr", "cab", "omt", "iso", "bin", "img", "cue"];
+    private static readonly string[] ArchivePreviewInputs = ["cabinet-entry"];
     private static readonly string[] CarvedInputs = ["omt"];
     private static readonly string[] PortablePlatforms = ["windows", "linux", "macos"];
     private static readonly CapabilityRegistry Registry = CreateRegistry();
@@ -37,6 +39,15 @@ internal static class AweOperations
     internal static Task<int> ExtractArchiveAsync(ArchiveExtractionRequest request,
         CancellationToken cancellationToken = default) =>
         Registry.ExecuteAsync<ArchiveExtractionRequest, int>(ArchiveExtractionId, request, cancellationToken);
+
+    /// <summary>Probes a prepared cabinet record through the portable preview adapter.</summary>
+    /// <param name="request">The immutable file and image limit; the caller retains the file and source lease through preview retirement.</param>
+    /// <param name="cancellationToken">Selection and source cancellation.</param>
+    /// <returns>An owned decoded image or WAVE admission with an optional factory that borrows the prepared file.</returns>
+    internal static Task<ArchivePreviewResult> PrepareArchivePreviewAsync(
+        ArchivePreviewRequest request, CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<ArchivePreviewRequest, ArchivePreviewResult>(
+            ArchivePreviewId, request, cancellationToken);
 
     /// <summary>Prepares one captured sound through the registered bounded portable operation.</summary>
     /// <param name="reference">The exact source range retained by the caller's browser lease.</param>
@@ -98,6 +109,9 @@ internal static class AweOperations
     private static CapabilityRegistry CreateRegistry()
     {
         var registry = new CapabilityRegistry();
+        registry.Register<ArchivePreviewRequest, ArchivePreviewResult>(
+            new OperationCapability(ArchivePreviewId, "Archive.Loading", ArchivePreviewInputs, PortablePlatforms, []),
+            new ArchivePreviewOperation());
         registry.Register<CarvedAssetExportRequest, bool>(
             new OperationCapability(CarvedAssetExportId, "Archive.Export", CarvedInputs, PortablePlatforms, []),
             new CarvedAssetExportOperation());

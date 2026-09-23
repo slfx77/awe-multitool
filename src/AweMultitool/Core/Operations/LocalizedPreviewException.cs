@@ -2,7 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace AweMultitool;
 
-/// <summary>Retains an application-owned preview failure key for live display refresh.</summary>
+/// <summary>Retains a portable preview restriction key for the caller's localized display.</summary>
 [SuppressMessage("Roslynator", "RCS1194:Implement exception constructors.",
     Justification = "This internal failure requires an invariant catalog resource key; general exception constructors cannot preserve that contract.")]
 internal sealed class LocalizedPreviewException : NotSupportedException

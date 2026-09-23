@@ -24,11 +24,24 @@ namespace AweMultitool.Core.Formats.Images;
 /// </remarks>
 public static class LooseImageFile
 {
-    /// <summary>Decodes a file to straight RGBA.</summary>
+    /// <summary>Decodes a file to straight RGBA, streaming ordinary image formats without staging encoded bytes.</summary>
+    /// <param name="path">The source file; its contents determine the format regardless of its extension.</param>
+    /// <returns>Owned decoded pixels; DDS retains its source bit depth and existing payload decoder.</returns>
+    /// <exception cref="ArgumentNullException">The path is null.</exception>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    /// <exception cref="ImageFormatException">The ordinary image format is unsupported or malformed.</exception>
     public static CanvasImage Decode(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
-        return Decode(File.ReadAllBytes(path), Path.GetFileName(path));
+        using var stream = File.OpenRead(path);
+        Span<byte> magic = stackalloc byte[4];
+        var read = stream.ReadAtLeast(magic, magic.Length, throwOnEndOfStream: false);
+        if (DdsFile.IsDds(magic[..read]))
+            return Decode(File.ReadAllBytes(path), Path.GetFileName(path));
+
+        stream.Position = 0;
+        using var image = Image.Load<Rgba32>(stream);
+        return CopyDecodedImage(image);
     }
 
     /// <summary>Decodes encoded bytes to straight RGBA.</summary>
@@ -42,31 +55,46 @@ public static class LooseImageFile
         }
 
         using var image = Image.Load<Rgba32>(bytes);
+        return CopyDecodedImage(image);
+    }
+
+    /// <summary>Copies a decoded ordinary image into the application's owned straight-RGBA representation.</summary>
+    /// <param name="image">Borrowed decoded pixels; the caller disposes the image after this copy.</param>
+    /// <returns>A top-left row-ordered 32-bit image with independent pixel storage.</returns>
+    private static CanvasImage CopyDecodedImage(Image<Rgba32> image)
+    {
         var rgba = new byte[image.Width * image.Height * 4];
         image.CopyPixelDataTo(rgba);
         return new CanvasImage(image.Width, image.Height, 32, rgba);
     }
 
     /// <summary>
-    ///     Header facts only, or null when nothing will identify the file.
+    ///     Reads header facts without staging the complete encoded file, or returns null when it cannot be identified.
     /// </summary>
+    /// <param name="path">The source file, identified by its contents.</param>
+    /// <returns>Declared dimensions, source bit depth and transparency mechanism, without decoded pixels.</returns>
+    /// <exception cref="ArgumentNullException">The path is null.</exception>
     public static CanvasInfo? Identify(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
 
         try
         {
-            var bytes = File.ReadAllBytes(path);
+            using var stream = File.OpenRead(path);
+            Span<byte> header = stackalloc byte[128];
+            var read = stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
 
-            if (DdsFile.IsDds(bytes))
+            if (DdsFile.IsDds(header[..read]))
             {
-                var surface = DdsFile.ReadInfo(bytes, Path.GetFileName(path));
+                // Reported DDS metadata depends on the fixed header; pixel pitch is used only during decoding.
+                var surface = DdsFile.ReadInfo(header[..read], Path.GetFileName(path));
                 return new CanvasInfo(
                     surface.Width, surface.Height, surface.Depth,
                     surface.HasAlpha ? TransparencyKind.AlphaChannel : TransparencyKind.None);
             }
 
-            var identified = Image.Identify(bytes);
+            stream.Position = 0;
+            var identified = Image.Identify(stream);
             var alpha = identified.PixelType.AlphaRepresentation;
             // Some decoders expose declared alpha only in their format metadata.
             // CanvasInfo records that header mechanism, not whether decoded pixels actually use it.

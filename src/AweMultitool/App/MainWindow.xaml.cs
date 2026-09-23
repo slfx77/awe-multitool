@@ -214,6 +214,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                     await ModelsTabContent.OpenParitySourceAsync(parity.SourcePath, parity.AnimateOwnAnimation, parity.AnimationPath, parity.ShapeId);
             }
             else if (App.StartupSource is { } source) await Workspace.OpenSourceAsync(source);
+            if (Diagnostics.AudioWaveformProbe.IsEnabled) await RunAudioWaveformProbeAsync();
         }
         catch (OperationCanceledException ex) when (App.ViewerParity is not null &&
             (_closed || ex.CancellationToken.IsCancellationRequested))
@@ -222,6 +223,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         }
         catch (Exception ex)
         {
+            if (Diagnostics.AudioWaveformProbe.IsEnabled)
+            {
+                await RunAudioWaveformProbeAsync(ex);
+                return;
+            }
             if (App.ViewerParity is null)
             {
                 ReportWorkflowFailure(nameof(MainWindow), ex);
@@ -241,6 +247,17 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             }
         }
     }
+
+    /// <summary>Runs the explicitly requested waveform consumer check through retained panes and the normal window lifetime.</summary>
+    /// <param name="startupFailure">An existing startup failure to preserve in the same receipt and cleanup path.</param>
+    /// <returns>Completion of consumer evidence, ordered owner retirement and the native close request.</returns>
+    private Task RunAudioWaveformProbeAsync(Exception? startupFailure = null) => Diagnostics.AudioWaveformProbe.RunAsync(
+        this, AudioTabContent, route =>
+        {
+            _shell!.SelectRoute(route);
+            ShowExplore();
+            SynchronizeExploreNavigation();
+        }, () => _lifetime.CloseAsync(), startupFailure);
 
     /// <summary>Attempts independent startup diagnostics without letting their secondary failures escape the loaded event.</summary>
     /// <param name="failure">The caught startup failure; explicit parity startup has already recorded its nonzero outcome.</param>

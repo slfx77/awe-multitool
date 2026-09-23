@@ -66,6 +66,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private readonly List<Task> _pending = [];
     private readonly NativeMediaSession _media;
     private readonly DecodedMediaProviderChain _mediaDecoders = new([new FfmpegDecoderProvider()]);
+    private readonly MediaWaveformCacheOptions? _waveformCacheOptions = MediaWaveformCacheOptions.ForApplication("AweMultitool");
     private ExploreWorkspace? _workspace;
     private InstallShieldAssetSource? _source;
     private CabinetCatalogEntry? _focused;
@@ -545,7 +546,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                     if (result.Waveform is { } waveform)
                         preparedMedia!.WithWaveformSource(waveform, WavePcmSourceAdapter.CreateCacheRequest(preparedPath));
                     _playback.IsAudioOnly = metadata.VideoTrackCount == 0;
-                    _playback.ShowAudioWaveform = _playback.IsAudioOnly && result.Waveform is not null;
+                    var playbackMetadata = preparedMedia!.MediaMetadata ?? metadata;
+                    _playback.ShowAudioWaveform = _playback.IsAudioOnly && playbackMetadata.AudioTrackCount > 0;
                     Grid.SetRow(_playback, _playback.IsAudioOnly ? 1 : 2);
                     _playback.Visibility = Visibility.Visible;
                     await _media.ReplaceAsync(prepareToken =>
@@ -604,7 +606,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                 lease ?? throw new InvalidOperationException("Archive source lease was already transferred."));
             materialized = null;
             lease = null;
-            preparedMedia = await WindowsFirstMediaInput.CreateAsync(input, inputOwner, _mediaDecoders, preparationToken);
+            preparedMedia = await WindowsFirstMediaInput.CreateAsync(input, inputOwner, _mediaDecoders, _waveformCacheOptions, preparationToken);
             return preparedMedia.MediaMetadata ?? throw new InvalidDataException("Prepared archive media has no admitted track metadata.");
         }
     }

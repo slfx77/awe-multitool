@@ -37,6 +37,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     private ExportJobPresenter<AudioExportRequest>? _export;
     private readonly NativeMediaSession _media;
     private readonly DecodedMediaProviderChain _mediaDecoders = new([new FfmpegDecoderProvider()]);
+    private readonly MediaWaveformCacheOptions? _waveformCacheOptions = Diagnostics.AudioWaveformProbe.CreateCacheOptions();
     private readonly List<Task> _pending = [];
     private readonly LatestOnlyJob _scanJob = new();
     private readonly OwnedPreparation<AudioPreviewSelection> _selectionJob = new();
@@ -123,6 +124,39 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         _selectedWave = null;
         _playbackVersion++;
         Track(RetirePlaybackAsync());
+    }
+
+    /// <summary>Lets the explicit developer probe observe the existing player without creating or taking ownership of playback.</summary>
+    internal NativeMediaSession WaveformProbeSession => _media;
+
+    /// <summary>Exposes the mounted production waveform and activity state to the opt-in consumer check.</summary>
+    internal NativeMediaPreview WaveformProbePreview => AudioPlayback;
+
+    /// <summary>The exact prepared selection filename, used only to verify source-replacement retirement.</summary>
+    internal string? WaveformProbePreparedPath => _selectedAudio?.File.FilePath;
+
+    /// <summary>The parsed source's authored WAVE format tag, independent of its eventual playback decoder.</summary>
+    internal int? WaveformProbeFormatTag => _selectedWave is { } wave ? (int)wave.Format.Tag : null;
+
+    /// <summary>Selects an already cataloged loose fixture through the same native leaf-selection event used interactively.</summary>
+    /// <param name="fileName">The exact fixture basename supplied by the opt-in workflow check.</param>
+    /// <returns>Whether the current catalog contained and selected the matching visible occurrence.</returns>
+    internal bool TrySelectWaveformProbeInput(string fileName)
+    {
+        if (!Diagnostics.AudioWaveformProbe.IsEnabled || _disposed || !_constructed || _catalogueCancellation.IsCancellationRequested)
+            return false;
+        foreach (var group in _all)
+        {
+            var entry = group.LiveItems.SingleOrDefault(item => item.Reference.Origin == AudioOrigin.LooseFile &&
+                string.Equals(Path.GetFileName(item.Reference.SourcePath), fileName, StringComparison.OrdinalIgnoreCase));
+            if (entry is null) continue;
+            group.Presentation.IsExpanded = true;
+            ApplyFilter();
+            SoundList.SelectedItem = entry;
+            SoundList.ScrollIntoView(entry);
+            return ReferenceEquals(SoundList.SelectedItem, entry);
+        }
+        return false;
     }
 
     /// <summary>Publishes one shutdown task before retiring exports, previews and native controls.</summary>
@@ -750,7 +784,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
                     rendered = null;
                     originalLease = null;
                     lease = null;
-                    var prepared = await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, _mediaDecoders, token);
+                    var prepared = await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, _mediaDecoders, _waveformCacheOptions, token);
                     try
                     {
                         if (waveformSource is not null)

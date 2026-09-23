@@ -16,6 +16,7 @@ public sealed partial class ScriptsTab
     private readonly Dictionary<string, DialogueAudioReport> _dialogueReports = new(StringComparer.Ordinal);
     private readonly List<Task> _dialoguePending = [];
     private readonly DecodedMediaProviderChain _dialogueDecoders = new([new FfmpegDecoderProvider()]);
+    private readonly MediaWaveformCacheOptions? _waveformCacheOptions = MediaWaveformCacheOptions.ForApplication("AweMultitool");
     private BrowserSnapshot? _dialogueRowsSnapshot;
     private CancellationToken _dialogueSourceCancellation;
     private CancellationTokenRegistration _dialogueRetired;
@@ -148,7 +149,7 @@ public sealed partial class ScriptsTab
             // Ownership transfers before asynchronous native admission or optional decoder fallback can fail.
             prepared = null;
             lease = null;
-            var input = await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, _dialogueDecoders, cancellationToken);
+            var input = await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, _dialogueDecoders, _waveformCacheOptions, cancellationToken);
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();

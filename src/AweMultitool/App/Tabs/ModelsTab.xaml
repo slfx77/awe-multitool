@@ -9,8 +9,7 @@
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
-    xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes"
-    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+    xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes">
 
     <Grid Padding="16">
         <Grid.RowDefinitions>
@@ -32,17 +31,11 @@
                        TextTrimming="CharacterEllipsis" />
         </Grid>
 
-        <Grid x:Name="ContentColumnsGrid" Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="ListColumn" Width="320" MinWidth="220" />
-                <ColumnDefinition Width="8" />
-                <ColumnDefinition x:Name="ViewerColumn" Width="*" MinWidth="320" />
-                <ColumnDefinition Width="8" />
-                <ColumnDefinition x:Name="SidePanelColumn" Width="320" MinWidth="240" />
-            </Grid.ColumnDefinitions>
-
-            <layout:CollapsiblePanel x:Name="BrowserPanel" Grid.Column="0">
-                <layout:CollapsiblePanel.PanelContent>
+        <layout:BrowserWorkspace x:Name="Workspace" Grid.Row="1"
+                                 InitialBrowserWidth="320" BrowserMinimumWidth="220"
+                                 PreviewMinimumWidth="320"
+                                 InitialInspectorWidth="320" InspectorMinimumWidth="240">
+            <layout:BrowserWorkspace.BrowserContent>
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -67,34 +60,24 @@
                         </browsing:ThumbnailGallery.ListItemTemplate>
                     </browsing:ThumbnailGallery>
                 </Grid>
-                </layout:CollapsiblePanel.PanelContent>
-            </layout:CollapsiblePanel>
+            </layout:BrowserWorkspace.BrowserContent>
 
-            <controls:GridSplitter x:Name="BrowserSplitter" Grid.Column="1"
-                                   AutomationProperties.AutomationId="Models.BrowserSplitter"
-                                   Style="{StaticResource MultitoolColumnSplitterStyle}" />
-
-            <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+            <layout:BrowserWorkspace.PreviewContent>
                 <Grid>
                     <local:ModelViewerControl x:Name="ModelViewer" />
                     <native:NativeScenePreview x:Name="NativeModelHost" Visibility="Collapsed" Margin="8"
                                               AutomationPrefix="Models.Native" />
                 </Grid>
-            </Border>
+            </layout:BrowserWorkspace.PreviewContent>
 
-            <controls:GridSplitter x:Name="InspectorSplitter" Grid.Column="3"
-                                   AutomationProperties.AutomationId="Models.InspectorSplitter"
-                                   Style="{StaticResource MultitoolColumnSplitterStyle}" />
-
-            <layout:CollapsiblePanel x:Name="InspectorPanel" Grid.Column="4">
-                <layout:CollapsiblePanel.HeaderContent>
-                    <layout:ResponsiveSelectorBar x:Name="PanelSelector"
-                                 SelectionChanged="PanelSelector_SelectionChanged">
-                        <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.ModelsTab.DetailsPanelItem.Text" />
-                        <SelectorBarItem x:Name="ExportPanelItem" AutomationProperties.AutomationId="Models.ExportPanel" loc:UiText.Resources="Text=Gui.ModelsTab.ExportPanelItem.Text" />
-                    </layout:ResponsiveSelectorBar>
-                </layout:CollapsiblePanel.HeaderContent>
-                <layout:CollapsiblePanel.PanelContent>
+            <layout:BrowserWorkspace.InspectorHeader>
+                <layout:ResponsiveSelectorBar x:Name="PanelSelector"
+                             SelectionChanged="PanelSelector_SelectionChanged">
+                    <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.ModelsTab.DetailsPanelItem.Text" />
+                    <SelectorBarItem x:Name="ExportPanelItem" AutomationProperties.AutomationId="Models.ExportPanel" loc:UiText.Resources="Text=Gui.ModelsTab.ExportPanelItem.Text" />
+                </layout:ResponsiveSelectorBar>
+            </layout:BrowserWorkspace.InspectorHeader>
+            <layout:BrowserWorkspace.InspectorContent>
                 <Grid>
                     <documents:StructuredDetailsView x:Name="DetailsPane"
                         AutomationProperties.AutomationId="Models.Details">
@@ -114,7 +97,7 @@
                                             Visibility="Collapsed">
                                     <Button Click="ChooseAnimation_Click" loc:UiText.Resources="Content=Gui.ModelsTab.Choosegr2clip.Content" />
                                     <Button x:Name="ClearAnimationButton"
-                                           
+
                                             Click="ClearAnimation_Click"
                                             Visibility="Collapsed" loc:UiText.Resources="Content=Gui.ModelsTab.ClearAnimationButton.Content" />
                                 </StackPanel>
@@ -126,7 +109,7 @@
 
 
                             <CheckBox x:Name="CollisionCheckBox"
-                                     
+
                                       MinWidth="0"
                                       Checked="Collision_Changed"
                                       Unchecked="Collision_Changed" loc:UiText.Resources="Content=Gui.ModelsTab.CollisionCheckBox.Content;ToolTip=Gui.ModelsTab.CollisionCheckBox.ToolTip"
@@ -170,8 +153,7 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
-                </layout:CollapsiblePanel.PanelContent>
-            </layout:CollapsiblePanel>
-        </Grid>
+            </layout:BrowserWorkspace.InspectorContent>
+        </layout:BrowserWorkspace>
     </Grid>
 </UserControl>

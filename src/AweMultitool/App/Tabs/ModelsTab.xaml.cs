@@ -1,4 +1,3 @@
-using Slfx77.Multitool.WinUI.Layout;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
@@ -81,7 +80,6 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
     private WindowWorkflowContext? _workflowContext;
     private ExportJobPresenter<ModelExportJobRequest>? _export;
-    private PanelWidthClamp? _panelClamp;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
     /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
@@ -141,7 +139,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _constructed = true;
     }
 
-    /// <summary>Binds the existing window and shared side panels while retaining both center preview backends.</summary>
+    /// <summary>Binds the existing window and shared workspace while retaining both center preview backends.</summary>
     /// <param name="context">The borrowed workspace and native window services, including the retained localization owner.</param>
     /// <remarks>Panel widths and collapse state belong to this pane instance and are never persisted.</remarks>
     /// <exception cref="ArgumentNullException">The context is null.</exception>
@@ -164,15 +162,13 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
         _thumbnailLanguage = context.Window.Localization.Language;
         _thumbnailLanguage.Changed += ModelThumbnailLanguageChanged;
-        BrowserPanel.Initialize(ListColumn, BrowserSplitter, context.Window.Localization,
-            "Gui.ModelsTab.Models.Text", "Models.BrowserPanel");
-        InspectorPanel.Initialize(SidePanelColumn, InspectorSplitter, context.Window.Localization,
-            "Gui.ModelsTab.DetailsPanelItem.Text", "Models.InspectorPanel", collapseToRight: true);
+        Workspace.Initialize(context.Window.Localization,
+            "Gui.ModelsTab.Models.Text", "Gui.ModelsTab.DetailsPanelItem.Text", "Models");
     }
 
     // Every async void handler below is wrapped: an exception escaping one has no caller to observe
     // it, so the runtime terminates the application rather than surfacing an error in the UI.
-    /// <summary>Initializes the retained inspector, width clamp and source binding on its first mounted notification.</summary>
+    /// <summary>Initializes the retained inspector and source binding on its first mounted notification.</summary>
     /// <param name="sender">The mounted Models pane.</param>
     /// <param name="e">The first native loaded notification; a retired pane creates no layout owner.</param>
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -182,14 +178,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
         try
         {
-            // Both of these want the control in the visual tree: a SelectorBar rejects a selection
-            // before it is loaded, and the clamp measures against the window.
+            // A SelectorBar rejects a selection before it is loaded.
             PanelSelector.SelectedItem = DetailsPanelItem;
             var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("AweMultitool"))!, "workflow.json");
             await SearchToolbar.InitializeAsync(ModelGallery, Workflow.Window.Localization,
                 new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Models"));
             if (_disposed) return;
-            _panelClamp = new PanelWidthClamp(ContentColumnsGrid, ListColumn, ViewerColumn, SidePanelColumn);
 
             EnsureFolderBinding();
             _folder!.Sync();
@@ -356,9 +350,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         if (_nativePresenter is not null) _nativePresenter.PresentationFailed -= OnNativePresentationFailed;
         if (_nativePresenter is not null) _nativePresenter.SharedPresentationFailed -= OnSharedNativePresentationFailed;
         Loaded -= OnLoaded;
-        _panelClamp?.Dispose();
-        BrowserPanel.Dispose();
-        InspectorPanel.Dispose();
+        Workspace.Dispose();
         DetailsPane.Dispose();
         _folder?.Dispose();
         _scanJob.Dispose();

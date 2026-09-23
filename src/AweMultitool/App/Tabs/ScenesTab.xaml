@@ -10,8 +10,7 @@
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:loc="using:AweMultitool"
-    xmlns:local="using:AweMultitool"
-    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+    xmlns:local="using:AweMultitool">
 
     <Grid Padding="16">
         <Grid.RowDefinitions>
@@ -27,76 +26,60 @@
                        TextTrimming="CharacterEllipsis" />
         </StackPanel>
 
-        <Grid x:Name="ContentColumnsGrid" Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="FilesColumn" Width="280" MinWidth="220" />
-                <ColumnDefinition Width="8" />
-                <ColumnDefinition x:Name="PreviewColumn" Width="*" MinWidth="360" />
-                <ColumnDefinition Width="8" />
-                <ColumnDefinition x:Name="SidePanelColumn" Width="360" MinWidth="300" />
-            </Grid.ColumnDefinitions>
+        <layout:BrowserWorkspace x:Name="Workspace" Grid.Row="1"
+                                 InitialBrowserWidth="280" BrowserMinimumWidth="220"
+                                 PreviewMinimumWidth="360"
+                                 InitialInspectorWidth="360" InspectorMinimumWidth="300">
+            <layout:BrowserWorkspace.BrowserContent>
+                <Grid RowSpacing="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <browsing:BrowserFilterToolbar x:Name="SearchToolbar"
+                                                   AutomationProperties.AutomationId="Scenes.BrowserFilters">
+                        <browsing:BrowserFilterToolbar.Filters>
+                            <browsing:BrowserTypeFilterControl x:Name="SceneTypeFilters" />
+                        </browsing:BrowserFilterToolbar.Filters>
+                    </browsing:BrowserFilterToolbar>
+                    <ListView x:Name="FileList" Grid.Row="1"
+                              AutomationProperties.AutomationId="Scenes.Files"
+                              SelectionMode="Single"
+                              SelectionChanged="FileList_SelectionChanged">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="scene:SceneEntry">
+                                <browsing:BrowserRowView Title="{x:Bind Stem}"
+                                    DataContextChanged="SceneSummary_DataContextChanged"
+                                    AutomationProperties.Name="{x:Bind Stem}"
+                                    AutomationProperties.HelpText="{x:Bind RelativePath}">
+                                    <ToolTipService.ToolTip>
+                                        <ToolTip>
+                                            <StackPanel Spacing="4" MaxWidth="560">
+                                                <TextBlock Text="{x:Bind Path}" TextWrapping="Wrap" />
+                                                <TextBlock Text="{x:Bind ArtContainer}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </ToolTip>
+                                    </ToolTipService.ToolTip>
+                                </browsing:BrowserRowView>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </Grid>
+            </layout:BrowserWorkspace.BrowserContent>
 
-            <layout:CollapsiblePanel x:Name="BrowserPanel" Grid.Column="0">
-                <layout:CollapsiblePanel.PanelContent>
-                    <Grid RowSpacing="8">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-                        <browsing:BrowserFilterToolbar x:Name="SearchToolbar"
-                                                       AutomationProperties.AutomationId="Scenes.BrowserFilters">
-                            <browsing:BrowserFilterToolbar.Filters>
-                                <browsing:BrowserTypeFilterControl x:Name="SceneTypeFilters" />
-                            </browsing:BrowserFilterToolbar.Filters>
-                        </browsing:BrowserFilterToolbar>
-                        <ListView x:Name="FileList" Grid.Row="1"
-                                  AutomationProperties.AutomationId="Scenes.Files"
-                                  SelectionMode="Single"
-                                  SelectionChanged="FileList_SelectionChanged">
-                            <ListView.ItemTemplate>
-                                <DataTemplate x:DataType="scene:SceneEntry">
-                                    <browsing:BrowserRowView Title="{x:Bind Stem}"
-                                        DataContextChanged="SceneSummary_DataContextChanged"
-                                        AutomationProperties.Name="{x:Bind Stem}"
-                                        AutomationProperties.HelpText="{x:Bind RelativePath}">
-                                        <ToolTipService.ToolTip>
-                                            <ToolTip>
-                                                <StackPanel Spacing="4" MaxWidth="560">
-                                                    <TextBlock Text="{x:Bind Path}" TextWrapping="Wrap" />
-                                                    <TextBlock Text="{x:Bind ArtContainer}" TextWrapping="Wrap" />
-                                                </StackPanel>
-                                            </ToolTip>
-                                        </ToolTipService.ToolTip>
-                                    </browsing:BrowserRowView>
-                                </DataTemplate>
-                            </ListView.ItemTemplate>
-                        </ListView>
-                    </Grid>
-                </layout:CollapsiblePanel.PanelContent>
-            </layout:CollapsiblePanel>
-
-            <controls:GridSplitter x:Name="BrowserSplitter" Grid.Column="1"
-                                   AutomationProperties.AutomationId="Scenes.BrowserSplitter"
-                                   Style="{StaticResource MultitoolColumnSplitterStyle}" />
-
-            <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+            <layout:BrowserWorkspace.PreviewContent>
                 <maps:MapPreviewControl x:Name="Preview" Margin="12" AutomationProperties.AutomationId="Scenes.Map" />
-            </Border>
+            </layout:BrowserWorkspace.PreviewContent>
 
-            <controls:GridSplitter x:Name="InspectorSplitter" Grid.Column="3"
-                                   AutomationProperties.AutomationId="Scenes.InspectorSplitter"
-                                   Style="{StaticResource MultitoolColumnSplitterStyle}" />
-
-            <layout:CollapsiblePanel x:Name="InspectorPanel" Grid.Column="4">
-                <layout:CollapsiblePanel.HeaderContent>
-                    <layout:ResponsiveSelectorBar x:Name="PanelSelector"
-                                 SelectionChanged="PanelSelector_SelectionChanged">
-                        <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.ScenesTab.DetailsPanelItem.Text" />
-                        <SelectorBarItem x:Name="LayersPanelItem" loc:UiText.Resources="Text=Gui.ScenesTab.LayersPanelItem.Text" />
-                        <SelectorBarItem x:Name="ExportPanelItem" loc:UiText.Resources="Text=Gui.ScenesTab.ExportPanelItem.Text" />
-                    </layout:ResponsiveSelectorBar>
-                </layout:CollapsiblePanel.HeaderContent>
-                <layout:CollapsiblePanel.PanelContent>
+            <layout:BrowserWorkspace.InspectorHeader>
+                <layout:ResponsiveSelectorBar x:Name="PanelSelector"
+                             SelectionChanged="PanelSelector_SelectionChanged">
+                    <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.ScenesTab.DetailsPanelItem.Text" />
+                    <SelectorBarItem x:Name="LayersPanelItem" loc:UiText.Resources="Text=Gui.ScenesTab.LayersPanelItem.Text" />
+                    <SelectorBarItem x:Name="ExportPanelItem" loc:UiText.Resources="Text=Gui.ScenesTab.ExportPanelItem.Text" />
+                </layout:ResponsiveSelectorBar>
+            </layout:BrowserWorkspace.InspectorHeader>
+            <layout:BrowserWorkspace.InspectorContent>
                 <Grid>
                     <Grid x:Name="DetailsPane">
                         <Grid.RowDefinitions>
@@ -113,13 +96,13 @@
                         <StackPanel Padding="12,8,12,12" Spacing="10">
                             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Gui.ScenesTab.Scenelayers.Text" />
                             <TextBlock
-                               
+
                                 Style="{StaticResource CaptionTextBlockStyle}"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                 TextWrapping="Wrap" loc:UiText.Resources="Text=Gui.ScenesTab.ShoworhideeachindependentplacementTheroomkeepsit.Text" />
 
                             <CheckBox x:Name="BackgroundCheckBox"
-                                     
+
                                       IsChecked="True"
                                       IsEnabled="False"
                                       Checked="Background_Changed"
@@ -172,7 +155,7 @@
                         <StackPanel Padding="12,8,12,12" Spacing="8">
                             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Gui.ScenesTab.Exportscenes.Text" />
                             <TextBlock
-                               
+
                                 Style="{StaticResource CaptionTextBlockStyle}"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                 TextWrapping="Wrap" loc:UiText.Resources="Text=Gui.ScenesTab.EachroomiscompositedandwrittenasaPNGthesameimage.Text" />
@@ -193,8 +176,7 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
-                </layout:CollapsiblePanel.PanelContent>
-            </layout:CollapsiblePanel>
-        </Grid>
+            </layout:BrowserWorkspace.InspectorContent>
+        </layout:BrowserWorkspace>
     </Grid>
 </UserControl>

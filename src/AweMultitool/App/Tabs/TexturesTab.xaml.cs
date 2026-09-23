@@ -3,7 +3,6 @@ using Slfx77.Multitool.Core.Playback;
 using Slfx77.Multitool.WinUI.Workflows;
 using AweMultitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Browsing;
-using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Images;
 using Slfx77.Multitool.WinUI.Operations;
 using AweMultitool.Core.Operations;
@@ -24,7 +23,6 @@ namespace AweMultitool;
 public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDisposable
 {
     private WindowWorkflowContext? _workflowContext;
-    private PanelWidthClamp? _panelClamp;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
     /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
@@ -88,7 +86,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         _constructed = true;
     }
 
-    /// <summary>Binds the window and shared side panels while retaining gallery and preview content.</summary>
+    /// <summary>Binds the window and shared workspace shell while retaining gallery and preview content.</summary>
     /// <remarks>Filter choices receive localization ownership before their menus open. Panel widths and collapse state remain in this pane instance without preference writes.</remarks>
     /// <param name="context">The borrowed workspace and native window services.</param>
     /// <exception cref="ArgumentNullException">The context is null.</exception>
@@ -121,16 +119,14 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             ThumbnailCacheActions.Initialize(cache, localization, "Textures.ThumbnailCache.Clear");
         _export = new ExportJobPresenter<TextureExportRequest>(new TextureExportOperation(),
             ExportProgress, ExportStatus, CancelExportButton, localization);
-        BrowserPanel.Initialize(ListColumn, BrowserSplitter, localization,
-            "Gui.TexturesTab.Containers.Text", "Textures.BrowserPanel");
-        InspectorPanel.Initialize(SidePanelColumn, InspectorSplitter, localization,
-            "Gui.TexturesTab.DetailsPanelItem.Text", "Textures.InspectorPanel", collapseToRight: true);
+        Workspace.Initialize(localization,
+            "Gui.TexturesTab.Containers.Text", "Gui.TexturesTab.DetailsPanelItem.Text", "Textures");
         _displayLanguage = context.Window.Localization.Language;
         _displayLanguage.Changed += OnDisplayLanguageChanged;
     }
 
     /// <summary>Detaches native observers, retires browser work, and starts draining exports and accepted view-preference writes.</summary>
-    /// <remarks>Call <see cref="DisposeAsync"/> before releasing the window's settings and localization owners. Shared panel disposal does not dispose its retained preview content.</remarks>
+    /// <remarks>Call <see cref="DisposeAsync"/> before releasing the window's settings and localization owners. Shared workspace disposal does not dispose its retained preview content.</remarks>
     public void Dispose()
     {
         if (_disposed)
@@ -146,9 +142,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             StartRetirement(ThumbnailCacheActions.DisposeAsync));
         _containerDisposal = StartRetirement(_containerJob.DisposeAsync);
         Loaded -= OnLoaded;
-        _panelClamp?.Dispose();
-        BrowserPanel.Dispose();
-        InspectorPanel.Dispose();
+        Workspace.Dispose();
         Gallery.SelectionChanged -= Gallery_SelectionChanged;
         SearchToolbar.SearchChanged -= Filter_TextChanged;
         TextureGallery.ThumbnailRequested -= OnThumbnailRequested;
@@ -233,7 +227,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
 
     // Every async void handler below is wrapped: an exception escaping one has no caller to observe
     // it, so the runtime terminates the application rather than surfacing an error in the UI.
-    /// <summary>Initializes the shared toolbar, retained width clamp and device-sized thumbnail loader for this pane.</summary>
+    /// <summary>Initializes the shared toolbar and device-sized thumbnail loader for this pane.</summary>
     /// <param name="sender">The mounted texture pane.</param>
     /// <param name="e">The first native loaded notification.</param>
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -248,8 +242,6 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             await SearchToolbar.InitializeAsync(TextureGallery, Workflow.Window.Localization,
                 new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Textures"));
             if (_disposed) return;
-            _panelClamp = new PanelWidthClamp(ContentColumnsGrid, ListColumn, GalleryColumn, SidePanelColumn);
-
             // Generated at device resolution so a 150% display gets a sharp tile rather than one
             // scaled up by the compositor.
             var scale = XamlRoot is { RasterizationScale: > 0 } root ? root.RasterizationScale : 1.0;

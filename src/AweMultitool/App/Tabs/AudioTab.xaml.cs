@@ -1,4 +1,3 @@
-using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Browsing;
 using System.Collections.Specialized;
 using Slfx77.Multitool.Core.Settings;
@@ -22,7 +21,6 @@ namespace AweMultitool;
 public sealed partial class AudioTab : UserControl, IAsyncDisposable
 {
     private WindowWorkflowContext? _workflowContext;
-    private PanelWidthClamp? _panelClamp;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
     /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
@@ -108,10 +106,8 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
         _displayLanguage = context.Window.Localization.Language;
         _displayLanguage.Changed += OnDisplayLanguageChanged;
-        BrowserPanel.Initialize(ListColumn, BrowserSplitter, context.Window.Localization,
-            "Gui.AudioTab.Sounds.Text", "Audio.BrowserPanel");
-        InspectorPanel.Initialize(SidePanelColumn, InspectorSplitter, context.Window.Localization,
-            "Gui.AudioTab.DetailsPanelItem.Text", "Audio.InspectorPanel", collapseToRight: true);
+        Workspace.Initialize(context.Window.Localization,
+            "Gui.AudioTab.Sounds.Text", "Gui.AudioTab.DetailsPanelItem.Text", "Audio");
     }
 
     /// <summary>Retires decoded and prepared audio when the window replaces its source, retaining native volume.</summary>
@@ -173,9 +169,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             AudioGallery.GroupExpansionRequested -= OnGroupExpansionRequested;
             SearchToolbar.SearchChanged -= Filter_TextChanged;
             if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
-            Detach(() => _panelClamp?.Dispose());
-            Detach(BrowserPanel.Dispose);
-            Detach(InspectorPanel.Dispose);
+            Detach(Workspace.Dispose);
             foreach (var group in _all) Detach(() => group.RecoveryCancellation?.Cancel());
             Detach(() => _folder?.Dispose());
             Detach(_scanJob.Dispose);
@@ -267,8 +261,6 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             await SearchToolbar.InitializeAsync(AudioGallery, Workflow.Window.Localization,
                 new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Audio"));
             if (_disposed) return;
-            _panelClamp = new PanelWidthClamp(ContentColumnsGrid, ListColumn, PlayerColumn, SidePanelColumn);
-
             _folder = new SharedFolderBinding(
                 Workflow, this, nameof(AudioTab), path => FolderText.Text = path, LoadAsync);
             _folder.Sync();

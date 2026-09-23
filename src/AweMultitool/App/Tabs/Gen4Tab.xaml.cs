@@ -1,4 +1,3 @@
-using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.Core.Browsing;
 using System.Globalization;
@@ -18,7 +17,6 @@ namespace AweMultitool;
 public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
 {
     private WindowWorkflowContext? _workflowContext;
-    private PanelWidthClamp? _panelClamp;
     private BrowserSnapshot? _mapSource;
     private Gen4MapPresentation? _mapPresentation;
     private readonly long _mapVisibilityToken;
@@ -65,7 +63,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         _constructed = true;
     }
 
-    /// <summary>Binds the existing window and initializes shared side panels without loading or rebuilding content.</summary>
+    /// <summary>Binds the existing window and initializes the shared workspace without loading or rebuilding content.</summary>
     /// <param name="context">The borrowed workspace and native window services, including the retained localization owner.</param>
     /// <remarks>Panel widths and collapse state last only for this pane instance; no workflow preference is written.</remarks>
     /// <exception cref="ArgumentNullException">The context is null.</exception>
@@ -85,10 +83,8 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         context.Workspace.Changed += OnSourceChanged;
         _export = new ExportJobPresenter<Gen4GridExportRequest>(new Gen4GridExportOperation(),
             ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
-        BrowserPanel.Initialize(FilesColumn, BrowserSplitter, context.Window.Localization,
-            "Gui.Gen4Tab.Generation4levels.Text", "Gen4.BrowserPanel");
-        InspectorPanel.Initialize(SidePanelColumn, InspectorSplitter, context.Window.Localization,
-            "Gui.Gen4Tab.DetailsPanelItem.Text", "Gen4.InspectorPanel", collapseToRight: true);
+        Workspace.Initialize(context.Window.Localization,
+            "Gui.Gen4Tab.Generation4levels.Text", "Gui.Gen4Tab.DetailsPanelItem.Text", "Gen4");
     }
 
     /// <summary>Cancels and drains exports, scans and renders before this pane's window services retire.</summary>
@@ -138,9 +134,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         Detach(() => _folder?.Dispose());
         Detach(_scanJob.Dispose);
         Detach(_renderJob.Dispose);
-        Detach(() => _panelClamp?.Dispose());
-        Detach(BrowserPanel.Dispose);
-        Detach(InspectorPanel.Dispose);
+        Detach(Workspace.Dispose);
         Detach(SummaryDetails.Dispose);
         try
         {
@@ -180,7 +174,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         catch (Exception error) { completion.TrySetException(error); }
     }
 
-    /// <summary>Initializes the retained inspector, width clamp and source binding on its first mounted notification.</summary>
+    /// <summary>Initializes the retained inspector and source binding on its first mounted notification.</summary>
     /// <param name="sender">The mounted Grids pane.</param>
     /// <param name="e">The initial native loaded notification; a retired pane returns without creating owners.</param>
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -191,7 +185,6 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         try
         {
             PanelSelector.SelectedItem = DetailsPanelItem;
-            _panelClamp = new PanelWidthClamp(ContentColumnsGrid, FilesColumn, PreviewColumn, SidePanelColumn);
             Preview.SetPlaceholderKey("Viewer.IdleGrid");
 
             _folder = new SharedFolderBinding(

@@ -1,4 +1,3 @@
-using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.Core.Browsing;
 using System.Collections.ObjectModel;
@@ -26,7 +25,6 @@ namespace AweMultitool;
 public sealed partial class ScenesTab : UserControl, IAsyncDisposable
 {
     private WindowWorkflowContext? _workflowContext;
-    private PanelWidthClamp? _panelClamp;
     private BrowserSnapshot? _mapSource;
     private SceneMapPresentation? _mapPresentation;
     private readonly long _mapVisibilityToken;
@@ -85,7 +83,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         _constructed = true;
     }
 
-    /// <summary>Binds the existing window and initializes shared side panels without loading or rebuilding content.</summary>
+    /// <summary>Binds the existing window and initializes the shared workspace without loading or rebuilding content.</summary>
     /// <param name="context">The borrowed workspace and native window services, including the retained localization owner.</param>
     /// <remarks>Panel widths and collapse state last only for this pane instance; no workflow preference is written.</remarks>
     /// <exception cref="ArgumentNullException">The context is null.</exception>
@@ -104,10 +102,8 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         SceneTypeFilters.Initialize(_sceneTypes, context.Window.Localization, "Scenes.Filter.Kinds");
         _export = new ExportJobPresenter<SceneExportRequest>(new SceneExportOperation(),
             ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
-        BrowserPanel.Initialize(FilesColumn, BrowserSplitter, context.Window.Localization,
-            "Gui.ScenesTab.Scenes.Text", "Scenes.BrowserPanel");
-        InspectorPanel.Initialize(SidePanelColumn, InspectorSplitter, context.Window.Localization,
-            "Gui.ScenesTab.DetailsPanelItem.Text", "Scenes.InspectorPanel", collapseToRight: true);
+        Workspace.Initialize(context.Window.Localization,
+            "Gui.ScenesTab.Scenes.Text", "Gui.ScenesTab.DetailsPanelItem.Text", "Scenes");
     }
 
     /// <summary>Publishes one shutdown task before canceling and draining exports, scans and renders.</summary>
@@ -145,9 +141,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         TryDetach(() => _folder?.Dispose(), failures);
         TryDetach(_scanJob.Dispose, failures);
         TryDetach(_renderJob.Dispose, failures);
-        TryDetach(() => _panelClamp?.Dispose(), failures);
-        TryDetach(BrowserPanel.Dispose, failures);
-        TryDetach(InspectorPanel.Dispose, failures);
+        TryDetach(Workspace.Dispose, failures);
         TryDetach(SummaryDetails.Dispose, failures);
         TryDetach(Preview.Dispose, failures);
         TryDetach(() => ReplaceCurrent(null), failures);
@@ -182,7 +176,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
 
     // Every async void handler below is wrapped: an exception escaping one has no caller to observe
     // it, so the runtime terminates the application rather than surfacing an error in the UI.
-    /// <summary>Initializes the retained inspector, width clamp and source binding on its first mounted notification.</summary>
+    /// <summary>Initializes the retained inspector and source binding on its first mounted notification.</summary>
     /// <param name="sender">The mounted Scenes pane.</param>
     /// <param name="e">The initial native loaded notification; a retired pane returns without creating owners.</param>
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -193,7 +187,6 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         try
         {
             PanelSelector.SelectedItem = DetailsPanelItem;
-            _panelClamp = new PanelWidthClamp(ContentColumnsGrid, FilesColumn, PreviewColumn, SidePanelColumn);
 
             Preview.SetPlaceholderKey("Viewer.IdleScene");
 

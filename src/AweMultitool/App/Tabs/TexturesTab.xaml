@@ -9,8 +9,7 @@
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:loc="using:AweMultitool"
-    xmlns:local="using:AweMultitool"
-    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+    xmlns:local="using:AweMultitool">
 
     <Grid Padding="16">
         <Grid.RowDefinitions>
@@ -32,35 +31,24 @@
                        TextTrimming="CharacterEllipsis" />
         </StackPanel>
 
-        <Grid x:Name="ContentColumnsGrid" Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="ListColumn" Width="260" MinWidth="200" />
-                <ColumnDefinition Width="8" />
-                <ColumnDefinition x:Name="GalleryColumn" Width="*" MinWidth="320" />
-                <ColumnDefinition Width="8" />
-                <ColumnDefinition x:Name="SidePanelColumn" Width="400" MinWidth="300" />
-            </Grid.ColumnDefinitions>
+        <layout:BrowserWorkspace x:Name="Workspace" Grid.Row="1"
+                                 InitialBrowserWidth="260" BrowserMinimumWidth="200"
+                                 PreviewMinimumWidth="320"
+                                 InitialInspectorWidth="400" InspectorMinimumWidth="300">
+            <layout:BrowserWorkspace.BrowserContent>
+                <ListView x:Name="SourceList"
+                          SelectionMode="Single"
+                          SelectionChanged="SourceList_SelectionChanged">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="local:ListRow">
+                            <browsing:BrowserRowView Title="{x:Bind DisplayName}" Summary="{x:Bind Summary}"
+                                AutomationProperties.Name="{x:Bind DisplayName}" />
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </layout:BrowserWorkspace.BrowserContent>
 
-            <layout:CollapsiblePanel x:Name="BrowserPanel" Grid.Column="0">
-                <layout:CollapsiblePanel.PanelContent>
-                    <ListView x:Name="SourceList"
-                              SelectionMode="Single"
-                              SelectionChanged="SourceList_SelectionChanged">
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="local:ListRow">
-                                <browsing:BrowserRowView Title="{x:Bind DisplayName}" Summary="{x:Bind Summary}"
-                                    AutomationProperties.Name="{x:Bind DisplayName}" />
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
-                </layout:CollapsiblePanel.PanelContent>
-            </layout:CollapsiblePanel>
-
-            <controls:GridSplitter x:Name="BrowserSplitter" Grid.Column="1"
-                                   AutomationProperties.AutomationId="Textures.BrowserSplitter"
-                                   Style="{StaticResource MultitoolColumnSplitterStyle}" />
-
-            <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+            <layout:BrowserWorkspace.PreviewContent>
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -99,14 +87,9 @@
 
                     <browsing:ThumbnailGallery x:Name="TextureGallery" Grid.Row="1" />
                 </Grid>
-            </Border>
+            </layout:BrowserWorkspace.PreviewContent>
 
-            <controls:GridSplitter x:Name="InspectorSplitter" Grid.Column="3"
-                                   AutomationProperties.AutomationId="Textures.InspectorSplitter"
-                                   Style="{StaticResource MultitoolColumnSplitterStyle}" />
-
-            <layout:CollapsiblePanel x:Name="InspectorPanel" Grid.Column="4">
-                <layout:CollapsiblePanel.PanelContent>
+            <layout:BrowserWorkspace.InspectorContent>
                 <Grid RowSpacing="4">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" MinHeight="200" />
@@ -153,8 +136,7 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
-                </layout:CollapsiblePanel.PanelContent>
-            </layout:CollapsiblePanel>
-        </Grid>
+            </layout:BrowserWorkspace.InspectorContent>
+        </layout:BrowserWorkspace>
     </Grid>
 </UserControl>

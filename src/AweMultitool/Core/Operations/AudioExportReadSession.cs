@@ -1,5 +1,6 @@
 using AweMultitool.Core.Formats.Audio;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Lifetime;
 
 namespace AweMultitool.Core.Operations;
 
@@ -8,9 +9,8 @@ namespace AweMultitool.Core.Operations;
 /// Disposal rejects new reads and defers current source release until admitted cursors drain.</remarks>
 internal sealed class AudioExportReadSession : IDisposable, IAsyncDisposable
 {
-    private RetainedReadOnlySource? _source;
-    private string? _path;
-    private bool _disposed;
+    private readonly SequentialResourceOwner<string, RetainedReadOnlySource> _sources =
+        new(RetainedReadOnlySource.OpenFile, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Opens a bounded cursor over the captured range, reusing the current source handle when possible.</summary>
     /// <param name="reference">The source file, offset and length captured before export admission.</param>
@@ -51,33 +51,14 @@ internal sealed class AudioExportReadSession : IDisposable, IAsyncDisposable
     /// External pathname replacement does not retarget this handle; in-place writes remain excluded on Windows.</remarks>
     private RetainedReadOnlySource GetSource(string path)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!string.Equals(_path, path, StringComparison.OrdinalIgnoreCase))
-        {
-            var previous = _source;
-            _source = null;
-            _path = null;
-            previous?.Dispose();
-            _source = RetainedReadOnlySource.OpenFile(path);
-            _path = path;
-        }
-        return _source ?? throw new InvalidOperationException("The audio source handle is unavailable.");
+        ObjectDisposedException.ThrowIf(_sources.IsDisposed, this);
+        return _sources.GetOrOpen(path);
     }
 
     /// <summary>Rejects new reads and awaits release of the current source after its cursors drain.</summary>
     /// <returns>The same retirement completion, including after synchronous disposal.</returns>
-    public ValueTask DisposeAsync()
-    {
-        Dispose();
-        return _source?.DisposeAsync() ?? ValueTask.CompletedTask;
-    }
+    public ValueTask DisposeAsync() => _sources.DisposeAsync();
 
     /// <summary>Rejects new reads and retires the source after its last admitted cursor closes.</summary>
-    public void Dispose()
-    {
-        if (_disposed) return;
-        _disposed = true;
-        _path = null;
-        _source?.Dispose();
-    }
+    public void Dispose() => _sources.Dispose();
 }

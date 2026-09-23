@@ -1,4 +1,5 @@
 using AweMultitool.Core.Formats.Images;
+using Slfx77.Multitool.Core.Lifetime;
 
 namespace AweMultitool.Core.Formats.Canvas;
 
@@ -6,9 +7,8 @@ namespace AweMultitool.Core.Formats.Canvas;
 /// <remarks>Calls are serialized by the owner; each worker requires its own cache. Disposal releases its retained source.</remarks>
 public sealed class TextureSourceCache : ITextureSource, IDisposable, IAsyncDisposable
 {
-    private OmtTextureSource? _container;
-    private Task? _retirement;
-    private bool _disposed;
+    private readonly SequentialResourceOwner<string, OmtTextureSource> _sources =
+        new(OmtTextureSource.Open, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Reports whether this live cache can resolve the supplied reference.</summary>
     /// <param name="reference">A loose image or container occurrence.</param>
@@ -16,7 +16,7 @@ public sealed class TextureSourceCache : ITextureSource, IDisposable, IAsyncDisp
     public bool Owns(CanvasRef reference)
     {
         ArgumentNullException.ThrowIfNull(reference);
-        return !_disposed;
+        return !_sources.IsDisposed;
     }
 
     /// <summary>Decodes through the source selected by the occurrence.</summary>
@@ -61,24 +61,11 @@ public sealed class TextureSourceCache : ITextureSource, IDisposable, IAsyncDisp
 
     /// <summary>Retires the currently held container and rejects subsequent image operations.</summary>
     /// <remarks>Any admitted source work drains asynchronously; <see cref="DisposeAsync"/> awaits the same retirement.</remarks>
-    public void Dispose() => _ = Retire();
+    public void Dispose() => _sources.Dispose();
 
     /// <summary>Rejects subsequent operations and waits for the retained source's admitted reads to finish.</summary>
     /// <returns>The same source retirement on repeated calls, including after synchronous disposal.</returns>
-    public ValueTask DisposeAsync() => new(Retire());
-
-    /// <summary>Captures source retirement once so an asynchronous owner can await prior synchronous disposal.</summary>
-    /// <returns>Completion of source handle release, or an already completed task for an empty cache.</returns>
-    private Task Retire()
-    {
-        if (_retirement is not null)
-            return _retirement;
-        _disposed = true;
-        var container = _container;
-        _container = null;
-        _retirement = container?.DisposeAsync().AsTask() ?? Task.CompletedTask;
-        return _retirement;
-    }
+    public ValueTask DisposeAsync() => _sources.DisposeAsync();
 
     /// <summary>Selects loose decoding or replaces the retained container before opening another.</summary>
     /// <param name="reference">The occurrence that determines the backing store.</param>
@@ -86,16 +73,10 @@ public sealed class TextureSourceCache : ITextureSource, IDisposable, IAsyncDisp
     private ITextureSource SourceFor(CanvasRef reference)
     {
         ArgumentNullException.ThrowIfNull(reference);
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(_sources.IsDisposed, this);
         if (reference.Origin == CanvasOrigin.LooseFile)
             return LooseTextureSource.Instance;
 
-        if (_container?.Owns(reference) != true)
-        {
-            _container?.Dispose();
-            _container = null;
-            _container = OmtTextureSource.Open(reference.SourcePath);
-        }
-        return _container;
+        return _sources.GetOrOpen(reference.SourcePath);
     }
 }

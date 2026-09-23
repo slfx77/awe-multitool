@@ -153,16 +153,7 @@
                     <documents:StructuredDetailsView x:Name="DetailsPane" Grid.Row="1"
                         AutomationProperties.AutomationId="Scripts.Details">
                         <documents:StructuredDetailsView.WorkflowContent>
-                            <StackPanel x:Name="DialogueAudioSection" Spacing="6" Visibility="Collapsed">
-                                <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Gui.ScriptsTab.Dialogueaudio.Text" />
-                                <TextBlock x:Name="DialogueAudioStatus" TextWrapping="Wrap"
-                                           AutomationProperties.AutomationId="Dialogue.AudioStatus" />
-                                <TextBlock x:Name="DialogueAudioPath" TextWrapping="Wrap" IsTextSelectionEnabled="True"
-                                           Style="{StaticResource CaptionTextBlockStyle}" />
-                                <playback:NativeMediaPreview x:Name="DialoguePlayback"
-                                    IsAudioOnly="True" ShowAudioWaveform="True" Volume="0.8" Visibility="Collapsed"
-                                    AutomationProperties.AutomationId="Dialogue.Playback" />
-                            </StackPanel>
+                            <playback:NativeDialoguePreview x:Name="DialoguePreview" Visibility="Collapsed" />
                         </documents:StructuredDetailsView.WorkflowContent>
                     </documents:StructuredDetailsView>
 

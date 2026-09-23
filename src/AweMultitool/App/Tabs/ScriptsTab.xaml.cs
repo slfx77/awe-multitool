@@ -1,6 +1,7 @@
 using Slfx77.Multitool.WinUI.Layout;
 using AweMultitool.Core.Browsing;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Documents;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Script;
 using AweMultitool.Core.Operations;
@@ -57,8 +58,6 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         InitializeComponent();
         RefreshFileTypes();
         _fileTypes.Changed += FileTypes_Changed;
-        _dialogueMedia = new Slfx77.Multitool.WinUI.Playback.NativeMediaSession(DialoguePlayback);
-        _dialogueMedia.Failed += DialogueFailed;
         _detailsVisibilityToken = RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
             DetailsPane.SetPresentationActive(Visibility == Visibility.Visible && DetailsPane.Visibility == Visibility.Visible));
         FileList.ItemsSource = _fileFilter.VisibleItems;
@@ -87,6 +86,8 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         FileSearchToolbar.InitializeSearch(context.Window.Localization);
         FileTypeFilters.Initialize(_fileTypes, context.Window.Localization, "Scripts.Filter.Kinds");
         FilterBox.InitializeSearch(context.Window.Localization);
+        DialoguePreview.Initialize(context.Window.Localization,
+            DocumentText.Resource("Gui.ScriptsTab.Dialogueaudio.Text"), "Dialogue");
         _export = new ExportJobPresenter<ScriptExportRequest>(new ScriptExportOperation(),
             ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
         FilesPanel.Initialize(FilesColumn, FilesSplitter, context.Window.Localization,

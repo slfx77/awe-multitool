@@ -107,7 +107,7 @@ internal static class Gr2AnimationCurveFixture
         };
         return Gr2TypeTree.Parse(container).RootObject;
 
-        /// <summary>Writes one reflected member and its relocated name and optional element schema.</summary>
+        // Writes one reflected member and its relocated name and optional element schema.
         void WriteMember(
             int offset, Gr2MemberType type, string name, int? referenceType = null)
         {
@@ -121,7 +121,7 @@ internal static class Gr2AnimationCurveFixture
             }
         }
 
-        /// <summary>Adds a section-local reference with an intentionally unusable raw pointer.</summary>
+        // Adds a section-local reference with an intentionally unusable raw pointer.
         void Relocate(int source, int target)
         {
             Write(data, source, 0xbaadf00d);

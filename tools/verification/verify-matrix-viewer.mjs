@@ -36,6 +36,7 @@ const controlsEnd = viewer.indexOf('// -----------------------------------------
 assert.ok(controlsStart >= 0 && controlsEnd > controlsStart,
   'animation viewer controls were not found');
 const controlSource = [
+  'let presentationActive = true;',
   'let animating = true;',
   'let animationTime = 0;',
   'let sampled = null;',

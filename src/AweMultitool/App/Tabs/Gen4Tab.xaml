@@ -52,16 +52,7 @@
                         <browsing:BrowserFilterToolbar x:Name="SearchToolbar"
                                                        AutomationProperties.AutomationId="Gen4.BrowserFilters">
                             <browsing:BrowserFilterToolbar.Filters>
-                                <StackPanel Spacing="4">
-                                    <CheckBox x:Name="MarkedGridCheck" IsChecked="True"
-                                              AutomationProperties.AutomationId="Gen4.Filter.Marked"
-                                              Checked="GridKinds_Changed" Unchecked="GridKinds_Changed"
-                                              loc:UiText.Resources="Content=Gen4.FilterMarked" />
-                                    <CheckBox x:Name="EmptyGridCheck" IsChecked="True"
-                                              AutomationProperties.AutomationId="Gen4.Filter.Empty"
-                                              Checked="GridKinds_Changed" Unchecked="GridKinds_Changed"
-                                              loc:UiText.Resources="Content=Gen4.FilterEmpty" />
-                                </StackPanel>
+                                <browsing:BrowserTypeFilterControl x:Name="GridTypeFilters" />
                             </browsing:BrowserFilterToolbar.Filters>
                         </browsing:BrowserFilterToolbar>
                         <ListView x:Name="FileList" Grid.Row="1"

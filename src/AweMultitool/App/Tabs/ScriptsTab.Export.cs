@@ -70,7 +70,7 @@ public sealed partial class ScriptsTab
         // The original selected/all writer stopped and reported every failure, without per-item skip rules.
         presentation.ThrowIfUnreportedFailure();
         if (presentation.Operation.Outcome == OperationJobOutcome.Completed)
-            status.SetStatus($"Wrote {levels.Count} level(s) and {tables.Count} table(s) to {folder}.");
+            status.SetStatusResource("Scripts.ExportWritten", levels.Count, tables.Count, folder);
     }
 
     /// <summary>Cancels pending items while retaining any admitted write until its original result is recorded.</summary>

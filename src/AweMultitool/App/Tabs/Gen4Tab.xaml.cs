@@ -35,6 +35,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
     private bool _exportUiActive;
     private readonly LatestOnlyJob _renderJob = new();
     private readonly BrowserFilterController<Gen4LevelEntry> _gridFilter = new(GridSearchFields);
+    private readonly BrowserTypeFilterSelection _gridTypes = new();
     private bool _updatingGridProjection;
     private readonly LatestOnlyJob _scanJob = new();
     private bool _constructed;
@@ -50,6 +51,8 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
     public Gen4Tab()
     {
         InitializeComponent();
+        RefreshGridTypes(0, 0);
+        _gridTypes.Changed += OnGridTypesChanged;
         FileList.ItemsSource = _gridFilter.VisibleItems;
         SearchToolbar.SearchChanged += GridSearch_Changed;
         MapInspectionHost.Content = Preview.InspectionPanel;
@@ -77,6 +80,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
         SearchToolbar.InitializeSearch(context.Window.Localization);
+        GridTypeFilters.Initialize(_gridTypes, context.Window.Localization, "Gen4.Filter.Kinds");
         context.Workspace.Changed += OnSourceChanged;
         _export = new ExportJobPresenter<Gen4GridExportRequest>(new Gen4GridExportOperation(),
             ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
@@ -121,6 +125,8 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
 
         Detach(() => Loaded -= OnLoaded);
         Detach(() => SearchToolbar.SearchChanged -= GridSearch_Changed);
+        Detach(() => _gridTypes.Changed -= OnGridTypesChanged);
+        Detach(GridTypeFilters.Dispose);
         if (_workflowContext is { } context)
             Detach(() => context.Workspace.Changed -= OnSourceChanged);
         Detach(_gridFilter.Dispose);
@@ -257,6 +263,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         _root = null;
         _entries = [];
         _gridFilter.ReplaceItems(_entries);
+        RefreshGridTypes(0, 0);
         ExportSelectedButton.IsEnabled = false;
         ExportAllButton.IsEnabled = false;
         Preview.Clear();
@@ -272,16 +279,17 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
     {
         _root = root;
         _entries = entries;
+        var marked = entries.Count(entry => entry.HasWalkGrid);
 
         _updatingGridProjection = true;
         try
         {
+            RefreshGridTypes(entries.Count, marked);
             _gridFilter.ReplaceItems(entries);
             SynchronizeGridSelection();
         }
         finally { _updatingGridProjection = false; }
 
-        var marked = entries.Count(entry => entry.HasWalkGrid);
         ExportAllButton.IsEnabled = marked > 0 && !_exportUiActive;
         status.SetStatusResource("Status.Gen4Tabxaml.2", entries.Count, marked, entries.Count - marked);
     }
@@ -321,19 +329,29 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         finally { _updatingGridProjection = false; }
     }
 
-    /// <summary>Reads the marked and empty category choices without parsing the catalog row again.</summary>
+    /// <summary>Refreshes both category counts without resetting decisions or reopening source files.</summary>
+    /// <param name="totalCount">The complete admitted catalog count, independent of visible rows.</param>
+    /// <param name="markedCount">The catalog entries containing a walk grid.</param>
+    private void RefreshGridTypes(int totalCount, int markedCount) => _gridTypes.ReplaceOptions(
+        [new BrowserTypeFilterOption("marked", "Gen4.FilterMarked", markedCount),
+            new BrowserTypeFilterOption("empty", "Gen4.FilterEmpty", totalCount - markedCount)]);
+
+    /// <summary>Reads the shared category decisions without parsing the catalog row again.</summary>
     /// <param name="entry">The discovered level whose visibility is being projected.</param>
-    /// <returns>Whether the checkbox for this level's grid category is checked.</returns>
-    private bool GridKindVisible(Gen4LevelEntry entry) => entry.HasWalkGrid
-        ? MarkedGridCheck.IsChecked == true : EmptyGridCheck.IsChecked == true;
+    /// <returns>Whether this level's grid category is visible, independently of preview and export selection.</returns>
+    private bool GridKindVisible(Gen4LevelEntry entry) => _gridTypes.IsSelected(entry.HasWalkGrid ? "marked" : "empty");
 
     /// <summary>Applies the retained shared toolbar's current query.</summary>
     /// <param name="sender">The existing toolbar.</param><param name="args">Its search-change notification.</param>
     private void GridSearch_Changed(object? sender, EventArgs args) => ApplyGridFilter();
 
-    /// <summary>Applies the current marked and empty category choices.</summary>
-    /// <param name="sender">The changed native checkbox.</param><param name="args">Its checked-state notification.</param>
-    private void GridKinds_Changed(object sender, RoutedEventArgs args) => ApplyGridFilter();
+    /// <summary>Refreshes visibility after shared category decisions change while retaining the selected preview.</summary>
+    /// <param name="sender">The retained shared category-selection owner.</param>
+    /// <param name="args">Its committed selection or count notification.</param>
+    private void OnGridTypesChanged(object? sender, EventArgs args)
+    {
+        if (!_updatingGridProjection) ApplyGridFilter();
+    }
 
     /// <summary>Binds metadata for each realized or recycled row through the retained localization owner.</summary>
     /// <param name="sender">The native summary label.</param>

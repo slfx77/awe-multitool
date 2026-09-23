@@ -43,6 +43,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     private readonly LatestOnlyJob _renderJob = new();
     private readonly LatestOnlyJob _scanJob = new();
     private readonly BrowserFilterController<SceneEntry> _sceneFilter = new(SceneBrowserFilter.SearchFields);
+    private readonly BrowserTypeFilterSelection _sceneTypes = new();
     private bool _updatingSceneProjection;
 
     /// <summary>
@@ -69,6 +70,8 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     public ScenesTab()
     {
         InitializeComponent();
+        RefreshSceneTypes();
+        _sceneTypes.Changed += SceneTypes_Changed;
         FileList.ItemsSource = _sceneFilter.VisibleItems;
         SearchToolbar.SearchChanged += SceneSearch_Changed;
         LayerList.ItemsSource = _layers;
@@ -97,6 +100,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
         SearchToolbar.InitializeSearch(context.Window.Localization);
+        SceneTypeFilters.Initialize(_sceneTypes, context.Window.Localization, "Scenes.Filter.Kinds");
         _export = new ExportJobPresenter<SceneExportRequest>(new SceneExportOperation(),
             ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
         BrowserPanel.Initialize(FilesColumn, BrowserSplitter, context.Window.Localization,
@@ -128,9 +132,11 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         catch (Exception exception) { exportRetirement = Task.FromException(exception); }
         Loaded -= OnLoaded;
         SearchToolbar.SearchChanged -= SceneSearch_Changed;
+        _sceneTypes.Changed -= SceneTypes_Changed;
         Task toolbarRetirement;
         try { toolbarRetirement = SearchToolbar.DisposeAsync().AsTask(); }
         catch (Exception exception) { toolbarRetirement = Task.FromException(exception); }
+        TryDetach(SceneTypeFilters.Dispose, failures);
         TryDetach(_sceneFilter.Dispose, failures);
         _entries = [];
         _selected = null;
@@ -240,6 +246,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         _root = null;
         _entries = [];
         _sceneFilter.ReplaceItems([]);
+        RefreshSceneTypes();
         ExportSelectedButton.IsEnabled = false;
         ExportAllButton.IsEnabled = false;
         Preview.Clear();
@@ -267,6 +274,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         _updatingSceneProjection = true;
         try
         {
+            RefreshSceneTypes();
             _sceneFilter.ReplaceItems(entries);
             SynchronizeSceneSelection();
         }
@@ -297,22 +305,41 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     private void ApplySceneFilter()
     {
         if (!_constructed || _disposed) return;
+        var updating = _updatingSceneProjection;
         _updatingSceneProjection = true;
         try
         {
             _sceneFilter.SetFilter(SearchToolbar.Query, SceneGenerationVisible);
             SynchronizeSceneSelection();
         }
-        finally { _updatingSceneProjection = false; }
+        finally { _updatingSceneProjection = updating; }
     }
 
-    /// <summary>Reads the workflow's generation checkboxes without decoding a scene or changing layer selection.</summary>
+    /// <summary>Refreshes complete catalog counts while retaining both generation identities and their visibility choices.</summary>
+    /// <remarks>Zero-count options remain present during source replacement, preserving this pane's existing filter choices.</remarks>
+    private void RefreshSceneTypes()
+    {
+        long generation2 = 0;
+        long generation3 = 0;
+        foreach (var entry in _entries)
+        {
+            if (entry.Generation == SceneGeneration.Generation2) generation2++;
+            else if (entry.Generation == SceneGeneration.Generation3) generation3++;
+        }
+        _sceneTypes.ReplaceOptions(
+        [
+            new(nameof(SceneGeneration.Generation2), "Scene.FilterGeneration2", generation2),
+            new(nameof(SceneGeneration.Generation3), "Scene.FilterGeneration3", generation3)
+        ]);
+    }
+
+    /// <summary>Reads shared visibility decisions without decoding a scene or changing layer selection.</summary>
     /// <param name="entry">The exact discovered scene occurrence.</param>
     /// <returns>Whether the corresponding generation is visible; unknown future generations remain visible.</returns>
     private bool SceneGenerationVisible(SceneEntry entry) => entry.Generation switch
     {
-        SceneGeneration.Generation2 => Generation2Check.IsChecked == true,
-        SceneGeneration.Generation3 => Generation3Check.IsChecked == true,
+        SceneGeneration.Generation2 => _sceneTypes.IsSelected(nameof(SceneGeneration.Generation2)),
+        SceneGeneration.Generation3 => _sceneTypes.IsSelected(nameof(SceneGeneration.Generation3)),
         _ => true
     };
 
@@ -320,9 +347,9 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     /// <param name="sender">The retained shared toolbar.</param><param name="args">The query-change notification.</param>
     private void SceneSearch_Changed(object? sender, EventArgs args) => ApplySceneFilter();
 
-    /// <summary>Refreshes visibility after a generation checkbox changes.</summary>
-    /// <param name="sender">The native filter checkbox.</param><param name="args">The checked-state notification.</param>
-    private void SceneGeneration_Changed(object sender, RoutedEventArgs args) => ApplySceneFilter();
+    /// <summary>Refreshes scene visibility after shared type decisions change, retaining preview and export identities.</summary>
+    /// <param name="sender">The retained shared type selection.</param><param name="args">The committed option or selection notification.</param>
+    private void SceneTypes_Changed(object? sender, EventArgs args) => ApplySceneFilter();
 
     /// <summary>Binds metadata captions for a realized or recycled row through the existing shared localization owner.</summary>
     /// <param name="sender">The retained native summary label.</param>

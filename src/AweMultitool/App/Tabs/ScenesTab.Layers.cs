@@ -1,6 +1,8 @@
 using AweMultitool.Core.Formats.Scene;
 using AweMultitool.Core.Operations;
+using System.Globalization;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 namespace AweMultitool;
@@ -27,6 +29,8 @@ public sealed partial class ScenesTab
         }
     }
 
+    /// <summary>Reconciles authored layer choices after rendering; localized labels remain bound to retained controls.</summary>
+    /// <param name="render">The exact completed scene and its selected layer options.</param>
     private void PopulateLayers(SceneRender render)
     {
         _refillingLayers = true;
@@ -39,8 +43,8 @@ public sealed partial class ScenesTab
                 _layers.Add(new SceneLayerRow
                 {
                     Body = body,
-                    DisplayName = body.Art.Length == 0 ? "(unnamed layer)" : body.Art,
-                    Summary = $"depth {body.Depth:G9} · record 0x{body.Record.Offset:X}",
+                    DisplayName = body.Art,
+                    Summary = string.Empty,
                     IsIncluded = included is null || included.Contains(body.Record.Offset)
                 });
             }
@@ -56,6 +60,51 @@ public sealed partial class ScenesTab
         {
             _refillingLayers = false;
         }
+    }
+
+    /// <summary>Binds an authored layer name or its localized fallback without changing inclusion state.</summary>
+    /// <param name="sender">The realized or recycled native name label.</param>
+    /// <param name="args">The current source row, or null during retirement.</param>
+    private void SceneLayerName_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args) =>
+        BindLayerName(sender, TextBlock.TextProperty, !_disposed ? args.NewValue as SceneLayerRow : null);
+
+    /// <summary>Binds depth and record metadata through the shared live language owner.</summary>
+    /// <param name="sender">The realized or recycled metadata label.</param>
+    /// <param name="args">The current source row, or null during retirement.</param>
+    private void SceneLayerSummary_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args) =>
+        BindLayerMetadata(sender, TextBlock.TextProperty, !_disposed ? args.NewValue as SceneLayerRow : null);
+
+    /// <summary>Exposes the same live name and metadata to assistive technology without rebuilding layer controls.</summary>
+    /// <param name="sender">The retained inclusion checkbox.</param>
+    /// <param name="args">The current source row, or null during retirement.</param>
+    private void SceneLayer_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
+    {
+        var row = !_disposed ? args.NewValue as SceneLayerRow : null;
+        BindLayerName(sender, AutomationProperties.NameProperty, row);
+        BindLayerMetadata(sender, AutomationProperties.HelpTextProperty, row);
+    }
+
+    /// <summary>Preserves authored art identifiers while localizing only the unnamed-layer fallback.</summary>
+    /// <param name="target">The native label or checkbox.</param><param name="property">Its display or accessibility property.</param>
+    /// <param name="row">The exact source occurrence, or null to clear its retired binding.</param>
+    private static void BindLayerName(DependencyObject target, DependencyProperty property, SceneLayerRow? row)
+    {
+        if (row is not null && row.Body.Art.Length == 0)
+            UiText.Bind(target, property, "Scene.UnnamedLayer");
+        else
+            UiText.SetValue(target, property, row?.Body.Art ?? string.Empty);
+    }
+
+    /// <summary>Formats display depth in the selected culture while retaining the original hexadecimal record identity.</summary>
+    /// <param name="target">The native summary or checkbox.</param><param name="property">Its display or accessibility property.</param>
+    /// <param name="row">The exact source occurrence, or null to clear its retired binding.</param>
+    private static void BindLayerMetadata(DependencyObject target, DependencyProperty property, SceneLayerRow? row)
+    {
+        if (row is null)
+            UiText.SetValue(target, property, string.Empty);
+        else
+            UiText.Bind(target, property, "Scene.LayerMetadata", row.Body.Depth,
+                row.Body.Record.Offset.ToString("X", CultureInfo.InvariantCulture));
     }
 
     private SceneCompositorOptions CurrentLayerOptions()

@@ -46,16 +46,7 @@
                         <browsing:BrowserFilterToolbar x:Name="SearchToolbar"
                                                        AutomationProperties.AutomationId="Scenes.BrowserFilters">
                             <browsing:BrowserFilterToolbar.Filters>
-                                <StackPanel Spacing="4">
-                                    <CheckBox x:Name="Generation2Check" IsChecked="True"
-                                              AutomationProperties.AutomationId="Scenes.Filter.Generation2"
-                                              Checked="SceneGeneration_Changed" Unchecked="SceneGeneration_Changed"
-                                              loc:UiText.Resources="Content=Scene.FilterGeneration2" />
-                                    <CheckBox x:Name="Generation3Check" IsChecked="True"
-                                              AutomationProperties.AutomationId="Scenes.Filter.Generation3"
-                                              Checked="SceneGeneration_Changed" Unchecked="SceneGeneration_Changed"
-                                              loc:UiText.Resources="Content=Scene.FilterGeneration3" />
-                                </StackPanel>
+                                <browsing:BrowserTypeFilterControl x:Name="SceneTypeFilters" />
                             </browsing:BrowserFilterToolbar.Filters>
                         </browsing:BrowserFilterToolbar>
                         <ListView x:Name="FileList" Grid.Row="1"
@@ -162,13 +153,12 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="local:SceneLayerRow">
                                         <CheckBox IsChecked="{x:Bind IsIncluded, Mode=TwoWay}"
-                                                  AutomationProperties.Name="{x:Bind DisplayName}"
-                                                  AutomationProperties.HelpText="{x:Bind Summary}"
+                                                  DataContextChanged="SceneLayer_DataContextChanged"
                                                   Click="Layer_Changed"
                                                   Padding="0,5">
                                             <StackPanel>
-                                                <TextBlock Text="{x:Bind DisplayName}" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{x:Bind Summary}"
+                                                <TextBlock DataContextChanged="SceneLayerName_DataContextChanged" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock DataContextChanged="SceneLayerSummary_DataContextChanged"
                                                            Style="{StaticResource CaptionTextBlockStyle}"
                                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                             </StackPanel>

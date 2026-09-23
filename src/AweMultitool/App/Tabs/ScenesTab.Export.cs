@@ -30,7 +30,7 @@ public sealed partial class ScenesTab
             if (await RunExportAsync([request], batch: false, snapshot, revision) && CanExportSource(snapshot, revision))
             {
                 var path = SceneExportOperation.GuiDestination(root, folder, entry);
-                status.SetStatus($"Wrote {Path.GetFileName(path)}.");
+                status.SetStatusResource("Scene.ExportWritten", Path.GetFileName(path));
             }
         }
         catch (Exception exception)

@@ -1,9 +1,12 @@
 using System.Buffers.Binary;
 using System.Numerics;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using AweMultitool.Core.CommandLine;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Operations;
+using AweMultitool.Tests.Core.Operations;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Presentation;
 
@@ -12,6 +15,65 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Checks direct GLB adoption, native identity and unchanged original export bytes at the application seam.</summary>
 public sealed class NativeGlbPreparationTests
 {
+    /// <summary>Absent authored normals retain flat shading, skinning and source identity through native preparation and exact-byte export.</summary>
+    /// <param name="throughFileBuilder">Whether the application reads the GLB file or adopts its already retained bytes.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MissingNormalsAdmitNativePreparationAndRetainOriginalExport(bool throughFileBuilder)
+    {
+        using var directory = new ModelExportTestDirectory();
+        Directory.CreateDirectory(directory.Root);
+        var path = Path.Combine(directory.Root, "animated flat triangle.glb");
+        var bytes = RewriteJson(Fixture(), json =>
+            json["meshes"]![0]!["primitives"]![0]!["attributes"]!.AsObject().Remove("NORMAL"));
+        var token = TestContext.Current.CancellationToken;
+        await File.WriteAllBytesAsync(path, bytes, token);
+        var prepared = throughFileBuilder
+            ? ModelPreviewBuilder.Prepare(new ModelPreviewRequest(ModelSource.Glb, path, "flat triangle"),
+                cancellationToken: token)
+            : ModelPreviewPreparation.FromGlb(bytes, "flat triangle", path, token);
+
+        Assert.Null(prepared.Document);
+        Assert.Null(prepared.NativeUnsupportedReason);
+        Assert.Equal(1, prepared.Triangles);
+        Assert.Equal(bytes, prepared.GetGlb(token).Glb);
+        Assert.Equal(SHA256.HashData(bytes), prepared.SourceGlbSha256.ToArray());
+        var scene = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        Assert.Equal(path, scene.SourceIdentity);
+        var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
+        Assert.Equal(SceneNormalMode.Flat, primitive.NormalMode);
+        Assert.Equal(3, primitive.Vertices.Count);
+        Assert.Equal(Vector3.Zero, primitive.Vertices[0].Position);
+        Assert.Equal(Vector3.UnitX, primitive.Vertices[1].Position);
+        Assert.Equal(Vector3.UnitY, primitive.Vertices[2].Position);
+        Assert.Equal(Enumerable.Range(0, 3), primitive.Indices);
+        var influences = Assert.IsType<SceneSkinInfluences>(primitive.SkinInfluences);
+        Assert.Equal(4, influences.InfluencesPerVertex);
+        Assert.Equal(12, influences.JointIndices.Count);
+        Assert.All(influences.JointIndices, joint => Assert.Equal(0, joint));
+        Assert.Equal(Enumerable.Range(0, 12).Select(index => index % 4 == 0 ? 1f : 0f), influences.Weights);
+        Assert.True(NativeGlbAdmission.TryAdmit(scene, null, true, out var reason, token), reason);
+        var animation = Assert.Single(scene.Animations);
+        Assert.Equal(2f, animation.DurationSeconds);
+        var evaluator = new ScenePoseEvaluator(scene, token);
+        var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, 1024 * 1024, token);
+        evaluator.EvaluateClip(pose, 0, 1, token);
+        var positions = pose.GetWorldPositions(0).Span;
+        Assert.Equal(new Vector3(5, 0, 0), positions[0]);
+        Assert.Equal(new Vector3(6, 0, 0), positions[1]);
+        Assert.Equal(new Vector3(5, 1, 0), positions[2]);
+
+        await File.WriteAllTextAsync(path, "replaced source", token);
+        var destination = Path.Combine(directory.Root, "export");
+        var result = await AweOperations.ExportModelAsync(new ModelExportRequest(prepared, destination, "flat triangle"), token);
+        Assert.Equal(1, result.Triangles);
+        Assert.Equal(Path.Combine(destination, "flat triangle.glb"), result.OutputPath);
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(result.OutputPath!, token));
+        Assert.Same(scene, prepared.SharedScene);
+        Assert.Same(prepared.GetGlb(token).Glb, prepared.GetExportGlb(token).Glb);
+    }
+
     /// <summary>Reopening an effect-only export retains source bytes and admits both ordinary and copied-state native capture.</summary>
     [Fact]
     public void StandaloneFlipbookGlbAdmitsNativePreviewAndCaptureWithoutWorldGeometry()

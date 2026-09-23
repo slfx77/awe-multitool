@@ -610,20 +610,21 @@ public static class CaptureCommand
 
         if (layers.ShapeId is { } shapeId)
         {
-            var data = File.ReadAllBytes(input);
-            if (!OmtFile.IsOmt(data))
+            if (!OmtFile.IsOmt(input))
             {
                 return Failure($"{Path.GetFileName(input)} is not an OMT container.");
             }
 
-            var shape = OmtFile.GetFileList(data).FirstOrDefault(entry =>
+            using var source = OmSceneSource.Open(input, cancellationToken: cancellationToken);
+            var shape = source.Entries.FirstOrDefault(entry =>
                 entry.Directory == OmtFile.ShapeType && entry.Id == shapeId);
             if (shape is null)
             {
                 return Failure($"{Path.GetFileName(input)} has no 3DSh chunk with id {shapeId}.");
             }
 
-            return Model(input, OmSceneBuilder.BuildShape(data, shape, shape.Name, layers.IncludeCollision));
+            return Model(input, OmSceneBuilder.BuildShape(source, shape, shape.Name, layers.IncludeCollision,
+                cancellationToken: cancellationToken));
         }
 
         LevelScenario? scenario = null;
@@ -642,8 +643,8 @@ public static class CaptureCommand
 
         var levelOptions = layers.ToLevelAssemblyOptions();
         var assembly = scenario is null
-            ? LevelAssembler.Build(input, levelOptions)
-            : LevelAssembler.Build(scenario, levelOptions);
+            ? LevelAssembler.Build(input, levelOptions, cancellationToken)
+            : LevelAssembler.Build(scenario, levelOptions, cancellationToken);
         var levelTriangles = TriangleCount(assembly.Document);
         if (levelTriangles == 0)
         {

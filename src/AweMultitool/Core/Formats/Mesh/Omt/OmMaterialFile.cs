@@ -1,5 +1,6 @@
 using System.Numerics;
 using AweMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.IO;
 
 namespace AweMultitool.Core.Formats.Mesh.Omt;
 
@@ -26,15 +27,42 @@ public static class OmMaterialFile
     /// </summary>
     private const int TrailerSize = 2;
 
-    public static OmMaterial Parse(ReadOnlySpan<byte> payload, string name = "material")
+    /// <summary>Parses the supported authored material layout without copying its payload.</summary>
+    /// <param name="payload">The material bytes, optionally followed by unrelated data.</param>
+    /// <param name="name">The source material name used for output and diagnostics.</param>
+    /// <returns>The decoded values, original texture link, and declared consumed extent.</returns>
+    public static OmMaterial Parse(ReadOnlySpan<byte> payload, string name = "material") =>
+        Parse(new BorrowedBinaryReader(payload), name);
+
+    /// <summary>Parses the material at a borrowed stream's current position using bounded field reads.</summary>
+    /// <param name="stream">The readable, seekable material payload; ownership remains with the caller.</param>
+    /// <param name="name">The source material name used for output and diagnostics.</param>
+    /// <param name="cancellationToken">Cancels before and between field reads.</param>
+    /// <returns>The same material values as the span parser.</returns>
+    /// <exception cref="NotSupportedException">A recognized version uses an unsupported material layout.</exception>
+    /// <remarks>The incoming stream position is restored on success, failure, or cancellation.</remarks>
+    public static OmMaterial Parse(Stream stream, string name = "material", CancellationToken cancellationToken = default)
     {
+        var payload = new BorrowedBinaryReader(stream, cancellationToken);
+        var position = stream.Position;
+        try { return Parse(payload, name); }
+        finally { stream.Position = position; }
+    }
+
+    /// <summary>Interprets the same supported material fields from borrowed bytes or a bounded stream.</summary>
+    /// <param name="payload">The material's captured extent and cancellation.</param>
+    /// <param name="name">The source material name used for output and diagnostics.</param>
+    /// <returns>Owned values without retaining the source.</returns>
+    internal static OmMaterial Parse(BorrowedBinaryReader payload, string name)
+    {
+        payload.CheckCancellation();
         if (payload.Length < 4)
         {
             throw new InvalidDataException($"'{name}': material chunk is only {payload.Length} bytes.");
         }
 
         var p = 0;
-        var version = BigEndian.I16(payload, p);
+        var version = ReadInt16(payload, p);
         p += 2;
 
         if (version > MaxSupportedVersion)
@@ -50,7 +78,7 @@ public static class OmMaterialFile
                 "(this game ships version 1).");
         }
 
-        var materialType = BigEndian.I16(payload, p);
+        var materialType = ReadInt16(payload, p);
         p += 2;
 
         // The reference reader abandons the record for unknown sub-types rather than guessing.
@@ -65,7 +93,7 @@ public static class OmMaterialFile
             };
         }
 
-        var alphaChannel = BigEndian.F32(payload, p);
+        var alphaChannel = ReadFloat32(payload, p);
         p += 4;
         p += 2; // no-fog flag
 
@@ -85,14 +113,14 @@ public static class OmMaterialFile
             specular = ReadRgb(payload, ref p);
             ambient = ReadRgb(payload, ref p);
 
-            gouraud = BigEndian.I16(payload, p) != 0;
+            gouraud = ReadInt16(payload, p) != 0;
             p += 2;
 
             if (materialType == 2)
             {
                 p += 2; // shaded flag
 
-                var contain = BigEndian.I16(payload, p);
+                var contain = ReadInt16(payload, p);
                 p += 2;
 
                 if (contain == 1)
@@ -118,13 +146,40 @@ public static class OmMaterialFile
         };
     }
 
-    /// <summary>Reads a 16-bit-per-channel RGB triple and normalises it to 0..1.</summary>
-    private static Vector3 ReadRgb(ReadOnlySpan<byte> payload, ref int p)
+    /// <summary>Reads a 16-bit-per-channel RGB triple and normalizes it to 0..1.</summary>
+    /// <param name="payload">The bounded material extent.</param>
+    /// <param name="p">The field offset, advanced through the six-byte triple.</param>
+    /// <returns>The authored unsigned channel values normalized without color conversion.</returns>
+    private static Vector3 ReadRgb(BorrowedBinaryReader payload, ref int p)
     {
-        var r = BigEndian.U16(payload, p);
-        var g = BigEndian.U16(payload, p + 2);
-        var b = BigEndian.U16(payload, p + 4);
+        Span<byte> bytes = stackalloc byte[6];
+        payload.Read(p, bytes);
+        var r = BigEndian.U16(bytes, 0);
+        var g = BigEndian.U16(bytes, 2);
+        var b = BigEndian.U16(bytes, 4);
         p += 6;
         return new Vector3(r / 65535f, g / 65535f, b / 65535f);
+    }
+
+    /// <summary>Reads one authored signed two-byte field through the common bounded reader.</summary>
+    /// <param name="payload">The material extent and cancellation.</param>
+    /// <param name="offset">The material-relative field offset.</param>
+    /// <returns>The big-endian signed value.</returns>
+    private static short ReadInt16(BorrowedBinaryReader payload, int offset)
+    {
+        Span<byte> bytes = stackalloc byte[2];
+        payload.Read(offset, bytes);
+        return BigEndian.I16(bytes, 0);
+    }
+
+    /// <summary>Reads one authored floating-point field without changing its bit interpretation.</summary>
+    /// <param name="payload">The material extent and cancellation.</param>
+    /// <param name="offset">The material-relative field offset.</param>
+    /// <returns>The big-endian single-precision value, including nonfinite source values.</returns>
+    private static float ReadFloat32(BorrowedBinaryReader payload, int offset)
+    {
+        Span<byte> bytes = stackalloc byte[4];
+        payload.Read(offset, bytes);
+        return BigEndian.F32(bytes, 0);
     }
 }

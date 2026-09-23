@@ -140,7 +140,34 @@ public sealed class OmtTextureSource : ITextureSource, IDisposable, IAsyncDispos
     /// <param name="name">The diagnostic canvas name.</param>
     /// <returns>PNG pixels and binary alpha classification identical to the streaming source.</returns>
     public static EncodedTexture Encode(ReadOnlySpan<byte> payload, string name = "canvas") =>
-        EncodeImage(OmCvDecoder.Decode(payload, name));
+        Encode(new BorrowedBinaryReader(payload), name);
+
+    /// <summary>Encodes a borrowed canvas stream without buffering its complete encoded payload.</summary>
+    /// <param name="stream">The readable, seekable stream at the canvas; its incoming position is restored.</param>
+    /// <param name="name">The source canvas label used in diagnostics.</param>
+    /// <param name="cancellationToken">Cancels reads and decoding, and checks around PNG encoding.</param>
+    /// <returns>Owned PNG pixels with the same binary alpha classification as the span path.</returns>
+    /// <remarks>The stream remains open. The caller closes any source and fingerprint ownership.</remarks>
+    public static EncodedTexture Encode(Stream stream, string name = "canvas", CancellationToken cancellationToken = default)
+    {
+        var payload = new BorrowedBinaryReader(stream, cancellationToken);
+        var position = stream.Position;
+        try { return Encode(payload, name); }
+        finally { stream.Position = position; }
+    }
+
+    /// <summary>Shares decoding and PNG preparation for borrowed spans and retained canvas ranges.</summary>
+    /// <param name="payload">The captured canvas extent with optional parse cancellation.</param>
+    /// <param name="name">The source canvas label used in diagnostics.</param>
+    /// <returns>Owned encoded pixels, dimensions, and binary alpha facts.</returns>
+    internal static EncodedTexture Encode(BorrowedBinaryReader payload, string name)
+    {
+        var image = OmCvDecoder.Decode(payload, name, out _);
+        payload.CheckCancellation();
+        var encoded = EncodeImage(image);
+        payload.CheckCancellation();
+        return encoded;
+    }
 
     /// <summary>Rejects new reads immediately and closes the handle when admitted reads finish.</summary>
     /// <remarks>This method does not wait for decoding; use <see cref="DisposeAsync"/> to await release.</remarks>

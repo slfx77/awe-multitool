@@ -118,14 +118,14 @@ public static class MeshCommand
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var data = File.ReadAllBytes(file);
-            if (!OmtFile.IsOmt(data))
+            if (!OmtFile.IsOmt(file))
             {
                 continue;
             }
 
             var stem = Path.GetFileNameWithoutExtension(file);
-            var shapes = OmtFile.GetFileList(data).Where(e => e.Directory == OmtFile.ShapeType).ToArray();
+            using var source = OmSceneSource.Open(file, cancellationToken: cancellationToken);
+            var shapes = source.Entries.Where(e => e.Directory == OmtFile.ShapeType).ToArray();
             if (shapes.Length == 0)
             {
                 skipped++;
@@ -140,7 +140,8 @@ public static class MeshCommand
                     foreach (var shape in shapes)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        var document = OmSceneBuilder.BuildShape(data, shape, shape.Name, includeCollision);
+                        var document = OmSceneBuilder.BuildShape(source, shape, shape.Name, includeCollision,
+                            cancellationToken: cancellationToken);
                         totalTriangles += Write(document, destination, shape.Name, verbose, ref exported, cancellationToken);
                     }
                 }
@@ -180,9 +181,7 @@ public static class MeshCommand
 
                     foreach (var selected in selections)
                     {
-                        var assembly = selected is null
-                            ? LevelAssembler.Build(file, levelOptions)
-                            : LevelAssembler.Build(selected, levelOptions);
+                        var assembly = LevelAssembler.Build(source, selected, levelOptions, cancellationToken);
                         var document = assembly.Document;
                         var entities = assembly.SpriteCount + assembly.MeshCount > 0
                             ? $", {assembly.SpriteCount} sprite(s) + {assembly.MeshCount} mesh(es) " +

@@ -264,7 +264,7 @@ public static class OmShapeFile
     /// <param name="name">The diagnostic chunk name.</param>
     /// <param name="index">The link index for malformed-input diagnostics.</param>
     /// <returns>The target chunk ID, or -1 for an unfilled link.</returns>
-    private static int ReadStreamLink(BorrowedBinaryReader payload, ref int p, string name, int index)
+    internal static int ReadStreamLink(BorrowedBinaryReader payload, ref int p, string name, int index)
     {
         Require(p, 2, payload.Length, name, $"stream link {index}");
         var filled = ReadUInt16(payload, p) != 0;

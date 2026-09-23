@@ -22,19 +22,19 @@ internal static class LevelPreviewBuilder
         if (shapeId is { } id)
         {
             if (scenario is not null) throw new ArgumentException("A prop cannot also select a level scenario.", nameof(scenario));
-            var data = File.ReadAllBytes(path);
-            cancellationToken.ThrowIfCancellationRequested();
-            var shape = OmtFile.GetFileList(data).SingleOrDefault(entry =>
+            using var source = OmSceneSource.Open(path, cancellationToken: cancellationToken);
+            var shape = source.Entries.SingleOrDefault(entry =>
                 entry.Directory == OmtFile.ShapeType && entry.Id == id) ??
                 throw new InvalidDataException($"OMT shape {id} is absent from {Path.GetFileName(path)}.");
             result = new LevelAssemblyResult
             {
-                Document = OmSceneBuilder.BuildShape(data, shape, shape.Name, options.IncludeCollision,
-                    sourceIdentity: Path.GetFullPath(path)),
+                Document = OmSceneBuilder.BuildShape(source, shape, shape.Name, options.IncludeCollision,
+                    sourceIdentity: Path.GetFullPath(path), cancellationToken),
                 MeshCount = 1
             };
         }
-        else result = scenario is null ? LevelAssembler.Build(path, options) : LevelAssembler.Build(scenario, options);
+        else result = scenario is null ? LevelAssembler.Build(path, options, cancellationToken) :
+            LevelAssembler.Build(scenario, options, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return result;
     }

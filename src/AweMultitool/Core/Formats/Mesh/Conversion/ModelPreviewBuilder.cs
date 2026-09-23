@@ -107,16 +107,18 @@ internal static class ModelPreviewBuilder
                 frames = document.Animation?.FrameTimes.Count ?? 1;
                 break;
             case ModelSource.Shape:
-                var data = SourceFileRead.ReadAllBytes(path, content);
-                var shape = OmtFile.GetFileList(data)
-                    .FirstOrDefault(entry => entry.Directory == OmtFile.ShapeType && entry.Id == request.ChunkId);
-                if (shape is null)
+                using (var source = OmSceneSource.Open(path, content, cancellationToken))
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    return new ModelPreviewPreparation(null, 1);
+                    var shape = source.Entries
+                        .FirstOrDefault(entry => entry.Directory == OmtFile.ShapeType && entry.Id == request.ChunkId);
+                    if (shape is null)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        return new ModelPreviewPreparation(null, 1);
+                    }
+                    document = OmSceneBuilder.BuildShape(source, shape, request.DisplayName, request.IncludeCollision,
+                        sourceIdentity: path, cancellationToken);
                 }
-                document = OmSceneBuilder.BuildShape(data, shape, request.DisplayName, request.IncludeCollision,
-                    sourceIdentity: path);
                 break;
             case ModelSource.Granny1:
             case ModelSource.Granny2:

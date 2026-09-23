@@ -241,7 +241,7 @@ public sealed class OmtNativePreviewAdmissionTests
     }
 
     /// <summary>Encodes a small version-two container with duplicate names, shared material links and optional canvas data.</summary>
-    private static byte[] Container(byte[] canvas, Vector3? alternateNormal = null, Vector3? polygonNormal = null)
+    internal static byte[] Container(byte[] canvas, Vector3? alternateNormal = null, Vector3? polygonNormal = null)
     {
         using var stream = new MemoryStream();
         stream.Write("0MF2"u8);

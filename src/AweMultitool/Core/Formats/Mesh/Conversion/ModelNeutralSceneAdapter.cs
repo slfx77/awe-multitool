@@ -29,8 +29,21 @@ internal static class ModelNeutralSceneAdapter
     /// <returns>Whether the source can retain every declared effect in the native scene.</returns>
     internal static bool TryAdaptForNative(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
+        TryAdaptForNative(document, 0, out scene, out unsupportedReason, cancellationToken);
+
+    /// <summary>Retains the complete source while validating native presentation against one explicit scene.</summary>
+    /// <param name="document">The unchanged model whose arrays and scene definitions are copied.</param>
+    /// <param name="sceneIndex">The authored ordinal, or zero for the synthetic scene when no scenes are declared.</param>
+    /// <param name="scene">The owned complete document on success; selection does not change its default scene.</param>
+    /// <param name="unsupportedReason">An invalid scene index or unsupported source or presentation behavior.</param>
+    /// <param name="cancellationToken">Cancellation checked before conversion and throughout shared admission.</param>
+    /// <returns>Whether all source behavior is represented and the requested scene has supported preview geometry.</returns>
+    /// <exception cref="OperationCanceledException">Conversion or admission is canceled.</exception>
+    internal static bool TryAdaptForNative(ModelDocument document, int sceneIndex, [NotNullWhen(true)] out SceneDocument? scene,
+        out string? unsupportedReason, CancellationToken cancellationToken) =>
         TryAdapt(document, out scene, out unsupportedReason, includePresentation: true,
-            requireNativePresentation: true, prepareForExport: false, preserveAnimationIdentity: false, cancellationToken);
+            requireNativePresentation: true, prepareForExport: false, preserveAnimationIdentity: false,
+            cancellationToken, nativeSceneIndex: sceneIndex);
 
     /// <summary>Retains declared effects for shared export without requiring that the native viewport can frame or render them.</summary>
     /// <param name="document">The completed game model and its explicit presentation semantics.</param>
@@ -73,14 +86,22 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="cancellationToken">Cancellation checked through both conversion and presentation validation.</param>
     /// <param name="preserveAnimationIdentity">Whether native generated files bypass historical name-based animation merging.</param>
     /// <param name="retainLegacyClipOrder">Whether browser projection retains the legacy toolkit's clip emission policy.</param>
+    /// <param name="nativeSceneIndex">The scene whose roots must satisfy native presentation when required.</param>
     /// <returns>Whether every admitted source behavior was represented.</returns>
     private static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
         out string? unsupportedReason, bool includePresentation, bool requireNativePresentation, bool prepareForExport,
-        bool preserveAnimationIdentity, CancellationToken cancellationToken, bool retainLegacyClipOrder = false)
+        bool preserveAnimationIdentity, CancellationToken cancellationToken, bool retainLegacyClipOrder = false,
+        int nativeSceneIndex = 0)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
         scene = null;
+        if (requireNativePresentation && (uint)nativeSceneIndex >= (uint)Math.Max(document.Scenes.Count, 1))
+        {
+            unsupportedReason = string.Create(CultureInfo.InvariantCulture,
+                $"The requested scene index {nativeSceneIndex} does not exist in the source ({Math.Max(document.Scenes.Count, 1)} scenes).");
+            return false;
+        }
         if (prepareForExport)
         {
             var recovered = AweExportGeometry.Prepare(document, cancellationToken);
@@ -167,7 +188,7 @@ internal static class ModelNeutralSceneAdapter
         {
             try
             {
-                var presentation = new ScenePresentationWorkspace(candidate, 0, cancellationToken);
+                var presentation = new ScenePresentationWorkspace(candidate, nativeSceneIndex, cancellationToken);
                 if (!presentation.HasPreviewGeometry)
                 {
                     unsupportedReason = "The selected scene has no indexed geometry outside sky subtrees for native framing.";

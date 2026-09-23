@@ -46,6 +46,50 @@ public sealed class NativeCaptureAdmissionTests
         Assert.Contains("--animation", clipError);
     }
 
+    /// <summary>Explicit viewport replay keeps the selected authored roots while automatic capture retains its union fallback.</summary>
+    [Fact]
+    public void CopiedStateSelectsOriginalSceneWithoutChangingAutomaticCapturePolicy()
+    {
+        var document = Fixture(1);
+        document.Nodes.Add(new ModelNode
+        {
+            Name = "alternate", MeshIndex = 0, Transform = Matrix4x4.CreateTranslation(20, 0, 0)
+        });
+        document.Scenes.Add(new ModelScene { Name = "world", RootNodeIndices = { 1 } });
+        var token = TestContext.Current.CancellationToken;
+        Assert.False(NativeCaptureAdmission.TryAdapt(document, out _, out var automaticReason, token));
+        Assert.NotNull(automaticReason);
+
+        var state = CaptureState(1, 0);
+        Assert.True(NativeCaptureAdmission.TryAdapt(document, state, out var scene, out var reason, token), reason);
+        Assert.Equal(2, scene.Scenes.Count);
+        Assert.Equal(0, scene.DefaultSceneIndex);
+        Assert.Equal(0, Assert.Single(scene.Scenes[0].RootNodeIndices));
+        Assert.Equal(1, Assert.Single(scene.Scenes[1].RootNodeIndices));
+        Assert.Null(NativeCaptureAdmission.ValidateState(scene, state));
+        var evaluator = new ScenePoseEvaluator(scene, token);
+        var pose = evaluator.CreateWorkspace(state.SceneIndex, cancellationToken: token);
+        evaluator.EvaluateClip(pose, state.ClipIndex!.Value, state.ClipTimeSeconds, token);
+        var bounds = new CaptureSceneBounds(scene, state.SceneIndex, token).Measure(pose, token);
+        Assert.NotNull(bounds);
+        Assert.Equal(new Vector3(20, 0, 0), bounds.Minimum);
+        Assert.Equal(new Vector3(21, 1, 0), bounds.Maximum);
+    }
+
+    /// <summary>Copied state cannot use drawable sibling roots to admit an empty scene.</summary>
+    [Fact]
+    public void CopiedStateChecksRequestedGeometryInsteadOfDefaultScene()
+    {
+        var document = Fixture(0);
+        document.Scenes.Insert(0, new ModelScene { Name = "empty" });
+        var token = TestContext.Current.CancellationToken;
+        Assert.False(NativeCaptureAdmission.TryAdapt(document, CaptureState(0, null), out _, out var reason, token));
+        Assert.Contains("geometry", reason);
+        Assert.True(NativeCaptureAdmission.TryAdapt(document, CaptureState(1, null), out var scene, out reason, token), reason);
+        Assert.Empty(scene.Scenes[0].RootNodeIndices);
+        Assert.Equal(0, Assert.Single(scene.Scenes[1].RootNodeIndices));
+    }
+
     /// <summary>A static scene or a single clip preserves the existing native path.</summary>
     /// <param name="clipCount">The number of independently authored clips.</param>
     [Theory]

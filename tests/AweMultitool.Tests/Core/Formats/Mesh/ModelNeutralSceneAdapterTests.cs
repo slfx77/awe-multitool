@@ -14,6 +14,54 @@ public sealed class ModelNeutralSceneAdapterTests
     private static readonly float[] ClipTimes = [0, 2];
     private static readonly float[] MatrixTimes = [-1, 1, 1];
 
+    /// <summary>Selected native roots remain separate while existing export still includes the ordered union of all scenes.</summary>
+    [Fact]
+    public void SelectedNativeSceneDoesNotChangeExportUnion()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var document = new ModelDocument { Name = "scenes", SourceKind = ModelSourceKind.Granny2 };
+        document.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
+        document.Meshes.Add(Mesh());
+        document.Nodes.Add(new ModelNode { Name = "same", MeshIndex = 0, Transform = Matrix4x4.CreateTranslation(-4, 0, 0) });
+        document.Nodes.Add(new ModelNode { Name = "same", MeshIndex = 0, Transform = Matrix4x4.CreateTranslation(4, 0, 0) });
+        document.Scenes.Add(new ModelScene { Name = "empty" });
+        foreach (var index in new[] { 0, 1 })
+        {
+            var definition = new ModelScene { Name = "duplicate" };
+            definition.RootNodeIndices.Add(index);
+            document.Scenes.Add(definition);
+        }
+
+        Assert.False(ModelNeutralSceneAdapter.TryAdaptForNative(document, out var empty, out var reason, token));
+        Assert.Null(empty);
+        Assert.Contains("geometry", reason, StringComparison.Ordinal);
+        Assert.True(ModelNeutralSceneAdapter.TryAdaptForNative(document, 2, out var native, out reason, token), reason);
+        Assert.Equal(3, native.Scenes.Count);
+        Assert.Equal(0, native.DefaultSceneIndex);
+        var selected = NativeModelPreviewAdmission.Measure(native, 2, token);
+        Assert.Equal(new Vector3(4, 0, 0), selected.Minimum);
+        Assert.Equal(new Vector3(5, 1, 0), selected.Maximum);
+
+        Assert.True(ModelNeutralSceneAdapter.TryAdaptForExport(document, out var exported, out reason, token), reason);
+        var union = Assert.Single(exported.Scenes);
+        Assert.Equal(new[] { 0, 1 }, union.RootNodeIndices);
+        var bounds = NativeModelPreviewAdmission.Measure(exported, token);
+        Assert.Equal(new Vector3(-4, 0, 0), bounds.Minimum);
+        Assert.Equal(new Vector3(5, 1, 0), bounds.Maximum);
+        Assert.Equal(3, document.Scenes.Count);
+        Assert.Empty(document.Scenes[0].RootNodeIndices);
+        Assert.Equal(0, Assert.Single(native.Scenes[1].RootNodeIndices));
+        Assert.Equal(1, Assert.Single(native.Scenes[2].RootNodeIndices));
+
+        document.Scenes.Clear();
+        Assert.True(ModelNeutralSceneAdapter.TryAdaptForNative(document, 0, out var implicitScene, out reason, token), reason);
+        Assert.Equal(new[] { 0, 1 }, Assert.Single(implicitScene.Scenes).RootNodeIndices);
+        Assert.False(ModelNeutralSceneAdapter.TryAdaptForNative(document, 1, out _, out reason, token));
+        Assert.Contains("scene index", reason, StringComparison.Ordinal);
+        Assert.Throws<OperationCanceledException>(() => ModelNeutralSceneAdapter.TryAdaptForNative(document, 0,
+            out _, out _, new CancellationToken(canceled: true)));
+    }
+
     /// <summary>Content warnings survive native conversion without disabling the existing skeletal playback path.</summary>
     [Fact]
     public void ContentWarningsRetainAnimationAndAreSnapshotted()

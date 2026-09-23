@@ -4,6 +4,7 @@ using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Maps;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.WinUI.Workflows;
@@ -136,7 +137,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         {
             var admitted = await Task.Run(() =>
             {
-                var accepted = NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason, token);
+                var accepted = NativeModelPreviewAdmission.TryAdapt(document, 0, out var scene, out var reason, token);
                 var bounds = accepted ? NativeModelPreviewAdmission.Measure(scene!, token) : null;
                 return (Accepted: accepted, Scene: scene, Reason: reason, Bounds: bounds);
             }, token);
@@ -152,13 +153,39 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
                 producer = document.SourceKind.ToString(), visualParity = "not-assessed"
             });
             if (!admitted.Accepted) return null;
-            return new NativeScenePresentation(admitted.Scene!, admitted.Bounds!, document, NativeModelPreviewAdmission.Frame)
-            {
-                CreateCaptureCommand = captureCommand is null ? null : captureCommand.Format,
-                MapCoordinates = mapCoordinates
-            };
+            return CreateModelPresentation(document, admitted.Scene!, admitted.Bounds!, 0, snapshot,
+                captureCommand, mapCoordinates);
         }, snapshot, preserveCamera, eyeHeight, retainedCamera, cancellationToken);
     }
+
+    /// <summary>Retains one normalized game document while Shared changes its selected roots and native input.</summary>
+    /// <param name="document">The original application identity used by fallback and source navigation.</param>
+    /// <param name="scene">The complete owned scene, converted once for this source preparation.</param>
+    /// <param name="bounds">The measured geometry of the requested scene.</param>
+    /// <param name="sceneIndex">The exact authored scene ordinal.</param>
+    /// <param name="snapshot">The borrowed source snapshot retained by Shared's native input.</param>
+    /// <param name="captureCommand">The unchanged source recipe used with the selected native capture state.</param>
+    /// <param name="mapCoordinates">Optional world coordinates shared by the source's scene variants.</param>
+    /// <returns>A presentation whose selection callback borrows the same normalized arrays and source identity.</returns>
+    private NativeScenePresentation CreateModelPresentation(ModelDocument document, SceneDocument scene, Bounds3 bounds,
+        int sceneIndex, BrowserSnapshot? snapshot, NativeCaptureCommand? captureCommand, MapCoordinateSpace? mapCoordinates) =>
+        new(scene, bounds, document, NativeModelPreviewAdmission.Frame, sceneIndex)
+        {
+            CreateCaptureCommand = captureCommand is null ? null : captureCommand.Format,
+            MapCoordinates = mapCoordinates,
+            PrepareSceneAsync = async (index, token) =>
+            {
+                var selectedBounds = await Task.Run(() => NativeModelPreviewAdmission.Measure(scene, index, token), token);
+                token.ThrowIfCancellationRequested();
+                _trace?.Record("scene-admission", new
+                {
+                    profile = NativeModelPreviewAdmission.Profile, sceneIndex = index, document.SourceIdentity,
+                    sourceGeneration = snapshot?.Generation, documentFlow = "Retained SceneDocument -> NativeSceneInput",
+                    visualParity = "not-assessed"
+                });
+                return CreateModelPresentation(document, scene, selectedBounds, index, snapshot, captureCommand, mapCoordinates);
+            }
+        };
 
     /// <summary>Admits and measures exact GLB roots without decoding again or changing the original export document.</summary>
     /// <param name="scene">The complete retained imported document.</param>

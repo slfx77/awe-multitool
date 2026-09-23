@@ -21,7 +21,7 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 internal static class NativeModelPreviewAdmission
 {
     /// <summary>The versioned application admission policy, independent of renderer availability or visual parity.</summary>
-    internal const string Profile = "awt-unlit-ase-granny-omt-v11";
+    internal const string Profile = "awt-unlit-ase-granny-omt-v12";
 
     /// <summary>Copies the existing normalized model document without an interchange round trip.</summary>
     /// <param name="document">The existing game builder's output, including resolved texture bytes.</param>
@@ -30,6 +30,31 @@ internal static class NativeModelPreviewAdmission
     /// <param name="cancellationToken">Cancellation checked before admission and during the existing adapter.</param>
     /// <returns>Whether this document can be submitted to native preparation; device and resource admission remain separate.</returns>
     internal static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
+        out string? reason, CancellationToken cancellationToken) =>
+        TryAdaptCore(document, null, out scene, out reason, cancellationToken);
+
+    /// <summary>Copies all authored scenes once and admits the explicitly requested roots for native preview.</summary>
+    /// <param name="document">The unchanged game builder output, including every scene and resolved companion.</param>
+    /// <param name="sceneIndex">The original scene ordinal, or zero for a source with implicit roots.</param>
+    /// <param name="scene">The owned complete document on success, retaining its original scene order and default.</param>
+    /// <param name="reason">An invalid selection or unsupported source behavior, or null when admitted.</param>
+    /// <param name="cancellationToken">Cancellation checked before admission and during conversion.</param>
+    /// <returns>Whether the requested scene can be prepared while retaining whole-document fidelity.</returns>
+    /// <remarks>This opt-in does not change legacy automatic capture or export scene-union policy.
+    /// Later selections can admit and measure the retained shared document without converting again.</remarks>
+    /// <exception cref="OperationCanceledException">Admission or conversion is canceled.</exception>
+    internal static bool TryAdapt(ModelDocument document, int sceneIndex, [NotNullWhen(true)] out SceneDocument? scene,
+        out string? reason, CancellationToken cancellationToken) =>
+        TryAdaptCore(document, sceneIndex, out scene, out reason, cancellationToken);
+
+    /// <summary>Applies one fidelity policy while keeping legacy callers outside explicit multiple-scene selection.</summary>
+    /// <param name="document">The source whose complete content must satisfy native admission.</param>
+    /// <param name="sceneIndex">An explicit ordinal, or null to retain the legacy single-scene restriction.</param>
+    /// <param name="scene">The owned complete document on success.</param>
+    /// <param name="reason">The unsupported behavior or selection on failure.</param>
+    /// <param name="cancellationToken">Cancellation checked before policy evaluation and throughout conversion.</param>
+    /// <returns>Whether the source and requested presentation are supported.</returns>
+    private static bool TryAdaptCore(ModelDocument document, int? sceneIndex, [NotNullWhen(true)] out SceneDocument? scene,
         out string? reason, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -38,7 +63,8 @@ internal static class NativeModelPreviewAdmission
         reason = null;
         if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Granny1 or ModelSourceKind.Granny2 or ModelSourceKind.Omt))
             reason = "This producer has no integrated native Models adapter.";
-        else if (document.Scenes.Count > 1) reason = "Multiple scene selection is not integrated in the native pilot.";
+        else if (sceneIndex is null && document.Scenes.Count > 1)
+            reason = "Multiple scene selection is not integrated in the native pilot.";
         else if (document.SourceKind == ModelSourceKind.Ase &&
                  (document.SkeletalAnimations.Count != 0 || document.Skins.Count != 0))
             reason = "The ASE producer does not define skeletal bindings.";
@@ -55,7 +81,7 @@ internal static class NativeModelPreviewAdmission
                      (uint)index >= (uint)document.Textures.Count))
             reason = "An unresolved texture reference cannot be silently omitted by the native pilot.";
         if (reason is not null) return false;
-        if (!ModelNeutralSceneAdapter.TryAdaptForNative(document, out scene, out reason, cancellationToken)) return false;
+        if (!ModelNeutralSceneAdapter.TryAdaptForNative(document, sceneIndex ?? 0, out scene, out reason, cancellationToken)) return false;
         if (document.Animation is not null && scene.Animations.Count == 0)
         {
             scene = null;

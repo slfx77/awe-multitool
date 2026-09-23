@@ -7,18 +7,18 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>Admits captures only when the native renderer preserves the capture command's animation behavior.</summary>
 internal static class NativeCaptureAdmission
 {
-    /// <summary>Admits the actual selected viewport clip without requiring unrelated clips to blend together.</summary>
+    /// <summary>Admits the selected viewport scene and clip without combining unrelated roots or clips.</summary>
     /// <param name="document">The source selected by the ordinary capture input options.</param>
     /// <param name="state">The copied viewport state whose scene and clip identities must still exist.</param>
     /// <param name="scene">The admitted immutable scene, or null on failure.</param>
     /// <param name="reason">An explicit unsupported capability or stale source identity.</param>
     /// <param name="cancellationToken">Cancellation checked during source adaptation.</param>
-    /// <returns>Whether the selected native viewport can be replayed without changing its animation selection.</returns>
+    /// <returns>Whether the selected native viewport can be replayed with its original scene and animation indices.</returns>
     internal static bool TryAdapt(ModelDocument document, SceneCaptureState state,
         [NotNullWhen(true)] out SceneDocument? scene, out string? reason, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (!NativeModelPreviewAdmission.TryAdapt(document, out scene, out reason, cancellationToken)) return false;
+        if (!NativeModelPreviewAdmission.TryAdapt(document, state.SceneIndex, out scene, out reason, cancellationToken)) return false;
         reason = ValidateState(scene, state);
         if (reason is null) return true;
         scene = null;

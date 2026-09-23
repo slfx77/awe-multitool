@@ -64,6 +64,70 @@ public sealed class NativeModelPreviewAdmissionTests
         Assert.Equal(1, scene.DefaultSceneIndex);
     }
 
+    /// <summary>Explicit opt-in preserves every scene and owned buffer while later selections reuse the same conversion.</summary>
+    [Fact]
+    public void ExplicitSceneAdmissionRetainsEmptyDefaultAndDuplicateSceneIdentities()
+    {
+        var document = MultipleSceneFixture();
+        var token = TestContext.Current.CancellationToken;
+        Assert.False(NativeModelPreviewAdmission.TryAdapt(document, out var legacy, out var reason, token));
+        Assert.Null(legacy);
+        Assert.Contains("Multiple scene", reason, StringComparison.Ordinal);
+        Assert.False(NativeModelPreviewAdmission.TryAdapt(document, 0, out var empty, out reason, token));
+        Assert.Null(empty);
+        Assert.Contains("geometry", reason, StringComparison.Ordinal);
+
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, 1, out var scene, out reason, token), reason);
+        Assert.Equal(3, scene.Scenes.Count);
+        Assert.Empty(scene.Scenes[0].RootNodeIndices);
+        Assert.Equal(scene.Scenes[1].Name, scene.Scenes[2].Name);
+        Assert.Equal(0, Assert.Single(scene.Scenes[1].RootNodeIndices));
+        Assert.Equal(1, Assert.Single(scene.Scenes[2].RootNodeIndices));
+        Assert.Equal(0, scene.DefaultSceneIndex);
+        var left = NativeModelPreviewAdmission.Measure(scene, 1, token);
+        Assert.Equal(new Vector3(-3, -1, 0), left.Minimum);
+        Assert.Equal(new Vector3(-1, 1, 0), left.Maximum);
+        var right = NativeModelPreviewAdmission.Measure(scene, 2, token);
+        Assert.Equal(new Vector3(1, -1, 0), right.Minimum);
+        Assert.Equal(new Vector3(3, 1, 0), right.Maximum);
+
+        var original = scene.Meshes[1].Primitives[0].Vertices[0].Position;
+        document.Meshes[1].Primitives[0].Vertices[0] = new ModelVertex(new Vector3(999), Vector3.UnitZ, Vector4.One, Vector2.Zero);
+        document.Scenes[2].RootNodeIndices.Clear();
+        Assert.Equal(original, scene.Meshes[1].Primitives[0].Vertices[0].Position);
+        Assert.Equal(1, Assert.Single(scene.Scenes[2].RootNodeIndices));
+        Assert.Equal(right.Maximum, NativeModelPreviewAdmission.Measure(scene, 2, token).Maximum);
+    }
+
+    /// <summary>Invalid ordinals fail without publishing a document and cancellation takes precedence over selection checks.</summary>
+    [Fact]
+    public void ExplicitSceneAdmissionRejectsInvalidSelectionAndCancellation()
+    {
+        var document = MultipleSceneFixture();
+        foreach (var index in new[] { -1, document.Scenes.Count })
+        {
+            Assert.False(NativeModelPreviewAdmission.TryAdapt(document, index, out var scene, out var reason,
+                TestContext.Current.CancellationToken));
+            Assert.Null(scene);
+            Assert.Contains("scene index", reason, StringComparison.Ordinal);
+        }
+        var canceled = new CancellationToken(canceled: true);
+        Assert.Throws<OperationCanceledException>(() => NativeModelPreviewAdmission.TryAdapt(document, 1, out _, out _, canceled));
+        Assert.Throws<OperationCanceledException>(() => NativeModelPreviewAdmission.TryAdapt(document, -1, out _, out _, canceled));
+    }
+
+    /// <summary>Choosing an eligible scene cannot bypass an unsupported material elsewhere in the retained source.</summary>
+    [Fact]
+    public void ExplicitSceneAdmissionPreservesWholeDocumentPolicy()
+    {
+        var document = MultipleSceneFixture();
+        document.Materials.Add(new RenderMaterial { Name = "unselected lit material", Unlit = false });
+        Assert.False(NativeModelPreviewAdmission.TryAdapt(document, 1, out var scene, out var reason,
+            TestContext.Current.CancellationToken));
+        Assert.Null(scene);
+        Assert.Contains("unlit", reason, StringComparison.Ordinal);
+    }
+
     /// <summary>Supported alpha modes retain coverage, cutoff and face policy without flattening either placement.</summary>
     [Theory]
     [InlineData(ModelAlphaMode.Opaque, SceneAlphaMode.Opaque)]
@@ -186,6 +250,22 @@ public sealed class NativeModelPreviewAdmissionTests
         Assert.Same(camera.Lens, moved.Lens);
         Assert.Equal(camera.Pivot, moved.Pivot);
         Assert.True(moved.Distance < camera.Distance);
+    }
+
+    /// <summary>Separates the real fixture's disjoint placements behind duplicate scene labels and an empty default.</summary>
+    /// <returns>An unchanged geometry source with three original scene ordinals.</returns>
+    private static ModelDocument MultipleSceneFixture()
+    {
+        var document = Fixture();
+        document.Scenes.Clear();
+        document.Scenes.Add(new ModelScene { Name = "empty" });
+        foreach (var index in new[] { 0, 1 })
+        {
+            var definition = new ModelScene { Name = "duplicate" };
+            definition.RootNodeIndices.Add(index);
+            document.Scenes.Add(definition);
+        }
+        return document;
     }
 
     /// <summary>Reads the same committed file accepted by the interactive --viewer-parity route.</summary>

@@ -537,7 +537,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                 if (preparedMedia is null) await PrepareMediaAsync(preparedPath, token);
                 token.ThrowIfCancellationRequested();
                 if (_disposed || version != _previewVersion || !ReferenceEquals(selection, _selection) ||
-                    !_workspace!.Session.IsCurrent(snapshot)) return;
+                    !_workspace.Session.IsCurrent(snapshot)) return;
                 var metadata = result.Wave ? inspectedMetadata : preparedMedia!.MediaMetadata ?? inspectedMetadata;
                 if (_tiles.TryGetValue(entry, out var tile)) tile.SetPreviewMetadata(metadata);
                 try

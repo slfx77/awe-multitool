@@ -14,6 +14,7 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 public sealed class NativeGlbTextureTransformTests
 {
     private const string Extension = "KHR_texture_transform";
+    private static readonly int[] TriangleIndices = [0, 1, 2];
 
     /// <summary>Required texture transforms import independently without baking UVs or changing animated geometry.</summary>
     /// <param name="throughFileBuilder">Whether the application reads its file or adopts already retained source bytes.</param>
@@ -152,7 +153,7 @@ public sealed class NativeGlbTextureTransformTests
     {
         var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
         Assert.Equal(0, primitive.MaterialIndex);
-        Assert.Equal(new[] { 0, 1, 2 }, primitive.Indices);
+        Assert.Equal(TriangleIndices, primitive.Indices);
         Assert.Equal(new[] { new Vector3(-1, -1, 0), new Vector3(1, -1, 0), new Vector3(0, 1, 0) },
             primitive.Vertices.Select(vertex => vertex.Position));
         Assert.All(primitive.Vertices, vertex => Assert.Equal(new Vector2(0.5f, 0.5f), vertex.TexCoord));

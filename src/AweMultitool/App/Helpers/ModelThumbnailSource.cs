@@ -22,8 +22,8 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
 {
     private const long Mebibyte = 1024L * 1024;
     private const int MaximumPixels = 2048;
-    /// <summary>Changes whenever native renderer, import, framing or fixed appearance behavior changes produced pixels.</summary>
-    private const string Recipe = "awt-native-model-thumbnail-registered-idle-face-native-metadata-omt-reads-v10";
+    /// <summary>Versions application import, default-scene selection, framing and fixed appearance; shared capture versions renderer pixels.</summary>
+    private const string Recipe = "awt-native-model-thumbnail-registered-idle-face-native-metadata-omt-reads-default-scene-v11";
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
     private readonly string _root;
     private readonly BrowserSnapshot? _snapshot;
@@ -93,7 +93,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
             ObjectDisposedException.ThrowIf(_stopping, this);
             token.ThrowIfCancellationRequested();
             var prepared = ModelPreviewBuilder.PrepareThumbnail(request, _snapshot is null ? null : _root, token);
-            var scene = Admit(prepared.Model, out var reason, token);
+            var scene = Admit(prepared.Model, out var sceneIndex, out var reason, token);
             if (scene is null)
             {
                 token.ThrowIfCancellationRequested();
@@ -102,11 +102,11 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 if (reason is not null) messages = messages.Prepend(DocumentText.Raw(reason));
                 return new ThumbnailContent(null, messages);
             }
-            var key = CreateKey(request, prepared, pixels);
+            var key = CreateKey(request, prepared, sceneIndex, pixels);
             var portrait = prepared.IdleBinding is not null && prepared.Model.Document is { } model
                 ? GrnPortraitBinding.TryCreate(model, scene) : null;
             var capture = CreateCaptureRequest(pixels, scene, prepared.IdleBinding is not null, portrait);
-            var image = await _producer.GetAsync(key, captureToken => AcquireAsync(scene, captureToken), capture, token)
+            var image = await _producer.GetAsync(key, captureToken => AcquireAsync(scene, sceneIndex, captureToken), capture, token)
                 .ConfigureAwait(false);
             return new ThumbnailContent(image, PoseMessages(prepared, portrait is not null)
                 .Concat(scene.Diagnostics.Select(static diagnostic => diagnostic.Message)));
@@ -116,39 +116,34 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
 
     /// <summary>Uses the same complete model and imported-GLB capability admission as the real native Models preview.</summary>
     /// <param name="prepared">The source-independent preparation returned by existing readers.</param>
+    /// <param name="sceneIndex">The original default ordinal admitted for capture without changing the retained scenes.</param>
     /// <param name="reason">The existing import, pose or material limitation, without translating or replacing its text.</param>
     /// <param name="token">Cancellation during normalized conversion and material/pose admission.</param>
     /// <returns>The original imported scene or faithfully adapted application scene; null means unsupported content.</returns>
-    private static SceneDocument? Admit(ModelPreviewPreparation prepared, out string? reason, CancellationToken token)
+    private static SceneDocument? Admit(ModelPreviewPreparation prepared, out int sceneIndex, out string? reason,
+        CancellationToken token)
     {
-        token.ThrowIfCancellationRequested();
-        reason = prepared.NativeUnsupportedReason;
-        if (prepared.SharedScene is { } imported)
+        if (!NativeModelThumbnailAdmission.TryAdmit(prepared, out var scene, out sceneIndex, out reason, token)) return null;
+        if (prepared.SharedScene is not null)
         {
-            if (!NativeGlbAdmission.TryAdmit(imported, null, false, out reason, token))
-            {
-                token.ThrowIfCancellationRequested();
-                return null;
-            }
-            try { NativeCapture.ValidateImportedMaterials(imported, null, token); }
+            try { NativeCapture.ValidateImportedMaterials(scene, sceneIndex, token); }
             catch (NotSupportedException failure)
             {
                 token.ThrowIfCancellationRequested();
                 reason = failure.Message;
                 return null;
             }
-            return imported;
         }
-        if (prepared.Document is { } document && NativeModelPreviewAdmission.TryAdapt(document, out var scene, out reason, token)) return scene;
         token.ThrowIfCancellationRequested();
-        return null;
+        return scene;
     }
 
     /// <summary>Acquires a fresh capture-specific source lease only inside the invoked native input factory.</summary>
     /// <param name="scene">The completed immutable scene retained through native preparation and rendering.</param>
+    /// <param name="sceneIndex">The exact default ordinal selected by thumbnail admission.</param>
     /// <param name="token">The linked source/capture cancellation token.</param>
     /// <returns>An input transferring its lease to the native owner after successful construction.</returns>
-    private async Task<NativeSceneInput> AcquireAsync(SceneDocument scene, CancellationToken token)
+    private async Task<NativeSceneInput> AcquireAsync(SceneDocument scene, int sceneIndex, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         BrowserLease? lease = null;
@@ -156,7 +151,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         {
             lease = _snapshot?.AcquireLease();
             token.ThrowIfCancellationRequested();
-            return new NativeSceneInput(scene, scene.DefaultSceneIndex, lease);
+            return new NativeSceneInput(scene, sceneIndex, lease);
         }
         catch (Exception failure)
         {
@@ -234,9 +229,10 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     /// <summary>Builds bounded persistent identity from exact primary/companion reads and the complete rendering recipe.</summary>
     /// <param name="request">Invariant model source/occurrence and preparation choices.</param>
     /// <param name="prepared">Same-read model and companion fingerprint; exceeding its bounds disables persistence.</param>
+    /// <param name="sceneIndex">The exact authored scene whose sampled roots produce this artwork.</param>
     /// <param name="pixels">The output size included with the static camera/appearance recipe.</param>
     /// <returns>A complete key, or null for unavailable and unrepresentable identity inputs.</returns>
-    private ThumbnailCacheKey? CreateKey(ModelPreviewRequest request, ModelThumbnailPreparation prepared, int pixels)
+    private ThumbnailCacheKey? CreateKey(ModelPreviewRequest request, ModelThumbnailPreparation prepared, int sceneIndex, int pixels)
     {
         if (prepared.ContentHash is not { Length: 32 }) return null;
         string[] fields = [Recipe, NativeModelPreviewAdmission.Profile, _snapshot?.Source.Id ?? _root,
@@ -257,6 +253,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 writer.Write(request.ChunkId);
                 writer.Write(request.IncludeCollision);
                 writer.Write(request.AnimateOwnAnimation);
+                writer.Write(sceneIndex);
                 writer.Write(pixels);
                 writer.Write(prepared.ContentHash);
             }

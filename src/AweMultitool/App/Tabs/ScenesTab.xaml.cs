@@ -1,6 +1,7 @@
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.Core.Browsing;
-using System.Collections.ObjectModel;
+using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Presentation;
 using AweMultitool.Core.Formats.Scene;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Operations;
@@ -38,7 +39,8 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     private readonly List<Task> _pending = [];
     private Task? _disposeTask;
     private long _catalogRevision;
-    private readonly ObservableCollection<SceneLayerRow> _layers = [];
+    private readonly LayerSelection _layerSelection = new();
+    private readonly Dictionary<string, int> _layerOffsets = new(StringComparer.Ordinal);
     private readonly LatestOnlyJob _renderJob = new();
     private readonly LatestOnlyJob _scanJob = new();
     private readonly BrowserFilterController<SceneEntry> _sceneFilter = new(SceneBrowserFilter.SearchFields);
@@ -73,7 +75,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         _sceneTypes.Changed += SceneTypes_Changed;
         FileList.ItemsSource = _sceneFilter.VisibleItems;
         SearchToolbar.SearchChanged += SceneSearch_Changed;
-        LayerList.ItemsSource = _layers;
+        SceneLayerSelection.UserSelectionChanged += Layers_UserSelectionChanged;
         MapInspectionHost.Content = Preview.InspectionPanel;
         _mapVisibilityToken = RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
             Preview.SetPresentationActive(Visibility == Visibility.Visible));
@@ -100,6 +102,8 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         _workflowContext = context;
         SearchToolbar.InitializeSearch(context.Window.Localization);
         SceneTypeFilters.Initialize(_sceneTypes, context.Window.Localization, "Scenes.Filter.Kinds");
+        SceneLayerSelection.EmptyMessage = DocumentText.Resource("Scene.Select");
+        SceneLayerSelection.Initialize(_layerSelection, context.Window.Localization, "Scenes.Layers");
         _export = new ExportJobPresenter<SceneExportRequest>(new SceneExportOperation(),
             ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
         Workspace.Initialize(context.Window.Localization,
@@ -130,10 +134,12 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         Loaded -= OnLoaded;
         SearchToolbar.SearchChanged -= SceneSearch_Changed;
         _sceneTypes.Changed -= SceneTypes_Changed;
+        SceneLayerSelection.UserSelectionChanged -= Layers_UserSelectionChanged;
         Task toolbarRetirement;
         try { toolbarRetirement = SearchToolbar.DisposeAsync().AsTask(); }
         catch (Exception exception) { toolbarRetirement = Task.FromException(exception); }
         TryDetach(SceneTypeFilters.Dispose, failures);
+        TryDetach(SceneLayerSelection.Dispose, failures);
         TryDetach(_sceneFilter.Dispose, failures);
         _entries = [];
         _selected = null;

@@ -2,26 +2,25 @@ using AweMultitool.Core.Formats.Scene;
 using AweMultitool.Core.Operations;
 using System.Globalization;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Controls;
+using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Presentation;
 
 namespace AweMultitool;
 
 /// <summary>The layer-selection pane and the renders it starts.</summary>
 public sealed partial class ScenesTab
 {
+    /// <summary>Clears the retired source's layer identities without starting a composition from programmatic changes.</summary>
     private void ResetLayers()
     {
         _refillingLayers = true;
         try
         {
             _layerEntry = null;
-            _layers.Clear();
+            _layerOffsets.Clear();
+            _layerSelection.ReplaceOptions([]);
             BackgroundCheckBox.IsChecked = true;
             BackgroundCheckBox.IsEnabled = false;
-            ShowAllLayersButton.IsEnabled = false;
-            HideAllLayersButton.IsEnabled = false;
-            UiText.Bind(LayerSummary, TextBlock.TextProperty, "Scene.Select");
         }
         finally
         {
@@ -36,25 +35,25 @@ public sealed partial class ScenesTab
         _refillingLayers = true;
         try
         {
-            _layers.Clear();
+            _layerOffsets.Clear();
+            var options = new List<LayerSelectionOption>();
             var included = render.Options.IncludedBodyOffsets;
             foreach (var body in SceneBody.InDrawOrder(render.Document, render.Options.DepthOrder))
             {
-                _layers.Add(new SceneLayerRow
-                {
-                    Body = body,
-                    DisplayName = body.Art,
-                    Summary = string.Empty,
-                    IsIncluded = included is null || included.Contains(body.Record.Offset)
-                });
+                var offset = body.Record.Offset;
+                var identity = offset.ToString(CultureInfo.InvariantCulture);
+                _layerOffsets.Add(identity, offset);
+                options.Add(new LayerSelectionOption(identity,
+                    body.Art.Length == 0 ? DocumentText.Resource("Scene.UnnamedLayer") : DocumentText.Raw(body.Art),
+                    isSelected: included is null || included.Contains(offset),
+                    description: DocumentText.Resource("Scene.LayerMetadata", body.Depth,
+                        offset.ToString("X", CultureInfo.InvariantCulture))));
             }
 
+            _layerSelection.ReplaceOptions(options);
             _layerEntry = render.Entry;
             BackgroundCheckBox.IsChecked = render.Options.IncludeBackground;
             BackgroundCheckBox.IsEnabled = true;
-            ShowAllLayersButton.IsEnabled = _layers.Count > 0;
-            HideAllLayersButton.IsEnabled = _layers.Count > 0;
-            UpdateLayerSummary();
         }
         finally
         {
@@ -62,51 +61,8 @@ public sealed partial class ScenesTab
         }
     }
 
-    /// <summary>Binds an authored layer name or its localized fallback without changing inclusion state.</summary>
-    /// <param name="sender">The realized or recycled native name label.</param>
-    /// <param name="args">The current source row, or null during retirement.</param>
-    private void SceneLayerName_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args) =>
-        BindLayerName(sender, TextBlock.TextProperty, !_disposed ? args.NewValue as SceneLayerRow : null);
-
-    /// <summary>Binds depth and record metadata through the shared live language owner.</summary>
-    /// <param name="sender">The realized or recycled metadata label.</param>
-    /// <param name="args">The current source row, or null during retirement.</param>
-    private void SceneLayerSummary_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args) =>
-        BindLayerMetadata(sender, TextBlock.TextProperty, !_disposed ? args.NewValue as SceneLayerRow : null);
-
-    /// <summary>Exposes the same live name and metadata to assistive technology without rebuilding layer controls.</summary>
-    /// <param name="sender">The retained inclusion checkbox.</param>
-    /// <param name="args">The current source row, or null during retirement.</param>
-    private void SceneLayer_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
-    {
-        var row = !_disposed ? args.NewValue as SceneLayerRow : null;
-        BindLayerName(sender, AutomationProperties.NameProperty, row);
-        BindLayerMetadata(sender, AutomationProperties.HelpTextProperty, row);
-    }
-
-    /// <summary>Preserves authored art identifiers while localizing only the unnamed-layer fallback.</summary>
-    /// <param name="target">The native label or checkbox.</param><param name="property">Its display or accessibility property.</param>
-    /// <param name="row">The exact source occurrence, or null to clear its retired binding.</param>
-    private static void BindLayerName(DependencyObject target, DependencyProperty property, SceneLayerRow? row)
-    {
-        if (row is not null && row.Body.Art.Length == 0)
-            UiText.Bind(target, property, "Scene.UnnamedLayer");
-        else
-            UiText.SetValue(target, property, row?.Body.Art ?? string.Empty);
-    }
-
-    /// <summary>Formats display depth in the selected culture while retaining the original hexadecimal record identity.</summary>
-    /// <param name="target">The native summary or checkbox.</param><param name="property">Its display or accessibility property.</param>
-    /// <param name="row">The exact source occurrence, or null to clear its retired binding.</param>
-    private static void BindLayerMetadata(DependencyObject target, DependencyProperty property, SceneLayerRow? row)
-    {
-        if (row is null)
-            UiText.SetValue(target, property, string.Empty);
-        else
-            UiText.Bind(target, property, "Scene.LayerMetadata", row.Body.Depth,
-                row.Body.Record.Offset.ToString("X", CultureInfo.InvariantCulture));
-    }
-
+    /// <summary>Copies selected stable identities back to original body offsets for the existing compositor and export snapshot.</summary>
+    /// <returns>The current background choice and exact included offsets; all selected retains the compositor's null convention.</returns>
     private SceneCompositorOptions CurrentLayerOptions()
     {
         if (_selected is null || !ReferenceEquals(_layerEntry, _selected))
@@ -114,62 +70,26 @@ public sealed partial class ScenesTab
             return new SceneCompositorOptions();
         }
 
-        var included = _layers.Where(layer => layer.IsIncluded)
-            .Select(layer => layer.RecordOffset)
-            .ToHashSet();
+        var included = _layerSelection.SelectedIds.Select(identity => _layerOffsets[identity]).ToHashSet();
 
         return new SceneCompositorOptions
         {
             IncludeBackground = BackgroundCheckBox.IsChecked == true,
-            IncludedBodyOffsets = included.Count == _layers.Count ? null : included
+            IncludedBodyOffsets = included.Count == _layerOffsets.Count ? null : included
         };
     }
 
+    /// <summary>Recomposes a user background choice; programmatic resets remain suppressed by the existing refill guard.</summary>
+    /// <param name="sender">The independent background checkbox.</param>
+    /// <param name="e">The native checked-state notification.</param>
     private async void Background_Changed(object sender, RoutedEventArgs e) =>
         await RecomposeForLayerChangeAsync();
 
-    private async void Layer_Changed(object sender, RoutedEventArgs e)
-    {
-        // Click is a user gesture, unlike Checked/Unchecked, which can fire when a recycled item
-        // template first realizes its bound value. Set the row explicitly because Click can still
-        // run before the two-way x:Bind has copied the new value back.
-        if (sender is CheckBox { DataContext: SceneLayerRow row } checkBox)
-        {
-            row.IsIncluded = checkBox.IsChecked == true;
-        }
-
+    /// <summary>Recomposes only after the shared native checklist commits a user selection gesture.</summary>
+    /// <param name="sender">The retained shared layer control.</param>
+    /// <param name="e">The completed user-selection notification, excluding programmatic or language synchronization.</param>
+    private async void Layers_UserSelectionChanged(object? sender, EventArgs e) =>
         await RecomposeForLayerChangeAsync();
-    }
-
-    private async void ShowAllLayers_Click(object sender, RoutedEventArgs e)
-    {
-        SetAllLayers(true);
-        await RecomposeForLayerChangeAsync();
-    }
-
-    private async void HideAllLayers_Click(object sender, RoutedEventArgs e)
-    {
-        SetAllLayers(false);
-        await RecomposeForLayerChangeAsync();
-    }
-
-    private void SetAllLayers(bool included)
-    {
-        _refillingLayers = true;
-        try
-        {
-            foreach (var layer in _layers)
-            {
-                layer.IsIncluded = included;
-            }
-        }
-        finally
-        {
-            _refillingLayers = false;
-        }
-
-        UpdateLayerSummary();
-    }
 
     /// <summary>Recomposes the selected scene through the current render job and retains source/selection authority for errors.</summary>
     /// <returns>Completion after current publication, supersession, or reporting an observed rendering failure.</returns>
@@ -187,7 +107,6 @@ public sealed partial class ScenesTab
         try
         {
             var options = CurrentLayerOptions();
-            UpdateLayerSummary();
             Preview.SetLoading(true);
             await Track(RenderMapAsync(entry, root, options));
         }
@@ -204,12 +123,5 @@ public sealed partial class ScenesTab
             ReplaceCurrent(null);
             status.ReportFailure(nameof(ScenesTab), ex);
         }
-    }
-
-    private void UpdateLayerSummary()
-    {
-        var included = _layers.Count(layer => layer.IsIncluded);
-        UiText.Bind(LayerSummary, TextBlock.TextProperty,
-            _layers.Count == 1 ? "Scene.LayerCount" : "Scene.LayersCount", included, _layers.Count);
     }
 }

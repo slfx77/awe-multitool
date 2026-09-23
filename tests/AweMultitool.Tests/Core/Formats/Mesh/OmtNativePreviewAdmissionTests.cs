@@ -200,7 +200,8 @@ public sealed class OmtNativePreviewAdmissionTests
         var viewer = ModelRoot.ParseGLB(viewerBytes!);
         Assert.Equal("add", Assert.Single(viewer.LogicalMaterials).Extras!["blend"]!.GetValue<string>());
         Assert.Equal(originalImage, Assert.Single(viewer.LogicalImages).Content.Content.ToArray());
-        var (path, exportedTriangles) = GltfModelExporter.Save(document, artwork.Root, "effect");
+        var (path, exportedTriangles) = GltfModelExporter.Save(document, artwork.Root, "effect",
+            TestContext.Current.CancellationToken);
         Assert.NotNull(path);
         Assert.Equal(2, exportedTriangles);
         var exported = ModelRoot.Load(path);

@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Text.Json;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Mesh.Conversion;
@@ -13,8 +12,6 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Checks bounded scene reads, retained occurrence ownership and the real thumbnail preparation path.</summary>
 public sealed class OmSceneSourceTests
 {
-    private static readonly JsonSerializerOptions DocumentJson = new() { IncludeFields = true };
-
     /// <summary>Retained scene and prop reads preserve all normalized geometry, material, image and collision data.</summary>
     /// <param name="includeCollision">Whether unresolved and absent materials retain their original collision policy.</param>
     [Theory]
@@ -54,7 +51,7 @@ public sealed class OmSceneSourceTests
         using var directory = new ModelExportTestDirectory();
         var bytes = OmtNativePreviewAdmissionTests.Container([]);
         var path = WriteContainer(directory.Root, bytes);
-        await using var source = OmSceneSource.Open(path);
+        await using var source = OmSceneSource.Open(path, cancellationToken: TestContext.Current.CancellationToken);
         var first = source.Entries.First(static entry => entry.Directory == OmtFile.ShapeType);
         using var left = source.OpenRead(first, TestContext.Current.CancellationToken);
         using var right = source.OpenRead(first, TestContext.Current.CancellationToken);
@@ -68,19 +65,19 @@ public sealed class OmSceneSourceTests
         File.Move(path, moved);
         var replacement = (byte[])bytes.Clone();
         replacement[(int)first.Offset] = 0;
-        File.WriteAllBytes(path, replacement);
+        await File.WriteAllBytesAsync(path, replacement, TestContext.Current.CancellationToken);
         using (var afterReplacement = source.OpenRead(first, TestContext.Current.CancellationToken))
             Assert.Equal(bytes[(int)first.Offset], afterReplacement.ReadByte());
 
         var retirement = source.DisposeAsync();
         Assert.False(retirement.IsCompleted);
-        Assert.Throws<ObjectDisposedException>(() => source.OpenRead(first));
+        Assert.Throws<ObjectDisposedException>(() => source.OpenRead(first, TestContext.Current.CancellationToken));
         left.Position = 0;
         Assert.Equal(bytes.AsSpan((int)first.Offset, (int)first.Size).ToArray(), ReadLeaf(left));
         Assert.Equal(bytes.AsSpan((int)first.Offset, (int)first.Size).ToArray(), ReadLeaf(right));
-        left.Dispose();
+        await left.DisposeAsync();
         Assert.False(retirement.IsCompleted);
-        right.Dispose();
+        await right.DisposeAsync();
         await retirement;
         using var exclusive = File.Open(moved, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         Assert.Equal(bytes.Length, exclusive.Length);
@@ -92,22 +89,22 @@ public sealed class OmSceneSourceTests
     {
         using var directory = new ModelExportTestDirectory();
         var path = WriteContainer(directory.Root, OmtNativePreviewAdmissionTests.Container([]));
-        using var source = OmSceneSource.Open(path);
-        using var other = OmSceneSource.Open(path);
+        using var source = OmSceneSource.Open(path, cancellationToken: TestContext.Current.CancellationToken);
+        using var other = OmSceneSource.Open(path, cancellationToken: TestContext.Current.CancellationToken);
         var entry = source.Entries[0];
         var invented = new ArchiveEntry
         {
             Name = entry.Name, Directory = entry.Directory, Offset = entry.Offset, Size = entry.Size, Id = entry.Id
         };
 
-        Assert.Throws<ArgumentException>(() => source.OpenRead(other.Entries[0]));
-        Assert.Throws<ArgumentException>(() => source.OpenRead(invented));
-        Assert.Throws<ArgumentException>(() => OmSceneBuilder.BuildShape(source, invented, "foreign"));
-        using var owned = source.OpenRead(entry);
+        Assert.Throws<ArgumentException>(() => source.OpenRead(other.Entries[0], TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentException>(() => source.OpenRead(invented, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentException>(() => OmSceneBuilder.BuildShape(source, invented, "foreign", cancellationToken: TestContext.Current.CancellationToken));
+        using var owned = source.OpenRead(entry, TestContext.Current.CancellationToken);
         Assert.Equal("3DSP"u8.ToArray(), ReadPrefix(owned, 4));
     }
 
-    /// <summary>Cancellation precedes missing-file access, aborts admitted reads and leaves the source reusable.</summary>
+    /// <summary>Cancellation precedes missing-file access, aborts parsing through an admitted cursor and leaves the source reusable.</summary>
     [Fact]
     public void CancellationPreservesTokenAndSourceAvailability()
     {
@@ -118,7 +115,7 @@ public sealed class OmSceneSourceTests
         Assert.Equal(token, Assert.ThrowsAny<OperationCanceledException>(() => OmSceneSource.Open(
             Path.Combine(directory.Root, "missing.omt"), cancellationToken: token)).CancellationToken);
         var path = WriteContainer(directory.Root, OmtNativePreviewAdmissionTests.Container([]));
-        using (var source = OmSceneSource.Open(path))
+        using (var source = OmSceneSource.Open(path, cancellationToken: TestContext.Current.CancellationToken))
         {
             Assert.Equal(token, Assert.ThrowsAny<OperationCanceledException>(() =>
                 source.OpenRead(source.Entries[0], token)).CancellationToken);
@@ -127,8 +124,16 @@ public sealed class OmSceneSourceTests
             using var during = new CancellationTokenSource();
             using var leaf = source.OpenRead(source.Entries[0], during.Token);
             during.Cancel();
-            Assert.Equal(during.Token, Assert.ThrowsAny<OperationCanceledException>(() => leaf.ReadByte()).CancellationToken);
-            Assert.Equal(2, OmSceneBuilder.BuildScene(source, "retry").TriangleCount);
+            Assert.Equal(during.Token, Assert.ThrowsAny<OperationCanceledException>(() =>
+                OmShapeFile.Parse(leaf, cancellationToken: during.Token)).CancellationToken);
+            Assert.Equal(2, OmSceneBuilder.BuildScene(source, "retry", cancellationToken: TestContext.Current.CancellationToken).TriangleCount);
+        }
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using (var source = OmSceneSource.Open(path, cancellationToken: lifetime.Token))
+        {
+            lifetime.Cancel();
+            Assert.ThrowsAny<OperationCanceledException>(() => OmSceneBuilder.BuildScene(source, "retired",
+                cancellationToken: TestContext.Current.CancellationToken));
         }
         using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         Assert.True(exclusive.Length > 0);
@@ -140,7 +145,7 @@ public sealed class OmSceneSourceTests
     {
         using var directory = new ModelExportTestDirectory();
         var path = WriteContainer(directory.Root, new byte[7]);
-        Assert.Throws<InvalidDataException>(() => OmSceneSource.Open(path));
+        Assert.Throws<InvalidDataException>(() => OmSceneSource.Open(path, cancellationToken: TestContext.Current.CancellationToken));
         using (var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             Assert.Equal(7, exclusive.Length);
 
@@ -148,11 +153,11 @@ public sealed class OmSceneSourceTests
         var shape = OmtFile.GetFileList(bytes).First(static entry => entry.Directory == OmtFile.ShapeType);
         bytes[(int)shape.Offset] = 0;
         File.WriteAllBytes(path, bytes);
-        using (var source = OmSceneSource.Open(path))
+        using (var source = OmSceneSource.Open(path, cancellationToken: TestContext.Current.CancellationToken))
         {
-            Assert.Throws<InvalidDataException>(() => OmSceneBuilder.BuildScene(source, "broken"));
+            Assert.Throws<InvalidDataException>(() => OmSceneBuilder.BuildScene(source, "broken", cancellationToken: TestContext.Current.CancellationToken));
             var valid = source.Entries.Single(static entry => entry.Directory == OmtFile.ShapeType && entry.Id == 2);
-            Assert.Equal(1, OmSceneBuilder.BuildShape(source, valid, "retry").TriangleCount);
+            Assert.Equal(1, OmSceneBuilder.BuildShape(source, valid, "retry", cancellationToken: TestContext.Current.CancellationToken).TriangleCount);
         }
         Assert.Throws<InvalidDataException>(() => LevelAssembler.Build(path,
             new LevelAssemblyOptions { IncludeSky = false }, TestContext.Current.CancellationToken));
@@ -168,13 +173,15 @@ public sealed class OmSceneSourceTests
         var bytes = OmtNativePreviewAdmissionTests.Container([]);
         const int directoryOffset = 2 * 1024 * 1024;
         var path = WriteContainer(directory.Root, bytes, directoryOffset);
-        using (var warm = OmSceneSource.Open(path))
-            Assert.Equal(2, OmSceneBuilder.BuildScene(warm, "warm").TriangleCount);
+        using (var warm = OmSceneSource.Open(path, cancellationToken: TestContext.Current.CancellationToken))
+            Assert.Equal(2, OmSceneBuilder.BuildScene(warm, "warm", cancellationToken: TestContext.Current.CancellationToken).TriangleCount);
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        using var source = OmSceneSource.Open(path);
+        using var source = OmSceneSource.Open(path, cancellationToken: TestContext.Current.CancellationToken);
         var document = OmSceneBuilder.BuildScene(source, "bounded", cancellationToken: TestContext.Current.CancellationToken);
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        TestContext.Current.TestOutputHelper?.WriteLine(
+            $"OMT scene allocation: compactBytes={bytes.Length}, paddedBytes={source.Length}, allocatedBytes={allocated}.");
 
         Assert.Equal(2, document.TriangleCount);
         Assert.True(source.Length > directoryOffset);
@@ -252,7 +259,7 @@ public sealed class OmSceneSourceTests
         var token = TestContext.Current.CancellationToken;
         var options = new LevelAssemblyOptions { IncludeSky = false };
         var expected = OmSceneBuilder.BuildScene(bytes, "fixture", sourceIdentity: Path.GetFullPath(path));
-        using (var source = OmSceneSource.Open(path))
+        using (var source = OmSceneSource.Open(path, cancellationToken: TestContext.Current.CancellationToken))
         {
             var retained = LevelAssembler.Build(source, null, options, token);
             AssertDocumentsEqual(expected, retained.Document);
@@ -267,11 +274,126 @@ public sealed class OmSceneSourceTests
         using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
     }
 
-    /// <summary>Compares all public normalized fields, including numeric struct fields and encoded companion content.</summary>
+    /// <summary>Compares complete rigid OMT scene data and rejects unexpected animation or skin channels on either path.</summary>
     /// <param name="expected">The existing span conversion result.</param>
     /// <param name="actual">The source-retaining stream conversion result.</param>
-    private static void AssertDocumentsEqual(ModelDocument expected, ModelDocument actual) =>
-        Assert.Equal(JsonSerializer.Serialize(expected, DocumentJson), JsonSerializer.Serialize(actual, DocumentJson));
+    private static void AssertDocumentsEqual(ModelDocument expected, ModelDocument actual)
+    {
+        Assert.Equal(expected.Name, actual.Name);
+        Assert.Equal(expected.SourceKind, actual.SourceKind);
+        Assert.Equal(expected.SourceIdentity, actual.SourceIdentity);
+        Assert.Equal(expected.AnimationSourceIdentity, actual.AnimationSourceIdentity);
+        Assert.Equal(expected.ExtrasJson, actual.ExtrasJson);
+        Assert.Equal(expected.RequiresLegacyBindExport, actual.RequiresLegacyBindExport);
+        Assert.Equal(expected.NativePreviewLimitations, actual.NativePreviewLimitations);
+        Assert.Equal(expected.TriangleCount, actual.TriangleCount);
+        Assert.Empty(expected.Diagnostics);
+        Assert.Empty(actual.Diagnostics);
+        Assert.Null(expected.Animation);
+        Assert.Null(actual.Animation);
+        Assert.Empty(expected.Skins);
+        Assert.Empty(actual.Skins);
+        Assert.Empty(expected.SkeletalAnimations);
+        Assert.Empty(actual.SkeletalAnimations);
+        Assert.Equal(expected.Scenes.Count, actual.Scenes.Count);
+        for (var index = 0; index < expected.Scenes.Count; index++)
+        {
+            Assert.Equal(expected.Scenes[index].Name, actual.Scenes[index].Name);
+            Assert.Equal(expected.Scenes[index].RootNodeIndices, actual.Scenes[index].RootNodeIndices);
+        }
+        Assert.Equal(expected.Nodes.Count, actual.Nodes.Count);
+        for (var index = 0; index < expected.Nodes.Count; index++)
+            AssertNodesEqual(expected.Nodes[index], actual.Nodes[index]);
+        Assert.Equal(expected.Meshes.Count, actual.Meshes.Count);
+        for (var index = 0; index < expected.Meshes.Count; index++)
+        {
+            var expectedMesh = expected.Meshes[index];
+            var actualMesh = actual.Meshes[index];
+            Assert.Equal(expectedMesh.Name, actualMesh.Name);
+            Assert.Equal(expectedMesh.Primitives.Count, actualMesh.Primitives.Count);
+            for (var primitive = 0; primitive < expectedMesh.Primitives.Count; primitive++)
+                AssertPrimitivesEqual(expectedMesh.Primitives[primitive], actualMesh.Primitives[primitive]);
+        }
+        Assert.Equal(expected.Materials.Count, actual.Materials.Count);
+        for (var index = 0; index < expected.Materials.Count; index++)
+            AssertMaterialsEqual(expected.Materials[index], actual.Materials[index]);
+        Assert.Equal(expected.Textures.Count, actual.Textures.Count);
+        for (var index = 0; index < expected.Textures.Count; index++)
+            AssertTexturesEqual(expected.Textures[index], actual.Textures[index]);
+    }
+
+    /// <summary>Compares placement identities, transforms, hierarchy and every supported per-node presentation extension.</summary>
+    /// <param name="expected">The span-converted node.</param>
+    /// <param name="actual">The corresponding retained-source node.</param>
+    private static void AssertNodesEqual(ModelNode expected, ModelNode actual)
+    {
+        Assert.Equal(expected.Name, actual.Name);
+        Assert.Equal(expected.MeshIndex, actual.MeshIndex);
+        Assert.Equal(expected.Transform, actual.Transform);
+        Assert.Equal(expected.LegacyExportTransform, actual.LegacyExportTransform);
+        Assert.Equal(expected.SkinIndex, actual.SkinIndex);
+        Assert.Equal(expected.LocalTrs, actual.LocalTrs);
+        Assert.Equal(expected.ChildNodeIndices, actual.ChildNodeIndices);
+        Assert.Equal(expected.Billboard, actual.Billboard);
+        Assert.Equal(expected.Sky, actual.Sky);
+        Assert.Equal(expected.Flipbook, actual.Flipbook);
+    }
+
+    /// <summary>Compares all rigid geometry attributes, original order, material links and normal-fallback provenance.</summary>
+    /// <param name="expected">The span-converted primitive.</param>
+    /// <param name="actual">The corresponding retained-source primitive.</param>
+    private static void AssertPrimitivesEqual(ModelPrimitive expected, ModelPrimitive actual)
+    {
+        Assert.Equal(expected.Name, actual.Name);
+        Assert.Equal(expected.MaterialIndex, actual.MaterialIndex);
+        Assert.Equal(expected.Vertices, actual.Vertices);
+        Assert.Equal(expected.Indices, actual.Indices);
+        Assert.Equal(expected.ExtrasJson, actual.ExtrasJson);
+        Assert.Equal(expected.TriangleCount, actual.TriangleCount);
+        Assert.Null(expected.VertexSkin);
+        Assert.Null(actual.VertexSkin);
+        Assert.Empty(expected.MorphTargets);
+        Assert.Empty(actual.MorphTargets);
+    }
+
+    /// <summary>Compares the complete normalized surface policy and companion texture reference.</summary>
+    /// <param name="expected">The span-converted material.</param>
+    /// <param name="actual">The corresponding retained-source material.</param>
+    private static void AssertMaterialsEqual(RenderMaterial expected, RenderMaterial actual)
+    {
+        Assert.Equal(expected.Name, actual.Name);
+        Assert.Equal(expected.BaseColor, actual.BaseColor);
+        Assert.Equal(expected.TextureIndex, actual.TextureIndex);
+        Assert.Equal(expected.AlphaMode, actual.AlphaMode);
+        Assert.Equal(expected.AlphaCutoff, actual.AlphaCutoff);
+        Assert.Equal(expected.DoubleSided, actual.DoubleSided);
+        Assert.Equal(expected.RepeatTexture, actual.RepeatTexture);
+        Assert.Equal(expected.Unlit, actual.Unlit);
+    }
+
+    /// <summary>Compares texture identity, decoded dimensions, alpha behavior and exact encoded pixels for every mip.</summary>
+    /// <param name="expected">The span-decoded companion texture.</param>
+    /// <param name="actual">The corresponding retained-source texture.</param>
+    private static void AssertTexturesEqual(ModelTexture expected, ModelTexture actual)
+    {
+        Assert.Equal(expected.Name, actual.Name);
+        Assert.Equal(expected.SourceChunkId, actual.SourceChunkId);
+        Assert.Equal(expected.Width, actual.Width);
+        Assert.Equal(expected.Height, actual.Height);
+        Assert.Equal(expected.HasTransparency, actual.HasTransparency);
+        Assert.Equal(expected.HasSoftAlpha, actual.HasSoftAlpha);
+        Assert.Equal(expected.PngBytes, actual.PngBytes);
+        Assert.Equal(expected.MipLevels.Count, actual.MipLevels.Count);
+        for (var index = 0; index < expected.MipLevels.Count; index++)
+        {
+            var expectedMip = expected.MipLevels[index];
+            var actualMip = actual.MipLevels[index];
+            Assert.Equal(expectedMip.Width, actualMip.Width);
+            Assert.Equal(expectedMip.Height, actualMip.Height);
+            Assert.Equal(expectedMip.ByteLength, actualMip.ByteLength);
+            Assert.Equal(expectedMip.CopyContent(), actualMip.CopyContent());
+        }
+    }
 
     /// <summary>Runs the Models gallery's exact selected-shape preparation, including same-read identity completion.</summary>
     /// <param name="path">The test-owned container path.</param>

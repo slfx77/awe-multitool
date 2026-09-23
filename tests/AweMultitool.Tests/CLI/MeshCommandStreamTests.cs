@@ -11,6 +11,8 @@ namespace AweMultitool.Tests.CLI;
 [Collection(GrannyCommandConsoleScope.Name)]
 public sealed class MeshCommandStreamTests
 {
+    private static readonly string[] SplitOutputNames = ["repeated_1.glb", "repeated_2.glb"];
+    private static readonly string[] MergedOutputNames = ["fixture.glb"];
     /// <summary>Merged and split exports retain visible geometry, source names and suppression of collision-only shapes.</summary>
     /// <param name="split">Whether each shape receives its existing separate output file.</param>
     [Theory]
@@ -29,7 +31,7 @@ public sealed class MeshCommandStreamTests
         Assert.Equal(0, result.ExitCode);
         Assert.Contains(split ? "Exported 2 model(s), 2 triangles" : "Exported 1 model(s), 2 triangles", result.Output);
         var files = Directory.GetFiles(output, "*.glb", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToArray();
-        Assert.Equal(split ? new[] { "repeated_1.glb", "repeated_2.glb" } : new[] { "fixture.glb" },
+        Assert.Equal(split ? SplitOutputNames : MergedOutputNames,
             files.Select(Path.GetFileName));
         var triangles = 0;
         foreach (var file in files)

@@ -1,4 +1,5 @@
 using AweMultitool.Core.Browsing;
+using Slfx77.Multitool.Core.Browsing;
 using AweMultitool.Core.Operations;
 using Microsoft.UI.Xaml;
 using Slfx77.Multitool.Core.Operations;
@@ -60,7 +61,7 @@ public sealed partial class Gen4Tab
         }
     }
 
-    /// <summary>Admits captured grids to the shared job and presents completion only for the current export.</summary>
+    /// <summary>Retains the captured source through the shared grid job and presents completion only for the current export.</summary>
     /// <param name="entries">Grid entries captured by the initiating workflow action.</param>
     /// <param name="folder">The independently selected output folder.</param>
     /// <param name="status">The initiating source's status service, without recapturing a replacement source.</param>
@@ -68,10 +69,12 @@ public sealed partial class Gen4Tab
     private async Task ExportAsync(IReadOnlyList<Gen4LevelEntry> entries, string folder,
         Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status)
     {
-        if (_disposed || Workflow.IsClosing || _root is null) return;
+        if (_disposed || Workflow.IsClosing || _root is null || _mapSource is not { } snapshot ||
+            !Workflow.Workspace.Session.IsCurrent(snapshot)) return;
         var export = _export ?? throw new InvalidOperationException("The grid export presenter has not been bound to its window.");
         var revision = ++_exportRevision;
         status = WindowWorkflowContext.CaptureStatus(status, () => !_disposed && revision == _exportRevision);
+        BrowserLease? inputOwner = snapshot.AcquireLease();
         _exportUiActive = true;
         try
         {
@@ -79,7 +82,10 @@ public sealed partial class Gen4Tab
             ExportAllButton.IsEnabled = false;
             if (_disposed || revision != _exportRevision) return;
             var requests = entries.Select(entry => new Gen4GridExportRequest(entry.Path, folder, entry.RelativePath));
-            var presentation = await export.RunAsync(new SequentialOperationRequest<Gen4GridExportRequest, bool>(requests));
+            var execution = export.RunAsync(new SequentialOperationRequest<Gen4GridExportRequest, bool>(requests),
+                inputOwner, snapshot.CancellationToken);
+            inputOwner = null;
+            var presentation = await execution;
             if (_disposed || Workflow.IsClosing) return;
             presentation.ThrowIfUnreportedFailure(static error =>
                 error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException);
@@ -91,6 +97,7 @@ public sealed partial class Gen4Tab
         }
         finally
         {
+            if (inputOwner is not null) await inputOwner.DisposeAsync();
             if (!_disposed && !Workflow.IsClosing && revision == _exportRevision)
             {
                 _exportUiActive = false;

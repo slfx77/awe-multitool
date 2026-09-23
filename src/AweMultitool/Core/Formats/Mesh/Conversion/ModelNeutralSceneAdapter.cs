@@ -399,7 +399,7 @@ internal static class ModelNeutralSceneAdapter
     /// <remarks>The ASE writer starts playback at zero and ends at its last emitted pose key. Mesh-local times
     /// take precedence over the document fallback; neither the first key nor the scene's frame range shifts
     /// this interval. Channels hold their endpoint pose outside their own key domain.</remarks>
-    private static List<SceneMorphTrack> MorphTracks(ModelDocument document, IReadOnlyList<SceneMesh> meshes, out float durationSeconds,
+    private static List<SceneMorphTrack> MorphTracks(ModelDocument document, List<SceneMesh> meshes, out float durationSeconds,
         CancellationToken cancellationToken)
     {
         var tracks = new List<SceneMorphTrack>();

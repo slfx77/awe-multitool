@@ -121,7 +121,12 @@ public sealed class MixedMorphDomainTests
             TestContext.Current.CancellationToken);
         Assert.Null(prepared.NativeUnsupportedReason);
         var restored = Assert.IsType<SceneDocument>(prepared.SharedScene);
-        AssertMaterial(Assert.Single(restored.Materials));
+        foreach (var primitive in Assert.Single(restored.Meshes).Primitives)
+        {
+            var materialIndex = Assert.IsType<int>(primitive.MaterialIndex);
+            Assert.InRange(materialIndex, 0, restored.Materials.Count - 1);
+            AssertMaterial(restored.Materials[materialIndex]);
+        }
         AssertAnalyticalPoses(restored);
         assertUnchanged();
     }
@@ -358,7 +363,7 @@ public sealed class MixedMorphDomainTests
                 Vertices = Enumerable.Range(0, 4).Select(vertex => new ModelVertex(
                     RestPosition(primitive, vertex), Vector3.UnitZ,
                     vertex == 1 ? new Vector4(0, 1, 0, 1) : new Vector4(1, 0, 0, 1),
-                    vertex == 1 ? Vector2.UnitX : vertex == 2 ? Vector2.UnitY : Vector2.Zero)).ToArray(),
+                    vertex switch { 1 => Vector2.UnitX, 2 => Vector2.UnitY, _ => Vector2.Zero })).ToArray(),
                 MorphTargets = Enumerable.Range(0, primitive).Select(target => ExpectedDeltas(primitive, target)).ToArray()
             });
         }

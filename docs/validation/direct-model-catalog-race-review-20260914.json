@@ -1,0 +1,843 @@
+{
+  "schemaVersion": 1,
+  "reviewedUtc": "2026-09-14T17:04:44.898063+00:00",
+  "baselineCommit": "4404803b00688d6d7054fdfcdc0976b809b7a26c",
+  "scope": "AWE direct-model catalog publication repair through existing LatestOnlyJob. No Shared extraction, navigation/source owner, GUI layout or CLI change.",
+  "hashDefinition": "SHA-256 physical UTF-8 file bytes and exact tree-sitter callable declaration spans, with LF-normalized counterparts. Full-file hashes cover XML comments and initializers.",
+  "files": [
+    {
+      "path": "src/AweMultitool/Core/Concurrency/LatestOnlyJob.cs",
+      "bytes": 8022,
+      "sha256": "1a23c5a0d3668e4e2cecc613bc9220cf4c3b695d27f0c9ebfcc1b4dc39ce32c9",
+      "lfSha256": "94e2df952fa87e75356c7fc094f4c2b7ce662fa6bc88a8adeedaab879d6c0463",
+      "baselineGitBlobLfSha256": "d872edcfef13d77af962ca81c72f52bffcfc464352fb10a902c06a6a78320bc9",
+      "encoding": "UTF-8 without BOM; original CRLF working-tree endings retained"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "bytes": 79030,
+      "sha256": "85ae27892ba277e5d62e4b682da8141513c8f39e71efbb3a2f3ea3b746ad3b11",
+      "lfSha256": "d69b96341b12803d2f216ce095b9462f628834ff31ca902a9a6b66e982c26fe0",
+      "baselineGitBlobLfSha256": "6de85c39dc8e86056da4a3e65742d608dccf3206348dcfec003eb9554ddecafc",
+      "encoding": "UTF-8 without BOM; original CRLF working-tree endings retained"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "bytes": 16975,
+      "sha256": "87e0c9836ff94b197aae274adbc0c0d8287c4ddf873f3ce33901d23a48079652",
+      "lfSha256": "bc0d53f8e65cdfb580397811e14871a25ae2a8db2c8831862bd058c9c37d6b29",
+      "baselineGitBlobLfSha256": "3a46c1ff0348a5e9c7eddc3b3e678139a50e2897eb4e344f128b2238c98d78df",
+      "encoding": "UTF-8 without BOM; original CRLF working-tree endings retained"
+    }
+  ],
+  "callables": [
+    {
+      "file": "src/AweMultitool/Core/Concurrency/LatestOnlyJob.cs",
+      "name": "Dispose",
+      "kind": "method_declaration",
+      "line": 19,
+      "sourceSha256": "b388bfbd864eb25e07fc40cb3134204b0ec5c635ccfac94502f34f2a6e4d425c",
+      "lfSourceSha256": "6081ce16370966010a55c66e02ef4288af138374e388a209928216f1ba8aab44",
+      "inputVariables": [
+        "R: unfinished overlapping requests",
+        "C: synchronous cancellation callback cost",
+        "n: caller-owned preparation/publication input size",
+        "P(n), A(n): external preparation and application costs"
+      ],
+      "behavior": "Ends owner lifetime and removes publication rights without disposing a CTS still owned by its invocation.",
+      "time": "O(1) authored state/identity work plus external callback cost C, preparation P(n), publication A(n), lock contention and dispatch/context scheduling as applicable.",
+      "auxiliarySpace": "O(1) authored state per request plus linked token/callback storage and caller-owned prepared data. Across R unfinished cancellation-ignoring requests, O(R) task/CTS state remains.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "src/AweMultitool/Core/Concurrency/LatestOnlyJob.cs",
+      "name": "RunAsync",
+      "kind": "method_declaration",
+      "line": 42,
+      "sourceSha256": "d526341d8e868c4f23610ddae3aee08c7c48b85a4cb117fc4a68bd258e8615bf",
+      "lfSourceSha256": "d526341d8e868c4f23610ddae3aee08c7c48b85a4cb117fc4a68bd258e8615bf",
+      "inputVariables": [
+        "R: unfinished overlapping requests",
+        "C: synchronous cancellation callback cost",
+        "n: caller-owned preparation/publication input size",
+        "P(n), A(n): external preparation and application costs"
+      ],
+      "behavior": "Preserves Task.Run worker preparation and captured-context publication through the shared currentness path.",
+      "time": "O(1) authored state/identity work plus external callback cost C, preparation P(n), publication A(n), lock contention and dispatch/context scheduling as applicable.",
+      "auxiliarySpace": "O(1) authored state per request plus linked token/callback storage and caller-owned prepared data. Across R unfinished cancellation-ignoring requests, O(R) task/CTS state remains.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "src/AweMultitool/Core/Concurrency/LatestOnlyJob.cs",
+      "name": "RunAsync",
+      "kind": "method_declaration",
+      "line": 52,
+      "sourceSha256": "fb96f1eddd2c1070a09544202f076032178208388ec49b7da879f532ba2a931a",
+      "lfSourceSha256": "12516f750d02a42793e505da6612c21aa9784c6ac472ed811ca81f5443c69c4d",
+      "inputVariables": [
+        "R: unfinished overlapping requests",
+        "C: synchronous cancellation callback cost",
+        "n: caller-owned preparation/publication input size",
+        "P(n), A(n): external preparation and application costs"
+      ],
+      "behavior": "Preserves Task.Run worker preparation and captured-context publication through the shared currentness path.",
+      "time": "O(1) authored state/identity work plus external callback cost C, preparation P(n), publication A(n), lock contention and dispatch/context scheduling as applicable.",
+      "auxiliarySpace": "O(1) authored state per request plus linked token/callback storage and caller-owned prepared data. Across R unfinished cancellation-ignoring requests, O(R) task/CTS state remains.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "src/AweMultitool/Core/Concurrency/LatestOnlyJob.cs",
+      "name": "RunAsync/lambda_expression@56",
+      "kind": "lambda_expression",
+      "line": 56,
+      "sourceSha256": "b02454309573453093fa5aef78949c8835a7f342b2158113a8dec7044e749c39",
+      "lfSourceSha256": "b02454309573453093fa5aef78949c8835a7f342b2158113a8dec7044e749c39",
+      "inputVariables": [
+        "R: unfinished overlapping requests",
+        "C: synchronous cancellation callback cost",
+        "n: caller-owned preparation/publication input size",
+        "P(n), A(n): external preparation and application costs"
+      ],
+      "behavior": "Preserves Task.Run worker preparation and captured-context publication through the shared currentness path.",
+      "time": "O(1) authored state/identity work plus external callback cost C, preparation P(n), publication A(n), lock contention and dispatch/context scheduling as applicable.",
+      "auxiliarySpace": "O(1) authored state per request plus linked token/callback storage and caller-owned prepared data. Across R unfinished cancellation-ignoring requests, O(R) task/CTS state remains.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "src/AweMultitool/Core/Concurrency/LatestOnlyJob.cs",
+      "name": "RunAsync/lambda_expression@56",
+      "kind": "lambda_expression",
+      "line": 56,
+      "sourceSha256": "19205c5c0491ae10ec2d4304fd137febda172fbc5d1e05e6d9cb361ee24cedef",
+      "lfSourceSha256": "19205c5c0491ae10ec2d4304fd137febda172fbc5d1e05e6d9cb361ee24cedef",
+      "inputVariables": [
+        "R: unfinished overlapping requests",
+        "C: synchronous cancellation callback cost",
+        "n: caller-owned preparation/publication input size",
+        "P(n), A(n): external preparation and application costs"
+      ],
+      "behavior": "Preserves Task.Run worker preparation and captured-context publication through the shared currentness path.",
+      "time": "O(1) authored state/identity work plus external callback cost C, preparation P(n), publication A(n), lock contention and dispatch/context scheduling as applicable.",
+      "auxiliarySpace": "O(1) authored state per request plus linked token/callback storage and caller-owned prepared data. Across R unfinished cancellation-ignoring requests, O(R) task/CTS state remains.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "src/AweMultitool/Core/Concurrency/LatestOnlyJob.cs",
+      "name": "RunOnContextAsync",
+      "kind": "method_declaration",
+      "line": 67,
+      "sourceSha256": "08a59ff95a82af34d9793081726aaa5875a27c758382cb1663b1c0f21707e4ad",
+      "lfSourceSha256": "86eaf0709106ebf735270b5ae3f22218069aa97323518987c488b9f15ef9e713",
+      "inputVariables": [
+        "R: unfinished overlapping requests",
+        "C: synchronous cancellation callback cost",
+        "n: caller-owned preparation/publication input size",
+        "P(n), A(n): external preparation and application costs"
+      ],
+      "behavior": "Starts asynchronous preparation on the calling context after the request owns publication rights.",
+      "time": "O(1) authored state/identity work plus external callback cost C, preparation P(n), publication A(n), lock contention and dispatch/context scheduling as applicable.",
+      "auxiliarySpace": "O(1) authored state per request plus linked token/callback storage and caller-owned prepared data. Across R unfinished cancellation-ignoring requests, O(R) task/CTS state remains.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "src/AweMultitool/Core/Concurrency/LatestOnlyJob.cs",
+      "name": "RunCoreAsync",
+      "kind": "method_declaration",
+      "line": 78,
+      "sourceSha256": "03d60986a617e67e756daf0eaec732e97ae532d9e512863094628626c0eef775",
+      "lfSourceSha256": "a883c94a22fa8c3e8feda6fa1e0c54d6dec06244c138cf5eda04425fc9e269ef",
+      "inputVariables": [
+        "R: unfinished overlapping requests",
+        "C: synchronous cancellation callback cost",
+        "n: caller-owned preparation/publication input size",
+        "P(n), A(n): external preparation and application costs"
+      ],
+      "behavior": "Admits a replacement before predecessor cancellation, owns its linked CTS, conditionally publishes under the gate, suppresses cancellation/obsolete faults and disposes only its own CTS.",
+      "time": "O(1) authored state/identity work plus external callback cost C, preparation P(n), publication A(n), lock contention and dispatch/context scheduling as applicable.",
+      "auxiliarySpace": "O(1) authored state per request plus linked token/callback storage and caller-owned prepared data. Across R unfinished cancellation-ignoring requests, O(R) task/CTS state remains.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "src/AweMultitool/Core/Concurrency/LatestOnlyJob.cs",
+      "name": "Cancel",
+      "kind": "method_declaration",
+      "line": 143,
+      "sourceSha256": "850b04f3e17530c73a8eaa54eb1bd11ef273355c3f4b6956738d03e6ad8c2cef",
+      "lfSourceSha256": "95efd0ef38f5023ba56bd8625654dd0fc498bee3623fd820a6921ca5132dc292",
+      "inputVariables": [
+        "R: unfinished overlapping requests",
+        "C: synchronous cancellation callback cost",
+        "n: caller-owned preparation/publication input size",
+        "P(n), A(n): external preparation and application costs"
+      ],
+      "behavior": "Removes publication rights and cancels the request; invocation retains CTS cleanup ownership.",
+      "time": "O(1) authored state/identity work plus external callback cost C, preparation P(n), publication A(n), lock contention and dispatch/context scheduling as applicable.",
+      "auxiliarySpace": "O(1) authored state per request plus linked token/callback storage and caller-owned prepared data. Across R unfinished cancellation-ignoring requests, O(R) task/CTS state remains.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "src/AweMultitool/Core/Concurrency/LatestOnlyJob.cs",
+      "name": "IsCurrent",
+      "kind": "method_declaration",
+      "line": 156,
+      "sourceSha256": "2617874c06f919f7c64c2730ba9fefcad43dbdc10e7d6687bbf70d966c3913d5",
+      "lfSourceSha256": "1a7902b65efe36647beb25848c065391f65841a6d5e79ad14618e838f27addd1",
+      "inputVariables": [
+        "R: unfinished overlapping requests",
+        "C: synchronous cancellation callback cost",
+        "n: caller-owned preparation/publication input size",
+        "P(n), A(n): external preparation and application costs"
+      ],
+      "behavior": "Compares publication identity under the existing gate.",
+      "time": "O(1) authored reference comparison plus external lock contention.",
+      "auxiliarySpace": "O(1).",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "OpenModel_Click",
+      "kind": "method_declaration",
+      "line": 329,
+      "sourceSha256": "6cf1896099768427091ad09ae7c1abe58a8038733fb4a2896ad88eabdf81eb4e",
+      "lfSourceSha256": "947afdace9d8174084c197e53b30dc22fa21aec1d63b4cb0748bcb8cb4ce3556",
+      "inputVariables": [
+        "P: selected path/name length",
+        "F: Granny input size interpreted by existing Inspect",
+        "N: prior catalog rows/resources retired by existing ResetCatalogue",
+        "R: overlapping catalog preparations awaiting existing preview cleanup"
+      ],
+      "behavior": "Admits a direct catalog before UI-bound ResetCatalogue yields; publishes only the current entry while the window remains open. Current errors are reported only before closing. Folder request order and direct _modelRoot reset remain unchanged.",
+      "time": "O(P) authored path/name processing plus external file picker, Granny inspection of F bytes, prior catalog/resource retirement, ApplyFilter and native selection/render scheduling.",
+      "auxiliarySpace": "O(P) path/name/result metadata and O(1) retained entry/task/delegate references, plus existing decoder/renderer/catalog storage. No explored-folder lease for direct input.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "OpenModel_Click/lambda_expression@373",
+      "kind": "lambda_expression",
+      "line": 373,
+      "sourceSha256": "3919d4bcc636fc0e4f1e9fccf8f51544417fd7a2f65dfc601141294e38580862",
+      "lfSourceSha256": "42bd20d06dbe6110f6a41a097318bfe27235e163daccad6a536a967fd1beaa07",
+      "inputVariables": [
+        "P: selected path/name length",
+        "F: Granny input size interpreted by existing Inspect",
+        "N: prior catalog rows/resources retired by existing ResetCatalogue",
+        "R: overlapping catalog preparations awaiting existing preview cleanup"
+      ],
+      "behavior": "Admits a direct catalog before UI-bound ResetCatalogue yields; publishes only the current entry while the window remains open. Current errors are reported only before closing. Folder request order and direct _modelRoot reset remain unchanged.",
+      "time": "O(P) authored path/name processing plus external file picker, Granny inspection of F bytes, prior catalog/resource retirement, ApplyFilter and native selection/render scheduling.",
+      "auxiliarySpace": "O(P) path/name/result metadata and O(1) retained entry/task/delegate references, plus existing decoder/renderer/catalog storage. No explored-folder lease for direct input.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "OpenModel_Click/lambda_expression@377",
+      "kind": "lambda_expression",
+      "line": 377,
+      "sourceSha256": "9363ff687e9c9412e22aa29bd777406b6a249c2fd9ed20058985717ff7bbc345",
+      "lfSourceSha256": "eb633770aaf1ff2c2d192011c33116dacb91ce41b323930649558c66d7902358",
+      "inputVariables": [
+        "P: selected path/name length",
+        "F: Granny input size interpreted by existing Inspect",
+        "N: prior catalog rows/resources retired by existing ResetCatalogue",
+        "R: overlapping catalog preparations awaiting existing preview cleanup"
+      ],
+      "behavior": "Admits a direct catalog before UI-bound ResetCatalogue yields; publishes only the current entry while the window remains open. Current errors are reported only before closing. Folder request order and direct _modelRoot reset remain unchanged.",
+      "time": "O(P) authored path/name processing plus external file picker, Granny inspection of F bytes, prior catalog/resource retirement, ApplyFilter and native selection/render scheduling.",
+      "auxiliarySpace": "O(P) path/name/result metadata and O(1) retained entry/task/delegate references, plus existing decoder/renderer/catalog storage. No explored-folder lease for direct input.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "AsyncPreparationStartsOnTheCallingContextWithoutBlocking",
+      "kind": "method_declaration",
+      "line": 143,
+      "sourceSha256": "7eaf050c0f792700c8accd35fbb192cd9df771aee4f6011d90ae7d4305da63b3",
+      "lfSourceSha256": "d4e084000d104d3aa68b6b2d9b126a01b8c314e38f916440d604040bcde83b2d",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression AsyncPreparationStartsOnTheCallingContextWithoutBlocking: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "AsyncPreparationStartsOnTheCallingContextWithoutBlocking/lambda_expression@154",
+      "kind": "lambda_expression",
+      "line": 154,
+      "sourceSha256": "78819baf118c81976e023d63e378dc44151ab89d1a497ea602dae8d97402431d",
+      "lfSourceSha256": "f1abdcb68d4d26f0446ec7d513f0352155c853c12571744150f22f1c9a3c50ef",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression AsyncPreparationStartsOnTheCallingContextWithoutBlocking: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "NewerWorkerRequestSupersedesWaitingContextPreparation",
+      "kind": "method_declaration",
+      "line": 178,
+      "sourceSha256": "f5228b3c0da645f82774306683f33ac1dea805726a90ebf3cd26b58ff5e26c30",
+      "lfSourceSha256": "e14a0a54bc8c674cdc1ea685df19a0fc371813d7fdadfffbd27ec77d33d5bd9e",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression NewerWorkerRequestSupersedesWaitingContextPreparation: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "NewerWorkerRequestSupersedesWaitingContextPreparation/lambda_expression@185",
+      "kind": "lambda_expression",
+      "line": 185,
+      "sourceSha256": "592466290ebc50a41000203df6fac7b48a22d0dec2382732be01cef9b878d374",
+      "lfSourceSha256": "592466290ebc50a41000203df6fac7b48a22d0dec2382732be01cef9b878d374",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression NewerWorkerRequestSupersedesWaitingContextPreparation: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "NewerWorkerRequestSupersedesWaitingContextPreparation/lambda_expression@189",
+      "kind": "lambda_expression",
+      "line": 189,
+      "sourceSha256": "374db08ab678f5103c1fea933eba18cbefbc8df311afc9483dba3415a3572696",
+      "lfSourceSha256": "374db08ab678f5103c1fea933eba18cbefbc8df311afc9483dba3415a3572696",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression NewerWorkerRequestSupersedesWaitingContextPreparation: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "NewerContextPreparationSupersedesCancellationIgnoringWorker",
+      "kind": "method_declaration",
+      "line": 204,
+      "sourceSha256": "da06f30d908a428b6fb71d5fb4f9cf096dfce726e2f9d51314dac99cc57f05c1",
+      "lfSourceSha256": "203ba94fe77b810e1381151946e605cc38c5aaf284d2d24e0d096225037de3c5",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression NewerContextPreparationSupersedesCancellationIgnoringWorker: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "NewerContextPreparationSupersedesCancellationIgnoringWorker/lambda_expression@212",
+      "kind": "lambda_expression",
+      "line": 212,
+      "sourceSha256": "f061f0a3bcbf876bfcb22a21f1148157cd84972627ff3fb611925ef84f5652d3",
+      "lfSourceSha256": "14cc0dca4b9dc3ffc6dbdda27cd0537246a3af37011a0e1dd51a8ce72f0d4708",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression NewerContextPreparationSupersedesCancellationIgnoringWorker: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "NewerContextPreparationSupersedesCancellationIgnoringWorker/lambda_expression@222",
+      "kind": "lambda_expression",
+      "line": 222,
+      "sourceSha256": "111ffe672730fd280576b7b8dc78f248cd17f1e9118e77ba700787ea3bf12f75",
+      "lfSourceSha256": "111ffe672730fd280576b7b8dc78f248cd17f1e9118e77ba700787ea3bf12f75",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression NewerContextPreparationSupersedesCancellationIgnoringWorker: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "ContextPreparationsFinishingInReverseOrderPublishOnlyTheNewest",
+      "kind": "method_declaration",
+      "line": 237,
+      "sourceSha256": "2955f2b6d69e94b7ff4139afa1ddf1509da257ab03cfbe9b13f0ef4390ac75d4",
+      "lfSourceSha256": "3e1707563d86c1a4169bfcc2198ba829f8854f7721f780ea21bbd9ba4ba214fb",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression ContextPreparationsFinishingInReverseOrderPublishOnlyTheNewest: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "ContextPreparationsFinishingInReverseOrderPublishOnlyTheNewest/lambda_expression@245",
+      "kind": "lambda_expression",
+      "line": 245,
+      "sourceSha256": "244900af13b0ac03427a79b1eb748495f58434c2b195f2646a8a19dc2d51ad5f",
+      "lfSourceSha256": "244900af13b0ac03427a79b1eb748495f58434c2b195f2646a8a19dc2d51ad5f",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression ContextPreparationsFinishingInReverseOrderPublishOnlyTheNewest: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "ContextPreparationsFinishingInReverseOrderPublishOnlyTheNewest/lambda_expression@246",
+      "kind": "lambda_expression",
+      "line": 246,
+      "sourceSha256": "8250896a86434fc6977f7b2e370b4d93c0ca6f58f56c790e724b069781573b3f",
+      "lfSourceSha256": "8250896a86434fc6977f7b2e370b4d93c0ca6f58f56c790e724b069781573b3f",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression ContextPreparationsFinishingInReverseOrderPublishOnlyTheNewest: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "CancelOrDisposePreventsWaitingContextPublication",
+      "kind": "method_declaration",
+      "line": 265,
+      "sourceSha256": "9ecb0a6cb8802b8f0c082ccaf0c807f1f2e9b30424432a5bca7985061d9efe16",
+      "lfSourceSha256": "f9b906486122935e9eb31c66aa25055bba981c8128689ddca55d318e1ee16387",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression CancelOrDisposePreventsWaitingContextPublication: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "CancelOrDisposePreventsWaitingContextPublication/lambda_expression@274",
+      "kind": "lambda_expression",
+      "line": 274,
+      "sourceSha256": "592466290ebc50a41000203df6fac7b48a22d0dec2382732be01cef9b878d374",
+      "lfSourceSha256": "592466290ebc50a41000203df6fac7b48a22d0dec2382732be01cef9b878d374",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression CancelOrDisposePreventsWaitingContextPublication: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "CancelOrDisposePreventsWaitingContextPublication/lambda_expression@284",
+      "kind": "lambda_expression",
+      "line": 284,
+      "sourceSha256": "a334c51d968eb288b80f6ac845798cb5260dfe8c8e8ff9147ab1de686bd5dc08",
+      "lfSourceSha256": "1ff225555f19e3dc05c7b8b4f78c5d9f3022337aba48de512bb025c49f5f4395",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression CancelOrDisposePreventsWaitingContextPublication: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "LateContextFailureCannotRetireAReplacementRequest",
+      "kind": "method_declaration",
+      "line": 303,
+      "sourceSha256": "3df90b126923d087695e581f296543d9d954652386b7959542654ab974a8e30e",
+      "lfSourceSha256": "1d071f12b8be243bb4d3b93643300e1fd1ef477fbd448a1ba4f705063466605f",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression LateContextFailureCannotRetireAReplacementRequest: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "LateContextFailureCannotRetireAReplacementRequest/lambda_expression@311",
+      "kind": "lambda_expression",
+      "line": 311,
+      "sourceSha256": "bb50623e43c6c5449e6dca7983c4e97beb06de102df2c8ce97cdfd9a67144ae5",
+      "lfSourceSha256": "bb50623e43c6c5449e6dca7983c4e97beb06de102df2c8ce97cdfd9a67144ae5",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression LateContextFailureCannotRetireAReplacementRequest: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "LateContextFailureCannotRetireAReplacementRequest/lambda_expression@313",
+      "kind": "lambda_expression",
+      "line": 313,
+      "sourceSha256": "ff45eecb1b0546fe71d1c1850b047598a21ba51eb5a34e621bf8443d360c0605",
+      "lfSourceSha256": "ff45eecb1b0546fe71d1c1850b047598a21ba51eb5a34e621bf8443d360c0605",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression LateContextFailureCannotRetireAReplacementRequest: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "CurrentContextPreparationFailureReachesTheCaller",
+      "kind": "method_declaration",
+      "line": 333,
+      "sourceSha256": "505f5fc5fc00aa3dfcbfdbc671d6dacd5586e93a3248769e4244474fa848b8c3",
+      "lfSourceSha256": "ab87c1b02f9831de1e738668ed95c34af401f5b7f42903940bc0fa560147fcff",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression CurrentContextPreparationFailureReachesTheCaller: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "CurrentContextPreparationFailureReachesTheCaller/lambda_expression@341",
+      "kind": "lambda_expression",
+      "line": 341,
+      "sourceSha256": "592466290ebc50a41000203df6fac7b48a22d0dec2382732be01cef9b878d374",
+      "lfSourceSha256": "592466290ebc50a41000203df6fac7b48a22d0dec2382732be01cef9b878d374",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression CurrentContextPreparationFailureReachesTheCaller: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "CurrentContextPreparationFailureReachesTheCaller/lambda_expression@343",
+      "kind": "lambda_expression",
+      "line": 343,
+      "sourceSha256": "e163b85386f960ab33487ce05291dec7628d7b714caa9f8511ffb1ef3ba60013",
+      "lfSourceSha256": "e163b85386f960ab33487ce05291dec7628d7b714caa9f8511ffb1ef3ba60013",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression CurrentContextPreparationFailureReachesTheCaller: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "SourceCancellationPreventsWaitingContextPublication",
+      "kind": "method_declaration",
+      "line": 349,
+      "sourceSha256": "61e607fc7b7517467574d8bc2beeeb9772d4889c015523fcb8d3716efb0342d6",
+      "lfSourceSha256": "6efcf157ed1c88c9a0013e4ad947ecec457943337b21facca1af46a426286f72",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression SourceCancellationPreventsWaitingContextPublication: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "SourceCancellationPreventsWaitingContextPublication/lambda_expression@357",
+      "kind": "lambda_expression",
+      "line": 357,
+      "sourceSha256": "592466290ebc50a41000203df6fac7b48a22d0dec2382732be01cef9b878d374",
+      "lfSourceSha256": "592466290ebc50a41000203df6fac7b48a22d0dec2382732be01cef9b878d374",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression SourceCancellationPreventsWaitingContextPublication: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "SourceCanceledBeforeAdmissionSkipsContextPreparation",
+      "kind": "method_declaration",
+      "line": 373,
+      "sourceSha256": "90481b8f723c39f37d966d47701f1867f8c7e6d3729aaa14bbdff2493c555f7c",
+      "lfSourceSha256": "6c9139fd76927ec2d9ddf96915ae6175b6d0dcaa0d6591e29bf4d02e8633876f",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression SourceCanceledBeforeAdmissionSkipsContextPreparation: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "SourceCanceledBeforeAdmissionSkipsContextPreparation/lambda_expression@382",
+      "kind": "lambda_expression",
+      "line": 382,
+      "sourceSha256": "9e3ab99495e487c41c6905d11511315fafac4ad3a01b9dc7589e25148d52a6f5",
+      "lfSourceSha256": "775369f39f4d1a1475a32bda2791a9b0dfbf20ec1ec21736f693401af2cf20e2",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression SourceCanceledBeforeAdmissionSkipsContextPreparation: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Concurrency/LatestOnlyJobTests.cs",
+      "name": "SourceCanceledBeforeAdmissionSkipsContextPreparation/lambda_expression@390",
+      "kind": "lambda_expression",
+      "line": 390,
+      "sourceSha256": "111ffe672730fd280576b7b8dc78f248cd17f1e9118e77ba700787ea3bf12f75",
+      "lfSourceSha256": "111ffe672730fd280576b7b8dc78f248cd17f1e9118e77ba700787ea3bf12f75",
+      "inputVariables": [
+        "R: fixed request count, at most 3",
+        "Q: fixed applied-result count",
+        "W: external scheduling/wait time, bounded by the existing 30-second guard per wait"
+      ],
+      "behavior": "Deterministic regression SourceCanceledBeforeAdmissionSkipsContextPreparation: controlled completion gates verify publication/cancellation/error ordering without timing sleeps.",
+      "time": "O(1) authored assertions and fixed requests/results, plus external job dispatch, context scheduling, cancellation and bounded wait costs.",
+      "auxiliarySpace": "O(1) authored completion sources, queues, gates and task references. Runtime async state and scheduling storage are external.",
+      "assumptions": "Callbacks retain established ownership/thread requirements. Default await captures an available caller context; no dispatcher/source owner is introduced. Anonymous callback documentation belongs to the enclosing method; full-file hashes cover its XML comments.",
+      "status": "Source reviewed; SDK tests and consumer GUI acceptance pending."
+    }
+  ],
+  "regression": "OpenModel_Click previously canceled a folder scan, then awaited preview retirement outside latest-only admission. A newer catalog could publish while that await was pending and then be overwritten by the old direct row. Direct preparation now enters the same request gate before ResetCatalogue begins.",
+  "preserved": [
+    "Original four LatestOnlyJob test method declarations and surrounding source are retained, allowing only original working-tree newline translation.",
+    "RunAsync still uses Task.Run; current failures propagate while cancellation/obsolete failures are suppressed.",
+    "LoadModelsAsync, ResetCatalogue, ShowCatalogue and DisposeCoreAsync method declarations are unchanged after Git LF normalization.",
+    "ResetCatalogue keeps _modelRoot null for direct files; no explored-source cancellation token or lease is imposed on them.",
+    "No extra source, navigation, window-lifetime or playback owner."
+  ],
+  "newTests": {
+    "methods": 9,
+    "cases": 10,
+    "suiteExecuted": false,
+    "coverage": [
+      "Caller-thread/context preparation begins inline and returns while suspended",
+      "Newer synchronous request replaces waiting asynchronous preparation",
+      "Newer asynchronous preparation replaces cancellation-ignoring synchronous work",
+      "Two asynchronous preparations complete in reverse order",
+      "Cancel/dispose while awaiting; disposal prevents later preparation",
+      "Late asynchronous failure cannot retire a waiting replacement",
+      "Current asynchronous failure returns the exact exception",
+      "Linked source cancellation while awaiting",
+      "Cancellation before admission skips preparation and permits later independent work"
+    ],
+    "guards": "RunContinuationsAsynchronously gates determine interleavings. New waiting tests release/drain in finally. Existing 30-second guards bound external scheduling waits."
+  },
+  "validation": {
+    "parser": "Installed tree_sitter/tree_sitter_c_sharp; all reviewed method subtrees parse without errors.",
+    "sdk": "Not run by this agent.",
+    "gui": "Not run; actual consumer catalog retention and close validation remain pending.",
+    "limitations": "Primitive tests do not establish WinUI/WebView renderer retirement or visual parity."
+  },
+  "testLifetimeFollowup": {
+    "sourceParent": "297d46e10f7f6065b1c4a9dc62ddcd9e5f46ab83",
+    "scope": "Exactly eleven missing RunOnContextAsync lifetime arguments now pass each test's existing token. Production code, old tests, assertions, controlled completion gates and CancellationToken.None cleanup drains are unchanged.",
+    "reason": "Resolve eleven xUnit1051 diagnostics observed in the actual portable build. Test lifetime is separate from cancellation by source/replacement/disposal.",
+    "invocationLines": [
+      154,
+      185,
+      222,
+      245,
+      246,
+      274,
+      284,
+      311,
+      313,
+      341,
+      390
+    ],
+    "beforeSourceSha256": "6be351fdc1d6d2ade33854bd891683316dda927909f7cf021e731225d9dbb5fb",
+    "afterSourceSha256": "87e0c9836ff94b197aae274adbc0c0d8287c4ddf873f3ce33901d23a48079652",
+    "changedMethodHashes": [
+      "AsyncPreparationStartsOnTheCallingContextWithoutBlocking",
+      "NewerWorkerRequestSupersedesWaitingContextPreparation",
+      "NewerContextPreparationSupersedesCancellationIgnoringWorker",
+      "ContextPreparationsFinishingInReverseOrderPublishOnlyTheNewest",
+      "CancelOrDisposePreventsWaitingContextPublication",
+      "LateContextFailureCannotRetireAReplacementRequest",
+      "CurrentContextPreparationFailureReachesTheCaller",
+      "SourceCanceledBeforeAdmissionSkipsContextPreparation"
+    ],
+    "acceptance": "Current candidate parser and diff checks only; SDK suite rerun remains pending."
+  },
+  "historicalPortableCheckpoint": {
+    "sourceCommit": "297d46e10f7f6065b1c4a9dc62ddcd9e5f46ab83",
+    "sharedCommit": "bc7a71ec7ac1820ceb341d06dab7a2a10f573e56",
+    "build": {
+      "exitCode": 0,
+      "warnings": 36,
+      "errors": 0,
+      "elapsedSdkSeconds": 28.28,
+      "newActionableDiagnostics": "Eleven xUnit1051 missing test-lifetime arguments, addressed by this pending candidate."
+    },
+    "ordinarySuite": {
+      "exitCode": 0,
+      "total": 806,
+      "passed": 615,
+      "failed": 0,
+      "explicitlyFilteredSkips": 191,
+      "durationSeconds": 17.759
+    },
+    "payloadCorrespondence": "Portable application and test PDB receipts verified 258 and 118 source files respectively. This predates the eleven-argument test followup.",
+    "receipts": [
+      {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/archive-waveform-20260914/DirectModelRaceBuild1/result.json",
+        "bytes": 596,
+        "sha256": "d93141893095d925c7c2ca27e6d5586c4b93f8b7aba874f3017d98fcde16e7f5"
+      },
+      {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/archive-waveform-20260914/DirectModelRaceBuild1/stdout.txt",
+        "bytes": 32342,
+        "sha256": "4ac28c6e1345458376424d53a249ef6d0ba63d17ecd38ea170219ce3793ce674"
+      },
+      {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/archive-waveform-20260914/DirectModelRaceBuild1/pdb-tests.json",
+        "bytes": 38384,
+        "sha256": "47f043b830244e2f722567496d13ff979c2d56736948d30e17896f98fce5c402"
+      },
+      {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/archive-waveform-20260914/DirectModelRaceBuild1/pdb-application.json",
+        "bytes": 91845,
+        "sha256": "40e1f994a8dd8fada7ba5daf6bf8db5385dbe9289eee55f2583074a320a820f8"
+      },
+      {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/archive-waveform-20260914/DirectModelRaceTests1/result.json",
+        "bytes": 595,
+        "sha256": "ea38cd151d08bf854de2c010279096a528f02328c86fa4bce624192ba7cc2eae"
+      },
+      {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/archive-waveform-20260914/DirectModelRaceTests1/stdout.txt",
+        "bytes": 36581,
+        "sha256": "16ee16afdae1db90e62b85587213da68dcd999401acfe0c9e487e833e94e3b0a"
+      }
+    ],
+    "limits": "Historical actual portable build/tests only; neither current-candidate rerun nor Windows GUI acceptance."
+  },
+  "directFileLifetimeFollowup": {
+    "sourceParent": "1eccd0a382cca579e538e65c34a0736a10deb4cf",
+    "scope": "One explicit CancellationToken.None argument and an ownership comment in OpenModel_Click. Core and tests are unchanged.",
+    "reason": "Resolve new S8949 observed in the first actual Windows GUI build while preserving the direct catalog's independence from Explore and preview lifetimes. _scanJob retains replacement/disposal cancellation. ResetCatalogue cancels preview state, so linking the direct request to that token would cancel its own preparation.",
+    "beforeSourceSha256": "793fb96bde73a58acc03817ae071578018fc5113e5f1e0f564d2cf6e6698285e",
+    "afterSourceSha256": "85ae27892ba277e5d62e4b682da8141513c8f39e71efbb3a2f3ea3b746ad3b11",
+    "priorGuiBuild": {
+      "run": "DirectModelRaceGuiBuild1",
+      "warnings": 24,
+      "errors": 0,
+      "sdkSeconds": 103.43,
+      "newScopeFinding": "S8949 on the omitted optional direct-file cancellation argument."
+    },
+    "acceptance": "Current method subtree parses; corrected Windows GUI build and interaction remain pending. Existing 1ecc portable test acceptance remains historical because this followup changes only Windows application source."
+  }
+}

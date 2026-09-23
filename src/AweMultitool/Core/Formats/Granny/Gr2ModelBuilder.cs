@@ -1,3 +1,5 @@
+using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Documents;
 using System.Buffers.Binary;
 using System.Numerics;
 using AweMultitool.Core.Formats.Mesh.Conversion;
@@ -15,33 +17,54 @@ public static class Gr2ModelBuilder
         Vector3.One);
 
     /// <summary>Builds the canonical model instances carried by a Granny 2 file.</summary>
+    /// <param name="tree">The parsed model type tree.</param>
+    /// <param name="name">The document's display name.</param>
+    /// <param name="resolveTexture">Optional application texture lookup.</param>
+    /// <param name="decodeProprietaryTexture">Optional game-specific embedded texture decoder.</param>
+    /// <param name="sourceIdentity">Optional exact identity supplied by the source owner.</param>
+    /// <param name="cancellationToken">Cancellation between models and throughout embedded texture decoding.</param>
+    /// <returns>The converted model, or null when no renderable meshes exist.</returns>
     public static ModelDocument? Build(
         Gr2TypeTree tree,
         string name,
         Func<string, ModelTexture?>? resolveTexture = null,
-        Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture = null)
+        Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture = null,
+        string? sourceIdentity = null, CancellationToken cancellationToken = default)
     {
-        return BuildCore(tree, name, resolveTexture, decodeProprietaryTexture, null);
+        return BuildCore(tree, name, resolveTexture, decodeProprietaryTexture, null, sourceIdentity,
+            cancellationToken: cancellationToken);
     }
 
     /// <summary>
     ///     Builds the canonical model instances and binds animations from an explicitly supplied
     ///     Granny 2 file by exact track-group/skeleton and transform-track/bone names.
     /// </summary>
+    /// <param name="modelTree">The parsed model type tree.</param>
+    /// <param name="animationTree">The explicitly selected animation type tree.</param>
+    /// <param name="name">The document's display name.</param>
+    /// <param name="resolveTexture">Optional application texture lookup.</param>
+    /// <param name="decodeProprietaryTexture">Optional game-specific embedded texture decoder.</param>
+    /// <param name="sourceIdentity">Optional exact model identity.</param>
+    /// <param name="animationSourceIdentity">Optional exact identity of the selected animation source.</param>
+    /// <param name="cancellationToken">Cancellation between models and throughout embedded texture decoding.</param>
+    /// <returns>The converted model and matched channels, or null when no renderable meshes exist.</returns>
     public static ModelDocument? Build(
         Gr2TypeTree modelTree,
         Gr2TypeTree animationTree,
         string name,
         Func<string, ModelTexture?>? resolveTexture = null,
-        Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture = null)
+        Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture = null,
+        string? sourceIdentity = null,
+        string? animationSourceIdentity = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(animationTree);
+        cancellationToken.ThrowIfCancellationRequested();
         return BuildCore(
             modelTree,
             name,
             resolveTexture,
             decodeProprietaryTexture,
-            Gr2AnimationReader.Read(animationTree));
+            Gr2AnimationReader.Read(animationTree), sourceIdentity, animationSourceIdentity, cancellationToken);
     }
 
     /// <summary>Test seam for already validated semantic animation records.</summary>
@@ -53,13 +76,26 @@ public static class Gr2ModelBuilder
         return BuildCore(modelTree, name, null, null, sourceAnimations);
     }
 
+    /// <summary>Builds canonical instances while retaining explicit producer and supplied source identities.</summary>
+    /// <param name="tree">Parsed model objects.</param>
+    /// <param name="name">Document label.</param>
+    /// <param name="resolveTexture">Optional external texture lookup.</param>
+    /// <param name="decodeProprietaryTexture">Optional embedded texture decoder.</param>
+    /// <param name="sourceAnimations">Optional explicitly selected semantic clips.</param>
+    /// <param name="sourceIdentity">Exact model identity, when supplied by the owner.</param>
+    /// <param name="animationSourceIdentity">Exact selected animation identity, when available.</param>
+    /// <param name="cancellationToken">Cancellation between models and throughout embedded texture decoding.</param>
+    /// <returns>The normalized model or null without renderable geometry.</returns>
     private static ModelDocument? BuildCore(
         Gr2TypeTree tree,
         string name,
         Func<string, ModelTexture?>? resolveTexture,
         Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture,
-        IReadOnlyList<Gr2AnimationClip>? sourceAnimations)
+        IReadOnlyList<Gr2AnimationClip>? sourceAnimations,
+        string? sourceIdentity = null,
+        string? animationSourceIdentity = null, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(tree);
         ArgumentNullException.ThrowIfNull(name);
 
@@ -75,12 +111,17 @@ public static class Gr2ModelBuilder
             return null;
         }
 
-        var document = new ModelDocument { Name = name };
+        var document = new ModelDocument
+        {
+            Name = name, SourceKind = ModelSourceKind.Granny2, SourceIdentity = sourceIdentity,
+            AnimationSourceIdentity = animationSourceIdentity
+        };
         var context = new BuildContext(
-            tree, document, resolveTexture, decodeProprietaryTexture, sourceAnimations);
+            tree, document, resolveTexture, decodeProprietaryTexture, sourceAnimations, cancellationToken);
         var placements = new List<int>();
         for (var modelIndex = 0; modelIndex < models.Count; modelIndex++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (models[modelIndex] is not { } model)
             {
                 continue;
@@ -111,6 +152,7 @@ public static class Gr2ModelBuilder
         document.Scenes.Add(scene);
         document.ApplyTextureWrapFromUvBounds();
         document.RecomputeTriangleCount();
+        cancellationToken.ThrowIfCancellationRequested();
         return document;
     }
 
@@ -154,8 +196,14 @@ public static class Gr2ModelBuilder
             return null;
         }
 
-        var placementTransform = FindMember(model, "InitialPlacement") is { } member
-            ? ReadTransform(member).Matrix
+        var sourcePlacement = FindMember(model, "InitialPlacement") is { } member
+            ? ReadTransform(member, respectFlags: true)
+            : null;
+        var placementTransform = sourcePlacement?.Matrix ?? Matrix4x4.Identity;
+        var legacyPlacement = sourcePlacement is { } placementData
+            ? GrannyBindCompatibility.ScaleShear(placementData.ScaleShear) *
+              Matrix4x4.CreateFromQuaternion(placementData.Rotation) *
+              Matrix4x4.CreateTranslation(placementData.Translation)
             : Matrix4x4.Identity;
 
         SkeletonNodes? skeletonNodes = null;
@@ -163,7 +211,7 @@ public static class Gr2ModelBuilder
                 mesh.RequiresSkin || mesh.RigidBone is not null))
         {
             skeletonNodes = AppendSkeleton(context, skeleton, modelName);
-            AttachAnimations(context, skeleton, skeletonNodes, placementTransform);
+            AttachAnimations(context, skeleton, skeletonNodes, placementTransform, legacyPlacement);
         }
 
         var meshNodes = new List<int>(meshes.Count);
@@ -180,7 +228,10 @@ public static class Gr2ModelBuilder
                 // motion, while this inverse-bind local cancels that bone at the rest pose.
                 Transform = built.RigidBone is { } rigidBone
                     ? skeleton!.Inverse[rigidBone]
-                    : Matrix4x4.Identity
+                    : Matrix4x4.Identity,
+                LegacyExportTransform = built.RigidBone is { } legacyBone &&
+                    skeleton!.LegacyInverse[legacyBone] != skeleton.Inverse[legacyBone]
+                    ? skeleton.LegacyInverse[legacyBone] : null
             });
             var meshNode = context.Document.Nodes.Count - 1;
             if (built.RigidBone is { } bone)
@@ -204,7 +255,8 @@ public static class Gr2ModelBuilder
         var placement = new ModelNode
         {
             Name = context.NodeName(modelName),
-            Transform = placementTransform
+            Transform = placementTransform,
+            LegacyExportTransform = legacyPlacement != placementTransform ? legacyPlacement : null
         };
         if (skeletonNodes is not null)
         {
@@ -213,7 +265,12 @@ public static class Gr2ModelBuilder
 
         placement.ChildNodeIndices.AddRange(meshNodes);
         context.Document.Nodes.Add(placement);
-        return context.Document.Nodes.Count - 1;
+        var placementIndex = context.Document.Nodes.Count - 1;
+        if (placementTransform != legacyPlacement)
+        {
+            GrannyBindCompatibility.RecordPlacement(context.Document, placementIndex, placementTransform, legacyPlacement);
+        }
+        return placementIndex;
     }
 
     private static BuiltMesh? BuildMesh(
@@ -586,6 +643,7 @@ public static class Gr2ModelBuilder
         }
 
         var world = new Matrix4x4[bones.Length];
+        var legacyWorld = new Matrix4x4[bones.Length];
         var state = new byte[bones.Length];
         for (var index = 0; index < bones.Length; index++)
         {
@@ -593,21 +651,27 @@ public static class Gr2ModelBuilder
         }
 
         var inverse = new Matrix4x4[bones.Length];
+        var legacyInverse = new Matrix4x4[bones.Length];
+        var unresolvedInverse = new bool[bones.Length];
         for (var index = 0; index < bones.Length; index++)
         {
-            var stored = bones[index].StoredInverse;
-            if (IsFinite(stored) && ApproximatelyIdentity(world[index] * stored))
+            if (!TryResolveInverseBind(legacyWorld[index], bones[index].StoredInverse, out legacyInverse[index]))
             {
-                inverse[index] = stored;
+                throw Invalid(skeleton.Tree, $"bone '{bones[index].Name}' has a singular or non-affine legacy export bind matrix");
             }
-            else if (!Matrix4x4.Invert(world[index], out inverse[index]) || !IsFinite(inverse[index]))
+            if (!TryResolveInverseBind(world[index], bones[index].StoredInverse, out inverse[index]))
             {
-                throw Invalid(skeleton.Tree, $"bone '{bones[index].Name}' has a singular bind matrix");
+                if (!SceneAffineTransform.IsFiniteAffine(world[index]))
+                    throw Invalid(skeleton.Tree, $"bone '{bones[index].Name}' has a non-affine bind matrix");
+                // Historical diagonal export may remain usable when the original bind has no inverse.
+                // AppendSkeleton records this substitution and disables native admission before publication.
+                inverse[index] = legacyInverse[index];
+                unresolvedInverse[index] = true;
             }
         }
 
         return new SkeletonData(
-            ReadString(skeleton, "Name") ?? "skeleton", bones, world, inverse, unique);
+            ReadString(skeleton, "Name") ?? "skeleton", bones, world, inverse, legacyWorld, legacyInverse, unresolvedInverse, unique);
 
         Matrix4x4 ComputeWorld(int index)
         {
@@ -621,14 +685,43 @@ public static class Gr2ModelBuilder
                 throw Invalid(skeleton.Tree, "skeleton parent indices form a cycle");
             }
 
-            state[index] = 1;
-            var local = bones[index].Transform.Matrix;
-            world[index] = bones[index].Parent >= 0
-                ? local * ComputeWorld(bones[index].Parent)
-                : local;
+            var transform = bones[index].Transform;
+            var legacyLocal = GrannyBindCompatibility.ScaleShear(transform.ScaleShear) *
+                Matrix4x4.CreateFromQuaternion(transform.Rotation) * Matrix4x4.CreateTranslation(transform.Translation);
+            if (bones[index].Parent >= 0)
+            {
+                // Only parent traversal can re-enter this bone; roots transition directly to complete.
+                state[index] = 1;
+                world[index] = transform.Matrix * ComputeWorld(bones[index].Parent);
+                legacyWorld[index] = legacyLocal * legacyWorld[bones[index].Parent];
+            }
+            else
+            {
+                world[index] = transform.Matrix;
+                legacyWorld[index] = legacyLocal;
+            }
             state[index] = 2;
             return world[index];
         }
+    }
+
+    /// <summary>Retains a valid authored inverse or rebuilds it from the actual affine bone world transform.</summary>
+    /// <param name="world">Composed bind transform from the bone's explicit local transforms.</param>
+    /// <param name="stored">Authored inverse candidate, retained only when exactly affine and consistent with the bind.</param>
+    /// <param name="inverse">The accepted or structurally computed affine inverse.</param>
+    /// <returns>False when the actual bind is invalid, singular or cannot produce a finite inverse.</returns>
+    /// <remarks>The existing inverse-consistency tolerance is unchanged. It never authorizes erasing
+    /// projective terms: an invalid stored candidate takes the existing rebuild path from the valid world.</remarks>
+    internal static bool TryResolveInverseBind(Matrix4x4 world, Matrix4x4 stored, out Matrix4x4 inverse)
+    {
+        inverse = default;
+        if (!SceneAffineTransform.IsFiniteAffine(world)) return false;
+        if (SceneAffineTransform.IsFiniteAffine(stored) && ApproximatelyIdentity(world * stored))
+        {
+            inverse = stored;
+            return true;
+        }
+        return SceneAffineTransform.TryInvert(world, out inverse);
     }
 
     private static SkeletonNodes AppendSkeleton(
@@ -655,12 +748,18 @@ public static class Gr2ModelBuilder
         for (var index = 0; index < skeleton.Bones.Length; index++)
         {
             joints[index] = document.Nodes.Count;
+            var scaleShear = skeleton.Bones[index].Transform.ScaleShear;
+            var legacyScaleShear = GrannyBindCompatibility.ScaleShear(scaleShear);
             document.Nodes.Add(new ModelNode
             {
                 Name = context.NodeName($"{skeleton.Bones[index].Name}_scaleShear"),
-                Transform = skeleton.Bones[index].Transform.ScaleShear
+                Transform = scaleShear,
+                LegacyExportTransform = legacyScaleShear != scaleShear ? legacyScaleShear : null
             });
             document.Nodes[animated[index]].ChildNodeIndices.Add(joints[index]);
+            if (skeleton.UnresolvedInverse[index])
+                GrannyBindCompatibility.RecordUnresolvedBind(document, joints[index], index, skeleton.Bones[index].Name,
+                    skeleton.World[index], skeleton.LegacyWorld[index], skeleton.LegacyInverse[index]);
         }
 
         var roots = new List<int>();
@@ -683,7 +782,9 @@ public static class Gr2ModelBuilder
             Name = string.IsNullOrWhiteSpace(skeleton.Name) ? $"{modelName}_skeleton" : skeleton.Name,
             JointNodeIndices = joints,
             InverseBindMatrices = skeleton.Inverse,
-            SkeletonRootNodeIndex = roots.Count > 0 ? roots[0] : null
+            LegacyExportInverseBindMatrices = skeleton.LegacyInverse.SequenceEqual(skeleton.Inverse)
+                ? null : skeleton.LegacyInverse,
+            SkeletonRootNodeIndex = roots.Count == 1 ? roots[0] : null
         });
         return new SkeletonNodes(
             skinIndex,
@@ -700,14 +801,26 @@ public static class Gr2ModelBuilder
     ///     its skin-joint child. Sparse and unmatched tracks are valid and no ordinal fallback is
     ///     attempted.
     /// </summary>
+    /// <param name="context">The owned model construction and source animation context.</param>
+    /// <param name="skeleton">Exact bind components and source bone identities.</param>
+    /// <param name="skeletonNodes">Stable animated and scale/shear node indices.</param>
+    /// <param name="modelInitialPlacement">The exact outer placement retained for native playback.</param>
+    /// <param name="legacyModelPlacement">The historical outer placement used only by compatibility export.</param>
     private static void AttachAnimations(
         BuildContext context,
         SkeletonData skeleton,
         SkeletonNodes skeletonNodes,
-        Matrix4x4 modelInitialPlacement)
+        Matrix4x4 modelInitialPlacement,
+        Matrix4x4 legacyModelPlacement)
     {
         foreach (var sourceClip in context.SourceAnimations)
         {
+            var trackNames = new HashSet<string>(StringComparer.Ordinal);
+            var splitNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var matchingGroup in sourceClip.TrackGroups.Where(group =>
+                string.Equals(group.Name, skeleton.Name, StringComparison.Ordinal)))
+                foreach (var track in matchingGroup.TransformTracks)
+                    if (track.Name is { } name && !trackNames.Add(name)) splitNames.Add(name);
             foreach (var group in sourceClip.TrackGroups)
             {
                 if (!string.Equals(group.Name, skeleton.Name, StringComparison.Ordinal))
@@ -747,11 +860,10 @@ public static class Gr2ModelBuilder
                             sourceTrack.OrientationCurve, times!, sourceClip.Duration)
                         : null;
 
-                    // Root tracks are authored relative to the track group's placement. The model
-                    // placement is already an outer node in our hierarchy, so move the raw track
-                    // from source-group space into the target model's local space. This is a no-op
-                    // for ordinary self-contained files whose two placements are the same, and it
-                    // avoids applying a cross-file model placement twice.
+                    ModelBoneTrack? legacyTrack = null;
+                    SceneTransformBasis? basis = null;
+                    string? legacyError = null;
+                    var separateLegacy = false;
                     if (isRoot)
                     {
                         var rootTimes = times!;
@@ -759,31 +871,71 @@ public static class Gr2ModelBuilder
                             skeleton.Bones[bone].Transform.Translation, rootTimes.Length);
                         var rootRotations = rotations ?? Repeat(
                             skeleton.Bones[bone].Transform.Rotation, rootTimes.Length);
-                        RebaseRootTrack(
-                            context.Tree,
-                            sourceClip,
-                            group.InitialPlacement,
-                            modelInitialPlacement,
-                            rootTranslations,
-                            rootRotations);
-
-                        // A placement correction can make an otherwise empty root component
-                        // semantically necessary. Avoid inventing a redundant channel when the
-                        // correction leaves that component exactly at the target bind value.
-                        hasTranslation = hasTranslation || rootTranslations.Any(value =>
+                        var projectedTranslations = (Vector3[])rootTranslations.Clone();
+                        var projectedRotations = (Quaternion[])rootRotations.Clone();
+                        try
+                        {
+                            RebaseRootTrack(context.Tree, sourceClip, group.InitialPlacement,
+                                legacyModelPlacement, projectedTranslations, projectedRotations);
+                        }
+                        catch (InvalidDataException exception)
+                        {
+                            // Preserve the old export error without preventing a representable native scene.
+                            legacyError = exception.Message;
+                        }
+                        var legacyHasTranslation = hasTranslation || projectedTranslations.Any(value =>
                             !Approximately(value, skeleton.Bones[bone].Transform.Translation));
-                        hasRotation = hasRotation || rootRotations.Any(value =>
+                        var legacyHasRotation = hasRotation || projectedRotations.Any(value =>
                             !Approximately(value, skeleton.Bones[bone].Transform.Rotation));
-                        translations = hasTranslation ? rootTranslations : null;
-                        rotations = hasRotation ? rootRotations : null;
+                        if (legacyError is null && (legacyHasTranslation || legacyHasRotation))
+                            legacyTrack = new ModelBoneTrack(node, rootTimes,
+                                legacyHasTranslation ? projectedTranslations : null,
+                                legacyHasRotation ? projectedRotations : null, null);
+
+                        var splitRoot = splitNames.Contains(boneName);
+                        var hasCorrection = TryRootPlacementCorrection(group.InitialPlacement, modelInitialPlacement, out var correction);
+                        separateLegacy = legacyError is not null || modelInitialPlacement != legacyModelPlacement || splitRoot ||
+                            !hasCorrection || !IsRigidCorrection(correction);
+                        if (separateLegacy)
+                        {
+                            if (!hasCorrection)
+                            {
+                                if (legacyError is not null) throw Invalid(sourceClip, legacyError);
+                                context.Document.RequiresLegacyBindExport = true;
+                                const string limitation = "A Granny root placement has no usable affine correction; only its historical projected animation can be exported.";
+                                if (!context.Document.NativePreviewLimitations.Contains(limitation))
+                                    context.Document.NativePreviewLimitations.Add(limitation);
+                                correction = Matrix4x4.Identity;
+                                translations = legacyTrack?.Translations?.ToArray();
+                                rotations = legacyTrack?.Rotations?.ToArray();
+                                hasTranslation = translations is not null;
+                                hasRotation = rotations is not null;
+                            }
+                            // Apply once after all root components have been sampled, retaining quaternion interpolation.
+                            basis = new SceneTransformBasis(node, correction);
+                        }
+                        else
+                        {
+                            hasTranslation = legacyHasTranslation;
+                            hasRotation = legacyHasRotation;
+                            translations = legacyTrack?.Translations?.ToArray();
+                            rotations = legacyTrack?.Rotations?.ToArray();
+                        }
                     }
 
-                    if (!hasTranslation && !hasRotation && !hasScaleShear)
+                    if (!hasTranslation && !hasRotation && !hasScaleShear && basis is null)
                     {
                         continue;
                     }
 
                     var animation = context.GetAnimation(sourceClip);
+                    if (basis is not null)
+                    {
+                        var existing = animation.TransformBases.Find(value => value.NodeIndex == node);
+                        if (existing is not null && existing.PostTransform != basis.PostTransform)
+                            throw Invalid(sourceClip, $"animation '{animation.Name}' has conflicting placement bases for node {node}");
+                        if (existing is null) animation.TransformBases.Add(basis);
+                    }
                     if (hasTranslation)
                     {
                         EnsureChannelIsUnique(
@@ -796,15 +948,16 @@ public static class Gr2ModelBuilder
                             sourceTrack.OrientationCurve, animation, node, false);
                     }
 
+                    ModelBoneTrack? nativeTrack = null;
                     if (hasTranslation || hasRotation)
-                    {
-                        animation.Tracks.Add(new ModelBoneTrack(
+                        nativeTrack = new ModelBoneTrack(
                             node,
                             times!,
                             hasTranslation ? translations : null,
                             hasRotation ? rotations : null,
-                            null));
-                    }
+                            null);
+                    AppendAnimationTrack(animation, nativeTrack, separateLegacy ? legacyTrack : nativeTrack,
+                        separateLegacy, legacyError);
 
                     if (hasScaleShear)
                     {
@@ -818,6 +971,55 @@ public static class Gr2ModelBuilder
                 }
             }
         }
+    }
+
+    /// <summary>Solves a root's group-to-model affine correction, including equal singular placements.</summary>
+    /// <param name="group">The authored animation group placement.</param>
+    /// <param name="model">The exact model placement already present as an outer node.</param>
+    /// <param name="correction">The finite post-transform on success; ignored when no usable inverse exists.</param>
+    /// <returns>Whether exact affine rebasing is representable.</returns>
+    private static bool TryRootPlacementCorrection(Matrix4x4 group, Matrix4x4 model, out Matrix4x4 correction)
+    {
+        correction = Matrix4x4.Identity;
+        if (group == model) return true;
+        if (!SceneAffineTransform.TryInvert(model, out var inverse)) return false;
+        correction = group * inverse;
+        return SceneAffineTransform.IsFiniteAffine(correction);
+    }
+
+    /// <summary>Keeps the existing per-property blend path only for proper rigid placement corrections.</summary>
+    /// <param name="matrix">The finite affine post-transform.</param>
+    /// <returns>Whether orthonormality holds within Float32 rotation roundoff, without the legacy scale tolerance.</returns>
+    private static bool IsRigidCorrection(Matrix4x4 matrix)
+    {
+        const float tolerance = 1e-6f;
+        var x = new Vector3(matrix.M11, matrix.M12, matrix.M13);
+        var y = new Vector3(matrix.M21, matrix.M22, matrix.M23);
+        var z = new Vector3(matrix.M31, matrix.M32, matrix.M33);
+        return MathF.Abs(x.LengthSquared() - 1) <= tolerance &&
+            MathF.Abs(y.LengthSquared() - 1) <= tolerance && MathF.Abs(z.LengthSquared() - 1) <= tolerance &&
+            MathF.Abs(Vector3.Dot(x, y)) <= tolerance && MathF.Abs(Vector3.Dot(x, z)) <= tolerance &&
+            MathF.Abs(Vector3.Dot(y, z)) <= tolerance && Vector3.Dot(Vector3.Cross(x, y), z) > 0;
+    }
+
+    /// <summary>Appends canonical channels and lazily retains the historical export channel list.</summary>
+    /// <param name="animation">The owned destination clip.</param>
+    /// <param name="native">The exact channels, or no animated components for a basis-only track.</param>
+    /// <param name="legacy">The historical projected channels, or no channels.</param>
+    /// <param name="separateLegacy">Whether native sampling and historical export require separate representations.</param>
+    /// <param name="legacyError">An existing projection failure deferred to compatibility export.</param>
+    private static void AppendAnimationTrack(ModelSkeletalAnimation animation, ModelBoneTrack? native,
+        ModelBoneTrack? legacy, bool separateLegacy, string? legacyError)
+    {
+        if (separateLegacy) animation.LegacyExportTracks ??= [.. animation.Tracks];
+        animation.LegacyExportError ??= legacyError;
+        if (native is not null) animation.Tracks.Add(native);
+        if (animation.LegacyExportTracks is not { } tracks || legacy is null) return;
+        if (tracks.Any(track => track.NodeIndex == legacy.NodeIndex &&
+            (track.Translations is not null && legacy.Translations is not null ||
+             track.Rotations is not null && legacy.Rotations is not null)))
+            animation.LegacyExportError ??= $"Animation '{animation.Name}' has duplicate historical root channels for node {legacy.NodeIndex}.";
+        tracks.Add(legacy);
     }
 
     private static Vector3[] SampleTranslations(
@@ -870,6 +1072,12 @@ public static class Gr2ModelBuilder
         return values;
     }
 
+    /// <summary>Retains original scale/shear controls and the degree-specific endpoint policy without resampling or decomposition.</summary>
+    /// <param name="clip">The original animation carrying the quadratic terminal-knot interval.</param>
+    /// <param name="curve">The parsed nonempty nine-component scale/shear curve.</param>
+    /// <param name="node">The exact raw-matrix child used by the model hierarchy.</param>
+    /// <returns>The authored matrix controls, knots and interpolation state.</returns>
+    /// <exception cref="InvalidDataException">The curve has an unsupported degree, is empty or has the wrong dimension.</exception>
     internal static ModelMatrixTrack BuildMatrixTrack(
         Gr2AnimationClip clip,
         Gr2AnimationCurve curve,
@@ -879,6 +1087,7 @@ public static class Gr2ModelBuilder
         {
             0 => ModelKeyframeInterpolation.StepNext,
             1 => ModelKeyframeInterpolation.Linear,
+            2 => ModelKeyframeInterpolation.QuadraticGranny2,
             _ => throw Invalid(
                 curve,
                 $"animation '{clip.Name}' has a non-empty degree-{curve.Degree} " +
@@ -905,7 +1114,8 @@ public static class Gr2ModelBuilder
                 0, 0, 0, 1);
         }
 
-        return new ModelMatrixTrack(node, times, matrices, interpolation);
+        return new ModelMatrixTrack(node, times, matrices, interpolation,
+            interpolation == ModelKeyframeInterpolation.QuadraticGranny2 ? clip.Duration : 0);
     }
 
     private static T[] Repeat<T>(T value, int count)
@@ -1004,7 +1214,12 @@ public static class Gr2ModelBuilder
         }
     }
 
-    private static TransformData ReadTransform(Gr2ObjectMember member)
+    /// <summary>Reads finite raw transform components, optionally honoring placement presence flags.</summary>
+    /// <param name="member">The reflected sixty-eight-byte transform.</param>
+    /// <param name="respectFlags">Whether inactive components use their identity defaults.</param>
+    /// <returns>The exact composed matrix and its original component representation.</returns>
+    /// <exception cref="InvalidDataException">The layout or an active component is invalid.</exception>
+    private static TransformData ReadTransform(Gr2ObjectMember member, bool respectFlags = false)
     {
         if (member.Definition.Type != Gr2MemberType.Transform || member.Definition.Size != 68)
         {
@@ -1013,21 +1228,21 @@ public static class Gr2ModelBuilder
         }
 
         var bytes = member.ReadRaw().Span;
-        var translation = new Vector3(F32(bytes, 4), F32(bytes, 8), F32(bytes, 12));
-        var rawRotation = new Quaternion(
-            F32(bytes, 16), F32(bytes, 20), F32(bytes, 24), F32(bytes, 28));
-        var scaleShear = new Matrix4x4(
+        var flags = respectFlags ? BinaryPrimitives.ReadUInt32LittleEndian(bytes) : 7;
+        var translation = (flags & 1) != 0 ? new Vector3(F32(bytes, 4), F32(bytes, 8), F32(bytes, 12)) : Vector3.Zero;
+        var rawRotation = (flags & 2) != 0 ? new Quaternion(
+            F32(bytes, 16), F32(bytes, 20), F32(bytes, 24), F32(bytes, 28)) : Quaternion.Identity;
+        var scaleShear = (flags & 4) != 0 ? new Matrix4x4(
             F32(bytes, 32), F32(bytes, 36), F32(bytes, 40), 0,
             F32(bytes, 44), F32(bytes, 48), F32(bytes, 52), 0,
             F32(bytes, 56), F32(bytes, 60), F32(bytes, 64), 0,
-            0, 0, 0, 1);
+            0, 0, 0, 1) : Matrix4x4.Identity;
         if (!IsFinite(translation) || !IsFinite(rawRotation) || !IsFinite(scaleShear))
         {
             throw Invalid(member.Owner.Tree, $"transform '{member.Definition.Name}' is non-finite");
         }
 
         var rotation = NormalizeOrIdentity(rawRotation);
-        scaleShear = TrsRepresentable(scaleShear);
         var matrix = scaleShear * Matrix4x4.CreateFromQuaternion(rotation) *
                      Matrix4x4.CreateTranslation(translation);
         return new TransformData(translation, rotation, scaleShear, matrix);
@@ -1164,17 +1379,6 @@ public static class Gr2ModelBuilder
         return FindMember(value, name)?.ReadString();
     }
 
-    private static Matrix4x4 TrsRepresentable(Matrix4x4 scaleShear)
-    {
-        if (Matrix4x4.Decompose(scaleShear, out _, out _, out _))
-        {
-            return scaleShear;
-        }
-
-        var diagonal = Matrix4x4.CreateScale(scaleShear.M11, scaleShear.M22, scaleShear.M33);
-        return Matrix4x4.Decompose(diagonal, out _, out _, out _) ? diagonal : Matrix4x4.Identity;
-    }
-
     private static Quaternion NormalizeOrIdentity(Quaternion value)
     {
         return IsFinite(value) && value.LengthSquared() > 1e-12f
@@ -1262,7 +1466,7 @@ public static class Gr2ModelBuilder
         ModelDocument document,
         Func<string, ModelTexture?>? externalTexture,
         Func<Gr2Object, string, ModelTexture?>? proprietaryTexture,
-        IReadOnlyList<Gr2AnimationClip>? sourceAnimations)
+        IReadOnlyList<Gr2AnimationClip>? sourceAnimations, CancellationToken cancellationToken)
     {
         private const int MaximumAnimationIntervals = 1_000_000;
         private readonly HashSet<string> animationNames = new(StringComparer.Ordinal);
@@ -1435,8 +1639,13 @@ public static class Gr2ModelBuilder
             return result;
         }
 
+        /// <summary>Resolves a texture once by its exact reflected address and records unsupported source encodings.</summary>
+        /// <param name="textureObject">The material's embedded texture, including its original source name.</param>
+        /// <returns>The decoded texture index, or null with a diagnostic when no decoder or companion is available.</returns>
+        /// <exception cref="InvalidDataException">A supported encoding contains malformed data.</exception>
         private int? TextureIndex(Gr2Object textureObject)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (textures.TryGetValue(textureObject.Address, out var cached))
             {
                 return cached;
@@ -1449,12 +1658,23 @@ public static class Gr2ModelBuilder
                 ? externalTexture?.Invoke(sourceName)
                 : null;
             decoded ??= proprietaryTexture?.Invoke(textureObject, fallback);
-            decoded ??= Gr2TextureDecoder.Decode(textureObject, fallback);
+            decoded ??= Gr2TextureDecoder.Decode(textureObject, fallback, cancellationToken: cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             int? result = null;
             if (decoded is not null)
             {
                 result = Document.Textures.Count;
                 Document.Textures.Add(decoded);
+            }
+            else
+            {
+                object subformat = DocumentText.Resource("SceneDiagnostics.Unknown");
+                if (FindMember(textureObject, "SubFormat") is { } member) subformat = member.ReadInt32();
+                Document.Diagnostics.Add(new SceneDiagnostic("granny.texture.unsupported-encoding",
+                    DocumentText.Resource("SceneDiagnostics.TextureUnavailable",
+                        DocumentText.Raw(string.IsNullOrWhiteSpace(sourceName) ? fallback : sourceName),
+                        DocumentText.Resource("SceneDiagnostics.Encoding", DocumentText.Raw("Granny 2"),
+                            textureObject["Encoding"].ReadInt32(), subformat))));
             }
 
             textures.Add(textureObject.Address, result);
@@ -1534,6 +1754,9 @@ public static class Gr2ModelBuilder
         BoneData[] Bones,
         Matrix4x4[] World,
         Matrix4x4[] Inverse,
+        Matrix4x4[] LegacyWorld,
+        Matrix4x4[] LegacyInverse,
+        bool[] UnresolvedInverse,
         Dictionary<string, int> UniqueNames);
 
     private sealed record BoneData(

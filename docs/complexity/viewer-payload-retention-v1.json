@@ -1,0 +1,492 @@
+{
+  "schemaVersion": 1,
+  "createdUtc": "2026-09-14T04:05:28.052654+00:00",
+  "baseCommit": "78e68056773e475209d104412d23d14b663a0a68",
+  "scope": "Retained fallback viewer activity, per-instance payload ownership and authored regression cases. No application code was changed by this review.",
+  "sourceFiles": [
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "workingTreeSha256": "94edb3e95083fe8480636c85b4d66939b942d84e162cccd0ad666ee901bee83c",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "length": 27787,
+      "priorLfNormalizedSourceSha256": "6342342ca196dd83a31e4fe330cfbbc3ce14e958ce2f5f6ea1180ec50f82b713"
+    },
+    {
+      "path": "src/AweMultitool/Core/Browsing/ModelViewerPayloadNames.cs",
+      "workingTreeSha256": "901ce99f7909369e18fcc269032b094474f4d7ed95fc8f16a8d6841a00421c8a",
+      "lfNormalizedSourceSha256": "901ce99f7909369e18fcc269032b094474f4d7ed95fc8f16a8d6841a00421c8a",
+      "length": 2154,
+      "priorLfNormalizedSourceSha256": null
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Browsing/ModelViewerPayloadNamesTests.cs",
+      "workingTreeSha256": "029e3a1fb778401722cf23498eb94395c1fcf008c67d25e599d8f1fd02fd0bb0",
+      "lfNormalizedSourceSha256": "029e3a1fb778401722cf23498eb94395c1fcf008c67d25e599d8f1fd02fd0bb0",
+      "length": 3320,
+      "priorLfNormalizedSourceSha256": null
+    },
+    {
+      "path": "src/AweMultitool/Assets/mesh-viewer.html",
+      "workingTreeSha256": "146a738baa274db91f3740a5961c70554a0bd9de41292c39e67a3ba97cbf6c97",
+      "lfNormalizedSourceSha256": "86b509519531bd1a14d13c75c9f2b2557ccc41f77b5e764487c16a43f86ffdc9",
+      "length": 46821,
+      "priorLfNormalizedSourceSha256": "ef9ceb885e849ba1655a2ba8ebca6b4a6ca275d3724a9102974209672b2b577d"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Browser/ModelViewerActivityTests.cjs",
+      "workingTreeSha256": "6860098e52c9c2fe720c0f3129a04f09a8eed651719cab56851439f5d4aae375",
+      "lfNormalizedSourceSha256": "6860098e52c9c2fe720c0f3129a04f09a8eed651719cab56851439f5d4aae375",
+      "length": 7320,
+      "priorLfNormalizedSourceSha256": null
+    }
+  ],
+  "changedManagedCallableCount": 16,
+  "callables": [
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "SetPresentationActiveAsync",
+      "kind": "method_declaration",
+      "line": 65,
+      "lfNormalizedCallableSha256": "ab634d3b3288bdf93a3763f6e291a4cc11559d346253cd02354309de3a4b905a",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "time": "O(1) local work + script bridge latency",
+      "auxiliarySpace": "O(1) local/task state",
+      "assumptionsAndExternalCosts": "UI-thread owner required. Stores visibility without initializing an unopened page; inactive clears play intent. Existing bridge serialization and renderer work remain external; callers retain and drain its task.",
+      "reviewStatus": "Source reviewed; C# syntax parsed without SDK binding; runtime acceptance pending."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "LoadGlbAsync",
+      "kind": "method_declaration",
+      "line": 128,
+      "lfNormalizedCallableSha256": "e9ae248ae358e679c845cd2108272e8ed839db113f45438fb35ce0496cd99f7f",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "time": "O(B + F + P) local IO and enumeration + initialization/bridge costs",
+      "auxiliarySpace": "O(B + P) retained input and paths; bounded 64 KiB stream buffer",
+      "assumptionsAndExternalCosts": "B is GLB bytes; F candidate payload files; P path/filename text. CreateNew never truncates an existing file. Only a successfully created owned file is cleaned after IO failure or stale completion. Input array was already materialized; page parsing and GPU allocation are not bounded here.",
+      "reviewStatus": "Source reviewed; C# syntax parsed without SDK binding; runtime acceptance pending."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "PrunePayloads",
+      "kind": "method_declaration",
+      "line": 190,
+      "lfNormalizedCallableSha256": "9b4d45ffe18d7d30a63785fafe3366de21914dbe3c9895e93a49bffc12e39e90",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "time": "O(F * L) filename admission + filesystem deletion costs",
+      "auxiliarySpace": "O(L) current enumerated name plus OS enumeration buffers",
+      "assumptionsAndExternalCosts": "F is files returned for the private prefix; L maximum filename/path length. Only positive canonical generations for this viewer are admitted. Directory and reparse leaves remain. Filesystem serving races can defer cleanup; no process-crash reclamation guarantee.",
+      "reviewStatus": "Source reviewed; C# syntax parsed without SDK binding; runtime acceptance pending."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "DeleteOwnedPayload",
+      "kind": "method_declaration",
+      "line": 211,
+      "lfNormalizedCallableSha256": "e1d657bf7ef9cd00e94fb19f8c7500eda754981f3978065c65427eb0c8a47723",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "time": "O(P) path normalization and filename comparison + filesystem metadata/delete costs",
+      "auxiliarySpace": "O(P) normalized paths and canonical name",
+      "assumptionsAndExternalCosts": "Only constructed/enumerated direct children under the application asset directory reach this method. Leaf directory/reparse attributes prevent deletion; exact owner prefix prevents other viewers or legacy files from being claimed. Windows ordinal-ignore-case parent comparison is intentional. Filesystem errors are cleanup-only; this is not a security boundary against hostile concurrent path mutation.",
+      "reviewStatus": "Source reviewed; C# syntax parsed without SDK binding; runtime acceptance pending."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "ClearAsync",
+      "kind": "method_declaration",
+      "line": 237,
+      "lfNormalizedCallableSha256": "9a6105e606549b7dcb9d866ebedec3c6247ad11fa4edcf5d8a1d00eb15b3367d",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "time": "O(S) message serialization + bridge costs",
+      "auxiliarySpace": "O(S) script text/task state",
+      "assumptionsAndExternalCosts": "S is optional reason text. Retires recovery bytes, animation availability and load generation before yielding; no renderer/source disposal is performed here.",
+      "reviewStatus": "Source reviewed; C# syntax parsed without SDK binding; runtime acceptance pending."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "InitializeCoreAsync",
+      "kind": "method_declaration",
+      "line": 342,
+      "lfNormalizedCallableSha256": "ed697edec9ac4b5a9fd3ce5e7db1540b9ded702a110a3f6ffcfe58f8eb9f0198",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "time": "O(A + J) local path/message work + WebView initialization and page-ready wait",
+      "auxiliarySpace": "O(A + J) paths/message text and initialization task state",
+      "assumptionsAndExternalCosts": "A is asset-path text; J display catalog JSON. Existing page-ready wait is bounded at 15 seconds after WebView startup. Initial activity and stopped intent are applied before model load; WebView startup, script work and IO retain external costs. This scoped review does not claim every preexisting process recovery race is closed.",
+      "reviewStatus": "Source reviewed; C# syntax parsed without SDK binding; runtime acceptance pending."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "OnWebMessageReceived",
+      "kind": "method_declaration",
+      "line": 466,
+      "lfNormalizedCallableSha256": "c527c22b488ea9bc04d555a321d3c7c9b22b2c248abbfb26c8d88d793a102cc1",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "time": "O(J) JSON parsing and diagnostic/pose formatting + event callbacks",
+      "auxiliarySpace": "O(J) parsed JSON and strings",
+      "assumptionsAndExternalCosts": "J is one page message. Loaded clip count is retained but cannot enable animation or focus an inactive pane. Existing native clipboard/event/camera paths and their external costs remain. Runtime late-message ordering still requires WebView evidence.",
+      "reviewStatus": "Source reviewed; C# syntax parsed without SDK binding; runtime acceptance pending."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "Animate_Click",
+      "kind": "method_declaration",
+      "line": 630,
+      "lfNormalizedCallableSha256": "edd7be9ad26616695701d2db0dfd25a7202b5d0103cb7872b1fef01bc2ac3864",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "time": "O(1) local work + awaited script bridge",
+      "auxiliarySpace": "O(1) task/message state",
+      "assumptionsAndExternalCosts": "Inactive click reinforces stopped presentation. Active clicks retain explicit stop-to-rest semantics. Existing async event exception reporting remains; window-level tracked activity commands provide the new lifecycle ownership.",
+      "reviewStatus": "Source reviewed; C# syntax parsed without SDK binding; runtime acceptance pending."
+    },
+    {
+      "path": "src/AweMultitool/Core/Browsing/ModelViewerPayloadNames.cs",
+      "name": "SearchPattern",
+      "kind": "property_declaration",
+      "line": 11,
+      "lfNormalizedCallableSha256": "2e326c8985415c2f8a1e3992df82db62ae4f3939fb941f41718dfc006a5725f8",
+      "lfNormalizedSourceSha256": "901ce99f7909369e18fcc269032b094474f4d7ed95fc8f16a8d6841a00421c8a",
+      "time": "O(1)",
+      "auxiliarySpace": "O(1) fixed-length string",
+      "assumptionsAndExternalCosts": "The owner GUID and suffix are fixed length; never broadens to other owners.",
+      "reviewStatus": "Source reviewed; C# syntax parsed without SDK binding; runtime acceptance pending."
+    },
+    {
+      "path": "src/AweMultitool/Core/Browsing/ModelViewerPayloadNames.cs",
+      "name": "FileName",
+      "kind": "method_declaration",
+      "line": 17,
+      "lfNormalizedCallableSha256": "d4eb5d83326e03a6bc9b3d5e175b4b645f855184c83e4645dc84fe1149990b03",
+      "lfNormalizedSourceSha256": "901ce99f7909369e18fcc269032b094474f4d7ed95fc8f16a8d6841a00421c8a",
+      "time": "O(1)",
+      "auxiliarySpace": "O(1) fixed-width integer and GUID text",
+      "assumptionsAndExternalCosts": "Generation must be positive; signed 64-bit formatting has at most 19 digits and uses invariant culture.",
+      "reviewStatus": "Source reviewed; C# syntax parsed without SDK binding; runtime acceptance pending."
+    },
+    {
+      "path": "src/AweMultitool/Core/Browsing/ModelViewerPayloadNames.cs",
+      "name": "TryGetGeneration",
+      "kind": "method_declaration",
+      "line": 27,
+      "lfNormalizedCallableSha256": "de1788b6cef7a3027c7b04fb6094bef8b8005f34bc989f6147f505c619114186",
+      "lfNormalizedSourceSha256": "901ce99f7909369e18fcc269032b094474f4d7ed95fc8f16a8d6841a00421c8a",
+      "time": "O(L)",
+      "auxiliarySpace": "O(1) bounded canonical name on successful integer parse",
+      "assumptionsAndExternalCosts": "L is supplied filename length. Exact prefix, extension, positive number and canonical round trip reject foreign owners, directory-qualified names, malformed numbers, overflow and leading zeros. Callers supply a non-null basename.",
+      "reviewStatus": "Source reviewed; C# syntax parsed without SDK binding; runtime acceptance pending."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Browsing/ModelViewerPayloadNamesTests.cs",
+      "name": "SeparateOwnersCannotClaimEachOthersPayloads",
+      "kind": "method_declaration",
+      "line": 9,
+      "lfNormalizedCallableSha256": "7037fb8bff19f1f286b057f176ce851957198219fd8a6906f8a575d49a780a55",
+      "lfNormalizedSourceSha256": "029e3a1fb778401722cf23498eb94395c1fcf008c67d25e599d8f1fd02fd0bb0",
+      "time": "O(L) assertion/helper work",
+      "auxiliarySpace": "O(L) supplied test names and assertion diagnostics",
+      "assumptionsAndExternalCosts": "Fixed test-case counts and bounded signed-integer data. Tests cover actual helper ownership/canonicalization; the exception assertion callback only invokes FileName. Fourteen cases authored, not executed by this review.",
+      "reviewStatus": "Source reviewed; C# syntax parsed without SDK binding; runtime acceptance pending."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Browsing/ModelViewerPayloadNamesTests.cs",
+      "name": "RoundTripsCanonicalPositiveGeneration",
+      "kind": "method_declaration",
+      "line": 29,
+      "lfNormalizedCallableSha256": "978fa9e27969c01d6c793b1c0be265ce986c6f16959905ed7e760a192c697d65",
+      "lfNormalizedSourceSha256": "029e3a1fb778401722cf23498eb94395c1fcf008c67d25e599d8f1fd02fd0bb0",
+      "time": "O(L) assertion/helper work",
+      "auxiliarySpace": "O(L) supplied test names and assertion diagnostics",
+      "assumptionsAndExternalCosts": "Fixed test-case counts and bounded signed-integer data. Tests cover actual helper ownership/canonicalization; the exception assertion callback only invokes FileName. Fourteen cases authored, not executed by this review.",
+      "reviewStatus": "Source reviewed; C# syntax parsed without SDK binding; runtime acceptance pending."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Browsing/ModelViewerPayloadNamesTests.cs",
+      "name": "RejectsUnownedOrNoncanonicalSuffix",
+      "kind": "method_declaration",
+      "line": 45,
+      "lfNormalizedCallableSha256": "46157427c21a61f752143f9254d116bfc3f1f7ae2216be5ee57585a11c2cc6f2",
+      "lfNormalizedSourceSha256": "029e3a1fb778401722cf23498eb94395c1fcf008c67d25e599d8f1fd02fd0bb0",
+      "time": "O(L) assertion/helper work",
+      "auxiliarySpace": "O(L) supplied test names and assertion diagnostics",
+      "assumptionsAndExternalCosts": "Fixed test-case counts and bounded signed-integer data. Tests cover actual helper ownership/canonicalization; the exception assertion callback only invokes FileName. Fourteen cases authored, not executed by this review.",
+      "reviewStatus": "Source reviewed; C# syntax parsed without SDK binding; runtime acceptance pending."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Browsing/ModelViewerPayloadNamesTests.cs",
+      "name": "RejectsNonpositiveGeneration",
+      "kind": "method_declaration",
+      "line": 66,
+      "lfNormalizedCallableSha256": "ec5d942e2d9dedbb16e0205f85c582278ec35cb0c3c860661d1778e43099cc42",
+      "lfNormalizedSourceSha256": "029e3a1fb778401722cf23498eb94395c1fcf008c67d25e599d8f1fd02fd0bb0",
+      "time": "O(L) assertion/helper work",
+      "auxiliarySpace": "O(L) supplied test names and assertion diagnostics",
+      "assumptionsAndExternalCosts": "Fixed test-case counts and bounded signed-integer data. Tests cover actual helper ownership/canonicalization; the exception assertion callback only invokes FileName. Fourteen cases authored, not executed by this review.",
+      "reviewStatus": "Source reviewed; C# syntax parsed without SDK binding; runtime acceptance pending."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Browsing/ModelViewerPayloadNamesTests.cs",
+      "name": "RejectsNonpositiveGeneration callback",
+      "kind": "lambda_expression",
+      "line": 72,
+      "lfNormalizedCallableSha256": "83f6a5341a1a4eb68b98632e5a2b47fae5833bc3d2aa89d91e6e2879902518d0",
+      "lfNormalizedSourceSha256": "029e3a1fb778401722cf23498eb94395c1fcf008c67d25e599d8f1fd02fd0bb0",
+      "time": "O(L) assertion/helper work",
+      "auxiliarySpace": "O(L) supplied test names and assertion diagnostics",
+      "assumptionsAndExternalCosts": "Fixed test-case counts and bounded signed-integer data. Tests cover actual helper ownership/canonicalization; the exception assertion callback only invokes FileName. Fourteen cases authored, not executed by this review.",
+      "reviewStatus": "Source reviewed; C# syntax parsed without SDK binding; runtime acceptance pending."
+    }
+  ],
+  "preservedManagedCallableCount": 22,
+  "preservedCallables": [
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "ModelViewerControl",
+      "kind": "constructor_declaration",
+      "line": 74,
+      "lfNormalizedCallableSha256": "b6446eddb8d0b50394360767d6da47a53043e0fc051c8af72f90583507bba14a",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "InitializeAsync",
+      "kind": "method_declaration",
+      "line": 101,
+      "lfNormalizedCallableSha256": "055c67162bcb0c66d7e74e9f2b5f53575f1d3edacec3fb987e0dd33c21ff8dc9",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "SetViewerStatusAsync",
+      "kind": "method_declaration",
+      "line": 248,
+      "lfNormalizedCallableSha256": "f0b082fa628cd2fd15d8dcf9bfbfcf0d99d3c68ab7dbedf5f5e5a1fa6f3a0ec6",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "SetInfo",
+      "kind": "method_declaration",
+      "line": 252,
+      "lfNormalizedCallableSha256": "6e1948901b9ded7fbb5164b88e05db2b432d396d50ab838ccdc518ab32f24704",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "SetInfoResource",
+      "kind": "method_declaration",
+      "line": 255,
+      "lfNormalizedCallableSha256": "11170bf41fbfba0ebaeb2c90ccad27a5e4368dc85158a8610c21a4b522189fe4",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "SetIdlePromptKey",
+      "kind": "method_declaration",
+      "line": 263,
+      "lfNormalizedCallableSha256": "98b80b524843afccd52f8675c5a7267f337b6ec9979f4f334438aa6fa87c9b3a",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "OnDisplayLanguageChanged",
+      "kind": "method_declaration",
+      "line": 271,
+      "lfNormalizedCallableSha256": "f5c1a0e0ee1862c7018a7a42d98e95c99699104249507f2c50b0cd264f34b159",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "RefreshDisplayStringsAsync",
+      "kind": "method_declaration",
+      "line": 274,
+      "lfNormalizedCallableSha256": "00104bf03818d9f1730a9c78acfa833d0968fafa85d96da37caf23442d3511cc",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "RefreshDisplayStringsAsync callback",
+      "kind": "lambda_expression",
+      "line": 277,
+      "lfNormalizedCallableSha256": "b89d73824c6a96f6f6a6c8b546512eba5e4718cab54447053c6dbe5a52a26d4e",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "SetError",
+      "kind": "method_declaration",
+      "line": 282,
+      "lfNormalizedCallableSha256": "c9a69bb1b7cd127fd2da7bcee702a4b6a1aebe36095d7c7ded90230297dcc20e",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "SetLoading",
+      "kind": "method_declaration",
+      "line": 288,
+      "lfNormalizedCallableSha256": "4c43361a409c88da599cfc25d2c3d52216f2087c3b54e2894d16d7e69f387005",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "Dispose",
+      "kind": "method_declaration",
+      "line": 294,
+      "lfNormalizedCallableSha256": "580c8ad145f548d672b70311971793ca310103fa53335b50969bf57d3188ec43",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "Lower",
+      "kind": "method_declaration",
+      "line": 336,
+      "lfNormalizedCallableSha256": "a890235b00492215688d1b14c34ab07fe12b41938019af242e35911090cc7e2a",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "OnUnloaded",
+      "kind": "method_declaration",
+      "line": 338,
+      "lfNormalizedCallableSha256": "97befac00b3b90b1766ecb5e3388b468b86b9a3bf4b2c3ca1c31a0b5ac2e9103",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "OnProcessFailed",
+      "kind": "method_declaration",
+      "line": 409,
+      "lfNormalizedCallableSha256": "05795443cc720584529e786ee13e6daa7ca07e641c4012405078e93184f39834",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "ExecuteScriptSafeAsync",
+      "kind": "method_declaration",
+      "line": 446,
+      "lfNormalizedCallableSha256": "5d96a2476ab7ab48bf730548719d55c9d4db643d66dc90498c7d0d8e5bd30a5c",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "CopyPoseToClipboard",
+      "kind": "method_declaration",
+      "line": 550,
+      "lfNormalizedCallableSha256": "74cda2aa942e051cd65f9ff8d54033226d4357ce539a3804753da55bcd592701",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "Value",
+      "kind": "local_function_statement",
+      "line": 553,
+      "lfNormalizedCallableSha256": "06e451357cee8140eb13f41133e6794a2be0f911b9cb281522a120d36b98352b",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "UpdateModeUi",
+      "kind": "method_declaration",
+      "line": 576,
+      "lfNormalizedCallableSha256": "40130577092ab7996445cc74a0d899c81024c31effcc63b12388929cad0a3cac",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "Mode_Click",
+      "kind": "method_declaration",
+      "line": 583,
+      "lfNormalizedCallableSha256": "c1aa7d7d734896688629688c2ace5bb8f933432b0c314cb472867ad358601ddd",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "ViewPreset_Click",
+      "kind": "method_declaration",
+      "line": 600,
+      "lfNormalizedCallableSha256": "cbe6f8ffa2798aaaa11afb940118c682b5e73334ab8cedf3b34e2b326a8a4569",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "Wireframe_Click",
+      "kind": "method_declaration",
+      "line": 615,
+      "lfNormalizedCallableSha256": "95c0a8f35976c3ac8dcac04ddc400e0604fdcd2fe980ffdddf5c85c6afe76ea0",
+      "lfNormalizedSourceSha256": "e2bd56c6acdb9ed9f21cef6d2f63e9405f62135bc94dbc5632545b58494f6929",
+      "reviewStatus": "Body hash preserved from the baseline; existing callable complexity review is not replaced."
+    }
+  ],
+  "javascriptDeltaReview": {
+    "coverage": "Manual changed-function/callback review bound to full page and harness hashes; this is not a complete JavaScript callable census.",
+    "members": [
+      {
+        "names": [
+          "setAnimating",
+          "setPresentationActive"
+        ],
+        "time": "O(K + P) departure cleanup + pointer/controls callbacks",
+        "auxiliarySpace": "O(P) pointer snapshot",
+        "assumptions": "K held keys and P active pointers; cancellation releases pointer capture, clears intent without resetting sampled time. Activation enables orbit input but does not restart animation."
+      },
+      {
+        "names": [
+          "loadModel focus branch",
+          "setControlMode",
+          "pointerdown",
+          "pointermove",
+          "wheel",
+          "keydown"
+        ],
+        "time": "O(1) added admission work; prior loading/camera costs remain external",
+        "auxiliarySpace": "O(1) added state",
+        "assumptions": "Inactive input cannot restart movement/animation or steal focus. Existing asynchronous GLTF parse/allocation is not canceled by the added guard."
+      },
+      {
+        "names": [
+          "renderer.setAnimationLoop callback"
+        ],
+        "time": "O(1) inactive tick; active existing scene/mixer/render costs unchanged",
+        "auxiliarySpace": "O(1) added state",
+        "assumptions": "Timer update occurs before the inactive return. Browser timer throttling, GPU lifecycle and native pane transitions require runtime checks."
+      },
+      {
+        "names": [
+          "Node blockAt/declaration/callback/run and fixed harness"
+        ],
+        "time": "O(S * C) extraction + actual selected function costs",
+        "auxiliarySpace": "O(S * C + P + K) extracted source, VM and small doubles",
+        "assumptions": "S page bytes, C fixed selected block count; extractor intentionally supports only these brace-safe selected blocks. Five cases use actual page functions with clock/input/mixer doubles; no WebView2/GPU/native presentation is claimed."
+      }
+    ]
+  },
+  "acceptance": {
+    "portableNamingCases": "14 authored; runtime pending",
+    "pageFunctionCases": "5 authored; runtime pending",
+    "guiBuild": "Pending root build; not established by syntax review",
+    "nativeLifecycle": "Actual pane transitions, late initialization/recovery, simultaneous retained viewers and close-during-export remain pending"
+  },
+  "unresolvedCoverage": [
+    "JavaScript complete callable inventory remains a quality-program requirement.",
+    "Preserved managed callables retain prior review status; this delta does not establish fresh complete-file complexity acceptance."
+  ]
+}

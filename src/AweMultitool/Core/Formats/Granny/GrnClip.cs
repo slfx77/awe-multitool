@@ -5,9 +5,9 @@ namespace AweMultitool.Core.Formats.Granny;
 /// </summary>
 /// <remarks>
 ///     The clip carries no duration of its own (the <c>0x120x</c> marker nodes are empty), so it is the
-///     largest keyframe time across every track. Tracks are permuted relative to the anonymous
-///     <c>0506</c> bone array; a self-contained model recovers that correspondence from each track's
-///     first transform.
+///     largest keyframe time across every track. Tracks are permuted relative to the <c>0506</c>
+///     bone array. Each track's object ID joins the source's <c>0C02</c> reference table; sources
+///     without that table retain the existing first-transform compatibility assignment.
 /// </remarks>
 public sealed class GrnClip
 {

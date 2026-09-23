@@ -1,9 +1,7 @@
 using System.CommandLine;
-using System.Text;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Script;
+using AweMultitool.Core.Operations;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -15,8 +13,6 @@ public static class ScriptCommand
 {
     /// <summary>The extensions the five games use for the same container format.</summary>
     private static readonly string[] Extensions = ["*.sb2", "*.sb3", "*.sd2", "*.sbt"];
-
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     public static Command Create()
     {
@@ -65,6 +61,17 @@ public static class ScriptCommand
         return command;
     }
 
+    /// <summary>Decodes each accepted source once and streams merged rows while retaining independent table exports.</summary>
+    /// <param name="input">A single source or the recursively searched source directory.</param>
+    /// <param name="output">Optional decoded text directory.</param>
+    /// <param name="tsv">Optional exact merged TSV destination.</param>
+    /// <param name="json">Optional structured JSON directory.</param>
+    /// <param name="dialogueOnly">Whether to exclude gameplay tables.</param>
+    /// <param name="verbose">Whether to print every accepted line and skipped source.</param>
+    /// <param name="cancellationToken">Cancels during source reads, between sources, serialization and publication.</param>
+    /// <returns>One when an input cannot be read or parsed; otherwise zero. Output failures propagate.</returns>
+    /// <remarks>The local ReadTables iterator reads, reports and independently exports each accepted table before
+    /// lending it to the merged writer, in the existing sorted source order with unchanged relative names.</remarks>
     internal static int Execute(
         string input,
         string? output,
@@ -102,106 +109,107 @@ public static class ScriptCommand
         var skipped = 0;
         var failed = 0;
         var verbs = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var merged = tsv is null ? null : new StringBuilder("file\tkind\tline\ttext\n");
 
-        foreach (var file in files)
+        if (tsv is not null)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            byte[] data;
-            try
-            {
-                data = File.ReadAllBytes(file);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
-                failed++;
-                continue;
-            }
-
-            // Several games install save files under the same extensions as their scripts. The
-            // sniffer turns them away on structure rather than on name, so they are skipped rather
-            // than reported as failures.
-            if (!ScriptTableFile.IsScriptTable(data))
-            {
-                skipped++;
-                if (verbose)
-                {
-                    AnsiConsole.MarkupLine(
-                        $"  [grey]{Markup.Escape(Path.GetFileName(file))} — not a script table[/]");
-                }
-
-                continue;
-            }
-
-            ScriptTable table;
-            try
-            {
-                table = ScriptTableFile.Parse(data, Path.GetFileName(file));
-            }
-            catch (Exception ex) when (ex is InvalidDataException or NotSupportedException)
-            {
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] {Markup.Escape(Path.GetFileName(file))}: {Markup.Escape(ex.Message)}");
-                failed++;
-                continue;
-            }
-
-            if (dialogueOnly && table.Kind != ScriptTableKind.Dialogue)
-            {
-                continue;
-            }
-
-            tables++;
-            lines += table.Lines.Count;
-            if (table.Kind == ScriptTableKind.Dialogue)
-            {
-                dialogue++;
-            }
-            else
-            {
-                CountVerbs(table, verbs);
-            }
-
-            if (verbose)
-            {
-                AnsiConsole.MarkupLine(
-                    $"[green]{Markup.Escape(table.Name)}[/] " +
-                    $"[grey]{table.Kind}, {table.Lines.Count} line(s)[/]");
-                foreach (var line in table.Lines)
-                {
-                    AnsiConsole.MarkupLine($"  [grey]{line.Index,4}[/] {Markup.Escape(line.Text)}");
-                }
-            }
-
-            if (output is not null)
-            {
-                WriteText(table, input, file, output);
-            }
-
-            if (json is not null)
-            {
-                WriteJson(table, input, file, json);
-            }
-
-            merged?.Append(BuildTsv(table, input, file));
+            ScriptTableExport.WriteTsvAsync(tsv, ReadTables(), cancellationToken).GetAwaiter().GetResult();
+            AnsiConsole.MarkupLine($"Wrote [green]{lines}[/] line(s) to {Markup.Escape(tsv)}");
         }
-
-        if (merged is not null)
+        else
         {
-            var directory = Path.GetDirectoryName(Path.GetFullPath(tsv!));
-            if (!string.IsNullOrEmpty(directory))
+            using var tablesToRead = ReadTables().GetEnumerator();
+            while (tablesToRead.MoveNext())
             {
-                Directory.CreateDirectory(directory);
+                // Enumeration performs the independent exports; no merged representation was requested.
             }
-
-            File.WriteAllText(tsv!, merged.ToString());
-            AnsiConsole.MarkupLine($"Wrote [green]{lines}[/] line(s) to {Markup.Escape(tsv!)}");
         }
 
         Report(tables, dialogue, lines, skipped, verbs, verbose);
         return failed > 0 ? 1 : 0;
+
+        // Read and independently export each accepted table before lending it to the merged writer.
+        IEnumerable<(ScriptTable Table, string RelativePath)> ReadTables()
+        {
+            foreach (var file in files)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                ScriptTable table;
+                try
+                {
+                    using var source = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read,
+                        bufferSize: 4096, FileOptions.SequentialScan);
+                    table = ScriptTableFile.ReadWithHash(source, Path.GetFileName(file), cancellationToken).Table;
+                }
+                catch (InvalidDataException)
+                {
+                    // The stream reader applies the sniffer's same count and exact-consumption rules.
+                    // Save files sharing these extensions therefore keep their existing skipped result.
+                    skipped++;
+                    if (verbose)
+                    {
+                        AnsiConsole.MarkupLine(
+                            $"  [grey]{Markup.Escape(Path.GetFileName(file))} — not a script table[/]");
+                    }
+
+                    continue;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+                    failed++;
+                    continue;
+                }
+                catch (NotSupportedException ex)
+                {
+                    AnsiConsole.MarkupLine(
+                        $"[red]Error:[/] {Markup.Escape(Path.GetFileName(file))}: {Markup.Escape(ex.Message)}");
+                    failed++;
+                    continue;
+                }
+
+                if (dialogueOnly && table.Kind != ScriptTableKind.Dialogue)
+                {
+                    continue;
+                }
+
+                tables++;
+                lines += table.Lines.Count;
+                if (table.Kind == ScriptTableKind.Dialogue)
+                {
+                    dialogue++;
+                }
+                else
+                {
+                    CountVerbs(table, verbs);
+                }
+
+                if (verbose)
+                {
+                    AnsiConsole.MarkupLine(
+                        $"[green]{Markup.Escape(table.Name)}[/] " +
+                        $"[grey]{table.Kind}, {table.Lines.Count} line(s)[/]");
+                    foreach (var line in table.Lines)
+                    {
+                        AnsiConsole.MarkupLine($"  [grey]{line.Index,4}[/] {Markup.Escape(line.Text)}");
+                    }
+                }
+
+                if (output is not null)
+                {
+                    ScriptExportOperation.Execute(new ScriptExportRequest(
+                        table, Destination(input, file, output, ".txt")), cancellationToken);
+                }
+
+                if (json is not null)
+                {
+                    ScriptExportOperation.Execute(new ScriptExportRequest(
+                        table, Destination(input, file, json, ".json"), asJson: true), cancellationToken);
+                }
+
+                yield return (table, Relative(input, file));
+            }
+        }
     }
 
     private static void Report(
@@ -251,63 +259,6 @@ public static class ScriptCommand
 
             verbs[verb] = verbs.TryGetValue(verb, out var count) ? count + 1 : 1;
         }
-    }
-
-    private static void WriteText(ScriptTable table, string input, string file, string output)
-    {
-        var destination = Destination(input, file, output, ".txt");
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        File.WriteAllText(destination, table.ToText());
-    }
-
-    private static void WriteJson(ScriptTable table, string input, string file, string output)
-    {
-        var lines = new JsonArray();
-        foreach (var line in table.Lines)
-        {
-            var fields = new JsonArray();
-            foreach (var field in line.Fields)
-            {
-                fields.Add(JsonValue.Create(field));
-            }
-
-            lines.Add(new JsonObject
-            {
-                ["index"] = line.Index,
-                ["text"] = line.Text,
-                ["fields"] = fields
-            });
-        }
-
-        var document = new JsonObject
-        {
-            ["name"] = table.Name,
-            ["kind"] = table.Kind.ToString(),
-            ["lineCount"] = table.Lines.Count,
-            ["lines"] = lines
-        };
-
-        var destination = Destination(input, file, output, ".json");
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        File.WriteAllText(destination, document.ToJsonString(JsonOptions));
-    }
-
-    /// <summary>One row per line, so five games' dialogue lands in a single greppable file.</summary>
-    private static StringBuilder BuildTsv(ScriptTable table, string input, string file)
-    {
-        var relative = Relative(input, file);
-        var builder = new StringBuilder();
-
-        foreach (var line in table.Lines)
-        {
-            builder.Append(relative).Append('\t')
-                .Append(table.Kind).Append('\t')
-                .Append(line.Index).Append('\t')
-                // The text is already tab-separated, so its own tabs would break the columns.
-                .Append(line.Text.Replace('\t', ' ')).Append('\n');
-        }
-
-        return builder;
     }
 
     private static string Destination(string input, string file, string output, string extension)

@@ -14,4 +14,7 @@
 	<ItemGroup>
 		<ProjectReference Include="..\..\src\AweMultitool\AweMultitool.csproj" />
 	</ItemGroup>
+	<ItemGroup>
+		<None Update="Fixtures/native-unlit-placements.ase" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
 </Project>

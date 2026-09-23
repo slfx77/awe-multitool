@@ -28,7 +28,8 @@ public sealed class Gr2TextureCorpusTests(TestPaths paths)
                     raw += encoding == 1 ? 1 : 0;
                     s3tc += encoding == 2 ? 1 : 0;
 
-                    var texture = Gr2TextureDecoder.Decode(source, $"texture{index + 1}");
+                    var texture = Gr2TextureDecoder.Decode(source, $"texture{index + 1}",
+                        cancellationToken: TestContext.Current.CancellationToken);
                     if (encoding is not (1 or 2))
                     {
                         Assert.Null(texture);

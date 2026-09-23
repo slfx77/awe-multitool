@@ -2,6 +2,8 @@ using System.CommandLine;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AweMultitool.Core.Browsing;
+using AweMultitool.Core.Operations;
+using Slfx77.Multitool.Core.Operations;
 
 namespace AweMultitool.CLI;
 
@@ -24,6 +26,13 @@ public static class ArchiveBrowseCommand
     }
 
     /// <summary>Validates all requested identities before writes and reports each export failure independently.</summary>
+    /// <param name="input">The cabinet header or payload path used to open one directly owned source.</param>
+    /// <param name="identities">Exact record identities; duplicates select once and catalog order determines export order.</param>
+    /// <param name="output">The captured export root, or null to report only the selected catalog.</param>
+    /// <param name="standardOutput">Receives the unchanged catalog/export JSON after the complete batch.</param>
+    /// <param name="standardError">Receives selection-validation and whole-operation failure messages.</param>
+    /// <param name="cancellationToken">The command lifetime; cancellation retains committed files and suppresses partial JSON.</param>
+    /// <returns>Zero on success, one on export or source failure, two on invalid selection, or 130 on requested cancellation.</returns>
     internal static async Task<int> ExecuteAsync(string input, IReadOnlyList<string> identities, string? output,
         TextWriter standardOutput, TextWriter standardError, CancellationToken cancellationToken)
     {
@@ -48,19 +57,21 @@ public static class ArchiveBrowseCommand
             var failed = false;
             if (output is not null)
             {
-                foreach (var reference in rows.Select(entry => entry.Reference))
+                var request = new SequentialOperationRequest<CabinetExportItemRequest, CabinetExportItemResult>(
+                    rows.Select(entry => new CabinetExportItemRequest(source, entry.Reference, output)));
+                var results = await AweOperations.ExportOriginalBatchAsync(request, cancellationToken);
+                foreach (var item in results)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    try
+                    if (item.Result.Success is { } result)
                     {
-                        var result = await CabinetExportService.ExportAsync(source, reference, output, cancellationToken);
                         exports.Add(new JsonObject { ["id"] = result.Identity, ["path"] = result.OutputPath,
                             ["bytes"] = result.Length, ["sha256"] = result.Sha256, ["error"] = null });
                     }
-                    catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
+                    else
                     {
                         failed = true;
-                        exports.Add(new JsonObject { ["id"] = reference.Path, ["error"] = ex.Message });
+                        exports.Add(new JsonObject { ["id"] = item.Input.Reference.Path,
+                            ["error"] = item.Result.Failure!.Message });
                     }
                 }
             }

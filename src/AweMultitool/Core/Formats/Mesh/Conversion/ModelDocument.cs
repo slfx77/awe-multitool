@@ -1,3 +1,5 @@
+using Slfx77.Multitool.Core.Models;
+
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
@@ -16,6 +18,22 @@ public sealed class ModelDocument
 
     /// <summary>The exact source identity supplied by the parser, when available; no filename inference is performed.</summary>
     public string? SourceIdentity { get; init; }
+
+    /// <summary>An explicitly selected external animation source, distinct from the model's identity.</summary>
+    public string? AnimationSourceIdentity { get; init; }
+
+    /// <summary>Object-shaped source and explicit compatibility provenance retained by shared scene adaptation.</summary>
+    public string? ExtrasJson { get; set; }
+
+    /// <summary>Requires the explicitly recorded historical export projection when original bone binds have no valid inverse.</summary>
+    /// <remarks>The reader also records provenance and rejects exact native admission through <see cref="NativePreviewLimitations"/>.</remarks>
+    internal bool RequiresLegacyBindExport { get; set; }
+
+    /// <summary>Source behaviors not represented by this document's normalized channels; native admission must report them.</summary>
+    public List<string> NativePreviewLimitations { get; } = [];
+
+    /// <summary>Source-content warnings retained by native previews without rejecting usable geometry or animation.</summary>
+    public List<SceneDiagnostic> Diagnostics { get; } = [];
 
     public List<ModelScene> Scenes { get; } = [];
 

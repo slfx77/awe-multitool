@@ -1,0 +1,71 @@
+{
+  "status": "UNVALIDATED implementation candidate",
+  "baseline": "2cf7118eb64c173697bf0d9f890ef83b2b1a50e0",
+  "sharedPin": "eb9d8000fe93ba901c948268d4da5ee6e54733ed",
+  "authoredSyntheticCases": 25,
+  "staticChecks": {
+    "xamlXmlParsed": true,
+    "localeJsonParsed": true,
+    "newLocaleKeysPresent": [
+      "ThumbnailCache.Clear",
+      "ThumbnailCache.ClearToolTip",
+      "ThumbnailCache.Cleared",
+      "ThumbnailCache.ClearFailed"
+    ],
+    "sharedCacheOwnerUsed": true
+  },
+  "sdkExecuted": false,
+  "testsExecuted": false,
+  "guiExecuted": false,
+  "sourceHashDefinition": "SHA-256 covers actual working-tree bytes; gitBlob covers normalized Git content for exact checkout comparison. No execution receipt is implied.",
+  "sources": [
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "bytes": 19614,
+      "sha256": "f59b7ff5b485e3f988aab5ece69afba7837a72593fd8458da6e8459d0e83e30a",
+      "gitBlob": "e7fba36b7a465abd4a5b457d181d4834d2ae34e8"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml",
+      "bytes": 13559,
+      "sha256": "ca7a68ef452b9c2c67365eb751b5059d97a1fa5e8be60add6606709b13e64651",
+      "gitBlob": "ddfc78e09ef1f7974d893ca9e59aae59533e9f62"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "bytes": 16914,
+      "sha256": "b970ad47637b35c2d3bbc59ad1f1dce1d80bb0fad49db86b057c3e1e4f1b2db4",
+      "gitBlob": "7db7b67f21874f277b9ec2a0ae6466a7e74ea3fc"
+    },
+    {
+      "path": "src/AweMultitool/Resources/en-US.json",
+      "bytes": 18434,
+      "sha256": "4b98be291ea15475ee8f5ec5a6261e885ad7a2ce8b6ddffa754df81a2fc24994",
+      "gitBlob": "c45bd015e3cf8cbc531d6285c20fbee769f116ce"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Canvas/OmtThumbnailProducer.cs",
+      "bytes": 11811,
+      "sha256": "3f3b6405f5e4fe9f830b78b30fc0bc7ef4493e64e23526c3ab408b65d31c3cf2",
+      "gitBlob": "ad297b26b0f41d4e80a957cfabb753db57f05cc1"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmtThumbnailFixture.cs",
+      "bytes": 3719,
+      "sha256": "6bf65bcd7fff7f8f047a7852639929ac6daaf5733f7b97f9cb77cab6f3c2c92c",
+      "gitBlob": "4fbf5e877e417f062d99b71d192a2d27aadf04f5"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmtThumbnailProducerTests.cs",
+      "bytes": 16154,
+      "sha256": "fd4d4536c02cea90b814352e9ebdd89a172bae59eee38c2a6d5598155fbf8c98",
+      "gitBlob": "ce21a0569897abb960d60d1841d5c2331239c13f"
+    }
+  ],
+  "remainingValidation": [
+    "Portable AWT tests and shared cache tests have not executed.",
+    "Windows GUI compilation and publish remain pending.",
+    "Native source replacement, cancellation, cache-clear interaction and immediate language changes require GUI checks.",
+    "Eligibility limits apply to persistence only; legacy uncached decoder allocation limits and noninterruptible decoding/fitting remain unchanged."
+  ]
+}

@@ -5,6 +5,8 @@ using System.Text.Json.Nodes;
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Scene;
+using AweMultitool.Core.Operations;
+using Slfx77.Multitool.Core.IO;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -79,6 +81,16 @@ public static class SceneCommand
         return Execute(input, output, json, grid, null, false, verbose, cancellationToken);
     }
 
+    /// <summary>Runs the existing scene command over ordered input occurrences with one shared cancellation lifetime.</summary>
+    /// <param name="input">A scene, chapter or directory of supported sources.</param>
+    /// <param name="output">Optional destination root for text output.</param>
+    /// <param name="json">Optional destination root for scene JSON.</param>
+    /// <param name="grid">Optional destination root for grid images.</param>
+    /// <param name="render">Optional destination root for composited room images.</param>
+    /// <param name="smallestInFront">Whether depth order places smaller values nearer the camera.</param>
+    /// <param name="verbose">Whether to report individual records instead of only the census.</param>
+    /// <param name="cancellationToken">Cancellation propagated through source reads and shared rendering operations.</param>
+    /// <returns>The existing failed-input exit code, or zero when every source was accepted.</returns>
     internal static int Execute(
         string input,
         string? output,
@@ -101,7 +113,7 @@ public static class SceneCommand
         foreach (var file in Inputs(input))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            run.Read(file);
+            run.Read(file, cancellationToken);
         }
 
         run.Report();
@@ -161,27 +173,94 @@ public static class SceneCommand
 
         private int LayersMissing { get; set; }
 
-        public void Read(string file)
+        /// <summary>Classifies and parses one opened source through bounded reads, preserving its file identity and diagnostics.</summary>
+        /// <param name="file">The original input path used by diagnostics and output layout.</param>
+        /// <param name="cancellationToken">Cancellation before opening and between bounded classification reads.</param>
+        public void Read(string file, CancellationToken cancellationToken)
         {
-            byte[] data;
+            cancellationToken.ThrowIfCancellationRequested();
+            RetainedReadOnlySource? source = null;
             try
             {
-                data = File.ReadAllBytes(file);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
-                Failed++;
-                return;
-            }
+                Stream stream;
+                try
+                {
+                    source = RetainedReadOnlySource.OpenFile(file);
+                    stream = source.OpenRead(0, source.Length, cancellationToken);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    ReportReadFailure(ex);
+                    return;
+                }
 
-            if (ChapterIndex.IsChapterIndex(data) && !SceneFile.IsScene(data))
-            {
-                ReadChapter(data, file);
-                return;
-            }
+                using (stream)
+                {
+                    bool isChapter;
+                    try
+                    {
+                        isChapter = IsChapter(stream, cancellationToken);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        ReportReadFailure(ex);
+                        return;
+                    }
 
-            ReadScene(data, file);
+                    if (isChapter)
+                    {
+                        ReadChapter(stream, file, cancellationToken);
+                        return;
+                    }
+                }
+
+                // The classification cursor is closed before ownership moves to the scene parser.
+                var sceneSource = source;
+                source = null;
+                ReadScene(sceneSource, file, cancellationToken);
+            }
+            finally
+            {
+                source?.Dispose();
+            }
+        }
+
+        /// <summary>Preserves chapter-first classification while inspecting at most the scene's 266-byte opening.</summary>
+        /// <param name="stream">The borrowed readable file stream at its original position.</param>
+        /// <param name="cancellationToken">Cancellation between partial header reads.</param>
+        /// <returns>Whether the exact chapter extent matches and the bounded opening is not a scene.</returns>
+        /// <remarks>The incoming position is restored; neither classification retains the stream or its bytes.</remarks>
+        private static bool IsChapter(Stream stream, CancellationToken cancellationToken)
+        {
+            if (!ChapterIndex.IsChapterIndex(stream, cancellationToken)) return false;
+            var origin = stream.Position;
+            try
+            {
+                Span<byte> header = stackalloc byte[266];
+                var count = 0;
+                while (count < header.Length)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var read = stream.Read(header[count..]);
+                    if (read == 0) break;
+                    count += read;
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                return !SceneFile.IsScene(header[..count]);
+            }
+            finally
+            {
+                stream.Position = origin;
+            }
+        }
+
+        /// <summary>Retains the command's existing unprefixed input I/O diagnostic and failed-file count.</summary>
+        /// <param name="error">The original read or access failure.</param>
+        private void ReportReadFailure(Exception error)
+        {
+            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(error.Message)}");
+            Failed++;
         }
 
         public void Report()
@@ -231,12 +310,17 @@ public static class SceneCommand
             }
         }
 
-        private void ReadScene(byte[] data, string file)
+        /// <summary>Retains a scene source until every requested text, JSON, grid and room output has completed.</summary>
+        /// <param name="source">The already classified source, transferred immediately to the parser even on failure or cancellation.</param>
+        /// <param name="file">The original input path, including its diagnostic filename.</param>
+        /// <param name="cancellationToken">Cancellation during parsing and between requested outputs.</param>
+        /// <remarks>Only source parsing errors use per-file diagnostics; existing output failures keep their caller behavior.</remarks>
+        private void ReadScene(RetainedReadOnlySource source, string file, CancellationToken cancellationToken)
         {
             SceneDocument scene;
             try
             {
-                scene = SceneFile.Parse(data, Path.GetFileName(file));
+                scene = SceneFile.OpenSource(source, Path.GetFileName(file), cancellationToken);
             }
             catch (InvalidDataException ex)
             {
@@ -245,7 +329,14 @@ public static class SceneCommand
                 Failed++;
                 return;
             }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                ReportReadFailure(ex);
+                return;
+            }
 
+            using var documentLifetime = scene;
+            cancellationToken.ThrowIfCancellationRequested();
             Scenes++;
             Records += scene.Records.Count;
             if (scene.IsComplete)
@@ -255,6 +346,7 @@ public static class SceneCommand
 
             foreach (var code in scene.Records.Select(record => record.Code))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 _codes[code] = _codes.TryGetValue(code, out var count) ? count + 1 : 1;
             }
 
@@ -263,30 +355,38 @@ public static class SceneCommand
                 Describe(scene);
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             if (output is not null)
             {
                 Write(Destination(file, output, ".txt"), Text(scene));
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             if (json is not null)
             {
                 Write(Destination(file, json, ".json"), Json(scene).ToJsonString(JsonOptions));
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             if (grid is not null)
             {
                 WriteGrids(scene, file);
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             if (render is not null)
             {
-                RenderRoom(scene, file);
+                RenderRoom(scene, file, cancellationToken);
             }
         }
 
-        /// <summary>Composites one room and writes it beside the others.</summary>
-        private void RenderRoom(SceneDocument scene, string file)
+        /// <summary>Uses the common scene pipeline while preserving CLI depth options, destination rules and counters.</summary>
+        /// <param name="scene">The already-parsed document used by the other requested CLI outputs.</param>
+        /// <param name="file">The original input path used by the CLI relative output policy.</param>
+        /// <param name="cancellationToken">The command lifetime forwarded to common composition and export.</param>
+        private void RenderRoom(SceneDocument scene, string file, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var root = _installRoot.Value;
             var entry = new SceneEntry
             {
@@ -297,13 +397,14 @@ public static class SceneCommand
                 ArtContainer = ArtContainerFor(root, file)
             };
 
-            var art = SceneArtLibrary.ForScene(entry, root);
             var order = smallestInFront
                 ? SceneDepthOrder.SmallestInFront
                 : SceneDepthOrder.LargestInFront;
 
-            var composite = SceneCompositor.Render(scene, art, order);
-            if (!composite.HasBackground && composite.Drawn == 0)
+            var options = new SceneCompositorOptions { DepthOrder = order };
+            var prepared = SceneComposition.Compose(entry, root, scene, options, cancellationToken);
+            var composite = prepared.Composite;
+            if (!SceneExportOperation.HasDrawableArt(composite))
             {
                 return;
             }
@@ -313,9 +414,8 @@ public static class SceneCommand
             LayersMissing += composite.MissingArt;
 
             var destination = Destination(file, render!, ".png");
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            ImageWriter.WritePng(
-                destination, composite.Image.Width, composite.Image.Height, composite.Image.Rgba);
+            SceneExportOperation.Execute(new SceneExportRequest(
+                entry, root, destination, options, prepared, requireDrawableArt: true), cancellationToken);
 
             if (verbose)
             {
@@ -373,12 +473,17 @@ public static class SceneCommand
             return Directory.Exists(input) ? input : Path.GetDirectoryName(input) ?? input;
         }
 
-        private void ReadChapter(byte[] data, string file)
+        /// <summary>Reads owned chapter metadata from the borrowed source before producing the existing CLI output.</summary>
+        /// <param name="stream">The classified chapter source, retained by the surrounding read scope.</param>
+        /// <param name="file">The original path supplying the diagnostic filename and destination.</param>
+        /// <param name="cancellationToken">Cancellation during parsing and between chapter entries.</param>
+        private void ReadChapter(Stream stream, string file, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             ChapterIndex chapter;
             try
             {
-                chapter = ChapterIndex.Parse(data, Path.GetFileName(file));
+                chapter = ChapterIndex.Parse(stream, Path.GetFileName(file), cancellationToken);
             }
             catch (InvalidDataException ex)
             {
@@ -387,7 +492,13 @@ public static class SceneCommand
                 Failed++;
                 return;
             }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                ReportReadFailure(ex);
+                return;
+            }
 
+            cancellationToken.ThrowIfCancellationRequested();
             Chapters++;
             ChapterScenes += chapter.Scenes.Count;
 
@@ -397,17 +508,20 @@ public static class SceneCommand
                     $"[green]{Markup.Escape(chapter.Name)}[/] [grey]{chapter.Scenes.Count} scene(s)[/]");
                 foreach (var entry in chapter.Scenes)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     AnsiConsole.MarkupLine(
                         $"  {(entry.IsStart ? "[yellow]start[/]" : "     ")} " +
                         $"{Markup.Escape(entry.Path)}");
                 }
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             if (output is not null)
             {
                 var builder = new StringBuilder();
                 foreach (var entry in chapter.Scenes)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     builder.Append(entry.IsStart ? "start\t" : "\t").AppendLine(entry.Path);
                 }
 

@@ -135,18 +135,53 @@ public static class LevelAssembler
         return [.. gates];
     }
 
-    public static LevelAssemblyResult Build(string omtPath, LevelAssemblyOptions? options = null)
+    /// <summary>Assembles a level through one retained OMT source and releases its input handles before returning.</summary>
+    /// <param name="omtPath">The container used to resolve its registered entity scenario and companions.</param>
+    /// <param name="options">Layer and entity-resolution options; null uses their existing defaults.</param>
+    /// <param name="cancellationToken">Cancels bounded OMT reads and entity placement.</param>
+    /// <returns>An independently owned scene with the original entity and warning conventions.</returns>
+    public static LevelAssemblyResult Build(string omtPath, LevelAssemblyOptions? options = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(omtPath);
-        return BuildCore(omtPath, FindScenario(omtPath), options);
+        cancellationToken.ThrowIfCancellationRequested();
+        var scenario = FindScenario(omtPath);
+        using var source = OmSceneSource.Open(omtPath, cancellationToken: cancellationToken);
+        return BuildCore(source, scenario, options, cancellationToken);
     }
 
-    /// <summary>Assembles one explicitly selected container/entity scenario.</summary>
-    public static LevelAssemblyResult Build(LevelScenario scenario, LevelAssemblyOptions? options = null)
+    /// <summary>Assembles one explicitly selected container/entity scenario through bounded source reads.</summary>
+    /// <param name="scenario">A registered container/entity pairing.</param>
+    /// <param name="options">Layer and entity-resolution options.</param>
+    /// <param name="cancellationToken">Cancels source reads and entity placement.</param>
+    /// <returns>A scene that owns its converted data independently of the input files.</returns>
+    public static LevelAssemblyResult Build(LevelScenario scenario, LevelAssemblyOptions? options = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scenario);
+        cancellationToken.ThrowIfCancellationRequested();
         scenario = ValidateScenario(scenario);
-        return BuildCore(scenario.ContainerPath, scenario, options);
+        using var source = OmSceneSource.Open(scenario.ContainerPath, cancellationToken: cancellationToken);
+        return BuildCore(source, scenario, options, cancellationToken);
+    }
+
+    /// <summary>Reuses a caller's retained container across scenario exports without reopening or copying it.</summary>
+    /// <param name="source">The borrowed OMT source, which remains open.</param>
+    /// <param name="scenario">A registered pairing for this container, or null for its implicit sole scenario.</param>
+    /// <param name="options">Layer and entity-resolution options.</param>
+    /// <param name="cancellationToken">Cancels bounded reads and entity placement.</param>
+    /// <returns>An independently owned assembled scene.</returns>
+    /// <exception cref="ArgumentException">The supplied scenario belongs to a different container.</exception>
+    public static LevelAssemblyResult Build(OmSceneSource source, LevelScenario? scenario,
+        LevelAssemblyOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        scenario = scenario is null ? FindScenario(source.Path) : ValidateScenario(scenario);
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (scenario is not null && !string.Equals(source.Path, Path.GetFullPath(scenario.ContainerPath), comparison))
+            throw new ArgumentException("The scenario belongs to a different OMT container.", nameof(scenario));
+        return BuildCore(source, scenario, options, cancellationToken);
     }
 
     private static LevelScenario ValidateScenario(LevelScenario scenario)
@@ -168,20 +203,21 @@ public static class LevelAssembler
         return resolved;
     }
 
+    /// <summary>Converts the retained primary geometry and resolves each companion without retaining whole archives.</summary>
     private static LevelAssemblyResult BuildCore(
-        string omtPath, LevelScenario? scenario, LevelAssemblyOptions? options)
+        OmSceneSource source, LevelScenario? scenario, LevelAssemblyOptions? options, CancellationToken cancellationToken)
     {
         options ??= new LevelAssemblyOptions();
-
+        var omtPath = source.Path;
         var name = Path.GetFileNameWithoutExtension(omtPath);
-        var data = File.ReadAllBytes(omtPath);
-        var document = OmSceneBuilder.BuildScene(data, name, options.IncludeCollision);
+        var document = OmSceneBuilder.BuildScene(source, name, options.IncludeCollision,
+            sourceIdentity: omtPath, cancellationToken: cancellationToken);
         var warnings = new List<string>();
 
         string? sky = null;
         if (options.IncludeSky)
         {
-            sky = AddSky(omtPath, scenario?.EntityStem ?? name, document, warnings);
+            sky = AddSky(omtPath, scenario?.EntityStem ?? name, document, warnings, cancellationToken);
         }
 
         var entityPath = scenario?.EntityFilePath;
@@ -199,8 +235,10 @@ public static class LevelAssembler
             };
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         var level = GamFile.Parse(File.ReadAllBytes(entityPath), Path.GetFileName(entityPath));
-        var placer = new EntityPlacer(omtPath, document, options);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var placer = new EntityPlacer(omtPath, document, options, source, cancellationToken);
         foreach (var entity in level.Objects)
         {
             placer.Place(entity);
@@ -232,7 +270,7 @@ public static class LevelAssembler
     ///     runtime; <see cref="GamClassTable" /> carries the daytime default.
     /// </remarks>
     private static string? AddSky(
-        string omtPath, string levelStem, ModelDocument document, List<string> warnings)
+        string omtPath, string levelStem, ModelDocument document, List<string> warnings, CancellationToken cancellationToken)
     {
         var skyName = GamClassTable.ForFile(omtPath).SkyFor(levelStem);
         if (skyName is null)
@@ -250,7 +288,8 @@ public static class LevelAssembler
         ModelDocument skyDocument;
         try
         {
-            skyDocument = OmSceneBuilder.BuildScene(File.ReadAllBytes(skyPath), "sky");
+            using var source = OmSceneSource.Open(skyPath, cancellationToken: cancellationToken);
+            skyDocument = OmSceneBuilder.BuildScene(source, "sky", cancellationToken: cancellationToken);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException)
         {
@@ -300,6 +339,7 @@ public static class LevelAssembler
 
         var textureOffset = target.Textures.Count;
         target.Textures.AddRange(source.Textures);
+        target.Diagnostics.AddRange(source.Diagnostics);
 
         var materialOffset = target.Materials.Count;
         foreach (var material in source.Materials)
@@ -340,7 +380,8 @@ public static class LevelAssembler
                     Vertices = primitive.Vertices,
                     Indices = primitive.Indices,
                     VertexSkin = primitive.VertexSkin,
-                    MorphTargets = primitive.MorphTargets
+                    MorphTargets = primitive.MorphTargets,
+                    ExtrasJson = primitive.ExtrasJson
                 });
             }
 
@@ -532,7 +573,8 @@ public static class LevelAssembler
     ///     Places an entity's visible body: a sprite billboard when the object declares one, and a 3D
     ///     mesh otherwise — resolved through properties first and the class table second.
     /// </summary>
-    private sealed class EntityPlacer(string omtPath, ModelDocument document, LevelAssemblyOptions options)
+    private sealed class EntityPlacer(string omtPath, ModelDocument document, LevelAssemblyOptions options,
+        OmSceneSource primarySource, CancellationToken cancellationToken) : IDisposable
     {
         /// <summary>
         ///     Frames in the atom pickup's idle spin: <c>sprites.omt</c> canvases 0–7, the
@@ -555,7 +597,7 @@ public static class LevelAssembler
         /// <summary>The class table of the game this level belongs to, not whichever shipped first.</summary>
         private readonly GamClassTable _classes = GamClassTable.ForFile(omtPath);
 
-        private readonly Dictionary<string, byte[]?> _databases = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, OmSceneSource?> _databases = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, MeshTemplate?> _meshTemplates = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, SpriteQuad> _quads = new(StringComparer.Ordinal);
         private readonly HashSet<string> _reported = new(StringComparer.Ordinal);
@@ -577,8 +619,10 @@ public static class LevelAssembler
 
         public IReadOnlyList<string> Warnings => _warnings;
 
+        /// <summary>Places a visible entity using the cached templates and retained companion sources.</summary>
         public void Place(GamObject entity)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!PassesStoryGate(entity))
             {
                 return;
@@ -1037,6 +1081,7 @@ public static class LevelAssembler
                 {
                     Name = skin.Name,
                     JointNodeIndices = skin.JointNodeIndices.Select(index => nodeOffset + index).ToArray(),
+                    JointNames = skin.JointNames is null ? null : Array.AsReadOnly(skin.JointNames.ToArray()),
                     InverseBindMatrices = [.. skin.InverseBindMatrices],
                     SkeletonRootNodeIndex = skin.SkeletonRootNodeIndex is { } root
                         ? nodeOffset + root
@@ -1116,6 +1161,7 @@ public static class LevelAssembler
             return best;
         }
 
+        /// <summary>Builds the floor query triangles from bounded primary-source shape reads once per assembly.</summary>
         private List<(Vector3 A, Vector3 B, Vector3 C)> FloorTriangles()
         {
             if (_floorTriangles is not null)
@@ -1126,16 +1172,16 @@ public static class LevelAssembler
             _floorTriangles = [];
             try
             {
-                var data = File.ReadAllBytes(omtPath);
-                foreach (var entry in OmtFile.GetFileList(data))
+                foreach (var entry in primarySource.Entries)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (entry.Directory != OmtFile.ShapeType)
                     {
                         continue;
                     }
 
-                    var shape = OmShapeFile.Parse(
-                        data.AsSpan((int)entry.Offset, (int)entry.Size), entry.Name);
+                    using var payload = primarySource.OpenRead(entry, cancellationToken);
+                    var shape = OmShapeFile.Parse(payload, entry.Name, cancellationToken);
                     AppendFloorTriangles(shape);
                 }
             }
@@ -1147,10 +1193,12 @@ public static class LevelAssembler
             return _floorTriangles;
         }
 
+        /// <summary>Copies only the triangulated source positions required by entity floor placement.</summary>
         private void AppendFloorTriangles(OmShape shape)
         {
             foreach (var corners in shape.Polygons.Select(static polygon => polygon.Vertices))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 for (var i = 1; i + 1 < corners.Length; i++)
                 {
                     _floorTriangles!.Add((
@@ -1506,26 +1554,23 @@ public static class LevelAssembler
             return template;
         }
 
+        /// <summary>Converts one companion shape or scene through its cached directory and bounded leaf streams.</summary>
         private MeshTemplate? BuildShapeTemplate(string database, int chunkId)
         {
-            var container = LoadDatabase(database);
-            if (container is null)
-            {
-                return null;
-            }
-
             try
             {
+                var container = LoadDatabase(database);
+                if (container is null) return null;
                 ModelDocument shapeDocument;
                 if (chunkId < 0)
                 {
                     // No compiled-in id means the class shows the whole container (the camel, the
                     // Yokian ship) — they hold exactly the shapes the object needs.
-                    shapeDocument = OmSceneBuilder.BuildScene(container, database);
+                    shapeDocument = OmSceneBuilder.BuildScene(container, database, cancellationToken: cancellationToken);
                 }
                 else
                 {
-                    var entry = OmtFile.GetFileList(container)
+                    var entry = container.Entries
                         .FirstOrDefault(e => e.Directory == OmtFile.ShapeType && e.Id == chunkId);
                     if (entry is null)
                     {
@@ -1533,12 +1578,12 @@ public static class LevelAssembler
                         return null;
                     }
 
-                    shapeDocument = OmSceneBuilder.BuildShape(container, entry, entry.Name);
+                    shapeDocument = OmSceneBuilder.BuildShape(container, entry, entry.Name, cancellationToken: cancellationToken);
                 }
 
                 return MergeDocument(document, shapeDocument);
             }
-            catch (InvalidDataException ex)
+            catch (Exception ex) when (ex is IOException or InvalidDataException)
             {
                 Warn($"Container '{database}' could not be read: {ex.Message}");
                 return null;
@@ -1624,20 +1669,17 @@ public static class LevelAssembler
             return quad;
         }
 
+        /// <summary>Decodes one retained companion canvas and reuses its quad for subsequent placements.</summary>
         private SpriteQuad BuildQuad(string database, int chunkId, Vector4 tint)
         {
             var missing = new SpriteQuad(-1, 1f);
-
-            var container = LoadDatabase(database);
-            if (container is null)
-            {
-                return missing;
-            }
-
+            OmSceneSource? container;
             ArchiveEntry? entry;
             try
             {
-                entry = OmtFile.GetFileList(container)
+                container = LoadDatabase(database);
+                if (container is null) return missing;
+                entry = container.Entries
                     .FirstOrDefault(e => e.Directory == OmtFile.CanvasType && e.Id == chunkId);
             }
             catch (InvalidDataException ex)
@@ -1655,9 +1697,10 @@ public static class LevelAssembler
             ModelTexture texture;
             try
             {
-                texture = CanvasTexture.Create(container, entry);
+                using var payload = container.OpenRead(entry, cancellationToken);
+                texture = CanvasTexture.Create(payload, entry, cancellationToken);
             }
-            catch (Exception ex) when (ex is InvalidDataException or NotSupportedException)
+            catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or IOException)
             {
                 Warn($"Sprite '{entry.Name}' in '{database}' failed to decode: {ex.Message}");
                 return missing;
@@ -1733,14 +1776,16 @@ public static class LevelAssembler
             };
         }
 
-        private byte[]? LoadDatabase(string fileName)
+        /// <summary>Caches retained companion handles and directory metadata, including unavailable-file results.</summary>
+        private OmSceneSource? LoadDatabase(string fileName)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (_databases.TryGetValue(fileName, out var cached))
             {
                 return cached;
             }
 
-            byte[]? data = null;
+            OmSceneSource? data = null;
             var path = FindSibling(omtPath, fileName);
             if (path is null)
             {
@@ -1750,7 +1795,7 @@ public static class LevelAssembler
             {
                 try
                 {
-                    data = File.ReadAllBytes(path);
+                    data = OmSceneSource.Open(path, cancellationToken: cancellationToken);
                 }
                 catch (IOException ex)
                 {
@@ -1760,6 +1805,13 @@ public static class LevelAssembler
 
             _databases[fileName] = data;
             return data;
+        }
+
+        /// <summary>Releases retained companion handles after all converted data has become independently owned.</summary>
+        public void Dispose()
+        {
+            foreach (var source in _databases.Values) source?.Dispose();
+            _databases.Clear();
         }
 
         /// <summary>Records a warning once. A missing database would otherwise repeat per entity.</summary>

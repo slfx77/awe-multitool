@@ -1,3 +1,5 @@
+using Slfx77.Multitool.Core.Models;
+
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
 public sealed class ModelTexture
@@ -6,6 +8,9 @@ public sealed class ModelTexture
 
     /// <summary>Already-encoded PNG. Nothing downstream sees raw pixels.</summary>
     public required byte[] PngBytes { get; init; }
+
+    /// <summary>Authored lower mip levels in source order; the existing PNG remains level zero and extraction's output.</summary>
+    public IReadOnlyList<SceneImageMipLevel> MipLevels { get; init; } = [];
 
     /// <summary>Source chunk id, used to deduplicate textures shared across materials.</summary>
     public int SourceChunkId { get; init; } = -1;

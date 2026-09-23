@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "reviewedUtc": "2026-09-14T11:44:10.834371+00:00",
+  "baselineCommit": "c38f542ac92c2fa44820ffe7cfcaa86d7eead8fc",
+  "scope": "Five existing AWE inspector selectors use the shared native responsive implementation. Scene layer checkboxes expose their existing display names and source-offset summaries to accessibility. No application C# or processing changes.",
+  "files": [
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml",
+      "sha256": "91cbba62942188b5fa87b274461b01c01cd9bcd4423425958b26e05988894a08",
+      "lfSha256": "d4933790ce8b6fa6602bea8d32bee4ab7fd786a658829f81f5bb7226c0545449",
+      "bytes": 11424,
+      "baselineGitBlobLfSha256": "23737ed9da71a6773f6bed8f667123491fbfe1ae0b4ce1d45a3edde4b7835511",
+      "existingNamedControlsRetained": 38,
+      "onlyChanges": [
+        "PanelSelector type uses shared ResponsiveSelectorBar"
+      ]
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/Gen4Tab.xaml",
+      "sha256": "aa64cc05ddb952e3b5c7f1fe2ada7bc9b19146d7f7fa0cc9ca48c9459078d5da",
+      "lfSha256": "93fdaadc716e1c1c668d84185afef203594cff2c2f3ce7d602828960e9695ea7",
+      "bytes": 9067,
+      "baselineGitBlobLfSha256": "1fcd18e51678c6faae7eb054f14fb540266ff34ee42ccd2c04c67a39343f74f4",
+      "existingNamedControlsRetained": 27,
+      "onlyChanges": [
+        "PanelSelector type uses shared ResponsiveSelectorBar"
+      ]
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScenesTab.xaml",
+      "sha256": "774c09e39f3a518fac94429fecdcf76bd2187055f3ea81b7b156988bb0c2a13a",
+      "lfSha256": "d3b69030dc957f5710e3bab8e82769a80481ba28ff34cff5ff7183075eff9599",
+      "bytes": 12701,
+      "baselineGitBlobLfSha256": "de911267e34b046355bb243e278fa4c1918ef0e1c3885776377082ab9d8a4ae8",
+      "existingNamedControlsRetained": 35,
+      "onlyChanges": [
+        "PanelSelector type uses shared ResponsiveSelectorBar",
+        {
+          "property": "AutomationProperties.Name",
+          "binding": "{x:Bind DisplayName}"
+        },
+        {
+          "property": "AutomationProperties.HelpText",
+          "binding": "{x:Bind Summary}"
+        }
+      ]
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml",
+      "sha256": "53b31ffcf90c30d037ef6f6f1ffd631f7db69199a7ea4bfd79d3ee47d9ae9c55",
+      "lfSha256": "48f6d1c76833a007dd3b5ef2e6a80c567f9e60ef30666a333af535cee48a61d7",
+      "bytes": 12477,
+      "baselineGitBlobLfSha256": "b2a862af2b9aeed6635405391ef742ce47c1c2123a1d189eb39a308e1e2b095c",
+      "existingNamedControlsRetained": 35,
+      "onlyChanges": [
+        "PanelSelector type uses shared ResponsiveSelectorBar"
+      ]
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml",
+      "sha256": "1b97e43aee20b02dfca0a84c77ceccc4eb2652a697ea879a47c3908c377a0866",
+      "lfSha256": "f4212caee64e21511c4f7d4c51730554b01038230892c0ea112419d2a7c30b0e",
+      "bytes": 12695,
+      "baselineGitBlobLfSha256": "8c24f98067f787776083356872ce858164de34892f0ba9dd32e1171ec3882777",
+      "existingNamedControlsRetained": 33,
+      "onlyChanges": [
+        "PanelSelector type uses shared ResponsiveSelectorBar"
+      ]
+    }
+  ],
+  "changedAuthoredCallables": [],
+  "contract": "The Shared UserControl hosts a literal stock SelectorBar. Preserve its native item instances, x:Name values, selection handlers, localization bindings and default fonts. Items/SelectedItem/event subscriptions forward to that native child, including its SelectorBar sender. Allow additional rows at narrow widths. Layer row identities and Click-driven recomposition are unchanged.",
+  "sourceChecks": [
+    "All five XML files parse.",
+    "Existing named controls and their attributes are identical.",
+    "After reversing only the stated selector type and two Scenes bindings, parsed XML is identical to the baseline.",
+    "No C# callable changes; earlier callable review source hashes remain applicable.",
+    "Independent review confirms all five SelectionChanged handlers require SelectorBar sender and read sender.SelectedItem; the Shared event forwards that native sender unchanged. No subtype casts, SelectedItem dependency-property bindings or sender identity comparisons exist in these consumers."
+  ],
+  "ownership": "The existing retained panels and content remain application window-owned. The Shared responsive host owns one literal native SelectorBar, configures its native layout and forwards item/selection APIs. It does not create a second selection owner or replace source, preview, navigation, localization or playback owners.",
+  "limitations": [
+    "This source review is not native or screenshot acceptance.",
+    "Shared native probe must verify actual full item/text layout, including scaled fonts; UIA clipped bounds alone are insufficient.",
+    "Existing inspector bodies and domain strings retain their separately recorded acceptance gaps."
+  ],
+  "validation": {
+    "buildRun": false,
+    "nativeGuiRun": false
+  },
+  "license": "Existing AWE XAML terms unchanged; no copied third-party templates."
+}

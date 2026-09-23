@@ -24,21 +24,28 @@ public static class SceneCatalog
     public static readonly ImmutableArray<string> Extensions =
         [".scn", ".scn3", ".stoo", ".sb4", ".sb5"];
 
-    /// <summary>Every scene under a root, in path order.</summary>
+    /// <summary>Every scene under a root, in path order, without reading scene or art payloads.</summary>
+    /// <param name="root">The original installation root used for relative paths and companion lookup.</param>
+    /// <param name="cancellationToken">Cancellation observed before lookup, during directory enumeration and after sorting.</param>
+    /// <returns>Original scene occurrences in ordinal case-insensitive path order, or no entries for a missing root.</returns>
+    /// <exception cref="ArgumentNullException">The root is null.</exception>
+    /// <exception cref="OperationCanceledException">The source lifetime is canceled, including for empty or missing roots.</exception>
     public static IReadOnlyList<SceneEntry> Scan(string root, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(root);
+        cancellationToken.ThrowIfCancellationRequested();
         if (!Directory.Exists(root))
         {
             return [];
         }
 
-        var art = FindSceneArt(root);
+        var art = FindSceneArt(root, cancellationToken);
         var entries = new List<SceneEntry>();
 
-        foreach (var file in Files(root, Extensions))
+        foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (!IsSceneExtension(file)) continue;
             var stem = Path.GetFileNameWithoutExtension(file);
             var generation = GenerationOf(file);
 
@@ -54,6 +61,8 @@ public static class SceneCatalog
             });
         }
 
+        entries.Sort(static (left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.Path, right.Path));
+        cancellationToken.ThrowIfCancellationRequested();
         return entries;
     }
 
@@ -101,11 +110,19 @@ public static class SceneCatalog
     ///     <c>eotm/sceneart</c> against <c>bfbb/Sceneart</c> — and a hardcoded spelling silently finds
     ///     nothing on one of them.
     /// </summary>
-    private static string? FindSceneArt(string root)
+    /// <param name="root">The installation whose immediate children are inspected.</param>
+    /// <param name="cancellationToken">Cancellation checked for every directory, including directories with no art.</param>
+    /// <returns>The first case-insensitive Sceneart child, or null when none exists.</returns>
+    private static string? FindSceneArt(string root, CancellationToken cancellationToken)
     {
-        return Directory.EnumerateDirectories(root).FirstOrDefault(directory =>
-            string.Equals(
-                Path.GetFileName(directory), SceneArtDirectory, StringComparison.OrdinalIgnoreCase));
+        foreach (var directory in Directory.EnumerateDirectories(root))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.Equals(Path.GetFileName(directory), SceneArtDirectory, StringComparison.OrdinalIgnoreCase))
+                return directory;
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return null;
     }
 
     private static string? ContainerFor(string artDirectory, string stem)

@@ -9,7 +9,7 @@ namespace AweMultitool.Core.Browsing;
 /// <summary>Browses exact InstallShield records without extracting the complete installation.</summary>
 public sealed class InstallShieldAssetSource : IAssetSource
 {
-    /// <summary>Bounds each stored and decoded allocation made by the existing cabinet reader.</summary>
+    /// <summary>Preserves browsing's maximum stored and decoded entry sizes independently of streaming memory use.</summary>
     public const long MaximumEntryBytes = 256L * 1024 * 1024;
     /// <summary>Bounds the header allocation before the native file-table parser is invoked.</summary>
     public const long MaximumHeaderBytes = 16L * 1024 * 1024;
@@ -81,10 +81,15 @@ public sealed class InstallShieldAssetSource : IAssetSource
     public StringComparer PathComparer => StringComparer.Ordinal;
 
     /// <summary>Returns the exact record for a reference from this source, rejecting foreign or invented identities.</summary>
+    /// <param name="reference">The source and record-path identity emitted by this cabinet catalog.</param>
+    /// <returns>The retained descriptor for the exact original record.</returns>
+    /// <exception cref="NotSupportedException">The reference supplies an unsupported occurrence token.</exception>
     public CabinetCatalogEntry GetEntry(AssetReference reference)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(reference);
+        if (reference.OccurrenceId is not null)
+            throw new NotSupportedException("This cabinet source does not support occurrence-qualified asset references.");
         if (!StringComparer.Ordinal.Equals(reference.SourceId, Id) ||
             !_byIdentity.TryGetValue(reference.Path, out var entry))
             throw new ArgumentException("The reference does not identify a record in this cabinet.", nameof(reference));
@@ -109,7 +114,9 @@ public sealed class InstallShieldAssetSource : IAssetSource
         await Task.CompletedTask.ConfigureAwait(false);
     }
 
-    /// <summary>Decodes one bounded record under a serialized reader and returns caller-owned independent bytes.</summary>
+    /// <summary>Opens one sequential record with an independent caller-owned file handle and bounded decoding.</summary>
+    /// <remarks>The 256 MiB browsing policy remains unchanged. Returned streams survive source retirement,
+    /// retain the supplied cancellation token, and verify snapshot stamps before reporting complete output.</remarks>
     public async ValueTask<Stream> OpenReadAsync(AssetReference reference, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -122,15 +129,24 @@ public sealed class InstallShieldAssetSource : IAssetSource
                 ?? throw new FileNotFoundException($"Cabinet volume {entry.Volume} is absent.");
             VerifyUnchanged(HeaderPath);
             VerifyUnchanged(volume);
-            var bytes = await Task.Run(() => _cabinet.ReadEntry(entry.Descriptor), cancellationToken).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-            VerifyUnchanged(volume);
-            return new MemoryStream(bytes, writable: false);
+            var stream = _cabinet.OpenEntry(entry.Descriptor, () =>
+            {
+                VerifyUnchanged(HeaderPath);
+                VerifyUnchanged(volume);
+            }, cancellationToken);
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                VerifyUnchanged(HeaderPath);
+                VerifyUnchanged(volume);
+                return stream;
+            }
+            catch { await stream.DisposeAsync().ConfigureAwait(false); throw; }
         }
         finally { _readGate.Release(); }
     }
 
-    /// <summary>Closes owned volume handles after active reads finish; previously returned memory streams remain usable.</summary>
+    /// <summary>Retires new stream admission; already returned streams retain their own file handles until disposed.</summary>
     public async ValueTask DisposeAsync()
     {
         await _readGate.WaitAsync().ConfigureAwait(false);

@@ -2,6 +2,7 @@ using System.Numerics;
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Bink;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Core.Formats.Granny;
 
@@ -75,14 +76,42 @@ public static class GrnModelBuilder
     /// <param name="animate">
     ///     When set and the file is self-contained — it carries its own animation tracks, one per bone
     ///     alongside the mesh — the model plays that animation. A model whose animations live in separate
-    ///     sibling files stays at its bind pose: retargeting one skeleton's clip onto another cannot be done
-    ///     correctly without the bone names this format does not record, so it is not attempted.
+    ///     sibling files stays at its bind pose unless the explicit two-file overload is used.
     /// </param>
+    /// <param name="sourceIdentity">Optional exact source identity supplied by a file/session owner.</param>
     public static ModelDocument? Build(
         GrannyFile grn,
         string name,
         Func<string, ModelTexture?>? resolveTexture = null,
-        bool animate = false)
+        bool animate = false,
+        string? sourceIdentity = null) =>
+        BuildCore(grn, name, resolveTexture, animate, sourceIdentity, null, null);
+
+    /// <summary>Builds the model with one explicitly selected Granny 1 clip using authored bone identities and absolute channels.</summary>
+    /// <param name="grn">The source of geometry, hierarchy, skin palettes and inverse binds.</param>
+    /// <param name="animation">The separately selected source of animation controls and bone metadata.</param>
+    /// <param name="name">The model display name, independent of the selected clip label.</param>
+    /// <param name="resolveTexture">The existing model texture resolver; animation files do not replace model art.</param>
+    /// <param name="sourceIdentity">The exact model identity retained for inspection.</param>
+    /// <param name="animationSourceIdentity">The exact separate animation identity retained for inspection and export.</param>
+    /// <returns>The skinned animated model, or null when the model has no drawable geometry.</returns>
+    /// <exception cref="InvalidDataException">The clip or its name/hierarchy binding is malformed or incompatible.</exception>
+    public static ModelDocument? Build(GrannyFile grn, GrannyFile animation, string name,
+        Func<string, ModelTexture?>? resolveTexture = null, string? sourceIdentity = null,
+        string? animationSourceIdentity = null)
+    {
+        ArgumentNullException.ThrowIfNull(animation);
+        return BuildCore(grn, name, resolveTexture, false, sourceIdentity, animation, animationSourceIdentity);
+    }
+
+    /// <summary>Builds existing geometry and bind transforms before attaching the selected self-contained or external clip.</summary>
+    /// <param name="grn">The model's parsed source.</param><param name="name">The model label.</param>
+    /// <param name="resolveTexture">The model's external art resolver.</param><param name="animate">Whether to use the model's own clip.</param>
+    /// <param name="sourceIdentity">The model provenance.</param><param name="animation">An explicit external clip, or null.</param>
+    /// <param name="animationSourceIdentity">The separate clip provenance.</param>
+    /// <returns>A fully prepared document, or null when geometry is absent.</returns>
+    private static ModelDocument? BuildCore(GrannyFile grn, string name, Func<string, ModelTexture?>? resolveTexture,
+        bool animate, string? sourceIdentity, GrannyFile? animation, string? animationSourceIdentity)
     {
         ArgumentNullException.ThrowIfNull(grn);
         var body = grn.Body;
@@ -97,8 +126,13 @@ public static class GrnModelBuilder
             return null;
         }
 
-        var document = new ModelDocument { Name = name };
-        var (skin, rootBone, restTrs) = BuildSkeleton(document, bones);
+        var document = new ModelDocument
+        {
+            Name = name, SourceKind = ModelSourceKind.Granny1, SourceIdentity = sourceIdentity,
+            AnimationSourceIdentity = animationSourceIdentity
+        };
+        var identities = GrnSkeletonIdentityMap.Read(body, bones.Length);
+        var (skin, rootBone, restTrs) = BuildSkeleton(document, bones, identities?.BoneNames);
         document.Skins.Add(skin);
 
         BuildMaterials(document, sources.Materials, sources.Textures, resolveTexture);
@@ -141,9 +175,16 @@ public static class GrnModelBuilder
         document.Scenes.Add(scene);
         document.ApplyTextureWrapFromUvBounds();
 
-        if (animate)
+        if (animation is not null)
         {
-            AttachSelfAnimation(document, restTrs, grn, name);
+            var clip = GrnAnimation.Decode(animation, Path.GetFileNameWithoutExtension(animation.Name))
+                ?? throw new InvalidDataException("The selected Granny 1 source has no usable animation clip.");
+            var mapping = GrnExternalAnimationBinding.Resolve(grn, animation, clip);
+            AttachAnimation(document, restTrs, clip, mapping, bindRelative: false);
+        }
+        else if (animate)
+        {
+            AttachSelfAnimation(document, restTrs, grn, name, identities);
         }
 
         document.RecomputeTriangleCount();
@@ -580,7 +621,7 @@ public static class GrnModelBuilder
         return true;
     }
 
-    private static string? ReadMetadataString(
+    internal static string? ReadMetadataString(
         GrannySection body, int objectIndex, string[] strings, string key)
     {
         var properties = DescendantIndices(body, objectIndex, MetadataProperty);
@@ -618,7 +659,7 @@ public static class GrnModelBuilder
         return result;
     }
 
-    private static bool TryDirectChildrenOfCode(
+    internal static bool TryDirectChildrenOfCode(
         GrannySection body, int parentCode, int childCode, out int[] children)
     {
         children = [];
@@ -629,7 +670,7 @@ public static class GrnModelBuilder
         return parents.Length == 1 && TryDirectChildren(body, parents[0].index, childCode, out children);
     }
 
-    private static bool TryDirectChildren(
+    internal static bool TryDirectChildren(
         GrannySection body, int parentIndex, int childCode, out int[] children)
     {
         children = [];
@@ -691,10 +732,15 @@ public static class GrnModelBuilder
         return [.. result];
     }
 
+    /// <summary>Preserves authored binds with split rotation/translation and scale/shear nodes, retaining optional source joint names.</summary>
+    /// <param name="document">The owned model receiving indexed skeleton nodes.</param>
+    /// <param name="bones">The source's complete ordered 0506 records.</param>
+    /// <param name="jointNames">Optional authored names parallel to the source bone palette; copied independently.</param>
+    /// <returns>The skin palette, selected root and authored transform components used by animation binding.</returns>
     private static (ModelSkin Skin, int RootBone, ModelTrs[] Trs) BuildSkeleton(
-        ModelDocument document, GrannyRecord[] bones)
+        ModelDocument document, GrannyRecord[] bones, IReadOnlyList<string>? jointNames)
     {
-        var (scaleShear, world, parent, trs) = ReadBones(bones);
+        var (scaleShear, world, parent, trs, legacyScaleShear, legacyWorld) = ReadBones(bones);
 
         // A Granny local transform is scale/shear * rotation * translation. glTF cannot animate a
         // matrix node, so split each bone into an animated rotation/translation node and a static
@@ -712,7 +758,9 @@ public static class GrnModelBuilder
         for (var b = 0; b < bones.Length; b++)
         {
             scaleShearNode[b] = document.Nodes.Count;
-            document.Nodes.Add(new ModelNode { Name = $"bone{b}_scaleShear", Transform = scaleShear[b] });
+            document.Nodes.Add(new ModelNode { Name = $"bone{b}_scaleShear", Transform = scaleShear[b],
+                LegacyExportTransform = legacyScaleShear is not null && legacyScaleShear[b] != scaleShear[b]
+                    ? legacyScaleShear[b] : null });
             document.Nodes[b].ChildNodeIndices.Add(scaleShearNode[b]);
         }
 
@@ -725,31 +773,43 @@ public static class GrnModelBuilder
         }
 
         var inverseBind = new Matrix4x4[bones.Length];
+        var legacyInverseBind = legacyWorld is null ? null : new Matrix4x4[bones.Length];
         var joints = new int[bones.Length];
         for (var b = 0; b < bones.Length; b++)
         {
             joints[b] = scaleShearNode[b];
-            inverseBind[b] = Matrix4x4.Invert(world[b], out var inverse) ? inverse : Matrix4x4.Identity;
+            // Preserve the exact affine column rather than rounding M44 through a 4x4 cofactor inverse.
+            inverseBind[b] = SceneAffineTransform.TryInvert(world[b], out var inverse) ? inverse : Matrix4x4.Identity;
+            if (legacyInverseBind is not null)
+                legacyInverseBind[b] = SceneAffineTransform.TryInvert(legacyWorld![b], out var legacyInverse)
+                    ? legacyInverse : Matrix4x4.Identity;
         }
 
         var rootBone = Array.FindIndex(parent, p => p < 0);
         var skin = new ModelSkin
         {
             Name = "skeleton",
+            JointNames = jointNames is null ? null : Array.AsReadOnly(jointNames.ToArray()),
             JointNodeIndices = joints,
             InverseBindMatrices = inverseBind,
+            LegacyExportInverseBindMatrices = legacyInverseBind is not null &&
+                !legacyInverseBind.AsSpan().SequenceEqual(inverseBind) ? legacyInverseBind : null,
             SkeletonRootNodeIndex = rootBone < 0 ? 0 : rootBone
         };
         return (skin, rootBone < 0 ? 0 : rootBone, trs);
     }
 
-    /// <summary>Reads the bind pose: each bone's local matrix, its world matrix, its parent, and its TRS.</summary>
-    private static (Matrix4x4[] ScaleShear, Matrix4x4[] World, int[] Parent, ModelTrs[] Trs) ReadBones(
+    /// <summary>Reads exact bind transforms and separately retains the historical export approximation when needed.</summary>
+    /// <param name="bones">Validated source bone payloads in authored index order.</param>
+    /// <returns>Original local/world transforms, parents and animated TRS, plus optional compatibility matrices.</returns>
+    private static (Matrix4x4[] ScaleShear, Matrix4x4[] World, int[] Parent, ModelTrs[] Trs,
+        Matrix4x4[]? LegacyScaleShear, Matrix4x4[]? LegacyWorld) ReadBones(
         GrannyRecord[] bones)
     {
         var scaleShear = new Matrix4x4[bones.Length];
         var local = new Matrix4x4[bones.Length];
-        var world = new Matrix4x4[bones.Length];
+        Matrix4x4[]? legacyScaleShear = null;
+        Matrix4x4[]? legacyLocal = null;
         var parent = new int[bones.Length];
         var trs = new ModelTrs[bones.Length];
 
@@ -764,81 +824,104 @@ public static class GrnModelBuilder
             var orientation = NormalizeOrIdentity(new Quaternion(
                 LittleEndian.F32(span, 16), LittleEndian.F32(span, 20),
                 LittleEndian.F32(span, 24), LittleEndian.F32(span, 28)));
-            scaleShear[b] = TrsRepresentable(new Matrix4x4(
+            scaleShear[b] = new Matrix4x4(
                 LittleEndian.F32(span, 32), LittleEndian.F32(span, 36), LittleEndian.F32(span, 40), 0,
                 LittleEndian.F32(span, 44), LittleEndian.F32(span, 48), LittleEndian.F32(span, 52), 0,
                 LittleEndian.F32(span, 56), LittleEndian.F32(span, 60), LittleEndian.F32(span, 64), 0,
-                0, 0, 0, 1));
+                0, 0, 0, 1);
 
             // Compose scale-shear, then orientation, then position (row-vector convention).
             local[b] = scaleShear[b] * Matrix4x4.CreateFromQuaternion(orientation) *
                        Matrix4x4.CreateTranslation(position);
             trs[b] = new ModelTrs(position, orientation, Vector3.One);
-        }
-
-        // Parent records are usually before their children, but the indices define the hierarchy;
-        // do not make file order an undocumented correctness requirement.
-        var state = new byte[bones.Length];
-        for (var b = 0; b < bones.Length; b++)
-        {
-            ResolveWorld(b);
-        }
-
-        return (scaleShear, world, parent, trs);
-
-        Matrix4x4 ResolveWorld(int bone)
-        {
-            if (state[bone] == 2)
+            var legacy = GrannyBindCompatibility.ScaleShear(scaleShear[b]);
+            if (legacy != scaleShear[b])
             {
-                return world[bone];
+                legacyScaleShear ??= (Matrix4x4[])scaleShear.Clone();
+                legacyLocal ??= (Matrix4x4[])local.Clone();
             }
-
-            if (state[bone] == 1)
+            if (legacyScaleShear is not null)
             {
-                return local[bone]; // malformed cycle: stop it at the repeated node
+                legacyScaleShear[b] = legacy;
+                legacyLocal![b] = legacy * Matrix4x4.CreateFromQuaternion(orientation) *
+                                  Matrix4x4.CreateTranslation(position);
             }
-
-            state[bone] = 1;
-            var p = parent[bone];
-            world[bone] = (uint)p < (uint)bones.Length
-                ? local[bone] * ResolveWorld(p)
-                : local[bone];
-            state[bone] = 2;
-            return world[bone];
         }
+
+        return (scaleShear, ResolveWorldTransforms(local, parent), parent, trs, legacyScaleShear,
+            legacyLocal is null ? null : ResolveWorldTransforms(legacyLocal, parent));
     }
 
-    /// <summary>
-    ///     A glTF node transform must decompose to translation, rotation and axis-aligned scale — it cannot
-    ///     carry shear. Granny's scale-shear is a symmetric stretch: its diagonal is the per-axis scale and
-    ///     the off-diagonal is a shear the engine applies with the raw matrix. When the matrix will not
-    ///     decompose, keep the diagonal scale and drop the shear. The bind pose is unaffected — a bone's bind
-    ///     joint matrix is the identity for any consistent bind, so the mesh shows exactly as authored — and
-    ///     no animated model in the corpus carries shear, so animation is unchanged; only a static export
-    ///     (SBWet_Model) loses a shear glTF could never have represented, in exchange for exporting at all.
-    /// </summary>
-    private static Matrix4x4 TrsRepresentable(Matrix4x4 scaleShear)
+    /// <summary>Resolves the source hierarchy identically for exact binds and the separate compatibility projection.</summary>
+    /// <param name="local">One local transform per source bone.</param>
+    /// <param name="parent">Source parent identities, including existing malformed-parent handling.</param>
+    /// <returns>World transforms retaining the existing repeated-node cutoff for malformed cycles.</returns>
+    private static Matrix4x4[] ResolveWorldTransforms(Matrix4x4[] local, int[] parent)
     {
-        if (Matrix4x4.Decompose(scaleShear, out _, out _, out _))
+        // Parent records are usually before their children, but the indices define the hierarchy;
+        // do not make file order an undocumented correctness requirement.
+        var world = new Matrix4x4[local.Length];
+        var state = new byte[local.Length];
+        for (var b = 0; b < local.Length; b++)
         {
-            return scaleShear;
+            ResolveWorld(b, local, parent, world, state);
         }
 
-        var diagonal = Matrix4x4.CreateScale(scaleShear.M11, scaleShear.M22, scaleShear.M33);
-        return Matrix4x4.Decompose(diagonal, out _, out _, out _) ? diagonal : Matrix4x4.Identity;
+        return world;
+    }
+
+    /// <summary>Resolves a bone after its parent while retaining the existing repeated-node cycle cutoff.</summary>
+    /// <param name="bone">The source bone index to resolve.</param>
+    /// <param name="local">Original or explicitly projected local matrices.</param>
+    /// <param name="parent">Source parent indices, including malformed references.</param>
+    /// <param name="world">World-matrix cache populated during traversal.</param>
+    /// <param name="state">Per-bone states: unseen, visiting or complete.</param>
+    /// <returns>The cached or newly composed world matrix.</returns>
+    private static Matrix4x4 ResolveWorld(int bone, Matrix4x4[] local, int[] parent, Matrix4x4[] world, byte[] state)
+    {
+        if (state[bone] == 2)
+        {
+            return world[bone];
+        }
+
+        if (state[bone] == 1)
+        {
+            return local[bone]; // malformed cycle: stop it at the repeated node
+        }
+
+        state[bone] = 1;
+        var p = parent[bone];
+        world[bone] = (uint)p < (uint)local.Length
+            ? local[bone] * ResolveWorld(p, local, parent, world, state)
+            : local[bone];
+        state[bone] = 2;
+        return world[bone];
     }
 
     /// <summary>
     ///     Plays a self-contained file's own animation: such a file carries one <c>0x1204</c> track per bone
     ///     beside the mesh. The tracks are <em>not</em> in bone order, though — track <c>k</c> does not drive
-    ///     bone <c>k</c>. Each track's first transform is its bone's bind fingerprint (usually exact, with a
-    ///     few small authored gaps), so every bone is matched to the closest track start. Rotation alone is
-    ///     often ambiguous (many helper bones use the identity quaternion), so the first translation
-    ///     participates and the complete one-to-one assignment is solved globally. The curves are applied
-    ///     relative to their first key so a clip that starts just off bind remains continuous with the
-    ///     mesh's authored pose.
+    ///     bone <c>k</c>. Valid C02 and B00 references resolve track header IDs to exact bone identities.
+    ///     Sources with no C02 table retain the existing global first-transform fingerprint assignment as
+    ///     a compatibility fallback. Malformed present tables never select that fallback. Rotation and
+    ///     translation remain bind-relative; scale/shear targets the existing raw child.
     /// </summary>
-    private static void AttachSelfAnimation(ModelDocument document, ModelTrs[] rest, GrannyFile grn, string name)
+    /// <param name="document">The skinned model with the builder's RT-parent and matrix-child hierarchy.</param>
+    /// <param name="rest">The bind TRS values indexed by source bone.</param>
+    /// <param name="grn">The self-contained source supplying one track per bone.</param>
+    /// <param name="name">The clip name retained for native playback and export.</param>
+    internal static void AttachSelfAnimation(ModelDocument document, ModelTrs[] rest, GrannyFile grn, string name)
+        => AttachSelfAnimation(document, rest, grn, name,
+            grn.Body is { } body ? GrnSkeletonIdentityMap.Read(body, rest.Length) : null);
+
+    /// <summary>Attaches the source's own clip using object identities or the preserved absent-table compatibility path.</summary>
+    /// <param name="document">The existing split-joint model.</param>
+    /// <param name="rest">Bind transforms in source bone order.</param>
+    /// <param name="grn">The same file supplying animation channels.</param>
+    /// <param name="name">The retained clip label.</param>
+    /// <param name="identities">The decoded map, or null only when the file contains no C02 table.</param>
+    private static void AttachSelfAnimation(ModelDocument document, ModelTrs[] rest, GrannyFile grn, string name,
+        GrnSkeletonIdentityMap? identities)
     {
         var clip = GrnAnimation.Decode(grn, name);
         if (clip is null || clip.Tracks.Count != rest.Length)
@@ -846,8 +929,20 @@ public static class GrnModelBuilder
             return; // not self-contained — the tracks do not line up one per bone with this skeleton
         }
 
-        var trackOfBone = MatchTracksToBones(rest, clip.Tracks);
-        var animation = new ModelSkeletalAnimation { Name = name, Duration = clip.Duration };
+        var trackOfBone = identities?.MatchTracks(clip) ?? MatchTracksToBones(rest, clip.Tracks);
+        AttachAnimation(document, rest, clip, trackOfBone, bindRelative: true);
+    }
+
+    /// <summary>Publishes resolved channels on the existing split joints without changing skin weights, hierarchy or inverse binds.</summary>
+    /// <param name="document">The model owning the original RT-parent and raw scale/shear-child nodes.</param>
+    /// <param name="rest">Model rest values in source bone order.</param><param name="clip">The decoded selected clip.</param>
+    /// <param name="trackOfBone">Validated track indices, with -1 retaining an unmatched model bone's rest channels.</param>
+    /// <param name="bindRelative">The historical self-contained policy; external clips instead retain absolute authored controls.</param>
+    /// <remarks>External first keys define the selected pose and are never subtracted or replaced with the model bind pose.</remarks>
+    private static void AttachAnimation(ModelDocument document, ModelTrs[] rest, GrnClip clip,
+        int[] trackOfBone, bool bindRelative)
+    {
+        var animation = new ModelSkeletalAnimation { Name = clip.Name, Duration = clip.Duration };
         for (var bone = 0; bone < rest.Length; bone++)
         {
             if (trackOfBone[bone] < 0)
@@ -861,35 +956,68 @@ public static class GrnModelBuilder
                 var rotations = new Quaternion[curves.Orientations.Count];
                 for (var k = 0; k < rotations.Length; k++)
                 {
-                    rotations[k] = BindRelativeRotation(
-                        rest[bone].Rotation, curves.Orientations[0], curves.Orientations[k]);
+                    rotations[k] = bindRelative
+                        ? BindRelativeRotation(rest[bone].Rotation, curves.Orientations[0], curves.Orientations[k])
+                        : NormalizeOrIdentity(curves.Orientations[k]);
                 }
 
                 animation.Tracks.Add(new ModelBoneTrack(
                     bone, curves.OrientationTimes, null, rotations, null));
             }
 
-            if (curves.Positions.Count > 0 && HasVectorMotion(curves.Positions))
+            if (curves.Positions.Count > 0 && (!bindRelative || HasVectorMotion(curves.Positions)))
             {
                 var translations = new Vector3[curves.Positions.Count];
                 for (var k = 0; k < translations.Length; k++)
                 {
-                    translations[k] = rest[bone].Translation + (curves.Positions[k] - curves.Positions[0]);
+                    translations[k] = bindRelative
+                        ? rest[bone].Translation + (curves.Positions[k] - curves.Positions[0])
+                        : curves.Positions[k];
                 }
 
                 animation.Tracks.Add(new ModelBoneTrack(
                     bone, curves.PositionTimes, translations, null, null));
             }
 
-            // Scale keys are full 3x3 scale/shear matrices, not independent XYZ scale. None of the
-            // self-contained corpus tracks carries them; do not flatten a future shearing curve into
-            // a glTF scale channel until its matrix order and representation are established.
+            AddScaleShearTrack(document, animation, curves, document.Skins[0].JointNodeIndices[bone]);
         }
 
-        if (animation.Tracks.Count > 0)
+        if (animation.Tracks.Count > 0 || animation.MatrixTracks.Count > 0)
         {
             document.SkeletalAnimations.Add(animation);
         }
+    }
+
+    /// <summary>Retains full scale/shear controls on the existing matrix child of an animated bone.</summary>
+    /// <param name="document">The model receiving explicit unsupported-curve diagnostics.</param>
+    /// <param name="animation">The clip receiving a native and exportable matrix track.</param>
+    /// <param name="curves">Decoded controls and their independent source timeline.</param>
+    /// <param name="matrixNode">The skin palette's raw scale/shear child, never its TRS parent.</param>
+    /// <remarks>
+    ///     Constants are exact regardless of degree. Nonconstant degree-zero and degree-one curves
+    ///     use the existing next-knot matrix policies; higher-degree curves remain unsupported.
+    ///     The Granny 1 degree-field interpretation is source-inferred, not a runtime parity claim.
+    ///     Matrices are authored absolute scale/shear, unlike the bind-relative RT channels above.
+    /// </remarks>
+    private static void AddScaleShearTrack(
+        ModelDocument document, ModelSkeletalAnimation animation, GrnBoneCurves curves, int matrixNode)
+    {
+        var matrices = curves.ScaleShearMatrices;
+        if (matrices.Count == 0)
+            return;
+        var first = matrices[0];
+        var constant = matrices.All(matrix => matrix.Equals(first));
+        if (!constant && curves.ScaleShearDegree > 1)
+        {
+            document.NativePreviewLimitations.Add(
+                $"Granny 1 varying degree-{curves.ScaleShearDegree} scale/shear curve at node {matrixNode} is unsupported.");
+            return;
+        }
+        animation.MatrixTracks.Add(new ModelMatrixTrack(
+            matrixNode, curves.ScaleTimes, matrices,
+            constant || curves.ScaleShearDegree == 0
+                ? ModelKeyframeInterpolation.StepNext
+                : ModelKeyframeInterpolation.Linear));
     }
 
     /// <summary>
@@ -1286,10 +1414,12 @@ public static class GrnModelBuilder
                 }
             }
 
-            var strongest = decoded
+            var complete = decoded
                 .GroupBy(static influence => influence.Bone)
                 .Select(static group => (Bone: group.Key, Weight: group.Sum(static influence => influence.Weight)))
                 .Where(static influence => float.IsFinite(influence.Weight) && influence.Weight > 0f)
+                .ToArray();
+            var strongest = complete
                 .OrderByDescending(static influence => influence.Weight)
                 .Take(4)
                 .ToArray();
@@ -1309,10 +1439,24 @@ public static class GrnModelBuilder
 
             bindings[v] = new ModelVertexSkin(
                 new Vector4(joints[0], joints[1], joints[2], joints[3]),
-                new Vector4(weights[0], weights[1], weights[2], weights[3]));
+                new Vector4(weights[0], weights[1], weights[2], weights[3]))
+            {
+                AllInfluences = complete.Length > 4 ? CompleteInfluences(complete) : null
+            };
         }
 
         return bindings;
+    }
+
+    /// <summary>Normalizes the complete mapped binding before the legacy exporter selects four joints.</summary>
+    /// <param name="influences">All finite positive, merged palette entries in first-occurrence order.</param>
+    /// <returns>An owned read-only binding whose full weight sum is one.</returns>
+    private static System.Collections.ObjectModel.ReadOnlyCollection<ModelVertexInfluence> CompleteInfluences(
+        (int Bone, float Weight)[] influences)
+    {
+        var total = influences.Sum(static influence => (double)influence.Weight);
+        return Array.AsReadOnly(influences.Select(influence =>
+            new ModelVertexInfluence(influence.Bone, (float)(influence.Weight / total))).ToArray());
     }
 
     private static int MapSkinBone(int paletteSlot, int boneCount, IReadOnlyList<int>? bonePalette)

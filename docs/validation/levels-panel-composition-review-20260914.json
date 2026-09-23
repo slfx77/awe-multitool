@@ -1,0 +1,153 @@
+{
+  "schemaVersion": 1,
+  "reviewedUtc": "2026-09-14T11:19:37.885320+00:00",
+  "baselineCommit": "ca97ab9f6b6e0c5dc7f11ea6204da49f5ac04ab3",
+  "sharedCommitAtReview": "c66326b54a0dbda81417d4245fa8f2f02a200c01",
+  "scope": "Independent source review of Levels shared panel composition, retained controls and layout retirement. Three changed callable bodies; no source reader/render/export refactor.",
+  "variables": {
+    "T": "Characters in a fixed number of localized panel captions.",
+    "S": "Existing source-load scheduling and catalog work.",
+    "R": "Cancellation callbacks and their external work.",
+    "P": "Pending dialogue/source tasks at shutdown.",
+    "F": "Collected cleanup failures.",
+    "A": "Native layout ancestry height traversed by the existing shared clamp."
+  },
+  "files": [
+    {
+      "path": "src/AweMultitool/App/Tabs/LevelsTab.xaml",
+      "sha256": "843c09ac050aecdaaf926be3a7703bcc2d543e445e2ae5cd86e5f20c137dd2bf",
+      "lfSha256": "67106a88b28a5b64c3abfe955e5281f3069a11a8634f66b8b9c44d1cbfc3c39f",
+      "baselineGitBlobLfSha256": "426df7b2e3c28b58345819dff04af18713d23c174a4b6ca8e5bf7526221855ca",
+      "bytes": 4428
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "sha256": "8accce875ccc503fab2832f935f9eed82149bb1f865d687a385325c3cc1d38f8",
+      "lfSha256": "8bc39a439b08fc4e115dd2a2773a4b471b471add959f4c48ff74c56b3a24404e",
+      "baselineGitBlobLfSha256": "fa3c51aa85b6f33054cd3e2f033fcbcd41275154f0ce62d551fa59fc1b9491ac",
+      "bytes": 23021
+    }
+  ],
+  "callables": [
+    {
+      "file": "src/AweMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 111,
+      "sourceSha256": "7b55255ea6336f3172d6a53d3eca2418da725b92415b8da2d1673ce7941c4af2",
+      "baselineLfSourceSha256": "7743bbf8a0f495f82ba3205639e9f15f29378e816dac138dd2bd2a6cbbf8a819",
+      "parserHasError": false,
+      "behavior": "Preserves null/disposed/context-identity guards, borrows existing window services and initializes Shared panels with existing native columns and localization. No source owner, scan or viewer replacement is introduced.",
+      "time": "O(1) local composition plus O(T) fixed-caption formatting and external localization/native binding work.",
+      "auxiliarySpace": "O(T) caption strings plus a fixed number of panel attachments.",
+      "status": "source reviewed; build/native acceptance pending"
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "name": "OnLoaded",
+      "kind": "method_declaration",
+      "line": 133,
+      "sourceSha256": "37e7b5daf8b84b14dcedba942a31344364ac19745430313369b19ed22b3bfaf8",
+      "baselineLfSourceSha256": "94c8de3642e7f526107f7daec4b84d8e25207f6a958e095672f6e114b7bb6f6d",
+      "parserHasError": false,
+      "behavior": "Detaches its first Loaded handler, returns after retirement, retains the width clamp and preserves existing source-binding setup/Sync.",
+      "time": "O(1) local owner creation plus external native layout/localization and unchanged source-load scheduling S.",
+      "auxiliarySpace": "O(1) retained owner fields; existing source/catalog work external.",
+      "status": "source reviewed; build/native acceptance pending"
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "name": "Dispose",
+      "kind": "method_declaration",
+      "line": 166,
+      "sourceSha256": "3c5cf85f00c3804dbcb770d62b0db6168fa0e0dd0f55a49cb5ed3c57a484b99b",
+      "baselineLfSourceSha256": "4ad9853036dba5f69cd79c66280adae40706a4912b0c15f2ec70298af37b83d7",
+      "parserHasError": false,
+      "behavior": "Preserves idempotent retirement, detaches Loaded/clamp/panel, then preserves existing source and preview cancellation and ModelViewer disposal.",
+      "time": "O(1) owner visits plus R cancellation callbacks and external renderer cleanup.",
+      "auxiliarySpace": "O(1) local; external renderer/cancellation costs unchanged.",
+      "status": "source reviewed; build/native acceptance pending"
+    }
+  ],
+  "unchangedPathCallbacks": [
+    {
+      "file": "src/AweMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "line": 142,
+      "sourceSha256": "6e754c4c0943028d92e7462fb213e65d212c582c55626c362a27b0f63afbb696",
+      "text": "path => FolderText.Text = path",
+      "time": "O(1) assignment plus external native path text measurement.",
+      "auxiliarySpace": "O(1) local; native text storage external."
+    }
+  ],
+  "xmlReview": {
+    "wellFormed": true,
+    "existingNamedControlsRetained": 8,
+    "addedNames": [
+      "BrowserPanel",
+      "BrowserSplitter",
+      "ContentColumnsGrid",
+      "FilesColumn",
+      "PreviewColumn"
+    ],
+    "onlyExistingNamedAttributeChanges": [
+      {
+        "name": "LevelList",
+        "changes": {
+          "Grid.Row": {
+            "before": "1",
+            "after": null
+          }
+        }
+      }
+    ],
+    "preservedSubtrees": [
+      "ModelViewer",
+      "SpritesCheckBox",
+      "IconsCheckBox",
+      "CollisionCheckBox",
+      "StoryCombo",
+      "FolderText"
+    ],
+    "columnWidthsAndMinimaUnchanged": true,
+    "runtimeReparentingAdded": false
+  },
+  "resourceReview": null,
+  "ownership": "The existing window/localization/source owners are borrowed. The pane retains Shared panel controls and its width clamp; no preferences or language-change subscriptions are added. Details/viewer/playback remain in their original primary region.",
+  "assumptions": [
+    "UI-thread BindWorkflow after InitializeComponent and before first Loaded; same-context rebinding is idempotent.",
+    "A partial panel initialization failure remains owned for disposal; retrying a failed same-context initialization is not introduced.",
+    "The existing async-void OnLoaded signature has no await; this review is not compiler/warning acceptance.",
+    "Parent window retains/drains level presentation-activity tasks before synchronous pane disposal; no full async preview drain is added."
+  ],
+  "findings": [],
+  "validation": {
+    "sdkBuildRun": false,
+    "nativeGuiRun": false,
+    "gitDiffCheck": "exit 0; no whitespace diagnostics",
+    "sourceSpanComparisons": [
+      {
+        "path": "src/AweMultitool/App/Tabs/LevelsTab.xaml.cs",
+        "callableBodiesCompared": 41,
+        "changedCallableBodies": [
+          "BindWorkflow",
+          "OnLoaded",
+          "Dispose"
+        ],
+        "baselineParserHasError": true,
+        "currentParserHasError": true
+      }
+    ],
+    "parserLimit": "Tree-sitter checks source spans/body correspondence; existing grammar errors do not replace the SDK."
+  },
+  "acceptanceGaps": [
+    "Build the exact committed consumer and pin.",
+    "Verify native level scene/camera, selected row, story identity and layer flags survive panel collapse/expand, splitter drag, resizing and navigation.",
+    "Verify rendered pixels after viewer resizing; the retained backend is not migrated by this slice.",
+    "Verify focus, pseudo captions and session-only restart defaults. Existing preview cancellation and domain-string limitations remain."
+  ],
+  "qualityLimits": [
+    "Only these changed callables and unchanged path callbacks are complexity-reviewed; unchanged body equality is not a fresh whole-method review.",
+    "Previous whole-file hashes remain historical. No global analyzer, GUI completion or shared native renderer adoption claim."
+  ],
+  "composition": "Left LevelList uses the Shared panel and named splitter. Original toolbar and ModelViewer stay mounted. The shared two-pane clamp reserves the existing viewer minimum and resets a splitter-assigned absolute viewer width to Star."
+}

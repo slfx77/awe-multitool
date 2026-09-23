@@ -1,9 +1,7 @@
 using System.CommandLine;
 using System.Diagnostics;
 using AweMultitool.Core.Formats.Archives;
-using AweMultitool.Core.Formats.Archives.InstallShield;
-using AweMultitool.Core.Formats.DiscImage;
-using AweMultitool.Core.Formats.Omt;
+using AweMultitool.Core.Operations;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -11,6 +9,8 @@ namespace AweMultitool.CLI;
 /// <summary>Extracts any supported container: InstallShield 5 cabinets and OMT databases.</summary>
 public static class ArchiveCommand
 {
+    /// <summary>Creates the existing archive command, options and defaults with asynchronous operation execution.</summary>
+    /// <returns>The command retaining its original input, output and verbose contracts.</returns>
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
@@ -32,17 +32,32 @@ public static class ArchiveCommand
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
 
-        command.SetAction((parseResult, cancellationToken) => Task.FromResult(Execute(
+        command.SetAction((parseResult, cancellationToken) => ExecuteAsync(
             parseResult.GetValue(inputArgument)!,
             parseResult.GetValue(outputOption)!,
             parseResult.GetValue(verboseOption),
-            cancellationToken)));
+            cancellationToken));
 
         return command;
     }
 
-    internal static int Execute(
-        string input, string output, bool verbose, CancellationToken cancellationToken = default)
+    /// <summary>Retains the synchronous entry point used by existing callers and compatibility tests.</summary>
+    /// <param name="input">The original source path.</param>
+    /// <param name="output">The original output root.</param>
+    /// <param name="verbose">Whether to print individual entry names and lengths.</param>
+    /// <param name="cancellationToken">Independent extraction cancellation.</param>
+    /// <returns>Zero on complete extraction, or one for the existing supported failure categories.</returns>
+    internal static int Execute(string input, string output, bool verbose, CancellationToken cancellationToken = default)
+        => ExecuteAsync(input, output, verbose, cancellationToken).GetAwaiter().GetResult();
+
+    /// <summary>Presents the registered extraction operation without owning format readers, payload buffers or output publication.</summary>
+    /// <param name="input">The source passed unchanged to the operation.</param>
+    /// <param name="output">The destination passed unchanged to the operation and completion message.</param>
+    /// <param name="verbose">Whether to print source-ordered entry observations.</param>
+    /// <param name="cancellationToken">Cancels parsing, decoding and bounded publication; cancellation propagates.</param>
+    /// <returns>The legacy success or failure exit code, leaving already committed files in place.</returns>
+    private static async Task<int> ExecuteAsync(
+        string input, string output, bool verbose, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -57,24 +72,10 @@ public static class ArchiveCommand
 
         try
         {
-            if (DiscImageArchive.IsDiscImage(input))
-            {
-                written = ExtractDisc(input, output, verbose, cancellationToken);
-            }
-            else if (InstallShieldCabinet.IsCabinet(input))
-            {
-                written = ExtractCabinet(input, output, verbose, cancellationToken);
-            }
-            else if (OmtFile.IsOmt(input))
-            {
-                written = ExtractOmt(input, output, verbose, cancellationToken);
-            }
-            else
-            {
-                AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] Not a recognised container: {Markup.Escape(input)}");
-                return 1;
-            }
+            var request = new ArchiveExtractionRequest(input, output,
+                catalogOpened: catalog => WriteCatalog(catalog, verbose),
+                itemWritten: verbose ? WriteEntry : null);
+            written = await AweOperations.ExtractArchiveAsync(request, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or NotSupportedException)
         {
@@ -89,86 +90,34 @@ public static class ArchiveCommand
         return 0;
     }
 
-    private static int ExtractDisc(
-        string input, string output, bool verbose, CancellationToken cancellationToken)
+    /// <summary>Prints the original family-specific header and pre-extraction disc listing.</summary>
+    /// <param name="catalog">Parsed metadata in source order, with the original format-specific counts.</param>
+    /// <param name="verbose">Whether to list disc entries before the unchanged incremental disc extractor runs.</param>
+    private static void WriteCatalog(ArchiveExtractionCatalog catalog, bool verbose)
     {
-        var entries = DiscImageArchive.GetFileList(input);
-        AnsiConsole.MarkupLine($"CD image: [green]{entries.Count}[/] file(s)");
-
-        if (verbose)
+        switch (catalog.Kind)
         {
-            foreach (var entry in entries)
-            {
-                AnsiConsole.MarkupLine($"  {Markup.Escape(entry.FullName)} [grey]{entry.Size:N0} bytes[/]");
-            }
-        }
-
-        return DiscImageArchive.ExtractFiles(input, output, null, cancellationToken);
-    }
-
-    private static int ExtractCabinet(
-        string input, string output, bool verbose, CancellationToken cancellationToken)
-    {
-        using var cabinet = InstallShieldCabinet.Open(input);
-        var entries = cabinet.Entries;
-        AnsiConsole.MarkupLine(
-            $"InstallShield {cabinet.MajorVersion} cabinet: [green]{entries.Count}[/] file(s) in " +
-            $"[green]{entries.Select(e => e.Directory).Distinct(StringComparer.OrdinalIgnoreCase).Count()}[/] directory(ies)");
-
-        var written = 0;
-
-        foreach (var entry in entries)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            WriteEntry(output, entry, cabinet.ReadEntry(entry), verbose);
-            written++;
-        }
-
-        return written;
-    }
-
-    private static int ExtractOmt(
-        string input, string output, bool verbose, CancellationToken cancellationToken)
-    {
-        var data = File.ReadAllBytes(input);
-        var entries = OmtFile.GetFileList(data);
-        AnsiConsole.MarkupLine(
-            $"OMT container: [green]{entries.Count}[/] chunk(s) across " +
-            $"[green]{entries.Select(e => e.Directory).Distinct(StringComparer.Ordinal).Count()}[/] type(s)");
-
-        var root = Path.Combine(output, Path.GetFileNameWithoutExtension(input));
-        var written = 0;
-
-        foreach (var entry in entries)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var bytes = data.AsSpan((int)entry.Offset, (int)entry.Size).ToArray();
-
-            // Wave chunks are complete RIFF files already, so give them a usable extension.
-            var name = entry.Directory == OmtFile.WaveType ? entry.Name + ".wav" : entry.Name;
-            WriteEntry(root, new ArchiveEntry
-            {
-                Name = name,
-                Directory = entry.Directory,
-                Size = entry.Size,
-                Offset = entry.Offset,
-                Id = entry.Id
-            }, bytes, verbose);
-            written++;
-        }
-
-        return written;
-    }
-
-    private static void WriteEntry(string root, ArchiveEntry entry, byte[] bytes, bool verbose)
-    {
-        var destination = ArchiveExtractionPath.Resolve(root, entry.FullName);
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        File.WriteAllBytes(destination, bytes);
-
-        if (verbose)
-        {
-            AnsiConsole.MarkupLine($"  {Markup.Escape(entry.FullName)} [grey]{bytes.Length:N0} bytes[/]");
+            case ArchiveExtractionKind.Disc:
+                AnsiConsole.MarkupLine($"CD image: [green]{catalog.Entries.Count}[/] file(s)");
+                if (verbose)
+                    foreach (var entry in catalog.Entries) WriteEntry(entry, entry.Size);
+                break;
+            case ArchiveExtractionKind.Cabinet:
+                AnsiConsole.MarkupLine(
+                    $"InstallShield {catalog.MajorVersion} cabinet: [green]{catalog.Entries.Count}[/] file(s) in " +
+                    $"[green]{catalog.GroupCount}[/] directory(ies)");
+                break;
+            case ArchiveExtractionKind.Omt:
+                AnsiConsole.MarkupLine(
+                    $"OMT container: [green]{catalog.Entries.Count}[/] chunk(s) across " +
+                    $"[green]{catalog.GroupCount}[/] type(s)");
+                break;
         }
     }
+
+    /// <summary>Prints one completed cabinet/OMT entry or one listed disc entry using the unchanged verbose format.</summary>
+    /// <param name="entry">The exact output-relative name selected by the format adapter.</param>
+    /// <param name="bytes">The decoded file size; Wave payloads already include their RIFF data.</param>
+    private static void WriteEntry(ArchiveEntry entry, long bytes)
+        => AnsiConsole.MarkupLine($"  {Markup.Escape(entry.FullName)} [grey]{bytes:N0} bytes[/]");
 }

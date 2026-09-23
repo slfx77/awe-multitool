@@ -19,6 +19,7 @@ public sealed class AseNeutralSceneAdapterTests
         var document = Fixture();
         Assert.True(AseNeutralSceneAdapter.TryAdapt(document, out var scene, out var reason, TestContext.Current.CancellationToken), reason);
         Assert.Equal("fixture:ase", scene.SourceIdentity);
+        Assert.Equal(5f, Assert.Single(scene.Animations).DurationSeconds);
         var graph = SceneGltfBuilder.Build(scene, GltfExportIntent.Viewer, TestContext.Current.CancellationToken);
         var encoded = ModelRoot.ParseGLB(GltfExporter.Encode(graph, TestContext.Current.CancellationToken));
         Assert.Equal(3, encoded.LogicalAnimations[0].Channels.Count);

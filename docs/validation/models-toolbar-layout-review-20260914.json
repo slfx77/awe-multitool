@@ -1,0 +1,61 @@
+{
+  "schema": "awt-models-toolbar-layout-review-v1",
+  "reviewedUtc": "2026-09-14T10:27:27.366724+00:00",
+  "baseline": {
+    "applicationCommit": "e70428ae1be623bf3b70f13998b452ad0549fdd2",
+    "sharedCommit": "c66326b54a0dbda81417d4245fa8f2f02a200c01"
+  },
+  "status": "source review only; application build and native geometry/caption acceptance pending",
+  "scope": "One declarative Models toolbar layout correction. No application methods, handlers, localization bindings, preview/source/export lifetimes or Shared APIs changed.",
+  "source": {
+    "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml",
+    "baselineSha256": "b581de9e7a7d438ff7c4705dcbddb3001a93c946a2aa5239818142e615e7bc39",
+    "sha256": "f1f46d3c9396c5117ce5287c955e6bd66233423d2870b1a463dcd122fc973eec",
+    "lfSha256": "c575e60410bcc7c34abacd7e1fc1384d14d2825fef8079ee483718fdb45583b6",
+    "newline": "CRLF"
+  },
+  "changedRegion": {
+    "firstLine": 18,
+    "lastLine": 30,
+    "beforeSha256": "28538bf2b93ba04c561a0dff53bbb1df4f1109904d2d1db2c2d9562565df1460",
+    "afterSha256": "aea46d7eac2bcb73e31fdccce0163ce732c573e33368c1d0c95a662fd47b67fd"
+  },
+  "behaviorReview": [
+    "Replaces a horizontal StackPanel, which measures child text with unbounded horizontal space, with a Grid using Auto/Auto/Star columns; FolderText receives the remaining toolbar width so existing CharacterEllipsis can trim the path.",
+    "Preserves Browse/Open model/FolderText order, handlers, names, resource keys, initial Browse visibility, text theme and vertical alignment. Existing source code still sets the complete FolderText.Text and visibility.",
+    "Eight-DIP trailing button margins preserve spacing between participating controls without a permanent leading gap from the collapsed Browse column. Existing 12-DIP bottom toolbar margin remains.",
+    "The content/viewer/inspector grid and splitter definitions are unchanged. No parent or global layout minimums were changed."
+  ],
+  "complexity": {
+    "authoredCallablesChanged": 0,
+    "inputs": [
+      "P = displayed path length",
+      "L = localized button caption length"
+    ],
+    "time": "Fixed three-child Grid arrangement plus external native text measurement/shaping depending on P and L; no new application-level scans or allocations.",
+    "auxiliarySpace": "O(1) declarative layout structure; external WinUI text/layout caches not re-audited.",
+    "assumptions": [
+      "The existing root receives finite horizontal space from the window.",
+      "Auto button columns retain their requested caption widths; at extremely narrow widths their combined request may still exceed the toolbar allocation."
+    ],
+    "externalCosts": [
+      "WinUI measure/arrange, typography, UI Automation geometry publication and compositor rendering."
+    ]
+  },
+  "checks": {
+    "xmlWellFormed": true,
+    "gitDiffWhitespaceCheck": "git diff --check -- src/AweMultitool/App/Tabs/ModelsTab.xaml: exit 0, no diagnostics",
+    "sdkBuild": false,
+    "nativeGuiRun": false
+  },
+  "acceptanceGaps": [
+    "Measure actual Models inspector and toolbar rectangles before/after with the long private Granny path at the same window size and DPI.",
+    "Verify selected Bind pose / Own animation captions and unopened menu localization in the built payload.",
+    "Verify long pseudo captions and resizing; source inspection does not prove visible rendering.",
+    "Existing hardcoded AnimationNote/detail values remain outside this correction."
+  ],
+  "qualityLimits": [
+    "No whole-repository or whole-method complexity completion is claimed; this change authors no callable.",
+    "Existing application and Shared renderer, animation, and source lifetime acceptance records remain scoped to their original bytes."
+  ]
+}

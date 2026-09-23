@@ -326,6 +326,39 @@ public sealed class GrnModelBuilderTests
             document.Meshes[1].Primitives.Single().Vertices.Select(vertex => vertex.TexCoord));
     }
 
+    /// <summary>Production bone decoding keeps inverse binds exactly affine for scales whose 4x4 inverse rounds M44.</summary>
+    [Fact]
+    public void BuiltScaledSkeletonRetainsAffineInverseBindsAndNativeAdmission()
+    {
+        var bone = BonePayload(0);
+        BinaryPrimitives.WriteSingleLittleEndian(bone.AsSpan(4), 2);
+        BinaryPrimitives.WriteSingleLittleEndian(bone.AsSpan(8), 3);
+        BinaryPrimitives.WriteSingleLittleEndian(bone.AsSpan(12), 4);
+        BinaryPrimitives.WriteSingleLittleEndian(bone.AsSpan(32), 0.1f);
+        BinaryPrimitives.WriteSingleLittleEndian(bone.AsSpan(48), 0.1f);
+        BinaryPrimitives.WriteSingleLittleEndian(bone.AsSpan(64), 0.7f);
+        var file = BoneModel([bone]);
+
+        var document = GrnModelBuilder.Build(file, "affine-bind");
+        Assert.NotNull(document);
+        var skin = Assert.Single(document.Skins);
+        var inverse = Assert.Single(skin.InverseBindMatrices);
+        Assert.Equal(0, inverse.M14);
+        Assert.Equal(0, inverse.M24);
+        Assert.Equal(0, inverse.M34);
+        Assert.Equal(1, inverse.M44);
+        var world = document.Nodes[skin.JointNodeIndices[0]].Transform * document.Nodes[0].Transform;
+        foreach (var vertex in Assert.Single(Assert.Single(document.Meshes).Primitives).Vertices)
+        {
+            var restored = Vector3.Transform(Vector3.Transform(vertex.Position, inverse), world);
+            Assert.InRange(Vector3.Distance(vertex.Position, restored), 0f, 1e-5f);
+        }
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out _, out var reason,
+            TestContext.Current.CancellationToken), reason);
+        Assert.All(document.Nodes, static node => Assert.Null(node.LegacyExportTransform));
+        Assert.Null(skin.LegacyExportInverseBindMatrices);
+    }
+
     [Fact]
     public void AnEmptySkinIsRigidlyAttachedToItsSingletonPaletteBone()
     {
@@ -435,7 +468,10 @@ public sealed class GrnModelBuilderTests
         return payload;
     }
 
-    private static byte[] BonePayload(uint parent)
+    /// <summary>Creates a real-layout bone payload with identity rotation and scale/shear.</summary>
+    /// <param name="parent">The source bone's parent index; self references denote roots.</param>
+    /// <returns>The mutable 68-byte payload for focused source-record tests.</returns>
+    internal static byte[] BonePayload(uint parent)
     {
         var payload = new byte[68];
         BinaryPrimitives.WriteUInt32LittleEndian(payload, parent);
@@ -445,4 +481,34 @@ public sealed class GrnModelBuilderTests
         BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(64), 1);
         return payload;
     }
+
+    /// <summary>Reuses the affine-bind triangle fixture with caller-owned source bones and optional actual animation records.</summary>
+    /// <param name="bones">The complete ordered 0506 payloads; the triangle binds to source bone zero.</param>
+    /// <param name="animation">Optional already-encoded animation records to append to the model.</param>
+    /// <returns>A semantic Granny source consumed by the production model builder.</returns>
+    internal static GrannyFile BoneModel(byte[][] bones, GrannyFile? animation = null) => new()
+    {
+        Name = "affine-bind.grn",
+        Sections = [new GrannySection
+        {
+            Tag = GrannyFile.BodySectionTag,
+            Records =
+            [
+                .. bones.Select(static bone => Record(0x0506, bone)),
+                Record(0x0602, descendants: 4),
+                Record(0x0601, descendants: 3),
+                Record(0x0801, FloatPayload(0, 0, 0, 1, 0, 0, 0, 1, 0)),
+                Record(0x0901, UIntPayload(0, 1, 2, 0, 1, 2)),
+                Record(0x0702, new byte[12]),
+                Record(0x0d01, descendants: 2),
+                Record(0x0d00, descendants: 1),
+                Record(0x0d02, FloatPayload(1, 1, 1, 1)),
+                Record(0x0c03, UIntPayload(1), 1),
+                Record(0x0c0a, UIntPayload(0)),
+                Record(0x0e02, UIntPayload(0, 1), 1),
+                Record(0x0e06, UIntPayload(1, 0)),
+                .. (animation?.Body?.Records ?? [])
+            ]
+        }]
+    };
 }

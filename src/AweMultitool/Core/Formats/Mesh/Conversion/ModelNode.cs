@@ -10,6 +10,10 @@ public sealed class ModelNode
 
     public Matrix4x4 Transform { get; init; } = Matrix4x4.Identity;
 
+    /// <summary>Optional historical Granny transform used only by explicit browser or ordinary interchange projection.</summary>
+    /// <remarks>Exact native preparation and file export use <see cref="Transform"/>. Sources with unresolved binds explicitly require compatibility export.</remarks>
+    public Matrix4x4? LegacyExportTransform { get; init; }
+
     /// <summary>
     ///     The skin in <see cref="ModelDocument.Skins" /> that deforms this node's mesh, or
     ///     <see langword="null" /> for rigid geometry.

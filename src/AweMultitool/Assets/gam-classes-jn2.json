@@ -2,6 +2,8 @@
  "game": "jn2",
  "title": "Jimmy Neutron vs. Jimmy Negatron",
  "executable": "Neutron2.exe",
+ "executableSha256": "67ae58738ac508e7ec81ba4f25c8d4538ec34647383a70449c317faceefd4ceb",
+ "executableLength": 1327104,
  "classes": [
   {
    "code": "3AIJ",
@@ -30,6 +32,15 @@
     "jimmytime.grn",
     "jimmytimetravel.grn",
     "jimmywalk.grn"
+   ],
+   "animationRegistrations": [
+    {
+     "tag": "IDLE",
+     "file": "jimmyidle.grn",
+     "site": "0x416f4e",
+     "function": "0x416af0",
+     "verified": true
+    }
    ]
   },
   {
@@ -200,6 +211,15 @@
     "cindytalkdis.grn",
     "cindytalkflurp.grn",
     "cindywalk.grn"
+   ],
+   "animationRegistrations": [
+    {
+     "tag": "IDLE",
+     "file": "cindyidle.grn",
+     "site": "0x42799f",
+     "function": "0x427600",
+     "verified": true
+    }
    ]
   },
   {

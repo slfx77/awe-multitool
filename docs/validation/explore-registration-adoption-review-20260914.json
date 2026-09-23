@@ -1,0 +1,799 @@
+{
+  "schemaVersion": 1,
+  "recordedDate": "2026-09-14",
+  "state": "source-reviewed-warning-repair-candidate",
+  "scope": "Focused source-hashed review of the installed AWE MainWindow Shared routing adoption and the subsequent two-line CA1861 array-allocation repair. Only ApplySourceAvailability changes among the existing 21 reviewed callable spans; their source positions are refreshed against actual CRLF bytes. This reviewer edits only this JSON and performs no SDK, GUI, source, index, pin or commit operation.",
+  "baseConsumerCommit": "bc047c5a42780af43fc960f177a7a5367736c553",
+  "sharedApiCommit": "e8ef7f16bd828fa5dc38b0b4a60338c80553738c",
+  "patch": {
+    "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awt-post-gui-20260914\\awt-mainwindow-explore-registration-v1.patch",
+    "sha256": "9ce89e116862e247198dd5f39b99010c6b2b1cd96db4a5c060d16a7166cf59bc"
+  },
+  "candidate": {
+    "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+    "physicalSha256": "1d128cadfcbdde727ecb51fbd401e584526b9666a03c91328acac812d5f56237",
+    "lfSha256": "b13d03bcf1e2e47e4bc3392ed6e33f5ed53cdcf46c1d0d5baa05650d6d250a25",
+    "bytes": 28991,
+    "crlfLines": 544,
+    "lfOnlyLines": 0,
+    "baselinePhysicalSha256": "6a8553e926bcef529beed75cd1f95d0a5e154ae2cf39890459abf8e116d6ed31",
+    "baselineLfSha256": "0a945405d3b7faf81086c4f270337de2c43f8b39920b78a79beb27f803dd0b28",
+    "baselineBytes": 29621,
+    "baselineCrlfLines": 572,
+    "baselineLfOnlyLines": 4
+  },
+  "preparation": "Copied only the original MainWindow source into the scratch path. Applied the existing patch with git --git-dir=<existing AWE metadata> --work-tree=<scratch> apply, without --index. This uses the existing core.autocrlf=true conversion. The actual AWE source bytes and git porcelain status were verified unchanged before/after. Git normalized the four preexisting LF-only working-file lines to CRLF in the scratch result; the expected committed LF candidate hash remains the patch author's 1670c329 value.",
+  "installationGate": [
+    "Match the actual source physical and normalized LF hashes recorded in candidate before adopting this current review.",
+    "Build and validate the newly committed consumer after the CA1861 repair; the successful earlier Build1 remains tied to 244a6cbe.",
+    "Preserve exact Shared pin 4a50477 and current GUI/ownership verification requirements; no prior build or Gallery result substitutes for current application GUI acceptance."
+  ],
+  "hashDefinition": "SHA-256 of actual consumer CRLF source, normalized LF source, exact authored declaration byte spans, and the added static field. Original mixed-ending baseline and scratch preparation remain historical evidence.",
+  "invalidationPolicy": "Non-newline source changes invalidate affected callable reviews; field-only edits also invalidate the whole-file/field review. Builds and GUI evidence remain tied to their exact committed source and submodule pin.",
+  "accounting": {
+    "changedNamedCallables": 7,
+    "addedNamedCallables": 5,
+    "removedNamedCallables": 4,
+    "addedAnonymousCallbacks": 9,
+    "reviewedChangedOrAddedSpans": 21,
+    "newLocalFunctions": 0,
+    "newExplicitAccessors": 0,
+    "newConstructors": 0,
+    "retainedPaneFactories": 8,
+    "registeredRoutes": 7,
+    "nativeChildItems": 6,
+    "unchangedNamedSpans": 18
+  },
+  "parser": {
+    "baselineGaps": [
+      {
+        "kind": "identifier",
+        "line": 40,
+        "column": 95,
+        "text": ""
+      },
+      {
+        "kind": "identifier",
+        "line": 49,
+        "column": 73,
+        "text": ""
+      },
+      {
+        "kind": "identifier",
+        "line": 50,
+        "column": 63,
+        "text": ""
+      },
+      {
+        "kind": "identifier",
+        "line": 51,
+        "column": 68,
+        "text": ""
+      },
+      {
+        "kind": "identifier",
+        "line": 521,
+        "column": 37,
+        "text": ""
+      }
+    ],
+    "candidateGaps": [
+      {
+        "kind": "identifier",
+        "line": 46,
+        "column": 73,
+        "text": ""
+      },
+      {
+        "kind": "identifier",
+        "line": 47,
+        "column": 63,
+        "text": ""
+      },
+      {
+        "kind": "identifier",
+        "line": 48,
+        "column": 68,
+        "text": ""
+      },
+      {
+        "kind": "identifier",
+        "line": 489,
+        "column": 37,
+        "text": ""
+      }
+    ],
+    "newMethodParserErrors": [],
+    "limitation": "The same four empty-collection identifier grammar gaps remain at shifted source lines. The added nonempty array field introduces no new grammar gap. This is source parsing, not a compiler result."
+  },
+  "callables": [
+    {
+      "id": "AweMultitool.MainWindow.OnLoaded",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "OnLoaded",
+      "kind": "method_declaration",
+      "line": 165,
+      "change": "changed",
+      "baselinePhysicalDeclarationSha256": "2c3aa9a6be44cb559afb01c516932d94b074c2b19199a1c749e178d59338746b",
+      "baselineLfDeclarationSha256": "7d4f47af4c7dbeeb11b855be4194741f76044f634f60b17a0e2059cc94315e23",
+      "physicalDeclarationSha256": "c0a9c74b77552f5353681a5ee52d353c6531d730a1bc2e23a0db5b7c1205df88",
+      "lfDeclarationSha256": "3569c391da981eb6442d7d15b3c4ef376de81e0e1c4b9703ec41eeccbcd78978",
+      "inputVariables": [
+        "F: startup folder entries and source bytes processed by existing source/preview adapters",
+        "P/R: registered panes/routes (8/7 in this application)",
+        "Q: reentrant shared reconciliation passes",
+        "N/G: native control, renderer/device and GPU costs",
+        "E: diagnostic text/failure count"
+      ],
+      "timeBound": "O(1) local one-shot startup branch and guard work, plus existing settings/source/native preparation and shared SelectRoute costs. Source processing scales with F in its existing adapters; this method does not impose or bound those operations.",
+      "auxiliarySpaceBound": "O(1) local async state; existing source, renderer, trace and diagnostics allocations remain application-owned external costs.",
+      "ownershipAndCancellation": "Keeps Loaded unsubscription, post-await closed guards, source opening, native initialization, parity source selection and existing failure/close paths. Only the previous remembered-child/parent/visibility sequence becomes one SelectRoute call. No source cancellation, lease or new lifetime owner is created.",
+      "assumptions": "Existing UI-thread/window composition; native, source, GPU and arbitrary callback costs are external. Expected string/hash-container lookup does not claim constant identifier hashing or worst-case collision behavior.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    },
+    {
+      "id": "AweMultitool.MainWindow.BuildShell",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "BuildShell",
+      "kind": "method_declaration",
+      "line": 266,
+      "change": "changed",
+      "baselinePhysicalDeclarationSha256": "30adc825cfa180d96c158bd36d3f122f2dbce68d5108fe71cc2e9cbaaa6cf5f1",
+      "baselineLfDeclarationSha256": "f49b2588418d0f5415c674c42eed3a1161641dcd3ce7dc3a4255ececf33c9bbd",
+      "physicalDeclarationSha256": "9f3c8272206057385a0397d8b0fb31a47010ec90c42778387351b3a2337be37e",
+      "lfDeclarationSha256": "1393d5109c627d8b5be925e436c56e4a249e7e78b6fa7abebde3dcdabaae7a58",
+      "inputVariables": [
+        "P/R: eight retained panes/seven routes",
+        "L: stable route/label character counts",
+        "Q: shared callback reconciliation passes",
+        "N: native control construction/layout",
+        "B: existing localization/settings binding costs"
+      ],
+      "timeBound": "O(P + R) direct composition plus delegated shared registration O(P squared + R squared) duplicate scans and reconciliation O(Q * (P + R) * L) under expected hashing. P=8/R=7 are fixed here. Native construction, localization and asynchronous settings preparation remain external.",
+      "auxiliarySpaceBound": "O(P + R) registration records/delegates/native item references and shared registry state; the eight XAML controls are borrowed, not recreated.",
+      "ownershipAndCancellation": "Moves the original PersistentWorkspace once, initializes the existing shell inactive, registers borrowed panes, mounts the same root and source toolbar, then applies policy and activates the final default. Settings, source selectors and WindowLifetime stay application-owned.",
+      "assumptions": "Existing UI-thread/window composition; native, source, GPU and arbitrary callback costs are external. Expected string/hash-container lookup does not claim constant identifier hashing or worst-case collision behavior.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    },
+    {
+      "id": "AweMultitool.MainWindow.RegisterExploreWorkflows",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "RegisterExploreWorkflows",
+      "kind": "method_declaration",
+      "line": 293,
+      "change": "added",
+      "baselinePhysicalDeclarationSha256": null,
+      "baselineLfDeclarationSha256": null,
+      "physicalDeclarationSha256": "6e156bd23ce39c934e5a1c852f066151e418f4844379d77ecda58a43d534ff4c",
+      "lfDeclarationSha256": "98f59830d3c9377e03ed13fe6b100376ab7624cb58f825a263facbc7a3522ea2",
+      "inputVariables": [
+        "P/R: eight panes and seven routes",
+        "L: label/automation/route identifier lengths",
+        "B/N: shared localization and native item costs"
+      ],
+      "timeBound": "O(P + R) authored declarations and O(P squared + R squared) delegated duplicate scans under expected hashing, plus B/N. Each retained-control factory is O(1), with no decoder, source scan or new control construction.",
+      "auxiliarySpaceBound": "O(P + R) immutable registrations and capturing delegates/native child items. Delegates borrow the existing MainWindow/panes; no new source or disposal owner.",
+      "ownershipAndCancellation": "Uses separate Models and Levels activity callbacks, one Archive pane with opaque Data/Assets variants, the original six automation IDs and actual window Localization for View.* keys. Defaults remain Scripts/Levels/Textures.",
+      "assumptions": "Existing UI-thread/window composition; native, source, GPU and arbitrary callback costs are external. Expected string/hash-container lookup does not claim constant identifier hashing or worst-case collision behavior.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    },
+    {
+      "id": "AweMultitool.MainWindow.OnNavigationSelectionChanged",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "OnNavigationSelectionChanged",
+      "kind": "method_declaration",
+      "line": 318,
+      "change": "changed",
+      "baselinePhysicalDeclarationSha256": "4bff8390460bc13b8bded5b8bac936a3bd7585e196abf9d032ded2e91afc3682",
+      "baselineLfDeclarationSha256": "d4f838003580d50ef89b8f5eaa61130c7766b8e5c925ec0595065782b89b7b30",
+      "physicalDeclarationSha256": "d3f905edee4cc71b9191410892df32274051e3b2a8f004169d847ed807bda1bd",
+      "lfDeclarationSha256": "cbaac8069d183c6d4c6f471af3eeb51158804c12da8ab34377790fbdf01a4d59",
+      "inputVariables": [
+        "P/R/Q/L: shared registration/reconciliation variables",
+        "A: application callback/async scheduling cost",
+        "N: native selection, visibility and expansion costs",
+        "E: failure text"
+      ],
+      "timeBound": "O(1) local identity/closed/reentrancy guards plus shared route selection/reconciliation O(Q * (P + R) * L) expected and A/N. Diagnostic output on failure scales with E.",
+      "auxiliarySpaceBound": "O(1) local state; shared callback failures may retain O(P * Q) exception references. Native and application-owned pending task allocations remain external.",
+      "ownershipAndCancellation": "Selects the requested shared route while inactive before ShowExplore on Settings return. Settings visibility is restored in finally even when deactivation fails. Reports through the existing window sink; no source mutation, pane recreation or async owner is introduced.",
+      "assumptions": "Existing UI-thread/window composition; native, source, GPU and arbitrary callback costs are external. Expected string/hash-container lookup does not claim constant identifier hashing or worst-case collision behavior.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    },
+    {
+      "id": "AweMultitool.MainWindow.ShowExplore",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "ShowExplore",
+      "kind": "method_declaration",
+      "line": 351,
+      "change": "changed",
+      "baselinePhysicalDeclarationSha256": "b40551e83db2ccea5fff24bf88a5a6877fe4e138c5be7e81a29afe5fad75519c",
+      "baselineLfDeclarationSha256": "7d06edeef1b5c58771e9ffd86c55a01d7d92b7bb107d84d2e8a5cdee9241bb88",
+      "physicalDeclarationSha256": "589a6595282df0f38acf93e42fe31b6eee258cdfc7f22671f9960cac0c380efc",
+      "lfDeclarationSha256": "4749a6ad6ee2778a9c33400a7e38200825b594c26aae257ae6e2df3a13e2382c",
+      "inputVariables": [
+        "P/R/Q/L: shared reconciliation variables",
+        "A/N: application callback and native layout costs"
+      ],
+      "timeBound": "O(1) authored container visibility assignments plus shared SetHostActive reconciliation O(Q * (P + R) * L) expected and A/N.",
+      "auxiliarySpaceBound": "O(1) direct state; delegated callback failures and native work retain their existing owners.",
+      "ownershipAndCancellation": "Restores the existing Settings/ShellHost containers, then activates the already-selected route. Does not choose a child, reset a source, rescan Models or restart stopped media itself.",
+      "assumptions": "Existing UI-thread/window composition; native, source, GPU and arbitrary callback costs are external. Expected string/hash-container lookup does not claim constant identifier hashing or worst-case collision behavior.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    },
+    {
+      "id": "AweMultitool.MainWindow.OnExploreNavigationChanged",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "OnExploreNavigationChanged",
+      "kind": "method_declaration",
+      "line": 361,
+      "change": "added",
+      "baselinePhysicalDeclarationSha256": null,
+      "baselineLfDeclarationSha256": null,
+      "physicalDeclarationSha256": "a9d072951f44553911167291a2551271ed1d6765a74782cab75f0333f06c2f20",
+      "lfDeclarationSha256": "a9d072951f44553911167291a2551271ed1d6765a74782cab75f0333f06c2f20",
+      "inputVariables": [
+        "R/L: shared child selection lookup variables",
+        "N: native selection costs"
+      ],
+      "timeBound": "O(1) local forwarding plus SynchronizeExploreNavigation/shared lookup O(R * L) expected and N.",
+      "auxiliarySpaceBound": "O(1) successful local references.",
+      "ownershipAndCancellation": "Only synchronizes the existing global navigation owner after a completed shared change; hidden/inactive/closing/reentrant guards remain in the callee.",
+      "assumptions": "Existing UI-thread/window composition; native, source, GPU and arbitrary callback costs are external. Expected string/hash-container lookup does not claim constant identifier hashing or worst-case collision behavior.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    },
+    {
+      "id": "AweMultitool.MainWindow.SynchronizeExploreNavigation",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "SynchronizeExploreNavigation",
+      "kind": "method_declaration",
+      "line": 364,
+      "change": "changed",
+      "baselinePhysicalDeclarationSha256": "710cb9d3ca59877cc6e8d6242783afbb0db351cb41c54a37d32b9955fc1a4d47",
+      "baselineLfDeclarationSha256": "e88b404ebe0fceb00a578c287b6dbc266a409f9a0f256899537961eac3a5cf8d",
+      "physicalDeclarationSha256": "66941b43b1f747a16cc585544e2ce466d813b92c57cd8ef1bea8359682fecebe",
+      "lfDeclarationSha256": "16b678f24eeb350ecaffd99648418e9add29c4479079a5a25a7229d2394996c9",
+      "inputVariables": [
+        "R/L: shared route lookup variables",
+        "N/A: native global selection notifications and existing subscribers"
+      ],
+      "timeBound": "O(R * L) expected shared lookup plus O(1) local guard and synchronization-flag work, followed by N/A only if global selection actually differs.",
+      "auxiliarySpaceBound": "O(1) local state; no copied routes, controls or sources.",
+      "ownershipAndCancellation": "Returns while Settings owns the destination, while closing or while synchronizing. Accepts the actual current parent or exact child and uses finally to restore the existing reentrancy flag.",
+      "assumptions": "Existing UI-thread/window composition; native, source, GPU and arbitrary callback costs are external. Expected string/hash-container lookup does not claim constant identifier hashing or worst-case collision behavior.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    },
+    {
+      "id": "AweMultitool.MainWindow.OnSourceChanged",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "OnSourceChanged",
+      "kind": "method_declaration",
+      "line": 424,
+      "change": "changed",
+      "baselinePhysicalDeclarationSha256": "5e58b0d673e307bead89be73cdd4b7cac17d2545357038b7426befd7c65733b0",
+      "baselineLfDeclarationSha256": "0ee79bc42cc0cd65bb0a8062440adb7e6ef1ac3b03a72211e1cfde78bde43692",
+      "physicalDeclarationSha256": "469a0c95b95dd7bd12cde256319d926d5309785cf811098f7b6feebf382eb31b",
+      "lfDeclarationSha256": "61bd26d879a3c487b0c219f548fe0a04a01ecc95ffc4d3a15aa2a43397362101",
+      "inputVariables": [
+        "S: current source path length",
+        "P/R/Q/L: shared policy/reconciliation variables",
+        "A/N: existing media cancellation/native costs"
+      ],
+      "timeBound": "O(S) source display transfer plus fixed local guards and existing Audio stop/cancellation costs, followed by ApplySourceAvailability/shared reconciliation. Source enumeration remains in existing pane/source bindings.",
+      "auxiliarySpaceBound": "O(S) displayed source string storage and fixed policy objects; prepared input retirement and jobs retain their preexisting owners.",
+      "ownershipAndCancellation": "Preserves AudioTabContent.StopPlayback only on source replacement. Uses the same workspace/source toolbar and publishes one policy; no new BrowserSession, lease, cancellation source or scan. Closing notifications are ignored.",
+      "assumptions": "Existing UI-thread/window composition; native, source, GPU and arbitrary callback costs are external. Expected string/hash-container lookup does not claim constant identifier hashing or worst-case collision behavior.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    },
+    {
+      "id": "AweMultitool.MainWindow.ApplySourceAvailability",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "ApplySourceAvailability",
+      "kind": "method_declaration",
+      "line": 436,
+      "change": "added",
+      "baselinePhysicalDeclarationSha256": null,
+      "baselineLfDeclarationSha256": null,
+      "physicalDeclarationSha256": "c989c84a7413b16817629ebc7d7059041a73ee7ce2e87684e7170cbf8909c824",
+      "lfDeclarationSha256": "d5c85dc64c9fc4baa82f31cd8160a8350a65155299eb6498a035c2b76144e066",
+      "inputVariables": [
+        "P/R/Q/L: shared policy/reconciliation variables",
+        "N/A: native item changes and application callbacks"
+      ],
+      "timeBound": "O(1) authored policy construction (zero or two overrides and zero or one hidden parent), plus shared availability/reconciliation O((R + Q * (P + R)) * L) expected and N/A.",
+      "auxiliarySpaceBound": "O(1) authored policy descriptors. The one-entry hidden-parent array is allocated once as private static state rather than on each archive policy call; Shared still allocates its independent copied policy.",
+      "ownershipAndCancellation": "Reads the existing application archive interpretation synchronously. Maps is hidden for archives; Data/Assets overrides hide their child items while retaining remembered folder selections. One existing Archive control receives ShowView variants. The private static ArchiveHiddenViews array is borrowed only for this synchronous call; Shared ApplyAvailability immediately copies it into an ordinal HashSet before publishing policy and never mutates or stores the supplied array.",
+      "assumptions": "Existing UI-thread/window composition; native, source, GPU and arbitrary callback costs are external. Expected string/hash-container lookup does not claim constant identifier hashing or worst-case collision behavior.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending.",
+      "preWarningRepairPhysicalDeclarationSha256": "f210a4fe70e7a67a699de51921aac51cbde9d026e60689e2b3965f979b87b60d",
+      "preWarningRepairLfDeclarationSha256": "c8645d43f00e975691b2c6fa8cb8622cc71e70ae4182ff7568a55d07feecb190"
+    },
+    {
+      "id": "AweMultitool.MainWindow.SetModelsPresentationActive",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "SetModelsPresentationActive",
+      "kind": "method_declaration",
+      "line": 451,
+      "change": "added",
+      "baselinePhysicalDeclarationSha256": null,
+      "baselineLfDeclarationSha256": null,
+      "physicalDeclarationSha256": "70baae3fef345d2ee9d8bc91b6bb8ffd60e9ef8c3d054d2b703e9eefb0704425",
+      "lfDeclarationSha256": "b1224ca3498efd375f9afabe03fa16086e00647cb1e3decbf6224381e9910778",
+      "inputVariables": [
+        "M: existing model/backend presentation work",
+        "T: pending tasks retained by Models"
+      ],
+      "timeBound": "O(1) closed guard/forwarding plus existing Models presentation work M, including its own tracked scheduling. No finite decoder/GPU/WebView latency bound is inferred.",
+      "auxiliarySpaceBound": "O(1) local state; pending task/native resource storage remains owned by Models.",
+      "ownershipAndCancellation": "Calls only Models, eliminating cross-pane effects from the former combined callback. Shared sees synchronous invocation success; asynchronous completion/failure remains in Models existing owner.",
+      "assumptions": "Existing UI-thread/window composition; native, source, GPU and arbitrary callback costs are external. Expected string/hash-container lookup does not claim constant identifier hashing or worst-case collision behavior.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    },
+    {
+      "id": "AweMultitool.MainWindow.SetLevelPresentationActive",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "SetLevelPresentationActive",
+      "kind": "method_declaration",
+      "line": 458,
+      "change": "added",
+      "baselinePhysicalDeclarationSha256": null,
+      "baselineLfDeclarationSha256": null,
+      "physicalDeclarationSha256": "0624f167342d5945006c1c1063eec5d6fb38c7701ba0cbce0c744abcc83a20c1",
+      "lfDeclarationSha256": "95c8501e4a04f7eb16d3e2be73d3dc2fb45e4571b25a42a3f78255fce1b2489c",
+      "inputVariables": [
+        "T: existing pending level activity tasks",
+        "B: existing native scripting bridge work",
+        "F: recorded bridge failures"
+      ],
+      "timeBound": "O(1) expected guard, state update, TaskCompletionSource allocation and HashSet insertion plus the synchronous prefix of the existing bridge B. HashSet collision worst case O(T). Native async latency remains external.",
+      "auxiliarySpaceBound": "O(1) per newly requested transition, retained by the existing task set until completion; accumulated bridge failures remain O(F).",
+      "ownershipAndCancellation": "Publishes the completion task before invoking the existing CompleteLevelPresentationAsync, preserving the same level activity state, task set and failure list. The unchanged bridge catches failure and completes/removes the task; window shutdown still drains it. No second async owner is created.",
+      "assumptions": "Existing UI-thread/window composition; native, source, GPU and arbitrary callback costs are external. Expected string/hash-container lookup does not claim constant identifier hashing or worst-case collision behavior.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    },
+    {
+      "id": "AweMultitool.MainWindow.DisposeCoreAsync",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "DisposeCoreAsync",
+      "kind": "method_declaration",
+      "line": 487,
+      "change": "changed",
+      "baselinePhysicalDeclarationSha256": "d5f2c405f6dbe2e05a515f47d747f760ebac1f3c3729fa0a7619ba06828e9407",
+      "baselineLfDeclarationSha256": "be20a244d19aefef986edf10e7ed20af39a0467767bfe3167a58977f0fd1e525",
+      "physicalDeclarationSha256": "9fed0f6a4cb5246dce8ce63ecfccd1904bda72471059d2d881bda7598ca9d10b",
+      "lfDeclarationSha256": "7d51414e975f99e57ae28fc77e7d33245983dac2a1d44a7f8e451dfcfb2219be",
+      "inputVariables": [
+        "T: pending level activity tasks at drain",
+        "F/E: cleanup failures and formatted diagnostic length",
+        "K: fixed ordered application resource owners",
+        "P/R/Q/L: shared deactivation variables",
+        "D: external resource retirement latency/allocation"
+      ],
+      "timeBound": "O(T + F + E + K) direct snapshot/aggregation/disposal orchestration plus shared deactivation and external D. Task.WhenAll waits for existing level activity; no finite end-to-end shutdown bound is inferred for native/resource owners.",
+      "auxiliarySpaceBound": "O(T + F + E) snapshot, failure list and diagnostic materialization plus external owner-retirement allocations.",
+      "ownershipAndCancellation": "Deactivates Shared before setting _closed and detaches its new navigation event. The existing task drain, all resource-release ordering, Models NativeResourcesRetired gate, graphics/trace ownership and source/settings/localization disposal are retained. Existing diagnostic sink behavior outside release wrappers is unchanged; this extraction does not promise stronger cleanup recovery.",
+      "assumptions": "Existing UI-thread/window composition; native, source, GPU and arbitrary callback costs are external. Expected string/hash-container lookup does not claim constant identifier hashing or worst-case collision behavior.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    },
+    {
+      "id": "AweMultitool.MainWindow.RegisterExploreWorkflows.lambda.1",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "RegisterExploreWorkflows.lambda.1",
+      "kind": "lambda_expression",
+      "line": 296,
+      "change": "added",
+      "physicalDeclarationSha256": "2e17593d28884da457cb576a4843bd521e05f9f2fbbab99c3fca38bc0d7da3e5",
+      "lfDeclarationSha256": "2e17593d28884da457cb576a4843bd521e05f9f2fbbab99c3fca38bc0d7da3e5",
+      "inputVariables": [
+        "C: existing Archive.ShowView work for the single variant callback; none for the eight retained-pane factories"
+      ],
+      "timeBound": "O(1) for each of eight factories returning an existing control; the Archive variant adapter is O(1) local forwarding plus existing ShowView preview-retirement/preparation work C.",
+      "auxiliarySpaceBound": "O(1) captured delegate/reference state; no pane/source creation. Archive async preview tasks are retained by its existing Track owner.",
+      "ownershipAndCancellation": "Borrows the existing MainWindow and pane. Factories are invoked once by Shared registration. The optional Archive callback forwards the opaque variant; no path, source generation or resource lifetime is reinterpreted.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    },
+    {
+      "id": "AweMultitool.MainWindow.RegisterExploreWorkflows.lambda.2",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "RegisterExploreWorkflows.lambda.2",
+      "kind": "lambda_expression",
+      "line": 297,
+      "change": "added",
+      "physicalDeclarationSha256": "713645105b9ab2d193293db0e86817ebd79248ceabc1b081259318f1ce9ffc0a",
+      "lfDeclarationSha256": "713645105b9ab2d193293db0e86817ebd79248ceabc1b081259318f1ce9ffc0a",
+      "inputVariables": [
+        "C: existing Archive.ShowView work for the single variant callback; none for the eight retained-pane factories"
+      ],
+      "timeBound": "O(1) for each of eight factories returning an existing control; the Archive variant adapter is O(1) local forwarding plus existing ShowView preview-retirement/preparation work C.",
+      "auxiliarySpaceBound": "O(1) captured delegate/reference state; no pane/source creation. Archive async preview tasks are retained by its existing Track owner.",
+      "ownershipAndCancellation": "Borrows the existing MainWindow and pane. Factories are invoked once by Shared registration. The optional Archive callback forwards the opaque variant; no path, source generation or resource lifetime is reinterpreted.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    },
+    {
+      "id": "AweMultitool.MainWindow.RegisterExploreWorkflows.lambda.3",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "RegisterExploreWorkflows.lambda.3",
+      "kind": "lambda_expression",
+      "line": 298,
+      "change": "added",
+      "physicalDeclarationSha256": "123f19bc03fa8224b42eb0c5b4cdd82dba4db1437cc40cdb56d7a914dcc18f87",
+      "lfDeclarationSha256": "123f19bc03fa8224b42eb0c5b4cdd82dba4db1437cc40cdb56d7a914dcc18f87",
+      "inputVariables": [
+        "C: existing Archive.ShowView work for the single variant callback; none for the eight retained-pane factories"
+      ],
+      "timeBound": "O(1) for each of eight factories returning an existing control; the Archive variant adapter is O(1) local forwarding plus existing ShowView preview-retirement/preparation work C.",
+      "auxiliarySpaceBound": "O(1) captured delegate/reference state; no pane/source creation. Archive async preview tasks are retained by its existing Track owner.",
+      "ownershipAndCancellation": "Borrows the existing MainWindow and pane. Factories are invoked once by Shared registration. The optional Archive callback forwards the opaque variant; no path, source generation or resource lifetime is reinterpreted.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    },
+    {
+      "id": "AweMultitool.MainWindow.RegisterExploreWorkflows.lambda.4",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "RegisterExploreWorkflows.lambda.4",
+      "kind": "lambda_expression",
+      "line": 299,
+      "change": "added",
+      "physicalDeclarationSha256": "129eb86b8492652836f2107cb55dd8db0ec758c9362ba405ae5950ed64a769ba",
+      "lfDeclarationSha256": "129eb86b8492652836f2107cb55dd8db0ec758c9362ba405ae5950ed64a769ba",
+      "inputVariables": [
+        "C: existing Archive.ShowView work for the single variant callback; none for the eight retained-pane factories"
+      ],
+      "timeBound": "O(1) for each of eight factories returning an existing control; the Archive variant adapter is O(1) local forwarding plus existing ShowView preview-retirement/preparation work C.",
+      "auxiliarySpaceBound": "O(1) captured delegate/reference state; no pane/source creation. Archive async preview tasks are retained by its existing Track owner.",
+      "ownershipAndCancellation": "Borrows the existing MainWindow and pane. Factories are invoked once by Shared registration. The optional Archive callback forwards the opaque variant; no path, source generation or resource lifetime is reinterpreted.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    },
+    {
+      "id": "AweMultitool.MainWindow.RegisterExploreWorkflows.lambda.5",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "RegisterExploreWorkflows.lambda.5",
+      "kind": "lambda_expression",
+      "line": 300,
+      "change": "added",
+      "physicalDeclarationSha256": "6c706a0a72b43ba606a2ec55ad45911b59a0730f3a259ef0574ea6ca7e139019",
+      "lfDeclarationSha256": "6c706a0a72b43ba606a2ec55ad45911b59a0730f3a259ef0574ea6ca7e139019",
+      "inputVariables": [
+        "C: existing Archive.ShowView work for the single variant callback; none for the eight retained-pane factories"
+      ],
+      "timeBound": "O(1) for each of eight factories returning an existing control; the Archive variant adapter is O(1) local forwarding plus existing ShowView preview-retirement/preparation work C.",
+      "auxiliarySpaceBound": "O(1) captured delegate/reference state; no pane/source creation. Archive async preview tasks are retained by its existing Track owner.",
+      "ownershipAndCancellation": "Borrows the existing MainWindow and pane. Factories are invoked once by Shared registration. The optional Archive callback forwards the opaque variant; no path, source generation or resource lifetime is reinterpreted.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    },
+    {
+      "id": "AweMultitool.MainWindow.RegisterExploreWorkflows.lambda.6",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "RegisterExploreWorkflows.lambda.6",
+      "kind": "lambda_expression",
+      "line": 301,
+      "change": "added",
+      "physicalDeclarationSha256": "8794d31a168ca472fba99a15d9e118bf6f6009d83ca77404dc8636f6c1d7d938",
+      "lfDeclarationSha256": "8794d31a168ca472fba99a15d9e118bf6f6009d83ca77404dc8636f6c1d7d938",
+      "inputVariables": [
+        "C: existing Archive.ShowView work for the single variant callback; none for the eight retained-pane factories"
+      ],
+      "timeBound": "O(1) for each of eight factories returning an existing control; the Archive variant adapter is O(1) local forwarding plus existing ShowView preview-retirement/preparation work C.",
+      "auxiliarySpaceBound": "O(1) captured delegate/reference state; no pane/source creation. Archive async preview tasks are retained by its existing Track owner.",
+      "ownershipAndCancellation": "Borrows the existing MainWindow and pane. Factories are invoked once by Shared registration. The optional Archive callback forwards the opaque variant; no path, source generation or resource lifetime is reinterpreted.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    },
+    {
+      "id": "AweMultitool.MainWindow.RegisterExploreWorkflows.lambda.7",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "RegisterExploreWorkflows.lambda.7",
+      "kind": "lambda_expression",
+      "line": 302,
+      "change": "added",
+      "physicalDeclarationSha256": "03072c89870fda4d447a2a6e0cd07b71374afbad298f9c97079b1f8b1dffb654",
+      "lfDeclarationSha256": "03072c89870fda4d447a2a6e0cd07b71374afbad298f9c97079b1f8b1dffb654",
+      "inputVariables": [
+        "C: existing Archive.ShowView work for the single variant callback; none for the eight retained-pane factories"
+      ],
+      "timeBound": "O(1) for each of eight factories returning an existing control; the Archive variant adapter is O(1) local forwarding plus existing ShowView preview-retirement/preparation work C.",
+      "auxiliarySpaceBound": "O(1) captured delegate/reference state; no pane/source creation. Archive async preview tasks are retained by its existing Track owner.",
+      "ownershipAndCancellation": "Borrows the existing MainWindow and pane. Factories are invoked once by Shared registration. The optional Archive callback forwards the opaque variant; no path, source generation or resource lifetime is reinterpreted.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    },
+    {
+      "id": "AweMultitool.MainWindow.RegisterExploreWorkflows.lambda.8",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "RegisterExploreWorkflows.lambda.8",
+      "kind": "lambda_expression",
+      "line": 303,
+      "change": "added",
+      "physicalDeclarationSha256": "a0774964893b89140bcf7ba70bc896830304cdf8e090235100d9c656efaf46b6",
+      "lfDeclarationSha256": "a0774964893b89140bcf7ba70bc896830304cdf8e090235100d9c656efaf46b6",
+      "inputVariables": [
+        "C: existing Archive.ShowView work for the single variant callback; none for the eight retained-pane factories"
+      ],
+      "timeBound": "O(1) for each of eight factories returning an existing control; the Archive variant adapter is O(1) local forwarding plus existing ShowView preview-retirement/preparation work C.",
+      "auxiliarySpaceBound": "O(1) captured delegate/reference state; no pane/source creation. Archive async preview tasks are retained by its existing Track owner.",
+      "ownershipAndCancellation": "Borrows the existing MainWindow and pane. Factories are invoked once by Shared registration. The optional Archive callback forwards the opaque variant; no path, source generation or resource lifetime is reinterpreted.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    },
+    {
+      "id": "AweMultitool.MainWindow.RegisterExploreWorkflows.lambda.9",
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "RegisterExploreWorkflows.lambda.9",
+      "kind": "lambda_expression",
+      "line": 304,
+      "change": "added",
+      "physicalDeclarationSha256": "1dbaa7029d10687835504c85abe699b6646e9755d95352610e788dfa7623f02f",
+      "lfDeclarationSha256": "1dbaa7029d10687835504c85abe699b6646e9755d95352610e788dfa7623f02f",
+      "inputVariables": [
+        "C: existing Archive.ShowView work for the single variant callback; none for the eight retained-pane factories"
+      ],
+      "timeBound": "O(1) for each of eight factories returning an existing control; the Archive variant adapter is O(1) local forwarding plus existing ShowView preview-retirement/preparation work C.",
+      "auxiliarySpaceBound": "O(1) captured delegate/reference state; no pane/source creation. Archive async preview tasks are retained by its existing Track owner.",
+      "ownershipAndCancellation": "Borrows the existing MainWindow and pane. Factories are invoked once by Shared registration. The optional Archive callback forwards the opaque variant; no path, source generation or resource lifetime is reinterpreted.",
+      "reviewStatus": "Reviewed from actual consumer CRLF source after the CA1861 repair. Build1 belongs to the earlier 244a6cbe source; current candidate build and GUI acceptance remain pending."
+    }
+  ],
+  "removedCallables": [
+    {
+      "name": "AddPaneNavigation",
+      "baselinePhysicalDeclarationSha256": "cb757ca9a248f54f7f00a1c5e2e5623038a440aa305a0f7c6b2643c916defc5f",
+      "baselineLfDeclarationSha256": "5c1afe8a1fa7431bcbbdf328af6cab2f93e4845c2c66f0ff5e21e5e80202975d"
+    },
+    {
+      "name": "OnExploreViewChanged",
+      "baselinePhysicalDeclarationSha256": "efcf1d7dbbf7eb7cb2b756cae587fd8fe9d04233a1eb8c70471acbb2c0a37975",
+      "baselineLfDeclarationSha256": "33eb5adaac9fceac48079d7a4da9203254c9a0c0a1c80bc80e216d7b57c21518"
+    },
+    {
+      "name": "SelectView",
+      "baselinePhysicalDeclarationSha256": "dd958f28213a0dd50259191051927956f1a366c7e50285603ccf6e57e8af736a",
+      "baselineLfDeclarationSha256": "39165ca261daff73aa7365ddb6761d63f2c821a06d90687963ef27c8b21009d8"
+    },
+    {
+      "name": "SetViewerPresentation",
+      "baselinePhysicalDeclarationSha256": "08040d793e57dd9bccc92739ef534cd964c2f9920f94edfdfea56f60da4ef4f7",
+      "baselineLfDeclarationSha256": "65a73d1e7eef746e1fc152704bbdaad3c1c6f6a14d65d682ab42419f8227022c"
+    }
+  ],
+  "preservedNamedSpans": [
+    {
+      "name": "BindFolderWorkflows",
+      "physicalBytesEqual": true,
+      "normalizedBytesEqual": true,
+      "baselinePhysicalSha256": "8c6abef8b7ef909b489e7baea0272e5ec4b864bb4cb63d755c2229392fc78fe5",
+      "candidatePhysicalSha256": "8c6abef8b7ef909b489e7baea0272e5ec4b864bb4cb63d755c2229392fc78fe5",
+      "lfSha256": "165bd9fc39e43865b7cef63038d9c1bf17afb765754049d6cca7db63c11a2fb2",
+      "line": 95
+    },
+    {
+      "name": "BuildSettingsPanel",
+      "physicalBytesEqual": true,
+      "normalizedBytesEqual": true,
+      "baselinePhysicalSha256": "50e6e44ae49a1ac0b2dae0dbafdb5b3a719d7c61bb740da2d928bcfdb437a1b4",
+      "candidatePhysicalSha256": "50e6e44ae49a1ac0b2dae0dbafdb5b3a719d7c61bb740da2d928bcfdb437a1b4",
+      "lfSha256": "324619d522aa640fec2cead78ef14767ecd42742b1b2f4ea9ef968b90fef122e",
+      "line": 375
+    },
+    {
+      "name": "CompleteLevelPresentationAsync",
+      "physicalBytesEqual": true,
+      "normalizedBytesEqual": true,
+      "baselinePhysicalSha256": "3f996a49012ad10e159bd8b83ade54251561d2bc8b61de5025048b5eebc8728b",
+      "candidatePhysicalSha256": "3f996a49012ad10e159bd8b83ade54251561d2bc8b61de5025048b5eebc8728b",
+      "lfSha256": "279b88c24c02930641688e0b3edf6a599a5045c68120c319e601fe845a96c686",
+      "line": 471
+    },
+    {
+      "name": "DisposeAsync",
+      "physicalBytesEqual": true,
+      "normalizedBytesEqual": true,
+      "baselinePhysicalSha256": "d7a8a5982a35e074ea52767d2d6092b17fd4f86deaa1019a097595fbf991d8dd",
+      "candidatePhysicalSha256": "d7a8a5982a35e074ea52767d2d6092b17fd4f86deaa1019a097595fbf991d8dd",
+      "lfSha256": "d7a8a5982a35e074ea52767d2d6092b17fd4f86deaa1019a097595fbf991d8dd",
+      "line": 483
+    },
+    {
+      "name": "InitializeNativePreview",
+      "physicalBytesEqual": true,
+      "normalizedBytesEqual": true,
+      "baselinePhysicalSha256": "b923c699cb3d96eb16362c70adfe91652d3ae742fbf45bb7f870703d798ece13",
+      "candidatePhysicalSha256": "b923c699cb3d96eb16362c70adfe91652d3ae742fbf45bb7f870703d798ece13",
+      "lfSha256": "66527698dd9f303a29d4926283eb664880bffd459473e3c648e2ccc26aaacdbc",
+      "line": 245
+    },
+    {
+      "name": "MainWindow",
+      "physicalBytesEqual": false,
+      "normalizedBytesEqual": true,
+      "baselinePhysicalSha256": "4c95d995ad5d487bdff01d17c53c4f459de20f1b17404b0bae6b7fc43145c6f5",
+      "candidatePhysicalSha256": "57c1e6293defa46f921b3719ada99e17b259fe00bd6fc4a6117415cea99867df",
+      "lfSha256": "42acc4ce3b2f6652e7a79e726adad43dd3037597e884193992c2a7c864166a77",
+      "line": 63
+    },
+    {
+      "name": "OnDisplayLanguageChanged",
+      "physicalBytesEqual": true,
+      "normalizedBytesEqual": true,
+      "baselinePhysicalSha256": "0810a9e7b50dac09cd68b1a2c48202de1e5686eb86f7b062abe1ae7feb84ef36",
+      "candidatePhysicalSha256": "0810a9e7b50dac09cd68b1a2c48202de1e5686eb86f7b062abe1ae7feb84ef36",
+      "lfSha256": "0810a9e7b50dac09cd68b1a2c48202de1e5686eb86f7b062abe1ae7feb84ef36",
+      "line": 379
+    },
+    {
+      "name": "OpenArchive_Click",
+      "physicalBytesEqual": true,
+      "normalizedBytesEqual": true,
+      "baselinePhysicalSha256": "12cf9f67e1f070f7cb3e9e58e73a8a829298bafd60793719ba54d2ad4b59a9cd",
+      "candidatePhysicalSha256": "12cf9f67e1f070f7cb3e9e58e73a8a829298bafd60793719ba54d2ad4b59a9cd",
+      "lfSha256": "a1b48e7f842fead0fcf3cca494813accca1af88b7f8ff6a3a3354c300f553a87",
+      "line": 404
+    },
+    {
+      "name": "OpenFolder_Click",
+      "physicalBytesEqual": true,
+      "normalizedBytesEqual": true,
+      "baselinePhysicalSha256": "5ef2e39497a3ea6ccf137fe060ea75fbd7301116fc05bcad3e1ce599327404da",
+      "candidatePhysicalSha256": "5ef2e39497a3ea6ccf137fe060ea75fbd7301116fc05bcad3e1ce599327404da",
+      "lfSha256": "e86aa3521ded2668092e7ff818f383659e9c8a22b3243780ffa44aaa9a8a66f4",
+      "line": 393
+    },
+    {
+      "name": "RefreshDisplayLanguage",
+      "physicalBytesEqual": true,
+      "normalizedBytesEqual": true,
+      "baselinePhysicalSha256": "30083e72be1378930302488c8a3cd71cb0d35cede36a86ba9fbe10df567394cb",
+      "candidatePhysicalSha256": "30083e72be1378930302488c8a3cd71cb0d35cede36a86ba9fbe10df567394cb",
+      "lfSha256": "6d985807d9bfa5189c2854d6363e4b047009d82b432abcc0744a25ba4594b695",
+      "line": 382
+    },
+    {
+      "name": "Refresh_Click",
+      "physicalBytesEqual": true,
+      "normalizedBytesEqual": true,
+      "baselinePhysicalSha256": "fba2a1901f682a8979efc1e265e8924736c57b62064d37bf2fb55717207e7f28",
+      "candidatePhysicalSha256": "fba2a1901f682a8979efc1e265e8924736c57b62064d37bf2fb55717207e7f28",
+      "lfSha256": "6f7d9cb55e1a2fd83018c26bf1b575f0998eb5acd8f338a9757312f03c9cc489",
+      "line": 415
+    },
+    {
+      "name": "Release",
+      "physicalBytesEqual": true,
+      "normalizedBytesEqual": true,
+      "baselinePhysicalSha256": "ad524eea845e9b42ae1ae02497873cc0567440c6cbb0fed95dfdbd1d96b05d2a",
+      "candidatePhysicalSha256": "ad524eea845e9b42ae1ae02497873cc0567440c6cbb0fed95dfdbd1d96b05d2a",
+      "lfSha256": "53c3d73ad585868bd8ab98414bb43f7047ffead1ed2111fdc167ae12bcad1b9d",
+      "line": 529
+    },
+    {
+      "name": "ReleaseAsync",
+      "physicalBytesEqual": true,
+      "normalizedBytesEqual": true,
+      "baselinePhysicalSha256": "fb0561aaa2fe26c0d8a696704923ef9d8830007da5cb900a5636db4a389d84a0",
+      "candidatePhysicalSha256": "fb0561aaa2fe26c0d8a696704923ef9d8830007da5cb900a5636db4a389d84a0",
+      "lfSha256": "aedf8e5503a11b28de7453351a295cde4556d04fbc2d64f806743cb9409c9934",
+      "line": 539
+    },
+    {
+      "name": "ReportStartupFailure",
+      "physicalBytesEqual": true,
+      "normalizedBytesEqual": true,
+      "baselinePhysicalSha256": "f08dd4002b5b58566f7d4a80cae3a90da509afd7c23a00383b986efe97263bd9",
+      "candidatePhysicalSha256": "f08dd4002b5b58566f7d4a80cae3a90da509afd7c23a00383b986efe97263bd9",
+      "lfSha256": "59c688c946f64034c216ff251a422e8db4b2c0893749afdf78af39f15f7d3565",
+      "line": 221
+    },
+    {
+      "name": "ReportWorkflowFailure",
+      "physicalBytesEqual": true,
+      "normalizedBytesEqual": true,
+      "baselinePhysicalSha256": "dfcff1cb7991c588e519be2f85793c889e70117c16669389966a6a0dc835d717",
+      "candidatePhysicalSha256": "dfcff1cb7991c588e519be2f85793c889e70117c16669389966a6a0dc835d717",
+      "lfSha256": "29799a05d083a31cf5bec43051d000646975d45eefbd9a10b0e0417f40f29005",
+      "line": 110
+    },
+    {
+      "name": "SetStatus",
+      "physicalBytesEqual": true,
+      "normalizedBytesEqual": true,
+      "baselinePhysicalSha256": "b34cfdcc9aa609737ce7b0135d875214e9160635079c496a7f4f8f3abd92f443",
+      "candidatePhysicalSha256": "b34cfdcc9aa609737ce7b0135d875214e9160635079c496a7f4f8f3abd92f443",
+      "lfSha256": "28545bae1f72350c9cd45b2bf915576284289086830e0d71ed9087ff69f107fe",
+      "line": 119
+    },
+    {
+      "name": "SetStatusResource",
+      "physicalBytesEqual": true,
+      "normalizedBytesEqual": true,
+      "baselinePhysicalSha256": "7f3e752f84510d8ec588a2d879fb05162c30ef769aab4affbd1ae10bee2d74eb",
+      "candidatePhysicalSha256": "7f3e752f84510d8ec588a2d879fb05162c30ef769aab4affbd1ae10bee2d74eb",
+      "lfSha256": "5a5cf18114ac73964aab62757bc51e073ef7e79428c92f43e4c187b82adaf4dd",
+      "line": 136
+    },
+    {
+      "name": "SizeAndCenter",
+      "physicalBytesEqual": true,
+      "normalizedBytesEqual": true,
+      "baselinePhysicalSha256": "28ef28c1836be87dc5ebcd1720d58c6bc536dcbb3216bf9a93fa6a08356667b1",
+      "candidatePhysicalSha256": "28ef28c1836be87dc5ebcd1720d58c6bc536dcbb3216bf9a93fa6a08356667b1",
+      "lfSha256": "4d2be856c4a2778f94728d504a425f77dd29662e74689cd5a02196cde93d2582",
+      "line": 151
+    }
+  ],
+  "findings": [
+    "No new source, session, cancellation, navigation or disposal owner is introduced. Shared owns the generic remembered-child/visibility state; application source interpretation and ordered owner retirement remain unchanged.",
+    "Settings return selects the new route before activation; source-policy changes while inactive do not force global navigation.",
+    "The former combined SetViewerPresentation is removed. Separate Models and Levels callbacks preserve independent presentation and existing async tracking.",
+    "Archive overrides automatically hide Data/Assets children; hiding Maps handles its children. Empty UnavailableRoutes is intentional and valid.",
+    "Models direct-file catalog/source ownership and its same-generation BrowserSourceLoad retention are untouched; no activation-triggered folder reload is introduced.",
+    "Child labels use borrowed application Localization. The three parent labels keep their existing SharedStrings refresh.",
+    "CompleteLevelPresentationAsync is byte-identical, and resource-release ordering/resource gates after deactivation remain preserved. Shared only observes synchronous callback invocation; async completion/failure continues in each existing application owner."
+  ],
+  "acceptanceGaps": [
+    "Current repaired consumer build/PDB/payload correspondence; previous Build1 is preserved below as the source before CA1861 repair.",
+    "Ordinary/parity startup, all folder routes, same-route idempotence, pseudo/localization and retained independent Models catalog/camera.",
+    "Real HDR/CAB archive Data/Assets, export checks/focus, folder return, Settings-active source refresh and direct return to another child.",
+    "Actual Audio/dialogue/Archive playback stop/reset/manual replay and Models/Levels rapid transitions/close with existing task/resource retirement.",
+    "Resolution and actual AWE rerun of the independently observed splitter shutdown AV; this navigation patch does not repair it."
+  ],
+  "adoptionPreparation": {
+    "lfSourceVerified": "1670c32907e661868a4b0bc3f3fb5cb96760ba5bd103eac62e3db71e29e62624",
+    "physicalSourceVerified": "7e3805e108cc34141b3b89511a9de7d022f0f81dae7a3915a9db65bc0c452d1d",
+    "consumerBaseline": "b64623562a60ee66038696e9fb9d2c350d8fb8c6",
+    "runtimeAcceptance": "Pending actual consumer build, source/payload correspondence and native interaction.",
+    "originalScratchReviewSha256": "442806bacfc3c4758d6d073cd410604f9ce18ea2c71149e54377eaedcdd0b5f3",
+    "sharedPin": "4a50477cf84aa1ea19525591adcfec8f1bccbb10"
+  },
+  "originalScratchCandidate": {
+    "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+    "scratchPath": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awt-post-gui-20260914\\awt-mainwindow-registration-review-v1\\src\\AweMultitool\\App\\MainWindow.xaml.cs",
+    "physicalSha256": "7e3805e108cc34141b3b89511a9de7d022f0f81dae7a3915a9db65bc0c452d1d",
+    "lfSha256": "1670c32907e661868a4b0bc3f3fb5cb96760ba5bd103eac62e3db71e29e62624",
+    "bytes": 28920,
+    "crlfLines": 543,
+    "lfOnlyLines": 0,
+    "baselinePhysicalSha256": "6a8553e926bcef529beed75cd1f95d0a5e154ae2cf39890459abf8e116d6ed31",
+    "baselineLfSha256": "0a945405d3b7faf81086c4f270337de2c43f8b39920b78a79beb27f803dd0b28",
+    "baselineBytes": 29621,
+    "baselineCrlfLines": 572,
+    "baselineLfOnlyLines": 4
+  },
+  "fieldReview": {
+    "name": "ArchiveHiddenViews",
+    "line": 34,
+    "physicalDeclarationSha256": "be2d7e95701d07ecf1e15df2e64044e0b5c19b9b56c310ddfba3a737afd21637",
+    "lfDeclarationSha256": "be2d7e95701d07ecf1e15df2e64044e0b5c19b9b56c310ddfba3a737afd21637",
+    "role": "One fixed private static array containing maps; only its declaration and ApplySourceAvailability reference it.",
+    "timeBound": "One O(1) one-entry array allocation during authored static field initialization; no new authored callable.",
+    "auxiliarySpaceBound": "O(1) shared immutable-by-use input. readonly protects the field reference; immutability here follows the only call site and the Shared policy copy, not a claim that arrays are intrinsically immutable.",
+    "ownership": "The application retains the constant array. Shared copies enumeration into its own HashSet before availability mutation; no source/navigation/lifetime owner is introduced."
+  },
+  "historicalInstallationGate": [
+    "Apply only the unchanged patch to the intended consumer after shared/native prerequisites pass.",
+    "Verify the actual candidate LF SHA-256 equals 1670c32907e661868a4b0bc3f3fb5cb96760ba5bd103eac62e3db71e29e62624 before installing this review.",
+    "Expected actual working-file SHA-256 under the tested existing Git configuration is 7e3805e108cc34141b3b89511a9de7d022f0f81dae7a3915a9db65bc0c452d1d. If only newline representation differs, refresh physical file/declaration hashes from actual bytes without silently changing semantic review claims. Any non-newline source change requires re-review.",
+    "Consumer pin/build/PDB/runtime evidence must be recorded separately; this review does not assume the final adopted shared commit or claim that adoption occurred."
+  ],
+  "historicalBuildBeforeWarningRepair": {
+    "sourceCommit": "244a6cbe3ceb1ac0e2a3deef325a8e0a594d5780",
+    "sharedCommit": "4a50477cf84aa1ea19525591adcfec8f1bccbb10",
+    "resultPath": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\ExploreRegistrationAwtGuiBuild1\\result.json",
+    "resultSha256": "f5bf47c48a70216f6c156f4872496bd0cb35b9eabbd3a3b62c4c2c85d7174034",
+    "stdoutSha256": "832a00369666b05737d75fe28ad868257a311be79e0b15f817cfe96d347c1047",
+    "payloadReceiptSha256": "ac9991d659e38c094223ecb89ebb7f3292fc6deb9c8b52cd08c932791dfb1cb3",
+    "exitCode": 0,
+    "warnings": 49,
+    "errors": 0,
+    "sdkSeconds": 92.25,
+    "wallSeconds": 96.105,
+    "pdbReceipts": 6,
+    "payloadFiles": 641,
+    "payloadBytes": 249011647,
+    "newWarning": "CA1861 at MainWindow.xaml.cs(445,65), maps array argument in ApplySourceAvailability.",
+    "scope": "Successful committed adoption build before the two-line warning repair; this is not a build or GUI result for the current working source."
+  },
+  "warningRepair": {
+    "diagnostic": "CA1861",
+    "changedCallable": "ApplySourceAvailability",
+    "authoredCallableCountUnchanged": 21,
+    "sharedPin": "4a50477cf84aa1ea19525591adcfec8f1bccbb10",
+    "sourceChanges": "Adds private static readonly ArchiveHiddenViews containing maps and substitutes that field for the identical per-call literal.",
+    "sharedCopyEvidence": "shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Controls/ExploreShell.cs:319 copies UnavailableViews into a new ordinal HashSet; no input-array mutation occurs.",
+    "acceptance": "Current repaired consumer build and actual GUI verification pending."
+  }
+}

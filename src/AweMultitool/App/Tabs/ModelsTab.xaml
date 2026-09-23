@@ -6,7 +6,10 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:loc="using:AweMultitool"
     xmlns:local="using:AweMultitool"
-    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+    xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
+    xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
+    xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
+    xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes">
 
     <Grid Padding="16">
         <Grid.RowDefinitions>
@@ -14,96 +17,72 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
-            <Button Visibility="Collapsed" x:Name="BrowseButton" Click="Browse_Click" loc:UiText.Resources="Content=Gui.ModelsTab.BrowseButton.Content" />
-            <Button Click="OpenModel_Click" loc:UiText.Resources="Content=Gui.ModelsTab.Openmodel.Content" />
-            <TextBlock x:Name="FolderText"
+        <Grid Grid.Row="0" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button Grid.Column="0" Margin="0,0,8,0" Visibility="Collapsed" x:Name="BrowseButton" Click="Browse_Click" loc:UiText.Resources="Content=Gui.ModelsTab.BrowseButton.Content" />
+            <Button Grid.Column="1" Margin="0,0,8,0" Click="OpenModel_Click" loc:UiText.Resources="Content=Gui.ModelsTab.Openmodel.Content" />
+            <TextBlock Grid.Column="2" x:Name="FolderText"
                        VerticalAlignment="Center"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                        TextTrimming="CharacterEllipsis" />
-        </StackPanel>
+        </Grid>
 
-        <Grid x:Name="ContentColumnsGrid" Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="ListColumn" Width="320" MinWidth="220" />
-                <ColumnDefinition Width="8" />
-                <ColumnDefinition x:Name="ViewerColumn" Width="*" MinWidth="320" />
-                <ColumnDefinition Width="8" />
-                <ColumnDefinition x:Name="SidePanelColumn" Width="320" MinWidth="240" />
-            </Grid.ColumnDefinitions>
-
-            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
+        <layout:BrowserWorkspace x:Name="Workspace" Grid.Row="1"
+                                 InitialBrowserWidth="320" BrowserMinimumWidth="220"
+                                 PreviewMinimumWidth="320"
+                                 InitialInspectorWidth="320" InspectorMinimumWidth="240">
+            <layout:BrowserWorkspace.BrowserContent>
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Margin="12,10"
-                               Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Gui.ModelsTab.Models.Text" />
-                    <TextBox x:Name="FilterBox"
-                             Grid.Row="1"
-                             Margin="12,0,12,8"
-                            
-                             TextChanged="Filter_TextChanged" loc:UiText.Resources="PlaceholderText=Gui.ModelsTab.FilterBox.PlaceholderText" />
-                    <ListView x:Name="ModelList"
-                              Grid.Row="2"
-                              SelectionMode="Single"
-                              SelectionChanged="ModelList_SelectionChanged">
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="local:ListRow">
-                                <Grid Padding="{x:Bind Indent}" ColumnSpacing="6"
-                                      AutomationProperties.Name="{x:Bind DisplayName}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <FontIcon Grid.Column="0"
-                                              FontSize="12"
-                                              Glyph="{x:Bind ChevronGlyph, Mode=OneWay}"
-                                              Visibility="{x:Bind ChevronVisibility}"
-                                              VerticalAlignment="Center" />
-                                    <StackPanel Grid.Column="1">
-                                        <TextBlock Text="{x:Bind DisplayName}" />
-                                        <TextBlock Text="{x:Bind Summary}"
-                                                   Style="{StaticResource CaptionTextBlockStyle}"
-                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                   Visibility="{x:Bind SummaryVisibility}" />
-                                    </StackPanel>
-                                </Grid>
+                    <browsing:BrowserFilterToolbar x:Name="SearchToolbar" Grid.Row="0" Margin="8,0,8,8">
+                        <browsing:BrowserFilterToolbar.Actions>
+                            <browsing:ThumbnailCacheControl x:Name="ThumbnailCacheActions" />
+                        </browsing:BrowserFilterToolbar.Actions>
+                    </browsing:BrowserFilterToolbar>
+                    <browsing:ThumbnailGallery x:Name="ModelGallery" Grid.Row="1">
+                        <browsing:ThumbnailGallery.ListItemTemplate>
+                            <DataTemplate x:DataType="local:ModelThumbnailTile">
+                                <browsing:BrowserRowView RowPadding="{x:Bind Row.Indent}"
+                                    Title="{x:Bind DisplayName, Mode=OneWay}" TitleTrimming="None"
+                                    Summary="{x:Bind Caption, Mode=OneWay}"
+                                    ChevronGlyph="{x:Bind Row.ChevronGlyph, Mode=OneWay}"
+                                    ChevronVisibility="{x:Bind Row.ChevronVisibility}"
+                                    ToolTipService.ToolTip="{x:Bind Metadata, Mode=OneWay}"
+                                    AutomationProperties.Name="{x:Bind PresentationMetadata, Mode=OneWay}" />
                             </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
+                        </browsing:ThumbnailGallery.ListItemTemplate>
+                    </browsing:ThumbnailGallery>
                 </Grid>
-            </Border>
+            </layout:BrowserWorkspace.BrowserContent>
 
-            <controls:GridSplitter Grid.Column="1" Width="8"
-                                   ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" />
-
-            <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
-                <local:ModelViewerControl x:Name="ModelViewer" />
-            </Border>
-
-            <controls:GridSplitter Grid.Column="3" Width="8"
-                                   ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" />
-
-            <Border Grid.Column="4" Style="{StaticResource CardBorderStyle}">
+            <layout:BrowserWorkspace.PreviewContent>
                 <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
+                    <local:ModelViewerControl x:Name="ModelViewer" />
+                    <native:NativeScenePreview x:Name="NativeModelHost" Visibility="Collapsed" Margin="8"
+                                              AutomationPrefix="Models.Native" />
+                </Grid>
+            </layout:BrowserWorkspace.PreviewContent>
 
-                    <SelectorBar x:Name="PanelSelector" Grid.Row="0" Margin="4,4,4,0"
-                                 SelectionChanged="PanelSelector_SelectionChanged">
-                        <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.ModelsTab.DetailsPanelItem.Text" />
-                        <SelectorBarItem x:Name="ExportPanelItem" loc:UiText.Resources="Text=Gui.ModelsTab.ExportPanelItem.Text" />
-                    </SelectorBar>
-
-                    <ScrollViewer x:Name="DetailsPane" Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                        <StackPanel Padding="12,8,12,12" Spacing="10">
-                            <TextBlock x:Name="DetailsName" Style="{StaticResource BodyStrongTextBlockStyle}"
-                                       TextWrapping="Wrap" loc:UiText.Resources="Text=Common.NothingSelected" />
+            <layout:BrowserWorkspace.InspectorHeader>
+                <layout:ResponsiveSelectorBar x:Name="PanelSelector"
+                             SelectionChanged="PanelSelector_SelectionChanged">
+                    <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.ModelsTab.DetailsPanelItem.Text" />
+                    <SelectorBarItem x:Name="ExportPanelItem" AutomationProperties.AutomationId="Models.ExportPanel" loc:UiText.Resources="Text=Gui.ModelsTab.ExportPanelItem.Text" />
+                </layout:ResponsiveSelectorBar>
+            </layout:BrowserWorkspace.InspectorHeader>
+            <layout:BrowserWorkspace.InspectorContent>
+                <Grid>
+                    <documents:StructuredDetailsView x:Name="DetailsPane"
+                        AutomationProperties.AutomationId="Models.Details">
+                        <documents:StructuredDetailsView.WorkflowContent>
+                        <StackPanel Spacing="10">
 
                             <StackPanel x:Name="AnimationSection" Spacing="4" Visibility="Collapsed">
                                 <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
@@ -118,7 +97,7 @@
                                             Visibility="Collapsed">
                                     <Button Click="ChooseAnimation_Click" loc:UiText.Resources="Content=Gui.ModelsTab.Choosegr2clip.Content" />
                                     <Button x:Name="ClearAnimationButton"
-                                           
+
                                             Click="ClearAnimation_Click"
                                             Visibility="Collapsed" loc:UiText.Resources="Content=Gui.ModelsTab.ClearAnimationButton.Content" />
                                 </StackPanel>
@@ -128,24 +107,19 @@
                                            TextWrapping="Wrap" />
                             </StackPanel>
 
-                            <StackPanel x:Name="DetailsFacts" Spacing="2" />
 
                             <CheckBox x:Name="CollisionCheckBox"
-                                     
+
                                       MinWidth="0"
                                       Checked="Collision_Changed"
                                       Unchecked="Collision_Changed" loc:UiText.Resources="Content=Gui.ModelsTab.CollisionCheckBox.Content;ToolTip=Gui.ModelsTab.CollisionCheckBox.ToolTip"
                                       />
 
-                            <TextBlock x:Name="DetailsNote"
-                                       Style="{StaticResource CaptionTextBlockStyle}"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       TextWrapping="Wrap"
-                                       Visibility="Collapsed" />
                         </StackPanel>
-                    </ScrollViewer>
+                        </documents:StructuredDetailsView.WorkflowContent>
+                    </documents:StructuredDetailsView>
 
-                    <ScrollViewer x:Name="ExportPane" Grid.Row="1" Visibility="Collapsed"
+                    <ScrollViewer x:Name="ExportPane" Visibility="Collapsed"
                                   VerticalScrollBarVisibility="Auto">
                         <StackPanel Padding="12,8,12,12" Spacing="8">
                             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Gui.ModelsTab.Exporttheselection.Text" />
@@ -154,23 +128,32 @@
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                        TextWrapping="Wrap" loc:UiText.Resources="Text=Gui.ModelsTab.glTFbinarycarriesthegeometrytexturesandanimation.Text" />
                             <Button x:Name="ExportGlbButton"
+                                    AutomationProperties.AutomationId="Models.ExportSelected"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportGlb_Click" Style="{StaticResource AccentButtonStyle}" loc:UiText.Resources="Content=Gui.ModelsTab.ExportGlbButton.Content" />
                             <Button x:Name="ExportTexturesButton"
+                                    AutomationProperties.AutomationId="Models.ExportTextures"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportTextures_Click" loc:UiText.Resources="Content=Gui.ModelsTab.ExportTexturesButton.Content" />
                             <Button x:Name="ExportAllButton"
+                                    AutomationProperties.AutomationId="Models.ExportAll"
                                     HorizontalAlignment="Stretch"
                                     Click="ExportAll_Click" loc:UiText.Resources="Content=Gui.ModelsTab.ExportAllButton.Content" />
-                            <ProgressBar x:Name="ExportProgress" Visibility="Collapsed" />
+                            <Button x:Name="CancelExportButton" Visibility="Collapsed"
+                                    AutomationProperties.AutomationId="Models.CancelExport"
+                                    HorizontalAlignment="Stretch" Click="CancelExport_Click"
+                                    loc:UiText.Resources="Content=Gui.ScenesTab.CancelExportButton.Content" />
+                            <ProgressBar x:Name="ExportProgress" Visibility="Collapsed"
+                                         AutomationProperties.AutomationId="Models.ExportProgress" />
                             <TextBlock x:Name="ExportStatus"
+                                       AutomationProperties.AutomationId="Models.ExportStatus"
                                        Style="{StaticResource CaptionTextBlockStyle}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                        TextWrapping="Wrap" />
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
-            </Border>
-        </Grid>
+            </layout:BrowserWorkspace.InspectorContent>
+        </layout:BrowserWorkspace>
     </Grid>
 </UserControl>

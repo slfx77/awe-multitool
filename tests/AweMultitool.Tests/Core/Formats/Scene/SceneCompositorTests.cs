@@ -80,7 +80,7 @@ public sealed class SceneCompositorTests(TestPaths paths)
         {
             var scene = SceneFile.Parse(File.ReadAllBytes(file), Path.GetFileName(file));
             var entry = Entry(build, file, scene);
-            var art = SceneArtLibrary.ForScene(entry, build.InstalledDir);
+            using var art = SceneArtLibrary.ForScene(entry, build.InstalledDir);
 
             var ascending = SceneCompositor.Render(scene, art);
             var descending = SceneCompositor.Render(scene, art, SceneDepthOrder.SmallestInFront);
@@ -115,7 +115,7 @@ public sealed class SceneCompositorTests(TestPaths paths)
                 continue;
             }
 
-            var art = SceneArtLibrary.ForScene(entry, build.InstalledDir);
+            using var art = SceneArtLibrary.ForScene(entry, build.InstalledDir);
             var backdrop = art.Background;
             Assert.NotNull(backdrop);
 
@@ -161,7 +161,7 @@ public sealed class SceneCompositorTests(TestPaths paths)
         foreach (var file in build!.SceneFiles)
         {
             var scene = SceneFile.Parse(File.ReadAllBytes(file), Path.GetFileName(file));
-            var art = SceneArtLibrary.ForScene(Entry(build, file, scene), build.InstalledDir);
+            using var art = SceneArtLibrary.ForScene(Entry(build, file, scene), build.InstalledDir);
 
             foreach (var body in SceneBody.InDrawOrder(scene).Where(body => body.Art.Length > 0))
             {
@@ -192,7 +192,7 @@ public sealed class SceneCompositorTests(TestPaths paths)
         var file = build!.SceneFiles.First(path =>
             Path.GetFileNameWithoutExtension(path).Equals("bbmgc01", StringComparison.OrdinalIgnoreCase));
         var scene = SceneFile.Parse(File.ReadAllBytes(file), Path.GetFileName(file));
-        var art = SceneArtLibrary.ForScene(Entry(build, file, scene), build.InstalledDir);
+        using var art = SceneArtLibrary.ForScene(Entry(build, file, scene), build.InstalledDir);
 
         var backdrop = art.Background!;
         var composite = SceneCompositor.Render(scene, art);
@@ -218,6 +218,7 @@ public sealed class SceneCompositorTests(TestPaths paths)
         Assert.SkipWhen(build is null, "Battle for Bikini Bottom is not staged.");
 
         var (scene, art) = LoadScene(build!, "bbmgc01");
+        using var artLifetime = art;
         var canonical = SceneCompositor.Render(scene, art);
         var explicitDefaults = SceneCompositor.Render(scene, art, new SceneCompositorOptions());
 
@@ -241,6 +242,7 @@ public sealed class SceneCompositorTests(TestPaths paths)
         Assert.SkipWhen(build is null, "Battle for Bikini Bottom is not staged.");
 
         var (scene, art) = LoadScene(build!, "bbmgc01");
+        using var artLifetime = art;
         var bodies = SceneBody.InDrawOrder(scene);
         var shown = bodies.First(body =>
             body.Art.Equals("oil01", StringComparison.OrdinalIgnoreCase));
@@ -266,6 +268,7 @@ public sealed class SceneCompositorTests(TestPaths paths)
         Assert.SkipWhen(build is null, "Battle for Bikini Bottom is not staged.");
 
         var (scene, art) = LoadScene(build!, "bbmgc01");
+        using var artLifetime = art;
         var canonical = SceneCompositor.Render(scene, art);
         var empty = SceneCompositor.Render(scene, art, new SceneCompositorOptions
         {
@@ -292,6 +295,7 @@ public sealed class SceneCompositorTests(TestPaths paths)
         Assert.SkipWhen(build is null, "Battle for Bikini Bottom is not staged.");
 
         var (scene, art) = LoadScene(build!, "bbmgc01");
+        using var artLifetime = art;
         var duplicates = SceneBody.InDrawOrder(scene)
             .Where(body => body.Art.Equals("oil01", StringComparison.OrdinalIgnoreCase))
             .ToArray();
@@ -327,6 +331,7 @@ public sealed class SceneCompositorTests(TestPaths paths)
         Assert.SkipWhen(build is null, "The SpongeBob SquarePants Movie is not staged.");
 
         var (scene, art) = LoadScene(build!, "rockmaze");
+        using var artLifetime = art;
         var canonical = SceneCompositor.Render(scene, art);
         var empty = SceneCompositor.Render(scene, art, new SceneCompositorOptions
         {

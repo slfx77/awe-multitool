@@ -1,0 +1,240 @@
+{
+  "schemaVersion": 1,
+  "reviewedUtc": "2026-09-14T20:37:32.314859+00:00",
+  "baselineCommit": "622d35aa7fb0293928dd34c46126e3c1e3f62411",
+  "baselineSharedPin": "64862fdd784cb682b6be75186b8e60c670f30c70",
+  "scope": "AWE OMT thumbnail cache initialization cancellation: forward the existing admitted token and add one real-root-lease regression. No Shared source/pin, decoder, fixture, GUI or unrelated-test changes.",
+  "hashDefinition": "SHA-256 of physical UTF-8 CRLF files and exact tree-sitter authored method/lambda spans. LF hashes identify Git-normalized content. Existing methods are compared independently of shifted line numbers.",
+  "reviewStatus": "Focused source review only. No SDK, native UI, test runner or commit invoked by the author; root owns checkpoint and actual regression/suite acceptance.",
+  "files": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Canvas/OmtThumbnailProducer.cs",
+      "bytes": 12012,
+      "sha256": "51bf7368249a9cb32a422edd1c0d51db89a6341caefda954b84ecaedb4d3266c",
+      "lfSha256": "1e812edd1a4af1445294318580065ff4040f159b67fc5493be66354dd9398dee",
+      "baselineGitBlobLfSha256": "3f3b6405f5e4fe9f830b78b30fc0bc7ef4493e64e23526c3ab408b65d31c3cf2",
+      "encoding": "UTF-8 without BOM, CRLF"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmtThumbnailProducerTests.cs",
+      "bytes": 21502,
+      "sha256": "ba2b42951334bcf3e13d746705fe05ad4a8e7182c599e5b707b62bcb4fa93692",
+      "lfSha256": "4819cb4167d8266fa6f14f28b440f14b1c95c33e34c67babb845dd63c451cebb",
+      "baselineGitBlobLfSha256": "fd4d4536c02cea90b814352e9ebdd89a172bae59eee38c2a6d5598155fbf8c98",
+      "encoding": "UTF-8 without BOM, CRLF"
+    }
+  ],
+  "callables": [
+    {
+      "file": "src/AweMultitool/Core/Formats/Canvas/OmtThumbnailProducer.cs",
+      "name": "Produce",
+      "kind": "method_declaration",
+      "line": 65,
+      "endLine": 93,
+      "sourceSha256": "c29f70c4c4a8d2b8aab072ddf9ad847bac275f9484fefb8f47687554671855bf",
+      "lfSourceSha256": "d4e7ff202a2f6d0af59e286f60a1b93bb9cd6c58644bacc1db2821eaa7b2d68a",
+      "change": "modified",
+      "status": "Source reviewed; compiler and test execution pending root.",
+      "time": "O(B + I) local copy, fingerprint and identity work, plus decoder D, fitter F and cache C external costs.",
+      "auxiliarySpace": "O(B + I) owned leaf/key plus decoder and fitted pixel allocations; ineligible inputs retain the existing uncached path.",
+      "assumptionsAndExternalCosts": "B is encoded leaf bytes; I is bounded identity bytes. Eligible B <= 16 MiB, raw plus RGBA decode <= 64 MiB, output cell edge <= 2048. D depends on encoded OmCv layout; F is O(W*H + C*C) time and O(C*C) output space. Cache admission and synchronous filesystem latency are external. This change only forwards the exact request token to existing cancelable admission/initialization; decoder, fitter, source ownership and bounds are unchanged."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmtThumbnailProducerTests.cs",
+      "name": "CancellationDuringCacheInitializationKeepsOwnerReusable",
+      "kind": "method_declaration",
+      "line": 151,
+      "endLine": 210,
+      "sourceSha256": "d1d873a3e7b557123ddd164927d53910524917f2ca0ecff1c6b118fb5eda9084",
+      "lfSourceSha256": "44d8f87f94ba2d22fa4b6043a84d255f127929e1f13659c2789cdee4f7435f2a",
+      "change": "added",
+      "status": "Source reviewed; compiler and test execution pending root.",
+      "time": "Fixed tiny fixture and thumbnail dimensions; O(E + P) assertion/enumeration work plus production, filesystem, scheduling and worker-drain costs.",
+      "auxiliarySpace": "O(P) fixed pixel comparisons plus one worker, cancellation source, task completion and exclusive lease.",
+      "assumptionsAndExternalCosts": "E is this private cache directory entry count; P is fixed decoded/fitted pixels. Observe a dedicated thread entering its real wait within a one-second setup bound. The ten-second WaitAsync limit prevents an indefinitely waiting assertion and is not a performance oracle. Keep the lease held through cancellation assertions. Finally cancel, release contention, observe completion and join before fixture/CTS disposal. No synchronous filesystem syscall interruption is claimed."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmtThumbnailProducerTests.cs",
+      "name": "CancellationDuringCacheInitializationKeepsOwnerReusable.lambda1",
+      "kind": "lambda_expression",
+      "line": 163,
+      "endLine": 163,
+      "sourceSha256": "08d73b1378b789603d287ec53013f6745f184c9bc2f8513f189ea899b28a6965",
+      "lfSourceSha256": "08d73b1378b789603d287ec53013f6745f184c9bc2f8513f189ea899b28a6965",
+      "change": "added",
+      "status": "Source reviewed; compiler and test execution pending root.",
+      "purpose": "Count actual decoder entry, then invoke the unchanged OmCv decoder.",
+      "time": "O(1) counter plus decoder D.",
+      "auxiliarySpace": "Decoder result allocations; counter state O(1).",
+      "assumptionsAndExternalCosts": "Fixed private synthetic fixture; no source/companion/UI ownership introduced."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmtThumbnailProducerTests.cs",
+      "name": "CancellationDuringCacheInitializationKeepsOwnerReusable.lambda2",
+      "kind": "lambda_expression",
+      "line": 165,
+      "endLine": 165,
+      "sourceSha256": "12566024f8a634511136d3b2581e0436bec5688b00e5d2bfc8b9cf0d53948e55",
+      "lfSourceSha256": "12566024f8a634511136d3b2581e0436bec5688b00e5d2bfc8b9cf0d53948e55",
+      "change": "added",
+      "status": "Source reviewed; compiler and test execution pending root.",
+      "purpose": "Start the real production call on the observed dedicated worker.",
+      "time": "O(1) forwarding plus CompleteProduction.",
+      "auxiliarySpace": "O(1) capture plus delegated production allocations.",
+      "assumptionsAndExternalCosts": "Fixed private synthetic fixture; no source/companion/UI ownership introduced."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmtThumbnailProducerTests.cs",
+      "name": "CancellationDuringCacheInitializationKeepsOwnerReusable.lambda3",
+      "kind": "lambda_expression",
+      "line": 173,
+      "endLine": 174,
+      "sourceSha256": "49f45531937c939e86616b96a7ea1aa22713c828f46f9be4aea3c1fab3471155",
+      "lfSourceSha256": "0f565b6be09b52e2cd00337c7ceefede673623dc948b14a85379de422d9b1880",
+      "change": "added",
+      "status": "Source reviewed; compiler and test execution pending root.",
+      "purpose": "Observe production blocking or early completion without a sleep-based admission assumption.",
+      "time": "O(1) per observation; scheduling and bounded SpinUntil iterations external.",
+      "auxiliarySpace": "O(1).",
+      "assumptionsAndExternalCosts": "Fixed private synthetic fixture; no source/companion/UI ownership introduced."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmtThumbnailProducerTests.cs",
+      "name": "CancellationDuringCacheInitializationKeepsOwnerReusable.lambda4",
+      "kind": "lambda_expression",
+      "line": 178,
+      "endLine": 179,
+      "sourceSha256": "bba4fa7656f7492bc602841518149f7b62d518b33019ce6efccfae436468b5e0",
+      "lfSourceSha256": "4e276bd18857a6787dc23693d7c5a993e2fc33c4ef961a4f3244f3b963db8575",
+      "change": "added",
+      "status": "Source reviewed; compiler and test execution pending root.",
+      "purpose": "Await the original worker outcome under the test lifetime and a generous hang guard.",
+      "time": "O(1) setup plus completion latency.",
+      "auxiliarySpace": "O(1) task/timer state.",
+      "assumptionsAndExternalCosts": "Fixed private synthetic fixture; no source/companion/UI ownership introduced."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmtThumbnailProducerTests.cs",
+      "name": "CancellationDuringCacheInitializationKeepsOwnerReusable.lambda5",
+      "kind": "lambda_expression",
+      "line": 205,
+      "endLine": 205,
+      "sourceSha256": "0679f36b41dca08708ddfe8137e93f6c49dc1fb18998017e33fa64ba78080e1b",
+      "lfSourceSha256": "0679f36b41dca08708ddfe8137e93f6c49dc1fb18998017e33fa64ba78080e1b",
+      "change": "added",
+      "status": "Source reviewed; compiler and test execution pending root.",
+      "purpose": "Fail if reopening the persisted retry reaches the decoder.",
+      "time": "O(1) exception construction.",
+      "auxiliarySpace": "O(1) exception state for this fixed message.",
+      "assumptionsAndExternalCosts": "Fixed private synthetic fixture; no source/companion/UI ownership introduced."
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmtThumbnailProducerTests.cs",
+      "name": "CompleteProduction",
+      "kind": "method_declaration",
+      "line": 340,
+      "endLine": 352,
+      "sourceSha256": "e4808b6d633b28be2e9c1d81e183f2f21dbcd117d1e0182b47616a9b8e00033f",
+      "lfSourceSha256": "e1567e9510e064b62d24535eb27ffc2cd21cdff549448874e9df4ec9f172c9fb",
+      "change": "added",
+      "status": "Source reviewed; compiler and test execution pending root.",
+      "time": "O(1) forwarding/outcome capture plus one real Produce call.",
+      "auxiliarySpace": "O(1) worker completion state plus delegated Produce allocations.",
+      "assumptionsAndExternalCosts": "The caller retains producer, managed fixture bytes and cancellation source until worker join. Any original exception is captured for assertions and cleanup; no decoder/cache seam is replaced."
+    }
+  ],
+  "defect": {
+    "call": "OmtThumbnailProducer.Produce -> ApplicationThumbnailCache.TryOpen",
+    "line": 79,
+    "baselineBehavior": "The parameterless overload supplies CancellationToken.None. When the real cache root lease remains held, cancellation cannot interrupt the two-second lease wait; IOException is retained in LastError and initialization failure, before Produce eventually observes its request cancellation. The window cache owner remains unavailable after the lease is released.",
+    "repair": "Forward cancellationToken to existing TryOpen(CancellationToken). Shared cancellation exits initialization without retaining an initialization failure and leaves other initializers and later retries independent.",
+    "evidenceKind": "Source trace; the new regression has not yet run.",
+    "existingDiagnostics": "ArchiveBatchAwtGuiBuild1 stdout.txt reports CA2016 and S8949 at OmtThumbnailProducer.cs(79,42); these are two diagnostics for the same omission."
+  },
+  "regression": {
+    "test": "OmtThumbnailProducerTests.CancellationDuringCacheInitializationKeepsOwnerReusable",
+    "admission": "Hold the actual fixture cache root .lease exclusively; run real Produce on a dedicated worker; observe WaitSleepJoin rather than assuming task scheduling reached cache admission.",
+    "cancellation": "Await CancelAsync while retaining the exclusive lease, then assert the original request-token OCE, no decoder entry, no cache configuration/artwork, unchanged fixture bytes and null LastError.",
+    "retry": "Finally release contention and fully observe/join the worker. Retry the same producer and cache owner; require exactly one decoder call and one persisted .thumb, then reopen storage with a decoder that throws on invocation and compare real fitted pixels.",
+    "whyPriorCodeFails": "The unforwarded request token permits the cache root lease timeout to poison LastError/initialization failure. Eventual OCE alone would miss the bug; null LastError and successful same-owner persistence catch it.",
+    "cleanup": "The finally path awaits cancellation, disposes the held lease, observes the task outcome and joins the worker before the fixture and linked request CTS leave their using scopes. Cleanup still drains on assertion failure.",
+    "timingLimits": "One-second setup observation and ten-second assertion hang guard; no sub-two-second completion assertion or benchmark claim. Cancellation and cleanup cannot forcibly interrupt an arbitrary synchronous filesystem operation.",
+    "fixture": "Existing OmtThumbnailFixture: real embedded 3x2 OmCv leaf, no external companions; no fixture source changes."
+  },
+  "preservedBoundaries": [
+    "Producer borrows already opened OmtTextureSource managed bytes; its sole eligible leaf snapshot remains both cache identity and decoder input.",
+    "Palette and transparency are in the OmCv leaf; no companion opening, source disposal or new lifetime owner is added.",
+    "TryRead/TryStore already receive the same admitted token. Decoder/fitter cancellation remains stage-boundary checks, not internal interruption.",
+    "TexturesTab and Shared thumbnail session/worker continue draining callbacks before source/CTS release. The repair removes lost cache-admission cancellation; it does not change retirement implementation.",
+    "Existing storage failure fallback, cache keys/bounds, uncached behavior and every prior test method remain unchanged."
+  ],
+  "relatedCoverage": [
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmtThumbnailProducerTests.cs",
+      "method": "CancellationPreventsPersistentPublication",
+      "boundary": "Existing pre-cancel and post-decode cancellation coverage remains unchanged; neither reaches blocked cache initialization."
+    },
+    {
+      "path": "shared/Multitool.Shared/tests/Slfx77.Multitool.Core.Tests/ApplicationThumbnailCacheCancellationTests.cs",
+      "methods": [
+        "RootLeaseCancellationDoesNotPoisonOwner",
+        "CancelingWaiterDoesNotCancelActiveInitializer",
+        "WaitingProducerTakesOverCanceledInitialization"
+      ],
+      "boundary": "Pinned Shared tests cover cache admission directly; the new AWE test exercises actual producer forwarding."
+    },
+    {
+      "path": "shared/Multitool.Shared/tests/Slfx77.Multitool.Core.Tests/ThumbnailCacheInitializationAttempt.cs",
+      "boundary": "Existing dedicated-thread/wait-observation/drain pattern reused in the AWE test without copying or altering Shared production/test files."
+    }
+  ],
+  "staticChecks": [
+    {
+      "file": "src/AweMultitool/Core/Formats/Canvas/OmtThumbnailProducer.cs",
+      "allPreviouslyExistingMethodsOtherThanProduceUnchanged": true,
+      "unchangedMethodCount": 6,
+      "parseErrors": 0
+    },
+    {
+      "file": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmtThumbnailProducerTests.cs",
+      "allPreviouslyExistingMethodsOtherThanProduceUnchanged": true,
+      "unchangedMethodCount": 14,
+      "parseErrors": 0
+    }
+  ],
+  "acceptance": {
+    "testExecution": "Pending root",
+    "compilerAndAnalyzerResults": "Pending root",
+    "nativeGui": "Not required for the portable token-forwarding regression; no new GUI acceptance claimed",
+    "historicalGuiBuild": "ArchiveBatchAwtGuiBuild1 at baseline source is diagnostic evidence, not verification of this fix"
+  },
+  "independentReview": {
+    "reviewer": "gallery_fixture_encoding",
+    "mode": "Read-only source review; no execution",
+    "result": "No blocking issue found in the exact root-lease contention, poisoned-owner/retry oracle, admitted token forwarding or cancel/release/observe/join cleanup. Private static CompleteProduction preserves an original outcome without introducing a production seam."
+  },
+  "cleanupRepair": {
+    "historicalCheckpoint": "1dd8392",
+    "historicalBuild1": {
+      "warnings": 25,
+      "retainedWarnings": 23,
+      "newCleanupFindings": [
+        "S6966: explicit held.Dispose()",
+        "RCS1075: empty catch(Exception)"
+      ],
+      "errors": 0,
+      "sdkSeconds": 28.92,
+      "wallSeconds": 32.2035771
+    },
+    "historicalTest1": {
+      "passed": 637,
+      "skipped": 191,
+      "total": 828,
+      "failed": 0,
+      "testSeconds": 9.298,
+      "wallSeconds": 14.7043635
+    },
+    "repair": "Only the new regression finally now awaits held.DisposeAsync() and observes completion.Task with ContinueOnCapturedContext | SuppressThrowing, then retains worker.Join(). The assertion still observes the original outcome. SuppressThrowing affects only this cleanup await; it neither changes task state nor skips completion/draining. Production and all assertions are unchanged.",
+    "currentVerification": "Source/hash refresh only; repair build/test execution pending root."
+  }
+}

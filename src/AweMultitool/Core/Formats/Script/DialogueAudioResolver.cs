@@ -10,17 +10,27 @@ public static class DialogueAudioResolver
     public const string Profile = "lcp-pc-scene-vo-v1";
 
     /// <summary>Reads one table and only its scene's original SBV candidates, with cancellation between files.</summary>
+    /// <param name="tablePath">The original dialogue table whose exact encoded bytes establish its identity.</param>
+    /// <param name="cancellationToken">Cancellation checked throughout table reading and original voice discovery.</param>
+    /// <returns>The existing scene-relative dialogue report, bound to the raw-byte hashes read during discovery.</returns>
     public static DialogueAudioReport Load(string tablePath, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var full = Path.GetFullPath(tablePath);
         var parent = Path.GetDirectoryName(full)!;
         var root = Path.GetDirectoryName(parent) ?? parent;
-        var bytes = File.ReadAllBytes(full);
-        var table = ScriptTableFile.Parse(bytes, Path.GetFileName(full));
+        ScriptTableReadResult read;
+        using (var source = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.Read,
+                   bufferSize: 4096, FileOptions.SequentialScan))
+        {
+            read = ScriptTableFile.ReadWithHash(source, Path.GetFileName(full), cancellationToken);
+        }
+        var table = read.Table;
         var candidates = new List<DialogueAudioCandidate>();
         if (SupportsPath(full) && table.Kind == ScriptTableKind.Dialogue)
         {
+            var hashBuffer = new byte[65536];
+            Span<byte> header = stackalloc byte[12];
             var scene = Path.GetFileNameWithoutExtension(full);
             foreach (var voiceRoot in ChildDirectories(root, "VO"))
             {
@@ -31,16 +41,20 @@ public static class DialogueAudioResolver
                         cancellationToken.ThrowIfCancellationRequested();
                         if (!string.Equals(Path.GetExtension(file), ".sbv", StringComparison.OrdinalIgnoreCase) ||
                             (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) continue;
-                        var audioBytes = File.ReadAllBytes(file);
-                        if (!WaveFile.IsWave(audioBytes)) continue;
-                        var audio = AudioCatalog.DescribeLoose(root, file, audioBytes);
+                        using var source = new FileStream(file, FileMode.Open, FileAccess.Read,
+                            FileShare.Read, bufferSize: 4096, FileOptions.SequentialScan);
+                        if (source.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) < header.Length ||
+                            !WaveFile.IsWave(header)) continue;
+                        source.Position = 0;
+                        var audio = AudioCatalog.DescribeLoose(root, file, source, cancellationToken);
                         if (audio.Info is null) continue;
-                        candidates.Add(new DialogueAudioCandidate(audio, Hash(audioBytes)));
+                        source.Position = 0;
+                        candidates.Add(new DialogueAudioCandidate(audio, Hash(source, hashBuffer, cancellationToken)));
                     }
                 }
             }
         }
-        return Resolve(root, full, Hash(bytes), table, candidates, cancellationToken);
+        return Resolve(root, full, read.Sha256, table, candidates, cancellationToken);
     }
 
     /// <summary>Matches exact scene-relative paths; duplicate row keys or candidate identities remain ambiguous.</summary>
@@ -125,6 +139,29 @@ public static class DialogueAudioResolver
         return bytes;
     }
 
+    /// <summary>Opens the captured loose voice identity for bounded verified preparation or export.</summary>
+    /// <param name="candidate">A resolved original voice, including its recorded length and content digest.</param>
+    /// <param name="cancellationToken">Cancels before opening the original source.</param>
+    /// <returns>A caller-owned cursor; the operation must verify its digest before publishing any output.</returns>
+    /// <exception cref="ArgumentException">The candidate is not a complete loose-file voice.</exception>
+    /// <exception cref="IOException">The file is unavailable or its captured length changed.</exception>
+    internal static FileStream OpenAudioSource(DialogueAudioCandidate candidate, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (candidate.Audio.Origin != AudioOrigin.LooseFile || candidate.Audio.Offset != 0 || candidate.Audio.Length < 0)
+            throw new ArgumentException("Dialogue playback requires a resolved original loose voice.", nameof(candidate));
+        var source = new FileStream(candidate.Audio.SourcePath, FileMode.Open, FileAccess.Read,
+            FileShare.Read, bufferSize: 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        try
+        {
+            if (source.Length != candidate.Audio.Length)
+                throw new IOException("The audio file changed after resolution. Refresh the source.");
+            return source;
+        }
+        catch { source.Dispose(); throw; }
+    }
+
     /// <summary>Accepts only the original directory/extension layout covered by the LCP corpus.</summary>
     private static bool SupportsPath(string path) =>
         string.Equals(Path.GetExtension(path), ".sbt", StringComparison.OrdinalIgnoreCase) &&
@@ -136,6 +173,25 @@ public static class DialogueAudioResolver
     private static string Normalize(string value) => value.Replace('\\', '/');
     /// <summary>Fingerprints the exact original bytes rather than the filename.</summary>
     private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    /// <summary>Fingerprints a voice through the same handle used for metadata, without retaining sample bytes.</summary>
+    /// <param name="source">The borrowed complete source positioned at its beginning.</param>
+    /// <param name="buffer">One fixed-size scan buffer reused across candidate files.</param>
+    /// <param name="cancellationToken">Cancels between bounded reads and before accepting the digest.</param>
+    /// <returns>The lowercase digest of the original file, including trailing source metadata.</returns>
+    private static string Hash(Stream source, byte[] buffer, CancellationToken cancellationToken)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = source.Read(buffer);
+            if (count == 0) break;
+            hash.AppendData(buffer, 0, count);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return Convert.ToHexStringLower(hash.GetHashAndReset());
+    }
 
     /// <summary>Excludes foreign-source references and relative paths that misrepresent their original file.</summary>
     private static bool BelongsToRoot(string root, AudioRef audio)

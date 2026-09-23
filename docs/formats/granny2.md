@@ -164,28 +164,41 @@ correctedRoot = rawBoneLocal * trackGroupInitialPlacement * inverse(modelInitial
 The root is decomposed back to translation and rotation after that correction. Nonempty scale/shear
 curves instead become renderer-neutral `ModelMatrixTrack` channels at their original knots. Degree
 zero retains Granny's first-knot-strictly-after-time (`StepNext`) convention; degree one interpolates
-all matrix elements linearly. The strict reader has no nonempty degree-two scale/shear curve in the
-corpus, and the builder rejects one rather than mislabelling it as linear. Native knots must be
+all matrix elements linearly. Degree two retains its quadratic controls and the source animation
+duration as a separate terminal-knot interval. The shared sampler and retained viewer apply the
+reader's noncycling quadratic convention, including its final-segment extension; this interval
+does not replace the playback clock. Zero retains the reader's final-knot fallback. The recorded
+private corpus has no nonempty degree-two scale/shear curve, so this addition has synthetic fixture
+coverage rather than a verified game clip. Native knots must be
 finite and nondecreasing, but equal knots and knots outside the nominal clip interval remain valid;
 the sidecar preserves them because the next-knot evaluator defines their boundary behavior.
 
 [Core glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) cannot animate a node
 matrix: animation targets are limited to translation, rotation, scale, and morph weights, and an
 animated node cannot retain a matrix transform. The exporter therefore carries each matrix track in
-versioned root extras named `aweMatrixAnimations`, backed by ordinary binary `FLOAT` `SCALAR` time
+versioned root extras named `multitoolMatrixAnimations` with matching `aweMatrixAnimations` viewer
+aliases, backed by ordinary binary `FLOAT` `SCALAR` time
 accessors and `FLOAT` `MAT4` value accessors. It emits neither a fake glTF animation channel nor a
 custom required extension. A clip may identify the matching standard TR clip or remain matrix-only.
+Quadratic tracks use `GRANNY2_QUADRATIC` with a required finite nonnegative `curveDuration`; other
+interpolation modes omit this field. Canonical and viewer aliases must agree exactly, including
+the interval's JSON value. The compatibility writer also retains quadratic tracks in its legacy
+sidecar when an existing model uses that path.
 
 The bundled three.js loader plugin validates that sidecar, resolves the otherwise unreferenced
 accessors, and adds `NumberKeyframeTrack` matrix channels to the same `AnimationMixer` clip. Its
-custom interpolant retains Granny `StepNext`, elementwise linear interpolation, and post-final
-linear extrapolation exactly; only the targeted child has `matrixAutoUpdate` disabled. A generic
+custom interpolant retains Granny `StepNext`, elementwise linear interpolation, post-final linear
+extrapolation and quadratic control evaluation; only the targeted child has `matrixAutoUpdate` disabled. A generic
 glTF consumer safely ignores the extras and displays the static child bind matrix. Consequently the
 sidecar is exact inside this application but deliberately project-specific: an external optimizer
 that does not preserve unknown root extras and their orphan accessors can discard it.
 `node tools/verification/verify-matrix-viewer.mjs` extracts the production bridge and exercises it
 against the vendored three.js runtime, including clip merging, matrix-only playback, static-parent
-world propagation, native knot boundaries, and duplicate-metadata rejection.
+world propagation, native knot boundaries, quadratic duration and repeated-knot behavior, backward
+sampling, and malformed/duplicate-metadata rejection. `Gr2QuadraticMatrixTests` compares the actual
+production binding and shared matrix sampler with `Gr2AnimationCurve.TryEvaluate` across repeated,
+negative, coincident and single-control inputs. Shared and compatibility GLB tests preserve those
+controls through aliases and compare the reopened model's posed skin geometry.
 
 Focused fixtures pin the integration contract:
 

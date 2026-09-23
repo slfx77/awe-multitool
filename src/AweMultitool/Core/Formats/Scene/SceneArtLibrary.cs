@@ -23,7 +23,7 @@ namespace AweMultitool.Core.Formats.Scene;
 ///         640-by-4800 backdrop twice is the expensive kind of waste.
 ///     </para>
 /// </remarks>
-public sealed class SceneArtLibrary
+public sealed class SceneArtLibrary : IDisposable
 {
     /// <summary>
     ///     The canvas every generation-2 scene calls its backdrop.
@@ -44,18 +44,25 @@ public sealed class SceneArtLibrary
     private readonly OmtTextureSource? _container;
     private readonly List<string> _missing = [];
     private readonly string? _root;
+    private readonly CancellationToken _cancellationToken;
+    private bool _disposed;
 
-    private SceneArtLibrary(OmtTextureSource? container, string? root)
+    /// <summary>Owns the optional container and reads its directory without materializing it.</summary>
+    /// <param name="container">The owned art container, or null for loose art.</param>
+    /// <param name="root">The install root for loose paths.</param>
+    /// <param name="cancellationToken">Cancels directory reads and subsequent art decoding.</param>
+    private SceneArtLibrary(OmtTextureSource? container, string? root, CancellationToken cancellationToken)
     {
         _container = container;
         _root = root;
+        _cancellationToken = cancellationToken;
 
         if (container is null)
         {
             return;
         }
 
-        foreach (var item in CanvasCatalog.ReadLive(container.Path, container.Container))
+        foreach (var item in container.ReadLive(cancellationToken))
         {
             _canvases.TryAdd(item.Name, item);
         }
@@ -75,17 +82,29 @@ public sealed class SceneArtLibrary
     /// <param name="installRoot">
     ///     The installed payload root, which is what a generation-3 body's path is relative to.
     /// </param>
-    public static SceneArtLibrary ForScene(SceneEntry entry, string installRoot)
+    /// <param name="cancellationToken">Cancels metadata preparation and art decoding during composition.</param>
+    public static SceneArtLibrary ForScene(SceneEntry entry, string installRoot,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(installRoot);
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (entry.Generation == SceneGeneration.Generation2 && entry.ArtContainer is { } container)
         {
-            return new SceneArtLibrary(OmtTextureSource.Open(container), installRoot);
+            var source = OmtTextureSource.Open(container);
+            try
+            {
+                return new SceneArtLibrary(source, installRoot, cancellationToken);
+            }
+            catch
+            {
+                source.Dispose();
+                throw;
+            }
         }
 
-        return new SceneArtLibrary(null, installRoot);
+        return new SceneArtLibrary(null, installRoot, cancellationToken);
     }
 
     /// <summary>
@@ -99,6 +118,8 @@ public sealed class SceneArtLibrary
     public CanvasImage? Resolve(string art)
     {
         ArgumentNullException.ThrowIfNull(art);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _cancellationToken.ThrowIfCancellationRequested();
 
         if (art.Length == 0)
         {
@@ -120,6 +141,17 @@ public sealed class SceneArtLibrary
         return image;
     }
 
+    /// <summary>Releases the retained container and cached pixels after composition finishes.</summary>
+    public void Dispose()
+    {
+        _disposed = true;
+        _container?.Dispose();
+        _cache.Clear();
+    }
+
+    /// <summary>Resolves a container name or loose path, treating supported decode failures as missing art.</summary>
+    /// <param name="art">The source-authored art name.</param>
+    /// <returns>Decoded pixels, or null when the source is absent or malformed.</returns>
     private CanvasImage? Load(string art)
     {
         try
@@ -127,7 +159,7 @@ public sealed class SceneArtLibrary
             if (_container is not null)
             {
                 return _canvases.TryGetValue(art, out var reference)
-                    ? _container.Decode(reference)
+                    ? _container.Decode(reference, _cancellationToken)
                     : null;
             }
 

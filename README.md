@@ -9,7 +9,8 @@ Two things live here:
 - **Asset tooling** — readers for the games' file formats (InstallShield 5 and 7 cabinets, OMT
   containers and canvases, loose images and RIFF/WAVE audio, `.gam` levels, `.ASE`, Granny 1 and
   Granny 2 meshes, the obfuscated script and dialogue tables, and the scene records that describe a
-  pre-rendered room), a CLI, and a WinUI viewer that renders meshes and levels through three.js,
+  pre-rendered room), a CLI, and a WinUI viewer that renders supported meshes and levels through
+  shared native Direct3D 12 controls, with the existing three.js backend retained for other inputs,
   composites generation-2/3 rooms, and previews generation-4 collision grids.
 - **Making the games run on a modern machine** — a documented set of fixes, plus `JimmyHook`, a
   small proxy DLL that adds remappable controls, true widescreen, and survives Alt-Tab.
@@ -46,6 +47,11 @@ dotnet run --project src/AweMultitool -- --help
 
 On Windows, running the executable with no verb opens the GUI; any verb keeps it on the command
 line. The portable `net10.0` target runs the CLI on other operating systems.
+
+`AweMultitool capabilities` writes a versioned JSON report of registered executable
+operations, with stable identifiers, input kinds, supported platforms and required
+dependencies. It performs no source scan and emits no banner. The report describes
+processing contracts; it is not a format-revision or native-rendering parity matrix.
 
 Explore opens one source for **Data**, **Maps**, and **Assets**. For a game folder, Data shows scripts, dialogue and
 entity records; Maps contains levels, scenes and collision grids; Assets contains models, textures
@@ -119,9 +125,10 @@ Recursive Granny export preserves each source's relative directory. Decoded text
 one-based export ordinal; Granny 2 preserves its reflected source slots, including proprietary Bink
 slots that are counted and skipped without failing the managed export.
 
-On Windows, `capture` sends a source model or an existing GLB through the same bundled three.js
-viewer used by the GUI. Its animation clock is absolute, so a scripted screenshot names the pose it
-wants rather than depending on load timing:
+On Windows, `capture` uses the shared native renderer for supported source models and GLB scenes,
+and falls back to the bundled three.js viewer for unsupported presentation features. Use `--renderer native`
+or `--renderer web` to require a backend. Its animation clock is absolute, so scripted captures
+specify the pose time:
 
 ```
 AweMultitool capture model.grn --animate --animation-time 0.5 -o pose.png
@@ -131,6 +138,13 @@ AweMultitool capture props.omt --shape-id 417 -o prop.png
 
 Capture writes PNG only and refuses to replace an existing file unless `--force` is supplied.
 Direct GLB input must be self-contained; external buffer and image URI files are not staged.
+
+In a native Models or Levels preview, **Save image** saves the displayed frame. Its dropdown's
+**Copy capture command** action (also **P** while the viewport has keyboard focus) copies arguments
+to run after `AweMultitool`. The command retains source options and adds `--view-state` JSON for
+the exact camera, projection, dimensions, lighting, wireframe and selected animation time.
+It requires native rendering and cannot be combined with camera, size or animation-time overrides.
+Inspector highlights appear in saved images; copied commands reproduce the scene without them.
 
 The GUI's Assets → Meshes pane can browse `.ASE`, `.grn`, `.gr2`, `.glb`, and OMT shape sources; separate
 Granny 2 animation remains an explicit file-picker action. See

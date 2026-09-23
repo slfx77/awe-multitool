@@ -1,0 +1,446 @@
+{
+  "schemaVersion": 1,
+  "baseCommit": "12b4e8779a0fc8e176494b65c6a85749405b3f7d",
+  "sharedCommit": "91d451237e68252e26e8e1a3ccd8171abecc30d5",
+  "status": "source-reviewed; SDK/tests/native checks unrun",
+  "scope": "New duration helper, modified metadata projection/RIFF parse, preserved legacy duration/frame getters, AudioInfo constructor contract and all new fixture/test callables. Unchanged parser/catalog methods are body-hash preservation evidence, not newly claimed exhaustive reviews.",
+  "hashDefinition": "Full physical source SHA-256 and LF-normalized source/declaration SHA-256. Changes invalidate affected reviews; prospective Git clean blob IDs are in the receipt.",
+  "variables": {
+    "B": "Borrowed WAVE or synthetic fixture bytes.",
+    "C": "RIFF chunks visited.",
+    "K": "Parsed loop/cue/label metadata records.",
+    "L": "Retained metadata text characters.",
+    "J": "Synthetic JSON output characters.",
+    "A": "Appended fixture chunk bytes.",
+    "H": "Explicit unchanged parser/helper, framework/serializer or exceptional execution cost as identified per callable."
+  },
+  "globalAssumptions": [
+    "Counts/rates use fixed-width integers; UInt32 fact conversion fits within TimeSpan ticks at positive rates.",
+    "No new source read, payload copy, decoding, seek or cancellation policy is added to the catalog path. Existing whole-file scan/recovery buffering remains unresolved.",
+    "Anonymous delegates are covered by containing test/parse reviews. Generated record and auto-accessor bodies are accounted separately.",
+    "Bounds describe live managed allocations, not process RSS, OS file cache or delayed GC reclaim."
+  ],
+  "callableCount": 21,
+  "callables": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/AudioInfo.cs",
+      "line": 10,
+      "name": "AudioInfo",
+      "kind": "primary_constructor",
+      "workingTreeSourceSha256": "9b704a03232ab1e960bb94f9311051b809ccc44d6fbd948e4e664ae2a69aeaf2",
+      "lfNormalizedSourceSha256": "070822b058ec42b8f75ccf29fd1305bd1ac7f27058a1263a24dc808847c1d621",
+      "lfNormalizedCallableSha256": "80d22e96c85f28c4e5c8f15a32a473786e4b7d7569cabc9b35e38a0bde764e30",
+      "time": "O(1).",
+      "auxiliarySpace": "O(1) metadata fields; Format/TimeSpan are fixed-size values.",
+      "assumptionsAndExternalCosts": "Original six positional constructor inputs are unchanged. The optional ignored display property adds one nullable TimeSpan; generated record equality/formatting include ordinary record members and are not CLI serialization. Auto-accessors and generated members are recorded separately.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 62,
+      "name": "Duration.get",
+      "kind": "accessor_declaration",
+      "workingTreeSourceSha256": "b3bb64209ddd00c027f99e0611d692b14fdf7f8399d7de384945baf549b13dd9",
+      "lfNormalizedSourceSha256": "ac924ca27526d417893490e0a8332938d26c608f56819023895df4755a60ff67",
+      "lfNormalizedCallableSha256": "bc8a7fe193c0da11fad04e5624d544ef5bf7a68cc960521d6d85f2aed51e436a",
+      "time": "O(1).",
+      "auxiliarySpace": "O(1).",
+      "assumptionsAndExternalCosts": "Fixed-width integer/TimeSpan/header operations over a fixed enum domain. FromFrames uses an unsigned 32-bit count times ten million within Int64; positive validated rates cannot produce nonfinite or negative results. Legacy Duration/FrameCount bodies are separately verified unchanged where applicable.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 83,
+      "name": "FrameCount.get",
+      "kind": "accessor_declaration",
+      "workingTreeSourceSha256": "b3bb64209ddd00c027f99e0611d692b14fdf7f8399d7de384945baf549b13dd9",
+      "lfNormalizedSourceSha256": "ac924ca27526d417893490e0a8332938d26c608f56819023895df4755a60ff67",
+      "lfNormalizedCallableSha256": "086299a82104a52fc3d8714da17b2f0d80815986497a8214b7c06362bccca4ef",
+      "time": "O(1).",
+      "auxiliarySpace": "O(1).",
+      "assumptionsAndExternalCosts": "Fixed-width integer/TimeSpan/header operations over a fixed enum domain. FromFrames uses an unsigned 32-bit count times ten million within Int64; positive validated rates cannot produce nonfinite or negative results. Legacy Duration/FrameCount bodies are separately verified unchanged where applicable.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 115,
+      "name": "Read",
+      "kind": "method_declaration",
+      "workingTreeSourceSha256": "b3bb64209ddd00c027f99e0611d692b14fdf7f8399d7de384945baf549b13dd9",
+      "lfNormalizedSourceSha256": "ac924ca27526d417893490e0a8332938d26c608f56819023895df4755a60ff67",
+      "lfNormalizedCallableSha256": "eeb1f249d14bf165114e4b5b11b5fadec5a1c56c8ca3f60716923c9d6cb5f4f3",
+      "time": "O(C + K^2) + H worst-case metadata work.",
+      "auxiliarySpace": "O(C + K + L) + external parser metadata storage; borrowed source B is not copied by this method.",
+      "assumptionsAndExternalCosts": "C is visited chunks; K includes cue/label records. The conservative square allows dictionary collision work while relabeling cues. H includes unchanged ReadFormat/ReadList/loop/cue helper behavior and malformed-input exception costs; no audio decoding. New duration metadata adds fixed counters/storage and O(1) work per timing chunk.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/AudioCatalog.cs",
+      "line": 175,
+      "name": "Describe",
+      "kind": "method_declaration",
+      "workingTreeSourceSha256": "2f17bc9e8dfc94ea57f7fa0da79f040b97e9b394967c88d2f8cd8b9ee23f4426",
+      "lfNormalizedSourceSha256": "11d2148d11a8e64bebf587ff8d8970c1b9bc2c0ea0714c5131632c253d421fd9",
+      "lfNormalizedCallableSha256": "0211cdcca1f1bcccb8f9b98afddcaba2870fe2fb113251d3b2ae1d990ebc3d03",
+      "time": "O(1) + H.",
+      "auxiliarySpace": "O(1) projected AudioInfo plus existing WAVE metadata allocations.",
+      "assumptionsAndExternalCosts": "H is the complete unchanged WaveFile.Read/loop-support inspection cost over B/C/K. Caller already owns the payload; adding DisplayDuration adds no read, copy or decoder call. The full catalog scan still reads whole files and remains outside this method review.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveDisplayDuration.cs",
+      "line": 15,
+      "name": "Resolve",
+      "kind": "method_declaration",
+      "workingTreeSourceSha256": "ea598e4a25a44017146e1d0c9f5c6a78fdf53fb8fb65d00cc380b3dbcab3f416",
+      "lfNormalizedSourceSha256": "ea598e4a25a44017146e1d0c9f5c6a78fdf53fb8fb65d00cc380b3dbcab3f416",
+      "lfNormalizedCallableSha256": "36f7a27f30098f8897700de74db90956ccbfccad43b99bd19f48b5990bda4a64",
+      "time": "O(1).",
+      "auxiliarySpace": "O(1).",
+      "assumptionsAndExternalCosts": "Fixed-width integer/TimeSpan/header operations over a fixed enum domain. FromFrames uses an unsigned 32-bit count times ten million within Int64; positive validated rates cannot produce nonfinite or negative results. Legacy Duration/FrameCount bodies are separately verified unchanged where applicable.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveDisplayDuration.cs",
+      "line": 42,
+      "name": "FromFrames",
+      "kind": "method_declaration",
+      "workingTreeSourceSha256": "ea598e4a25a44017146e1d0c9f5c6a78fdf53fb8fb65d00cc380b3dbcab3f416",
+      "lfNormalizedSourceSha256": "ea598e4a25a44017146e1d0c9f5c6a78fdf53fb8fb65d00cc380b3dbcab3f416",
+      "lfNormalizedCallableSha256": "b96243a8d1eb939d7f2d87c60df04a3d8c050d1263485e54d41efec2328ee95f",
+      "time": "O(1).",
+      "auxiliarySpace": "O(1).",
+      "assumptionsAndExternalCosts": "Fixed-width integer/TimeSpan/header operations over a fixed enum domain. FromFrames uses an unsigned 32-bit count times ten million within Int64; positive validated rates cannot produce nonfinite or negative results. Legacy Duration/FrameCount bodies are separately verified unchanged where applicable.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Audio/WaveDisplayDurationFixture.cs",
+      "line": 12,
+      "name": "WithFact",
+      "kind": "method_declaration",
+      "workingTreeSourceSha256": "75f8600b2711df7e523a5788680736c9f8440420ef43c167c1cd61c662288c0e",
+      "lfNormalizedSourceSha256": "75f8600b2711df7e523a5788680736c9f8440420ef43c167c1cd61c662288c0e",
+      "lfNormalizedCallableSha256": "55208283c5b2b44d9d0705109130851c299792647f63bacb972e9cb90a5eb078",
+      "time": "O(B + A).",
+      "auxiliarySpace": "O(B + A) owned fixture bytes.",
+      "assumptionsAndExternalCosts": "Copies the complete fixture and appended chunk body A into one new padded result; UInt32 fact construction uses four stack bytes. No application parsing or duration calculation is reused.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Audio/WaveDisplayDurationFixture.cs",
+      "line": 24,
+      "name": "WithChunk",
+      "kind": "method_declaration",
+      "workingTreeSourceSha256": "75f8600b2711df7e523a5788680736c9f8440420ef43c167c1cd61c662288c0e",
+      "lfNormalizedSourceSha256": "75f8600b2711df7e523a5788680736c9f8440420ef43c167c1cd61c662288c0e",
+      "lfNormalizedCallableSha256": "ef15eae9ab0a587fc749abc02375f28ab54eb4b29ddaaf44a4e2778fe748835d",
+      "time": "O(B + A).",
+      "auxiliarySpace": "O(B + A) owned fixture bytes.",
+      "assumptionsAndExternalCosts": "Copies the complete fixture and appended chunk body A into one new padded result; UInt32 fact construction uses four stack bytes. No application parsing or duration calculation is reused.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Audio/WaveDisplayDurationTests.cs",
+      "line": 17,
+      "name": "FixedFrameTimingIncludesKnownZero",
+      "kind": "method_declaration",
+      "workingTreeSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedCallableSha256": "abfb3bb43e598510064c738f225890102073f5b176558e1e4efb06723e8ecee0",
+      "time": "O(B + J) + H.",
+      "auxiliarySpace": "O(B + J + K) + external test/parser storage.",
+      "assumptionsAndExternalCosts": "Each case uses a fixed number of synthetic fixtures, at most 1,024 data bytes; integer-limit checks do not allocate the declared limit. H includes existing parser metadata and xUnit/JSON serializer work. Tests are authored and unrun; no source files, private corpus or media decoder are opened.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Audio/WaveDisplayDurationTests.cs",
+      "line": 31,
+      "name": "FactFramesArePerChannel",
+      "kind": "method_declaration",
+      "workingTreeSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedCallableSha256": "65b3b759cb5ca02437dcd33337b1aa5cc61873c417c45052773f8339047269b1",
+      "time": "O(B + J) + H.",
+      "auxiliarySpace": "O(B + J + K) + external test/parser storage.",
+      "assumptionsAndExternalCosts": "Each case uses a fixed number of synthetic fixtures, at most 1,024 data bytes; integer-limit checks do not allocate the declared limit. H includes existing parser metadata and xUnit/JSON serializer work. Tests are authored and unrun; no source files, private corpus or media decoder are opened.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Audio/WaveDisplayDurationTests.cs",
+      "line": 50,
+      "name": "MissingFactPreservesLegacyEstimateButDisplayIsUnknown",
+      "kind": "method_declaration",
+      "workingTreeSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedCallableSha256": "4dad2da48588d363f93825e220113630a4c6de0f73b0358b146082b80c47c523",
+      "time": "O(B + J) + H.",
+      "auxiliarySpace": "O(B + J + K) + external test/parser storage.",
+      "assumptionsAndExternalCosts": "Each case uses a fixed number of synthetic fixtures, at most 1,024 data bytes; integer-limit checks do not allocate the declared limit. H includes existing parser metadata and xUnit/JSON serializer work. Tests are authored and unrun; no source files, private corpus or media decoder are opened.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Audio/WaveDisplayDurationTests.cs",
+      "line": 66,
+      "name": "EmptyCompressedTimingRequiresAnExplicitConsistentFact",
+      "kind": "method_declaration",
+      "workingTreeSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedCallableSha256": "2247f1d9439c77383e01fd3fe6f7f8a20ca4072efccd2b7a3f24453cb72da57f",
+      "time": "O(B + J) + H.",
+      "auxiliarySpace": "O(B + J + K) + external test/parser storage.",
+      "assumptionsAndExternalCosts": "Each case uses a fixed number of synthetic fixtures, at most 1,024 data bytes; integer-limit checks do not allocate the declared limit. H includes existing parser metadata and xUnit/JSON serializer work. Tests are authored and unrun; no source files, private corpus or media decoder are opened.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Audio/WaveDisplayDurationTests.cs",
+      "line": 83,
+      "name": "UnsignedFactDoesNotOverflowDisplayOrChangeLegacyFields",
+      "kind": "method_declaration",
+      "workingTreeSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedCallableSha256": "1c044547be2e24c12152b3d94bb3177300697b590b84179a529868ebeb1f0c82",
+      "time": "O(B + J) + H.",
+      "auxiliarySpace": "O(B + J + K) + external test/parser storage.",
+      "assumptionsAndExternalCosts": "Each case uses a fixed number of synthetic fixtures, at most 1,024 data bytes; integer-limit checks do not allocate the declared limit. H includes existing parser metadata and xUnit/JSON serializer work. Tests are authored and unrun; no source files, private corpus or media decoder are opened.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Audio/WaveDisplayDurationTests.cs",
+      "line": 98,
+      "name": "ArithmeticBoundsRemainFiniteAndNegativeMetadataIsUnknown",
+      "kind": "method_declaration",
+      "workingTreeSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedCallableSha256": "a3d053b9fe05d258e026b65ddc22f3f3480707ebd3ce13342aa6c209ad0673a6",
+      "time": "O(B + J) + H.",
+      "auxiliarySpace": "O(B + J + K) + external test/parser storage.",
+      "assumptionsAndExternalCosts": "Each case uses a fixed number of synthetic fixtures, at most 1,024 data bytes; integer-limit checks do not allocate the declared limit. H includes existing parser metadata and xUnit/JSON serializer work. Tests are authored and unrun; no source files, private corpus or media decoder are opened.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Audio/WaveDisplayDurationTests.cs",
+      "line": 117,
+      "name": "InvalidFixedFrameHeadersStayUnknown",
+      "kind": "method_declaration",
+      "workingTreeSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedCallableSha256": "fdca4ee57a6bcc127f1fe3ef8dd9cbe47c851d756c3143ad518bfcdeff6b7a32",
+      "time": "O(B + J) + H.",
+      "auxiliarySpace": "O(B + J + K) + external test/parser storage.",
+      "assumptionsAndExternalCosts": "Each case uses a fixed number of synthetic fixtures, at most 1,024 data bytes; integer-limit checks do not allocate the declared limit. H includes existing parser metadata and xUnit/JSON serializer work. Tests are authored and unrun; no source files, private corpus or media decoder are opened.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Audio/WaveDisplayDurationTests.cs",
+      "line": 136,
+      "name": "AmbiguousMetadataDoesNotChangeLegacyParsing",
+      "kind": "method_declaration",
+      "workingTreeSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedCallableSha256": "26af5b0f57baf5f35dfc25cf7b08fa27873149b2fa9667cd8b82aa6eb03191d4",
+      "time": "O(B + J) + H.",
+      "auxiliarySpace": "O(B + J + K) + external test/parser storage.",
+      "assumptionsAndExternalCosts": "Each case uses a fixed number of synthetic fixtures, at most 1,024 data bytes; integer-limit checks do not allocate the declared limit. H includes existing parser metadata and xUnit/JSON serializer work. Tests are authored and unrun; no source files, private corpus or media decoder are opened.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Audio/WaveDisplayDurationTests.cs",
+      "line": 167,
+      "name": "TimingChunksMustFitInsideRiffParent",
+      "kind": "method_declaration",
+      "workingTreeSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedCallableSha256": "f96fe939fbc9495c31b00a102fbbe429889e091a6f3942ca8c31168d8d1a68be",
+      "time": "O(B + J) + H.",
+      "auxiliarySpace": "O(B + J + K) + external test/parser storage.",
+      "assumptionsAndExternalCosts": "Each case uses a fixed number of synthetic fixtures, at most 1,024 data bytes; integer-limit checks do not allocate the declared limit. H includes existing parser metadata and xUnit/JSON serializer work. Tests are authored and unrun; no source files, private corpus or media decoder are opened.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Audio/WaveDisplayDurationTests.cs",
+      "line": 199,
+      "name": "TimingChunkPaddingMustFitInsideRiffParent",
+      "kind": "method_declaration",
+      "workingTreeSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedCallableSha256": "4446a0242a56de46f4255d0a1d09a8a510b3e34bab20275c75efd1c9ef87b6c9",
+      "time": "O(B + J) + H.",
+      "auxiliarySpace": "O(B + J + K) + external test/parser storage.",
+      "assumptionsAndExternalCosts": "Each case uses a fixed number of synthetic fixtures, at most 1,024 data bytes; integer-limit checks do not allocate the declared limit. H includes existing parser metadata and xUnit/JSON serializer work. Tests are authored and unrun; no source files, private corpus or media decoder are opened.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Audio/WaveDisplayDurationTests.cs",
+      "line": 212,
+      "name": "PcmFactMustAgreeWithDataExtent",
+      "kind": "method_declaration",
+      "workingTreeSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedCallableSha256": "fcf86663a560b4381deaf34be863bbdaa2917fc8ef4a1e57d0a6f8fedbfd0fb2",
+      "time": "O(B + J) + H.",
+      "auxiliarySpace": "O(B + J + K) + external test/parser storage.",
+      "assumptionsAndExternalCosts": "Each case uses a fixed number of synthetic fixtures, at most 1,024 data bytes; integer-limit checks do not allocate the declared limit. H includes existing parser metadata and xUnit/JSON serializer work. Tests are authored and unrun; no source files, private corpus or media decoder are opened.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Audio/WaveDisplayDurationTests.cs",
+      "line": 223,
+      "name": "CatalogCapturesTimingWithoutAddingSerializedFields",
+      "kind": "method_declaration",
+      "workingTreeSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedSourceSha256": "87171dae74f5838aefad179ce56c649c3b5d07cfed7ce015b5c83bba96f2ea76",
+      "lfNormalizedCallableSha256": "fbfd8aa17d694ee174e5b13d688702976b6d8afc3da5c457fb9341936c874119",
+      "time": "O(B + J) + H.",
+      "auxiliarySpace": "O(B + J + K) + external test/parser storage.",
+      "assumptionsAndExternalCosts": "Each case uses a fixed number of synthetic fixtures, at most 1,024 data bytes; integer-limit checks do not allocate the declared limit. H includes existing parser metadata and xUnit/JSON serializer work. Tests are authored and unrun; no source files, private corpus or media decoder are opened.",
+      "reviewStatus": "source-reviewed; compiled tests and GUI unrun"
+    }
+  ],
+  "generatedAccounting": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/AudioInfo.cs",
+      "kind": "record-generated-members",
+      "accounting": "Compiler emits equality/hash/printing/cloning/deconstruction and positional auto-properties. Existing constructor parameters are preserved; JsonIgnore protects the new property from System.Text.Json serialization."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/AudioInfo.cs",
+      "line": 21,
+      "kind": "auto-accessor",
+      "name": "DisplayDuration.get;",
+      "accounting": "No authored body."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/AudioInfo.cs",
+      "line": 21,
+      "kind": "auto-accessor",
+      "name": "DisplayDuration.init;",
+      "accounting": "No authored body."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 27,
+      "kind": "auto-accessor",
+      "name": "Format.get;",
+      "accounting": "No authored body."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 27,
+      "kind": "auto-accessor",
+      "name": "Format.private",
+      "accounting": "No authored body."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 30,
+      "kind": "auto-accessor",
+      "name": "DataOffset.get;",
+      "accounting": "No authored body."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 30,
+      "kind": "auto-accessor",
+      "name": "DataOffset.private",
+      "accounting": "No authored body."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 32,
+      "kind": "auto-accessor",
+      "name": "DataLength.get;",
+      "accounting": "No authored body."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 32,
+      "kind": "auto-accessor",
+      "name": "DataLength.private",
+      "accounting": "No authored body."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 35,
+      "kind": "auto-accessor",
+      "name": "FactSampleCount.get;",
+      "accounting": "No authored body."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 35,
+      "kind": "auto-accessor",
+      "name": "FactSampleCount.private",
+      "accounting": "No authored body."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 40,
+      "kind": "auto-accessor",
+      "name": "DisplayDuration.get;",
+      "accounting": "No authored body."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 40,
+      "kind": "auto-accessor",
+      "name": "DisplayDuration.private",
+      "accounting": "No authored body."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 42,
+      "kind": "auto-accessor",
+      "name": "Loops.get;",
+      "accounting": "No authored body."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 42,
+      "kind": "auto-accessor",
+      "name": "Loops.private",
+      "accounting": "No authored body."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 44,
+      "kind": "auto-accessor",
+      "name": "Cues.get;",
+      "accounting": "No authored body."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 44,
+      "kind": "auto-accessor",
+      "name": "Cues.private",
+      "accounting": "No authored body."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 50,
+      "kind": "auto-accessor",
+      "name": "Info.get;",
+      "accounting": "No authored body."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 50,
+      "kind": "auto-accessor",
+      "name": "Info.private",
+      "accounting": "No authored body."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 54,
+      "kind": "auto-accessor",
+      "name": "ChunkOrder.get;",
+      "accounting": "No authored body."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WaveFile.cs",
+      "line": 54,
+      "kind": "auto-accessor",
+      "name": "ChunkOrder.private",
+      "accounting": "No authored body."
+    }
+  ]
+}

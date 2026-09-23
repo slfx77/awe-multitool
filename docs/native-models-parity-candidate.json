@@ -1,0 +1,134 @@
+{
+  "schema": "awt-native-models-candidate-v1",
+  "status": "UNVALIDATED: no SDK restore, C# compilation, tests, native presentation or visual comparison executed",
+  "baseCommit": "2cf7118eb64c173697bf0d9f890ef83b2b1a50e0",
+  "sharedCommit": "8215fc9b5102417b956f321f34967c82940618f9",
+  "branch": "migration/native-models-v1",
+  "profile": "awt-ase-static-opaque-unlit-v1",
+  "checks": {
+    "gitDiffCheck": "passed with repository newline normalization",
+    "xmlDocumentsParsed": 4,
+    "localizationKeysChecked": 3,
+    "csharpSyntaxParserFiles": 14,
+    "csharpSyntaxParserErrors": 0,
+    "authoredPortableCases": 25,
+    "portableCasesRun": 0,
+    "nativeRuns": 0,
+    "lockUpdate": "pending actual restore"
+  },
+  "limits": [
+    "No private-corpus render comparison",
+    "No native readback/capture integration",
+    "No ordinary-launch default cutover",
+    "Existing loose-file readers retain generation/lifetime, not byte snapshots",
+    "Geometric both-face picking does not establish renderer visibility parity"
+  ],
+  "files": [
+    {
+      "path": "AweMultitool.slnx",
+      "sha256": "6cae1f0e8176d46c97481d809f9209253e19e649a0cfcc1d2e22881579836ce5",
+      "workingTreeSha256": "2fd1ffa0a7a7f52dbffa04d903ba64fd918a103788c89e1d89630de5b6314504"
+    },
+    {
+      "path": "docs/native-models-parity-candidate.md",
+      "sha256": "8ace8ceea1192c83c782611b1d462a02749e50edd45a245c8c0e7e23a0430585",
+      "workingTreeSha256": "8ace8ceea1192c83c782611b1d462a02749e50edd45a245c8c0e7e23a0430585"
+    },
+    {
+      "path": "src/AweMultitool/App.xaml.cs",
+      "sha256": "d7b01378729cd235c6ce3f7d7ef5d8eb96e8291d1d0806a80cef235820bcbec2",
+      "workingTreeSha256": "252ba67daf0f79ecff886703004b1175dd1ef1b688909734b848fc9b45070726"
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/AseNativeModelPresenter.cs",
+      "sha256": "fd218b202e73373a7832ba60f8123c915d44d21fa3e80319be49dc6900b37526",
+      "workingTreeSha256": "fd218b202e73373a7832ba60f8123c915d44d21fa3e80319be49dc6900b37526"
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "sha256": "80effd71470a52b987d1f1f65263051c3650e629ee5761fdc3c95bc458827aab",
+      "workingTreeSha256": "071aa9baef52c2d51398d92ece90fc18c356f1f4a13e0675c923996860c5679e"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml",
+      "sha256": "4e22bc86686041d895d406cf9541bd6aa9efc9a5b0c3d943b42fad7be6932ffb",
+      "workingTreeSha256": "1607b189b9d4989ccaf12d30e86fb997263d812413908f11b539e5626c21644a"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "sha256": "76c9916b8420e9f0886b8cf0f25d6555f7701abbd41dd6f7cdef402b337d4632",
+      "workingTreeSha256": "02c2581a2d926525cc9443f666a384373b2d7bfdb125338e3facbf9a617fd53a"
+    },
+    {
+      "path": "src/AweMultitool/AweMultitool.csproj",
+      "sha256": "6ad302271875a1857f1c215b6c9497b8db9b8c3ab8cdf8477f5383eb7a64e976",
+      "workingTreeSha256": "9a0e0784c5be4ea8625b7d8fa36b55327061b0ab2030b8ff91f8588628e2f5c9"
+    },
+    {
+      "path": "src/AweMultitool/Core/Browsing/ObservedNativeSourceLease.cs",
+      "sha256": "a9302c29378cc329725a0ec35a64184a0207b2b6e1cdf6d90c11e9a60cf1f96a",
+      "workingTreeSha256": "a9302c29378cc329725a0ec35a64184a0207b2b6e1cdf6d90c11e9a60cf1f96a"
+    },
+    {
+      "path": "src/AweMultitool/Core/CommandLine/ViewerParityOptions.cs",
+      "sha256": "80ba97d00c32be21194f99c40e792fba49601eb50565a0eab7e740af598a23bf",
+      "workingTreeSha256": "80ba97d00c32be21194f99c40e792fba49601eb50565a0eab7e740af598a23bf"
+    },
+    {
+      "path": "src/AweMultitool/Core/Diagnostics/ViewerParityTrace.cs",
+      "sha256": "3ccc1785a4fa7a38f34beb1ead69f182ff1b9166401b5e64395d5e2d527c00e8",
+      "workingTreeSha256": "3ccc1785a4fa7a38f34beb1ead69f182ff1b9166401b5e64395d5e2d527c00e8"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Conversion/AseNativePreviewAdmission.cs",
+      "sha256": "0870b6b87d7592f47a24b84385fccf914bcab6790b5cd8be20a980323bf35849",
+      "workingTreeSha256": "0870b6b87d7592f47a24b84385fccf914bcab6790b5cd8be20a980323bf35849"
+    },
+    {
+      "path": "src/AweMultitool/GuiEntryPoint.cs",
+      "sha256": "b2c9edea86d0042f986b62f1093756a29acc6319d6dd99e15ae64de3072079a4",
+      "workingTreeSha256": "54c139076f0ca0ad11c5bcc2b08fce9715f3a16cc59b71f81f56916e263594be"
+    },
+    {
+      "path": "src/AweMultitool/Program.cs",
+      "sha256": "25326e2a488a1ec19a40d3188d6278619755935cb3a13580ece9dd4deda38864",
+      "workingTreeSha256": "8aa2964a6008dfd7e91039499f057c969ace0cd9d2bbfde6caeab2b1fbd7196d"
+    },
+    {
+      "path": "src/AweMultitool/Resources/en-US.json",
+      "sha256": "7191471de6ec4f5aa0abde878f9a1237fe36240080ed27658b6728430be7ad17",
+      "workingTreeSha256": "95d94e1e47802ca7ba5ada4a5291fe03e6d2dd0798e641dd7628cd9fe39845a8"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/AweMultitool.Tests.csproj",
+      "sha256": "34e448e75dc2acd473cd9abf2b56aa291d95a0b11cb332f4d85fec5b9b5e677b",
+      "workingTreeSha256": "d3def30dede76ab7a23577c685f74a06e2c0190b8d94874d205dd162548f5bf5"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Browsing/ObservedNativeSourceLeaseTests.cs",
+      "sha256": "8017296a32ebc9becb0d6e90b4429426ddb339769913a1b7514f2dbd29e09961",
+      "workingTreeSha256": "8017296a32ebc9becb0d6e90b4429426ddb339769913a1b7514f2dbd29e09961"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/CommandLine/ViewerParityOptionsTests.cs",
+      "sha256": "22963829dc17320d97dfb6087ee0c1776b4fa143eeb6a09efe8385e8e8f75e96",
+      "workingTreeSha256": "22963829dc17320d97dfb6087ee0c1776b4fa143eeb6a09efe8385e8e8f75e96"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Diagnostics/ViewerParityTraceTests.cs",
+      "sha256": "e871da3d741b9e95615780a2fe548eda4022d43fe11dbcbcbfcaf38b39a88881",
+      "workingTreeSha256": "e871da3d741b9e95615780a2fe548eda4022d43fe11dbcbcbfcaf38b39a88881"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/AseNativePreviewAdmissionTests.cs",
+      "sha256": "da8abe4b0b3a4bc88360cf150ea5d366362e4912022175f9affdb108f65fcb41",
+      "workingTreeSha256": "da8abe4b0b3a4bc88360cf150ea5d366362e4912022175f9affdb108f65fcb41"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Fixtures/native-unlit-placements.ase",
+      "sha256": "6811fbca6f5c60874e7b7ed602c02b82e97b9eac4e3c8abc32814373ec7f0d1b",
+      "workingTreeSha256": "6811fbca6f5c60874e7b7ed602c02b82e97b9eac4e3c8abc32814373ec7f0d1b"
+    }
+  ],
+  "hashRepresentation": "sha256 binds Git-stored blob bytes; workingTreeSha256 binds the reviewed working-copy bytes before commit."
+}

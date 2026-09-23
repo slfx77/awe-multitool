@@ -6,9 +6,10 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:images="using:Slfx77.Multitool.WinUI.Images"
+    xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
+    xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:loc="using:AweMultitool"
-    xmlns:local="using:AweMultitool"
-    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+    xmlns:local="using:AweMultitool">
 
     <Grid Padding="16">
         <Grid.RowDefinitions>
@@ -30,98 +31,65 @@
                        TextTrimming="CharacterEllipsis" />
         </StackPanel>
 
-        <Grid x:Name="ContentColumnsGrid" Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="ListColumn" Width="260" MinWidth="200" />
-                <ColumnDefinition Width="8" />
-                <ColumnDefinition x:Name="GalleryColumn" Width="*" MinWidth="320" />
-                <ColumnDefinition Width="8" />
-                <ColumnDefinition x:Name="SidePanelColumn" Width="400" MinWidth="300" />
-            </Grid.ColumnDefinitions>
+        <layout:BrowserWorkspace x:Name="Workspace" Grid.Row="1"
+                                 InitialBrowserWidth="260" BrowserMinimumWidth="200"
+                                 PreviewMinimumWidth="320"
+                                 InitialInspectorWidth="400" InspectorMinimumWidth="300">
+            <layout:BrowserWorkspace.BrowserContent>
+                <ListView x:Name="SourceList"
+                          SelectionMode="Single"
+                          SelectionChanged="SourceList_SelectionChanged">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="local:ListRow">
+                            <browsing:BrowserRowView Title="{x:Bind DisplayName}" Summary="{x:Bind Summary}"
+                                AutomationProperties.Name="{x:Bind DisplayName}" />
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </layout:BrowserWorkspace.BrowserContent>
 
-            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Margin="12,10"
-                               Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Gui.TexturesTab.Containers.Text" />
-                    <ListView x:Name="SourceList"
-                              Grid.Row="1"
-                              SelectionMode="Single"
-                              SelectionChanged="SourceList_SelectionChanged">
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="local:ListRow">
-                                <StackPanel Padding="0,6" AutomationProperties.Name="{x:Bind DisplayName}">
-                                    <TextBlock Text="{x:Bind DisplayName}" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{x:Bind Summary}"
-                                               Style="{StaticResource CaptionTextBlockStyle}"
-                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                               Visibility="{x:Bind SummaryVisibility}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
-                </Grid>
-            </Border>
-
-            <controls:GridSplitter Grid.Column="1" Width="8"
-                                   ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" />
-
-            <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+            <layout:BrowserWorkspace.PreviewContent>
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <Grid Grid.Row="0" ColumnSpacing="8" Margin="12,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox x:Name="FilterBox" MinWidth="0"
-                                 TextChanged="Filter_TextChanged" loc:UiText.Resources="PlaceholderText=Gui.TexturesTab.FilterBox.PlaceholderText" />
-                        <DropDownButton x:Name="FiltersButton" Grid.Column="1"
-                                        loc:UiText.Resources="Content=Gui.TexturesTab.Filters.Content">
-                            <DropDownButton.Flyout>
-                                <Flyout x:Name="FiltersFlyout" Placement="BottomEdgeAlignedRight">
-                                    <StackPanel Spacing="12" MinWidth="208">
-                                        <ComboBox x:Name="DepthFilter" HorizontalAlignment="Stretch"
-                                                  SelectedIndex="0" SelectionChanged="Filter_Changed"
-                                                  loc:UiText.Resources="Header=Fact.Depth">
-                                            <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Anydepth.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Anydepth.Content" /></ComboBoxItem>
-                                            <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.8bit.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.8bit.Content" /></ComboBoxItem>
-                                            <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.16bit.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.16bit.Content" /></ComboBoxItem>
-                                            <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.24bit.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.24bit.Content" /></ComboBoxItem>
-                                            <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.32bit.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.32bit.Content" /></ComboBoxItem>
-                                        </ComboBox>
-                                        <ComboBox x:Name="SizeFilter" HorizontalAlignment="Stretch"
-                                                  SelectedIndex="0" SelectionChanged="Filter_Changed"
-                                                  loc:UiText.Resources="Header=Fact.Size">
-                                            <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Anysize.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Anysize.Content" /></ComboBoxItem>
-                                            <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Tiny16px.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Tiny16px.Content" /></ComboBoxItem>
-                                            <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Sprite17128.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Sprite17128.Content" /></ComboBoxItem>
-                                            <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Large128.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Large128.Content" /></ComboBoxItem>
-                                        </ComboBox>
-                                        <CheckBox x:Name="TransparentOnly" MinWidth="0"
-                                                  Checked="Filter_Changed" Unchecked="Filter_Changed"
-                                                  loc:UiText.Resources="Content=Gui.TexturesTab.TransparentOnly.Content" />
-                                    </StackPanel>
-                                </Flyout>
-                            </DropDownButton.Flyout>
-                        </DropDownButton>
-                    </Grid>
+                    <browsing:BrowserFilterToolbar x:Name="SearchToolbar" Grid.Row="0" Margin="12,10">
+                        <browsing:BrowserFilterToolbar.Filters>
+                            <StackPanel Spacing="12" MinWidth="208">
+                                <ComboBox x:Name="DepthFilter" HorizontalAlignment="Stretch"
+                                          SelectedIndex="0" SelectionChanged="Filter_Changed"
+                                          loc:UiText.Resources="Header=Fact.Depth">
+                                    <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Anydepth.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Anydepth.Content" /></ComboBoxItem>
+                                    <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.8bit.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.8bit.Content" /></ComboBoxItem>
+                                    <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.16bit.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.16bit.Content" /></ComboBoxItem>
+                                    <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.24bit.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.24bit.Content" /></ComboBoxItem>
+                                    <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.32bit.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.32bit.Content" /></ComboBoxItem>
+                                </ComboBox>
+                                <ComboBox x:Name="SizeFilter" HorizontalAlignment="Stretch"
+                                          SelectedIndex="0" SelectionChanged="Filter_Changed"
+                                          loc:UiText.Resources="Header=Fact.Size">
+                                    <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Anysize.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Anysize.Content" /></ComboBoxItem>
+                                    <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Tiny16px.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Tiny16px.Content" /></ComboBoxItem>
+                                    <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Sprite17128.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Sprite17128.Content" /></ComboBoxItem>
+                                    <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Large128.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Large128.Content" /></ComboBoxItem>
+                                </ComboBox>
+                                <CheckBox x:Name="TransparentOnly" MinWidth="0"
+                                          Checked="Filter_Changed" Unchecked="Filter_Changed"
+                                          loc:UiText.Resources="Content=Gui.TexturesTab.TransparentOnly.Content" />
+                            </StackPanel>
+                        </browsing:BrowserFilterToolbar.Filters>
+                        <browsing:BrowserFilterToolbar.Actions>
+                            <browsing:ThumbnailCacheControl x:Name="ThumbnailCacheActions" />
+                        </browsing:BrowserFilterToolbar.Actions>
+                    </browsing:BrowserFilterToolbar>
 
                     <browsing:ThumbnailGallery x:Name="TextureGallery" Grid.Row="1" />
                 </Grid>
-            </Border>
+            </layout:BrowserWorkspace.PreviewContent>
 
-            <controls:GridSplitter Grid.Column="3" Width="8"
-                                   ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" />
-
-            <Border Grid.Column="4" Style="{StaticResource CardBorderStyle}">
+            <layout:BrowserWorkspace.InspectorContent>
                 <Grid RowSpacing="4">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" MinHeight="200" />
@@ -131,24 +99,14 @@
 
                     <images:ImagePreviewControl x:Name="Preview" Grid.Row="0" Margin="12" />
 
-                    <SelectorBar x:Name="PanelSelector" Grid.Row="1" Margin="4,0"
+                    <layout:ResponsiveSelectorBar x:Name="PanelSelector" Grid.Row="1" Margin="4,0"
                                  SelectionChanged="PanelSelector_SelectionChanged">
                         <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.TexturesTab.DetailsPanelItem.Text" />
                         <SelectorBarItem x:Name="ExportPanelItem" loc:UiText.Resources="Text=Gui.TexturesTab.ExportPanelItem.Text" />
-                    </SelectorBar>
+                    </layout:ResponsiveSelectorBar>
 
-                    <ScrollViewer x:Name="DetailsPane" Grid.Row="2" VerticalScrollBarVisibility="Auto">
-                        <StackPanel Padding="12,8,12,12" Spacing="10">
-                            <TextBlock x:Name="DetailsName" Style="{StaticResource BodyStrongTextBlockStyle}"
-                                       TextWrapping="Wrap" loc:UiText.Resources="Text=Common.NothingSelected" />
-                            <StackPanel x:Name="DetailsFacts" Spacing="2" />
-                            <TextBlock x:Name="DetailsNote"
-                                       Style="{StaticResource CaptionTextBlockStyle}"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       TextWrapping="Wrap"
-                                       Visibility="Collapsed" />
-                        </StackPanel>
-                    </ScrollViewer>
+                    <documents:StructuredDetailsView x:Name="DetailsPane" Grid.Row="2"
+                        AutomationProperties.AutomationId="Textures.Details" />
 
                     <ScrollViewer x:Name="ExportPane" Grid.Row="2" Visibility="Collapsed"
                                   VerticalScrollBarVisibility="Auto">
@@ -178,7 +136,7 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
-            </Border>
-        </Grid>
+            </layout:BrowserWorkspace.InspectorContent>
+        </layout:BrowserWorkspace>
     </Grid>
 </UserControl>

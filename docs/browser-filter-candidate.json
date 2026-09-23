@@ -1,0 +1,2165 @@
+{
+  "schema": "awt-browser-filter-candidate-v1",
+  "recordedUtc": "2026-09-13T01:53:40.051096+00:00",
+  "status": "UNVALIDATED source candidate; no SDK/test/native/publish execution",
+  "baseCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+  "sharedCommit": "91d451237e68252e26e8e1a3ccd8171abecc30d5",
+  "branch": "migration/browser-filter-v1",
+  "sharedWorktreeClean": true,
+  "sharedIndexEntryBeforeAdoption": "160000 1c5a95bf808278b8a4e71a6a3f2ce47abf776aca 0\tshared/Multitool.Shared",
+  "hashDefinition": "workingTreeSha256 hashes complete physical bytes. LF-normalized SHA-256 hashes the text clean representation. candidateGitBlob is computed without writing a Git object; it is a prospective full blob identity, not a claim that this candidate has already been committed. Git clean output was compared with LF normalization for each recorded file.",
+  "files": [
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "length": 24964,
+      "workingTreeSha256": "4752ac06f7c1100934860eeec21a9506fd85804ae809722d66f1ff7aa563c7bc",
+      "lfNormalizedSourceSha256": "c6e529c044dff98ec6cde5441e78846cde2ed6b0a6248bdbcc2d70afebdcd018",
+      "candidateGitBlob": "9542bb47bbeee2fd140646ad0bea0c55e5954c55",
+      "candidateGitBlobContentSha256": "c6e529c044dff98ec6cde5441e78846cde2ed6b0a6248bdbcc2d70afebdcd018",
+      "gitCleanBytesEqualLfNormalizedSource": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml",
+      "length": 12448,
+      "workingTreeSha256": "e87f619880b64efb1bbfa015e15ec21d1b52c0b28e01884cd8a56c996326ab1c",
+      "lfNormalizedSourceSha256": "e87f619880b64efb1bbfa015e15ec21d1b52c0b28e01884cd8a56c996326ab1c",
+      "candidateGitBlob": "80d56a801f0296e2baf72c7b83c57ef6f2a8f7ad",
+      "candidateGitBlobContentSha256": "e87f619880b64efb1bbfa015e15ec21d1b52c0b28e01884cd8a56c996326ab1c",
+      "gitCleanBytesEqualLfNormalizedSource": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "length": 22633,
+      "workingTreeSha256": "1e82e197ae770c7a71bc0b67929914c8a7dc005e09369c5f9af8536a23580fa8",
+      "lfNormalizedSourceSha256": "1e82e197ae770c7a71bc0b67929914c8a7dc005e09369c5f9af8536a23580fa8",
+      "candidateGitBlob": "cb243bf4876133da2621fc22f6e384c889897566",
+      "candidateGitBlobContentSha256": "1e82e197ae770c7a71bc0b67929914c8a7dc005e09369c5f9af8536a23580fa8",
+      "gitCleanBytesEqualLfNormalizedSource": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Browsing/CanvasBrowserFilter.cs",
+      "length": 3499,
+      "workingTreeSha256": "ccbda482bf66a4e8c88e2e1fa88b1c3317a0bcb60aabf3b25511784d57cde2ab",
+      "lfNormalizedSourceSha256": "ccbda482bf66a4e8c88e2e1fa88b1c3317a0bcb60aabf3b25511784d57cde2ab",
+      "candidateGitBlob": "2888d3fc47a20dbbb5848b836491ca3ea301740f",
+      "candidateGitBlobContentSha256": "ccbda482bf66a4e8c88e2e1fa88b1c3317a0bcb60aabf3b25511784d57cde2ab",
+      "gitCleanBytesEqualLfNormalizedSource": true
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Browsing/CanvasBrowserFilterTests.cs",
+      "length": 6562,
+      "workingTreeSha256": "68dddf4a1d827bcbbec9fd0bea9717543e681c2280a7998a03d376a45ebd33e7",
+      "lfNormalizedSourceSha256": "68dddf4a1d827bcbbec9fd0bea9717543e681c2280a7998a03d376a45ebd33e7",
+      "candidateGitBlob": "ee7ffe252c162ab7bc9634e2c887ee933a431221",
+      "candidateGitBlobContentSha256": "68dddf4a1d827bcbbec9fd0bea9717543e681c2280a7998a03d376a45ebd33e7",
+      "gitCleanBytesEqualLfNormalizedSource": true
+    }
+  ],
+  "preservedFiles": [
+    {
+      "path": ".gitmodules",
+      "length": 120,
+      "workingTreeSha256": "d837a9db2a07068a88884ed7c3a04b276d77e61a8523cfd1141c7d15fa236c05",
+      "lfNormalizedSourceSha256": "858ecb14050244464dc992106b541e9f08fe52a8e74aefba0a47c735e4d9af6a",
+      "candidateGitBlob": "eb46763f9ffd17a47925c87d4c28f7321434d337",
+      "candidateGitBlobContentSha256": "858ecb14050244464dc992106b541e9f08fe52a8e74aefba0a47c735e4d9af6a",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "eb46763f9ffd17a47925c87d4c28f7321434d337",
+      "baseGitBlobContentSha256": "858ecb14050244464dc992106b541e9f08fe52a8e74aefba0a47c735e4d9af6a",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "LICENSE",
+      "length": 1341,
+      "workingTreeSha256": "baeef3a1e5f642aa892224fb23459b8232087f5e745eb1bf14915874534521da",
+      "lfNormalizedSourceSha256": "10535c3eecd913a948b829bfa25ffc3088b18e009eaaf18f0853cd6dcffc12c7",
+      "candidateGitBlob": "5331b4a6e32b2bdc4df30778d220b3e808c154be",
+      "candidateGitBlobContentSha256": "10535c3eecd913a948b829bfa25ffc3088b18e009eaaf18f0853cd6dcffc12c7",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "5331b4a6e32b2bdc4df30778d220b3e808c154be",
+      "baseGitBlobContentSha256": "10535c3eecd913a948b829bfa25ffc3088b18e009eaaf18f0853cd6dcffc12c7",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "README.md",
+      "length": 7646,
+      "workingTreeSha256": "90633c157e6c1e09abc9a4816f694e4acc88739300ed1a147cf32e4532eca64d",
+      "lfNormalizedSourceSha256": "ed2335d4d9af5ccbe800abcc8dbb7c45ee9f634290a09bb712178ce221ca328e",
+      "candidateGitBlob": "1d5ef8259d2f24d0436522fff641e71e601b048e",
+      "candidateGitBlobContentSha256": "ed2335d4d9af5ccbe800abcc8dbb7c45ee9f634290a09bb712178ce221ca328e",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "1d5ef8259d2f24d0436522fff641e71e601b048e",
+      "baseGitBlobContentSha256": "ed2335d4d9af5ccbe800abcc8dbb7c45ee9f634290a09bb712178ce221ca328e",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "THIRD-PARTY-NOTICES.md",
+      "length": 5602,
+      "workingTreeSha256": "08e52fb7a3459510bfa0ea1f266cdb4c4353ec3994af6219b71b1e21df9668d1",
+      "lfNormalizedSourceSha256": "f3f984c23cec98f0d7a588c76849c022284e8fc61a70682219045c038dbf189a",
+      "candidateGitBlob": "50d153a0fa78d41e0fd07b177be75146d17c97d6",
+      "candidateGitBlobContentSha256": "f3f984c23cec98f0d7a588c76849c022284e8fc61a70682219045c038dbf189a",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "50d153a0fa78d41e0fd07b177be75146d17c97d6",
+      "baseGitBlobContentSha256": "f3f984c23cec98f0d7a588c76849c022284e8fc61a70682219045c038dbf189a",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "docs/browser-modes-candidate.json",
+      "length": 3887,
+      "workingTreeSha256": "344007a5b96c9c712d4a57f48395a2b32923b9b697fd5e654d4eef2e3cd62b73",
+      "lfNormalizedSourceSha256": "99c697dbb47277ee5b287fe16dc126f72efe84ed7b7e2600cb72ba97132b1b7a",
+      "candidateGitBlob": "6705395b4d54665ad4f82d35b9020a3c4dd20024",
+      "candidateGitBlobContentSha256": "99c697dbb47277ee5b287fe16dc126f72efe84ed7b7e2600cb72ba97132b1b7a",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "6705395b4d54665ad4f82d35b9020a3c4dd20024",
+      "baseGitBlobContentSha256": "99c697dbb47277ee5b287fe16dc126f72efe84ed7b7e2600cb72ba97132b1b7a",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "docs/browser-modes-candidate.md",
+      "length": 2359,
+      "workingTreeSha256": "e27158c13e56f70c6836255da3354c2c704abce10f3c42fd9a94a234917a8ff1",
+      "lfNormalizedSourceSha256": "ffcde56fb34d4ac0392d996298e475f8ec2595ff3489f36156ecddbfa752dde7",
+      "candidateGitBlob": "393eb3b2487ab2ec1f2c2f6658633f5e242db9ea",
+      "candidateGitBlobContentSha256": "ffcde56fb34d4ac0392d996298e475f8ec2595ff3489f36156ecddbfa752dde7",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "393eb3b2487ab2ec1f2c2f6658633f5e242db9ea",
+      "baseGitBlobContentSha256": "ffcde56fb34d4ac0392d996298e475f8ec2595ff3489f36156ecddbfa752dde7",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "docs/foundation-integration-candidate.json",
+      "length": 12345,
+      "workingTreeSha256": "095fe857a58bac6d41dfa3a221bb8eca0fde73af7e2dcfa9d0b71407971ab0cd",
+      "lfNormalizedSourceSha256": "92352443157b147621ce2a55d4aefe3e6dba20fb0c89618ab7b88d8ead82af4e",
+      "candidateGitBlob": "71bd29954aff6d736fc5ed03871b0f7ac6988d3e",
+      "candidateGitBlobContentSha256": "92352443157b147621ce2a55d4aefe3e6dba20fb0c89618ab7b88d8ead82af4e",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "71bd29954aff6d736fc5ed03871b0f7ac6988d3e",
+      "baseGitBlobContentSha256": "92352443157b147621ce2a55d4aefe3e6dba20fb0c89618ab7b88d8ead82af4e",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "docs/foundation-integration-candidate.md",
+      "length": 6533,
+      "workingTreeSha256": "fd742ba76fda77ba9948173c757524b668663c787f88941062ad47e394f85e1c",
+      "lfNormalizedSourceSha256": "a250a1feb297253a08d7b5f075508c67b1f75b5342b5a0fb05de187a431dd07d",
+      "candidateGitBlob": "bada95999cc6f7cb4cd6b9d37a4454fc91d1283b",
+      "candidateGitBlobContentSha256": "a250a1feb297253a08d7b5f075508c67b1f75b5342b5a0fb05de187a431dd07d",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "bada95999cc6f7cb4cd6b9d37a4454fc91d1283b",
+      "baseGitBlobContentSha256": "a250a1feb297253a08d7b5f075508c67b1f75b5342b5a0fb05de187a431dd07d",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "docs/native-models-parity-candidate.json",
+      "length": 6738,
+      "workingTreeSha256": "03e50ad77aaa8f509e5bbe8d42f98ec5975c7e7ae957743fd677cbef5886b5e9",
+      "lfNormalizedSourceSha256": "513d3dc601146a3c19015247baaf271469c88aca8a4280613b94c5c421d5bb6f",
+      "candidateGitBlob": "97ef87c3c3b0f44102da58d1ec4cd3346b507621",
+      "candidateGitBlobContentSha256": "513d3dc601146a3c19015247baaf271469c88aca8a4280613b94c5c421d5bb6f",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "97ef87c3c3b0f44102da58d1ec4cd3346b507621",
+      "baseGitBlobContentSha256": "513d3dc601146a3c19015247baaf271469c88aca8a4280613b94c5c421d5bb6f",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "docs/native-models-parity-candidate.md",
+      "length": 7658,
+      "workingTreeSha256": "11a4efe478548719934105a887ab2351c525745c8133d5520a313bb660c81bb3",
+      "lfNormalizedSourceSha256": "8ace8ceea1192c83c782611b1d462a02749e50edd45a245c8c0e7e23a0430585",
+      "candidateGitBlob": "16e89c970655ba4f4c00dd7186d87156aeca2e9e",
+      "candidateGitBlobContentSha256": "8ace8ceea1192c83c782611b1d462a02749e50edd45a245c8c0e7e23a0430585",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "16e89c970655ba4f4c00dd7186d87156aeca2e9e",
+      "baseGitBlobContentSha256": "8ace8ceea1192c83c782611b1d462a02749e50edd45a245c8c0e7e23a0430585",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "docs/native-parity-exit-candidate.json",
+      "length": 2762,
+      "workingTreeSha256": "ae00b1586a50516252eba30d3ffad88fd7760f53ee44f687e5e72756ea242e6b",
+      "lfNormalizedSourceSha256": "4f9ee45048e06da13393073a815e8404486e4eecc5486e8d4f02a08d8e128ea9",
+      "candidateGitBlob": "857fe4dff8871fa35e66f3484138678f4ca72bf1",
+      "candidateGitBlobContentSha256": "4f9ee45048e06da13393073a815e8404486e4eecc5486e8d4f02a08d8e128ea9",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "857fe4dff8871fa35e66f3484138678f4ca72bf1",
+      "baseGitBlobContentSha256": "4f9ee45048e06da13393073a815e8404486e4eecc5486e8d4f02a08d8e128ea9",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "docs/native-parity-exit-candidate.md",
+      "length": 5533,
+      "workingTreeSha256": "94d2c2ea502c30a5c5a9b9a64309c4a818263ab992039a6ee9e0334f09cef64d",
+      "lfNormalizedSourceSha256": "3ec67faff6c5863f0e4b7751304b986e419dc16f31cdf797340993bb58aa4e66",
+      "candidateGitBlob": "5180fbdd9443995ab8b1c21c6cd96744ce3095e2",
+      "candidateGitBlobContentSha256": "3ec67faff6c5863f0e4b7751304b986e419dc16f31cdf797340993bb58aa4e66",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "5180fbdd9443995ab8b1c21c6cd96744ce3095e2",
+      "baseGitBlobContentSha256": "3ec67faff6c5863f0e4b7751304b986e419dc16f31cdf797340993bb58aa4e66",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "docs/omt-thumbnail-cache-adoption.md",
+      "length": 4369,
+      "workingTreeSha256": "cb76f52eb5252fe53983792d07973df2ee0bd370b6cbb8977018f431f319dd3a",
+      "lfNormalizedSourceSha256": "bb9b0890581b8b934f54120527fb232502deb431f2db69b5faf9cb2f0c6ec56b",
+      "candidateGitBlob": "a0e715cfea1304ccd4bfc1e8a47f21cbb8ead902",
+      "candidateGitBlobContentSha256": "bb9b0890581b8b934f54120527fb232502deb431f2db69b5faf9cb2f0c6ec56b",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "a0e715cfea1304ccd4bfc1e8a47f21cbb8ead902",
+      "baseGitBlobContentSha256": "bb9b0890581b8b934f54120527fb232502deb431f2db69b5faf9cb2f0c6ec56b",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "docs/omt-thumbnail-cache-candidate.json",
+      "length": 3000,
+      "workingTreeSha256": "027eb5038b08206b4d1d66c8d1b7f760c68e358ca2e456b62d7ecf21c2e417e8",
+      "lfNormalizedSourceSha256": "51187e8186c482da236758f269b7a6491911ed9df58a61a77b07fef82f47ea09",
+      "candidateGitBlob": "78a906770d757afb380b19e702d50f1b72f90ae8",
+      "candidateGitBlobContentSha256": "51187e8186c482da236758f269b7a6491911ed9df58a61a77b07fef82f47ea09",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "78a906770d757afb380b19e702d50f1b72f90ae8",
+      "baseGitBlobContentSha256": "51187e8186c482da236758f269b7a6491911ed9df58a61a77b07fef82f47ea09",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "docs/original-asset-operation-candidate.json",
+      "length": 20690,
+      "workingTreeSha256": "a35fc1cc5804721fd250205a1a5c810f5ca3ebdafe2204d5853587c159ba3927",
+      "lfNormalizedSourceSha256": "91dc12344df2de1891940c02305befa9358de35e93c9af6c64f812015e594238",
+      "candidateGitBlob": "9364a498195a9a2a22b199c3ae8f14c1aa749a16",
+      "candidateGitBlobContentSha256": "91dc12344df2de1891940c02305befa9358de35e93c9af6c64f812015e594238",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "9364a498195a9a2a22b199c3ae8f14c1aa749a16",
+      "baseGitBlobContentSha256": "91dc12344df2de1891940c02305befa9358de35e93c9af6c64f812015e594238",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "docs/original-asset-operation-candidate.md",
+      "length": 5241,
+      "workingTreeSha256": "d76ecf49cd4d962b5a33a0d7ef85ef90f4e2a54a664b35a7e7793642bb1336f1",
+      "lfNormalizedSourceSha256": "0c7b83541553a9628ef194d0db20964152c04473c468ea3f0b6326d884616605",
+      "candidateGitBlob": "885d93a05aea102aba3d04224ceb646ad7dd760a",
+      "candidateGitBlobContentSha256": "0c7b83541553a9628ef194d0db20964152c04473c468ea3f0b6326d884616605",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "885d93a05aea102aba3d04224ceb646ad7dd760a",
+      "baseGitBlobContentSha256": "0c7b83541553a9628ef194d0db20964152c04473c468ea3f0b6326d884616605",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/AseNativeModelPresenter.cs",
+      "length": 13782,
+      "workingTreeSha256": "1af7a6c06841dd24f9fd2bd04212c2a1ee2fd8169afc89232bd75a5826093ae8",
+      "lfNormalizedSourceSha256": "fd218b202e73373a7832ba60f8123c915d44d21fa3e80319be49dc6900b37526",
+      "candidateGitBlob": "0b829e147e513315a1a55b3a77fee00491634338",
+      "candidateGitBlobContentSha256": "fd218b202e73373a7832ba60f8123c915d44d21fa3e80319be49dc6900b37526",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "0b829e147e513315a1a55b3a77fee00491634338",
+      "baseGitBlobContentSha256": "fd218b202e73373a7832ba60f8123c915d44d21fa3e80319be49dc6900b37526",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Details.cs",
+      "length": 4772,
+      "workingTreeSha256": "509ebedaad7d0ee27b9f7ae8b27d10f696fc0c2bdeefba68489a69630778bab7",
+      "lfNormalizedSourceSha256": "594e2f1a66c3281cc0c55a7d4ae057b6ac28a6cfaab81851991664046cee5df5",
+      "candidateGitBlob": "4afc6f5ba8dadcee78e8ec0a5f82acdeb3250c97",
+      "candidateGitBlobContentSha256": "594e2f1a66c3281cc0c55a7d4ae057b6ac28a6cfaab81851991664046cee5df5",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "4afc6f5ba8dadcee78e8ec0a5f82acdeb3250c97",
+      "baseGitBlobContentSha256": "594e2f1a66c3281cc0c55a7d4ae057b6ac28a6cfaab81851991664046cee5df5",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "length": 7256,
+      "workingTreeSha256": "954bb51cbb712ed08e98d796eae756babfdff4de67849c8d33ce16fae6820e06",
+      "lfNormalizedSourceSha256": "ce65b4458baef328dbd8e7a7c644eff555404a86b9988e9fddad0e68f04f3d8c",
+      "candidateGitBlob": "ea462b36ed5933d79e3c037a1df5ee0798a61a8a",
+      "candidateGitBlobContentSha256": "ce65b4458baef328dbd8e7a7c644eff555404a86b9988e9fddad0e68f04f3d8c",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "ea462b36ed5933d79e3c037a1df5ee0798a61a8a",
+      "baseGitBlobContentSha256": "ce65b4458baef328dbd8e7a7c644eff555404a86b9988e9fddad0e68f04f3d8c",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml",
+      "length": 13786,
+      "workingTreeSha256": "2ed946e805f5f4a3e011aa5739bf7ca3dd167bdc8ab0fe2c90d48a2563dd7cad",
+      "lfNormalizedSourceSha256": "80f172a9d387c39e5435370aaf3bd8e4cc3f8a6e0272d5d799c3bb3e47cb547f",
+      "candidateGitBlob": "8877d297fa3773aec3f781d841c1d763656da2b3",
+      "candidateGitBlobContentSha256": "80f172a9d387c39e5435370aaf3bd8e4cc3f8a6e0272d5d799c3bb3e47cb547f",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "8877d297fa3773aec3f781d841c1d763656da2b3",
+      "baseGitBlobContentSha256": "80f172a9d387c39e5435370aaf3bd8e4cc3f8a6e0272d5d799c3bb3e47cb547f",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "length": 24371,
+      "workingTreeSha256": "5b5cff4368c59f7321adfca42ce6d11e875492c6eeebcc2ff88abb9f71c983d2",
+      "lfNormalizedSourceSha256": "3b8740daa726504483300ad7a709ede141619cf0712c982bb297dcddc29d9504",
+      "candidateGitBlob": "cdf9cd4a1e91f204a0120a5f565abb42771e6458",
+      "candidateGitBlobContentSha256": "3b8740daa726504483300ad7a709ede141619cf0712c982bb297dcddc29d9504",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "cdf9cd4a1e91f204a0120a5f565abb42771e6458",
+      "baseGitBlobContentSha256": "3b8740daa726504483300ad7a709ede141619cf0712c982bb297dcddc29d9504",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/CanvasGalleryItem.cs",
+      "length": 4144,
+      "workingTreeSha256": "91aec4374f9988509f3727bfd29759d839293eb062fcf0d0591ec49fbbd2bff8",
+      "lfNormalizedSourceSha256": "0fc9f45da6da59c41fe5849e93b0014c5c65d5283c651143a606c15873845b6f",
+      "candidateGitBlob": "cd850d25cbdce4389d688ac3413b7db8e10c654a",
+      "candidateGitBlobContentSha256": "0fc9f45da6da59c41fe5849e93b0014c5c65d5283c651143a606c15873845b6f",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "cd850d25cbdce4389d688ac3413b7db8e10c654a",
+      "baseGitBlobContentSha256": "0fc9f45da6da59c41fe5849e93b0014c5c65d5283c651143a606c15873845b6f",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml",
+      "length": 12054,
+      "workingTreeSha256": "b581de9e7a7d438ff7c4705dcbddb3001a93c946a2aa5239818142e615e7bc39",
+      "lfNormalizedSourceSha256": "4e22bc86686041d895d406cf9541bd6aa9efc9a5b0c3d943b42fad7be6932ffb",
+      "candidateGitBlob": "2d3c8f45b0611aeb39f91b57eb7f39485bf00e2a",
+      "candidateGitBlobContentSha256": "4e22bc86686041d895d406cf9541bd6aa9efc9a5b0c3d943b42fad7be6932ffb",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "2d3c8f45b0611aeb39f91b57eb7f39485bf00e2a",
+      "baseGitBlobContentSha256": "4e22bc86686041d895d406cf9541bd6aa9efc9a5b0c3d943b42fad7be6932ffb",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "length": 55775,
+      "workingTreeSha256": "1305bedab73e9bb3f7c2a01231077f59ede27ce87e450b2f48991e88d44e0a73",
+      "lfNormalizedSourceSha256": "bcc9d423db4a8efcb59a8eaa800f9fb07492aa9720b16eab3fc680b6fd9a9c20",
+      "candidateGitBlob": "7c13ac82bb8593ca721b4f41ad9322facee3c417",
+      "candidateGitBlobContentSha256": "bcc9d423db4a8efcb59a8eaa800f9fb07492aa9720b16eab3fc680b6fd9a9c20",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "7c13ac82bb8593ca721b4f41ad9322facee3c417",
+      "baseGitBlobContentSha256": "bcc9d423db4a8efcb59a8eaa800f9fb07492aa9720b16eab3fc680b6fd9a9c20",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "length": 8572,
+      "workingTreeSha256": "14484e74ea73ff54a8a5f38a8b312e81965e4fd14fb1bfbd11dce8a2c9acad56",
+      "lfNormalizedSourceSha256": "892428b1ab7ac28827d906747228d6ece1fea22dede5359b99298be14c25bb9b",
+      "candidateGitBlob": "fc95f432f2812822852be6630e81bda778d9e59e",
+      "candidateGitBlobContentSha256": "892428b1ab7ac28827d906747228d6ece1fea22dede5359b99298be14c25bb9b",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "fc95f432f2812822852be6630e81bda778d9e59e",
+      "baseGitBlobContentSha256": "892428b1ab7ac28827d906747228d6ece1fea22dede5359b99298be14c25bb9b",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/CLI/ArchiveBrowseCommand.cs",
+      "length": 6049,
+      "workingTreeSha256": "27f98af0b86213816c077dad9013c8e501485d87893259ffde2c03683ede7f00",
+      "lfNormalizedSourceSha256": "ff65c440dcdcc3465d689089d000c07613c81de3a0fa9e0acb5f739cbb0e9f64",
+      "candidateGitBlob": "5568d1a97496d861bb844457bacd5d9e496e52eb",
+      "candidateGitBlobContentSha256": "ff65c440dcdcc3465d689089d000c07613c81de3a0fa9e0acb5f739cbb0e9f64",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "5568d1a97496d861bb844457bacd5d9e496e52eb",
+      "baseGitBlobContentSha256": "ff65c440dcdcc3465d689089d000c07613c81de3a0fa9e0acb5f739cbb0e9f64",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/CLI/ArchiveCommand.cs",
+      "length": 6362,
+      "workingTreeSha256": "818d1434b094177fdae7fcdd72914714c49860b644ccd62fe7e87779abd3fffd",
+      "lfNormalizedSourceSha256": "c2dca9c1fb7d881de02fc3cf30f786a1e350c589ac4ab5408af9891aac883020",
+      "candidateGitBlob": "38d5c095a70817c5023e0139cfb6acd8d336762e",
+      "candidateGitBlobContentSha256": "c2dca9c1fb7d881de02fc3cf30f786a1e350c589ac4ab5408af9891aac883020",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "38d5c095a70817c5023e0139cfb6acd8d336762e",
+      "baseGitBlobContentSha256": "c2dca9c1fb7d881de02fc3cf30f786a1e350c589ac4ab5408af9891aac883020",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/CLI/AseCommand.cs",
+      "length": 9290,
+      "workingTreeSha256": "0a8bb2810707b4365f1f545d24a12a36cedb1856c550945c5c321ae672ceedc2",
+      "lfNormalizedSourceSha256": "969ce5517b2c013de8573439fa9f8f7ee8616981e0b6ec62f8ca9269bd6a05dd",
+      "candidateGitBlob": "f619bbd0e238fc1f272bcb192e1c721e7e486584",
+      "candidateGitBlobContentSha256": "969ce5517b2c013de8573439fa9f8f7ee8616981e0b6ec62f8ca9269bd6a05dd",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "f619bbd0e238fc1f272bcb192e1c721e7e486584",
+      "baseGitBlobContentSha256": "969ce5517b2c013de8573439fa9f8f7ee8616981e0b6ec62f8ca9269bd6a05dd",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/CLI/AudioCommand.cs",
+      "length": 8328,
+      "workingTreeSha256": "7294af575e1e402ec2008b81988009383c1f25c85e000edf39c476da1cdc0eaa",
+      "lfNormalizedSourceSha256": "1cd0413b3b73ccaf80a61483fd485aadd3a4587588df277a8191c7c45814c869",
+      "candidateGitBlob": "13ddb5e412077e358c14fad2aad9c7e47f17c2d9",
+      "candidateGitBlobContentSha256": "1cd0413b3b73ccaf80a61483fd485aadd3a4587588df277a8191c7c45814c869",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "13ddb5e412077e358c14fad2aad9c7e47f17c2d9",
+      "baseGitBlobContentSha256": "1cd0413b3b73ccaf80a61483fd485aadd3a4587588df277a8191c7c45814c869",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/CLI/CanvasCommand.cs",
+      "length": 8522,
+      "workingTreeSha256": "6fc25d27d56e0c9db9cb7642da8196ebe6e5d4d6b1efce9b99033abb067bcb69",
+      "lfNormalizedSourceSha256": "28de5fddbd519d3ff8a17e64f8313c49d36d33c8b1140d0311e4f3526fa52f82",
+      "candidateGitBlob": "ae661b8db8cf06f93a5e8a71bde5f64c40ee80fc",
+      "candidateGitBlobContentSha256": "28de5fddbd519d3ff8a17e64f8313c49d36d33c8b1140d0311e4f3526fa52f82",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "ae661b8db8cf06f93a5e8a71bde5f64c40ee80fc",
+      "baseGitBlobContentSha256": "28de5fddbd519d3ff8a17e64f8313c49d36d33c8b1140d0311e4f3526fa52f82",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/CLI/CaptureCommand.cs",
+      "length": 20991,
+      "workingTreeSha256": "47db84c2957b6c8b16a5d8c36220723fbf5190f9f3b1a279856aa3ef36911b70",
+      "lfNormalizedSourceSha256": "3a5a24459cdea2099ed42723cae391047a7ef845cfc9c5211a92226bdc67adc1",
+      "candidateGitBlob": "cf5edc545a877523efa902946830822a5b627b5b",
+      "candidateGitBlobContentSha256": "3a5a24459cdea2099ed42723cae391047a7ef845cfc9c5211a92226bdc67adc1",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "cf5edc545a877523efa902946830822a5b627b5b",
+      "baseGitBlobContentSha256": "3a5a24459cdea2099ed42723cae391047a7ef845cfc9c5211a92226bdc67adc1",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/CLI/CarveCommand.cs",
+      "length": 9072,
+      "workingTreeSha256": "706ff3aca82400c2664ba3ae1f3a2849ed576c2f2e77c4981e320a585527697e",
+      "lfNormalizedSourceSha256": "2b167f9941084f09b24696592bbfd607336843eb13c896c8a13d1cd4dc25299d",
+      "candidateGitBlob": "eaa72ac93677fcca4752d53e23f328ba8de9857f",
+      "candidateGitBlobContentSha256": "2b167f9941084f09b24696592bbfd607336843eb13c896c8a13d1cd4dc25299d",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "eaa72ac93677fcca4752d53e23f328ba8de9857f",
+      "baseGitBlobContentSha256": "2b167f9941084f09b24696592bbfd607336843eb13c896c8a13d1cd4dc25299d",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/CLI/DialogueAudioCommand.cs",
+      "length": 6253,
+      "workingTreeSha256": "7ce1c6c58882d7b8fd5086bbc66fdbd9e23ff9a46470561fdac2c27bf41e600a",
+      "lfNormalizedSourceSha256": "6cd7a60db467b57d1a80c575f228b21b5a82fc5d2757ff5a58bf38891ef91fdc",
+      "candidateGitBlob": "3bb5c292084984875be650ce7cf7f9dd1a96f37f",
+      "candidateGitBlobContentSha256": "6cd7a60db467b57d1a80c575f228b21b5a82fc5d2757ff5a58bf38891ef91fdc",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "3bb5c292084984875be650ce7cf7f9dd1a96f37f",
+      "baseGitBlobContentSha256": "6cd7a60db467b57d1a80c575f228b21b5a82fc5d2757ff5a58bf38891ef91fdc",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/CLI/EntityCommand.cs",
+      "length": 12910,
+      "workingTreeSha256": "d5e46fd364f1420764deeb708afa65fc1de7ad1fd6ec9fbca1756cb8d1b76208",
+      "lfNormalizedSourceSha256": "7a1476f5daab87c727e8f37df5977a23b94ab980d86f39fbdd8fd2cad8690782",
+      "candidateGitBlob": "9d301362c47dd4271e6efe6172488d6fe1977130",
+      "candidateGitBlobContentSha256": "7a1476f5daab87c727e8f37df5977a23b94ab980d86f39fbdd8fd2cad8690782",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "9d301362c47dd4271e6efe6172488d6fe1977130",
+      "baseGitBlobContentSha256": "7a1476f5daab87c727e8f37df5977a23b94ab980d86f39fbdd8fd2cad8690782",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/CLI/FixCommand.cs",
+      "length": 10152,
+      "workingTreeSha256": "755088f6141c84c198ee7bbf6f38bbd81a5ff5bae6afeef62f6a479e78df3cbc",
+      "lfNormalizedSourceSha256": "8697fc0dac6d114b26093a0921ab9c19081ede597374511f09db1dd15b43a9d2",
+      "candidateGitBlob": "c8c2a4476fd3c62523f7a7d8062e1315c971fd18",
+      "candidateGitBlobContentSha256": "8697fc0dac6d114b26093a0921ab9c19081ede597374511f09db1dd15b43a9d2",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "c8c2a4476fd3c62523f7a7d8062e1315c971fd18",
+      "baseGitBlobContentSha256": "8697fc0dac6d114b26093a0921ab9c19081ede597374511f09db1dd15b43a9d2",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/CLI/GamCommand.cs",
+      "length": 6308,
+      "workingTreeSha256": "09676c3f3518e907606cd91032b88b374c131172f691f5ef8e3a13cd52a5f099",
+      "lfNormalizedSourceSha256": "1a89903cf622a992f4a81cd71f0b53b4a89876a50fcf5c5fcfb56d822ffcb345",
+      "candidateGitBlob": "6139d637e2552052b3fcdee34cf23b26c18838c7",
+      "candidateGitBlobContentSha256": "1a89903cf622a992f4a81cd71f0b53b4a89876a50fcf5c5fcfb56d822ffcb345",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "6139d637e2552052b3fcdee34cf23b26c18838c7",
+      "baseGitBlobContentSha256": "1a89903cf622a992f4a81cd71f0b53b4a89876a50fcf5c5fcfb56d822ffcb345",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/CLI/GrannyCommand.cs",
+      "length": 17302,
+      "workingTreeSha256": "f78654eb2e8d0dc92fb31cf33027f3363af1bb0be061e999a82ebdfa5183cc29",
+      "lfNormalizedSourceSha256": "7a83eabfee846fed4b1351c5f5d4e5a7867328424d2cdd4bacdcd42fa6246006",
+      "candidateGitBlob": "0459a34a0c448dca572fbdbc6138dd5860e0a76d",
+      "candidateGitBlobContentSha256": "7a83eabfee846fed4b1351c5f5d4e5a7867328424d2cdd4bacdcd42fa6246006",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "0459a34a0c448dca572fbdbc6138dd5860e0a76d",
+      "baseGitBlobContentSha256": "7a83eabfee846fed4b1351c5f5d4e5a7867328424d2cdd4bacdcd42fa6246006",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/CLI/MeshCommand.cs",
+      "length": 10483,
+      "workingTreeSha256": "5719db6eacf9b2e9cbbb4e5583d5630b9fd9ca0d2d943329fd22b0d62dfef2f1",
+      "lfNormalizedSourceSha256": "8a49f957130224cd15ec2f400eca4bef4b31793faa50a063cbdfda30f1bce5e6",
+      "candidateGitBlob": "b21df3b59d586d4a88cdea950b34e5244d9f34e2",
+      "candidateGitBlobContentSha256": "8a49f957130224cd15ec2f400eca4bef4b31793faa50a063cbdfda30f1bce5e6",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "b21df3b59d586d4a88cdea950b34e5244d9f34e2",
+      "baseGitBlobContentSha256": "8a49f957130224cd15ec2f400eca4bef4b31793faa50a063cbdfda30f1bce5e6",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/CLI/OmtCommand.cs",
+      "length": 4088,
+      "workingTreeSha256": "d7721af2c88043bbc77579855afbbcdc4bcccf411f008cbbce569dfad9c43c28",
+      "lfNormalizedSourceSha256": "b81fadea767601880b10441f8dbceb0c5318baa60bc92b600c031ec7d3ac83f5",
+      "candidateGitBlob": "39b89d9b55df2d76fce7914db8fa8fcaa7ccf0ac",
+      "candidateGitBlobContentSha256": "b81fadea767601880b10441f8dbceb0c5318baa60bc92b600c031ec7d3ac83f5",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "39b89d9b55df2d76fce7914db8fa8fcaa7ccf0ac",
+      "baseGitBlobContentSha256": "b81fadea767601880b10441f8dbceb0c5318baa60bc92b600c031ec7d3ac83f5",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/CLI/PreferencesCommand.cs",
+      "length": 2927,
+      "workingTreeSha256": "1625cb4703c4b4dbe35497503532bc225143bf5ce8aa197535af4b7a789c6163",
+      "lfNormalizedSourceSha256": "128b4b862886e2d21698e043086149226bbfe22feb8a57075bbb8e2beb41c9de",
+      "candidateGitBlob": "c2c4bf9baecd48ba127a9d04b25517e1b818039c",
+      "candidateGitBlobContentSha256": "128b4b862886e2d21698e043086149226bbfe22feb8a57075bbb8e2beb41c9de",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "c2c4bf9baecd48ba127a9d04b25517e1b818039c",
+      "baseGitBlobContentSha256": "128b4b862886e2d21698e043086149226bbfe22feb8a57075bbb8e2beb41c9de",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "length": 21711,
+      "workingTreeSha256": "46bb9c350b84b6e00d49f2d5340fce585ea062f144af97209bd41479845d7ca1",
+      "lfNormalizedSourceSha256": "f70eb2e49bc9c4ee472f93aa27495e7b51ce4681f35bd1a9fb84d2d0a11e9f8f",
+      "candidateGitBlob": "9451c6ccd78ae74dd5da828a211516ff741d185b",
+      "candidateGitBlobContentSha256": "f70eb2e49bc9c4ee472f93aa27495e7b51ce4681f35bd1a9fb84d2d0a11e9f8f",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "9451c6ccd78ae74dd5da828a211516ff741d185b",
+      "baseGitBlobContentSha256": "f70eb2e49bc9c4ee472f93aa27495e7b51ce4681f35bd1a9fb84d2d0a11e9f8f",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/CLI/ScriptCommand.cs",
+      "length": 11491,
+      "workingTreeSha256": "a341109be80c800ac220dec49224f254285a0f572111afe5e20457848c332bb1",
+      "lfNormalizedSourceSha256": "af0d3100798efdf21c83c0880970d4d5a0d1fd89279c51b00d6df57c00d6c7d6",
+      "candidateGitBlob": "f47ea761f12e8308e00d806b10fcf334c8f95742",
+      "candidateGitBlobContentSha256": "af0d3100798efdf21c83c0880970d4d5a0d1fd89279c51b00d6df57c00d6c7d6",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "f47ea761f12e8308e00d806b10fcf334c8f95742",
+      "baseGitBlobContentSha256": "af0d3100798efdf21c83c0880970d4d5a0d1fd89279c51b00d6df57c00d6c7d6",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Browsing/CabinetExportService.cs",
+      "length": 2656,
+      "workingTreeSha256": "511e8d0c92246c710e4766bb038983f8e969f31eb93031b5265587b27646f1df",
+      "lfNormalizedSourceSha256": "3f0bbaa2d30983a7c1cf692a48483b2a33cb44774dc00080f25dec17c2800dc7",
+      "candidateGitBlob": "fb86bf7ad2fed6edbdfe21238e36430a4dd178d4",
+      "candidateGitBlobContentSha256": "3f0bbaa2d30983a7c1cf692a48483b2a33cb44774dc00080f25dec17c2800dc7",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "fb86bf7ad2fed6edbdfe21238e36430a4dd178d4",
+      "baseGitBlobContentSha256": "3f0bbaa2d30983a7c1cf692a48483b2a33cb44774dc00080f25dec17c2800dc7",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Audio/WavePcmSourceAdapter.cs",
+      "length": 5002,
+      "workingTreeSha256": "40ed22babd30f8c2aafd02e61bc9e7526720f01b37a78aa1d051fede1d7bf14d",
+      "lfNormalizedSourceSha256": "134849979d30bf01160714d14aaadf861c733902dbb07f1945b448b683580289",
+      "candidateGitBlob": "36dd83356bc9c783e9d5dd08dd5b1507863c303e",
+      "candidateGitBlobContentSha256": "134849979d30bf01160714d14aaadf861c733902dbb07f1945b448b683580289",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "36dd83356bc9c783e9d5dd08dd5b1507863c303e",
+      "baseGitBlobContentSha256": "134849979d30bf01160714d14aaadf861c733902dbb07f1945b448b683580289",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Canvas/OmtThumbnailProducer.cs",
+      "length": 11995,
+      "workingTreeSha256": "c6bd9c95bc510ed1d22252f28158f53dd460f4f08fa41315d5691e331b2a91db",
+      "lfNormalizedSourceSha256": "3f3b6405f5e4fe9f830b78b30fc0bc7ef4493e64e23526c3ab408b65d31c3cf2",
+      "candidateGitBlob": "ad297b26b0f41d4e80a957cfabb753db57f05cc1",
+      "candidateGitBlobContentSha256": "3f3b6405f5e4fe9f830b78b30fc0bc7ef4493e64e23526c3ab408b65d31c3cf2",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "ad297b26b0f41d4e80a957cfabb753db57f05cc1",
+      "baseGitBlobContentSha256": "3f3b6405f5e4fe9f830b78b30fc0bc7ef4493e64e23526c3ab408b65d31c3cf2",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/AweOperations.cs",
+      "length": 1799,
+      "workingTreeSha256": "514553c36325d8c7ef30a44a214335f76d4bb0c0c10773996801fd487b9701ba",
+      "lfNormalizedSourceSha256": "c84fdbe07e9f251d187cddbce91b3099f26bb8f3acdbb053bce4cb086fdf3d03",
+      "candidateGitBlob": "a9a77d17b95a699fb8081df64e2479d384c537b3",
+      "candidateGitBlobContentSha256": "c84fdbe07e9f251d187cddbce91b3099f26bb8f3acdbb053bce4cb086fdf3d03",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "a9a77d17b95a699fb8081df64e2479d384c537b3",
+      "baseGitBlobContentSha256": "c84fdbe07e9f251d187cddbce91b3099f26bb8f3acdbb053bce4cb086fdf3d03",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "src/AweMultitool/Resources/en-US.json",
+      "length": 19284,
+      "workingTreeSha256": "ba261a52c998ab74f4a9b18813494fb1187584b91231945b280771c278b092cc",
+      "lfNormalizedSourceSha256": "e7eec052f96b231aed57c2a4785b956a3e74343423d1938a93bf17a512f0743d",
+      "candidateGitBlob": "4006d821d389cacc4e7b22adb7428defd4d4ece2",
+      "candidateGitBlobContentSha256": "e7eec052f96b231aed57c2a4785b956a3e74343423d1938a93bf17a512f0743d",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "4006d821d389cacc4e7b22adb7428defd4d4ece2",
+      "baseGitBlobContentSha256": "e7eec052f96b231aed57c2a4785b956a3e74343423d1938a93bf17a512f0743d",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Helpers/TestPaths.cs",
+      "length": 7619,
+      "workingTreeSha256": "316cb754b16f9b3064de4036201a9cb4586f506dba532716f23c236261a15326",
+      "lfNormalizedSourceSha256": "7d23679ecd3fcc9a5a83800e60795c37b772b7845398de9e0fac1fa0b80ed50a",
+      "candidateGitBlob": "7264e8c1396923152b3a8cd76d4ea9538a9d4799",
+      "candidateGitBlobContentSha256": "7d23679ecd3fcc9a5a83800e60795c37b772b7845398de9e0fac1fa0b80ed50a",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "7264e8c1396923152b3a8cd76d4ea9538a9d4799",
+      "baseGitBlobContentSha256": "7d23679ecd3fcc9a5a83800e60795c37b772b7845398de9e0fac1fa0b80ed50a",
+      "unchangedAfterGitNormalization": true
+    },
+    {
+      "path": "tools/corpus/corpus.json",
+      "length": 13504,
+      "workingTreeSha256": "a6a815e350770a1c92b748b6d70e1653cff17c621b2189e963234c5cd71763ad",
+      "lfNormalizedSourceSha256": "34dfade3fe537f1253194a30a1379eeaf3d4777770087b49cf054379a574251f",
+      "candidateGitBlob": "e52f267a238b554e7fad6ade009956c141d1d1d8",
+      "candidateGitBlobContentSha256": "34dfade3fe537f1253194a30a1379eeaf3d4777770087b49cf054379a574251f",
+      "gitCleanBytesEqualLfNormalizedSource": true,
+      "againstCommit": "71bbcd74ea935ef0fdfa7176c8df868a13702ab8",
+      "baseGitBlob": "e52f267a238b554e7fad6ade009956c141d1d1d8",
+      "baseGitBlobContentSha256": "34dfade3fe537f1253194a30a1379eeaf3d4777770087b49cf054379a574251f",
+      "unchangedAfterGitNormalization": true
+    }
+  ],
+  "priorCandidateDocumentCount": 12,
+  "priorCandidateDocuments": [
+    "docs/browser-modes-candidate.json",
+    "docs/browser-modes-candidate.md",
+    "docs/foundation-integration-candidate.json",
+    "docs/foundation-integration-candidate.md",
+    "docs/native-models-parity-candidate.json",
+    "docs/native-models-parity-candidate.md",
+    "docs/native-parity-exit-candidate.json",
+    "docs/native-parity-exit-candidate.md",
+    "docs/omt-thumbnail-cache-adoption.md",
+    "docs/omt-thumbnail-cache-candidate.json",
+    "docs/original-asset-operation-candidate.json",
+    "docs/original-asset-operation-candidate.md"
+  ],
+  "preservedCallableBodies": [
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Details.cs",
+      "name": "UpdateDetails",
+      "line": 11,
+      "baseAndCandidateLfNormalizedBodySha256": "9f9e08290659b1b2bf1d292ee589c6c115fe8caee30d75a5fbfc8da6d11e09c4"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Details.cs",
+      "name": "UpdateLoopSection",
+      "line": 53,
+      "baseAndCandidateLfNormalizedBodySha256": "5414c954e921f144aa2f40e94e5828276488208dedcb4b4008cbf86d5a08c325"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Details.cs",
+      "name": "UpdateCueSection",
+      "line": 73,
+      "baseAndCandidateLfNormalizedBodySha256": "3297c363aee10b62e0184f43f52e38c3e5595eae187aae99c989a9822bba9360"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Details.cs",
+      "name": "UpdateCreditsSection",
+      "line": 85,
+      "baseAndCandidateLfNormalizedBodySha256": "cffd06251e96cfabd4b6f9d7172331ba6b29fbaa15929ee8950a4db945b46037"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Details.cs",
+      "name": "UpdateNote",
+      "line": 96,
+      "baseAndCandidateLfNormalizedBodySha256": "78aa5f8097e3ca7fa98ce6dd86a34ad4b901092769fb5d164abb99c8a313a905"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Details.cs",
+      "name": "DescribeTag",
+      "line": 117,
+      "baseAndCandidateLfNormalizedBodySha256": "69746d4298ec91374a4f2ac98f1f4cf37abd5df56c64c4bc80c1228733c525a6"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "name": "SetExportEnabled",
+      "line": 14,
+      "baseAndCandidateLfNormalizedBodySha256": "b724ff171499b684518878cc937791302dbca77d048b36f4600ee63079a630f5"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "name": "ExportSelected_Click",
+      "line": 20,
+      "baseAndCandidateLfNormalizedBodySha256": "d7a09c1eb47435d7e42edcceef90e0f795fe3721f2a891a94097b310e0df0027"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "name": "ExportContainer_Click",
+      "line": 37,
+      "baseAndCandidateLfNormalizedBodySha256": "d39995ab3da8d59af1edb4494d4eb97efc5091c89e4ce3b15309a4d78ca84718"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "name": "ExportAll_Click",
+      "line": 62,
+      "baseAndCandidateLfNormalizedBodySha256": "94ac0481b6ebe9222b5fe02cf7202ce702a0c5f8e3bb216abf35653e532094e3"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "name": "CancelExport_Click",
+      "line": 74,
+      "baseAndCandidateLfNormalizedBodySha256": "90090f6614d7e20504a5c991bbe7f50e36ad13ef41a5223e0dfab44c36dc4ccc"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "name": "ExportAsync",
+      "line": 76,
+      "baseAndCandidateLfNormalizedBodySha256": "5162d1ac2c4f92243e87e0f73df5eab6fc7f3d767fa9b2b22e6c5bb70cf5143a"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "name": "WriteOne",
+      "line": 137,
+      "baseAndCandidateLfNormalizedBodySha256": "8f11f72a110465d0ef7c81aff65b6d6b543f196ca2f0084a316c2b98285799c6"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "name": "Read",
+      "line": 190,
+      "baseAndCandidateLfNormalizedBodySha256": "f6679876c825197f75870c0efc22111100341f1b1efc3412652412465f60f181"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "name": "Dispose",
+      "line": 202,
+      "baseAndCandidateLfNormalizedBodySha256": "806bc27af2c0fcadbc21fd69872b7d8779f1bf25a66809cedc30a157c7bf45ab"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "AudioTab",
+      "line": 47,
+      "baseAndCandidateLfNormalizedBodySha256": "41e15885ac13e3afe3a0719254e05c75d11e66370952e6d5172d318a37a8bfd0"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "StopPlayback",
+      "line": 61,
+      "baseAndCandidateLfNormalizedBodySha256": "c8b101fda588dc30e372bb235632ba9d7c626e7fe430456dbbd705c6ad80abcf"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "DisposeAsync",
+      "line": 73,
+      "baseAndCandidateLfNormalizedBodySha256": "00cc9066b46e2b092244897f710da1930030a48a17e919f8fbeba8cb7e7a413a"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "DisposeCoreAsync",
+      "line": 76,
+      "baseAndCandidateLfNormalizedBodySha256": "2a3daa7274d8c648527b970b547820a745b7ff0bd531e023a1423bd453041618"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "Track",
+      "line": 107,
+      "baseAndCandidateLfNormalizedBodySha256": "559bd3e9b279ed630e22600e7b5dc7d4e36e0d3ae5440453f04fd1e647d0e9c8"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "RetirePlaybackAsync",
+      "line": 114,
+      "baseAndCandidateLfNormalizedBodySha256": "eeee3b6424040ee99d37a6ffcb50b440acca71fa455a10585b2090d548c05933"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "OnLoaded",
+      "line": 125,
+      "baseAndCandidateLfNormalizedBodySha256": "43121ff90ecd71794fc404ae26533c7515ead23ccb6cf34d9e8183de6fdb8a5b"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "Browse_Click",
+      "line": 144,
+      "baseAndCandidateLfNormalizedBodySha256": "e8a559ec2b9b962d5c64b5fbf601169bd5cc954a0a38793548b62f086a13306c"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "LoadAsync",
+      "line": 160,
+      "baseAndCandidateLfNormalizedBodySha256": "640df6e9bf702153479ab02954ee584a637747a1d36c0399a56a1cfef6fce3f3"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "ShowCatalogue",
+      "line": 172,
+      "baseAndCandidateLfNormalizedBodySha256": "0c905b14b23564217f5e13ded91bec0e5bacba7ea48c1fc70f72afeca4e0cd4d"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "ResetForRootChange",
+      "line": 193,
+      "baseAndCandidateLfNormalizedBodySha256": "04a6c9b025cc7ac737f674de96406d1a40112811d3e8f2d1976b27cd0458fed6"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "ClearSelectedPresentation",
+      "line": 219,
+      "baseAndCandidateLfNormalizedBodySha256": "8dec38028a4ebaa9dfe3e912dbcf9567d20bf8abd83dc40f022eed7dff175cc3"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "Filter_TextChanged",
+      "line": 248,
+      "baseAndCandidateLfNormalizedBodySha256": "54c50d236755b4912e3b3d46cdd3b10ca6ea503ae0d633c6ab5bb8d1eb441ae7"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "ApplyFilter",
+      "line": 256,
+      "baseAndCandidateLfNormalizedBodySha256": "9ce479a05cd5ac27d88a7f0987baa9de4d0ec750c4ebc01ea942c87dc997215e"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "Recovered_Changed",
+      "line": 315,
+      "baseAndCandidateLfNormalizedBodySha256": "0bc8abda2047c70709051dcb1aa33895f8991cf124dc6e886490c94f83236025"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "SoundList_SelectionChanged",
+      "line": 340,
+      "baseAndCandidateLfNormalizedBodySha256": "a5e0f056fef17db807f7437ee441bd084d13cc3846c12fae9abfb48db1f73d71"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "ToggleContainerAsync",
+      "line": 366,
+      "baseAndCandidateLfNormalizedBodySha256": "52fac1a70ef36c5335230046c403c1fb04727afc06e8604f5279aa0603a41810"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "BuildChildren",
+      "line": 418,
+      "baseAndCandidateLfNormalizedBodySha256": "eb15a11b0fafded09e0a267f51efe81222ee53aed9746d3f2dceecb5f37b9dc6"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "NewRow",
+      "line": 453,
+      "baseAndCandidateLfNormalizedBodySha256": "2cdfc7bff2ebba82119c3a6e7d399697b32753ce0810c74c9165d0390f001373"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "SelectAsync",
+      "line": 464,
+      "baseAndCandidateLfNormalizedBodySha256": "db5dd49da3cd2afa018fa85b43795c08efd6ad731c309a029ec551a937b51554"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "Present",
+      "line": 507,
+      "baseAndCandidateLfNormalizedBodySha256": "350d28287484793878b291c1ba1c002eda7382bce2b2922e6e203c81e42452b3"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "PreparePlaybackAsync",
+      "line": 541,
+      "baseAndCandidateLfNormalizedBodySha256": "74e84da322abfcfc1713f40212cdc01f8ae5f9fbc2e05165d194d506505dc759"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "Loop_Click",
+      "line": 602,
+      "baseAndCandidateLfNormalizedBodySha256": "b27bc096da507111abc4222bdec929d069a50c86e49341bce68cb2b85ac2081a"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "OnPlayerFailed",
+      "line": 616,
+      "baseAndCandidateLfNormalizedBodySha256": "d8e96ac7f842084268ac2943b51d70b496cdcf4361cb0ae590593b2c2a0b2e83"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "PanelSelector_SelectionChanged",
+      "line": 622,
+      "baseAndCandidateLfNormalizedBodySha256": "7ba268dd488a4631aec6d54ad6f3f99c9c32ab7d98abb98690068f7952de8027"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/CanvasGalleryItem.cs",
+      "name": "get",
+      "line": 14,
+      "baseAndCandidateLfNormalizedBodySha256": "410d7f8cac90cbc2123f123324e8c6fade919917c3d67cab27dea2cb944e1383"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/CanvasGalleryItem.cs",
+      "name": "init",
+      "line": 14,
+      "baseAndCandidateLfNormalizedBodySha256": "9115bab4af50f6583d51e60bf3bea0e896267512e3d5cd395323cfdbd6966501"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/CanvasGalleryItem.cs",
+      "name": "Caption",
+      "line": 17,
+      "baseAndCandidateLfNormalizedBodySha256": "ee132c8beb0c849fc8ec5fb0d114fae9939b819b46113ad2dc119ca202bfda03"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/CanvasGalleryItem.cs",
+      "name": "Badge",
+      "line": 23,
+      "baseAndCandidateLfNormalizedBodySha256": "ca427b02c38ea1ece039119dbbabd14354e44e9bc4c9f1001cc0ce5b2a3e015c"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/CanvasGalleryItem.cs",
+      "name": "get",
+      "line": 33,
+      "baseAndCandidateLfNormalizedBodySha256": "c239d6e755e7280e57514f3894ec6dd2863facdb8f1dc22236438a529fcf401b"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/CanvasGalleryItem.cs",
+      "name": "SetDisplayCatalog",
+      "line": 74,
+      "baseAndCandidateLfNormalizedBodySha256": "24a53194e439e857e772c42b50b09033a232fda9d9dc66c88dd3ae11b6dd71a6"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/CanvasGalleryItem.cs",
+      "name": "Fact",
+      "line": 82,
+      "baseAndCandidateLfNormalizedBodySha256": "f9b710375c09eafe3d5dcedf8370fb920eec2f8adab5b66891c02283201b53f6"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "IsChildEntry",
+      "line": 68,
+      "baseAndCandidateLfNormalizedBodySha256": "f2e119553e57d223568e5a2ad2a9250bbb3e2ab7c5fc40e5952528ae048bad41"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "ChildCount",
+      "line": 82,
+      "baseAndCandidateLfNormalizedBodySha256": "17ba4f36c908d86a602e70ab67bb7b232530a827da64a3a4402b4d556a210c2e"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "ModelsTab",
+      "line": 113,
+      "baseAndCandidateLfNormalizedBodySha256": "3e84ef9a0cc76935202abba753898d84dead45c5057fd5e92fe66105dfe0c788"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "OnLoaded",
+      "line": 125,
+      "baseAndCandidateLfNormalizedBodySha256": "5bdbe168faadc25961319eae2e7ff896ae53f49970099942201a477cf24ce929"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "Report",
+      "line": 145,
+      "baseAndCandidateLfNormalizedBodySha256": "4b584c78afc1bbf4a6f6a75eddb71961209fe3ea47e2ecdc7bb48fcef035743f"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "EnsureFolderBinding",
+      "line": 152,
+      "baseAndCandidateLfNormalizedBodySha256": "d0989b10f39066ce0df90d836e8a4dc87ea74646ee765e499a8dd243f312fa0a"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "EnableNativePreview",
+      "line": 162,
+      "baseAndCandidateLfNormalizedBodySha256": "748c337447cf7cc574fe4ab06cee9116790d70eb9bb55c8a9b78cc41ab5f7b32"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "OpenParitySourceAsync",
+      "line": 171,
+      "baseAndCandidateLfNormalizedBodySha256": "d951fe27aad206dd8d5e6cb8b6cb39837cb45d0b634264863b4e357bd578155b"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "SetPresentationActive",
+      "line": 192,
+      "baseAndCandidateLfNormalizedBodySha256": "bd7d22f112e8a8d5743d8ec321a102e2beb1119126bd970757ce139d2d32a5d7"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "DisposeAsync",
+      "line": 195,
+      "baseAndCandidateLfNormalizedBodySha256": "00cc9066b46e2b092244897f710da1930030a48a17e919f8fbeba8cb7e7a413a"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "DisposeCoreAsync",
+      "line": 201,
+      "baseAndCandidateLfNormalizedBodySha256": "c7b95802db5c2b968061d5562b17ebdb900629324194ed3422affc2308e3c249"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "Browse_Click",
+      "line": 223,
+      "baseAndCandidateLfNormalizedBodySha256": "3cc3f8c5bcbe4e5a62a6908489ec3d3ae6fc5d67b6a5ba834b2fb9174019fec0"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "OpenModel_Click",
+      "line": 239,
+      "baseAndCandidateLfNormalizedBodySha256": "74d82eb52e542d93d0fdcb2ba5baa4c1bc4fd19146cf129fc98d6bb4257653c3"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "LoadModelsAsync",
+      "line": 304,
+      "baseAndCandidateLfNormalizedBodySha256": "0cf875df3d1da75618f4c34a5cda6052d4019065590d076070dcb2ba7af3492c"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "ShowCatalogue",
+      "line": 322,
+      "baseAndCandidateLfNormalizedBodySha256": "e010180cf4edf536b9dd0944437be4a2435072afe6e87552de4714af08816e7d"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "ResetCatalogue",
+      "line": 335,
+      "baseAndCandidateLfNormalizedBodySha256": "2e0c6c571f37c5709079950188583224abd063c6497e8a9e25e5e845c766d652"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "CancelPreview",
+      "line": 355,
+      "baseAndCandidateLfNormalizedBodySha256": "1c65e327661614f9bda245600eba93e4649d36e3942dfdc30e49a8101cee1cfc"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "ClearPreviewAndExportAsync",
+      "line": 366,
+      "baseAndCandidateLfNormalizedBodySha256": "f356999e00efcb8ced7b3c4192c9a103a94f638944aa0130fd7afaadaa044c37"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "Scan",
+      "line": 381,
+      "baseAndCandidateLfNormalizedBodySha256": "c8eac6675ba8ce7f4e3be6778254b400f140eab333180dd36027914703199bef"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "Rank",
+      "line": 516,
+      "baseAndCandidateLfNormalizedBodySha256": "9e07aafdef51a1eaecea7b3b98474dde4640752d65248a92b645bb8e3c12d234"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "GrannySummary",
+      "line": 519,
+      "baseAndCandidateLfNormalizedBodySha256": "338b957f297272877f27cebad98220b3e063af175aeb79ff7d6cf9acde613e2c"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "LoadChildren",
+      "line": 529,
+      "baseAndCandidateLfNormalizedBodySha256": "be8cba45c7bddaa627a3c38a736204ab4a2018bdaaf626e6f33d140b09663d32"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "Filter_TextChanged",
+      "line": 562,
+      "baseAndCandidateLfNormalizedBodySha256": "54c50d236755b4912e3b3d46cdd3b10ca6ea503ae0d633c6ab5bb8d1eb441ae7"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "ApplyFilter",
+      "line": 570,
+      "baseAndCandidateLfNormalizedBodySha256": "8fdf9dcdc8eaca1ae0b69980cf05d278f03b3067788558992397d1213e32b224"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "ToggleContainer",
+      "line": 595,
+      "baseAndCandidateLfNormalizedBodySha256": "4a1368af921fad58c94096f0c6573dfedbfddfcb1826ed8275ec78b246856714"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "ModelList_SelectionChanged",
+      "line": 623,
+      "baseAndCandidateLfNormalizedBodySha256": "84a5208fa0606eb652ea42da3dbe8660129590ac9138833f11818a5870d106dc"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "Animation_SelectionChanged",
+      "line": 645,
+      "baseAndCandidateLfNormalizedBodySha256": "3b41d808764be1373389f08edeb18c108ae86bae0adcd4e86f2bf25b6bfcb414"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "Collision_Changed",
+      "line": 660,
+      "baseAndCandidateLfNormalizedBodySha256": "b286356b5918d629d2c97d761c79cf6a16592b3cb0971d070d154afd6e9b31eb"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "PanelSelector_SelectionChanged",
+      "line": 675,
+      "baseAndCandidateLfNormalizedBodySha256": "27c74574030658505f10940c501ab681d4b8e8fcdcf83186f999d6f42605121a"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "PopulateAnimations",
+      "line": 688,
+      "baseAndCandidateLfNormalizedBodySha256": "e299da86ee83019c93e40765c2cc6fd5e33e13ee000857225a96686fdd8ec195"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "ChooseAnimation_Click",
+      "line": 757,
+      "baseAndCandidateLfNormalizedBodySha256": "689f19648a17697af7aa4b8eb3dc784800ab307288feb6502a2b4ceade7307ff"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "ClearAnimation_Click",
+      "line": 790,
+      "baseAndCandidateLfNormalizedBodySha256": "636e36bf26098a10a5b893e9d7c016f2eda720a90f4dbd7d1f5d2956a88fc711"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "ShowSelectedAsync",
+      "line": 811,
+      "baseAndCandidateLfNormalizedBodySha256": "9486dc97d12b333c71b553176c633c88f1c8f5427d19adc5c5fdcb0cde6470da"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "ObservePreviewAsync",
+      "line": 819,
+      "baseAndCandidateLfNormalizedBodySha256": "7240e4a93a803f5be9d99274d7c11aef174f5e63b33c07d3dfd80335322a7ecb"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "ShowSelectedCoreAsync",
+      "line": 827,
+      "baseAndCandidateLfNormalizedBodySha256": "c965dac275b3a9fcc6a27c6d80a6af8f8ed60221728f537352b0db599d72bb93"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "UpdateDetails",
+      "line": 1052,
+      "baseAndCandidateLfNormalizedBodySha256": "58ad572a4a23bdc4f3a403c01cbb1e93bbd353cfe1be820082a0fbf5de0aa9e9"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "Fact",
+      "line": 1144,
+      "baseAndCandidateLfNormalizedBodySha256": "eb383b26828e25074b63047d4cd748bb16d91bdec19c32e49e7302ee6a17f404"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "SetExportEnabled",
+      "line": 1156,
+      "baseAndCandidateLfNormalizedBodySha256": "92c1fd6afc7dc7b8b60a8477b1d6da7ac929c1f3ddb6c47906b50388bdd8a837"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "Convert",
+      "line": 1162,
+      "baseAndCandidateLfNormalizedBodySha256": "d6193d53bb6e9fd4a917a7da4530ebc469dd55decafa2b681391f7da209ad946"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "AnimationFrameCount",
+      "line": 1216,
+      "baseAndCandidateLfNormalizedBodySha256": "edd2e16abd0e3385a332d98d38c2018bc0cdb08d74861b9744bf62811b290012"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "ValidateGlb",
+      "line": 1224,
+      "baseAndCandidateLfNormalizedBodySha256": "03719ecb0d3f04be08166e30a3ef25cfee09916e51c809573a716dabac57777e"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "ExportGlb_Click",
+      "line": 1236,
+      "baseAndCandidateLfNormalizedBodySha256": "7b8a16bdba4959b463c1c407c5e324870362b2ce826f45e47f31803891ca6eec"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "ExportTextures_Click",
+      "line": 1265,
+      "baseAndCandidateLfNormalizedBodySha256": "157227908da0bfe76e39aa11beea19f94bbd8b75ed96e364f952cba11b1d8234"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "ExportAll_Click",
+      "line": 1299,
+      "baseAndCandidateLfNormalizedBodySha256": "94fb0c51c7d640f5e93fb066eacd883fc10a63d8c8bbf9414e015fb0cf6732c4"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "PickFolderAsync",
+      "line": 1376,
+      "baseAndCandidateLfNormalizedBodySha256": "7d81d787d5d3a85001c1afb0286db0e8c7aa4348c881882f2511caee15235c45"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "UpdateDetails",
+      "line": 16,
+      "baseAndCandidateLfNormalizedBodySha256": "55a06ddb5bcf83937d6d5e073c1e4352d10113b29db903a31366b4ef66e99f4e"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "AddFormatFacts",
+      "line": 65,
+      "baseAndCandidateLfNormalizedBodySha256": "08e09d6ba45df5f7e54b475874bccbbce922184e6806406de496b175c3c55f0e"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "ExportSelected_Click",
+      "line": 90,
+      "baseAndCandidateLfNormalizedBodySha256": "d2805e3162cdcfafb5ba14c3270ea03d48a6ebc556a08a6d3388a7e7ddc2cea4"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "ExportShown_Click",
+      "line": 124,
+      "baseAndCandidateLfNormalizedBodySha256": "655596caa29a909e6fee0f1579698d7fecbd62c5aef22b760f46bd17ca75b315"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "ExportAll_Click",
+      "line": 136,
+      "baseAndCandidateLfNormalizedBodySha256": "46e8ef513737f0a52aaeb95d3034b348338872f3fc9bf3c0f8d38d66d9107f42"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "CancelExport_Click",
+      "line": 148,
+      "baseAndCandidateLfNormalizedBodySha256": "90090f6614d7e20504a5c991bbe7f50e36ad13ef41a5223e0dfab44c36dc4ccc"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "ExportAsync",
+      "line": 150,
+      "baseAndCandidateLfNormalizedBodySha256": "821c21adade81996268d73d6d151eb9d69de3652890d26abf661779f10f5bf1c"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "DirectoryFor",
+      "line": 194,
+      "baseAndCandidateLfNormalizedBodySha256": "70f632ea86eb325fb305cfb377f50dce4c5cbcdcbc678300e9a8c9266bc31364"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+      "name": "WriteOne",
+      "line": 210,
+      "baseAndCandidateLfNormalizedBodySha256": "d597b4dbab333dce77a9e1fc7641591caab18a5ec620cb90fe9c55b53bc62a23"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ArchiveBrowseCommand.cs",
+      "name": "Create",
+      "line": 12,
+      "baseAndCandidateLfNormalizedBodySha256": "f40719c1e2bedc9ba14025834b5ab6f1ad39f9cb1e2d0201af6b2b113262b20d"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ArchiveBrowseCommand.cs",
+      "name": "ExecuteAsync",
+      "line": 27,
+      "baseAndCandidateLfNormalizedBodySha256": "b93aacf3c0e63b5467b2b7c33efd35febf9073e99cff94c8e797c5f50473fa58"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ArchiveBrowseCommand.cs",
+      "name": "ToJson",
+      "line": 81,
+      "baseAndCandidateLfNormalizedBodySha256": "88e0e749e3910332b4153df84e6421416b4a23f4179b317ecb41461f36246ca1"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ArchiveCommand.cs",
+      "name": "Create",
+      "line": 14,
+      "baseAndCandidateLfNormalizedBodySha256": "f06ebb28287191cbfb66f1127098cb418d6bbb0e3e6f3b9b48825238f2630a3e"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ArchiveCommand.cs",
+      "name": "Execute",
+      "line": 44,
+      "baseAndCandidateLfNormalizedBodySha256": "b3f942653dc94878c1ea304238297e134fc4e97b72cdaa23dd04736705d6cfb0"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ArchiveCommand.cs",
+      "name": "ExtractDisc",
+      "line": 92,
+      "baseAndCandidateLfNormalizedBodySha256": "7d4c3ae676249896f9c499e9a6da4ca8237a6888826fe39547d9ae3aeb9ff4ac"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ArchiveCommand.cs",
+      "name": "ExtractCabinet",
+      "line": 109,
+      "baseAndCandidateLfNormalizedBodySha256": "0f394e5cffb78c26079514b55b2b55429572caf35cefd56b16c6bfc9020bb51e"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ArchiveCommand.cs",
+      "name": "ExtractOmt",
+      "line": 130,
+      "baseAndCandidateLfNormalizedBodySha256": "3db7a2696038c572487107312226528c116cd8982ed19355321c4f5e335ce5f0"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ArchiveCommand.cs",
+      "name": "WriteEntry",
+      "line": 163,
+      "baseAndCandidateLfNormalizedBodySha256": "3eb91890da56de94a38942eecd8f444f7d8f22d0072d52c4e6fa8db8845742b8"
+    },
+    {
+      "path": "src/AweMultitool/CLI/AseCommand.cs",
+      "name": "Create",
+      "line": 13,
+      "baseAndCandidateLfNormalizedBodySha256": "286b76dd8c82ed85364f38c2caf0aa3c19ab98fbdf02654e5e7dd7b923248de9"
+    },
+    {
+      "path": "src/AweMultitool/CLI/AseCommand.cs",
+      "name": "ListGroups",
+      "line": 58,
+      "baseAndCandidateLfNormalizedBodySha256": "097fce1a7c4da0b50dc08262106ab2fa46356397fc316aa015bf6d6450181702"
+    },
+    {
+      "path": "src/AweMultitool/CLI/AseCommand.cs",
+      "name": "Execute",
+      "line": 109,
+      "baseAndCandidateLfNormalizedBodySha256": "b0ae66c736069333f1b7ad180834e12dcd94d9a55c606fbe63bf2e20d10a0643"
+    },
+    {
+      "path": "src/AweMultitool/CLI/AudioCommand.cs",
+      "name": "Create",
+      "line": 16,
+      "baseAndCandidateLfNormalizedBodySha256": "806664262c4c6e8088a7d05379fcfdb0c30e9f7b664ef68d527b867cb5cb99b6"
+    },
+    {
+      "path": "src/AweMultitool/CLI/AudioCommand.cs",
+      "name": "Execute",
+      "line": 52,
+      "baseAndCandidateLfNormalizedBodySha256": "9bf0b3b80b5a4625f71fe166ec0ad0399b6bf1186bd86ce26426e2a7ef0c4772"
+    },
+    {
+      "path": "src/AweMultitool/CLI/AudioCommand.cs",
+      "name": "Report",
+      "line": 158,
+      "baseAndCandidateLfNormalizedBodySha256": "6a071db0d2b3af8176f4fdb31f306f73be9d04f50e0a3d99fb065e518babd203"
+    },
+    {
+      "path": "src/AweMultitool/CLI/AudioCommand.cs",
+      "name": "WriteMetadata",
+      "line": 203,
+      "baseAndCandidateLfNormalizedBodySha256": "02b124022d50c3fdb3ae0f4667d806b554ef4cd086677e5d2ecbddf0789f9bc0"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CanvasCommand.cs",
+      "name": "Create",
+      "line": 15,
+      "baseAndCandidateLfNormalizedBodySha256": "56ca0b24e557530e3044f8c5624be09f39e2f28520c7764be737cd34ef3df3d0"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CanvasCommand.cs",
+      "name": "Execute",
+      "line": 52,
+      "baseAndCandidateLfNormalizedBodySha256": "0441c9386042bb1978070c58739021f272e8fa9b57be8cf0543ee5782d087380"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CanvasCommand.cs",
+      "name": "WriteContainers",
+      "line": 94,
+      "baseAndCandidateLfNormalizedBodySha256": "53a51a6ce3b6e9da20949125f171b624d9e7212467270b815500fdb3ce4cec9d"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CanvasCommand.cs",
+      "name": "WriteLoose",
+      "line": 133,
+      "baseAndCandidateLfNormalizedBodySha256": "eb3ed3edd49f28984a0c42edd8a41b817768700338b59a8fa8713a8486d5a972"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CanvasCommand.cs",
+      "name": "OutputName",
+      "line": 185,
+      "baseAndCandidateLfNormalizedBodySha256": "b471a87f267e400292e5b205f7f6a381cb400b41a2d70a60a0a0d2cecc4e14b5"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CanvasCommand.cs",
+      "name": "WriteCanvas",
+      "line": 196,
+      "baseAndCandidateLfNormalizedBodySha256": "e6835a3ddc5bc04dbb8537d691932b042e0dfe2663bca361400f10692d44d0c8"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CaptureCommand.cs",
+      "name": "Create",
+      "line": 23,
+      "baseAndCandidateLfNormalizedBodySha256": "2be8504e0cf7547703327b6889d9ae1de5024d78cdc1d1bd0b4b3e04a85e59fb"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CaptureCommand.cs",
+      "name": "Execute",
+      "line": 158,
+      "baseAndCandidateLfNormalizedBodySha256": "b97023aff19a732cf8a1adfe9086ebb7715fc14fc6bc5f2448849aa1bc77e349"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CaptureCommand.cs",
+      "name": "ValidateRequest",
+      "line": 228,
+      "baseAndCandidateLfNormalizedBodySha256": "d1ec8081626a6dd45134cbdf3c05928c46c2cfd9ee786b0852e436c9c8ad78e4"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CaptureCommand.cs",
+      "name": "SamePath",
+      "line": 364,
+      "baseAndCandidateLfNormalizedBodySha256": "aef0b0b7dd840799c29e656c5bdd3dca0fc2bef895c46793a06049a50eb61c82"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CaptureCommand.cs",
+      "name": "BuildGlb",
+      "line": 373,
+      "baseAndCandidateLfNormalizedBodySha256": "49a53a0ced4177708deb44ba2c2517d9684a0f2677b708638844cf0be19234a4"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CaptureCommand.cs",
+      "name": "BuildModelGlb",
+      "line": 495,
+      "baseAndCandidateLfNormalizedBodySha256": "bed41a17aa893e0c523bf5625881bae7b730269279fd82a008a4d1c10445239f"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CaptureCommand.cs",
+      "name": "ValidateGlbHeader",
+      "line": 506,
+      "baseAndCandidateLfNormalizedBodySha256": "3a62688b0d8ed7d7ae74fbbaf98cd983b2be1051a547c40bdc14ca4badc754c0"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CarveCommand.cs",
+      "name": "Create",
+      "line": 17,
+      "baseAndCandidateLfNormalizedBodySha256": "7f26d7dbf45403d165e95f150fb670bad1f37ba18b9b0d8412676e55d9ae4977"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CarveCommand.cs",
+      "name": "Execute",
+      "line": 59,
+      "baseAndCandidateLfNormalizedBodySha256": "717d0964dadae90ac0abf1887ab5c11be95c373a3a6a336c4e20c2f0e39ae9ab"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CarveCommand.cs",
+      "name": "CarveFile",
+      "line": 98,
+      "baseAndCandidateLfNormalizedBodySha256": "466645b7008742f61436b02273eb6a6343f1d37880da3e22cd187bd8b652ccbc"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CarveCommand.cs",
+      "name": "Write",
+      "line": 161,
+      "baseAndCandidateLfNormalizedBodySha256": "857c03c480ca82410a5780e0c80595b500d3bfdc4eb35e1098afce06706c9140"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CarveCommand.cs",
+      "name": "MeasureUnreferenced",
+      "line": 189,
+      "baseAndCandidateLfNormalizedBodySha256": "8ea3d5fd93f79eef7d4bae388ff07768dd9b25e1f1eb8b6d1c05c7895b93bfa7"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CarveCommand.cs",
+      "name": "WriteSummary",
+      "line": 196,
+      "baseAndCandidateLfNormalizedBodySha256": "ad4c6bd3f0490c9fbe19db099a8425df0d0cfc59fed3434be36294899a0a3355"
+    },
+    {
+      "path": "src/AweMultitool/CLI/CarveCommand.cs",
+      "name": "Recovered",
+      "line": 251,
+      "baseAndCandidateLfNormalizedBodySha256": "4903cf95e6cf0ab34ce7ae85e983a0aefc4486f442980fde634df264d55d8517"
+    },
+    {
+      "path": "src/AweMultitool/CLI/DialogueAudioCommand.cs",
+      "name": "Create",
+      "line": 13,
+      "baseAndCandidateLfNormalizedBodySha256": "6d32f201bb176daeb41909d4ea926b80098e09acb33a7c0aa407e03ceecb00cb"
+    },
+    {
+      "path": "src/AweMultitool/CLI/DialogueAudioCommand.cs",
+      "name": "Execute",
+      "line": 28,
+      "baseAndCandidateLfNormalizedBodySha256": "faeaa90f9a34c8cf488d0eefa6c9ee25a885d5742992303bd6884bfebf89a77d"
+    },
+    {
+      "path": "src/AweMultitool/CLI/DialogueAudioCommand.cs",
+      "name": "ToJson",
+      "line": 73,
+      "baseAndCandidateLfNormalizedBodySha256": "44a38465f744260ad52757f74a583d379539018fa0888b7798f474f3cfd89f17"
+    },
+    {
+      "path": "src/AweMultitool/CLI/DialogueAudioCommand.cs",
+      "name": "Export",
+      "line": 101,
+      "baseAndCandidateLfNormalizedBodySha256": "46c4245b90a3918ffd4e3ea306e5992c49dd25e98ade0c0e3e8b64fcaaa917ac"
+    },
+    {
+      "path": "src/AweMultitool/CLI/EntityCommand.cs",
+      "name": "Create",
+      "line": 17,
+      "baseAndCandidateLfNormalizedBodySha256": "2a0e15df887735377c07c7e2342660e9cf5ac23f3e3bec8ee11704782d9f0e5b"
+    },
+    {
+      "path": "src/AweMultitool/CLI/EntityCommand.cs",
+      "name": "Execute",
+      "line": 58,
+      "baseAndCandidateLfNormalizedBodySha256": "4be590d23ee040cf29156a9ed6d737c2eb479679685fd2f8e3607e4216b1d0d0"
+    },
+    {
+      "path": "src/AweMultitool/CLI/EntityCommand.cs",
+      "name": "Inputs",
+      "line": 85,
+      "baseAndCandidateLfNormalizedBodySha256": "84693944392210414b52d05ace74c3da53774041612422da7c2f3ec2e85579ee"
+    },
+    {
+      "path": "src/AweMultitool/CLI/EntityCommand.cs",
+      "name": "Read",
+      "line": 122,
+      "baseAndCandidateLfNormalizedBodySha256": "75fe670ae8c3bc7d7bffccceb97907ff0717a02c0d175fbc6515826bb3a6b224"
+    },
+    {
+      "path": "src/AweMultitool/CLI/EntityCommand.cs",
+      "name": "Report",
+      "line": 151,
+      "baseAndCandidateLfNormalizedBodySha256": "4884b9a51e2a7c802468892d817a92b99bf1e5d4952bd01f4b2792eaa0c6c9c6"
+    },
+    {
+      "path": "src/AweMultitool/CLI/EntityCommand.cs",
+      "name": "ReadLevel",
+      "line": 179,
+      "baseAndCandidateLfNormalizedBodySha256": "87792843155687b6893d0f8d3daa2433e27b859f951c32deb3cb5ea837294b59"
+    },
+    {
+      "path": "src/AweMultitool/CLI/EntityCommand.cs",
+      "name": "ReadDef",
+      "line": 233,
+      "baseAndCandidateLfNormalizedBodySha256": "beae818c5103543c02e42213f5fdf14186a3f5d817f242b07373e7d480433101"
+    },
+    {
+      "path": "src/AweMultitool/CLI/EntityCommand.cs",
+      "name": "ReadScript",
+      "line": 256,
+      "baseAndCandidateLfNormalizedBodySha256": "69531bf80fb46b63561f5ae55e87cf4dee531f82122400ac7a72e9e84f2d0015"
+    },
+    {
+      "path": "src/AweMultitool/CLI/EntityCommand.cs",
+      "name": "WriteGrid",
+      "line": 293,
+      "baseAndCandidateLfNormalizedBodySha256": "2a37a62f5cc355b91c0d46a525877f64b6daa03400f8b7c77d0cd7ec2dfbcab4"
+    },
+    {
+      "path": "src/AweMultitool/CLI/EntityCommand.cs",
+      "name": "LevelText",
+      "line": 302,
+      "baseAndCandidateLfNormalizedBodySha256": "fda8ff8c12cc1bbc71e57c7a787a56b97587a64a7b5bec82c6dd34b0439b649a"
+    },
+    {
+      "path": "src/AweMultitool/CLI/EntityCommand.cs",
+      "name": "LevelJson",
+      "line": 323,
+      "baseAndCandidateLfNormalizedBodySha256": "05fff8ea752d0c115fd6741fa9e7fb6e824754c7cdba929501f6845feb706ca9"
+    },
+    {
+      "path": "src/AweMultitool/CLI/EntityCommand.cs",
+      "name": "Write",
+      "line": 356,
+      "baseAndCandidateLfNormalizedBodySha256": "f6c87d6aafce9cded47cf6a471e5130163c09bced500f99f6d66224a00dfd930"
+    },
+    {
+      "path": "src/AweMultitool/CLI/EntityCommand.cs",
+      "name": "Destination",
+      "line": 362,
+      "baseAndCandidateLfNormalizedBodySha256": "7fdb26bc466571a483a494c7b9cef67078ca7b1a4a1dd169e087245731c6d2dd"
+    },
+    {
+      "path": "src/AweMultitool/CLI/FixCommand.cs",
+      "name": "Create",
+      "line": 18,
+      "baseAndCandidateLfNormalizedBodySha256": "cba85d6b3dfe4947575211eb079323bfa0f90243e4853de2cd29edc2f2a135eb"
+    },
+    {
+      "path": "src/AweMultitool/CLI/FixCommand.cs",
+      "name": "Execute",
+      "line": 79,
+      "baseAndCandidateLfNormalizedBodySha256": "51c12b42af7f4a37da72cfa4fb29e08481b6b3ee372fd7976ab592d5172a88b7"
+    },
+    {
+      "path": "src/AweMultitool/CLI/FixCommand.cs",
+      "name": "PatchExecutables",
+      "line": 171,
+      "baseAndCandidateLfNormalizedBodySha256": "56ff4ace91aa9926487495229dc2674277102c6796772fff18091590dd52e3ef"
+    },
+    {
+      "path": "src/AweMultitool/CLI/FixCommand.cs",
+      "name": "RestoreInstall",
+      "line": 184,
+      "baseAndCandidateLfNormalizedBodySha256": "8f0b6995c49ecb6d51cff32781deca4e175d4c5f41faefbdf77cf726c30264ae"
+    },
+    {
+      "path": "src/AweMultitool/CLI/FixCommand.cs",
+      "name": "Report",
+      "line": 215,
+      "baseAndCandidateLfNormalizedBodySha256": "db1dc39830c10c28c78ddcb3c98c0509b96806afc06293f312d6ba77d3f56039"
+    },
+    {
+      "path": "src/AweMultitool/CLI/GamCommand.cs",
+      "name": "Create",
+      "line": 10,
+      "baseAndCandidateLfNormalizedBodySha256": "1b6a9c2a111cf157b2731e2ef327612c24cb3c22955daecd0e7cd1597a6d3872"
+    },
+    {
+      "path": "src/AweMultitool/CLI/GamCommand.cs",
+      "name": "Execute",
+      "line": 45,
+      "baseAndCandidateLfNormalizedBodySha256": "2066599184b42fb41927bbf5cf8912c13723809c97de2bd2cc207a56d4ede887"
+    },
+    {
+      "path": "src/AweMultitool/CLI/GamCommand.cs",
+      "name": "ReportObjects",
+      "line": 140,
+      "baseAndCandidateLfNormalizedBodySha256": "d32853767fd714a2850856986da3e4cf1053d1283944edcf795abae01fde1d6b"
+    },
+    {
+      "path": "src/AweMultitool/CLI/GamCommand.cs",
+      "name": "ReportFiltered",
+      "line": 152,
+      "baseAndCandidateLfNormalizedBodySha256": "e76e02f9f2ff874c27429912251727e6428f771c30fe8f1958b524368cdcac9f"
+    },
+    {
+      "path": "src/AweMultitool/CLI/GrannyCommand.cs",
+      "name": "Create",
+      "line": 11,
+      "baseAndCandidateLfNormalizedBodySha256": "2917b454bfe60f7ff0211dba5f61a34830510227003d87ee62b4f328c46ef031"
+    },
+    {
+      "path": "src/AweMultitool/CLI/GrannyCommand.cs",
+      "name": "Execute",
+      "line": 61,
+      "baseAndCandidateLfNormalizedBodySha256": "b0746dee7f3af84e7884ae1f6ddeadc6e1ccb21a8d176be74bc80141a434d4e6"
+    },
+    {
+      "path": "src/AweMultitool/CLI/GrannyCommand.cs",
+      "name": "Execute",
+      "line": 67,
+      "baseAndCandidateLfNormalizedBodySha256": "faee8910671071bc6aafef0f84d39029f8b4d2094d0490f0bd9183dc00b9e9fd"
+    },
+    {
+      "path": "src/AweMultitool/CLI/GrannyCommand.cs",
+      "name": "Execute",
+      "line": 74,
+      "baseAndCandidateLfNormalizedBodySha256": "66ae2864d2c9b02c0021f0fc0e9cd0b7946ad38e90aedd4f661b0f2aaf74a577"
+    },
+    {
+      "path": "src/AweMultitool/CLI/GrannyCommand.cs",
+      "name": "Execute",
+      "line": 85,
+      "baseAndCandidateLfNormalizedBodySha256": "222442fc5976b102d16fac1761242460acfc0b24d2b398c581495f0b6aff39f4"
+    },
+    {
+      "path": "src/AweMultitool/CLI/GrannyCommand.cs",
+      "name": "ExportTextures",
+      "line": 338,
+      "baseAndCandidateLfNormalizedBodySha256": "8a28613b2a5bba8552c2f5a7ab94e9df1ed66f9deb5822382f4f56ac7ef15530"
+    },
+    {
+      "path": "src/AweMultitool/CLI/GrannyCommand.cs",
+      "name": "HasAnimationChannels",
+      "line": 373,
+      "baseAndCandidateLfNormalizedBodySha256": "0121aa25cf1e0711118b70072d050e7f7a349e51f6b490eda432b2664263eaa1"
+    },
+    {
+      "path": "src/AweMultitool/CLI/GrannyCommand.cs",
+      "name": "InstallRootOf",
+      "line": 388,
+      "baseAndCandidateLfNormalizedBodySha256": "2a0f93bf388ac9db954aeb7c6f24aee137dbe6d38bd1149882b261854aca5d55"
+    },
+    {
+      "path": "src/AweMultitool/CLI/GrannyCommand.cs",
+      "name": "Inputs",
+      "line": 404,
+      "baseAndCandidateLfNormalizedBodySha256": "395fadcef3e8c7d9f887b97e73c62585443e4834c97d9624f5d5ef8cd90e4996"
+    },
+    {
+      "path": "src/AweMultitool/CLI/MeshCommand.cs",
+      "name": "Create",
+      "line": 14,
+      "baseAndCandidateLfNormalizedBodySha256": "c6f26fce3df06bfbca0f1112bbc20dc9ff10d9136685136a4bb70ab38de40651"
+    },
+    {
+      "path": "src/AweMultitool/CLI/MeshCommand.cs",
+      "name": "Execute",
+      "line": 74,
+      "baseAndCandidateLfNormalizedBodySha256": "18b2bf05393c84d680b6c90874979200f3880480ed1e415062f36aa1a67b6725"
+    },
+    {
+      "path": "src/AweMultitool/CLI/MeshCommand.cs",
+      "name": "Write",
+      "line": 232,
+      "baseAndCandidateLfNormalizedBodySha256": "b84b8641ac1e9066056d1c7879ca6bbac134333e92ef7b09a504020e68298ad4"
+    },
+    {
+      "path": "src/AweMultitool/CLI/MeshCommand.cs",
+      "name": "SanitizeStem",
+      "line": 250,
+      "baseAndCandidateLfNormalizedBodySha256": "8086281eacee9862162cb4f0aaaf9b1ae8da861cb9a5a6f6430b403b4f2b1744"
+    },
+    {
+      "path": "src/AweMultitool/CLI/OmtCommand.cs",
+      "name": "Create",
+      "line": 10,
+      "baseAndCandidateLfNormalizedBodySha256": "2be6ec30c6595faf93abf0971ce1b244b8793a93fe2133fc9dd86d002288a8cd"
+    },
+    {
+      "path": "src/AweMultitool/CLI/OmtCommand.cs",
+      "name": "Execute",
+      "line": 33,
+      "baseAndCandidateLfNormalizedBodySha256": "ff6c7da422b25870451a1c477e75301e0606e5336088cab563402160c8af10d1"
+    },
+    {
+      "path": "src/AweMultitool/CLI/PreferencesCommand.cs",
+      "name": "Create",
+      "line": 10,
+      "baseAndCandidateLfNormalizedBodySha256": "73b114b683cb32c3dc54d73935ff58f78f9f066dda0cfae59b077a0c798984ee"
+    },
+    {
+      "path": "src/AweMultitool/CLI/PreferencesCommand.cs",
+      "name": "UpdateAsync",
+      "line": 37,
+      "baseAndCandidateLfNormalizedBodySha256": "ab342c81aa8c01a3e4c1331a6ebeddce4e587d6bdbc4734408afd39f328f441f"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "Create",
+      "line": 17,
+      "baseAndCandidateLfNormalizedBodySha256": "873021f26cc0f6bf84fa5d59d536839d1c2d9ecaa23ac8782cce5d2ecf44f053"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "Execute",
+      "line": 71,
+      "baseAndCandidateLfNormalizedBodySha256": "d7931cf147dad1a4f54051cebbb3c358eecdfcae4ba1ae77a7249cfba1a1ed3e"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "Execute",
+      "line": 82,
+      "baseAndCandidateLfNormalizedBodySha256": "4b417378787471a97a7caa4761519c5f044807a7009ef21b5783d63cdcaddb89"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "Inputs",
+      "line": 111,
+      "baseAndCandidateLfNormalizedBodySha256": "48d87ae5351283774e518eb9548e27892d9248379ba8aec6b88eaaeb7a9ac336"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "Read",
+      "line": 164,
+      "baseAndCandidateLfNormalizedBodySha256": "3708737113c18434c69851c73f0c6d3c2e4392f3d397cd2556d7c1c9ac9d9d43"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "Report",
+      "line": 187,
+      "baseAndCandidateLfNormalizedBodySha256": "ac99a8179c44a57ee065e509177cf6e03f7902bb20e7528c0f75edfb872777df"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "ReadScene",
+      "line": 234,
+      "baseAndCandidateLfNormalizedBodySha256": "84f75d8eadfefb3930476c96037eeaa606c4311a12034f777553a0cc55ccd06d"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "RenderRoom",
+      "line": 288,
+      "baseAndCandidateLfNormalizedBodySha256": "3e3422fd3b79503f53a5572e4b6aa39851b5c39b82628b71505d09058e5e444f"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "ArtContainerFor",
+      "line": 334,
+      "baseAndCandidateLfNormalizedBodySha256": "3e16640d09a62a782b2cd8e1770ca46a4c7f083ebef4ce8ea30e481cf0e6aaca"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "InstallRootOf",
+      "line": 357,
+      "baseAndCandidateLfNormalizedBodySha256": "6ca44e92bfb352b675c5c7800087bc5c4d1dd77189c3fac671fbca3dad7836ec"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "ReadChapter",
+      "line": 376,
+      "baseAndCandidateLfNormalizedBodySha256": "d1e5399d9d15186188d0fce25e840c6bb3d00676ae29ce464a2a2abf845d89c2"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "Describe",
+      "line": 418,
+      "baseAndCandidateLfNormalizedBodySha256": "0ce849f5f2c5c5d0d476fde7705b54d1d76b1daf0c4419b7f990511d9ab7fd4e"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "Text",
+      "line": 437,
+      "baseAndCandidateLfNormalizedBodySha256": "30ccebf2185f63dab8e2ec7c6df74b962b5f482e3f9640b3db1840331f9aa992"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "Json",
+      "line": 465,
+      "baseAndCandidateLfNormalizedBodySha256": "188dfcd5a88ecfea3296ba7273d9dde987bffed3f7a14e40a5448ba4077ea848"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "WriteGrids",
+      "line": 503,
+      "baseAndCandidateLfNormalizedBodySha256": "b4e3a9776d0f3b1d4ca748582a9a743c60ffa828cca1b497addf34dde81bfb59"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "WriteWalkGrid",
+      "line": 525,
+      "baseAndCandidateLfNormalizedBodySha256": "0217e8f0466913852f5656720c9756d12460224426e96f7ab541003d8a2c8f4d"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "WritePng",
+      "line": 554,
+      "baseAndCandidateLfNormalizedBodySha256": "9fc1cad0e93ac767895b02fbb8f381457b7e291c35ada905de9558f5f6541e99"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "Palette",
+      "line": 570,
+      "baseAndCandidateLfNormalizedBodySha256": "94ac6eae611d8f092f72bddb57c98fed1bd628b223a59932722136dc26aae051"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "Write",
+      "line": 582,
+      "baseAndCandidateLfNormalizedBodySha256": "f6c87d6aafce9cded47cf6a471e5130163c09bced500f99f6d66224a00dfd930"
+    },
+    {
+      "path": "src/AweMultitool/CLI/SceneCommand.cs",
+      "name": "Destination",
+      "line": 588,
+      "baseAndCandidateLfNormalizedBodySha256": "7fdb26bc466571a483a494c7b9cef67078ca7b1a4a1dd169e087245731c6d2dd"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ScriptCommand.cs",
+      "name": "Create",
+      "line": 21,
+      "baseAndCandidateLfNormalizedBodySha256": "04c2f3b0b3e3c0d6dbb9c1a39fb34812428e4a69a4e9650d89dae752607e79a1"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ScriptCommand.cs",
+      "name": "Execute",
+      "line": 68,
+      "baseAndCandidateLfNormalizedBodySha256": "b87f883d239237ea8ff1ec781dbcb30bde454baba2c0746a88e772fdfbb0d2da"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ScriptCommand.cs",
+      "name": "Report",
+      "line": 207,
+      "baseAndCandidateLfNormalizedBodySha256": "8af5b3a4d1ea5cb7bdc31a6a2d4ecb674d7cc146c558cdc7101bb1253261cbe4"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ScriptCommand.cs",
+      "name": "CountVerbs",
+      "line": 240,
+      "baseAndCandidateLfNormalizedBodySha256": "97a569401d130bbff4b9f2366b7e1267eccc6da765b34348d838b68d7a89844f"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ScriptCommand.cs",
+      "name": "WriteText",
+      "line": 256,
+      "baseAndCandidateLfNormalizedBodySha256": "d295fedf190fad4909182237f35d818e3fb413a65cb54eb62c0a1ed5be539e9d"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ScriptCommand.cs",
+      "name": "WriteJson",
+      "line": 263,
+      "baseAndCandidateLfNormalizedBodySha256": "6e3f44df04fccf6b296ad0637f0c61097aeea459aae0c1aab02a52ffbdcc5996"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ScriptCommand.cs",
+      "name": "BuildTsv",
+      "line": 296,
+      "baseAndCandidateLfNormalizedBodySha256": "9a4c86d2e57811f94ea00e5ecb876856487a1862013884118b63ecc368a526bf"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ScriptCommand.cs",
+      "name": "Destination",
+      "line": 313,
+      "baseAndCandidateLfNormalizedBodySha256": "d8060a1319325c3f4d03bf0dbd87a0e07c5d535ea1493c187d74418b0414d279"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ScriptCommand.cs",
+      "name": "Relative",
+      "line": 320,
+      "baseAndCandidateLfNormalizedBodySha256": "f4ce57149f9ba2248f2fb44d627110bdc1cf3e2b4129da4a5b99d63e25175067"
+    }
+  ],
+  "sourceReview": {
+    "actualSharedControls": "TexturesTab instantiates BrowserFilterToolbar and ThumbnailGallery; SearchToolbar.Query and CanvasBrowserFilter feed BrowserFilterController<CanvasGalleryItem>.",
+    "sharedProcessingBoundary": "CanvasBrowserFilter exposes invariant metadata fields and existing header predicates only; shared controller owns snapshot filtering and visible collection publication.",
+    "previewRetention": "Shared projection notifications are suppressed by IsUpdating; preview identity remains separate from visibility and checked/export state.",
+    "nativeDelta": "Entire MainWindow source matches base after replacing only the declared Shared commit literal.",
+    "unrelatedBodies": "Recorded texture export, audio/model and CLI files/callable bodies match base after Git normalization; this is source preservation, not behavioral execution."
+  },
+  "checks": {
+    "sdkExecuted": false,
+    "testsExecuted": false,
+    "nativeExecuted": false,
+    "newApplicationTestMethods": 6,
+    "newApplicationTestCases": 17,
+    "tests": [
+      {
+        "method": "SearchUsesEveryCanvasField",
+        "cases": 5,
+        "executed": false
+      },
+      {
+        "method": "DuplicateNamesRetainTheirOccurrences",
+        "cases": 1,
+        "executed": false
+      },
+      {
+        "method": "SearchAndHeaderFiltersApplyTogether",
+        "cases": 1,
+        "executed": false
+      },
+      {
+        "method": "SizeBoundariesUseLongestEdge",
+        "cases": 5,
+        "executed": false
+      },
+      {
+        "method": "DepthFiltersRetainLooseAndContainerHeaders",
+        "cases": 4,
+        "executed": false
+      },
+      {
+        "method": "UnknownHeadersAndTransparencyAreNotInvented",
+        "cases": 1,
+        "executed": false
+      }
+    ],
+    "xamlXmlWellFormed": true,
+    "xamlNamesUnique": true,
+    "xamlResourceKeysExist": true,
+    "xamlEventHandlerNamesExist": true,
+    "xamlEventNamesChecked": [
+      {
+        "event": "Click",
+        "method": "Browse_Click"
+      },
+      {
+        "event": "Checked",
+        "method": "Recovered_Changed"
+      },
+      {
+        "event": "Unchecked",
+        "method": "Recovered_Changed"
+      },
+      {
+        "event": "SelectionChanged",
+        "method": "SourceList_SelectionChanged"
+      },
+      {
+        "event": "SelectionChanged",
+        "method": "Filter_Changed"
+      },
+      {
+        "event": "SelectionChanged",
+        "method": "Filter_Changed"
+      },
+      {
+        "event": "Checked",
+        "method": "Filter_Changed"
+      },
+      {
+        "event": "Unchecked",
+        "method": "Filter_Changed"
+      },
+      {
+        "event": "Click",
+        "method": "ClearThumbnailCache_Click"
+      },
+      {
+        "event": "SelectionChanged",
+        "method": "PanelSelector_SelectionChanged"
+      },
+      {
+        "event": "Click",
+        "method": "ExportSelected_Click"
+      },
+      {
+        "event": "Click",
+        "method": "ExportShown_Click"
+      },
+      {
+        "event": "Click",
+        "method": "ExportAll_Click"
+      },
+      {
+        "event": "Click",
+        "method": "CancelExport_Click"
+      }
+    ],
+    "syntaxObservations": [
+      {
+        "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+        "parserHasError": true,
+        "terminalFlags": [
+          {
+            "line": 40,
+            "kind": "identifier",
+            "isMissing": false,
+            "source": "",
+            "knownEmptyCollectionGrammarGap": true
+          },
+          {
+            "line": 48,
+            "kind": "identifier",
+            "isMissing": false,
+            "source": "",
+            "knownEmptyCollectionGrammarGap": true
+          },
+          {
+            "line": 450,
+            "kind": "identifier",
+            "isMissing": false,
+            "source": "",
+            "knownEmptyCollectionGrammarGap": true
+          }
+        ]
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+        "parserHasError": true,
+        "terminalFlags": [
+          {
+            "line": 33,
+            "kind": "identifier",
+            "isMissing": false,
+            "source": "",
+            "knownEmptyCollectionGrammarGap": true
+          },
+          {
+            "line": 35,
+            "kind": "identifier",
+            "isMissing": false,
+            "source": "",
+            "knownEmptyCollectionGrammarGap": true
+          },
+          {
+            "line": 46,
+            "kind": "identifier",
+            "isMissing": false,
+            "source": "",
+            "knownEmptyCollectionGrammarGap": true
+          },
+          {
+            "line": 219,
+            "kind": "identifier",
+            "isMissing": false,
+            "source": "",
+            "knownEmptyCollectionGrammarGap": true
+          }
+        ]
+      },
+      {
+        "path": "src/AweMultitool/Core/Browsing/CanvasBrowserFilter.cs",
+        "parserHasError": false,
+        "terminalFlags": []
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Browsing/CanvasBrowserFilterTests.cs",
+        "parserHasError": false,
+        "terminalFlags": []
+      }
+    ],
+    "syntaxParserLimit": "Installed tree-sitter flags valid [] collection expressions. AST/XML/resource/name checks do not establish C#/XAML API compilation, native layout or behavior.",
+    "gitDiffCheckExit": 0
+  },
+  "callableReview": {
+    "path": "docs/complexity/browser-filter-awt-v1.json",
+    "callableCount": 36,
+    "sha256": "caa51f06c1078056d57ed8208811ba8d236b2740228f5822364d00a7e81333f0"
+  },
+  "outstanding": [
+    "Shared/AWT SDK build and test execution",
+    "native XAML/property/namescope verification",
+    "search/filter/view transitions with selected preview and export target retention",
+    "unopened/live flyout language changes",
+    "resizing/theme/keyboard focus",
+    "source replacement during decode",
+    "optional native renderer parity and previous candidate acceptance gaps"
+  ]
+}

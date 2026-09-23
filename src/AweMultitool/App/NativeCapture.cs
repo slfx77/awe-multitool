@@ -1,0 +1,148 @@
+using System.Numerics;
+using System.Runtime.ExceptionServices;
+using AweMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
+using Slfx77.Multitool.Media.Images;
+using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
+
+namespace AweMultitool;
+
+/// <summary>Renders an admitted scene to a PNG through Shared's native offscreen capture.</summary>
+/// <remarks>
+///     <see cref="NativeCaptureAdmission"/> preserves capture-specific capability requirements, and
+///     <see cref="CaptureCameraPolicy"/> reproduces the viewer's cameras. All admitted clips are
+///     blended through Shared at their independently looping times, like the existing capture viewer.
+/// </remarks>
+internal static class NativeCapture
+{
+    /// <summary>The bundled viewer's background, #12161f, in linear light.</summary>
+    private static readonly Vector3 Background = new(SrgbToLinear(0x12), SrgbToLinear(0x16), SrgbToLinear(0x1f));
+
+    /// <summary>Captures one admitted scene and writes the PNG.</summary>
+    /// <param name="scene">A scene accepted by <see cref="NativeCaptureAdmission"/>.</param>
+    /// <param name="isLevel">Whether automatic framing uses the level view.</param>
+    /// <param name="pose">An explicit copied camera, or null for automatic framing at the sampled pose.</param>
+    /// <param name="width">Validated output width.</param>
+    /// <param name="height">Validated output height.</param>
+    /// <param name="outputPath">Validated PNG path.</param>
+    /// <param name="animationTime">Validated absolute animation time.</param>
+    /// <param name="overwrite">Whether an existing file may be replaced.</param>
+    /// <param name="cancellationToken">Command cancellation.</param>
+    /// <returns>Completion after the PNG is written.</returns>
+    internal static Task RunAsync(SceneDocument scene, bool isLevel, CapturePose? pose, int width, int height,
+        string outputPath, double animationTime, bool overwrite, CancellationToken cancellationToken)
+    {
+        var aspect = width / (float)height;
+        // Lighting and background only; the frame policy below supplies the rendered camera.
+        var initial = CaptureCameraPolicy.Framed(null, isLevel, aspect);
+        var appearance = new NativeSceneAppearance(initial.Pose, initial.Lens, Background, Vector3.UnitY, 1, Vector3.One);
+        var boundsPolicy = new CaptureSceneBounds(scene, scene.DefaultSceneIndex, cancellationToken);
+        var request = new NativeSceneCaptureRequest(width, height, appearance)
+        {
+            AnimationLayers = CaptureAnimationPolicy.CreateLayers(scene, animationTime, cancellationToken),
+            TimeSeconds = animationTime,
+            MeasureBounds = boundsPolicy.Measure,
+            FrameFromRestPose = pose is not null,
+            FrameCamera = pose is null
+                ? (bounds, frameAspect) => CaptureCameraPolicy.Framed(bounds, isLevel, frameAspect)
+                : (bounds, frameAspect) => CaptureCameraPolicy.Explicit(
+                    pose.X, pose.Y, pose.Z, pose.Yaw, pose.Pitch, pose.Fov, bounds, frameAspect)
+        };
+
+        return CaptureAsync(scene, scene.DefaultSceneIndex, request, outputPath, overwrite, cancellationToken);
+    }
+
+    /// <summary>Replays the exact camera, selected clip and independent effects clock copied from a native viewport.</summary>
+    /// <param name="scene">The scene admitted with the copied state and ordinary source options.</param>
+    /// <param name="state">The source-relative scene identity, selected pose and complete rendering state.</param>
+    /// <param name="outputPath">The validated PNG destination.</param>
+    /// <param name="overwrite">Whether the completed PNG may replace an existing file.</param>
+    /// <param name="cancellationToken">Command cancellation.</param>
+    /// <returns>Completion after native retirement and successful PNG commit.</returns>
+    /// <exception cref="ArgumentException">A copied scene or clip identity is absent from the source.</exception>
+    internal static Task RunAsync(SceneDocument scene, SceneCaptureState state, string outputPath, bool overwrite,
+        CancellationToken cancellationToken)
+    {
+        if (NativeCaptureAdmission.ValidateState(scene, state) is { } failure)
+            throw new ArgumentException(failure, nameof(state));
+        return CaptureAsync(scene, state.SceneIndex, NativeSceneCaptureRequest.FromState(state), outputPath,
+            overwrite, cancellationToken);
+    }
+
+    /// <summary>Checks the native shader's imported material capabilities before auto capture commits to a renderer.</summary>
+    /// <param name="scene">The imported shared document.</param>
+    /// <param name="state">An optional copied scene selection.</param>
+    /// <param name="cancellationToken">The command or source preparation lifetime.</param>
+    /// <exception cref="NotSupportedException">An authored material capability requires the existing viewer.</exception>
+    internal static void ValidateImportedMaterials(SceneDocument scene, SceneCaptureState? state, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        ValidateImportedMaterials(scene, state?.SceneIndex ?? scene.DefaultSceneIndex, cancellationToken);
+    }
+
+    /// <summary>Checks imported material capabilities only for draws reached from the requested scene roots.</summary>
+    /// <param name="scene">The complete immutable imported document.</param>
+    /// <param name="sceneIndex">The exact original scene index requested by the viewer.</param>
+    /// <param name="cancellationToken">The current source and scene preparation lifetime.</param>
+    /// <exception cref="ArgumentNullException">The document is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The requested scene index does not exist.</exception>
+    /// <exception cref="InvalidDataException">The document contains malformed source data.</exception>
+    /// <exception cref="NotSupportedException">A material used by the selected scene requires the existing viewer.</exception>
+    /// <exception cref="OperationCanceledException">Validation is canceled.</exception>
+    internal static void ValidateImportedMaterials(SceneDocument scene, int sceneIndex, CancellationToken cancellationToken)
+    {
+        var evaluator = new ScenePoseEvaluator(scene, cancellationToken);
+        if ((uint)sceneIndex >= (uint)scene.Scenes.Count)
+            throw new ArgumentOutOfRangeException(nameof(sceneIndex), sceneIndex, "The requested scene does not exist in the source.");
+        var pose = evaluator.CreateWorkspace(sceneIndex, 128L * 1024 * 1024, cancellationToken);
+        evaluator.EvaluateRest(pose, cancellationToken);
+        NativeSceneMaterialAdmission.Validate(pose, cancellationToken);
+    }
+
+    /// <summary>Shares GPU ownership, failure propagation and PNG commit for legacy framing and copied native state.</summary>
+    /// <param name="scene">The immutable source held through capture.</param>
+    /// <param name="sceneIndex">The admitted selected scene.</param>
+    /// <param name="request">The complete native rendering request.</param>
+    /// <param name="outputPath">The PNG destination.</param>
+    /// <param name="overwrite">Whether successful output may replace an existing file.</param>
+    /// <param name="cancellationToken">Cancellation observed through native rendering and output.</param>
+    /// <returns>Completion after every native owner retires and the PNG commits.</returns>
+    private static async Task CaptureAsync(SceneDocument scene, int sceneIndex, NativeSceneCaptureRequest request,
+        string outputPath, bool overwrite, CancellationToken cancellationToken)
+    {
+        var capture = new NativeSceneCapture();
+        DecodedImage? image = null;
+        Exception? captureFailure = null;
+        try
+        {
+            image = await capture.CaptureAsync(_ => Task.FromResult(new NativeSceneInput(scene, sceneIndex)), request,
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception failure)
+        {
+            captureFailure = failure;
+        }
+        try { await capture.DisposeAsync().ConfigureAwait(false); }
+        catch (Exception cleanupFailure)
+        {
+            if (captureFailure is null) throw;
+            throw new AggregateException("Native capture and owner retirement both failed.", captureFailure, cleanupFailure);
+        }
+        if (captureFailure is not null) ExceptionDispatchInfo.Capture(captureFailure).Throw();
+
+        // Complete native retirement before opening output, and keep rendering failures visible if
+        // cleanup also fails. The returned pixels own their memory independently of the renderer.
+        await PngExporter.SavePngAsync(image!, outputPath, overwrite, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Decodes one sRGB byte.</summary>
+    /// <param name="value">Encoded channel.</param>
+    /// <returns>Linear channel.</returns>
+    private static float SrgbToLinear(byte value)
+    {
+        var c = value / 255f;
+        return c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
+    }
+}

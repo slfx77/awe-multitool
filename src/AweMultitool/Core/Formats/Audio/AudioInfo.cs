@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace AweMultitool.Core.Formats.Audio;
 
 /// <summary>
@@ -11,4 +13,10 @@ public sealed record AudioInfo(
     int FrameCount,
     int LoopCount,
     int CueCount,
-    bool CanLoopSeamlessly);
+    bool CanLoopSeamlessly)
+{
+    /// <summary>Header-derived timing for display, including a known zero; null means timing is unavailable or inconsistent.</summary>
+    /// <remarks>Populated during the existing scan. This does not replace <see cref="Duration"/> or add a serialized field.</remarks>
+    [JsonIgnore]
+    public TimeSpan? DisplayDuration { get; init; }
+}

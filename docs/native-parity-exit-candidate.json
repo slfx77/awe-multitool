@@ -1,0 +1,56 @@
+{
+  "schema": "awt-native-parity-exit-candidate-v1",
+  "status": "unvalidated-source-only",
+  "baseCommit": "c08963cf985219653bd3ef3f82bbd8160db5b4d3",
+  "sharedCommit": "3566d8857a0809bc6e34c937dd502a365b4fa8da",
+  "sources": [
+    {
+      "path": "src/AweMultitool/App.xaml.cs",
+      "gitBlob": "95c8f14af040fbe6aaad4fb8f891cde03922c20c",
+      "gitBlobSha256": "a7e9548e6addfdeafdc49c3f73e87fa1eb9b2042b1d58041126e54457ff3e5f8",
+      "gitBlobBytes": 2075
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "gitBlob": "9bdc23d0ffb9bbe2fc08e4243498e00627ecf54e",
+      "gitBlobSha256": "174e5ec8ccdf3c939425c5836faf839e692ffa7cb23978f15cecaba6ec7cea7f",
+      "gitBlobBytes": 24468
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "gitBlob": "7c13ac82bb8593ca721b4f41ad9322facee3c417",
+      "gitBlobSha256": "bcc9d423db4a8efcb59a8eaa800f9fb07492aa9720b16eab3fc680b6fd9a9c20",
+      "gitBlobBytes": 54384
+    },
+    {
+      "path": "src/AweMultitool/GuiEntryPoint.cs",
+      "gitBlob": "a796f82d2e6b1c74668c0ba409fae7f3bc2df544",
+      "gitBlobSha256": "2775cf797fd8f8c0ee99a3f6856fcedfc5a505b1fa415dc35fceb9f34127ebb8",
+      "gitBlobBytes": 1908
+    }
+  ],
+  "preservedReceipts": [
+    "docs/browser-modes-candidate.json",
+    "docs/browser-modes-candidate.md",
+    "docs/foundation-integration-candidate.json",
+    "docs/foundation-integration-candidate.md",
+    "docs/native-models-parity-candidate.json",
+    "docs/native-models-parity-candidate.md",
+    "docs/omt-thumbnail-cache-adoption.md",
+    "docs/omt-thumbnail-cache-candidate.json"
+  ],
+  "staticChecks": [
+    "Staged diff whitespace validation passed.",
+    "The four source files match their recorded staged Git blobs.",
+    "Historical candidate receipts and combined baseline manifest are unchanged.",
+    "The shared submodule commit is unchanged.",
+    "Only secondary reporting exceptions on the already-failed parity startup path are contained; ordered resource cleanup retains its existing failure behavior.",
+    "Initial-fixture cancellation is benign only for canceled source/selection or superseded selection; unrelated cancellation propagates as startup failure, while ordinary selection remains unchanged."
+  ],
+  "sdkBuildsRun": false,
+  "portableTestsRun": false,
+  "nativeGuiRun": false,
+  "outcomeTests": "No artificial portable Boolean outcome test; actual WinUI loaded/closure and fixture failure checks remain pending as documented.",
+  "acceptance": "Exit zero is only an interactive process outcome; native frame, source identity, trace drain and visual acceptance remain separate.",
+  "previousCandidateCommit": "1495b0ccb0b8cbc3a9b1ca5beaacc5f528edec8f"
+}

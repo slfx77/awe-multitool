@@ -9,6 +9,42 @@ namespace AweMultitool.Tests.Core.Browsing;
 /// <summary>Verifies record identity, ownership, portable destinations, cancellation and structured CLI behavior.</summary>
 public sealed class CabinetBrowsingTests
 {
+    /// <summary>Shared preparation retains exact duplicate-record bytes while temporary names remain independent of source paths.</summary>
+    [Fact]
+    public async Task PreparedMediaPreservesDuplicateOccurrencesAndSafeSuffixes()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new CabinetFixture(("same.mp4", "first"u8.ToArray(), false),
+            ("same.mp4", "second"u8.ToArray(), true), ("no-extension", "third"u8.ToArray(), false));
+        await using var source = new InstallShieldAssetSource(fixture.Header);
+        var first = await CabinetEntryMaterialization.CreateAsync(source, source.Catalog[0].Reference, token);
+        var second = await CabinetEntryMaterialization.CreateAsync(source, source.Catalog[1].Reference, token);
+        var third = await CabinetEntryMaterialization.CreateAsync(source, source.Catalog[2].Reference, token);
+        try
+        {
+            Assert.NotEqual(first.FilePath, second.FilePath);
+            Assert.Equal(".mp4", Path.GetExtension(first.FilePath));
+            Assert.Equal(".mp4", Path.GetExtension(second.FilePath));
+            Assert.Equal(".bin", Path.GetExtension(third.FilePath));
+            Assert.Equal("first", await File.ReadAllTextAsync(first.FilePath, token));
+            Assert.Equal("second", await File.ReadAllTextAsync(second.FilePath, token));
+            Assert.Equal("third", await File.ReadAllTextAsync(third.FilePath, token));
+            Assert.NotEqual(source.Catalog[0].Reference, source.Catalog[1].Reference);
+        }
+        finally
+        {
+            await first.DisposeAsync();
+            await second.DisposeAsync();
+            await third.DisposeAsync();
+        }
+        Assert.False(File.Exists(first.FilePath));
+        Assert.False(File.Exists(second.FilePath));
+        Assert.False(File.Exists(third.FilePath));
+        Assert.False(Directory.Exists(Path.GetDirectoryName(first.FilePath)));
+        Assert.False(Directory.Exists(Path.GetDirectoryName(second.FilePath)));
+        Assert.False(Directory.Exists(Path.GetDirectoryName(third.FilePath)));
+    }
+
     /// <summary>A descriptor cannot silently truncate a valid compressed payload or escape structured CLI failure reporting.</summary>
     [Fact]
     public async Task ExcessDecodedBytesAreRejectedAndReported()
@@ -18,7 +54,11 @@ public sealed class CabinetBrowsingTests
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(0x80 + 4 + 0x0A), 2);
         await File.WriteAllBytesAsync(fixture.Header, header, TestContext.Current.CancellationToken);
         await using var source = new InstallShieldAssetSource(fixture.Header);
-        await Assert.ThrowsAsync<InvalidDataException>(() => source.OpenReadAsync(source.Catalog[0].Reference, TestContext.Current.CancellationToken).AsTask());
+        await Assert.ThrowsAsync<InvalidDataException>(async () =>
+        {
+            await using var stream = await source.OpenReadAsync(source.Catalog[0].Reference, TestContext.Current.CancellationToken);
+            await stream.CopyToAsync(Stream.Null, TestContext.Current.CancellationToken);
+        });
         using var stdout = new StringWriter();
         using var stderr = new StringWriter();
         Assert.Equal(1, await ArchiveBrowseCommand.ExecuteAsync(fixture.Header, ["records/00000000"], Path.Combine(fixture.Root, "output"),
@@ -82,6 +122,26 @@ public sealed class CabinetBrowsingTests
         Assert.Throws<ArgumentException>(() => source.GetEntry(new AssetReference(source.Id, "asset")));
     }
 
+    /// <summary>An unsupported occurrence cannot fall back to a valid record path or create an export destination.</summary>
+    [Fact]
+    public async Task OccurrenceQualifiedReferencesAreRejectedWithoutChangingLegacyRecords()
+    {
+        using var fixture = new CabinetFixture(("same.bin", "first"u8.ToArray(), false), ("same.bin", "second"u8.ToArray(), true));
+        await using var source = new InstallShieldAssetSource(fixture.Header);
+        var first = source.Catalog[0].Reference;
+        var second = source.Catalog[1].Reference;
+        Assert.Null(first.OccurrenceId);
+        Assert.Null(second.OccurrenceId);
+        var qualified = new AssetReference(source.Id, first.Path, second.Path);
+        Assert.Throws<NotSupportedException>(() => source.GetEntry(qualified));
+        await Assert.ThrowsAsync<NotSupportedException>(() => source.OpenReadAsync(qualified, TestContext.Current.CancellationToken).AsTask());
+        var output = Path.Combine(fixture.Root, "unsupported-occurrence-export");
+        await Assert.ThrowsAsync<NotSupportedException>(() => CabinetExportService.ExportAsync(source, qualified, output, TestContext.Current.CancellationToken));
+        Assert.False(Directory.Exists(output));
+        Assert.Equal("first", await ReadTextAsync(source, first));
+        Assert.Equal("second", await ReadTextAsync(source, second));
+    }
+
     /// <summary>Metadata works when a required volume is absent; missing payload reads fail explicitly.</summary>
     [Fact]
     public async Task CatalogDoesNotRequirePayloadVolumes()
@@ -110,7 +170,7 @@ public sealed class CabinetBrowsingTests
         Assert.False(Directory.Exists(output));
     }
 
-    /// <summary>Returned data streams own their bytes independently of the source lifetime.</summary>
+    /// <summary>Returned data streams own independent file handles beyond the catalog's lifetime.</summary>
     [Fact]
     public async Task ReturnedStreamSurvivesSourceDisposal()
     {

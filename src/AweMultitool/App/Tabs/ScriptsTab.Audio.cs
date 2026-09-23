@@ -1,7 +1,8 @@
 using AweMultitool.Core.Formats.Script;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
+using AweMultitool.Core.Formats.Audio;
+using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.WinUI.Playback;
 using BindingStatus = AweMultitool.Core.Formats.Script.DialogueAudioStatus;
 
@@ -11,7 +12,6 @@ namespace AweMultitool;
 public sealed partial class ScriptsTab
 {
     private readonly Dictionary<string, DialogueAudioReport> _dialogueReports = new(StringComparer.Ordinal);
-    private readonly NativeMediaSession _dialogueMedia;
     private readonly List<Task> _dialoguePending = [];
     private BrowserSnapshot? _dialogueRowsSnapshot;
     private CancellationToken _dialogueSourceCancellation;
@@ -26,12 +26,16 @@ public sealed partial class ScriptsTab
     {
         _dialogueRetired.Dispose();
         _dialogueRowsSnapshot = null;
+        _scriptPresentation = null;
+        DetailsPane.Clear();
         ResetDialogueAudio();
         _dialogueReports.Clear();
         _dialogueSourceCancellation = cancellationToken;
         _dialogueRetired = cancellationToken.Register(() => DispatcherQueue.TryEnqueue(() =>
         {
             if (_disposed || !cancellationToken.IsCancellationRequested || cancellationToken != _dialogueSourceCancellation) return;
+            _scriptPresentation = null;
+            DetailsPane.Clear();
             ResetDialogueAudio();
         }));
     }
@@ -43,24 +47,20 @@ public sealed partial class ScriptsTab
         _dialogueWork?.Cancel();
         _dialogueWork = null;
         TrackDialogue(RetireDialogueAsync());
-        DialoguePlayback.Visibility = Visibility.Collapsed;
-        DialogueAudioSection.Visibility = Visibility.Collapsed;
-        UiText.SetValue(DialogueAudioStatus, TextBlock.TextProperty, "");
-        DialogueAudioPath.Text = "";
     }
 
-    /// <summary>Resolves a row and prepares verified bytes without automatically starting its voice.</summary>
+    /// <summary>Resolves a row and prepares a verified source without automatically starting its voice.</summary>
     /// <param name="line">The authored row selected in the current dialogue table.</param>
+    /// <returns>Completion after the current row's binding and any paused preview are prepared.</returns>
     private async Task ShowDialogueAudioAsync(ScriptLineRow line)
     {
-        if (_disposed || _dialogueRowsSnapshot is not { } snapshot ||
+        if (_disposed || !_detailsActivity.IsActive || _dialogueRowsSnapshot is not { } snapshot ||
             _currentTable is not { Table.Kind: ScriptTableKind.Dialogue } table || line.Line.Index == 0) return;
         var version = _dialogueVersion;
         using var work = CancellationTokenSource.CreateLinkedTokenSource(_dialogueSourceCancellation);
         _dialogueWork = work;
         var token = work.Token;
-        DialogueAudioSection.Visibility = Visibility.Visible;
-        UiText.Bind(DialogueAudioStatus, TextBlock.TextProperty, "Dialogue.AudioResolving");
+        DialoguePreview.ShowStatus(DocumentText.Resource("Dialogue.AudioResolving"));
         try
         {
             await using var lease = _folder?.AcquireCurrent();
@@ -72,27 +72,25 @@ public sealed partial class ScriptsTab
                 if (!IsDialogueCurrent(version, snapshot)) return;
                 if (report.TableSha256 != table.Sha256)
                 {
-                    UiText.Bind(DialogueAudioStatus, TextBlock.TextProperty, "Dialogue.AudioTableChanged");
+                    DialoguePreview.SetStatus(DocumentText.Resource("Dialogue.AudioTableChanged"));
                     return;
                 }
                 _dialogueReports[table.Path] = report;
             }
             if (!IsDialogueCurrent(version, snapshot) || token.IsCancellationRequested) return;
             var binding = report.Rows.Single(row => row.LineIndex == line.Line.Index);
-            UiText.Bind(DialogueAudioStatus, TextBlock.TextProperty, binding.Status switch
+            DialoguePreview.ShowStatus(DocumentText.Resource(binding.Status switch
             {
                 BindingStatus.Matched => "Dialogue.AudioMatched",
                 BindingStatus.Missing => "Dialogue.AudioMissing",
                 BindingStatus.Ambiguous => "Dialogue.AudioAmbiguous",
                 _ => "Dialogue.AudioUnsupported"
-            });
-            DialogueAudioPath.Text = binding.ExpectedPath ?? "";
+            }), binding.ExpectedPath);
             if (binding.Status != BindingStatus.Matched) return;
-            DialoguePlayback.Visibility = Visibility.Visible;
             var candidate = binding.Candidates.Single();
-            await _dialogueMedia.ReplaceAsync(
+            await DialoguePreview.ReplaceAsync(
                 preparationToken => PrepareDialogueAsync(candidate, snapshot, version, preparationToken),
-                autoPlay: false, cancellationToken: snapshot.CancellationToken);
+                cancellationToken: snapshot.CancellationToken);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested || _disposed || version != _dialogueVersion)
         {
@@ -100,8 +98,8 @@ public sealed partial class ScriptsTab
         }
         catch (Exception ex)
         {
-            if (!_disposed && version == _dialogueVersion)
-                UiText.SetValue(DialogueAudioStatus, TextBlock.TextProperty, ex.Message);
+            if (IsDialogueCurrent(version, snapshot))
+                DialoguePreview.SetStatus(DocumentText.Raw(ex.Message));
         }
         finally
         {
@@ -114,10 +112,10 @@ public sealed partial class ScriptsTab
     /// <param name="snapshot">The source generation whose bytes and companions were resolved.</param>
     /// <returns>True only while this row and source still own the visible details.</returns>
     private bool IsDialogueCurrent(int version, BrowserSnapshot snapshot)
-        => !_disposed && version == _dialogueVersion && ReferenceEquals(snapshot, _dialogueRowsSnapshot) &&
+        => !_disposed && _detailsActivity.IsActive && version == _dialogueVersion && ReferenceEquals(snapshot, _dialogueRowsSnapshot) &&
            _folder?.IsCurrent(snapshot) == true;
 
-    /// <summary>Transfers a fresh source lease to the prepared voice only after verified reading and file creation succeed.</summary>
+    /// <summary>Transfers a source lease and verified file to native playback with an independent bounded waveform cursor.</summary>
     /// <param name="candidate">The single voice identity and hash accepted by the game-specific resolver.</param>
     /// <param name="snapshot">The source whose table selected this voice.</param>
     /// <param name="version">The selected row revision.</param>
@@ -128,19 +126,27 @@ public sealed partial class ScriptsTab
         BrowserSnapshot snapshot, int version, CancellationToken cancellationToken)
     {
         var lease = _folder?.AcquireCurrent();
+        DialogueAudioResult? prepared = null;
         try
         {
             if (lease is null || !ReferenceEquals(lease.Snapshot, snapshot) || !IsDialogueCurrent(version, snapshot))
                 throw new OperationCanceledException("The dialogue source or row was replaced.", cancellationToken);
-            var bytes = await Task.Run(() => DialogueAudioResolver.ReadAudio(candidate, cancellationToken), cancellationToken);
+            prepared = await AweOperations.PrepareDialogueAudioAsync(new(candidate), cancellationToken);
+            var waveform = await WavePcmSourceAdapter.TryCreateFileFactoryAsync(prepared.FilePath, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            var input = await PreparedMediaInput.FromWaveAsync(bytes, cancellationToken, lease);
+            if (!IsDialogueCurrent(version, snapshot))
+                throw new OperationCanceledException("The dialogue source or row was replaced.", cancellationToken);
+            var input = PreparedMediaInput.FromFile(prepared.FilePath, prepared, lease);
+            if (waveform is not null)
+                input.WithWaveformSource(waveform, WavePcmSourceAdapter.CreateCacheRequest(prepared.FilePath));
+            prepared = null;
             lease = null;
             return input;
         }
         finally
         {
-            if (lease is not null) await lease.DisposeAsync();
+            try { if (prepared is not null) await prepared.DisposeAsync(); }
+            finally { if (lease is not null) await lease.DisposeAsync(); }
         }
     }
 
@@ -153,31 +159,48 @@ public sealed partial class ScriptsTab
     }
 
     /// <summary>Detaches obsolete playback immediately and reports cleanup failures without changing a newer row.</summary>
+    /// <returns>Completion after the synchronously cleared composite retires its previous native input.</returns>
     private async Task RetireDialogueAsync()
     {
-        try { await _dialogueMedia.ClearAsync(); }
+        try { await DialoguePreview.ClearAsync(); }
         catch (Exception ex)
         {
             System.Diagnostics.Trace.TraceWarning("Dialogue preview cleanup failed: {0}", ex);
         }
     }
 
-    /// <summary>Surfaces a current native player's failure beside its unchanged resolved source identity.</summary>
-    /// <param name="sender">The shared owner that rejected a stale player's notification.</param>
-    /// <param name="message">The native failure message, or the shared localized fallback.</param>
-    private void DialogueFailed(object? sender, string message)
-    {
-        if (!_disposed) UiText.SetValue(DialogueAudioStatus, TextBlock.TextProperty, message);
-    }
-
-    /// <summary>Attempts every subscription and player cleanup before reporting collected failures.</summary>
+    /// <summary>Detaches panel layout and attempts every subscription and player cleanup before reporting collected failures.</summary>
+    /// <returns>Completion after owned reads and playback retire; accumulated cleanup failures are reported together.</returns>
+    /// <exception cref="AggregateException">One or more cleanup operations failed after the remaining owners were visited.</exception>
     private async Task DisposeDialogueAudioAsync()
     {
         _disposed = true;
         _dialogueVersion++;
         Loaded -= OnLoaded;
-        _dialogueMedia.Failed -= DialogueFailed;
         List<Exception> failures = [];
+        try { _detailsActivity.Dispose(); }
+        catch (Exception ex) { failures.Add(ex); }
+        Workspace.InspectorPanel.CollapsedChanged -= OnDetailsPanelCollapsedChanged;
+        FileSearchToolbar.SearchChanged -= FileSearch_Changed;
+        _fileTypes.Changed -= FileTypes_Changed;
+        FilterBox.SearchChanged -= Filter_SearchChanged;
+        try { FileTypeFilters.Dispose(); }
+        catch (Exception ex) { failures.Add(ex); }
+        try { _fileFilter.Dispose(); }
+        catch (Exception ex) { failures.Add(ex); }
+        try { await FileSearchToolbar.DisposeAsync(); }
+        catch (Exception ex) { failures.Add(ex); }
+        try { await FilterBox.DisposeAsync(); }
+        catch (Exception ex) { failures.Add(ex); }
+        _selectedFile = null;
+        _selectedItem = null;
+        _files = [];
+        try { _itemFilter.Dispose(); }
+        catch (Exception ex) { failures.Add(ex); }
+        try { Workspace.Dispose(); }
+        catch (Exception ex) { failures.Add(ex); }
+        try { DetailsPane.Dispose(); }
+        catch (Exception ex) { failures.Add(ex); }
         try { await _dialogueRetired.DisposeAsync(); }
         catch (Exception ex) { failures.Add(ex); }
         try { _folder?.Dispose(); }
@@ -186,7 +209,7 @@ public sealed partial class ScriptsTab
         catch (Exception ex) { failures.Add(ex); }
         try { if (_dialogueWork is { } work) await work.CancelAsync(); }
         catch (Exception ex) { failures.Add(ex); }
-        try { await _dialogueMedia.DisposeAsync(); }
+        try { await DialoguePreview.DisposeAsync(); }
         catch (Exception ex) { failures.Add(ex); }
         try { await Task.WhenAll(_dialoguePending); }
         catch (OperationCanceledException)
@@ -195,8 +218,6 @@ public sealed partial class ScriptsTab
         }
         catch (Exception ex) { failures.Add(ex); }
         try { _scriptsLifetime.Dispose(); }
-        catch (Exception ex) { failures.Add(ex); }
-        try { DialoguePlayback.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }
         if (failures.Count > 0) throw new AggregateException("Dialogue preview teardown failed.", failures);
     }

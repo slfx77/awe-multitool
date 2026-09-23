@@ -1,8 +1,12 @@
 using Slfx77.Multitool.WinUI.Layout;
-using System.Collections.ObjectModel;
-using System.Security.Cryptography;
+using AweMultitool.Core.Browsing;
+using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Documents;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Script;
+using AweMultitool.Core.Operations;
+using AweMultitool.Core.Presentation.Scripts;
+using Slfx77.Multitool.WinUI.Operations;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -15,14 +19,28 @@ namespace AweMultitool;
 /// </summary>
 public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
 {
-    private static readonly string[] TablePatterns = ["*.sb2", "*.sb3", "*.sd2", "*.sbt"];
+    private WindowWorkflowContext? _workflowContext;
+    private ExportJobPresenter<ScriptExportRequest>? _export;
+
+    /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
+    /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
+    private WindowWorkflowContext Workflow => _workflowContext ??
+        throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
 
     /// <summary>Where each followed link came from, so Back can retrace a chain.</summary>
     private readonly Stack<(GamScriptLevel Level, int Index)> _back = new();
 
-    private readonly ObservableCollection<ListRow> _files = [];
-    private readonly ObservableCollection<ListRow> _items = [];
+    private List<ListRow> _files = [];
+    private readonly BrowserFilterController<ListRow> _fileFilter = new(FileSearchFields);
+    private readonly BrowserTypeFilterSelection _fileTypes = new();
+    private ListRow? _selectedFile;
+    private ListRow? _selectedItem;
+    private bool _updatingFileProjection;
+    private readonly BrowserFilterController<ListRow> _itemFilter = new(ItemSearchFields);
+    private bool _updatingItemProjection;
     private readonly CancellationTokenSource _scriptsLifetime = new();
+    private readonly PresentationActivity _detailsActivity;
+    private bool _detailsPresentationActive;
 
     private GamScriptCatalog? _catalog;
     private bool _constructed;
@@ -38,37 +56,94 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     public ScriptsTab()
     {
         InitializeComponent();
-        _dialogueMedia = new Slfx77.Multitool.WinUI.Playback.NativeMediaSession(DialoguePlayback);
-        _dialogueMedia.Failed += DialogueFailed;
-        FileList.ItemsSource = _files;
-        ItemList.ItemsSource = _items;
+        RefreshFileTypes();
+        _fileTypes.Changed += FileTypes_Changed;
+        _detailsActivity = new PresentationActivity(DetailsPane, UpdateDetailsPresentation, UpdateDetailsPresentation);
+        DetailsPane.SetPresentationActive(false);
+        FileList.ItemsSource = _fileFilter.VisibleItems;
+        FileSearchToolbar.SearchChanged += FileSearch_Changed;
+        FilterBox.SearchChanged += Filter_SearchChanged;
+        ItemList.ItemsSource = _itemFilter.VisibleItems;
 
         Loaded += OnLoaded;
         _constructed = true;
     }
 
-    /// <summary>Drains dialogue reads and native ownership before the window retires its source.</summary>
-    /// <returns>The same asynchronous teardown for repeated disposal requests.</returns>
-    public ValueTask DisposeAsync() => new(_dialogueDisposal ??= DisposeDialogueAudioAsync());
+    /// <summary>Binds the window and shared navigation panels without replacing script, detail or playback controls.</summary>
+    /// <param name="context">The borrowed workspace and native window services.</param>
+    /// <exception cref="ArgumentNullException">The context is null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane is already disposed.</exception>
+    /// <exception cref="InvalidOperationException">A different window context was already assigned.</exception>
+    internal void BindWorkflow(WindowWorkflowContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (ReferenceEquals(_workflowContext, context)) return;
+        if (_workflowContext is not null)
+            throw new InvalidOperationException("The pane is already bound to another workflow owner.");
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
+        _workflowContext = context;
+        FileSearchToolbar.InitializeSearch(context.Window.Localization);
+        FileTypeFilters.Initialize(_fileTypes, context.Window.Localization, "Scripts.Filter.Kinds");
+        FilterBox.InitializeSearch(context.Window.Localization);
+        DialoguePreview.Initialize(context.Window.Localization,
+            DocumentText.Resource("Gui.ScriptsTab.Dialogueaudio.Text"), "Dialogue");
+        _export = new ExportJobPresenter<ScriptExportRequest>(new ScriptExportOperation(),
+            ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
+        Workspace.Initialize(context.Window.Localization, "Gui.ScriptsTab.Files.Text",
+            "Gui.ScriptsTab.DetailsPanelItem.Text", "Scripts", "Scripts.Items");
+        Workspace.InspectorPanel.CollapsedChanged += OnDetailsPanelCollapsedChanged;
+    }
 
-    // Every async void handler below is wrapped: an exception escaping one has no caller to observe
-    // it, so the runtime terminates the application rather than surfacing an error in the UI.
-    private async void OnLoaded(object sender, RoutedEventArgs e)
+    /// <summary>Publishes one shutdown marker before retiring exports, dialogue reads and native ownership.</summary>
+    /// <returns>The same asynchronous teardown for repeated or reentrant disposal requests.</returns>
+    public ValueTask DisposeAsync()
+    {
+        if (_dialogueDisposal is not null) return new ValueTask(_dialogueDisposal);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _dialogueDisposal = completion.Task;
+        _ = DisposeWorkflowAsync(completion);
+        return new ValueTask(_dialogueDisposal);
+    }
+
+    /// <summary>Starts independent export and dialogue retirement, then preserves failures from both owners.</summary>
+    /// <param name="completion">The shutdown marker already published to reentrant callers.</param>
+    /// <returns>Completion after accepted writes, source scans, dialogue work and native controls retire.</returns>
+    private async Task DisposeWorkflowAsync(TaskCompletionSource completion)
+    {
+        _disposed = true;
+        Task exports;
+        Task dialogue;
+        try { exports = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
+        catch (Exception exception) { exports = Task.FromException(exception); }
+        try { dialogue = DisposeDialogueAudioAsync(); }
+        catch (Exception exception) { dialogue = Task.FromException(exception); }
+        var drain = Task.WhenAll(exports, dialogue);
+        await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (drain.Exception is { } failures) completion.TrySetException(failures.InnerExceptions);
+        else if (drain.IsCanceled) completion.TrySetCanceled(CancellationToken.None);
+        else completion.TrySetResult();
+    }
+
+    /// <summary>Initializes the retained details and source binding once for a live pane.</summary>
+    /// <param name="sender">The mounted Scripts pane.</param>
+    /// <param name="e">The initial loaded notification; retired panes do not acquire owners.</param>
+    private void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
+        if (_disposed) return;
 
         try
         {
             PanelSelector.SelectedItem = DetailsPanelItem;
-            _ = new PanelWidthClamp(ContentColumnsGrid, FilesColumn, DetailColumn, ItemsColumn);
 
             _folder = new SharedFolderBinding(
-                this, nameof(ScriptsTab), path => FolderText.Text = path, LoadAsync);
+                Workflow, this, nameof(ScriptsTab), path => FolderText.Text = path, LoadAsync);
             _folder.Sync();
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(ScriptsTab), ex);
+            Workflow.Window.ReportFailure(nameof(ScriptsTab), ex);
         }
     }
 
@@ -84,17 +159,18 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(ScriptsTab), ex);
+            Workflow.Window.ReportFailure(nameof(ScriptsTab), ex);
         }
     }
 
     /// <summary>Tracks a source scan so window teardown can cancel and drain its lease.</summary>
     /// <param name="root">The source folder requested by the window binding.</param>
     /// <param name="cancellationToken">The corresponding source snapshot lifetime.</param>
+    /// <param name="status">Status authority captured when the source load was admitted.</param>
     /// <returns>The scan observed by the folder binding and retained for shutdown.</returns>
-    private Task LoadAsync(string root, CancellationToken cancellationToken)
+    private Task LoadAsync(string root, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status, CancellationToken cancellationToken)
     {
-        var task = LoadCoreAsync(root, cancellationToken);
+        var task = LoadCoreAsync(root, status, cancellationToken);
         TrackDialogue(task);
         return task;
     }
@@ -102,19 +178,26 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     /// <summary>Publishes script rows only while their exact source and pane owner remain current.</summary>
     /// <param name="root">The source folder to scan.</param>
     /// <param name="cancellationToken">The snapshot lifetime, independent of the temporary scan token.</param>
-    private async Task LoadCoreAsync(string root, CancellationToken cancellationToken)
+    /// <param name="status">The initiating source's retained status authority.</param>
+    private async Task LoadCoreAsync(string root, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status, CancellationToken cancellationToken)
     {
         if (_disposed) return;
         await using var lease = _folder?.AcquireCurrent();
         if (lease is null || lease.Snapshot.CancellationToken != cancellationToken) return;
+        // Parsed export inputs remain valid independently; only obsolete native presentation is cleared.
+        _export?.ClearPresentation();
         using var scan = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _scriptsLifetime.Token);
         var token = scan.Token;
         BeginDialogueSource(cancellationToken);
-        TabChrome.SetStatusResource("Status.ScriptsTabxaml.1");
+        status.SetStatusResource("Status.ScriptsTabxaml.1");
 
-        var (catalog, tables) = await Task.Run(() => Scan(root, token), token);
+        ClearScriptCatalog();
+        var discovered = await Task.Run(() => ScriptBrowserCatalog.Scan(root, token), token);
+        var catalog = discovered.Catalog;
         token.ThrowIfCancellationRequested();
         if (_disposed || _folder?.IsCurrent(lease.Snapshot) != true) return;
+
+        var tables = discovered.Tables.Select(source => CreateTableRow(source, root)).ToList();
 
         // Assigned together with the rows it describes, after the await: a second folder pick
         // during the scan must not leave _root naming a folder the listed rows did not come from —
@@ -122,11 +205,14 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _root = root;
         _catalog = catalog;
         _dialogueRowsSnapshot = lease.Snapshot;
+        _scriptPresentation = new ScriptsPresentation(catalog,
+            tables.Select(table => new ScriptTablePresentationSource(table.Path, table.DisplayName, table.Table)),
+            lease.Snapshot, lease.Snapshot.Generation);
 
         _back.Clear();
         BackButton.IsEnabled = false;
-        _files.Clear();
-        _items.Clear();
+        _files = [];
+        ReplaceItemSource(Array.Empty<ListRow>());
         _objectRows = [];
         _lineRows = [];
         _currentLevel = null;
@@ -157,68 +243,126 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             _files.Add(row);
         }
 
+        RefreshFileTypes();
+        UpdateFileProjection(() => _fileFilter.ReplaceItems(_files));
         ExportSelectedButton.IsEnabled = false;
         ExportAllButton.IsEnabled = _files.Count > 0;
 
         var failures = catalog.Failures.Count > 0 ? $", {catalog.Failures.Count} unreadable" : "";
-        TabChrome.SetStatusResource("Status.ScriptsTabxaml.2", catalog.Levels.Count, tables.Count, catalog.Links.Count, failures);
+        status.SetStatusResource("Status.ScriptsTabxaml.2", catalog.Levels.Count, tables.Count, catalog.Links.Count, failures);
     }
 
-    private static (GamScriptCatalog Catalog, List<ScriptTableRow> Tables) Scan(string root, CancellationToken cancellationToken)
+    /// <summary>Retires visible source identities immediately while an independently captured export may finish.</summary>
+    private void ClearScriptCatalog()
     {
-        var catalog = GamScriptCatalog.Load(root, cancellationToken);
-        var tables = new List<ScriptTableRow>();
+        _selectedFile = null;
+        _selectedItem = null;
+        _currentLevel = null;
+        _currentTable = null;
+        _catalog = null;
+        _root = null;
+        _files = [];
+        _objectRows = [];
+        _lineRows = [];
+        _back.Clear();
+        BackButton.IsEnabled = false;
+        RefreshFileTypes();
+        UpdateFileProjection(() => _fileFilter.ReplaceItems(_files));
+        ReplaceItemSource(Array.Empty<ListRow>());
+        ExportSelectedButton.IsEnabled = false;
+        ExportAllButton.IsEnabled = false;
+    }
 
-        // IgnoreInaccessible: one permission-denied subdirectory must not empty the whole tab.
-        var enumeration = new EnumerationOptions
+    /// <summary>Adapts one parsed portable table to the existing native row without reading its source again.</summary>
+    /// <param name="source">Decoded text and the hash of the same admitted raw bytes.</param>
+    /// <param name="root">The captured source root used only to describe the relative directory.</param>
+    /// <returns>The existing application row consumed by export and verified dialogue matching.</returns>
+    private static ScriptTableRow CreateTableRow(ScriptTableSource source, string root)
+    {
+        var directory = Path.GetDirectoryName(Path.GetRelativePath(root, source.Path));
+        return new ScriptTableRow
         {
-            RecurseSubdirectories = true,
-            IgnoreInaccessible = true,
-            MatchCasing = MatchCasing.CaseInsensitive
+            Path = source.Path,
+            Table = source.Table,
+            Sha256 = source.Sha256,
+            DisplayName = Path.GetFileNameWithoutExtension(source.Path),
+            Summary = $"{source.Table.Lines.Count} line(s)" +
+                (string.IsNullOrEmpty(directory) ? "" : $" · {directory}")
         };
-
-        foreach (var file in TablePatterns
-                     .SelectMany(pattern => Directory.GetFiles(root, pattern, enumeration))
-                     .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            try
-            {
-                var data = File.ReadAllBytes(file);
-
-                // The save files sharing these extensions declare no lines and then carry bytes
-                // anyway, which is how the sniffer turns them away.
-                if (!ScriptTableFile.IsScriptTable(data))
-                {
-                    continue;
-                }
-
-                var table = ScriptTableFile.Parse(data, Path.GetFileName(file));
-                var directory = Path.GetDirectoryName(Path.GetRelativePath(root, file));
-                tables.Add(new ScriptTableRow
-                {
-                    Path = file,
-                    Table = table,
-                    Sha256 = Convert.ToHexStringLower(SHA256.HashData(data)),
-                    DisplayName = Path.GetFileNameWithoutExtension(file),
-                    Summary = $"{table.Lines.Count} line(s)" +
-                              (string.IsNullOrEmpty(directory) ? "" : $" · {directory}")
-                });
-            }
-            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
-            {
-                // A table that will not read is skipped; the rest of the folder still lists.
-            }
-        }
-
-        return (catalog, tables);
     }
 
-    private void FileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    /// <summary>Provides original names, metadata and source identity to the shared literal file search.</summary>
+    /// <param name="row">The borrowed level or decoded table row.</param>
+    /// <returns>Display fields followed by original game identity, without decoding or navigating.</returns>
+    private static IEnumerable<string?> FileSearchFields(ListRow row)
     {
+        yield return row.DisplayName;
+        yield return row.Summary;
+        if (row is ScriptFileRow file)
+        {
+            yield return file.Entry.Path;
+            yield return file.Entry.Level.LevelId;
+        }
+        else if (row is ScriptTableRow table)
+        {
+            yield return table.Path;
+            yield return table.Table.Kind.ToString();
+            yield return table.Sha256;
+        }
+    }
+
+    /// <summary>Refreshes shared category counts without resetting visibility choices or reopening any source.</summary>
+    private void RefreshFileTypes() => _fileTypes.ReplaceOptions(ScriptBrowserCatalog.CreateTypeFilterOptions(
+        _catalog?.Levels.Count ?? 0, _files.OfType<ScriptTableRow>().Select(row => row.Table.Kind)));
+
+    /// <summary>Limits file visibility through shared type decisions, independently of exports and preview focus.</summary>
+    /// <param name="row">The original catalog row.</param><returns>Whether its category is enabled.</returns>
+    private bool FileKindVisible(ListRow row) => row switch
+    {
+        ScriptFileRow => _fileTypes.IsSelected("Levels"),
+        ScriptTableRow { Table.Kind: ScriptTableKind.Dialogue } => _fileTypes.IsSelected(nameof(ScriptTableKind.Dialogue)),
+        ScriptTableRow => _fileTypes.IsSelected(nameof(ScriptTableKind.Script)),
+        _ => true
+    };
+
+    /// <summary>Applies shared file search while retaining the selected parsed file and active details.</summary>
+    private void ApplyFileFilter()
+    {
+        if (!_constructed || _disposed) return;
+        UpdateFileProjection(() => _fileFilter.SetFilter(FileSearchToolbar.Query, FileKindVisible));
+    }
+
+    /// <summary>Suppresses native reset callbacks and restores the original visible file row without reparsing or playback changes.</summary>
+    /// <param name="update">A synchronous mutation of the existing shared projection.</param>
+    private void UpdateFileProjection(Action update)
+    {
+        _updatingFileProjection = true;
         try
         {
-            switch (FileList.SelectedItem)
+            update();
+            FileList.SelectedItem = _selectedFile is not null && _fileFilter.VisibleItems.Contains(_selectedFile)
+                ? _selectedFile : null;
+        }
+        finally { _updatingFileProjection = false; }
+    }
+
+    /// <summary>Refreshes file visibility after shared search input.</summary>
+    /// <param name="sender">The retained toolbar.</param><param name="args">The query notification.</param>
+    private void FileSearch_Changed(object? sender, EventArgs args) => ApplyFileFilter();
+
+    /// <summary>Refreshes file visibility after shared category decisions or counts change.</summary>
+    /// <param name="sender">The retained category-selection owner.</param><param name="args">Its committed state notification.</param>
+    private void FileTypes_Changed(object? sender, EventArgs args) => ApplyFileFilter();
+
+    /// <summary>Follows deliberate file selection while projection resets preserve the logical preview identity.</summary>
+    /// <param name="sender">The retained file list.</param><param name="e">The native selection change.</param>
+    private void FileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_constructed || _disposed || _updatingFileProjection || _fileFilter.IsUpdating) return;
+        _selectedFile = FileList.SelectedItem as ListRow;
+        try
+        {
+            switch (_selectedFile)
             {
                 case ScriptFileRow file:
                     ShowLevel(file.Entry);
@@ -227,8 +371,13 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
                     ShowTable(table);
                     break;
                 default:
-                    // Ctrl+click deselects; a button that stays lit for a selection that no longer
-                    // exists would click into a silent no-op.
+                    _currentLevel = null;
+                    _currentTable = null;
+                    _objectRows = [];
+                    _lineRows = [];
+                    ReplaceItemSource(Array.Empty<ListRow>());
+                    ResetDetails();
+                    BackButton.IsEnabled = false;
                     ExportSelectedButton.IsEnabled = false;
                     return;
             }
@@ -237,10 +386,12 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(ScriptsTab), ex);
+            Workflow.Window.ReportFailure(nameof(ScriptsTab), ex);
         }
     }
 
+    /// <summary>Builds original entity rows and publishes them through the retained shared filter before showing the new file summary.</summary>
+    /// <param name="entry">The selected parsed level, retained for indexed reference navigation.</param>
     private void ShowLevel(GamScriptLevel entry)
     {
         _currentLevel = entry;
@@ -263,10 +414,12 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             });
         }
 
-        ApplyFilter();
+        ReplaceItemSource(_objectRows);
         ShowLevelDetails(entry);
     }
 
+    /// <summary>Builds original table rows without adding metadata to their searchable display text.</summary>
+    /// <param name="row">The selected parsed table; entity navigation history remains retained but unavailable here.</param>
     private void ShowTable(ScriptTableRow row)
     {
         _currentLevel = null;
@@ -289,46 +442,66 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             });
         }
 
-        ApplyFilter();
+        ReplaceItemSource(_lineRows);
         ShowTableDetails(row);
     }
 
-    private void Filter_TextChanged(object sender, TextChangedEventArgs e)
+    /// <summary>Applies the literal query to the existing item source without rebuilding script or dialogue rows.</summary>
+    /// <param name="sender">The shared item-search toolbar.</param><param name="e">Its query-change notification.</param>
+    private void Filter_SearchChanged(object? sender, EventArgs e)
     {
-        if (_constructed)
+        if (_constructed && !_disposed)
         {
             ApplyFilter();
         }
     }
 
-    private void ApplyFilter()
-    {
-        var filter = FilterBox.Text;
-        var all = string.IsNullOrWhiteSpace(filter);
-        _items.Clear();
+    /// <summary>Changes item visibility without retiring the focused entity, dialogue line or active native player.</summary>
+    private void ApplyFilter() => UpdateItemProjection(() => _itemFilter.SetFilter(FilterBox.Query));
 
-        if (_currentLevel is not null)
+    /// <summary>Supplies game-specific fields to the shared literal search implementation.</summary>
+    /// <param name="row">The original entity or displayed line row.</param>
+    /// <returns>Lazy fields in their original short-circuit order, without line index or summary metadata.</returns>
+    private static IEnumerable<string> ItemSearchFields(ListRow row) => row is ScriptObjectRow entity
+        ? ScriptSearchFields.ForObject(entity.Entity, row.DisplayName, row.Summary)
+        : ScriptSearchFields.ForLine(row.DisplayName);
+
+    /// <summary>Replaces borrowed rows after synchronously admitting the visible query, including a pending text-change notification.</summary>
+    /// <param name="rows">The new file's original rows, or an empty sequence during source replacement.</param>
+    /// <remarks>The caller publishes its new file details explicitly after replacement.</remarks>
+    private void ReplaceItemSource(IEnumerable<ListRow> rows) =>
+        UpdateItemProjection(() =>
         {
-            foreach (var row in _objectRows.Where(row => all || row.Matches(filter)))
-            {
-                _items.Add(row);
-            }
+            _selectedItem = null;
+            if (!string.Equals(_itemFilter.Query, FilterBox.Query, StringComparison.Ordinal))
+                _itemFilter.SetFilter(FilterBox.Query);
+            _itemFilter.ReplaceItems(rows);
+        });
 
-            return;
-        }
-
-        foreach (var row in _lineRows.Where(row =>
-                     all || row.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase)))
-        {
-            _items.Add(row);
-        }
-    }
-
-    private void ItemList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    /// <summary>Suppresses transient native selection callbacks while the shared projection resets and the original eligible row is restored.</summary>
+    /// <param name="update">A synchronous shared filter mutation; it must not change the source or navigation owner.</param>
+    /// <remarks>Restoration compares original row objects, so equal labels from another source never inherit details or playback.</remarks>
+    private void UpdateItemProjection(Action update)
     {
+        _updatingItemProjection = true;
         try
         {
-            switch (ItemList.SelectedItem)
+            update();
+            var retained = _selectedItem is not null && _itemFilter.VisibleItems.Contains(_selectedItem) ? _selectedItem : null;
+            if (!ReferenceEquals(ItemList.SelectedItem, retained)) ItemList.SelectedItem = retained;
+        }
+        finally { _updatingItemProjection = false; }
+    }
+
+    /// <summary>Updates details for deliberate selection changes after any shared projection and selection restoration settle.</summary>
+    /// <param name="sender">The retained object/line list.</param><param name="e">Its native selection notification.</param>
+    private void ItemList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_disposed || _updatingItemProjection || _itemFilter.IsUpdating) return;
+        _selectedItem = ItemList.SelectedItem as ListRow;
+        try
+        {
+            switch (_selectedItem)
             {
                 case ScriptObjectRow entity:
                     ShowObjectDetails(entity);
@@ -337,15 +510,14 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
                     ShowLineDetails(line);
                     break;
                 default:
-                    // A cleared selection — filtering, a jump landing nowhere — must not leave the
-                    // previous entity's wiring on screen with its links still clickable.
+                    // A deliberate deselection retires the previous entity or dialogue detail.
                     ShowCurrentFileDetails();
                     return;
             }
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(ScriptsTab), ex);
+            Workflow.Window.ReportFailure(nameof(ScriptsTab), ex);
         }
     }
 
@@ -364,7 +536,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(ScriptsTab), ex);
+            Workflow.Window.ReportFailure(nameof(ScriptsTab), ex);
         }
     }
 
@@ -372,49 +544,46 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     ///     Moves the selection to an entity, switching level if the link crosses files. With
     ///     <paramref name="push" />, the place the user left is recorded for Back first.
     /// </summary>
+    /// <param name="level">The original catalog level to navigate to.</param>
+    /// <param name="index">The original entity-array index, or a negative value for the file summary.</param>
+    /// <param name="push">Whether to retain the current entity location in the existing Back stack.</param>
     private void JumpTo(GamScriptLevel level, int index, bool push)
     {
-        ScriptFileRow? row = null;
+        var row = _files.OfType<ScriptFileRow>()
+            .FirstOrDefault(file => ReferenceEquals(file.Entry, level));
+        if (row is null) return;
         var crossing = !ReferenceEquals(_currentLevel, level);
-        if (crossing)
-        {
-            row = _files.OfType<ScriptFileRow>()
-                .FirstOrDefault(file => ReferenceEquals(file.Entry, level));
-            if (row is null)
-            {
-                // A jump that cannot land must not record a Back entry either.
-                return;
-            }
-        }
 
         if (push && _currentLevel is not null)
         {
-            var from = ItemList.SelectedItem is ScriptObjectRow current ? current.Index : -1;
+            var from = _selectedItem is ScriptObjectRow current ? current.Index : -1;
             _back.Push((_currentLevel, from));
             BackButton.IsEnabled = true;
         }
 
-        if (crossing)
+        // Reference navigation reveals its file even when the target remains in the current level.
+        // Restoring the same logical row through the filter guard keeps its existing object identities.
+        if (!_fileFilter.VisibleItems.Contains(row))
         {
-            // Selecting the file row rebuilds the object list synchronously via its handler; the
-            // scroll is explicit because assigning SelectedItem alone never moves the viewport.
-            FileList.SelectedItem = row;
-            FileList.ScrollIntoView(row);
+            FileSearchToolbar.Query = string.Empty;
+            _fileTypes.SetSelected("Levels", true);
+            ApplyFileFilter();
         }
+        if (crossing) FileList.SelectedItem = row;
+        FileList.ScrollIntoView(row);
 
         if (index < 0 || index >= _objectRows.Count)
         {
-            ItemList.SelectedItem = null;
+            UpdateItemProjection(() => _selectedItem = null);
+            ShowCurrentFileDetails();
             return;
         }
 
         var target = _objectRows[index];
-        if (!_items.Contains(target))
+        if (!_itemFilter.VisibleItems.Contains(target))
         {
-            // The target is filtered out; a jump the user cannot see is worse than losing the
-            // filter. TextChanged lands on a later dispatcher turn, so the rebuild is called
-            // directly — selecting a row the list does not hold silently selects nothing.
-            FilterBox.Text = "";
+            // Explicit navigation reveals the target before selecting it in the retained native list.
+            FilterBox.Query = "";
             ApplyFilter();
         }
 
@@ -422,6 +591,9 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         ItemList.ScrollIntoView(target);
     }
 
+    /// <summary>Switches retained detail and export content while retiring any dialogue whose actual presentation is hidden.</summary>
+    /// <param name="sender">The existing details/export selector.</param>
+    /// <param name="args">The native selected-panel notification.</param>
     private void PanelSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
         if (!_constructed)
@@ -432,5 +604,26 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         var showingDetails = ReferenceEquals(sender.SelectedItem, DetailsPanelItem);
         DetailsPane.Visibility = showingDetails ? Visibility.Visible : Visibility.Collapsed;
         ExportPane.Visibility = showingDetails ? Visibility.Collapsed : Visibility.Visible;
+        UpdateDetailsPresentation();
+    }
+
+    /// <summary>Retires dialogue hidden by the shared inspector without replacing its retained details.</summary>
+    /// <param name="sender">The shared inspector whose collapse state just changed.</param>
+    /// <param name="args">The completed native collapse transition.</param>
+    private void OnDetailsPanelCollapsedChanged(object? sender, EventArgs args)
+    {
+        if (!_disposed) UpdateDetailsPresentation();
+    }
+
+    /// <summary>Retires hidden dialogue and prepares the retained selected line paused when its actual details become visible again.</summary>
+    private void UpdateDetailsPresentation()
+    {
+        if (_disposed) return;
+        var active = _detailsActivity.IsActive;
+        DetailsPane.SetPresentationActive(active);
+        if (_detailsPresentationActive == active) return;
+        _detailsPresentationActive = active;
+        if (!active) ResetDialogueAudio();
+        else if (_selectedItem is ScriptLineRow line) TrackDialogue(ShowDialogueAudioAsync(line));
     }
 }

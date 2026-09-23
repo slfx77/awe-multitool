@@ -15,15 +15,16 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Padding="12,8">
-            <DropDownButton loc:UiText.Resources="Content=Gui.ModelViewerControl.View.Content">
+            <DropDownButton x:Name="CameraViewsButton" AutomationProperties.AutomationId="Viewer.Camera.Views"
+                            loc:UiText.Resources="Content=Gui.ModelViewerControl.View.Content">
                 <DropDownButton.Flyout>
-                    <MenuFlyout>
-                        <MenuFlyoutItem Tag="front" Click="ViewPreset_Click" loc:UiText.Resources="Text=Gui.ModelViewerControl.Front.Text" />
-                        <MenuFlyoutItem Tag="back" Click="ViewPreset_Click" loc:UiText.Resources="Text=Gui.ModelViewerControl.Back.Text" />
-                        <MenuFlyoutItem Tag="left" Click="ViewPreset_Click" loc:UiText.Resources="Text=Gui.ModelViewerControl.Left.Text" />
-                        <MenuFlyoutItem Tag="right" Click="ViewPreset_Click" loc:UiText.Resources="Text=Gui.ModelViewerControl.Right.Text" />
-                        <MenuFlyoutItem Tag="top" Click="ViewPreset_Click" loc:UiText.Resources="Text=Gui.ModelViewerControl.Top.Text" />
-                        <MenuFlyoutItem Tag="bottom" Click="ViewPreset_Click" loc:UiText.Resources="Text=Gui.ModelViewerControl.Bottom.Text" />
+                    <MenuFlyout x:Name="CameraViewsFlyout">
+                        <MenuFlyoutItem Tag="front" AutomationProperties.AutomationId="Viewer.Camera.Front" Click="ViewPreset_Click" loc:UiText.Resources="Text=Gui.ModelViewerControl.Front.Text" />
+                        <MenuFlyoutItem Tag="back" AutomationProperties.AutomationId="Viewer.Camera.Back" Click="ViewPreset_Click" loc:UiText.Resources="Text=Gui.ModelViewerControl.Back.Text" />
+                        <MenuFlyoutItem Tag="left" AutomationProperties.AutomationId="Viewer.Camera.Left" Click="ViewPreset_Click" loc:UiText.Resources="Text=Gui.ModelViewerControl.Left.Text" />
+                        <MenuFlyoutItem Tag="right" AutomationProperties.AutomationId="Viewer.Camera.Right" Click="ViewPreset_Click" loc:UiText.Resources="Text=Gui.ModelViewerControl.Right.Text" />
+                        <MenuFlyoutItem Tag="top" AutomationProperties.AutomationId="Viewer.Camera.Top" Click="ViewPreset_Click" loc:UiText.Resources="Text=Gui.ModelViewerControl.Top.Text" />
+                        <MenuFlyoutItem Tag="bottom" AutomationProperties.AutomationId="Viewer.Camera.Bottom" Click="ViewPreset_Click" loc:UiText.Resources="Text=Gui.ModelViewerControl.Bottom.Text" />
                     </MenuFlyout>
                 </DropDownButton.Flyout>
             </DropDownButton>

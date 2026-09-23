@@ -13,12 +13,11 @@ public sealed record CanvasSource
     /// <summary>Canvases the directory lists, or the loose files. Never includes recovered ones.</summary>
     public required IReadOnlyList<CanvasRef> Live { get; init; }
 
-    /// <summary>
-    ///     Opens whatever backs this source, reading a container once.
-    /// </summary>
+    /// <summary>Opens a retained container handle or returns the stateless loose-file source.</summary>
+    /// <returns>A texture source; an OMT source must be disposed after its admitted consumers finish.</returns>
     /// <remarks>
-    ///     This is what lets a caller stop branching on <see cref="IsLooseFiles" />: the loose group has
-    ///     no bytes to read and the container has, and both answer the same two questions afterwards.
+    /// Opening does not load the container or refresh <see cref="Live"/>. Read directory metadata from
+    /// the opened OMT source before using offsets when the pathname may have changed since scanning.
     /// </remarks>
     public ITextureSource Open()
     {

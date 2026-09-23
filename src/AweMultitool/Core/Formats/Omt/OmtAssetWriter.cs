@@ -39,11 +39,16 @@ public static class OmtAssetWriter
     ///     Writes a sound payload verbatim. An OMT <c>Wave</c> chunk is already a complete RIFF file, so
     ///     there is nothing to encode.
     /// </summary>
+    /// <param name="payload">The complete borrowed payload, kept unchanged until writing returns.</param>
+    /// <param name="name">The planned relative sound name without the appended .wav extension.</param>
+    /// <param name="directory">The output root enforced by the existing extraction-path rules.</param>
+    /// <returns>The path written, retaining the existing overwrite behavior.</returns>
+    /// <exception cref="IOException">Directory creation or the raw write fails.</exception>
     public static string WriteWave(ReadOnlySpan<byte> payload, string name, string directory)
     {
         var path = ArchiveExtractionPath.Resolve(directory, name + ".wav");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllBytes(path, payload.ToArray());
+        File.WriteAllBytes(path, payload);
         return path;
     }
 

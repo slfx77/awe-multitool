@@ -6,6 +6,43 @@ namespace AweMultitool.Tests.CLI;
 
 public sealed class CaptureCommandTests
 {
+    /// <summary>Once native work starts, output and retirement failures remain command failures without a second renderer.</summary>
+    /// <param name="retirementFailure">Whether the failure comes from owner retirement instead of the output writer.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NativeExecutionFailuresRemainFailures(bool retirementFailure)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var failure = retirementFailure
+            ? (Exception)new InvalidOperationException("GPU retirement remains uncertain")
+            : new IOException("Output PNG cannot be written");
+
+        var exitCode = CaptureCommand.ExecuteNativeCapture(() => throw failure, "capture.png", output, error);
+
+        Assert.Equal(1, exitCode);
+        Assert.Empty(output.ToString());
+        Assert.Contains(failure.Message, error.ToString());
+        Assert.DoesNotContain("Using the web viewer", error.ToString());
+    }
+
+    /// <summary>Command cancellation is propagated instead of becoming an ordinary failure or a fallback request.</summary>
+    [Fact]
+    public void NativeExecutionPreservesCancellation()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() => CaptureCommand.ExecuteNativeCapture(
+            cancellation.Token.ThrowIfCancellationRequested, "capture.png", output, error));
+
+        Assert.Empty(output.ToString());
+        Assert.Empty(error.ToString());
+    }
+
     [Fact]
     public void GrannyAnimationOptionsAreExplicitAndTimeDefaultsToZero()
     {
@@ -58,6 +95,48 @@ public sealed class CaptureCommandTests
         Assert.Equal("Level5d.gam", parsed.GetValue(scenario));
         Assert.True(parsed.GetValue(icons));
         Assert.NotEmpty(command.Parse(["level5.omt", "--scenario"]).Errors);
+    }
+
+    /// <summary>Copied Levels capture switches can disable the sky while an omitted switch preserves existing sky inclusion.</summary>
+    [Fact]
+    public void SkyOverrideIsExplicitAndPreservesOtherAssemblyOptions()
+    {
+        var command = CaptureCommand.Create();
+        var noSky = Option<bool>(command, "--no-sky");
+        var ordinary = command.Parse(["level.omt"]);
+        Assert.Empty(ordinary.Errors);
+        Assert.False(ordinary.GetValue(noSky));
+        Assert.True(default(CaptureCommand.CaptureLayers).ToLevelAssemblyOptions().IncludeSky);
+
+        var parsed = command.Parse(["level5.omt", "--scenario", "Level5d", "--no-entities", "--no-sky", "--icons", "--collision", "--story", "108"]);
+        Assert.Empty(parsed.Errors);
+        var layers = new CaptureCommand.CaptureLayers(
+            parsed.GetValue(Option<bool>(command, "--collision")),
+            parsed.GetValue(Option<bool>(command, "--no-entities")),
+            parsed.GetValue(Option<int?>(command, "--story")),
+            parsed.GetValue(Option<int?>(command, "--shape-id")),
+            parsed.GetValue(Option<bool>(command, "--icons")),
+            parsed.GetValue(Option<string?>(command, "--scenario")),
+            parsed.GetValue(noSky));
+        Assert.Null(Validate("level5.omt", layers: layers));
+        var assembly = layers.ToLevelAssemblyOptions();
+        Assert.False(assembly.IncludeSky);
+        Assert.False(assembly.IncludeSprites);
+        Assert.False(assembly.IncludeEntityMeshes);
+        Assert.True(assembly.IncludeCollision);
+        Assert.True(assembly.IncludeEditorIcons);
+        Assert.Equal(108, assembly.StoryProgress);
+        Assert.Equal("Level5d", layers.Scenario);
+    }
+
+    /// <summary>A sky switch is rejected where there is no assembled sky to suppress.</summary>
+    [Fact]
+    public void SkyOverrideCannotBeIgnoredByModelOrPropCapture()
+    {
+        var layers = new CaptureCommand.CaptureLayers(false, false, null, null, NoSky: true);
+        Assert.Contains("OMT", Validate("model.ase", layers: layers));
+        Assert.Contains("assembled levels", Validate("props.omt", layers: layers with { ShapeId = 2 }));
+        Assert.Null(Validate("props.omt", layers: new CaptureCommand.CaptureLayers(true, false, null, 2)));
     }
 
     [Fact]
@@ -165,6 +244,30 @@ public sealed class CaptureCommandTests
         }
     }
 
+    /// <summary>Existing scripts keep working: the renderer defaults to auto and accepts only the three documented choices.</summary>
+    [Fact]
+    public void RendererDefaultsToAutoAndAcceptsOnlyKnownChoices()
+    {
+        var command = CaptureCommand.Create();
+        var renderer = Option<string>(command, "--renderer");
+
+        Assert.Equal("auto", command.Parse(["model.ase"]).GetValue(renderer));
+        Assert.Equal("native", command.Parse(["model.ase", "--renderer", "native"]).GetValue(renderer));
+        Assert.Equal("web", command.Parse(["model.ase", "--renderer", "web"]).GetValue(renderer));
+        Assert.NotEmpty(command.Parse(["model.ase", "--renderer", "vulkan"]).Errors);
+        Assert.Null(Validate("model.ase", renderer: "native"));
+        Assert.Contains("--renderer", Validate("model.ase", renderer: "gpu"));
+    }
+
+    /// <summary>GLB renderer selection is admitted before format and GPU capability checks inspect the actual source.</summary>
+    [Fact]
+    public void NativeRendererCanBeRequiredForAGlb()
+    {
+        Assert.Null(Validate("model.glb", renderer: "native"));
+        Assert.Null(Validate("model.glb", renderer: "auto"));
+        Assert.Null(Validate("model.glb", renderer: "web"));
+    }
+
     private static string? Validate(
         string input = "model.glb",
         string? output = null,
@@ -178,14 +281,15 @@ public sealed class CaptureCommandTests
         int height = 800,
         CaptureCommand.CaptureLayers layers = default,
         CaptureCommand.CaptureAnimation animation = default,
-        bool force = false)
+        bool force = false,
+        string renderer = "auto")
     {
         return CaptureCommand.ValidateRequest(
             input,
             output ?? Path.Combine(
                 Path.GetTempPath(), $"awe-capture-{Guid.NewGuid():N}.png"),
             cameraX, cameraY, cameraZ, yaw, pitch, fov, width, height,
-            layers, animation, force);
+            layers, animation, force, renderer);
     }
 
     private static Option<T> Option<T>(Command command, string name)

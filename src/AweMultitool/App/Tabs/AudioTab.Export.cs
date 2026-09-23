@@ -1,7 +1,10 @@
 using AweMultitool.Core.Formats.Audio;
 using AweMultitool.Core.Formats.Omt;
 using Microsoft.UI.Xaml;
-using Microsoft.Win32.SafeHandles;
+using AweMultitool.Core.Operations;
+using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.WinUI.Operations;
 
 namespace AweMultitool;
 
@@ -11,14 +14,20 @@ namespace AweMultitool;
 /// </summary>
 public sealed partial class AudioTab
 {
+    /// <summary>Enables selection-dependent sound export actions together.</summary>
+    /// <param name="enabled">Whether the current sound can be exported.</param>
     private void SetExportEnabled(bool enabled)
     {
         ExportSelectedButton.IsEnabled = enabled;
         ExportContainerButton.IsEnabled = enabled;
     }
 
+    /// <summary>Exports the captured sound selection and reports failures under its initiating source authority.</summary>
+    /// <param name="sender">The existing workflow export action.</param>
+    /// <param name="e">The native activation event.</param>
     private async void ExportSelected_Click(object sender, RoutedEventArgs e)
     {
+        var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
             if (_selected is null)
@@ -30,12 +39,16 @@ public sealed partial class AudioTab
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(AudioTab), ex);
+            status.ReportFailure(nameof(AudioTab), ex);
         }
     }
 
+    /// <summary>Exports the captured audio container while retaining the initiating source for failure presentation.</summary>
+    /// <param name="sender">The existing workflow export action.</param>
+    /// <param name="e">The native activation event.</param>
     private async void ExportContainer_Click(object sender, RoutedEventArgs e)
     {
+        var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
             if (_selected is null)
@@ -55,25 +68,37 @@ public sealed partial class AudioTab
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(AudioTab), ex);
+            status.ReportFailure(nameof(AudioTab), ex);
         }
     }
 
+    /// <summary>Exports the indexed sounds through the existing job and retains source authority across the output picker.</summary>
+    /// <param name="sender">The existing workflow export action.</param>
+    /// <param name="e">The native activation event.</param>
     private async void ExportAll_Click(object sender, RoutedEventArgs e)
     {
+        var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
             await ExportAsync([.. _catalogue.SelectMany(source => source.Live)]);
         }
         catch (Exception ex)
         {
-            TabChrome.Report(nameof(AudioTab), ex);
+            status.ReportFailure(nameof(AudioTab), ex);
         }
     }
 
-    private void CancelExport_Click(object sender, RoutedEventArgs e) => _export.Cancel();
+    /// <summary>Cancels the latest admitted export without releasing its active reader early.</summary>
+    /// <param name="sender">The existing cancel command.</param>
+    /// <param name="e">The native activation event.</param>
+    private void CancelExport_Click(object sender, RoutedEventArgs e) => _export?.Cancel();
 
-    private async Task ExportAsync(IReadOnlyList<AudioRef> items)
+    /// <summary>Plans a captured sound selection and transfers its file reader to the shared export owner.</summary>
+    /// <param name="items">The initiating selection or catalog entries, independent of later filtering.</param>
+    /// <param name="checkedSnapshot">Optional source retained by checked export; replacement during the picker rejects admission.</param>
+    /// <returns>Completion after all admitted reads, writes and input retirement.</returns>
+    /// <remarks>Only an actual catalog reload cancels this job. Hidden-pane source changes retain the existing behavior.</remarks>
+    private async Task ExportAsync(IReadOnlyList<AudioRef> items, BrowserSnapshot? checkedSnapshot = null)
     {
         if (items.Count == 0)
         {
@@ -83,8 +108,9 @@ public sealed partial class AudioTab
         // A folder picker cannot itself be cancelled. Remember which catalogue opened it so an
         // old-root export cannot begin after a shared-folder change while the picker was visible.
         var rootGeneration = Volatile.Read(ref _rootGeneration);
-        var folder = await TabChrome.PickFolderAsync();
-        if (folder is null || rootGeneration != Volatile.Read(ref _rootGeneration))
+        var folder = await Workflow.Window.PickFolderAsync();
+        if (folder is null || _disposed || Workflow.IsClosing || rootGeneration != Volatile.Read(ref _rootGeneration) ||
+            checkedSnapshot is not null && _folder?.IsCurrent(checkedSnapshot) != true)
         {
             return;
         }
@@ -106,36 +132,41 @@ public sealed partial class AudioTab
                 sourcePath, AudioExportLayout.ContainerName(sourcePath, takenContainerNames));
         }
 
-        CancelExportButton.Visibility = Visibility.Visible;
+        var export = _export ?? throw new InvalidOperationException("The audio export presenter has not been bound to its window.");
+        var reader = new AudioExportReadSession();
+        Task<ExportPresentationResult<AudioExportRequest>> execution;
         try
         {
-            using var reader = new ContainerReader();
             var looseNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var soundNames = new Dictionary<string, HashSet<string>>(
-                StringComparer.OrdinalIgnoreCase);
-            await _export.RunAsync(
-                ordered,
-                "sound",
-                (item, _) => WriteOne(
-                    reader, folder, item, looseNames, containerNames, soundNames));
+            var soundNames = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+            var requests = ordered.Select(item => PlanExport(reader, folder, item,
+                looseNames, containerNames, soundNames));
+            execution = export.RunAsync(new SequentialOperationRequest<AudioExportRequest, bool>(requests),
+                reader, CancellationToken.None);
         }
-        finally
+        catch
         {
-            if (!_export.IsRunning)
-            {
-                CancelExportButton.Visibility = Visibility.Collapsed;
-            }
-
-            if (rootGeneration != Volatile.Read(ref _rootGeneration))
-            {
-                ExportProgress.Visibility = Visibility.Collapsed;
-                ExportStatus.Text = "";
-            }
+            // Rejected admission never transferred the reader to Shared.
+            await reader.DisposeAsync();
+            throw;
         }
+
+        var presentation = await execution;
+        if (_disposed || Workflow.IsClosing) return;
+        presentation.ThrowIfUnreportedFailure(error => error is
+            IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException);
     }
 
-    private static bool WriteOne(
-        ContainerReader reader,
+    /// <summary>Preserves the GUI's collision order and recovered/loose output layout without reading a payload.</summary>
+    /// <param name="reader">The job's exclusive reader, transferred on admission.</param>
+    /// <param name="folder">The captured destination root.</param>
+    /// <param name="item">The original sound occurrence, including recovered provenance.</param>
+    /// <param name="looseNames">Reserved relative loose-file names for this plan.</param>
+    /// <param name="containerNames">The stable source-path to output-folder map.</param>
+    /// <param name="soundNames">Separate collision namespaces for each container and origin.</param>
+    /// <returns>A request consumed by the same raw-WAVE operation as the CLI.</returns>
+    private static AudioExportRequest PlanExport(
+        AudioExportReadSession reader,
         string folder,
         AudioRef item,
         HashSet<string> looseNames,
@@ -171,38 +202,6 @@ public sealed partial class AudioTab
             name = AudioExportLayout.SoundName(item.Name, taken);
         }
 
-        var bytes = reader.Read(item.SourcePath, item.Offset, item.Length);
-        OmtAssetWriter.WriteWave(bytes, name, directory);
-        return true;
-    }
-
-    /// <summary>
-    ///     Keeps one backing file open across a run of sounds drawn from it.
-    /// </summary>
-    /// <remarks>
-    ///     Exporting all 875 sounds without this reopens containers 875 times; with it, 42 times.
-    /// </remarks>
-    private sealed class ContainerReader : IDisposable
-    {
-        private SafeFileHandle? _handle;
-        private string? _path;
-
-        public byte[] Read(string path, int offset, int length)
-        {
-            if (!string.Equals(_path, path, StringComparison.OrdinalIgnoreCase))
-            {
-                _handle?.Dispose();
-                _handle = File.OpenHandle(path);
-                _path = path;
-            }
-
-            return AudioPayloadReader.ReadExactly(_handle!, offset, length);
-        }
-
-        public void Dispose()
-        {
-            _handle?.Dispose();
-            _handle = null;
-        }
+        return new AudioExportRequest(reader, item, directory, name);
     }
 }

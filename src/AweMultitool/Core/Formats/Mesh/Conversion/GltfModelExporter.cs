@@ -1,15 +1,18 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Nodes;
 using AweMultitool.Core.BinaryIO;
+using AweMultitool.Core.Formats.Granny;
 using SharpGLTF.Geometry;
 using SharpGLTF.Geometry.VertexTypes;
 using SharpGLTF.Materials;
 using SharpGLTF.Memory;
 using SharpGLTF.Scenes;
 using SharpGLTF.Schema2;
+using SharpGLTF.Transforms;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Media.Models;
 using AlphaMode = SharpGLTF.Materials.AlphaMode;
@@ -36,55 +39,188 @@ public static class GltfModelExporter
     ///     Builds a GLB in memory for this tool's own viewer. Returns <c>(null, 0)</c> when the
     ///     document has no geometry.
     /// </summary>
+    /// <param name="document">The complete model retained without mutation during encoding.</param>
+    /// <returns>The browser-compatible bytes and exact triangle count, or no bytes for absent geometry.</returns>
     /// <remarks>
     ///     Additive effects keep their original art and carry a <c>blend: "add"</c> tag, because the
-    ///     viewer reproduces the engine's blending exactly. The on-disk export bakes instead — see
+    ///     viewer reproduces the engine's blending exactly. CLI interchange export bakes instead — see
     ///     <see cref="Save" />.
     /// </remarks>
-    public static (byte[]? GlbBytes, int Triangles) BuildGlbBytes(ModelDocument document)
+    public static (byte[]? GlbBytes, int Triangles) BuildGlbBytes(ModelDocument document) =>
+        EncodePresentation(document, retainBrowserProjection: true, CancellationToken.None);
+
+    /// <summary>Encodes generated GUI exports with complete skin bindings, exact native rest matrices and original presentation materials.</summary>
+    /// <param name="document">The completed source model, including all authored influences.</param>
+    /// <param name="cancellationToken">Cancellation observed throughout shared adaptation and encoding.</param>
+    /// <returns>The complete presentation GLB and exact triangle count, or no bytes for absent geometry.</returns>
+    /// <exception cref="NotSupportedException">A remaining compatibility path would discard skin influences.</exception>
+    /// <remarks>Nonportable rest transforms use the shared native matrix protocol. Their exact presentation
+    /// requires a matrix-aware consumer; this method does not claim an ordinary glTF rest-pose fallback.</remarks>
+    internal static (byte[]? GlbBytes, int Triangles) BuildExportGlbBytes(ModelDocument document,
+        CancellationToken cancellationToken) =>
+        EncodePresentation(document, retainBrowserProjection: false, cancellationToken);
+
+    /// <summary>Uses the shared encoder with viewer materials and an explicit browser compatibility policy.</summary>
+    /// <param name="document">The source-independent prepared model.</param>
+    /// <param name="retainBrowserProjection">Whether the browser's established four-slot skin representation is permitted.</param>
+    /// <param name="cancellationToken">Cancellation observed during graph construction and encoding.</param>
+    /// <returns>The owned GLB bytes and exact triangle count, or no bytes for absent geometry.</returns>
+    private static (byte[]? GlbBytes, int Triangles) EncodePresentation(ModelDocument document,
+        bool retainBrowserProjection, CancellationToken cancellationToken)
     {
-        var (model, triangles) = BuildModel(document, false);
+        var (model, triangles) = BuildModel(document, GltfExportIntent.Viewer, retainBrowserProjection, cancellationToken);
         if (model is null)
         {
             return (null, 0);
         }
 
         var intermediate = new GltfDocument(model, "Awe", document.Name, GltfExportIntent.Viewer);
-        return (GltfExporter.Encode(intermediate), triangles);
+        return (GltfExporter.Encode(intermediate, cancellationToken), triangles);
     }
 
     /// <summary>
     ///     Writes a GLB to disk. The output directory is only created once the model is valid.
     /// </summary>
+    /// <param name="document">The completed application model, retained without mutation during encoding.</param>
+    /// <param name="outputDirectory">The selected output directory.</param>
+    /// <param name="stem">The existing portable output filename stem.</param>
+    /// <param name="cancellationToken">Cancellation checked around model construction and at the shared publication boundary.</param>
+    /// <returns>The committed path and exact exported triangle count, or no path when geometry is absent.</returns>
+    /// <exception cref="NotSupportedException">A remaining compatibility path would discard skin influences.</exception>
     /// <remarks>
-    ///     A file has to stand on its own in Blender or a web viewer, none of which know this tool's
-    ///     tags, so additive effects have their transparency baked into the image here.
+    ///     Additive effects receive their established brightness-as-alpha image approximation.
+    ///     Matrix animations retain complete keys in explicit versioned metadata; ordinary consumers
+    ///     receive valid bind geometry and supported standard channels. Complete matrix playback requires
+    ///     a consumer of that metadata, while sky, billboard and flipbook effects retain their existing tags.
     /// </remarks>
-    public static (string? OutputPath, int Triangles) Save(ModelDocument document, string outputDirectory, string stem)
+    public static (string? OutputPath, int Triangles) Save(ModelDocument document, string outputDirectory, string stem,
+        CancellationToken cancellationToken = default)
     {
-        var (model, triangles) = BuildModel(document, true);
+        cancellationToken.ThrowIfCancellationRequested();
+        var intent = GetInterchangeIntent(document);
+        var (model, triangles) = BuildModel(document, intent, retainBrowserProjection: false, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         if (model is null)
         {
             return (null, 0);
         }
 
-        var intermediate = new GltfDocument(model, "Awe", document.Name, GltfExportIntent.Interchange);
-        var outputPath = GltfExporter.Save(intermediate, outputDirectory, stem, overwrite: true);
+        var intermediate = new GltfDocument(model, "Awe", document.Name, intent);
+        var outputPath = GltfExporter.Save(intermediate, outputDirectory, stem, overwrite: true, cancellationToken);
         return (outputPath, triangles);
     }
 
-    private static (ModelRoot? Model, int Triangles) BuildModel(
-        ModelDocument document, bool bakeAdditiveAlpha)
+    /// <summary>Declares the disk representation required by the model's existing complete animation channels.</summary>
+    /// <param name="document">The prepared model, retained without mutation during planning and export.</param>
+    /// <returns>Strict interchange for ordinary channels, or the explicit matrix-sidecar policy when matrix keys exist.</returns>
+    /// <exception cref="ArgumentNullException">The prepared model is null.</exception>
+    internal static GltfExportIntent GetInterchangeIntent(ModelDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
+        return document.SkeletalAnimations.Any(static clip => clip.MatrixTracks.Count > 0)
+            ? GltfExportIntent.InterchangeWithMatrixSidecar : GltfExportIntent.Interchange;
+    }
 
-        if (AseNeutralSceneAdapter.TryAdapt(document, out var neutral, out _, CancellationToken.None))
+    /// <summary>Identifies source bindings that the retained browser's four-slot representation cannot preserve.</summary>
+    /// <param name="document">The complete model captured for preview and export.</param>
+    /// <param name="cancellationToken">Cancellation observed while scanning prepared vertex bindings.</param>
+    /// <returns>Whether any vertex has more than four authored influences.</returns>
+    internal static bool HasExtendedSkinInfluences(ModelDocument document, CancellationToken cancellationToken)
+    {
+        foreach (var mesh in document.Meshes)
         {
-            var intent = bakeAdditiveAlpha ? GltfExportIntent.Interchange : GltfExportIntent.Viewer;
-            var graph = SceneGltfBuilder.Build(neutral, intent);
-            GltfNormalSmoother.SmoothNormals(graph.Model);
-            return (graph.Model, SceneValidation.CountSceneTriangles(neutral));
+            foreach (var primitive in mesh.Primitives)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (primitive.VertexSkin is not { } bindings) continue;
+                foreach (var binding in bindings)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (binding.AllInfluences is { Count: > 4 }) return true;
+                }
+            }
         }
+        return false;
+    }
+
+    /// <summary>Identifies prepared file output that cannot reuse the retained browser's representation.</summary>
+    /// <param name="document">The complete prepared model, borrowed without mutation.</param>
+    /// <param name="cancellationToken">Cancellation observed while inspecting bindings and node transforms.</param>
+    /// <returns>Whether complete influences, repaired attributes, exact transforms or independent clip identities require separate file output.</returns>
+    internal static bool RequiresSeparateFileExport(ModelDocument document, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return HasCollidingClipNames(document) ||
+            document.SkeletalAnimations.Any(static clip => clip.TransformBases.Count > 0) ||
+            HasExtendedSkinInfluences(document, cancellationToken) ||
+            HasNonportableRestTransforms(document, cancellationToken) ||
+            AweExportAttributeDefaults.RequiresPreparation(document, cancellationToken);
+    }
+
+    /// <summary>Identifies name collisions for which generated native files must retain independent source clips.</summary>
+    /// <param name="document">The source animation labels and possible morph clock.</param>
+    /// <returns>Whether compatibility export merges or rejects labels that native clip indices distinguish.</returns>
+    private static bool HasCollidingClipNames(ModelDocument document)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        if (document.Animation is { } morph) names.Add(morph.Name);
+        else if (document.Meshes.Any(static mesh => mesh.Primitives.Any(static primitive => primitive.MorphTargets.Count > 0)))
+            names.Add("idle");
+        return document.SkeletalAnimations.Any(clip => !names.Add(clip.Name));
+    }
+
+    /// <summary>Detects raw local transforms that require Shared's exact native matrix metadata.</summary>
+    /// <param name="document">The source whose explicit TRS nodes retain their existing standard representation.</param>
+    /// <param name="cancellationToken">Cancellation observed for every source node.</param>
+    /// <returns>Whether at least one raw matrix cannot be written as a standard local glTF matrix.</returns>
+    private static bool HasNonportableRestTransforms(ModelDocument document, CancellationToken cancellationToken)
+    {
+        foreach (var node in document.Nodes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (node.LocalTrs is null &&
+                !Matrix4x4Factory.IsValid(node.Transform, Matrix4x4Factory.MatrixCheck.LocalTransform)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Uses the shared graph writer for admitted source semantics and retains specialized compatibility output.</summary>
+    /// <param name="document">The completed source model, which is never mutated.</param>
+    /// <param name="intent">The explicit preview or disk policy, including preserved matrix sidecars when required.</param>
+    /// <param name="retainBrowserProjection">Whether the retained browser's reduced skin representation is permitted.</param>
+    /// <param name="cancellationToken">Cancellation observed during shared adaptation and graph construction.</param>
+    /// <returns>The owned graph and exact instance triangle count, or no graph for absent geometry.</returns>
+    private static (ModelRoot? Model, int Triangles) BuildModel(
+        ModelDocument document, GltfExportIntent intent, bool retainBrowserProjection, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (retainBrowserProjection || intent != GltfExportIntent.Viewer || document.RequiresLegacyBindExport)
+            document = GrannyBindCompatibility.Prepare(document, cancellationToken);
+        var bakeAdditiveAlpha = intent != GltfExportIntent.Viewer;
+        if (TryAdaptForSharedExport(document, intent, retainBrowserProjection, out var neutral,
+            out var legacyProjection, out var presentationSource, cancellationToken))
+        {
+            var triangles = SceneValidation.CountSceneTriangles(neutral, cancellationToken);
+            if (triangles == 0) return (null, 0);
+            if (legacyProjection)
+                AweExportAnimationClips.ValidateMatrixNames(document, cancellationToken);
+            if (bakeAdditiveAlpha && neutral.Materials.Any(static material => material.AlphaMode == SceneAlphaMode.Additive))
+                neutral = SceneAdditiveInterchange.Prepare(neutral, cancellationToken);
+            var graph = SceneGltfBuilder.Build(neutral, intent, cancellationToken);
+            AweGltfPresentationMetadata.Apply(graph.Model, presentationSource, !bakeAdditiveAlpha, cancellationToken);
+            if (retainBrowserProjection || intent != GltfExportIntent.Viewer || !HasCollidingClipNames(document))
+                AweGltfMatrixMetadata.Apply(graph.Model, cancellationToken);
+            GltfNormalSmoother.SmoothNormals(graph.Model, cancellationToken);
+            return (graph.Model, triangles);
+        }
+
+        if (document.SkeletalAnimations.Any(static clip => clip.TransformBases.Count > 0))
+            throw new NotSupportedException("Exact root placement requires the shared scene exporter.");
+        if (!retainBrowserProjection && HasExtendedSkinInfluences(document, cancellationToken))
+            throw new NotSupportedException(
+                "Complete skin influences cannot be exported through this model's remaining compatibility path.");
 
         if (document.SkeletalAnimations.Any(static clip => clip.MatrixTracks.Count > 0) &&
             document.Skins.Count == 0)
@@ -103,7 +239,9 @@ public static class GltfModelExporter
         // takes an entirely separate path. Everything below is the rigid, flattening path unchanged.
         if (document.Skins.Count > 0)
         {
-            return BuildSkinnedModel(document, scene, materials);
+            var skinned = BuildSkinnedModel(document, scene, materials);
+            PreserveSourceExtras(skinned.Model, document, cancellationToken);
+            return skinned;
         }
 
         var totalTriangles = 0;
@@ -127,18 +265,107 @@ public static class GltfModelExporter
 
         var model = scene.ToGltf2();
         AddMorphAnimation(model, document);
-        GltfNormalSmoother.SmoothNormals(model);
+        PreserveSourceExtras(model, document, cancellationToken);
+        GltfNormalSmoother.SmoothNormals(model, cancellationToken);
         return (model, totalTriangles);
+    }
+
+    /// <summary>Retains explicit source and compatibility provenance when an unadapted model uses the existing writer.</summary>
+    /// <param name="model">The generated graph, or null when the source has no exportable geometry.</param>
+    /// <param name="document">The model carrying optional object-shaped source metadata.</param>
+    /// <param name="cancellationToken">Cancellation checked before parsing and for each copied property.</param>
+    /// <exception cref="InvalidDataException">Metadata is not object-shaped or collides with generated metadata.</exception>
+    private static void PreserveSourceExtras(ModelRoot? model, ModelDocument document, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (model is null || document.ExtrasJson is not { } json) return;
+        var source = JsonNode.Parse(json) as JsonObject
+            ?? throw new InvalidDataException("Model source metadata must be an object.");
+        if (model.Extras is not null && model.Extras is not JsonObject)
+            throw new InvalidDataException("Generated model metadata must be an object.");
+        var extras = model.Extras as JsonObject ?? new JsonObject();
+        foreach (var property in source)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (extras.ContainsKey(property.Key))
+                throw new InvalidDataException($"Source metadata collides with generated '{property.Key}' metadata.");
+            extras.Add(property.Key, property.Value?.DeepClone());
+        }
+        model.Extras = extras;
+    }
+
+    /// <summary>Admits ASE, OMT and Granny output while retaining compatibility paths for unadapted geometry and animation semantics.</summary>
+    /// <param name="document">The existing game model and its explicit producer.</param>
+    /// <param name="intent">Whether the output serves the retained viewer or ordinary interchange consumers.</param>
+    /// <param name="retainBrowserProjection">Whether complete bindings use the retained browser's explicit four-slot projection.</param>
+    /// <param name="scene">The immutable shared scene, or null when compatibility output remains required.</param>
+    /// <param name="legacyProjection">Whether successful output retains the toolkit's historical skin and animation policies.</param>
+    /// <param name="presentationSource">The projected source-indexed hierarchy whose compatibility tags match the exported placements.</param>
+    /// <param name="cancellationToken">Cancellation checked before admission and while copying the source.</param>
+    /// <returns>Whether the requested consumer can read the shared representation without changing existing behavior.</returns>
+    private static bool TryAdaptForSharedExport(ModelDocument document, GltfExportIntent intent, bool retainBrowserProjection,
+        [NotNullWhen(true)] out SceneDocument? scene, out bool legacyProjection, out ModelDocument presentationSource,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        scene = null;
+        legacyProjection = false;
+        presentationSource = document;
+        if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Omt or ModelSourceKind.Granny1 or ModelSourceKind.Granny2))
+            return false;
+        // Matrix disk output requires the explicitly selected sidecar policy; ordinary interchange stays strict.
+        if (intent == GltfExportIntent.Interchange &&
+            document.SkeletalAnimations.Any(static clip => clip.MatrixTracks.Count > 0)) return false;
+        if (document.Skins.Count == 0 && document.SkeletalAnimations.Count > 0) return false;
+        foreach (var clip in document.SkeletalAnimations)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (clip.MatrixTracks.Count > 0 && string.IsNullOrWhiteSpace(clip.Name)) return false;
+            foreach (var nodeIndex in clip.MatrixTracks.Select(static track => track.NodeIndex))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                // AWE requires its raw-matrix child representation even though Shared can animate authored TRS nodes.
+                if ((uint)nodeIndex >= (uint)document.Nodes.Count || document.Nodes[nodeIndex].LocalTrs is not null)
+                    return false;
+            }
+            foreach (var track in clip.Tracks)
+            {
+                foreach (var time in track.Times)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    // The export adapter orders valid keys; malformed times retain their existing failure path.
+                    if (!float.IsFinite(time) || time < 0) return false;
+                }
+            }
+        }
+        var complete = AweExportAttributeDefaults.Prepare(document, cancellationToken);
+        var repairedAttributes = !ReferenceEquals(complete, document);
+        document = complete;
+        var legacyOutput = retainBrowserProjection || intent != GltfExportIntent.Viewer;
+        var extendedSkin = legacyOutput && HasExtendedSkinInfluences(document, cancellationToken);
+        legacyProjection = retainBrowserProjection && extendedSkin ||
+            repairedAttributes && legacyOutput && (retainBrowserProjection || !extendedSkin);
+        if (legacyProjection && document.Skins.Count > 0)
+            document = AweExportSkinProjection.Prepare(document, cancellationToken, force: true,
+                browserOutput: retainBrowserProjection);
+        // Native files retain original local matrices. Historical rigid output can instead use
+        // exact composed world placements when every emitted transform fits ordinary glTF.
+        if (legacyOutput && HasNonportableRestTransforms(document, cancellationToken))
+        {
+            var recovered = AweExportGeometry.Prepare(document, cancellationToken);
+            if (!AweRigidExportProjection.TryPrepare(recovered, out var projected, cancellationToken)) return false;
+            document = projected;
+        }
+        presentationSource = document;
+        return ModelNeutralSceneAdapter.TryAdaptForExport(document,
+            !retainBrowserProjection && intent == GltfExportIntent.Viewer, out scene, out _, cancellationToken,
+            retainLegacyClipOrder: legacyProjection);
     }
 
     /// <summary>
     ///     The skinned path: the node hierarchy is reproduced as a glTF node tree so the skeleton
     ///     survives, meshes bind to their skin's joints, and each bone track becomes a node animation.
     /// </summary>
-    /// <remarks>
-    ///     Nothing here touches the rigid path's methods, so a document with no skins never reaches it
-    ///     and its export is byte-identical to before.
-    /// </remarks>
     private static (ModelRoot? Model, int Triangles) BuildSkinnedModel(
         ModelDocument document, SceneBuilder scene, IReadOnlyList<MaterialBuilder> materials)
     {
@@ -423,29 +650,12 @@ public static class GltfModelExporter
         ModelDocument document, NodeBuilder?[] builders)
     {
         var targets = new HashSet<int>();
-        var hasMorphAnimation = document.Meshes
-            .SelectMany(static mesh => mesh.Primitives)
-            .Any(static primitive => primitive.MorphTargets.Count > 0);
-        var morphAnimationName = document.Animation?.Name ?? "idle";
+        AweExportAnimationClips.ValidateMatrixNames(document, CancellationToken.None);
         foreach (var clip in document.SkeletalAnimations)
         {
             if (clip.MatrixTracks.Count == 0)
             {
                 continue;
-            }
-
-            if (string.IsNullOrWhiteSpace(clip.Name))
-            {
-                throw new InvalidDataException("A matrix animation clip has no name.");
-            }
-
-            if (document.SkeletalAnimations.Count(candidate =>
-                    string.Equals(candidate.Name, clip.Name, StringComparison.Ordinal)) != 1 ||
-                (hasMorphAnimation &&
-                 string.Equals(morphAnimationName, clip.Name, StringComparison.Ordinal)))
-            {
-                throw new InvalidDataException(
-                    $"Matrix animation clip name '{clip.Name}' is ambiguous in the document.");
             }
 
             if (!float.IsFinite(clip.Duration) || clip.Duration < 0)
@@ -483,11 +693,16 @@ public static class GltfModelExporter
                 }
 
                 if (track.Interpolation is not (
-                    ModelKeyframeInterpolation.StepNext or ModelKeyframeInterpolation.Linear))
+                    ModelKeyframeInterpolation.StepNext or ModelKeyframeInterpolation.Linear or
+                    ModelKeyframeInterpolation.QuadraticGranny2))
                 {
                     throw new InvalidDataException(
                         $"{context} has unsupported interpolation value {(int)track.Interpolation}.");
                 }
+
+                if (!float.IsFinite(track.CurveDurationSeconds) || track.CurveDurationSeconds < 0 ||
+                    (track.Interpolation != ModelKeyframeInterpolation.QuadraticGranny2 && track.CurveDurationSeconds != 0))
+                    throw new InvalidDataException($"{context} has an invalid quadratic curve duration.");
 
                 if (track.Times is null || track.Matrices is null)
                 {
@@ -672,7 +887,7 @@ public static class GltfModelExporter
                     $"{clip.Name}/node-{track.NodeIndex}/matrix-values",
                     track.Matrices);
 
-                tracks.Add(new JsonObject
+                var trackObject = new JsonObject
                 {
                     ["node"] = targetNodes[track.NodeIndex],
                     ["input"] = input,
@@ -681,9 +896,13 @@ public static class GltfModelExporter
                     {
                         ModelKeyframeInterpolation.StepNext => "STEP_NEXT",
                         ModelKeyframeInterpolation.Linear => "LINEAR",
+                        ModelKeyframeInterpolation.QuadraticGranny2 => "GRANNY2_QUADRATIC",
                         _ => throw new UnreachableException()
                     }
-                });
+                };
+                if (track.Interpolation == ModelKeyframeInterpolation.QuadraticGranny2)
+                    trackObject["curveDuration"] = track.CurveDurationSeconds;
+                tracks.Add(trackObject);
             }
 
             clipObject["tracks"] = tracks;

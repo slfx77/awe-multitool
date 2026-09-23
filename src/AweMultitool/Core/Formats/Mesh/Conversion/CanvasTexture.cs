@@ -1,6 +1,7 @@
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
+using Slfx77.Multitool.Core.IO;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
@@ -17,11 +18,27 @@ public static class CanvasTexture
     public static ModelTexture Create(ReadOnlySpan<byte> container, ArchiveEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        return From(
-            OmtTextureSource.Encode(container.Slice((int)entry.Offset, (int)entry.Size), entry.Name),
-            entry.Name,
-            entry.Id);
+        return Create(new BorrowedBinaryReader(container).Slice(entry.Offset, entry.Size), entry);
     }
+
+    /// <summary>Decodes a borrowed canvas leaf and preserves its original model texture identity.</summary>
+    /// <param name="payload">The already bounded readable, seekable leaf at the canvas signature.</param>
+    /// <param name="entry">The original canvas occurrence supplying its name and chunk identifier.</param>
+    /// <param name="cancellationToken">Cancels reading and decoding, with checks around PNG encoding.</param>
+    /// <returns>An independently owned PNG-backed texture with the existing alpha classification.</returns>
+    /// <remarks>The incoming stream position is restored and the stream remains open.</remarks>
+    public static ModelTexture Create(Stream payload, ArchiveEntry entry, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return From(OmtTextureSource.Encode(payload, entry.Name, cancellationToken), entry.Name, entry.Id);
+    }
+
+    /// <summary>Builds a model texture from a bounded borrowed leaf without copying its encoded bytes.</summary>
+    /// <param name="payload">The canvas-only extent, independent of the entry's containing offset.</param>
+    /// <param name="entry">The source occurrence used for the model texture label and chunk identity.</param>
+    /// <returns>Owned pixels and the same model metadata as the streaming overload.</returns>
+    internal static ModelTexture Create(BorrowedBinaryReader payload, ArchiveEntry entry) =>
+        From(OmtTextureSource.Encode(payload, entry.Name), entry.Name, entry.Id);
 
     /// <summary>Wraps a source's encoded output as the texture the model pipeline carries.</summary>
     public static ModelTexture From(EncodedTexture encoded, string name, int sourceChunkId = -1)

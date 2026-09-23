@@ -1,5 +1,6 @@
 using System.CommandLine;
 using AweMultitool.Core.Formats.Level;
+using AweMultitool.Core.Operations;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -117,8 +118,8 @@ public static class GamCommand
                 var relative = Directory.Exists(input)
                     ? Path.GetRelativePath(input, file)
                     : Path.GetFileName(file);
-                GamJsonWriter.WriteTo(
-                    level, Path.Combine(jsonDirectory, Path.ChangeExtension(relative, ".json")));
+                ScriptExportOperation.Execute(new ScriptExportRequest(
+                    level, Path.Combine(jsonDirectory, Path.ChangeExtension(relative, ".json"))), cancellationToken);
             }
         }
 

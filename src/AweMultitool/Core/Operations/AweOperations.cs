@@ -1,0 +1,174 @@
+using Slfx77.Multitool.Core.Operations;
+
+namespace AweMultitool.Core.Operations;
+
+/// <summary>Composes stateless shared processing for both application entry points.</summary>
+internal static class AweOperations
+{
+    private const string OriginalAssetExportId = "asset.export-original";
+    private const string OriginalAssetBatchExportId = "asset.export-original.batch";
+    private const string ModelExportId = "model.export-glb";
+    private const string ModelTextureExportId = "model.export-texture";
+    private const string DialogueAudioId = "dialogue.prepare-audio";
+    private const string AudioPreviewId = "audio.prepare-preview";
+    private const string ArchivePreviewId = "archive.prepare-preview";
+    private const string ArchiveExtractionId = "archive.extract";
+    private const string CarvedAssetExportId = "archive.export-recovered";
+    private const string AudioExportId = "audio.export-wav";
+    private const string TextureExportId = "image.export-png";
+    private const string SceneExportId = "scene.export-png";
+    private const string GridExportId = "map.gen4.export-png";
+    private const string ScriptExportId = "script.export";
+    private static readonly string[] AssetInputs = ["asset"];
+    private static readonly string[] ModelInputs = ["ase", "omt", "grn", "gr2", "glb"];
+    private static readonly string[] DialogueInputs = ["sbv"];
+    private static readonly string[] AudioInputs = ["wav", "omt"];
+    private static readonly string[] ArchiveInputs = ["hdr", "cab", "omt", "iso", "bin", "img", "cue"];
+    private static readonly string[] ArchivePreviewInputs = ["cabinet-entry"];
+    private static readonly string[] CarvedInputs = ["omt"];
+    private static readonly string[] TextureInputs = ["image", "canvas"];
+    private static readonly string[] SceneInputs = ["scene"];
+    private static readonly string[] GridInputs = ["gen4-walk-grid"];
+    private static readonly string[] ScriptInputs = ["gam", "script-table"];
+    private static readonly string[] PortablePlatforms = ["windows", "linux", "macos"];
+    private static readonly CapabilityRegistry Registry = CreateRegistry();
+
+    /// <summary>Writes the existing executable registry through Shared's invariant, portable report format.</summary>
+    /// <param name="output">A borrowed writable stream, left open on success, cancellation or failure.</param>
+    /// <param name="cancellationToken">Cancels between report entries and during writes.</param>
+    /// <returns>Completion after the JSON report is flushed; cancellation or output failure may leave partial output.</returns>
+    /// <remarks>This reports registered processing contracts, not complete format-revision or renderer parity.</remarks>
+    internal static Task WriteCapabilitiesAsync(Stream output, CancellationToken cancellationToken = default) =>
+        CapabilityReportWriter.WriteAsync(Registry, output, cancellationToken);
+
+    /// <summary>Publishes one recovered occurrence through the registered portable range/PNG adapter.</summary>
+    /// <param name="request">The original container handle and output plan retained until the operation completes.</param>
+    /// <param name="cancellationToken">The independent export cancellation token.</param>
+    /// <returns>True after successful publication; item failures propagate to the caller's existing reporting policy.</returns>
+    internal static Task<bool> ExportCarvedAsync(CarvedAssetExportRequest request,
+        CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<CarvedAssetExportRequest, bool>(CarvedAssetExportId, request, cancellationToken);
+
+    /// <summary>Executes legacy ordered archive extraction through registered format adapters and shared publication.</summary>
+    /// <param name="request">The captured source, overwrite destination and synchronous presentation observers.</param>
+    /// <param name="cancellationToken">The independent operation token.</param>
+    /// <returns>The committed file count; failures propagate while previously completed files remain.</returns>
+    internal static Task<int> ExtractArchiveAsync(ArchiveExtractionRequest request,
+        CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<ArchiveExtractionRequest, int>(ArchiveExtractionId, request, cancellationToken);
+
+    /// <summary>Probes a prepared cabinet record through the portable preview adapter.</summary>
+    /// <param name="request">The immutable file and image limit; the caller retains the file and source lease through preview retirement.</param>
+    /// <param name="cancellationToken">Selection and source cancellation.</param>
+    /// <returns>An owned decoded image or WAVE admission with an optional factory that borrows the prepared file.</returns>
+    internal static Task<ArchivePreviewResult> PrepareArchivePreviewAsync(
+        ArchivePreviewRequest request, CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<ArchivePreviewRequest, ArchivePreviewResult>(
+            ArchivePreviewId, request, cancellationToken);
+
+    /// <summary>Prepares one captured sound through the registered bounded portable operation.</summary>
+    /// <param name="reference">The exact source range retained by the caller's browser lease.</param>
+    /// <param name="cancellationToken">Selection and source cancellation.</param>
+    /// <returns>An immutable prepared-file selection whose ownership transfers to the caller.</returns>
+    internal static Task<AudioPreviewSelection> PrepareAudioPreviewAsync(
+        AweMultitool.Core.Formats.Audio.AudioRef reference, CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<AweMultitool.Core.Formats.Audio.AudioRef, AudioPreviewSelection>(
+            AudioPreviewId, reference, cancellationToken);
+
+    /// <summary>Prepares or exports one verified voice through the same registered portable implementation.</summary>
+    /// <param name="request">The captured voice identity and optional independent export destination.</param>
+    /// <param name="cancellationToken">The caller's preparation or job cancellation.</param>
+    /// <returns>A result whose temporary preview ownership transfers to the native session, or a permanent export.</returns>
+    internal static Task<DialogueAudioResult> PrepareDialogueAudioAsync(DialogueAudioRequest request,
+        CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<DialogueAudioRequest, DialogueAudioResult>(DialogueAudioId, request, cancellationToken);
+
+    /// <summary>Executes original-byte export without retaining application sources or linking preview cancellation.</summary>
+    /// <param name="request">The planned output and borrowed source; the caller retains its source owner until completion.</param>
+    /// <param name="cancellationToken">The independent export job cancellation token.</param>
+    /// <returns>The shared operation's committed destination, byte length and original-payload hash.</returns>
+    internal static Task<OriginalAssetExportResult> ExportOriginalAsync(OriginalAssetExportRequest request,
+        CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<OriginalAssetExportRequest, OriginalAssetExportResult>(
+            OriginalAssetExportId, request, cancellationToken);
+
+    /// <summary>Executes the same model GLB operation for CLI documents and retained GUI preparations.</summary>
+    /// <param name="request">The captured input, encoding intent and destination retained by the caller through completion.</param>
+    /// <param name="cancellationToken">The independent job token, without implicit browser or selection cancellation.</param>
+    /// <returns>The committed GLB path and writer triangle count, including the existing no-geometry result.</returns>
+    internal static Task<ModelExportResult> ExportModelAsync(ModelExportRequest request,
+        CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<ModelExportRequest, ModelExportResult>(ModelExportId, request, cancellationToken);
+
+    /// <summary>Executes prepared model-texture output for both GUI and CLI callers.</summary>
+    /// <param name="request">The retained texture occurrence and source-relative destination.</param>
+    /// <param name="cancellationToken">Independent operation cancellation.</param>
+    /// <returns>The shared writer's committed PNG path.</returns>
+    internal static Task<string> ExportModelTextureAsync(ModelTextureExportRequest request,
+        CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<ModelTextureExportRequest, string>(ModelTextureExportId, request, cancellationToken);
+
+    /// <summary>Executes an immutable cabinet selection through the shared ordered runner and the common item-failure adapter.</summary>
+    /// <param name="request">The copied plan and synchronous observers; its caller retains every borrowed source owner until termination.</param>
+    /// <param name="cancellationToken">The independent job token, including cancellation at shared observer boundaries.</param>
+    /// <returns>Ordered original-record outcomes; expected failures do not discard successful files or stop later items.</returns>
+    /// <exception cref="OperationCanceledException">The batch was canceled; no partial list is returned, but earlier observations and committed files remain.</exception>
+    /// <remarks>Observers execute on the runner's thread and must not directly update native controls. Cancellation after a file commits can suppress its completion observation; cancellation never rolls back that file.</remarks>
+    internal static Task<IReadOnlyList<SequentialOperationItemResult<CabinetExportItemRequest, CabinetExportItemResult>>> ExportOriginalBatchAsync(
+        SequentialOperationRequest<CabinetExportItemRequest, CabinetExportItemResult> request,
+        CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<SequentialOperationRequest<CabinetExportItemRequest, CabinetExportItemResult>,
+            IReadOnlyList<SequentialOperationItemResult<CabinetExportItemRequest, CabinetExportItemResult>>>(
+            OriginalAssetBatchExportId, request, cancellationToken);
+
+    /// <summary>Registers portable preview, conversion and export handlers before either entry point uses them.</summary>
+    /// <returns>A private registry that remains unchanged while export jobs run.</returns>
+    private static CapabilityRegistry CreateRegistry()
+    {
+        var registry = new CapabilityRegistry();
+        registry.Register<AudioExportRequest, bool>(
+            new OperationCapability(AudioExportId, "Operation.Export", AudioInputs, PortablePlatforms, []),
+            new AudioExportOperation());
+        registry.Register<TextureExportRequest, bool>(
+            new OperationCapability(TextureExportId, "Operation.Export", TextureInputs, PortablePlatforms, []),
+            new TextureExportOperation());
+        registry.Register<SceneExportRequest, bool>(
+            new OperationCapability(SceneExportId, "Operation.Export", SceneInputs, PortablePlatforms, []),
+            new SceneExportOperation());
+        registry.Register<Gen4GridExportRequest, bool>(
+            new OperationCapability(GridExportId, "Operation.Export", GridInputs, PortablePlatforms, []),
+            new Gen4GridExportOperation());
+        registry.Register<ScriptExportRequest, bool>(
+            new OperationCapability(ScriptExportId, "Operation.Export", ScriptInputs, PortablePlatforms, []),
+            new ScriptExportOperation());
+        registry.Register<ArchivePreviewRequest, ArchivePreviewResult>(
+            new OperationCapability(ArchivePreviewId, "Archive.Loading", ArchivePreviewInputs, PortablePlatforms, []),
+            new ArchivePreviewOperation());
+        registry.Register<CarvedAssetExportRequest, bool>(
+            new OperationCapability(CarvedAssetExportId, "Archive.Export", CarvedInputs, PortablePlatforms, []),
+            new CarvedAssetExportOperation());
+        registry.Register<ArchiveExtractionRequest, int>(
+            new OperationCapability(ArchiveExtractionId, "Archive.Export", ArchiveInputs, PortablePlatforms, []),
+            new ArchiveExtractionOperation());
+        registry.Register<AweMultitool.Core.Formats.Audio.AudioRef, AudioPreviewSelection>(
+            new OperationCapability(AudioPreviewId, "Audio.Idle", AudioInputs, PortablePlatforms, []),
+            new AudioPreviewOperation());
+        registry.Register<DialogueAudioRequest, DialogueAudioResult>(
+            new OperationCapability(DialogueAudioId, "Dialogue.AudioResolving", DialogueInputs, PortablePlatforms, []),
+            new DialogueAudioOperation());
+        registry.Register<ModelTextureExportRequest, string>(
+            new OperationCapability(ModelTextureExportId, "Operation.Export", ModelInputs, PortablePlatforms, []),
+            new ModelTextureExportOperation());
+        registry.Register<ModelExportRequest, ModelExportResult>(
+            new OperationCapability(ModelExportId, "Operation.Export", ModelInputs, PortablePlatforms, []),
+            new ModelExportOperation());
+        registry.Register<OriginalAssetExportRequest, OriginalAssetExportResult>(
+            new OperationCapability(OriginalAssetExportId, "Archive.Export", AssetInputs, PortablePlatforms, []),
+            new OriginalAssetExportOperation());
+        registry.Register<SequentialOperationRequest<CabinetExportItemRequest, CabinetExportItemResult>,
+            IReadOnlyList<SequentialOperationItemResult<CabinetExportItemRequest, CabinetExportItemResult>>>(
+            new OperationCapability(OriginalAssetBatchExportId, "Archive.Export", AssetInputs, PortablePlatforms, []),
+            new SequentialOperation<CabinetExportItemRequest, CabinetExportItemResult>(new CabinetExportItemOperation()));
+        return registry;
+    }
+}

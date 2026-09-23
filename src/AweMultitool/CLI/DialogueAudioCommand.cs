@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Script;
+using AweMultitool.Core.Operations;
 
 namespace AweMultitool.CLI;
 
@@ -100,23 +101,11 @@ public static class DialogueAudioCommand
     /// <summary>Stages exact original WAVE bytes and atomically commits without overwriting an existing output.</summary>
     private static string Export(DialogueAudioCandidate candidate, string output, CancellationToken cancellationToken)
     {
-        var bytes = DialogueAudioResolver.ReadAudio(candidate, cancellationToken);
         var relative = Path.ChangeExtension(candidate.Audio.RelativePath, ".wav");
         var destination = ArchiveExtractionPath.Resolve(output, relative);
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        var temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        var created = false;
-        try
-        {
-            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                created = true;
-                stream.Write(bytes);
-            }
-            cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, destination, overwrite: false);
-            return destination;
-        }
-        finally { if (created && File.Exists(temporary)) File.Delete(temporary); }
+        var result = AweOperations.PrepareDialogueAudioAsync(new(candidate, destination), cancellationToken)
+            .GetAwaiter().GetResult();
+        try { return result.FilePath; }
+        finally { result.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
     }
 }

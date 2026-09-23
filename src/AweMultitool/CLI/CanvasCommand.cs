@@ -1,10 +1,10 @@
 using System.CommandLine;
 using System.Diagnostics;
-using AweMultitool.Core.BinaryIO;
-using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
 using AweMultitool.Core.Formats.Omt;
+using AweMultitool.Core.Operations;
+using Slfx77.Multitool.Core.IO;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -12,6 +12,8 @@ namespace AweMultitool.CLI;
 /// <summary>Decodes OMT canvas chunks to PNG.</summary>
 public static class CanvasCommand
 {
+    /// <summary>Creates the canvas command with its existing input, output, verbosity and loose-image options.</summary>
+    /// <returns>The executable command using the shared texture operation.</returns>
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
@@ -49,6 +51,9 @@ public static class CanvasCommand
         return command;
     }
 
+    /// <summary>Preserves CLI discovery and reporting while exporting each admitted image through the texture operation.</summary>
+    /// <returns>One for missing input or classified image failures; otherwise zero.</returns>
+    /// <remarks>Cancellation and unclassified source or output failures propagate to the CLI host.</remarks>
     internal static int Execute(
         string input, string output, bool verbose, bool? loose = null,
         CancellationToken cancellationToken = default)
@@ -90,39 +95,52 @@ public static class CanvasCommand
         return failed > 0 ? 1 : 0;
     }
 
-    /// <summary>Decodes every <c>Canv</c> chunk in the given containers, or a bare canvas payload.</summary>
+    /// <summary>Decodes each canvas through an independent bounded cursor while retaining one source owner per file.</summary>
+    /// <param name="files">The discovered containers or directly selected raw canvas.</param>
+    /// <param name="output">The existing output root, with container stems retained as subdirectories.</param>
+    /// <param name="verbose">Whether each successful image reports dimensions and bit depth.</param>
+    /// <param name="cancellationToken">Cancels between files, directory reads, canvas decoding and PNG publication.</param>
+    /// <param name="decoded">The successful publication count accumulated across container and loose files.</param>
+    /// <returns>The number of classified per-canvas failures; source and directory failures propagate.</returns>
+    /// <remarks>Ranges borrow the retained file handle and cannot read neighboring chunks. Each range closes before
+    /// its source owner; neither container bytes nor encoded canvas payloads are copied into whole-file buffers.</remarks>
     private static int WriteContainers(
         string[] files, string output, bool verbose, CancellationToken cancellationToken,
         ref int decoded)
     {
         var failed = 0;
+        Span<byte> header = stackalloc byte[8];
 
         foreach (var file in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var data = File.ReadAllBytes(file);
+            using var source = File.OpenRead(file);
+            var probed = source.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
+            source.Position = 0;
+            cancellationToken.ThrowIfCancellationRequested();
 
-            if (OmCvDecoder.IsCanvas(data))
+            if (OmCvDecoder.IsCanvas(header[..probed]))
             {
+                using var payload = new ReadOnlyFileRangeStream(source.SafeFileHandle, 0, source.Length);
                 failed += WriteCanvas(
-                    data, Path.GetFileNameWithoutExtension(file), output, verbose, ref decoded);
+                    payload, Path.GetFileNameWithoutExtension(file), output, verbose, cancellationToken, ref decoded);
                 continue;
             }
 
-            if (!OmtFile.IsOmt(data))
+            if (!OmtFile.IsOmt(header[..probed]))
             {
                 continue;
             }
 
             var destination = Path.Combine(output, Path.GetFileNameWithoutExtension(file));
 
-            foreach (var entry in OmtFile.GetFileList(data)
+            foreach (var entry in OmtFile.Read(source, cancellationToken).Entries
                          .Where(entry => entry.Directory == OmtFile.CanvasType))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                using var payload = new ReadOnlyFileRangeStream(source.SafeFileHandle, entry.Offset, entry.Size);
                 failed += WriteCanvas(
-                    data.AsSpan((int)entry.Offset, (int)entry.Size),
-                    entry.Name, destination, verbose, ref decoded);
+                    payload, entry.Name, destination, verbose, cancellationToken, ref decoded);
             }
         }
 
@@ -146,12 +164,12 @@ public static class CanvasCommand
                 ? Path.Combine(output, "loose")
                 : Path.Combine(output, "loose", relative);
 
-            var name = OutputName(file, destination, taken);
+            var name = TextureExportOperation.PlanName(Path.GetFileNameWithoutExtension(file), file,
+                destination, taken, appendExtensionOnCollision: true);
 
             try
             {
-                var image = LooseImageFile.Decode(file);
-                OmtAssetWriter.WriteCanvas(image, name, destination);
+                var image = TextureExportOperation.ExecuteLoose(file, name, destination, cancellationToken);
                 decoded++;
 
                 if (verbose)
@@ -170,38 +188,21 @@ public static class CanvasCommand
         return failed;
     }
 
-    /// <summary>
-    ///     The stem to write one loose image under, keeping the source extension only when dropping it
-    ///     would collide.
-    /// </summary>
-    /// <remarks>
-    ///     Every output is a PNG, so two sources whose names differ only by extension would land on the
-    ///     same file. That is not hypothetical: <i>Nighty Nightmare</i> ships nine pairs — six inventory
-    ///     portraits, the loading screen and two menu frames — as both a JPEG or PNG and a Targa in the
-    ///     same directory, and a flat rename silently loses one of each. The first spelling in
-    ///     enumeration order keeps the plain name and later ones carry their source extension, so a
-    ///     tree that has no collisions is unaffected and one that does keeps every file.
-    /// </remarks>
-    private static string OutputName(string file, string destination, HashSet<string> taken)
-    {
-        var stem = Path.GetFileNameWithoutExtension(file);
-        if (taken.Add(Path.Combine(destination, stem)))
-        {
-            return stem;
-        }
-
-        return stem + Path.GetExtension(file);
-    }
-
+    /// <summary>Exports one borrowed payload, retaining the CLI's narrow failure classification and verbose metadata.</summary>
+    /// <param name="payload">The readable, seekable canvas range, owned and disposed by the enclosing file loop.</param>
+    /// <param name="name">The original raw-file stem or disambiguated container entry name.</param>
+    /// <param name="output">The existing planned destination directory.</param>
+    /// <param name="verbose">Whether to report metadata for a successfully published canvas.</param>
+    /// <param name="cancellationToken">Cancels canvas decoding and staged PNG publication.</param>
+    /// <param name="decoded">The successful publication count, incremented only after the output is committed.</param>
+    /// <returns>Zero for a completed write, or one for an expected malformed canvas or invalid output name.</returns>
+    /// <remarks>Cancellation and unclassified source or output failures propagate without counting a failed image.</remarks>
     private static int WriteCanvas(
-        ReadOnlySpan<byte> payload, string name, string output, bool verbose, ref int decoded)
+        Stream payload, string name, string output, bool verbose, CancellationToken cancellationToken, ref int decoded)
     {
         try
         {
-            var image = OmCvDecoder.Decode(payload, name);
-            var destination = ArchiveExtractionPath.Resolve(output, name + ".png");
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            ImageWriter.WritePng(destination, image.Width, image.Height, image.Rgba);
+            var image = TextureExportOperation.ExecutePayload(payload, name, output, cancellationToken);
             decoded++;
 
             if (verbose)

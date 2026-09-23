@@ -51,6 +51,10 @@ public sealed class GamClassEntry
     [JsonPropertyName("grnFiles")]
     public List<string>? GrnFiles { get; init; }
 
+    /// <summary>Exact engine animation registrations, separate from heuristic base-mesh selection.</summary>
+    [JsonPropertyName("animationRegistrations")]
+    public IReadOnlyList<GamAnimationRegistration>? AnimationRegistrations { get; init; }
+
     /// <summary>The sprite container the constructor compiles in, if any.</summary>
     [JsonPropertyName("sprite")]
     public string? Sprite { get; init; }

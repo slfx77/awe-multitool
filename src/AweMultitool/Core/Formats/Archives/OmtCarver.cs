@@ -4,6 +4,7 @@ using AweMultitool.Core.Formats.Audio;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Omt;
+using Slfx77.Multitool.Core.IO;
 
 namespace AweMultitool.Core.Formats.Archives;
 
@@ -33,63 +34,85 @@ public static class OmtCarver
     ///     Scans every unreferenced byte of <paramref name="data" /> and returns what decodes, ordered by
     ///     offset.
     /// </summary>
-    public static IReadOnlyList<CarvedAsset> Carve(ReadOnlySpan<byte> data)
+    public static IReadOnlyList<CarvedAsset> Carve(ReadOnlySpan<byte> data) =>
+        Carve(new BorrowedBinaryReader(data));
+
+    /// <summary>Scans borrowed OMT free space using fixed buffers rather than loading the container.</summary>
+    /// <param name="stream">A readable seekable stream positioned at the container's first byte.</param>
+    /// <param name="cancellationToken">Cancels directory, candidate, sample and hash reads.</param>
+    /// <returns>The same ordered recoveries, silence and duplicate flags as the span overload.</returns>
+    /// <remarks>The stream remains open and its incoming position is restored on every exit.</remarks>
+    public static IReadOnlyList<CarvedAsset> Carve(Stream stream, CancellationToken cancellationToken = default)
     {
-        var directory = OmtFile.Read(data);
+        var reader = new BorrowedBinaryReader(stream, cancellationToken);
+        var incomingPosition = stream.Position;
+        try { return Carve(reader); }
+        finally { stream.Position = incomingPosition; }
+    }
+
+    /// <summary>Runs one carving policy for borrowed bytes and streams, retaining only decoded candidates.</summary>
+    /// <param name="reader">The bounded container accessor, owned by its caller.</param>
+    /// <returns>Validated payload identities sorted by their container-relative offsets.</returns>
+    internal static IReadOnlyList<CarvedAsset> Carve(BorrowedBinaryReader reader)
+    {
+        var directory = OmtFile.ReadCore(reader);
         var found = new List<CarvedAsset>();
-
-        foreach (var (start, end, origin) in EnumerateUnreferencedRanges(data.Length, directory))
+        var scanBuffer = new byte[64 * 1024];
+        var sampleBuffer = new byte[64 * 1024];
+        foreach (var (start, end, origin) in EnumerateUnreferencedRanges(checked((int)reader.Length), directory))
         {
-            ScanRange(data, start, end, origin, found);
+            reader.CheckCancellation();
+            ScanRange(reader, start, end, origin, found, scanBuffer, sampleBuffer);
         }
-
-        MarkDuplicatesOfLiveChunks(data, directory, found);
+        MarkDuplicatesOfLiveChunks(reader, directory, found, sampleBuffer);
         found.Sort((a, b) => a.Offset.CompareTo(b.Offset));
+        reader.CheckCancellation();
         return found;
     }
 
-    /// <summary>
-    ///     Flags finds whose bytes match a live chunk exactly. Only lengths that some find actually has are
-    ///     hashed, so a container with no candidates of a given size costs nothing.
-    /// </summary>
+    /// <summary>Flags byte-identical live chunks using bounded SHA-256 reads only for candidate lengths.</summary>
+    /// <param name="reader">The borrowed container.</param>
+    /// <param name="directory">Validated live entries.</param>
+    /// <param name="found">Recoveries updated with their existing duplicate flag.</param>
+    /// <param name="buffer">A reusable fixed-size hashing buffer.</param>
     private static void MarkDuplicatesOfLiveChunks(
-        ReadOnlySpan<byte> data, OmtDirectory directory, List<CarvedAsset> found)
+        BorrowedBinaryReader reader, OmtDirectory directory, List<CarvedAsset> found, Span<byte> buffer)
     {
-        if (found.Count == 0)
-        {
-            return;
-        }
-
+        if (found.Count == 0) return;
         var candidateLengths = found.Select(asset => asset.Length).ToHashSet();
         var liveHashes = new HashSet<string>(StringComparer.Ordinal);
-
         foreach (var entry in directory.Entries)
         {
+            reader.CheckCancellation();
             if (candidateLengths.Contains((int)entry.Size) &&
-                BigEndian.IsRangeWithin(entry.Offset, entry.Size, data.Length))
-            {
-                liveHashes.Add(Fingerprint(data.Slice((int)entry.Offset, (int)entry.Size)));
-            }
+                BigEndian.IsRangeWithin(entry.Offset, entry.Size, reader.Length))
+                liveHashes.Add(Fingerprint(reader.Slice(entry.Offset, entry.Size), buffer));
         }
-
-        if (liveHashes.Count == 0)
-        {
-            return;
-        }
-
+        if (liveHashes.Count == 0) return;
         for (var i = 0; i < found.Count; i++)
         {
+            reader.CheckCancellation();
             var asset = found[i];
-            if (liveHashes.Contains(Fingerprint(data.Slice(asset.Offset, asset.Length))))
-            {
+            if (liveHashes.Contains(Fingerprint(reader.Slice(asset.Offset, asset.Length), buffer)))
                 found[i] = asset with { IsDuplicate = true };
-            }
         }
     }
 
-    private static string Fingerprint(ReadOnlySpan<byte> bytes)
+    /// <summary>Hashes the complete borrowed extent without allocating its payload.</summary>
+    /// <param name="reader">The exact candidate or live chunk.</param>
+    /// <param name="buffer">Reusable bounded scratch space.</param>
+    /// <returns>The existing lowercase SHA-256 identity.</returns>
+    private static string Fingerprint(BorrowedBinaryReader reader, Span<byte> buffer)
     {
-        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        for (long position = 0; position < reader.Length;)
+        {
+            var count = (int)Math.Min(buffer.Length, reader.Length - position);
+            reader.Read(position, buffer[..count]);
+            hash.AppendData(buffer[..count]);
+            position += count;
+        }
+        return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 
     /// <summary>
@@ -156,86 +179,67 @@ public static class OmtCarver
         return ranges;
     }
 
-    /// <summary>
-    ///     Walks a range looking for payload magics, skipping past whatever each confirmed find consumed.
-    /// </summary>
-    private static void ScanRange(
-        ReadOnlySpan<byte> data, int start, int end, CarvedOrigin origin, List<CarvedAsset> found)
+    /// <summary>Scans fixed windows with signature overlap, skipping each decoder's consumed extent.</summary>
+    /// <param name="reader">The borrowed container.</param>
+    /// <param name="start">Inclusive unreferenced offset.</param>
+    /// <param name="end">Exclusive unreferenced limit.</param>
+    /// <param name="origin">The existing free-block or gap provenance.</param>
+    /// <param name="found">Receives validated recoveries.</param>
+    /// <param name="scanBuffer">Fixed scan storage retained across decoder cursor changes.</param>
+    /// <param name="sampleBuffer">Separate scratch space for sample validation.</param>
+    private static void ScanRange(BorrowedBinaryReader reader, int start, int end, CarvedOrigin origin,
+        List<CarvedAsset> found, Span<byte> scanBuffer, Span<byte> sampleBuffer)
     {
-        if (end - start < MinimumCandidateLength)
-        {
-            return;
-        }
-
         var position = start;
-        while (position + MinimumCandidateLength <= end)
+        while (position <= end - MinimumCandidateLength)
         {
-            // A payload may begin anywhere in the range: a later write can reclaim the front of a
-            // freed block, leaving the previous occupant's body without its header.
-            var asset = TryCarveAt(data, position, end, origin);
-            if (asset is null)
+            var windowStart = position;
+            var count = Math.Min(scanBuffer.Length, end - position);
+            reader.Read(position, scanBuffer[..count]);
+            // Eleven bytes overlap: a RIFF signature spans twelve bytes. Candidate bounds still
+            // use the original range, so parsing cannot consume a neighboring live payload.
+            var lastProbe = Math.Min(end - MinimumCandidateLength, windowStart + count - 12);
+            while (position <= lastProbe)
             {
-                position++;
-                continue;
+                var header = scanBuffer.Slice(position - windowStart, 12);
+                CarvedAsset? asset = null;
+                if (WaveFile.IsWave(header))
+                    asset = TryCarveWave(reader.Slice(position, end - position), header, position, origin, sampleBuffer);
+                else if (OmCvDecoder.IsCanvas(header))
+                    asset = TryCarveCanvas(reader.Slice(position, end - position), position, origin);
+                else if (OmShapeFile.IsShape(header))
+                    asset = TryCarveShape(reader.Slice(position, end - position), position, origin);
+                if (asset is null) position++;
+                else
+                {
+                    found.Add(asset);
+                    position += Math.Max(asset.Length, 1);
+                }
             }
-
-            found.Add(asset);
-            position += Math.Max(asset.Length, 1);
         }
     }
 
-    private static CarvedAsset? TryCarveAt(
-        ReadOnlySpan<byte> data, int offset, int limit, CarvedOrigin origin)
+    /// <summary>Validates a RIFF candidate and checks sample uniformity without retaining its body.</summary>
+    /// <param name="available">Remaining unreferenced extent starting at the candidate.</param>
+    /// <param name="header">The already-read RIFF signature and declared size.</param>
+    /// <param name="offset">The original container offset.</param>
+    /// <param name="origin">Recovery provenance.</param>
+    /// <param name="buffer">Bounded sample scratch space.</param>
+    /// <returns>A complete sound candidate, or null under the existing malformed-input policy.</returns>
+    private static CarvedAsset? TryCarveWave(BorrowedBinaryReader available, ReadOnlySpan<byte> header,
+        int offset, CarvedOrigin origin, Span<byte> buffer)
     {
-        var available = data[offset..limit];
-
-        if (WaveFile.IsWave(available))
-        {
-            return TryCarveWave(available, offset, origin);
-        }
-
-        if (OmCvDecoder.IsCanvas(available))
-        {
-            return TryCarveCanvas(available, offset, origin);
-        }
-
-        if (OmShapeFile.IsShape(available))
-        {
-            return TryCarveShape(available, offset, limit - offset, origin);
-        }
-
-        return null;
-    }
-
-    private static CarvedAsset? TryCarveWave(
-        ReadOnlySpan<byte> available, int offset, CarvedOrigin origin)
-    {
-        var declared = WaveFile.DeclaredLength(available);
-        if (declared < 12 || declared > available.Length)
-        {
-            return null;
-        }
-
-        var payload = available[..(int)declared];
+        var declared = WaveFile.DeclaredLength(header);
+        if (declared < 12 || declared > available.Length) return null;
+        var payload = available.Slice(0, declared);
         try
         {
             var wave = WaveFile.Read(payload);
-
-            // A header alone proves nothing; require the audio body to be present and non-trivial.
-            if (wave.DataLength <= 0 || wave.Duration <= TimeSpan.Zero)
-            {
-                return null;
-            }
-
-            var body = payload.Slice(wave.DataOffset, wave.DataLength);
-            var silent = IsUniform(body);
-
+            if (wave.DataLength <= 0 || wave.Duration <= TimeSpan.Zero) return null;
+            var silent = IsUniform(payload.Slice(wave.DataOffset, wave.DataLength), buffer);
             return new CarvedAsset
             {
-                Kind = CarvedKind.Wave,
-                Origin = origin,
-                Offset = offset,
-                Length = (int)declared,
+                Kind = CarvedKind.Wave, Origin = origin, Offset = offset, Length = (int)declared,
                 IsSilent = silent,
                 Description = $"{wave.Format.Describe()}, {wave.Duration.TotalSeconds:F2}s" +
                               (silent ? ", silent" : "")
@@ -247,18 +251,19 @@ public static class OmtCarver
         }
     }
 
-    private static CarvedAsset? TryCarveCanvas(
-        ReadOnlySpan<byte> available, int offset, CarvedOrigin origin)
+    /// <summary>Validates a canvas using its actual decoded extent, including its compressed rows.</summary>
+    /// <param name="available">The bounded unreferenced extent.</param>
+    /// <param name="offset">Container-relative candidate offset.</param>
+    /// <param name="origin">Recovery provenance.</param>
+    /// <returns>The existing canvas description and consumed length, or null for malformed pixels.</returns>
+    private static CarvedAsset? TryCarveCanvas(BorrowedBinaryReader available, int offset, CarvedOrigin origin)
     {
         try
         {
             var image = OmCvDecoder.Decode(available, "carved", out var consumed);
             return new CarvedAsset
             {
-                Kind = CarvedKind.Canvas,
-                Origin = origin,
-                Offset = offset,
-                Length = consumed,
+                Kind = CarvedKind.Canvas, Origin = origin, Offset = offset, Length = consumed,
                 Description = $"{image.Width}x{image.Height} {image.Depth}bpp"
             };
         }
@@ -268,25 +273,22 @@ public static class OmtCarver
         }
     }
 
-    private static CarvedAsset? TryCarveShape(
-        ReadOnlySpan<byte> available, int offset, int span, CarvedOrigin origin)
+    /// <summary>Validates a shape while preserving unsupported revision failures and consumed boundaries.</summary>
+    /// <param name="available">The bounded unreferenced extent.</param>
+    /// <param name="offset">Container-relative candidate offset.</param>
+    /// <param name="origin">Recovery provenance.</param>
+    /// <returns>The existing geometry description and extent, or null for a malformed candidate.</returns>
+    private static CarvedAsset? TryCarveShape(BorrowedBinaryReader available, int offset, CarvedOrigin origin)
     {
         try
         {
             var shape = OmShapeFile.Parse(available, "carved");
-            if (shape.Vertices.Length == 0 || shape.Polygons.Length == 0)
-            {
-                return null;
-            }
-
+            if (shape.Vertices.Length == 0 || shape.Polygons.Length == 0) return null;
             return new CarvedAsset
             {
-                Kind = CarvedKind.Shape,
-                Origin = origin,
-                Offset = offset,
-                Length = shape.BytesConsumed > 0 ? shape.BytesConsumed : span,
-                Description =
-                    $"{shape.Vertices.Length} verts, {shape.Polygons.Length} polys, {shape.TriangleCount} tris"
+                Kind = CarvedKind.Shape, Origin = origin, Offset = offset,
+                Length = shape.BytesConsumed > 0 ? shape.BytesConsumed : checked((int)available.Length),
+                Description = $"{shape.Vertices.Length} verts, {shape.Polygons.Length} polys, {shape.TriangleCount} tris"
             };
         }
         catch (Exception ex) when (ex is InvalidDataException or ArgumentException or OverflowException
@@ -296,18 +298,22 @@ public static class OmtCarver
         }
     }
 
-    /// <summary>
-    ///     True when every byte is the same value. Silence is 0x00 at 16-bit and 0x80 at 8-bit, so testing
-    ///     for a uniform byte covers both without needing to know the sample width.
-    /// </summary>
-    private static bool IsUniform(ReadOnlySpan<byte> body)
+    /// <summary>Preserves the existing uniform-byte silence rule across bounded sample reads.</summary>
+    /// <param name="body">Exactly the WAVE data chunk.</param>
+    /// <param name="buffer">Reusable fixed-size sample storage.</param>
+    /// <returns>True if empty or every byte has one value, including 8-bit and 16-bit silence.</returns>
+    private static bool IsUniform(BorrowedBinaryReader body, Span<byte> buffer)
     {
-        if (body.IsEmpty)
+        byte first = 0;
+        for (long position = 0; position < body.Length;)
         {
-            return true;
+            var count = (int)Math.Min(buffer.Length, body.Length - position);
+            body.Read(position, buffer[..count]);
+            if (position == 0) first = buffer[0];
+            if (buffer[..count].ContainsAnyExcept(first)) return false;
+            position += count;
         }
-
-        return !body.ContainsAnyExcept(body[0]);
+        return true;
     }
 
     /// <summary>Slices the recovered bytes for <paramref name="asset" /> out of its container.</summary>

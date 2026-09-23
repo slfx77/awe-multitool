@@ -1,0 +1,90 @@
+using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
+
+namespace AweMultitool.Core.Formats.Mesh.Conversion;
+
+/// <summary>Checks imported scene and animation behavior without round-tripping through an application model.</summary>
+/// <remarks>GPU material capability admission remains in the shared Windows renderer. Unsupported behavior is explicit.</remarks>
+internal static class NativeGlbAdmission
+{
+    /// <summary>Checks the actual selected scene and either the copied clip or legacy capture's simultaneous clips.</summary>
+    /// <param name="scene">The complete imported shared document.</param>
+    /// <param name="state">Copied viewport state, or null for source defaults.</param>
+    /// <param name="captureAllClips">Whether ordinary capture must preserve every clip's simultaneous playback.</param>
+    /// <param name="reason">An explicit capability reason, or null on admission.</param>
+    /// <param name="cancellationToken">Source preparation cancellation.</param>
+    /// <returns>Whether portable pose and presentation semantics are representable before GPU resource admission.</returns>
+    internal static bool TryAdmit(SceneDocument scene, SceneCaptureState? state, bool captureAllClips,
+        out string? reason, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        cancellationToken.ThrowIfCancellationRequested();
+        reason = state is null ? null : NativeCaptureAdmission.ValidateState(scene, state);
+        if (reason is not null) return false;
+        SceneValidation.Validate(scene, cancellationToken);
+        return TryAdmitSelectedScene(scene, state?.SceneIndex ?? scene.DefaultSceneIndex,
+            captureAllClips && state is null, out reason, cancellationToken);
+    }
+
+    /// <summary>Checks one explicitly requested scene without changing the document's default or copied capture state.</summary>
+    /// <param name="scene">The complete imported shared document.</param>
+    /// <param name="sceneIndex">The exact original scene index requested by the viewer.</param>
+    /// <param name="captureAllClips">Whether the caller requires the legacy simultaneous-clip capture policy.</param>
+    /// <param name="reason">The invalid scene or unsupported presentation reason, or null on admission.</param>
+    /// <param name="cancellationToken">Source preparation cancellation.</param>
+    /// <returns>Whether the requested roots have supported, finite, frameable geometry.</returns>
+    /// <exception cref="ArgumentNullException">The document is null.</exception>
+    /// <exception cref="InvalidDataException">The document contains malformed graph, geometry or animation data.</exception>
+    /// <exception cref="OperationCanceledException">Admission is canceled.</exception>
+    internal static bool TryAdmit(SceneDocument scene, int sceneIndex, bool captureAllClips,
+        out string? reason, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        cancellationToken.ThrowIfCancellationRequested();
+        if ((uint)sceneIndex >= (uint)scene.Scenes.Count)
+        {
+            reason = $"The requested scene index {sceneIndex} does not exist in the source ({scene.Scenes.Count} scenes).";
+            return false;
+        }
+        SceneValidation.Validate(scene, cancellationToken);
+        return TryAdmitSelectedScene(scene, sceneIndex, captureAllClips, out reason, cancellationToken);
+    }
+
+    /// <summary>Applies the common pose and framing checks to a validated scene identity.</summary>
+    /// <param name="scene">The validated immutable document.</param>
+    /// <param name="sceneIndex">An existing scene index, already resolved from explicit or default selection.</param>
+    /// <param name="captureAllClips">Whether all authored clips must support simultaneous capture.</param>
+    /// <param name="reason">The unsupported presentation reason, or null on admission.</param>
+    /// <param name="cancellationToken">Cancellation during workspace construction and bounds measurement.</param>
+    /// <returns>Whether the selected scene can be presented before GPU material admission.</returns>
+    private static bool TryAdmitSelectedScene(SceneDocument scene, int sceneIndex, bool captureAllClips,
+        out string? reason, CancellationToken cancellationToken)
+    {
+        reason = null;
+        try
+        {
+            var presentation = new ScenePresentationWorkspace(scene, sceneIndex, cancellationToken);
+            if (!presentation.HasPreviewGeometry)
+            {
+                reason = "The selected GLB scene has no frameable indexed geometry.";
+                return false;
+            }
+            if (captureAllClips)
+                ScenePoseEvaluator.ValidateLayers(scene, CaptureAnimationPolicy.CreateLayers(scene, 0, cancellationToken), cancellationToken);
+            var evaluator = new ScenePoseEvaluator(scene, cancellationToken);
+            var pose = evaluator.CreateWorkspace(sceneIndex, 128L * 1024 * 1024, cancellationToken);
+            evaluator.EvaluateRest(pose, cancellationToken);
+            if (presentation.MeasurePreviewBounds(pose, cancellationToken) is null)
+            {
+                reason = "The selected GLB scene has no finite native framing bounds.";
+                return false;
+            }
+            return true;
+        }
+        catch (NotSupportedException failure)
+        {
+            reason = failure.Message;
+            return false;
+        }
+    }
+}

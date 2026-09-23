@@ -7,5 +7,14 @@ public enum ModelSourceKind
     Generic,
 
     /// <summary>An ASE scene already processed by the native coordinate, surface and morph builder.</summary>
-    Ase
+    Ase,
+
+    /// <summary>A Granny 1 document built through its explicit skeleton, mesh and binding reader.</summary>
+    Granny1,
+
+    /// <summary>A Granny 2 document built through its reflected model and animation reader.</summary>
+    Granny2,
+
+    /// <summary>OMT shapes converted with their container material, texture and collision policy.</summary>
+    Omt
 }

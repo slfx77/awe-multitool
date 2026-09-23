@@ -28,6 +28,12 @@ public sealed partial class App : Application
     /// </summary>
     public static string? StartupSource { get; set; }
 
+    /// <summary>The explicitly requested interactive native Models evidence route, or null for ordinary application behavior.</summary>
+    internal static Core.CommandLine.ViewerParityOptions? ViewerParity { get; set; }
+
+    /// <summary>Records a failed developer-route startup; ordinary GUI invocations do not use this outcome.</summary>
+    internal static bool ViewerParityStartupFailed { get; set; }
+
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         MainWindow = new MainWindow();

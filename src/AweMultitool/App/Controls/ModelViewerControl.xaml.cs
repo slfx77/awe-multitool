@@ -1,9 +1,12 @@
 using System.Globalization;
 using System.Text.Json;
+using AweMultitool.Core.Browsing;
 using AweMultitool.Core.CommandLine;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
+using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace AweMultitool;
 
@@ -26,7 +29,12 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 {
     private const string VirtualHost = "model-viewer-assets";
     private const string PayloadHost = "model-viewer-payload";
-    private const string PayloadPrefix = "payload-";
+    private static readonly string[] DisplayStringKeys =
+        ["Viewer.Title", "Viewer.Loading", "Viewer.Failed", "Viewer.ContextLost", "Viewer.Converting", "Viewer.HintLevel", "Viewer.HintModel"];
+    private readonly ModelViewerPayloadNames _payloadNames = new();
+    private IWindowWorkflowServices? _windowServices;
+    private IWindowWorkflowServices? _loadStatus;
+    private DisplayLanguage? _displayLanguage;
 
     /// <summary>
     ///     Brings the viewer back after the browser or GPU process dies, reloading the model that was on
@@ -54,14 +62,54 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     private bool _processHooked;
     private int _recoveryAttempts;
     private bool _webViewInitialized;
+    private bool _presentationActive = true;
+    private bool _hasAnimation;
 
+    /// <summary>Retains pane activity and stops hidden animation without resetting the current pose or camera.</summary>
+    /// <param name="active">Whether the containing workflow is visible and selected.</param>
+    /// <returns>The existing page bridge operation; the containing pane retains and drains this task.</returns>
+    /// <remarks>Reactivation never restores play intent. A fresh page receives the retained activity before any model load.</remarks>
+    internal Task SetPresentationActiveAsync(bool active)
+    {
+        _presentationActive = active;
+        if (_disposed) return Task.CompletedTask;
+        if (!active) AnimateButton.IsChecked = false;
+        AnimateButton.IsEnabled = active && _hasAnimation;
+        return ExecuteScriptSafeAsync($"setPresentationActive({Lower(active)})");
+    }
+
+    /// <summary>Constructs the retained controls; window services are assigned separately.</summary>
     public ModelViewerControl()
     {
         InitializeComponent();
-        UiText.Bind(PlaceholderText, TextBlock.TextProperty, _idlePromptKey);
-        UiText.Language.Changed += OnDisplayLanguageChanged;
         UpdateModeUi(_controlMode);
         Unloaded += OnUnloaded;
+    }
+
+    /// <summary>Assigns the owning window's display and status services without initializing or replacing the viewer.</summary>
+    /// <param name="services">Borrowed services retained until this control is disposed.</param>
+    /// <exception cref="ArgumentNullException">The services are null.</exception>
+    /// <exception cref="ObjectDisposedException">The viewer is already disposed.</exception>
+    /// <exception cref="InvalidOperationException">A different window owner was already assigned.</exception>
+    /// <remarks>Detached camera menu items receive explicit localization ownership before the menu is first opened.</remarks>
+    internal void BindWindowServices(IWindowWorkflowServices services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (ReferenceEquals(_windowServices, services)) return;
+        if (_windowServices is not null)
+            throw new InvalidOperationException("The viewer is already bound to another window owner.");
+
+        var localization = services.Localization;
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, localization);
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(CameraViewsFlyout, localization);
+        foreach (var item in CameraViewsFlyout.Items)
+            Slfx77.Multitool.WinUI.Localization.Localization.SetContext(item, localization);
+        localization.Bind(PlaceholderText, TextBlock.TextProperty, _idlePromptKey);
+        _windowServices = services;
+        _displayLanguage = localization.Language;
+        _displayLanguage.Changed += OnDisplayLanguageChanged;
+        _ = RefreshDisplayStringsAsync();
     }
 
     /// <summary>
@@ -100,15 +148,23 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     }
 
     /// <summary>Loads a GLB. <paramref name="isLevel" /> starts the camera in fly mode.</summary>
+    /// <param name="glbBytes">Captured GLB bytes retained for recovery until explicitly cleared.</param>
+    /// <param name="isLevel">Whether to use level navigation defaults.</param>
+    /// <param name="preserveCamera">Whether the existing camera is retained.</param>
     /// <param name="walkEyeHeight">
     ///     Eye height in world units for walk mode. Deriving it from the scene bounds puts the camera
     ///     several storeys up in a level this size, so levels pass a real body height instead.
     /// </param>
+    /// <remarks>Allocates load identity before initialization can yield. Explicit clearing or a newer request
+    /// invalidates this load before staging or script publication, including initialization retries.</remarks>
+    /// <param name="status">The caller's captured preview authority, retained with this payload through renderer recovery.</param>
     public async Task LoadGlbAsync(
-        byte[] glbBytes, bool isLevel = false, bool preserveCamera = false, double walkEyeHeight = 0)
+        byte[] glbBytes, bool isLevel = false, bool preserveCamera = false, double walkEyeHeight = 0,
+        IWindowWorkflowServices? status = null)
     {
         ArgumentNullException.ThrowIfNull(glbBytes);
-
+        var generation = Interlocked.Increment(ref _loadGeneration);
+        _loadStatus = status;
         _lastGlb = glbBytes;
         _lastWasLevel = isLevel;
         _lastEyeHeight = walkEyeHeight;
@@ -123,24 +179,32 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
             }
         }
 
-        var generation = Interlocked.Increment(ref _loadGeneration);
+        if (_disposed || generation != Volatile.Read(ref _loadGeneration)) return;
 
         // Each load gets its own file. Reusing one name races the page, which may still hold the
         // previous payload open — the write then fails with a sharing violation and every later
         // selection fails the same way, leaving the viewport stuck on a stale model.
-        var payloadName = $"{PayloadPrefix}{generation.ToString(CultureInfo.InvariantCulture)}.glb";
+        var payloadName = _payloadNames.FileName(generation);
+        var payloadPath = Path.Combine(_assetsDirectory, payloadName);
+        var created = false;
         try
         {
-            await File.WriteAllBytesAsync(Path.Combine(_assetsDirectory, payloadName), glbBytes);
+            await using var payload = new FileStream(payloadPath, FileMode.CreateNew, FileAccess.Write,
+                FileShare.Read, 64 * 1024, FileOptions.Asynchronous);
+            created = true;
+            await payload.WriteAsync(glbBytes);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            SetError($"Could not stage the model for the viewer: {ex.Message}");
+            if (created) DeleteOwnedPayload(payloadPath);
+            if (!_disposed && generation == Volatile.Read(ref _loadGeneration))
+                SetError($"Could not stage the model for the viewer: {ex.Message}");
             return;
         }
 
-        if (generation != Volatile.Read(ref _loadGeneration))
+        if (_disposed || generation != Volatile.Read(ref _loadGeneration))
         {
+            DeleteOwnedPayload(payloadPath);
             return;
         }
 
@@ -149,37 +213,50 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
             : "0";
 
         await ExecuteScriptSafeAsync(
+            $"setPresentationActive({Lower(_presentationActive)}); " +
             $"loadModel({JsonSerializer.Serialize($"https://{VirtualHost}/{payloadName}")}, " +
             $"{Lower(isLevel)}, {Lower(preserveCamera)}, {eyeHeight})");
 
         PrunePayloads(generation);
     }
 
-    /// <summary>Deletes superseded payload files, ignoring any the page still holds open.</summary>
+    /// <summary>Deletes only this viewer's superseded payloads, ignoring files still held by the page.</summary>
+    /// <param name="keepGeneration">The current load identity, or long.MaxValue during final disposal.</param>
     private void PrunePayloads(long keepGeneration)
     {
         try
         {
-            foreach (var file in Directory.EnumerateFiles(_assetsDirectory, PayloadPrefix + "*.glb"))
+            foreach (var file in Directory.EnumerateFiles(_assetsDirectory, _payloadNames.SearchPattern))
             {
-                var stem = Path.GetFileNameWithoutExtension(file)[PayloadPrefix.Length..];
-                if (long.TryParse(stem, CultureInfo.InvariantCulture, out var generation) &&
-                    generation < keepGeneration)
+                if (_payloadNames.TryGetGeneration(Path.GetFileName(file), out var generation) &&
+                    (generation < keepGeneration || keepGeneration == long.MaxValue))
                 {
-                    try
-                    {
-                        File.Delete(file);
-                    }
-                    catch (IOException)
-                    {
-                        // Still being served; it will be cleaned up on a later load.
-                    }
+                    DeleteOwnedPayload(file);
                 }
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Housekeeping only.
+        }
+    }
+
+    /// <summary>Deletes one owned regular payload file; foreign names, directories and reparse points are preserved.</summary>
+    /// <param name="path">A path constructed or enumerated directly under the existing asset directory.</param>
+    private void DeleteOwnedPayload(string path)
+    {
+        if (!_payloadNames.TryGetGeneration(Path.GetFileName(path), out _) ||
+            !string.Equals(Path.GetFullPath(Path.GetDirectoryName(path)!), Path.GetFullPath(_assetsDirectory),
+                StringComparison.OrdinalIgnoreCase)) return;
+        try
+        {
+            var attributes = File.GetAttributes(path);
+            if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) == 0)
+                File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Another request may still be serving the file; this owner's later cleanup can retry.
         }
     }
 
@@ -190,9 +267,16 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     ///     A model with nothing to draw — a <c>BLOCKING_*</c> collision volume, say — is not the same as
     ///     no selection, and showing "select something" over a deliberate selection reads as a failure
     ///     of the tool rather than a fact about the asset.
+    ///     Explicit clearing also retires the cached recovery payload so a later browser-process failure cannot reload it.
     /// </remarks>
+    /// <param name="reason">Optional empty-view explanation.</param>
+    /// <returns>The clear command, after synchronously retiring recovery payload and its status authority.</returns>
     public Task ClearAsync(string? reason = null)
     {
+        _lastGlb = null;
+        _loadStatus = null;
+        _hasAnimation = false;
+        AnimateButton.IsEnabled = false;
         Interlocked.Increment(ref _loadGeneration);
         return ExecuteScriptSafeAsync(
             $"clearModel({JsonSerializer.Serialize(reason ?? string.Empty)})");
@@ -210,26 +294,33 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         UiText.Bind(InfoText, TextBlock.TextProperty, key, arguments);
 
     /// <summary>The prompt shown before anything is selected. Levels and models word it differently.</summary>
+    /// <param name="resourceKey">The nonblank resource key retained until window binding and page initialization.</param>
+    /// <exception cref="ArgumentNullException">The resource key is null.</exception>
+    /// <exception cref="ArgumentException">The resource key is empty or whitespace.</exception>
     /// <remarks>
     ///     Remembered as well as sent: tabs set this in their constructor, long before the page exists,
     ///     and a fresh page after a renderer crash starts from the HTML literal again.
     /// </remarks>
     public void SetIdlePromptKey(string resourceKey)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(resourceKey);
         _idlePromptKey = resourceKey;
-        UiText.Bind(PlaceholderText, TextBlock.TextProperty, resourceKey);
+        if (_disposed) return;
+        _windowServices?.Localization.Bind(PlaceholderText, TextBlock.TextProperty, resourceKey);
         _ = RefreshDisplayStringsAsync();
     }
 
     /// <summary>Sends display text only; the page keeps its model, camera, animation clock and selection.</summary>
     private void OnDisplayLanguageChanged(object? sender, EventArgs args) => _ = RefreshDisplayStringsAsync();
 
-    /// <summary>Updates the embedded page from the current catalog, including an already-visible status.</summary>
+    /// <summary>Updates an initialized page from one catalog snapshot owned by this viewer's injected window.</summary>
+    /// <returns>Completion of the display-only script, or completed work while unbound, uninitialized or disposed.</returns>
     private Task RefreshDisplayStringsAsync()
     {
-        var keys = new[] { "Viewer.Title", "Viewer.Loading", "Viewer.Failed", "Viewer.ContextLost", "Viewer.Converting", "Viewer.HintLevel", "Viewer.HintModel" };
-        var pairs = keys.Select(key => JsonSerializer.Serialize(key) + ":" + JsonSerializer.Serialize(UiText.Language.GetString(key)));
-        var payload = "{" + string.Join(",", pairs) + ",\"idle\":" + JsonSerializer.Serialize(UiText.Language.GetString(_idlePromptKey)) + "}";
+        if (_disposed || !_webViewInitialized || _displayLanguage is not { } language) return Task.CompletedTask;
+        var catalog = language.Catalog;
+        var pairs = DisplayStringKeys.Select(key => JsonSerializer.Serialize(key) + ":" + JsonSerializer.Serialize(catalog.GetString(key)));
+        var payload = "{" + string.Join(",", pairs) + ",\"idle\":" + JsonSerializer.Serialize(catalog.GetString(_idlePromptKey)) + "}";
         return ExecuteScriptSafeAsync($"setDisplayStrings({payload})");
     }
 
@@ -245,6 +336,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         LoadingRing.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>Detaches events, retires status authority and closes the owned browser resources.</summary>
     public void Dispose()
     {
         if (_disposed)
@@ -254,7 +346,10 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
         _disposed = true;
         Unloaded -= OnUnloaded;
-        UiText.Language.Changed -= OnDisplayLanguageChanged;
+        if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
+        _displayLanguage = null;
+        _windowServices = null;
+        _loadStatus = null;
 
         // The original this is modelled on never tears the WebView down, which leaks the browser
         // process and keeps the message handler alive past the control.
@@ -291,6 +386,8 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
     private void OnUnloaded(object sender, RoutedEventArgs e) => Dispose();
 
+    /// <summary>Initializes the existing local page, restoring retained pane activity before any model recovery or load.</summary>
+    /// <returns>The page-ready attempt, with initialization errors reported through the existing viewer boundary.</returns>
     private async Task InitializeCoreAsync()
     {
         try
@@ -342,6 +439,10 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
             await _pageReady.Task.WaitAsync(TimeSpan.FromSeconds(15));
 
             _webViewInitialized = true;
+            await SetPresentationActiveAsync(_presentationActive);
+            // The fresh page starts before any payload is loaded. Restore stopped intent after a restart,
+            // including when the pane has already become active again since its previous departure.
+            if (AnimateButton.IsChecked != true) await ExecuteScriptSafeAsync("setAnimating(false)");
             await RefreshDisplayStringsAsync();
             PlaceholderText.Visibility = Visibility.Collapsed;
         }
@@ -354,6 +455,8 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         }
     }
 
+    /// <summary>Retries the retained browser payload with the same admitted status authority after a renderer failure.</summary>
+    /// <param name="sender">The failed browser controller.</param><param name="args">The native process failure.</param>
     private async void OnProcessFailed(CoreWebView2 sender, CoreWebView2ProcessFailedEventArgs args)
     {
         Console.WriteLine($"[AweMultitool] WebView2 process failed: {args.ProcessFailedKind}");
@@ -373,13 +476,19 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
         _recoveryAttempts++;
         SetError($"The 3D viewer restarted after a {args.ProcessFailedKind} failure.");
+        var generation = Volatile.Read(ref _loadGeneration);
+        var glb = _lastGlb;
+        var status = _loadStatus;
+        var wasLevel = _lastWasLevel;
+        var eyeHeight = _lastEyeHeight;
 
         try
         {
             await InitializeAsync();
-            if (_webViewInitialized && _lastGlb is { } glb)
+            if (!_disposed && _webViewInitialized && glb is not null &&
+                generation == Volatile.Read(ref _loadGeneration))
             {
-                await LoadGlbAsync(glb, _lastWasLevel, preserveCamera: false, _lastEyeHeight);
+                await LoadGlbAsync(glb, wasLevel, preserveCamera: false, eyeHeight, status);
                 SetError(null);
                 _recoveryAttempts = 0;
             }
@@ -408,6 +517,10 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         }
     }
 
+    /// <summary>Receives existing page events while preventing inactive loads from enabling animation or stealing focus.</summary>
+    /// <param name="sender">The existing local WebView page.</param>
+    /// <param name="args">Its serialized ready, load, recovery, diagnostics or camera event.</param>
+    /// <remarks>Context restoration retains the admitted payload status authority. Legacy page messages carry no document identity.</remarks>
     private void OnWebMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
     {
         try
@@ -430,11 +543,11 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
                     // Only models that carry an animation can be played, so the toggle follows the
                     // clip count the page reports rather than being permanently available.
-                    AnimateButton.IsEnabled =
-                        root.TryGetProperty("clips", out var clips) && clips.GetInt32() > 0;
+                    _hasAnimation = root.TryGetProperty("clips", out var clips) && clips.GetInt32() > 0;
+                    AnimateButton.IsEnabled = _presentationActive && _hasAnimation;
 
                     // Keyboard navigation only reaches the page while the WebView holds focus.
-                    ModelWebView.Focus(FocusState.Programmatic);
+                    if (_presentationActive) ModelWebView.Focus(FocusState.Programmatic);
                     ModelLoaded?.Invoke(this, EventArgs.Empty);
                     break;
 
@@ -456,7 +569,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
                     SetError(null);
                     if (_lastGlb is { } restored)
                     {
-                        _ = LoadGlbAsync(restored, _lastWasLevel, preserveCamera: false, _lastEyeHeight);
+                        _ = LoadGlbAsync(restored, _lastWasLevel, preserveCamera: false, _lastEyeHeight, _loadStatus);
                     }
 
                     break;
@@ -492,8 +605,10 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     ///     FOV and the viewport size are not part of the camera's position, but omitting them replays
     ///     the same look direction at a different zoom and aspect, which reads as a different angle.
     /// </remarks>
+    /// <param name="pose">The legacy page pose message; it carries no load identity, so stale pose provenance remains unverified.</param>
     private void CopyPoseToClipboard(JsonElement pose)
     {
+        var status = _loadStatus;
         var inv = CultureInfo.InvariantCulture;
         double Value(string name) => pose.TryGetProperty(name, out var p) ? p.GetDouble() : 0;
 
@@ -515,7 +630,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
         package.SetText(text);
         Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
-        MainWindow.Instance?.SetStatusResource("Status.ModelViewerControlxaml.1", text);
+        status?.SetStatusResource("Status.ModelViewerControlxaml.1", text);
     }
 
     private void UpdateModeUi(string mode)
@@ -569,10 +684,18 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         }
     }
 
+    /// <summary>Applies explicit Animate semantics only while the containing pane is active.</summary>
+    /// <param name="sender">The retained animation toggle.</param>
+    /// <param name="e">The user click; stale inactive clicks only reinforce stopped presentation.</param>
     private async void Animate_Click(object sender, RoutedEventArgs e)
     {
         try
         {
+            if (!_presentationActive)
+            {
+                await SetPresentationActiveAsync(false);
+                return;
+            }
             await ExecuteScriptSafeAsync($"setAnimating({Lower(AnimateButton.IsChecked == true)})");
         }
         catch (Exception ex)

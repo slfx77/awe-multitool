@@ -36,6 +36,7 @@ const controlsEnd = viewer.indexOf('// -----------------------------------------
 assert.ok(controlsStart >= 0 && controlsEnd > controlsStart,
   'animation viewer controls were not found');
 const controlSource = [
+  'let presentationActive = true;',
   'let animating = true;',
   'let animationTime = 0;',
   'let sampled = null;',
@@ -201,7 +202,52 @@ await assert.rejects(
   ]),
   /targets node 0 twice/);
 
-console.log('matrix viewer bridge: ok');
+// The same Three mixer used by retained capture must evaluate original quadratic controls.
+// Analytic translation values distinguish the retained three-second terminal interval from the
+// final-knot fallback; a sampled linear channel cannot produce these intermediate positions.
+for (const [curveDuration, expected] of [[3, [1, 8, 12, 20]], [0, [1, 9, 16, 36]]]) {
+  const root = new THREE.Object3D(), node = new THREE.Object3D();
+  root.add(node);
+  const definition = { ...track(0, 0, 1, 'GRANNY2_QUADRATIC'), curveDuration };
+  const declaration = { ...clip('quadratic', [definition]), duration: 4 };
+  const gltf = makeGltf(root, [node], [], [declaration]);
+  await matrixAnimationPlugin(dependencyParser([node], new Float32Array([0, 1, 2]), matrixValues([0, 8, 16])))
+    .afterRoot(gltf);
+  const created = assertSingle(gltf.animations);
+  const mixer = new THREE.AnimationMixer(root);
+  mixer.clipAction(created).play();
+  for (const [index, time] of [.5, 1.5, 2, 3, .5].entries()) {
+    mixer.setTime(time);
+    assertNear(node.matrix.elements[12], expected[index % expected.length],
+      `quadratic mixer with curve interval ${curveDuration} at ${time}`);
+  }
+  const interpolant = assertSingle(created.tracks).createInterpolant(new Float32Array(16));
+  assert.equal(interpolant.evaluate(-1)[12], 0, 'quadratic pre-roll preserves the first control');
+  assert.equal(created.duration, 4, 'curve interval must not replace the playback duration');
+}
+
+{
+  const root = new THREE.Object3D(), node = new THREE.Object3D();
+  root.add(node);
+  const definition = { ...track(0, 0, 1, 'GRANNY2_QUADRATIC'), curveDuration: 4 };
+  const gltf = makeGltf(root, [node], [], [clip('repeated quadratic', [definition])]);
+  await matrixAnimationPlugin(dependencyParser([node], nativeTimes, nativeMatrices)).afterRoot(gltf);
+  const interpolant = assertSingle(assertSingle(gltf.animations).tracks).createInterpolant(new Float32Array(16));
+  assert.equal(interpolant.evaluate(-2)[12], 1, 'negative quadratic knots preserve pre-roll');
+  assert.equal(interpolant.evaluate(0)[12], 2, 'coincident quadratic knots retain source control selection');
+  assert.equal(interpolant.evaluate(1)[12], Math.fround(37 / 12), 'quadratic repeated knots retain exact float evaluation');
+  assert.equal(interpolant.evaluate(0)[12], 2, 'backward sampling must not accumulate matrix deformation');
+}
+
+for (const value of [undefined, null, -1, -1e-50, 1e40, '3']) {
+  const definition = { ...track(0, 0, 1, 'GRANNY2_QUADRATIC'), curveDuration: value };
+  await assert.rejects(() => runMalformed([clip('invalid quadratic duration', [definition])]), /quadratic curve duration/);
+}
+await assert.rejects(() => runMalformed([clip('duration on linear', [
+  { ...track(0, 0, 1, 'LINEAR'), curveDuration: 0 }
+])]), /quadratic curve duration/);
+
+console.log('matrix viewer bridge: step, linear, quadratic, retained endpoint duration and malformed inputs ok');
 
 function makeGltf(root, nodes, animations, clips) {
   return {

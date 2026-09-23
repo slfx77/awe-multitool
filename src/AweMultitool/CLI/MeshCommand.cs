@@ -4,6 +4,7 @@ using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Omt;
+using AweMultitool.Core.Operations;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -117,14 +118,14 @@ public static class MeshCommand
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var data = File.ReadAllBytes(file);
-            if (!OmtFile.IsOmt(data))
+            if (!OmtFile.IsOmt(file))
             {
                 continue;
             }
 
             var stem = Path.GetFileNameWithoutExtension(file);
-            var shapes = OmtFile.GetFileList(data).Where(e => e.Directory == OmtFile.ShapeType).ToArray();
+            using var source = OmSceneSource.Open(file, cancellationToken: cancellationToken);
+            var shapes = source.Entries.Where(e => e.Directory == OmtFile.ShapeType).ToArray();
             if (shapes.Length == 0)
             {
                 skipped++;
@@ -139,8 +140,9 @@ public static class MeshCommand
                     foreach (var shape in shapes)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        var document = OmSceneBuilder.BuildShape(data, shape, shape.Name, includeCollision);
-                        totalTriangles += Write(document, destination, shape.Name, verbose, ref exported);
+                        var document = OmSceneBuilder.BuildShape(source, shape, shape.Name, includeCollision,
+                            cancellationToken: cancellationToken);
+                        totalTriangles += Write(document, destination, shape.Name, verbose, ref exported, cancellationToken);
                     }
                 }
                 else
@@ -179,9 +181,7 @@ public static class MeshCommand
 
                     foreach (var selected in selections)
                     {
-                        var assembly = selected is null
-                            ? LevelAssembler.Build(file, levelOptions)
-                            : LevelAssembler.Build(selected, levelOptions);
+                        var assembly = LevelAssembler.Build(source, selected, levelOptions, cancellationToken);
                         var document = assembly.Document;
                         var entities = assembly.SpriteCount + assembly.MeshCount > 0
                             ? $", {assembly.SpriteCount} sprite(s) + {assembly.MeshCount} mesh(es) " +
@@ -207,7 +207,7 @@ public static class MeshCommand
                             AnsiConsole.MarkupLine($"  [yellow]{Markup.Escape(warning)}[/]");
                         }
 
-                        totalTriangles += Write(document, output, outputStem, verbose, ref exported);
+                        totalTriangles += Write(document, output, outputStem, verbose, ref exported, cancellationToken);
                     }
                 }
             }
@@ -230,9 +230,11 @@ public static class MeshCommand
     }
 
     private static int Write(
-        ModelDocument document, string outputDirectory, string stem, bool verbose, ref int exported)
+        ModelDocument document, string outputDirectory, string stem, bool verbose, ref int exported,
+        CancellationToken cancellationToken)
     {
-        var (path, triangles) = GltfModelExporter.Save(document, outputDirectory, SanitizeStem(stem));
+        var (path, triangles) = AweOperations.ExportModelAsync(
+            new ModelExportRequest(document, outputDirectory, SanitizeStem(stem)), cancellationToken).GetAwaiter().GetResult();
         if (path is null)
         {
             return 0;

@@ -5,6 +5,9 @@ namespace AweMultitool.Core.Formats.Granny;
 /// <summary>The three keyframed curves of one bone in a Granny clip, each with its own times.</summary>
 public sealed class GrnBoneCurves
 {
+    /// <summary>The authored one-based B00 object identity in 1204 header word zero; zero is retained for legacy unmapped inputs.</summary>
+    public uint ObjectId { get; init; }
+
     public required IReadOnlyList<float> PositionTimes { get; init; }
 
     public required IReadOnlyList<Vector3> Positions { get; init; }
@@ -16,6 +19,15 @@ public sealed class GrnBoneCurves
     public required IReadOnlyList<float> ScaleTimes { get; init; }
 
     public required IReadOnlyList<Vector3> Scales { get; init; }
+
+    /// <summary>The full authored row-major scale/shear controls, without sign or shear loss.</summary>
+    public IReadOnlyList<Matrix4x4> ScaleShearMatrices { get; init; } = [];
+
+    /// <summary>
+    ///     The scale curve's inferred degree from track header word five. Only constant curves and
+    ///     the observed degree-zero/one layouts have an executable matrix playback policy.
+    /// </summary>
+    public uint ScaleShearDegree { get; init; }
 
     /// <summary>The first local translation, used as this track's bind-pose fingerprint.</summary>
     public Vector3 RestPosition => Positions.Count > 0 ? Positions[0] : Vector3.Zero;

@@ -1,12 +1,24 @@
+using Slfx77.Multitool.WinUI.Browsing;
+using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.WinUI.Localization;
+using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Images;
 using Slfx77.Multitool.WinUI.Playback;
+using Slfx77.Multitool.WinUI.Operations;
+using Slfx77.Multitool.WinUI.Documents;
 using AweMultitool.Core.Browsing;
+using AweMultitool.Core.Operations;
+using AweMultitool.Core.Presentation.Archives;
 using AweMultitool.Core.Formats.Audio;
-using AweMultitool.Core.Formats.Images;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Media.Playback;
 
 namespace AweMultitool;
 
@@ -15,35 +27,58 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
 {
     private const long MaximumPreviewBytes = 64L * 1024 * 1024;
     private const long MaximumPreviewPixels = 16L * 1024 * 1024;
-    private readonly TextBox _filter = new();
-    private readonly ListView _list = new() { SelectionMode = ListViewSelectionMode.Multiple, IsItemClickEnabled = true };
+    private readonly BrowserFilterController<ArchiveGalleryItem> _filter =
+        new(static item => new[] { item.Entry.OriginalPath, item.Entry.Reference.Path, item.Entry.ExportPath });
+    private readonly BrowserFilterToolbar _toolbar = new();
+    private readonly ThumbnailCacheControl _cacheActions = new();
+    private readonly BrowserTypeFilterSelection _assetTypes = new();
+    private readonly BrowserTypeFilterControl _typeFilters = new();
+    private readonly ThumbnailGallery _gallery = new() { ViewMode = BrowserViewMode.List };
+    private readonly BrowserWorkspace _browserWorkspace = new()
+    {
+        HasInspector = false, InitialBrowserWidth = new GridLength(1, GridUnitType.Star),
+        BrowserMinimumWidth = 220, PreviewMinimumWidth = 220, BrowserSplitterAutomationId = "Archive.Splitter"
+    };
+    private readonly Dictionary<CabinetCatalogEntry, ArchiveGalleryItem> _tiles = new(ReferenceEqualityComparer.Instance);
+    private readonly CheckBox _readableOnly = new();
+    private readonly CheckBox _renamedOnly = new();
+    private LocalizationController? _localization;
+    private WindowWorkflowContext? _workflowContext;
+    private ApplicationThumbnailCache? _thumbnailCache;
+    private ThumbnailLoader<AssetReference>? _thumbnails;
+    private BrowserLease? _thumbnailLease;
+    private Task _thumbnailRetirement = Task.CompletedTask;
     private readonly TextBlock _summary = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _details = new() { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+    private readonly StructuredDetailsView _details = new();
     private readonly TextBlock _previewStatus = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _exportStatus = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Button _export = new();
     private readonly Button _cancelExport = new();
+    private readonly ProgressBar _exportProgress = new() { Visibility = Visibility.Collapsed };
     private readonly NativeMediaPreview _playback = new()
     {
-        IsAudioOnly = true, Height = 72, Volume = 0.8, Visibility = Visibility.Collapsed
+        IsAudioOnly = true, ShowAudioWaveform = true, Volume = 0.8, Visibility = Visibility.Collapsed
     };
-    private readonly ImagePreviewControl _image = new();
+    private readonly ImagePreviewControl _image = new() { Visibility = Visibility.Collapsed };
     private readonly Grid _preview = new() { RowSpacing = 8 };
+    private readonly RowDefinition _previewRow = new() { Height = new GridLength(3, GridUnitType.Star) };
     private AssetCheckSelection<CabinetCatalogEntry>? _selection;
     private readonly List<Task> _pending = [];
     private readonly NativeMediaSession _media;
+    private readonly DecodedMediaProviderChain _mediaDecoders = new([new FfmpegDecoderProvider()]);
     private ExploreWorkspace? _workspace;
     private InstallShieldAssetSource? _source;
     private CabinetCatalogEntry? _focused;
     private CancellationTokenSource? _previewWork;
-    private CancellationTokenSource? _exportWork;
+    private ExportJobPresenter<CabinetExportItemRequest, CabinetExportItemResult>? _exportJobs;
+    private ArchiveExportPickerState _exportPicker;
     private bool _updatingSelection;
     private bool _disposed;
     private bool _playbackFailed;
     private int _previewVersion;
     private Task? _disposeTask;
 
-    /// <summary>Creates one persistent catalog and preview surface shared by Data and Assets.</summary>
+    /// <summary>Creates one retained catalog and preview in the shared two-column workspace for Data and Assets.</summary>
     public ArchiveTab()
     {
         _media = new NativeMediaSession(_playback);
@@ -53,29 +88,41 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition());
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        UiText.Bind(_filter, TextBox.PlaceholderTextProperty, "Archive.Filter");
-        AutomationProperties.SetAutomationId(_filter, "Archive.Filter");
-        _filter.TextChanged += (_, _) => ApplyFilter();
-        root.Children.Add(_filter);
+        AutomationProperties.SetAutomationId(_toolbar, "Archive.FilterToolbar");
+        _toolbar.SearchChanged += OnSearchChanged;
+        _toolbar.SettingsFailed += OnViewSettingsFailed;
+        _cacheActions.Failed += OnThumbnailCacheFailed;
+        _toolbar.Actions = _cacheActions;
+        var filters = new StackPanel { Spacing = 8 };
+        filters.Children.Add(_typeFilters);
+        _assetTypes.Changed += OnAssetTypesChanged;
+        UiText.Bind(_readableOnly, ContentControl.ContentProperty, "Archive.ReadableOnly");
+        UiText.Bind(_renamedOnly, ContentControl.ContentProperty, "Archive.RenamedOnly");
+        AutomationProperties.SetAutomationId(_readableOnly, "Archive.Filter.Readable");
+        AutomationProperties.SetAutomationId(_renamedOnly, "Archive.Filter.Renamed");
+        _readableOnly.Checked += OnFilterChanged;
+        _readableOnly.Unchecked += OnFilterChanged;
+        _renamedOnly.Checked += OnFilterChanged;
+        _renamedOnly.Unchecked += OnFilterChanged;
+        filters.Children.Add(_readableOnly);
+        filters.Children.Add(_renamedOnly);
+        _toolbar.Filters = filters;
+        root.Children.Add(_toolbar);
+        AutomationProperties.SetAutomationId(_summary, "Archive.Summary");
+        AutomationProperties.SetAutomationId(_details, "Archive.Details");
+        AutomationProperties.SetAutomationId(_previewStatus, "Archive.PreviewStatus");
+        AutomationProperties.SetAutomationId(_exportStatus, "Archive.ExportStatus");
         Grid.SetRow(_summary, 1); root.Children.Add(_summary);
-        var body = new Grid { ColumnSpacing = 16 };
-        body.ColumnDefinitions.Add(new ColumnDefinition());
-        body.ColumnDefinitions.Add(new ColumnDefinition());
-        _list.SelectionChanged += OnSelectionChanged;
-        _list.ItemClick += (_, args) =>
-        {
-            if (args.ClickedItem is ArchiveRow row) Focus(row.Entry);
-        };
-        _list.ContainerContentChanging += (_, args) =>
-        {
-            if (!args.InRecycleQueue && args.Item is ArchiveRow row)
-                AutomationProperties.SetAutomationId(args.ItemContainer, "Archive." + row.Entry.Reference.Path);
-        };
-        AutomationProperties.SetAutomationId(_list, "Archive.Entries");
-        body.Children.Add(_list);
+        _gallery.ItemsView.IsSynchronizedWithCurrentItem = false;
+        _gallery.ItemsView.ItemsSource = _filter.VisibleItems;
+        _gallery.ItemsView.SelectionChanged += OnSelectionChanged;
+        _gallery.ItemsView.ContainerContentChanging += OnContainerContentChanging;
+        _gallery.ThumbnailRequested += OnThumbnailRequested;
+        AutomationProperties.SetAutomationId(_gallery.ItemsView, "Archive.Entries");
+        _browserWorkspace.BrowserContent = _gallery;
         var right = new Grid { RowSpacing = 8 };
-        right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        right.RowDefinitions.Add(new RowDefinition());
+        right.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star) });
+        right.RowDefinitions.Add(_previewRow);
         right.Children.Add(_details);
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -85,24 +132,26 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         Grid.SetRow(_playback, 1); _preview.Children.Add(_playback);
         Grid.SetRow(_image, 2); _preview.Children.Add(_image);
         Grid.SetRow(_preview, 1); right.Children.Add(_preview);
-        Grid.SetColumn(right, 1); body.Children.Add(right);
-        Grid.SetRow(body, 2); root.Children.Add(body);
+        right.Margin = new Thickness(12);
+        _browserWorkspace.PreviewContent = right;
+        Grid.SetRow(_browserWorkspace, 2); root.Children.Add(_browserWorkspace);
         var footer = new StackPanel { Spacing = 8 };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var select = new Button();
-        ConfigureButton(select, "Archive.SelectVisible", "Archive.SelectVisible", (_, _) => _list.SelectAll());
+        ConfigureButton(select, "Archive.SelectVisible", "Archive.SelectVisible", (_, _) => CheckVisible());
         var clear = new Button();
         ConfigureButton(clear, "Archive.ClearSelection", "Archive.ClearSelection", (_, _) =>
         {
             if (CurrentSelectionSnapshot() is not { } snapshot) return;
             _selection!.Clear(snapshot);
-            ApplyFilter();
         });
         ConfigureButton(_export, "Archive.Export", "Archive.Export", (_, _) => Track(ExportAsync()));
-        ConfigureButton(_cancelExport, "Archive.CancelExport", "Archive.CancelExport", (_, _) => _exportWork?.Cancel());
+        ConfigureButton(_cancelExport, "Archive.CancelExport", "Archive.CancelExport", (_, _) => CancelExport());
+        AutomationProperties.SetAutomationId(_exportProgress, "Archive.ExportProgress");
+        _cancelExport.Visibility = Visibility.Collapsed;
         _export.IsEnabled = _cancelExport.IsEnabled = false;
         actions.Children.Add(select); actions.Children.Add(clear); actions.Children.Add(_export); actions.Children.Add(_cancelExport);
-        footer.Children.Add(actions); footer.Children.Add(_exportStatus);
+        footer.Children.Add(actions); footer.Children.Add(_exportProgress); footer.Children.Add(_exportStatus);
         var scope = UiText.Label("Archive.Scope");
         scope.TextWrapping = TextWrapping.Wrap;
         footer.Children.Add(scope);
@@ -110,21 +159,80 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         Content = root;
     }
 
-    /// <summary>Binds once to the owning window so hidden archive controls also retire stale previews.</summary>
-    public void Bind(ExploreWorkspace workspace)
+    /// <summary>Binds retained presentation to its existing window source, localization and workflow preference owners.</summary>
+    /// <param name="context">The existing source policy and borrowed services belonging to this pane's window.</param>
+    /// <param name="viewSettings">The archive workflow's layout preference in the common settings store.</param>
+    /// <param name="thumbnailCache">The window's existing bounded persistent artwork cache.</param>
+    /// <exception cref="ArgumentNullException">A required owner or workflow preference is null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane is already disposed.</exception>
+    /// <exception cref="InvalidOperationException">The pane was previously bound.</exception>
+    internal void Bind(WindowWorkflowContext context, BrowserViewSettings viewSettings,
+        ApplicationThumbnailCache thumbnailCache)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(viewSettings);
+        ArgumentNullException.ThrowIfNull(thumbnailCache);
         if (_workspace is not null) throw new InvalidOperationException("Archive pane is already bound.");
+        var workspace = context.Workspace;
+        var localization = context.Window.Localization;
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, localization);
+        _workflowContext = context;
         _workspace = workspace;
+        _localization = localization;
+        _browserWorkspace.Initialize(localization, "Fact.Records", null, "Archive");
+        _exportJobs = new ExportJobPresenter<CabinetExportItemRequest, CabinetExportItemResult>(
+            new CabinetExportItemOperation(), _exportProgress, _exportStatus, _cancelExport, localization,
+            static result => result.Success is not null);
+        _thumbnailCache = thumbnailCache;
+        _cacheActions.Initialize(thumbnailCache, localization, "Archive.ThumbnailCache.Clear");
+        _typeFilters.Initialize(_assetTypes, localization, "Archive.Filter.Types");
         workspace.Changed += OnSourceChanged;
+        localization.Language.Changed += OnDisplayLanguageChanged;
+        Track(InitializeToolbarAsync(viewSettings));
         OnSourceChanged(workspace, EventArgs.Empty);
     }
 
+    /// <summary>Uses the shared view selector's retained settings reader and reports initialization failures beside the workflow.</summary>
+    /// <param name="settings">The already constructed workflow preference; this method creates no parallel storage owner.</param>
+    private async Task InitializeToolbarAsync(BrowserViewSettings settings)
+    {
+        try { await _toolbar.InitializeAsync(_gallery, _localization!, settings); }
+        catch (Exception error) { if (!_disposed) UiText.SetValue(_exportStatus, TextBlock.TextProperty, error.Message); }
+    }
+
+    /// <summary>Reports recoverable view preference storage failures without changing the source or chosen mode.</summary>
+    /// <param name="sender">The retained shared browser toolbar.</param><param name="error">The original storage failure.</param>
+    private void OnViewSettingsFailed(object? sender, Exception error)
+    {
+        if (!_disposed) UiText.SetValue(_exportStatus, TextBlock.TextProperty, error.Message);
+    }
+
+    /// <summary>Reports shared cache-action failures through the existing archive workflow diagnostics.</summary>
+    /// <param name="sender">The shared contextual cache control.</param>
+    /// <param name="error">The original failure, also represented by localized inline status.</param>
+    private void OnThumbnailCacheFailed(object? sender, Exception error)
+    {
+        if (!_disposed) _workflowContext?.Window.ReportFailure(nameof(ArchiveTab), error);
+    }
+
+    /// <summary>Refreshes existing metadata bindings without decoding, filtering or changing preview and export selection.</summary>
+    /// <param name="sender">The window's live language service.</param><param name="args">The applied display-language change.</param>
+    private void OnDisplayLanguageChanged(object? sender, EventArgs args)
+    {
+        if (_disposed || _localization is null) return;
+        foreach (var tile in _tiles.Values) tile.SetDisplayCatalog(_localization.Language.Catalog);
+    }
+
     /// <summary>Switches metadata/preview presentation without changing the catalog or selected export identities.</summary>
+    /// <param name="view">The existing Assets destination displays media beside the retained metadata; Data uses the full inspector height.</param>
     public void ShowView(string view)
     {
         var visibility = view == "assets" ? Visibility.Visible : Visibility.Collapsed;
         if (_preview.Visibility == visibility) return;
         _preview.Visibility = visibility;
+        _previewRow.Height = visibility == Visibility.Visible
+            ? new GridLength(3, GridUnitType.Star) : GridLength.Auto;
         if (view != "assets") ClearPreview();
         else if (_focused is { } entry) Track(PreviewAsync(entry));
     }
@@ -138,16 +246,18 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         button.Click += handler;
     }
 
-    /// <summary>Observes asynchronous handlers and retains them until owned resource cleanup completes.</summary>
+    /// <summary>Retains asynchronous handlers and their completed failures until owned shutdown observes them.</summary>
     private void Track(Task task)
     {
-        _pending.RemoveAll(item => item.IsCompleted);
+        _pending.RemoveAll(item => item.IsCompletedSuccessfully);
         _pending.Add(task);
     }
 
     /// <summary>Replaces the catalog after source publication; an already-captured export keeps its separate lease.</summary>
     private void OnSourceChanged(object? sender, EventArgs args)
     {
+        if (_disposed) return;
+        RetireThumbnails();
         ClearPreview();
         if (_selection is not null) _selection.Changed -= OnChecksChanged;
         _selection = null;
@@ -160,7 +270,27 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             _selection.Changed += OnChecksChanged;
         }
         _focused = null;
-        UiText.SetValue(_details, TextBlock.TextProperty, string.Empty);
+        _details.Clear();
+        _updatingSelection = true;
+        try
+        {
+            _gallery.ItemsView.SelectedItem = null;
+            _tiles.Clear();
+            if (_selection is { } selection)
+                foreach (var entry in _source!.Catalog)
+                {
+                    var name = Path.GetFileName(entry.OriginalPath);
+                    _tiles.Add(entry, new ArchiveGalleryItem(entry, selection, CurrentSelectionSnapshot,
+                        _localization!.Language.Catalog)
+                    {
+                        Reference = entry.Reference,
+                        DisplayName = name.Length > 0 ? name : entry.Reference.Path
+                    });
+                }
+            _filter.ReplaceItems(_tiles.Values);
+            _assetTypes.ReplaceOptions(CabinetAssetTypeHints.CreateOptions(_tiles.Keys), resetSelection: true);
+        }
+        finally { _updatingSelection = false; }
         ApplyFilter();
     }
 
@@ -173,68 +303,172 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             ? snapshot : null;
     }
 
-    /// <summary>Refreshes counts after a coherent check batch without changing preview focus.</summary>
+    /// <summary>Refreshes only changed native check bindings after the existing owner commits one coherent batch.</summary>
+    /// <param name="sender">The current source's fixed catalog selection.</param><param name="args">Its final changed node states.</param>
     private void OnChecksChanged(object? sender, AssetChecksChangedEventArgs<CabinetCatalogEntry> args)
     {
-        if (!_disposed && ReferenceEquals(sender, _selection)) UpdateSelectionStatus();
+        if (_disposed || !ReferenceEquals(sender, _selection)) return;
+        foreach (var change in args.Changes)
+            if (_tiles.TryGetValue(change.Node, out var tile)) tile.RefreshChecks();
+        UpdateSelectionStatus();
     }
 
-    /// <summary>Filters display rows while keeping checked identities outside the visible subset.</summary>
+    /// <summary>Applies native search input through the shared retained projection.</summary>
+    /// <param name="sender">The common browser toolbar.</param><param name="args">The changed query.</param>
+    private void OnSearchChanged(object? sender, EventArgs args) => ApplyFilter();
+
+    /// <summary>Combines domain checkbox predicates with the same search projection.</summary>
+    /// <param name="sender">One contextual archive filter.</param><param name="args">Its new native check state.</param>
+    private void OnFilterChanged(object sender, RoutedEventArgs args) => ApplyFilter();
+
+    /// <summary>Refreshes visibility without changing the existing export-check owner or focused preview.</summary>
+    /// <param name="sender">The retained kind-selection model.</param>
+    /// <param name="args">The completed selection change.</param>
+    private void OnAssetTypesChanged(object? sender, EventArgs args)
+    {
+        if (!_updatingSelection) ApplyFilter();
+    }
+
+    /// <summary>Filters existing tile objects while retaining hidden checks, focused preview and the shared layout state.</summary>
     private void ApplyFilter()
     {
+        if (_disposed) return;
+        var readableOnly = _readableOnly.IsChecked == true;
+        var renamedOnly = _renamedOnly.IsChecked == true;
         _updatingSelection = true;
         try
         {
-            _list.Items.Clear();
-            if (_source is not null)
-                foreach (var entry in _source.Catalog)
-                {
-                    if (!entry.OriginalPath.Contains(_filter.Text, StringComparison.OrdinalIgnoreCase) &&
-                        !entry.Reference.Path.Contains(_filter.Text, StringComparison.OrdinalIgnoreCase)) continue;
-                    var row = new ArchiveRow(entry, $"{entry.OriginalPath}\n{entry.Reference.Path} · {entry.Length:N0} B");
-                    _list.Items.Add(row);
-                    if (_selection?.GetState(entry) == true) _list.SelectedItems.Add(row);
-                }
+            _filter.SetFilter(_toolbar.Query, tile => _assetTypes.IsSelected(tile.KindId) && (!readableOnly || tile.Entry.CanRead) &&
+                (!renamedOnly || tile.Entry.HasConflictingPath));
+            _gallery.ItemsView.SelectedItem = _focused is { } entry && _tiles.TryGetValue(entry, out var focused) &&
+                _filter.VisibleItems.Contains(focused) ? focused : null;
         }
         finally { _updatingSelection = false; }
         UpdateSelectionStatus();
     }
 
-    /// <summary>Updates explicit export choices; keyboard selection also establishes preview focus.</summary>
+    /// <summary>Checks the visible original records in one existing-controller batch without selecting a preview.</summary>
+    private void CheckVisible()
+    {
+        if (CurrentSelectionSnapshot() is not { } snapshot) return;
+        _selection!.Apply(snapshot, _filter.VisibleItems.Select(tile => new AssetCheckChange<CabinetCatalogEntry>(tile.Entry, true)));
+    }
+
+    /// <summary>Uses native keyboard or pointer row selection only for preview focus; checks have a separate binding.</summary>
+    /// <param name="sender">The shared gallery's native single-selection surface.</param><param name="args">Its selection notification.</param>
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs args)
     {
-        if (_updatingSelection || CurrentSelectionSnapshot() is not { } snapshot) return;
-        var changes = args.RemovedItems.Cast<ArchiveRow>()
-            .Select(row => new AssetCheckChange<CabinetCatalogEntry>(row.Entry, false))
-            .Concat(args.AddedItems.Cast<ArchiveRow>()
-                .Select(row => new AssetCheckChange<CabinetCatalogEntry>(row.Entry, true))).ToArray();
-        // A delayed native event from the previous catalog must not check or focus an old record.
-        if (changes.Any(change => !_selection!.ContainsNode(change.Node))) return;
-        _selection!.Apply(snapshot, changes);
-        if (args.AddedItems.LastOrDefault() is ArchiveRow focused) Focus(focused.Entry);
+        if (_disposed || _updatingSelection || _filter.IsUpdating || CurrentSelectionSnapshot() is null ||
+            _gallery.ItemsView.SelectedItem is not ArchiveGalleryItem tile ||
+            !_tiles.TryGetValue(tile.Entry, out var current) || !ReferenceEquals(current, tile)) return;
+        Focus(tile.Entry);
+    }
+
+    /// <summary>Adds exact cabinet record automation identity while the shared control supplies accessible metadata and recycling.</summary>
+    /// <param name="sender">The retained native gallery.</param><param name="args">The current or recycled container.</param>
+    private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.InRecycleQueue) args.ItemContainer.ClearValue(AutomationProperties.AutomationIdProperty);
+        else if (!_disposed && args.Item is ArchiveGalleryItem tile && _tiles.TryGetValue(tile.Entry, out var current) &&
+                 ReferenceEquals(current, tile))
+            AutomationProperties.SetAutomationId(args.ItemContainer, "Archive." + tile.Entry.Reference.Path);
+    }
+
+    /// <summary>Queues bounded artwork and media metadata only for a realized record in the current source snapshot.</summary>
+    /// <param name="sender">The retained shared gallery.</param>
+    /// <param name="tile">The realized tile whose source identity must still belong to this catalog.</param>
+    private void OnThumbnailRequested(object? sender, ThumbnailTile tile)
+    {
+        if (_disposed || tile is not ArchiveGalleryItem item || !item.CanRequestThumbnail ||
+            CurrentSelectionSnapshot() is not { } snapshot ||
+            !_tiles.TryGetValue(item.Entry, out var current) || !ReferenceEquals(current, item)) return;
+        try { (_thumbnails ?? CreateThumbnailLoader(snapshot)).Request(item); }
+        catch (Exception error)
+        {
+            if (!_disposed && ReferenceEquals(snapshot, CurrentSelectionSnapshot()))
+                UiText.SetValue(_previewStatus, TextBlock.TextProperty, error.Message);
+        }
+    }
+
+    /// <summary>Creates one bounded shared worker borrowing an explicitly retained cabinet source.</summary>
+    /// <param name="snapshot">The exact current catalog snapshot captured before loader construction.</param>
+    /// <returns>A newly configured loader that never waits for an older source's worker on the UI thread.</returns>
+    /// <exception cref="InvalidOperationException">The supplied source no longer owns this archive catalog.</exception>
+    private ThumbnailLoader<AssetReference> CreateThumbnailLoader(BrowserSnapshot snapshot)
+    {
+        if (!ReferenceEquals(snapshot, CurrentSelectionSnapshot()) || snapshot.Source is not InstallShieldAssetSource source)
+            throw new InvalidOperationException("The thumbnail source is no longer the current cabinet.");
+        var lease = snapshot.AcquireLease();
+        ThumbnailLoader<AssetReference>? loader = null;
+        try
+        {
+            var scale = XamlRoot is { RasterizationScale: > 0 } root ? root.RasterizationScale : 1.0;
+            var producer = new ArchiveThumbnailProducer(source, _thumbnailCache!);
+            loader = new ThumbnailLoader<AssetReference>(DispatcherQueue,
+                Math.Max(1, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale)), scale);
+            // This new loader has no prior worker, so BeginSession has nothing to synchronously drain.
+            loader.BeginContentSession(producer.Produce, snapshot.CancellationToken);
+            _thumbnailLease = lease;
+            _thumbnails = loader;
+            return loader;
+        }
+        catch
+        {
+            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, RetireThumbnailOwnerAsync(loader, lease));
+            throw;
+        }
+    }
+
+    /// <summary>Detaches a source immediately while its shared worker drains asynchronously under the captured lease.</summary>
+    private void RetireThumbnails()
+    {
+        var loader = _thumbnails;
+        var lease = _thumbnailLease;
+        _thumbnails = null;
+        _thumbnailLease = null;
+        if (loader is not null || lease is not null)
+            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, RetireThumbnailOwnerAsync(loader, lease));
+    }
+
+    /// <summary>Releases source ownership only after the detached worker stops using its decoder and cache.</summary>
+    /// <param name="loader">The detached shared worker, or null if construction failed before creating one.</param>
+    /// <param name="lease">The source retained through worker completion.</param>
+    /// <returns>Completion including independently preserved worker and source cleanup failures.</returns>
+    private static async Task RetireThumbnailOwnerAsync(ThumbnailLoader<AssetReference>? loader, BrowserLease? lease)
+    {
+        Exception? failure = null;
+        try { if (loader is not null) await loader.DisposeAsync(); }
+        catch (Exception error) { failure = error; }
+        try { if (lease is not null) await lease.DisposeAsync(); }
+        catch (Exception error)
+        {
+            failure = failure is null ? error : new AggregateException(
+                "Archive thumbnail worker and source cleanup both failed.", failure, error);
+        }
+        if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
     }
 
     /// <summary>Shows selected counts independently of the current filter or focused preview row.</summary>
     private void UpdateSelectionStatus()
     {
         var count = _selection?.SelectedCount ?? 0;
-        UiText.Bind(_summary, TextBlock.TextProperty, "Archive.Counts", _list.Items.Count, _source?.Catalog.Count ?? 0, count);
-        _export.IsEnabled = !_disposed && count > 0 && _exportWork is null;
+        UiText.Bind(_summary, TextBlock.TextProperty, "Archive.Counts", _filter.VisibleItems.Count, _source?.Catalog.Count ?? 0, count);
+        _export.IsEnabled = !_disposed && count > 0 && _exportPicker == ArchiveExportPickerState.Idle && _exportJobs?.IsRunning != true;
     }
 
     /// <summary>Shows original identity and its planned export destination before attempting any preview.</summary>
+    /// <param name="entry">The exact current catalog occurrence, independent of checked exports and visibility filters.</param>
     private void Focus(CabinetCatalogEntry entry)
     {
-        if (CurrentSelectionSnapshot() is null || _selection?.ContainsNode(entry) != true ||
+        if (CurrentSelectionSnapshot() is not { } snapshot || _selection?.ContainsNode(entry) != true ||
             ReferenceEquals(_focused, entry)) return;
         _focused = entry;
-        UiText.Bind(_details, TextBlock.TextProperty, "Archive.Details", entry.OriginalPath, entry.Reference.Path, entry.Volume,
-            entry.Offset, entry.Length, entry.StoredLength, entry.ExportPath,
-            entry.HasConflictingPath ? new UiTextArgument("Archive.Collision") : (object)string.Empty);
+        _details.SetDocument(ArchiveDetailsPresentation.Create(entry, snapshot, snapshot.Generation),
+            sourceCancellation: snapshot.CancellationToken);
         if (_preview.Visibility == Visibility.Visible) Track(PreviewAsync(entry));
     }
 
-    /// <summary>Cancels obsolete reads and releases player/image state without affecting export selection.</summary>
+    /// <summary>Cancels obsolete reads, hides contextual image controls and releases preview state without affecting export selection.</summary>
     private void ClearPreview()
     {
         _previewVersion++;
@@ -245,6 +479,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             try { ReleaseWavePreview(); }
             finally
             {
+                _image.Visibility = Visibility.Collapsed;
                 _image.Clear();
                 UiText.SetValue(_previewStatus, TextBlock.TextProperty, string.Empty);
             }
@@ -261,7 +496,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Prepares one bounded original and retains a WAVE file with its source lease for stock native playback.</summary>
+    /// <summary>Prepares a bounded image or Windows-first media input under the shared session and original source lease.</summary>
+    /// <param name="entry">The exact focused cabinet record; checks remain independent from preview.</param>
     private async Task PreviewAsync(CabinetCatalogEntry entry)
     {
         var selection = _selection;
@@ -277,7 +513,9 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             return;
         }
         CabinetEntryMaterialization? materialized = null;
-        using var work = CancellationTokenSource.CreateLinkedTokenSource(lease.Snapshot.CancellationToken);
+        PreparedMediaInput? preparedMedia = null;
+        var sourceToken = snapshot.CancellationToken;
+        using var work = CancellationTokenSource.CreateLinkedTokenSource(sourceToken);
         _previewWork = work;
         var token = work.Token;
         try
@@ -287,42 +525,43 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.Loading");
             materialized = await CabinetEntryMaterialization.CreateAsync(source, entry.Reference, token);
             var preparedPath = materialized.FilePath;
-            var result = await Task.Run(() =>
-            {
-                token.ThrowIfCancellationRequested();
-                var bytes = File.ReadAllBytes(preparedPath);
-                if (WaveFile.IsWave(bytes))
-                {
-                    _ = WaveFile.Read(bytes);
-                    return (Wave: true, Image: (AweMultitool.Core.Formats.Canvas.CanvasImage?)null);
-                }
-                var info = LooseImageFile.Identify(preparedPath);
-                if (info is null) throw new LocalizedPreviewException("Archive.NoPreview");
-                if (info.Width <= 0 || info.Height <= 0 || (long)info.Width * info.Height > MaximumPreviewPixels)
-                    throw new LocalizedPreviewException("Archive.PixelLimit");
-                token.ThrowIfCancellationRequested();
-                return (Wave: false, Image: LooseImageFile.Decode(preparedPath));
-            }, token);
+            var result = await AweOperations.PrepareArchivePreviewAsync(
+                new ArchivePreviewRequest(preparedPath, MaximumPreviewPixels, PrepareMediaAsync), token);
             token.ThrowIfCancellationRequested();
             if (_disposed || version != _previewVersion || !ReferenceEquals(selection, _selection) ||
-                !_workspace!.Session.IsCurrent(lease.Snapshot)) return;
-            if (result.Wave)
+                !_workspace!.Session.IsCurrent(snapshot)) return;
+            if (result.MediaMetadata is { } inspectedMetadata)
             {
-                var sourceToken = lease.Snapshot.CancellationToken;
-                var preparedFile = materialized;
-                var preparedLease = lease;
+                // WAVE inspection intentionally keeps its existing reader and independent waveform factory.
+                // Other media has already prepared the actual owning input through the inspector callback.
+                if (preparedMedia is null) await PrepareMediaAsync(preparedPath, token);
+                token.ThrowIfCancellationRequested();
+                if (_disposed || version != _previewVersion || !ReferenceEquals(selection, _selection) ||
+                    !_workspace.Session.IsCurrent(snapshot)) return;
+                var metadata = result.Wave ? inspectedMetadata : preparedMedia!.MediaMetadata ?? inspectedMetadata;
+                if (_tiles.TryGetValue(entry, out var tile)) tile.SetPreviewMetadata(metadata);
                 try
                 {
+                    if (result.Waveform is { } waveform)
+                        preparedMedia!.WithWaveformSource(waveform, WavePcmSourceAdapter.CreateCacheRequest(preparedPath));
+                    _playback.IsAudioOnly = metadata.VideoTrackCount == 0;
+                    _playback.ShowAudioWaveform = _playback.IsAudioOnly && result.Waveform is not null;
+                    Grid.SetRow(_playback, _playback.IsAudioOnly ? 1 : 2);
                     _playback.Visibility = Visibility.Visible;
-                    await _media.ReplaceAsync(_ =>
+                    await _media.ReplaceAsync(prepareToken =>
                     {
-                        var prepared = PreparedMediaInput.FromFile(preparedFile.FilePath, preparedFile, preparedLease);
-                        materialized = null;
-                        lease = null;
+                        prepareToken.ThrowIfCancellationRequested();
+                        token.ThrowIfCancellationRequested();
+                        var prepared = preparedMedia ?? throw new InvalidOperationException("Archive media input was already transferred.");
+                        preparedMedia = null;
                         return Task.FromResult(prepared);
                     }, cancellationToken: sourceToken);
                     if (!_disposed && version == _previewVersion && !_playbackFailed)
-                        UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.WaveReady");
+                    {
+                        var readyKey = metadata.VideoTrackCount > 0 ? "Archive.VideoReady" : "Archive.AudioReady";
+                        if (result.Wave) readyKey = "Archive.WaveReady";
+                        UiText.Bind(_previewStatus, TextBlock.TextProperty, readyKey);
+                    }
                 }
                 catch
                 {
@@ -333,6 +572,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             else if (result.Image is { } image)
             {
                 _image.SetSource(BitmapHelper.CreateFromRgba(image.Width, image.Height, image.Rgba));
+                _image.Visibility = Visibility.Visible;
                 UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.ImageReady", image.Width, image.Height);
             }
         }
@@ -344,48 +584,94 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         finally
         {
             if (ReferenceEquals(_previewWork, work)) _previewWork = null;
-            try { if (materialized is not null) await materialized.DisposeAsync(); }
-            finally { if (lease is not null) await lease.DisposeAsync(); }
+            try { if (preparedMedia is not null) await preparedMedia.DisposeAsync(); }
+            finally
+            {
+                try { if (materialized is not null) await materialized.DisposeAsync(); }
+                finally { if (lease is not null) await lease.DisposeAsync(); }
+            }
+        }
+
+        // Transfers prepared bytes and their exact source lease before the owning factory can fail or cancel.
+        // The operation callback runs away from the UI; only this completed preview task publishes its result.
+        async Task<MediaFileMetadata> PrepareMediaAsync(string path, CancellationToken preparationToken)
+        {
+            var originalName = Path.GetFileName(entry.OriginalPath);
+            if (string.IsNullOrWhiteSpace(originalName)) originalName = Path.GetFileName(entry.ExportPath);
+            var input = new MediaDecoderInput(path, originalName, entry.Reference);
+            var inputOwner = new MediaInputOwner(
+                materialized ?? throw new InvalidOperationException("Archive media bytes were already transferred."),
+                lease ?? throw new InvalidOperationException("Archive source lease was already transferred."));
+            materialized = null;
+            lease = null;
+            preparedMedia = await WindowsFirstMediaInput.CreateAsync(input, inputOwner, _mediaDecoders, preparationToken);
+            return preparedMedia.MediaMetadata ?? throw new InvalidDataException("Prepared archive media has no admitted track metadata.");
         }
     }
 
-    /// <summary>Captures selected identities and source ownership before the output picker opens.</summary>
+    /// <summary>Captures cabinet identities before the picker and transfers their source lease to the shared typed export owner.</summary>
+    /// <returns>Completion after picker dismissal or the admitted job and its source retirement.</returns>
+    /// <remarks>Source navigation does not cancel the captured export. Expected per-file failures remain typed results.</remarks>
     private async Task ExportAsync()
     {
-        if (_exportWork is not null || _selection is not { SelectedCount: > 0 } selection) return;
-        await using var lease = _workspace?.Session.AcquireCurrent();
-        if (lease?.Snapshot.Source is not InstallShieldAssetSource source || !ReferenceEquals(source, _source) ||
-            !ReferenceEquals(lease.Snapshot, selection.Snapshot)) return;
-        var entries = selection.CaptureSelected(lease.Snapshot);
-        using var work = new CancellationTokenSource();
-        _exportWork = work;
-        UpdateSelectionStatus();
-        _cancelExport.IsEnabled = true;
+        if (_disposed || _workflowContext is not { } context || context.IsClosing ||
+            _exportPicker != ArchiveExportPickerState.Idle || _exportJobs is not { IsRunning: false } export ||
+            _selection is not { SelectedCount: > 0 } selection) return;
+        BrowserLease? lease = _workspace?.Session.AcquireCurrent();
         try
         {
-            var output = await TabChrome.PickFolderAsync();
-            if (output is null) return;
-            var complete = 0;
-            var failures = new List<string>();
-            foreach (var reference in entries)
+            if (lease?.Snapshot.Source is not InstallShieldAssetSource source || !ReferenceEquals(source, _source) ||
+                !ReferenceEquals(lease.Snapshot, selection.Snapshot)) return;
+            var entries = selection.CaptureSelected(lease.Snapshot);
+            _exportPicker = ArchiveExportPickerState.Choosing;
+            UpdateSelectionStatus();
+            _cancelExport.IsEnabled = true;
+            _cancelExport.Visibility = Visibility.Visible;
+            var output = await context.Window.PickFolderAsync();
+            if (output is null || _disposed || context.IsClosing) return;
+            if (_exportPicker == ArchiveExportPickerState.Canceled)
             {
-                work.Token.ThrowIfCancellationRequested();
-                try { await CabinetExportService.ExportAsync(source, reference, output, work.Token); complete++; }
-                catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
-                { failures.Add(reference.Path + ": " + ex.Message); }
-                if (!_disposed) UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportProgress", source.DisplayName, complete, entries.Count, failures.Count);
+                UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportCanceled");
+                return;
             }
-            if (!_disposed && failures.Count > 0) UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportFailures", source.DisplayName, complete, entries.Count, failures.Count, string.Join("\n", failures.Take(5)));
+            var request = new SequentialOperationRequest<CabinetExportItemRequest, CabinetExportItemResult>(
+                entries.Select(reference => new CabinetExportItemRequest(source, reference, output)));
+            var execution = export.RunAsync(request, ArchiveExportStatus.Create(source.DisplayName), inputOwner: lease,
+                cancellationToken: CancellationToken.None);
+            lease = null;
+            _exportPicker = ArchiveExportPickerState.Idle;
+            var presentation = await execution;
+            // Typed per-file errors are already in the terminal caption. Processing, display,
+            // cancellation and cleanup errors still require observation after owned retirement.
+            presentation.ThrowIfUnreportedFailure();
         }
-        catch (OperationCanceledException) when (work.IsCancellationRequested)
-        { if (!_disposed) UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportCanceled"); }
-        catch (Exception ex) { if (!_disposed) UiText.SetValue(_exportStatus, TextBlock.TextProperty, ex.Message); }
+        catch (Exception ex)
+        {
+            if (!_disposed) UiText.SetValue(_exportStatus, TextBlock.TextProperty, ex.Message);
+            else System.Diagnostics.Trace.TraceWarning("Archive export retirement failed: {0}", ex);
+        }
         finally
         {
-            _exportWork = null;
-            _cancelExport.IsEnabled = false;
-            UpdateSelectionStatus();
+            try { if (lease is not null) await lease.DisposeAsync(); }
+            finally
+            {
+                _exportPicker = ArchiveExportPickerState.Idle;
+                if (!_disposed)
+                {
+                    _cancelExport.IsEnabled = export.IsRunning;
+                    if (!export.IsRunning) _cancelExport.Visibility = Visibility.Collapsed;
+                    UpdateSelectionStatus();
+                }
+            }
         }
+    }
+
+    /// <summary>Cancels a pending destination choice or delegates admitted work cancellation to its shared owner.</summary>
+    private void CancelExport()
+    {
+        if (_exportPicker == ArchiveExportPickerState.Choosing)
+            _exportPicker = ArchiveExportPickerState.Canceled;
+        _exportJobs?.Cancel();
     }
 
     /// <summary>Reports platform playback failure beside the selected archive record.</summary>
@@ -405,15 +691,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
                                       ObjectDisposedException or System.Runtime.InteropServices.COMException)
         {
-            System.Diagnostics.Trace.TraceWarning("Archive WAVE preview cleanup failed: {0}", ex.Message);
+            System.Diagnostics.Trace.TraceWarning("Archive media preview cleanup failed: {0}", ex.Message);
         }
-    }
-
-    /// <summary>Stores display text as data so ListView virtualizes its visual containers.</summary>
-    private sealed record ArchiveRow(CabinetCatalogEntry Entry, string Label)
-    {
-        /// <summary>Supplies the two-line original-path/identity label to the default item template.</summary>
-        public override string ToString() => Label;
     }
 
     /// <summary>Retires owned work, awaits temporary-file cleanup, and releases the player.</summary>
@@ -425,6 +704,21 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _toolbar.SearchChanged -= OnSearchChanged;
+        _toolbar.SettingsFailed -= OnViewSettingsFailed;
+        _cacheActions.Failed -= OnThumbnailCacheFailed;
+        _assetTypes.Changed -= OnAssetTypesChanged;
+        _typeFilters.Dispose();
+        _readableOnly.Checked -= OnFilterChanged;
+        _readableOnly.Unchecked -= OnFilterChanged;
+        _renamedOnly.Checked -= OnFilterChanged;
+        _renamedOnly.Unchecked -= OnFilterChanged;
+        _gallery.ItemsView.SelectionChanged -= OnSelectionChanged;
+        _gallery.ItemsView.ContainerContentChanging -= OnContainerContentChanging;
+        _gallery.ThumbnailRequested -= OnThumbnailRequested;
+        if (_localization is not null) _localization.Language.Changed -= OnDisplayLanguageChanged;
+        var toolbarDisposal = Task.WhenAll(_toolbar.DisposeAsync().AsTask(), _cacheActions.DisposeAsync().AsTask());
+        RetireThumbnails();
         if (_workspace is not null) _workspace.Changed -= OnSourceChanged;
         if (_selection is not null) _selection.Changed -= OnChecksChanged;
         _media.Failed -= OnPlaybackFailed;
@@ -434,13 +728,50 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             var mediaDisposal = _media.DisposeAsync();
             try
             {
-                try { if (_exportWork is { } exportWork) await exportWork.CancelAsync(); }
-                finally { await Task.WhenAll(_pending); }
+                if (_exportPicker == ArchiveExportPickerState.Choosing)
+                    _exportPicker = ArchiveExportPickerState.Canceled;
+                var exportDisposal = _exportJobs?.DisposeAsync() ?? ValueTask.CompletedTask;
+                try { await Task.WhenAll(_pending.Append(_thumbnailRetirement)); }
+                finally { await exportDisposal; }
             }
             finally
             {
                 try { await mediaDisposal; }
-                finally { _playback.Dispose(); }
+                finally
+                {
+                    try { _playback.Dispose(); }
+                    finally
+                    {
+                        try
+                        {
+                            try { _browserWorkspace.Dispose(); }
+                            finally
+                            {
+                                try { _details.Dispose(); }
+                                finally { await toolbarDisposal; }
+                            }
+                        }
+                        finally
+                        {
+                            try { _gallery.Dispose(); }
+                            finally
+                            {
+                                try { _filter.Dispose(); }
+                                finally
+                                {
+                                    _tiles.Clear();
+                                    _selection = null;
+                                    _focused = null;
+                                    _source = null;
+                                    _workspace = null;
+                                    _thumbnailCache = null;
+                                    _localization = null;
+                                    _workflowContext = null;
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

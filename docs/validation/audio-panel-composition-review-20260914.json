@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-09-14",
+  "baselineCommit": "a06dc5e9b538417a158ba187cd7c6b4b26167ece",
+  "scope": "AWE Audio adoption of actual shared CollapsiblePanel chrome and deterministic PanelWidthClamp disposal; three changed methods only. Existing audio decode, source ownership, list checks, native playback and export behavior are retained.",
+  "variables": {
+    "T": "Formatted panel-command/title characters.",
+    "G": "Existing catalog groups retired.",
+    "P": "Existing retained pending tasks joined."
+  },
+  "files": [
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "sha256": "cc5c80b194045c39ab0d84a45a9e51d98d7735f17a0a35a442c372ca5f759312",
+      "bytes": 37685
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml",
+      "sha256": "9b81544809a58e6c9dc8bf4a66a0bb0a2526250d913f77a359b4be0a24912ddc",
+      "bytes": 11352
+    }
+  ],
+  "parserHasError": true,
+  "parserLimit": "Existing C# collection expressions are not fully accepted by this tree-sitter grammar; reviewed declarations were individually inspected. SDK is authoritative.",
+  "callables": [
+    {
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 94,
+      "sourceSha256": "7d505986fc7099ee73d69d37bce1746d3794b74ff48e3bc3e1241783ef323e5d",
+      "reviewStatus": "reviewed source; runtime pending",
+      "time": "O(1) local composition plus O(T) shared command strings, native XAML/localization/controller costs",
+      "auxiliarySpace": "O(T) strings plus two fixed panel attachments; source/player borrowed",
+      "assumptions": "Existing adapter logic is retained; only shared side-panel initialization and retained/disposable clamp ownership change. UI thread; external callbacks and I/O are not constant-time."
+    },
+    {
+      "name": "DisposeCoreAsync",
+      "kind": "method_declaration",
+      "line": 128,
+      "sourceSha256": "7ded21ff128a0a862c4880c6a458f2e0393817ca93850338b927d7ef7fb27766",
+      "reviewStatus": "reviewed source; runtime pending",
+      "time": "O(G + P) local group/task traversal plus existing scan/recovery/export/native-media/preferences drain and shared panel disposal",
+      "auxiliarySpace": "O(P) task joining plus existing teardown allocation; content/source release costs external",
+      "assumptions": "Existing adapter logic is retained; only shared side-panel initialization and retained/disposable clamp ownership change. UI thread; external callbacks and I/O are not constant-time."
+    },
+    {
+      "name": "OnLoaded",
+      "kind": "method_declaration",
+      "line": 209,
+      "sourceSha256": "1d34cc8e991f0cc79b67b07a180c9e7aa22c9874ed2dfa4b4a745319a5957ad1",
+      "reviewStatus": "reviewed source; runtime pending",
+      "time": "O(1) local setup plus bounded preferences read, gallery projection/localization, native layout subscription and existing source scan",
+      "auxiliarySpace": "O(1) local plus preferences, gallery and source work retained by existing owners",
+      "assumptions": "Existing adapter logic is retained; only shared side-panel initialization and retained/disposable clamp ownership change. UI thread; external callbacks and I/O are not constant-time."
+    }
+  ],
+  "unchangedAnonymousCallbacks": [
+    {
+      "location": "OnLoaded",
+      "body": "path => FolderText.Text = path",
+      "cost": "O(path length) native TextBox copy/notifications; body unchanged."
+    }
+  ],
+  "ownership": "The two side controls retain existing native content, selection and session widths/collapse state. AudioPlayback remains outside both side panels. Language refresh does not replace the panel controls; no layout preferences are saved. Dispose detaches panel and clamp handlers before existing async owner drain.",
+  "runtime": "Pending committed-source build and consumer checks. This source review makes no parity or release claim."
+}

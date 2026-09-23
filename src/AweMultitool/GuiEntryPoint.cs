@@ -11,10 +11,12 @@ namespace AweMultitool;
 /// </summary>
 internal static class GuiEntryPoint
 {
-    internal static int Run(string[] args)
+    internal static int Run(string[] args, Core.CommandLine.ViewerParityOptions? parity = null)
     {
         // A bare folder or archive path becomes the Explore source at startup.
-        App.StartupSource = Array.Find(args, static a => Directory.Exists(a) || File.Exists(a));
+        App.ViewerParity = parity;
+        App.ViewerParityStartupFailed = false;
+        App.StartupSource = parity is null ? Array.Find(args, static a => Directory.Exists(a) || File.Exists(a)) : null;
 
         AppDomain.CurrentDomain.UnhandledException += static (_, e) =>
             Console.WriteLine($"[AweMultitool] Fatal: {e.ExceptionObject}");
@@ -36,7 +38,9 @@ internal static class GuiEntryPoint
             _ = new App();
         });
 
-        return 0;
+        // Application.Start returns after ordered window closure. Zero is an interactive exit,
+        // never an assertion of native rendering, source correspondence, or visual parity.
+        return parity is not null && App.ViewerParityStartupFailed ? 1 : 0;
     }
 }
 #endif

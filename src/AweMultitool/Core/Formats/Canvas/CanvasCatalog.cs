@@ -2,6 +2,7 @@ using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Images;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Omt;
+using Slfx77.Multitool.Core.IO;
 
 namespace AweMultitool.Core.Formats.Canvas;
 
@@ -14,14 +15,10 @@ public static class CanvasCatalog
     /// <summary>
     ///     Lists every container holding canvases, plus the loose files, without decoding any pixels.
     /// </summary>
-    /// <remarks>
-    ///     Header facts are filled in during this pass, while each container's bytes are already in hand.
-    ///     A canvas header is ~30 bytes, so probing all 1614 costs nothing next to the read that was
-    ///     happening anyway — and it is what lets a browser show dimensions and depth without decoding.
-    /// </remarks>
     public static IReadOnlyList<CanvasSource> Scan(
         string openedRoot, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var root = GameTextureLibrary.FindInstalledRoot(openedRoot);
         var sources = new List<CanvasSource>();
 
@@ -34,16 +31,8 @@ public static class CanvasCatalog
             IReadOnlyList<CanvasRef> live;
             try
             {
-                // Sniff the eight-byte signature before committing to the payload. The sweep walks the
-                // whole install, so a non-OMT file that happens to carry the extension used to be read
-                // in full only to be discarded; OmtFile already offers a path overload that reads the
-                // header alone, so this is reuse rather than a new primitive.
-                if (!OmtFile.IsOmt(file))
-                {
-                    continue;
-                }
-
-                live = ReadLive(file, File.ReadAllBytes(file));
+                using var source = File.OpenRead(file);
+                live = ReadLive(file, source, cancellationToken);
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException)
             {
@@ -80,22 +69,40 @@ public static class CanvasCatalog
             });
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return sources;
     }
 
-    /// <summary>Lists the <c>Canv</c> chunks a container's directory names.</summary>
-    public static IReadOnlyList<CanvasRef> ReadLive(string omtPath, ReadOnlySpan<byte> data)
+    /// <summary>Lists named canvas chunks and their header facts without decoding pixels.</summary>
+    public static IReadOnlyList<CanvasRef> ReadLive(string omtPath, ReadOnlySpan<byte> data) =>
+        ReadLive(omtPath, new BorrowedBinaryReader(data));
+
+    /// <summary>Indexes canvas headers through one borrowed container without loading unrelated payloads.</summary>
+    /// <param name="omtPath">The original path retained in each occurrence identity.</param>
+    /// <param name="stream">The readable, seekable container at its current position; it remains open and its position is restored.</param>
+    /// <param name="cancellationToken">Cancels directory and per-canvas metadata reads.</param>
+    /// <returns>The same ordered names, identifiers, offsets and nullable header facts as the span overload.</returns>
+    public static IReadOnlyList<CanvasRef> ReadLive(string omtPath, Stream stream,
+        CancellationToken cancellationToken = default)
+    {
+        var reader = new BorrowedBinaryReader(stream, cancellationToken);
+        var incomingPosition = stream.Position;
+        try { return ReadLive(omtPath, reader); }
+        finally { stream.Position = incomingPosition; }
+    }
+
+    /// <summary>Projects directory occurrences from bounded metadata while leaving pixel bodies in their source.</summary>
+    /// <param name="omtPath">The source path used by each canvas reference.</param>
+    /// <param name="reader">The borrowed complete container.</param>
+    /// <returns>Live canvas references in directory order, including malformed headers with null metadata.</returns>
+    private static List<CanvasRef> ReadLive(string omtPath, BorrowedBinaryReader reader)
     {
         var found = new List<CanvasRef>();
-
-        foreach (var entry in OmtFile.GetFileList(data))
+        foreach (var entry in OmtFile.ReadCore(reader).Entries)
         {
-            if (entry.Directory != OmtFile.CanvasType)
-            {
-                continue;
-            }
-
-            var payload = data.Slice((int)entry.Offset, (int)entry.Size);
+            reader.CheckCancellation();
+            if (entry.Directory != OmtFile.CanvasType) continue;
+            var payload = reader.Slice(entry.Offset, entry.Size);
             found.Add(new CanvasRef
             {
                 Origin = CanvasOrigin.LiveChunk,
@@ -107,29 +114,41 @@ public static class CanvasCatalog
                 Info = OmCvDecoder.TryReadInfo(payload, out var info) ? info : null
             });
         }
-
+        reader.CheckCancellation();
         return found;
     }
 
-    /// <summary>
-    ///     Carves a container's free space and keeps what decoded as a canvas.
-    /// </summary>
-    /// <remarks>
-    ///     Expensive relative to reading a directory — the carver byte-walks every unreferenced range —
-    ///     so call this per container when one is opened, never across the whole install during a scan.
-    /// </remarks>
-    public static IReadOnlyList<CanvasRef> Recover(string omtPath, ReadOnlySpan<byte> data)
+    /// <summary>Carves a container's unreferenced ranges and keeps successfully decoded canvases.</summary>
+    /// <remarks>Call on demand for an opened container; carving validates the mixed-asset recovery boundaries.</remarks>
+    public static IReadOnlyList<CanvasRef> Recover(string omtPath, ReadOnlySpan<byte> data) =>
+        Recover(omtPath, new BorrowedBinaryReader(data));
+
+    /// <summary>Recovers canvas metadata through bounded reads without buffering the container.</summary>
+    /// <param name="omtPath">The original path retained in recovered occurrence identities.</param>
+    /// <param name="stream">The borrowed readable, seekable container; the incoming position is restored and ownership remains with the caller.</param>
+    /// <param name="cancellationToken">Cancels scanning, candidate decoding and duplicate detection.</param>
+    /// <returns>Recovered references with the same order, names, header facts and duplicate flags as the span overload.</returns>
+    public static IReadOnlyList<CanvasRef> Recover(string omtPath, Stream stream,
+        CancellationToken cancellationToken = default)
+    {
+        var reader = new BorrowedBinaryReader(stream, cancellationToken);
+        var incomingPosition = stream.Position;
+        try { return Recover(omtPath, reader); }
+        finally { stream.Position = incomingPosition; }
+    }
+
+    /// <summary>Projects the common mixed-asset recovery results without retaining source bytes.</summary>
+    /// <param name="omtPath">The original source path.</param>
+    /// <param name="reader">The bounded borrowed container.</param>
+    /// <returns>Canvas references retaining recovery occurrence identity and duplicate status.</returns>
+    private static List<CanvasRef> Recover(string omtPath, BorrowedBinaryReader reader)
     {
         var found = new List<CanvasRef>();
-
-        foreach (var asset in OmtCarver.Carve(data))
+        foreach (var asset in OmtCarver.Carve(reader))
         {
-            if (asset.Kind != CarvedKind.Canvas)
-            {
-                continue;
-            }
-
-            var payload = data.Slice(asset.Offset, asset.Length);
+            reader.CheckCancellation();
+            if (asset.Kind != CarvedKind.Canvas) continue;
+            var payload = reader.Slice(asset.Offset, asset.Length);
             found.Add(new CanvasRef
             {
                 Origin = CanvasOrigin.Recovered,
@@ -141,16 +160,18 @@ public static class CanvasCatalog
                 Info = OmCvDecoder.TryReadInfo(payload, out var info) ? info : null
             });
         }
-
+        reader.CheckCancellation();
         return found;
     }
 
+    /// <summary>Collects and sorts recognized loose images without decoding their pixels.</summary>
     private static List<CanvasRef> ReadLoose(string root, CancellationToken cancellationToken)
     {
         var found = new List<CanvasRef>();
 
         foreach (var file in LooseImageIndex.Enumerate(root, cancellationToken))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             found.Add(DescribeLoose(root, file));
         }
 
@@ -158,6 +179,7 @@ public static class CanvasCatalog
         return found;
     }
 
+    /// <summary>Describes a loose image while retaining its source-relative name and nullable header facts.</summary>
     private static CanvasRef DescribeLoose(string root, string file)
     {
         var length = 0;

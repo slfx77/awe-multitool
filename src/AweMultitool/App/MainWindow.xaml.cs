@@ -4,14 +4,16 @@ using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Settings;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Graphics;
 using System.Globalization;
 using AweMultitool.Core.Browsing;
+using Slfx77.Multitool.Core.Caching;
 using AweMultitool.Core.Localization;
 using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Controls;
+using Slfx77.Multitool.Core.Workflows;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace AweMultitool;
 
@@ -31,32 +33,48 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
     private const int LogicalWidth = 1500;
     private const int LogicalHeight = 940;
+    private static readonly string[] ArchiveHiddenViews = ["maps"];
+    private static readonly string[] StatusPaneIds = ["Scripts", "Levels", "Scenes", "Gen4", "Models", "Textures", "Audio", "Archive"];
     private ThemeLanguageSettings? _sharedSettings;
     private DisplayLanguage _strings => DisplayLanguage;
     private ExploreShell? _shell;
     private SourceToolbar? _sourceToolbar;
     private AppBarButton? _refreshButton;
-    private readonly Dictionary<NavigationViewItem, (string View, string Pane)> _paneItems = [];
     private bool _synchronizingNavigation;
-    private readonly Dictionary<string, string> _selectedPanes = new(StringComparer.Ordinal)
-        { ["data"] = "Scripts", ["maps"] = "Levels", ["assets"] = "Textures" };
     private bool _closed;
-    private Task? _disposeTask;
+    private readonly Slfx77.Multitool.WinUI.Shell.WindowLifetime _lifetime;
+    private readonly WindowWorkflowContext _workflows;
+    private readonly WorkflowStatusController _workflowStatus;
+    private Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics? _nativeGraphics;
+    private Core.Diagnostics.ViewerParityTrace? _parityTrace;
+    private readonly List<Exception> _parityStartupReportingFailures = [];
+    private readonly HashSet<Task> _levelPresentationTasks = [];
+    private readonly List<Exception> _levelPresentationFailures = [];
+    private bool? _levelPresentationActive;
 
     /// <summary>The source session owned by this application window.</summary>
     public ExploreWorkspace Workspace { get; } = new();
 
-    /// <summary>Creates one persistent Explore workspace and the native application navigation.</summary>
+    /// <summary>The window-owned application artwork cache, opened only by background workers.</summary>
+    public ApplicationThumbnailCache ThumbnailCache { get; } = new("AweMultitool");
+
     /// <summary>The display language owned by this window.</summary>
     public DisplayLanguage DisplayLanguage { get; } = new(AweMultitool.Core.Localization.AppStrings.Create);
     /// <summary>The common binding owner for this window's retained controls.</summary>
     public LocalizationController Localization { get; }
 
+    /// <summary>Creates persistent panes and binds them to this window's existing source and presentation owners.</summary>
     public MainWindow()
     {
-        Instance = this;
         Localization = new LocalizationController(DisplayLanguage);
         InitializeComponent();
+        _workflowStatus = new WorkflowStatusController(StatusPaneIds, DispatchStatus, PresentStatus, () => _closed);
+        _workflows = new WindowWorkflowContext(Workspace,
+            new Slfx77.Multitool.WinUI.Workflows.WindowWorkflowServices(this, Localization,
+                SetStatus, SetStatusResource, ReportWorkflowFailure), () => _closed);
+        BindFolderWorkflows();
+        TexturesTabContent.ConfigureThumbnailCache(ThumbnailCache);
+        ModelsTabContent.ConfigureThumbnailCache(ThumbnailCache);
         ApplicationFrame.BindLocalization(Localization);
         AppNavigation.SelectionChanged += OnNavigationSelectionChanged;
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext((FrameworkElement)Content, Localization);
@@ -67,40 +85,88 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
         SizeAndCenter();
         BuildShell(CultureInfo.CurrentUICulture);
-        ArchiveTabContent.Bind(Workspace);
-        UiText.Language.Changed += OnDisplayLanguageChanged;
+        var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("AweMultitool"))!, "workflow.json");
+        ArchiveTabContent.Bind(CreateWorkflowContext("Archive"),
+            new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Archive"), ThumbnailCache);
+        DisplayLanguage.Changed += OnDisplayLanguageChanged;
         RefreshDisplayLanguage();
 
-        Closed += OnClosed;
+        _lifetime = new Slfx77.Multitool.WinUI.Shell.WindowLifetime(this, ApplicationFrame,
+            DisposeCoreAsync, static exception => System.Diagnostics.Trace.TraceError("Window cleanup failed: {0}", exception),
+            () => ModelsTabContent.NativeResourcesRetired && LevelsTabContent.NativeResourcesRetired && _nativeGraphics is null);
         WindowRoot.Loaded += OnLoaded;
     }
 
-    /// <summary>The live window, so tabs can post status without threading a reference through.</summary>
-    public static MainWindow? Instance { get; private set; }
-
-    /// <summary>Updates the shared status line on the window's dispatcher.</summary>
-    /// <param name="text">The current operation or preview status.</param>
-    public void SetStatus(string text)
+    /// <summary>Supplies borrowed window context without starting scans before each retained pane's Loaded setup.</summary>
+    private void BindFolderWorkflows()
     {
-        if (DispatcherQueue.HasThreadAccess)
-        {
-            UiText.SetValue(StatusText, TextBlock.TextProperty, text);
-        }
-        else
-        {
-            DispatcherQueue.TryEnqueue(() => UiText.SetValue(StatusText, TextBlock.TextProperty, text));
-        }
+        ScriptsTabContent.BindWorkflow(CreateWorkflowContext("Scripts"));
+        LevelsTabContent.BindWorkflow(CreateWorkflowContext("Levels"));
+        ScenesTabContent.BindWorkflow(CreateWorkflowContext("Scenes"));
+        Gen4TabContent.BindWorkflow(CreateWorkflowContext("Gen4"));
+        ModelsTabContent.BindWorkflow(CreateWorkflowContext("Models"));
+        TexturesTabContent.BindWorkflow(CreateWorkflowContext("Textures"));
+        AudioTabContent.BindWorkflow(CreateWorkflowContext("Audio"));
     }
 
-    /// <summary>Retains an operation message and arguments so its visible status follows language changes.</summary>
-    public void SetStatusResource(string key, params object?[] arguments)
+    /// <summary>Scopes presentation to one registered pane while borrowing the existing window and source owners.</summary>
+    /// <param name="paneId">The stable identity registered with the retained Explore shell.</param>
+    /// <returns>A context whose asynchronous work can capture narrower source or request authority.</returns>
+    private WindowWorkflowContext CreateWorkflowContext(string paneId) => new(Workspace,
+        CreateStatusServices(paneId, () => !_closed), () => _closed,
+        isCurrent => CreateStatusServices(paneId, isCurrent));
+
+    /// <summary>Separates diagnostic logging from the pane's retained, authority-checked footer message.</summary>
+    /// <param name="paneId">The registered pane that owns the message.</param>
+    /// <param name="isCurrent">Captured source or request validity, rechecked by the shared controller.</param>
+    /// <returns>Borrowed pickers and localization with scoped status and diagnostic-only failure forwarding.</returns>
+    private ScopedWindowWorkflowServices CreateStatusServices(string paneId, Func<bool> isCurrent) =>
+        new ScopedWindowWorkflowServices(_workflows.Window, _workflowStatus.CreateReporter(paneId, isCurrent),
+            LogWorkflowFailure, static exception => WorkflowStatusMessage.Resource("Status.TabChrome.1", exception.Message));
+
+    /// <summary>Reports every observed workflow failure without granting it authority over another pane's footer.</summary>
+    /// <param name="workflow">The existing diagnostic identifier.</param>
+    /// <param name="exception">The original failure.</param>
+    private static void LogWorkflowFailure(string workflow, Exception exception) =>
+        Console.WriteLine($"[AweMultitool] {workflow}: {exception}");
+
+    /// <summary>Reports a workflow failure to this window's console and live localized status.</summary>
+    /// <param name="workflow">The existing application diagnostic label.</param>
+    /// <param name="exception">The original operation failure.</param>
+    /// <exception cref="ArgumentNullException">The failure is null.</exception>
+    private void ReportWorkflowFailure(string workflow, Exception exception)
     {
-        if (DispatcherQueue.HasThreadAccess) UiText.Bind(StatusText, TextBlock.TextProperty, key, arguments);
-        else
-        {
-            var snapshot = (object?[])arguments.Clone();
-            DispatcherQueue.TryEnqueue(() => UiText.Bind(StatusText, TextBlock.TextProperty, key, snapshot));
-        }
+        ArgumentNullException.ThrowIfNull(exception);
+        LogWorkflowFailure(workflow, exception);
+        SetStatusResource("Status.TabChrome.1", exception.Message);
+    }
+
+    /// <summary>Publishes an explicit window command message without attributing it to a pane.</summary>
+    /// <param name="text">The untranslated command status.</param>
+    public void SetStatus(string text) => _workflowStatus.SetWindowMessage(WorkflowStatusMessage.Raw(text));
+
+    /// <summary>Retains an explicit window command's resource key and original values for live localization.</summary>
+    /// <param name="key">The invariant application resource key.</param>
+    /// <param name="arguments">Values copied into the shared retained message.</param>
+    public void SetStatusResource(string key, params object?[] arguments) =>
+        _workflowStatus.SetWindowMessage(WorkflowStatusMessage.Resource(key, arguments));
+
+    /// <summary>Serializes shared status mutation with source publication and native navigation on this window.</summary>
+    /// <param name="action">A publication action that rechecks its captured authority before display.</param>
+    private void DispatchStatus(Action action)
+    {
+        if (_closed) return;
+        if (DispatcherQueue.HasThreadAccess) action();
+        else DispatcherQueue.TryEnqueue(() => { if (!_closed) action(); });
+    }
+
+    /// <summary>Renders the shared controller's current message without selecting, reloading or recreating a pane.</summary>
+    /// <param name="message">The active valid message, or null when the active pane has no status.</param>
+    private void PresentStatus(WorkflowStatusMessage? message)
+    {
+        if (_closed) return;
+        if (message?.ResourceKey is { } key) UiText.Bind(StatusText, TextBlock.TextProperty, key, message.Arguments.ToArray());
+        else UiText.SetValue(StatusText, TextBlock.TextProperty, message?.Text ?? string.Empty);
     }
 
     /// <summary>Centers the initial window within the current display's work area.</summary>
@@ -127,9 +193,100 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             if (_closed) return;
             RefreshDisplayLanguage();
             Workspace.Changed += OnSourceChanged;
-            if (App.StartupSource is { } source) await Workspace.OpenSourceAsync(source);
+            try { InitializeNativePreview(App.ViewerParity); }
+            catch (Exception exception) when (App.ViewerParity is null)
+            {
+                // Partial configuration remains owned by the mounted view and window until ordered cleanup.
+                // The existing browser remains available when ordinary native configuration fails.
+                ReportStartupFailure(exception);
+            }
+            if (App.ViewerParity is { } parity)
+            {
+                if (Path.GetExtension(parity.SourcePath).Equals(".ase", StringComparison.OrdinalIgnoreCase) ||
+                    Path.GetExtension(parity.SourcePath).Equals(".omt", StringComparison.OrdinalIgnoreCase))
+                    await Workspace.OpenFolderAsync(Path.GetDirectoryName(parity.SourcePath)!);
+                if (_closed) return;
+                _shell!.SelectRoute(parity.LevelOptions is null ? "Models" : "Levels");
+                SynchronizeExploreNavigation();
+                if (parity.LevelOptions is { } levelOptions)
+                    await LevelsTabContent.OpenParitySourceAsync(parity.SourcePath, levelOptions, parity.ShapeId, parity.ScenarioName);
+                else
+                    await ModelsTabContent.OpenParitySourceAsync(parity.SourcePath, parity.AnimateOwnAnimation, parity.AnimationPath, parity.ShapeId);
+            }
+            else if (App.StartupSource is { } source) await Workspace.OpenSourceAsync(source);
         }
-        catch (Exception ex) { TabChrome.Report(nameof(MainWindow), ex); }
+        catch (OperationCanceledException ex) when (App.ViewerParity is not null &&
+            (_closed || ex.CancellationToken.IsCancellationRequested))
+        {
+            // Closing or replacing the initial source is an interactive cancellation, not a failed fixture.
+        }
+        catch (Exception ex)
+        {
+            if (App.ViewerParity is null)
+            {
+                ReportWorkflowFailure(nameof(MainWindow), ex);
+                return;
+            }
+
+            App.ViewerParityStartupFailed = true;
+            try
+            {
+                ReportStartupFailure(ex);
+            }
+            finally
+            {
+                // Preserve mounted retirement even if reporting the startup failure also fails.
+                // A retained native prerequisite still defers closure through the existing predicate.
+                await _lifetime.CloseAsync();
+            }
+        }
+    }
+
+    /// <summary>Attempts independent startup diagnostics without letting their secondary failures escape the loaded event.</summary>
+    /// <param name="failure">The caught startup failure; explicit parity startup has already recorded its nonzero outcome.</param>
+    /// <remarks>Only reporting exceptions are contained. Resource retirement remains in the caller's ordered close path.</remarks>
+    private void ReportStartupFailure(Exception failure)
+    {
+        try { _parityTrace?.Record("startup-failure", new { failure = failure.ToString() }); }
+        catch (Exception reportingFailure) { _parityStartupReportingFailures.Add(reportingFailure); }
+
+        try { ReportWorkflowFailure(nameof(MainWindow), failure); }
+        catch (Exception reportingFailure) { _parityStartupReportingFailures.Add(reportingFailure); }
+
+        if (_parityStartupReportingFailures.Count == 0) return;
+        try
+        {
+            Console.Error.WriteLine(new AggregateException("Native developer-route startup and diagnostic reporting failed.",
+                _parityStartupReportingFailures.Prepend(failure)));
+        }
+        catch (Exception reportingFailure)
+        {
+            // Keep failures on the window when even the independent console sink is unavailable.
+            _parityStartupReportingFailures.Add(reportingFailure);
+        }
+    }
+
+    /// <summary>Configures admitted native Models previews and registers partial owners before any startup failure.</summary>
+    /// <param name="parity">Optional developer-route source and fresh report path; ordinary launches create no trace.</param>
+    /// <remarks>Device creation remains lazy. Both routes retire graphics only after the mounted Models view releases its owners.</remarks>
+    private void InitializeNativePreview(Core.CommandLine.ViewerParityOptions? parity = null)
+    {
+        if (parity is not null)
+        {
+            _parityTrace = new Core.Diagnostics.ViewerParityTrace(parity.ReportPath);
+            _parityTrace.Record("route-opened", new
+            {
+                schema = "awt-viewer-parity-v1", parity.SourcePath,
+                sharedCommit = Core.Diagnostics.ViewerParityTrace.ReadSourceCommit(
+                    typeof(Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics).Assembly),
+                admissionProfile = Core.Formats.Mesh.Conversion.NativeModelPreviewAdmission.Profile,
+                nativeRendering = "interactive-candidate", visualParity = "not-assessed",
+                nativeReadback = "not-integrated", captureBackend = "existing-WebView2-command-preserved"
+            });
+        }
+        _nativeGraphics = new Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics();
+        ModelsTabContent.EnableNativePreview(_nativeGraphics, parity?.LevelOptions is null ? _parityTrace : null);
+        LevelsTabContent.EnableNativePreview(_nativeGraphics, parity?.LevelOptions is not null ? _parityTrace : null);
     }
 
     /// <summary>Mounts shared Explore destinations once in native left navigation and retains every preview control.</summary>
@@ -139,14 +296,10 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         ShellHost.Children.Remove(PersistentWorkspace);
         var sharedStrings = SharedStrings.Create(culture);
         _shell = new ExploreShell(sharedStrings) { WorkspaceContent = PersistentWorkspace };
+        _shell.SetHostActive(false);
+        RegisterExploreWorkflows();
         ExploreNavigationItem.Content = sharedStrings.GetString("Explore.Title");
         foreach (var item in _shell.NavigationItems) ExploreNavigationItem.MenuItems.Add(item);
-        AddPaneNavigation("maps", "Levels", "Levels");
-        AddPaneNavigation("maps", "Scenes", "Scenes");
-        AddPaneNavigation("maps", "Grids", "Gen4");
-        AddPaneNavigation("assets", "Models", "Models");
-        AddPaneNavigation("assets", "Textures", "Textures");
-        AddPaneNavigation("assets", "Audio", "Audio");
         _sourceToolbar = new SourceToolbar { Margin = new Thickness(12, 0, 12, 0) };
         _sourceToolbar.SetLocalization(Localization, "Source.Empty");
         _sourceToolbar.AddCommand("Source.OpenFolder", "Explore.OpenFolder", new SymbolIcon(Symbol.OpenFile), OpenFolder_Click);
@@ -154,86 +307,105 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         _refreshButton = _sourceToolbar.AddCommand("Source.Refresh", "Explore.Refresh", new SymbolIcon(Symbol.Refresh), Refresh_Click);
         _refreshButton.IsEnabled = false;
         _shell.SourceHeader = _sourceToolbar;
-        _shell.SelectedViewChanged += OnExploreViewChanged;
+        _shell.NavigationSelectionChanged += OnExploreNavigationChanged;
+        _shell.EffectivePresentationChanged += OnEffectivePresentationChanged;
         ShellHost.Children.Add(_shell);
         SettingsHost.Content = BuildSettingsPanel();
-        SelectView("data");
+        ApplySourceAvailability();
+        ShowExplore();
         SynchronizeExploreNavigation();
     }
 
-    /// <summary>Adds one persistent domain view beneath its shared Explore destination.</summary>
-    /// <param name="view">The shared parent identifier.</param>
-    /// <param name="label">The application's localized domain label suffix.</param>
-    /// <param name="pane">The existing native pane identity.</param>
-    private void AddPaneNavigation(string view, string label, string pane)
+    /// <summary>Registers existing application panes and domain routes without creating source or disposal owners.</summary>
+    /// <remarks>Models and Levels retain separate activity callbacks. Native media controls observe their retained
+    /// pane visibility; source replacement remains responsible for canceling prepared Audio selection.</remarks>
+    private void RegisterExploreWorkflows()
     {
-        var parent = _shell!.NavigationItems.Single(item => item.Tag is string tag && tag == view);
-        var item = new NavigationViewItem();
-        UiText.Bind(item, ContentControl.ContentProperty, "View." + label);
-        AutomationProperties.SetAutomationId(item, "Explore." + view + "." + pane);
-        parent.MenuItems.Add(item);
-        _paneItems.Add(item, (view, pane));
+        var shell = _shell!;
+        shell.RegisterPane(new("Models", () => ModelsTabContent, SetModelsPresentationActive));
+        shell.RegisterPane(new("Levels", () => LevelsTabContent, SetLevelPresentationActive));
+        shell.RegisterPane(new("Scenes", () => ScenesTabContent));
+        shell.RegisterPane(new("Gen4", () => Gen4TabContent));
+        shell.RegisterPane(new("Textures", () => TexturesTabContent));
+        shell.RegisterPane(new("Audio", () => AudioTabContent));
+        shell.RegisterPane(new("Scripts", () => ScriptsTabContent));
+        shell.RegisterPane(new("Archive", () => ArchiveTabContent,
+            SelectVariant: view => ArchiveTabContent.ShowView(view ?? "data")));
+
+        shell.RegisterRoute(new("Scripts", "data", new("Scripts"), IsDefault: true));
+        shell.RegisterRoute(new("Levels", "maps", new("Levels"), "View.Levels", "Explore.maps.Levels", true), Localization);
+        shell.RegisterRoute(new("Scenes", "maps", new("Scenes"), "View.Scenes", "Explore.maps.Scenes"), Localization);
+        shell.RegisterRoute(new("Gen4", "maps", new("Gen4"), "View.Grids", "Explore.maps.Gen4"), Localization);
+        shell.RegisterRoute(new("Models", "assets", new("Models"), "View.Models", "Explore.assets.Models"), Localization);
+        shell.RegisterRoute(new("Textures", "assets", new("Textures"), "View.Textures", "Explore.assets.Textures", true), Localization);
+        shell.RegisterRoute(new("Audio", "assets", new("Audio"), "View.Audio", "Explore.assets.Audio"), Localization);
     }
 
-    /// <summary>Routes native selection to existing Explore panes or application settings.</summary>
+    /// <summary>Routes actual native navigation to the shared workspace or this application's Settings owner.</summary>
     /// <param name="sender">The application-owned navigation control.</param>
     /// <param name="args">The newly selected destination.</param>
     private void OnNavigationSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (_shell is null || _synchronizingNavigation) return;
-        if (ReferenceEquals(args.SelectedItem, ApplicationFrame.SettingsNavigationItem))
+        if (_shell is null || _closed || _synchronizingNavigation) return;
+        try
         {
-            ShellHost.Visibility = Visibility.Collapsed;
-            SettingsHost.Visibility = Visibility.Visible;
-            return;
-        }
+            if (ReferenceEquals(args.SelectedItem, ApplicationFrame.SettingsNavigationItem))
+            {
+                try { _shell.SetHostActive(false); }
+                finally
+                {
+                    ShellHost.Visibility = Visibility.Collapsed;
+                    SettingsHost.Visibility = Visibility.Visible;
+                }
+                return;
+            }
 
-        if (ReferenceEquals(args.SelectedItem, ExploreNavigationItem))
-        {
-            ShowExplore();
-            SynchronizeExploreNavigation();
+            if (ReferenceEquals(args.SelectedItem, ExploreNavigationItem))
+            {
+                ShowExplore();
+                SynchronizeExploreNavigation();
+            }
+            else if (_shell.TrySelectNavigationItem(args.SelectedItem))
+            {
+                _shell.SelectedNavigationItem.IsExpanded = true;
+                ShowExplore();
+                SynchronizeExploreNavigation();
+            }
         }
-        else if (args.SelectedItem is NavigationViewItem item && _paneItems.TryGetValue(item, out var pane))
-        {
-            if (item.Visibility != Visibility.Visible) return;
-            ShowExplore();
-            _selectedPanes[pane.View] = pane.Pane;
-            _shell.SelectedView = pane.View;
-            SelectView(pane.View);
-        }
-        else if (_shell.TrySelectView(args.SelectedItem))
-        {
-            ShowExplore();
-            _shell.SelectedNavigationItem.IsExpanded = true;
-            SelectView(_shell.SelectedView);
-        }
+        catch (Exception exception) { ReportWorkflowFailure(nameof(MainWindow), exception); }
     }
 
-    /// <summary>Returns to the persistent Explore content without replacing its source or previews.</summary>
+    /// <summary>Activates the already selected shared presentation after restoring the existing Explore host.</summary>
+    /// <remarks>Select the requested route before this call so returning from Settings never activates an old pane first.</remarks>
     private void ShowExplore()
     {
         SettingsHost.Visibility = Visibility.Collapsed;
         ShellHost.Visibility = Visibility.Visible;
+        _shell!.SetHostActive(true);
     }
 
-    /// <summary>Updates native pane visibility and synchronizes selection only while Explore is active.</summary>
-    /// <param name="sender">The persistent shared shell.</param>
-    /// <param name="view">The newly selected shared destination.</param>
-    private void OnExploreViewChanged(object? sender, string view)
+    /// <summary>Synchronizes global navigation after the shared owner finishes a parent, child or source-policy change.</summary>
+    /// <param name="sender">The retained shared shell.</param>
+    /// <param name="args">The completed navigation change.</param>
+    private void OnExploreNavigationChanged(object? sender, EventArgs args) => SynchronizeExploreNavigation();
+
+    /// <summary>Uses the shell's settled actual presentation as the sole authority for the shared pane footer.</summary>
+    /// <param name="sender">The retained shared shell.</param>
+    /// <param name="args">Notification after successful activity or an observed failed transition.</param>
+    private void OnEffectivePresentationChanged(object? sender, EventArgs args)
     {
-        SelectView(view);
-        SynchronizeExploreNavigation();
+        if (_closed) return;
+        _workflowStatus.SetWindowMessage(null);
+        _workflowStatus.SetActivePane(_shell?.EffectivePresentation?.PaneId);
     }
 
-    /// <summary>Keeps a valid domain selection and avoids redirecting background updates away from settings.</summary>
+    /// <summary>Reflects the exact shared route while preserving Settings selection during background source changes.</summary>
     private void SynchronizeExploreNavigation()
     {
-        if (_shell is null || ShellHost.Visibility != Visibility.Visible) return;
-        if (ReferenceEquals(AppNavigation.SelectedItem, _shell.SelectedNavigationItem)) return;
-        if (AppNavigation.SelectedItem is NavigationViewItem { Visibility: Visibility.Visible } selected
-            && _paneItems.TryGetValue(selected, out var pane) && pane.View == _shell.SelectedView) return;
+        if (_shell is null || _closed || _synchronizingNavigation || !_shell.IsHostActive ||
+            ShellHost.Visibility != Visibility.Visible || _shell.IsCurrentNavigationItem(AppNavigation.SelectedItem)) return;
         _synchronizingNavigation = true;
-        try { AppNavigation.SelectedItem = _shell.SelectedNavigationItem; }
+        try { AppNavigation.SelectedItem = _shell.SelectedRouteNavigationItem; }
         finally { _synchronizingNavigation = false; }
     }
 
@@ -250,7 +422,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         Title = _strings.GetString("Application.Title");
         ApplicationFrame.Title = Title;
-        var shared = SharedStrings.Create(UiText.Language.Culture, UiText.Language.IsPseudoLocalized);
+        var shared = SharedStrings.Create(DisplayLanguage.Culture, DisplayLanguage.IsPseudoLocalized);
         _shell?.RefreshLocalization(shared);
         ExploreNavigationItem.Content = shared.GetString("Explore.Title");
 
@@ -261,7 +433,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         try
         {
-            var folder = await TabChrome.PickFolderAsync();
+            var folder = await _workflows.Window.PickFolderAsync();
             if (folder is not null && !_closed) await Workspace.OpenFolderAsync(folder, refresh: true);
         }
         catch (Exception ex) { SetStatusResource("Source.Error", ex.Message); }
@@ -272,12 +444,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         try
         {
-            var picker = new Windows.Storage.Pickers.FileOpenPicker();
-            picker.FileTypeFilter.Add(".hdr");
-            picker.FileTypeFilter.Add(".cab");
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-            var file = await picker.PickSingleFileAsync();
-            if (file is not null && !_closed) await Workspace.OpenSourceAsync(file.Path, refresh: true);
+            var file = await _workflows.Window.PickFileAsync([".hdr", ".cab"]);
+            if (file is not null && !_closed) await Workspace.OpenSourceAsync(file, refresh: true);
         }
         catch (Exception ex) { SetStatusResource("Source.Error", ex.Message); }
     }
@@ -289,95 +457,114 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         catch (Exception ex) { SetStatusResource("Source.Error", ex.Message); }
     }
 
-    /// <summary>Refreshes source-dependent capabilities without moving selection away from another workflow.</summary>
+    /// <summary>Refreshes source controls and the shared policy without changing an independent Settings selection.</summary>
+    /// <param name="sender">The window-owned source workspace.</param>
+    /// <param name="args">Its completed source publication.</param>
     private void OnSourceChanged(object? sender, EventArgs args)
     {
+        if (_closed) return;
         if (_sourceToolbar is not null) _sourceToolbar.SourcePath = Workspace.SourcePath ?? "";
         if (_refreshButton is not null) _refreshButton.IsEnabled = Workspace.SourcePath is not null;
         AudioTabContent.StopPlayback();
-        foreach (var item in _paneItems.Keys)
-            item.Visibility = Workspace.Archive is null ? Visibility.Visible : Visibility.Collapsed;
-        _shell?.SetViewAvailable("maps", Workspace.Archive is null);
-        SelectView(_shell?.SelectedView ?? "data");
-        SynchronizeExploreNavigation();
+        ApplySourceAvailability();
+        _workflowStatus.SetWindowMessage(null);
+        _workflowStatus.RefreshValidity();
     }
 
-    /// <summary>Switches only visibility so WebView2, audio state, and gallery controls remain alive.</summary>
-    private void SelectView(string view)
+    /// <summary>Supplies one complete folder or archive policy to the existing shared navigation owner.</summary>
+    /// <remarks>The Archive pane keeps independent Data/Assets variants. Shared retains remembered folder children
+    /// while overrides hide those routes; this method does not reload a pane or acquire another source.</remarks>
+    private void ApplySourceAvailability()
     {
-        LevelsTabContent.Visibility = Visibility.Collapsed;
-        ScenesTabContent.Visibility = Visibility.Collapsed;
-        Gen4TabContent.Visibility = Visibility.Collapsed;
-        ModelsTabContent.Visibility = Visibility.Collapsed;
-        TexturesTabContent.Visibility = Visibility.Collapsed;
-        AudioTabContent.Visibility = Visibility.Collapsed;
-        ScriptsTabContent.Visibility = Visibility.Collapsed;
-        ArchiveTabContent.Visibility = Workspace.Archive is null ? Visibility.Collapsed : Visibility.Visible;
+        if (_shell is null) return;
+        var overrides = new Dictionary<string, ExplorePresentation>(StringComparer.Ordinal);
         if (Workspace.Archive is not null)
         {
-            ArchiveTabContent.ShowView(view);
-            return;
+            overrides.Add("data", new("Archive", "data"));
+            overrides.Add("assets", new("Archive", "assets"));
         }
-        var tag = _selectedPanes[view];
-
-        switch (tag)
-        {
-            case "Scenes":
-                ScenesTabContent.Visibility = Visibility.Visible;
-                break;
-            case "Gen4":
-                Gen4TabContent.Visibility = Visibility.Visible;
-                break;
-            case "Models":
-                ModelsTabContent.Visibility = Visibility.Visible;
-                break;
-            case "Textures":
-                TexturesTabContent.Visibility = Visibility.Visible;
-                break;
-            case "Audio":
-                AudioTabContent.Visibility = Visibility.Visible;
-                break;
-            case "Scripts":
-                ScriptsTabContent.Visibility = Visibility.Visible;
-                break;
-            default:
-                LevelsTabContent.Visibility = Visibility.Visible;
-                break;
-        }
+        _shell.ApplyAvailability(new ExploreAvailability(
+            Workspace.Archive is null ? Array.Empty<string>() : ArchiveHiddenViews, Array.Empty<string>(), overrides));
     }
 
-    /// <summary>Drains pending settings writes and disposes the window's session when native closing completes.</summary>
-    private async void OnClosed(object sender, WindowEventArgs args)
+    /// <summary>Updates only Models through its existing owner for pending native presentation work.</summary>
+    /// <param name="active">Whether the registered Models pane is the visible Explore workflow.</param>
+    private void SetModelsPresentationActive(bool active)
     {
-        try { await DisposeAsync(); }
-        catch (Exception ex) { System.Diagnostics.Trace.TraceError("Window cleanup failed: {0}", ex); }
+        if (!_closed) ModelsTabContent.SetPresentationActive(active);
+    }
+
+    /// <summary>Updates only Levels while retaining its existing asynchronous activity and shutdown tracking.</summary>
+    /// <param name="active">Whether the registered Levels pane is the visible Explore workflow.</param>
+    private void SetLevelPresentationActive(bool active)
+    {
+        if (_closed || _levelPresentationActive == active) return;
+        _levelPresentationActive = active;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _levelPresentationTasks.Add(completion.Task);
+        _ = CompleteLevelPresentationAsync(active, completion);
+    }
+
+    /// <summary>Observes the level activity bridge after publishing its lifetime, preserving failures for ordered shutdown.</summary>
+    /// <param name="active">Captured activity command; the control records it before its first await.</param>
+    /// <param name="completion">Already tracked completion, shared with the window's shutdown drain.</param>
+    /// <returns>Completion after observing the native scripting bridge and removing the pending task.</returns>
+    private async Task CompleteLevelPresentationAsync(bool active, TaskCompletionSource completion)
+    {
+        try { await LevelsTabContent.SetPresentationActiveAsync(active); }
+        catch (Exception exception) { _levelPresentationFailures.Add(exception); }
+        finally
+        {
+            _levelPresentationTasks.Remove(completion.Task);
+            completion.TrySetResult();
+        }
     }
 
     /// <summary>Cancels the window source and releases preview controls and pending settings writes.</summary>
-    public ValueTask DisposeAsync() => new(_disposeTask ??= DisposeCoreAsync());
+    public ValueTask DisposeAsync() => _lifetime.DisposeAsync();
 
-    /// <summary>Releases each persistent preview once after detaching source and navigation callbacks.</summary>
+    /// <summary>Stops presentation, drains activity bridges and releases each preview after detaching source and navigation callbacks.</summary>
+    /// <returns>Completion of ordered owner retirement; collected cleanup failures are reported together.</returns>
     private async Task DisposeCoreAsync()
     {
+        List<Exception> failures = [];
+        try { _shell?.SetHostActive(false); }
+        catch (Exception exception) { failures.Add(exception); }
         _closed = true;
-        UiText.Language.Changed -= OnDisplayLanguageChanged;
-        if (_shell is not null) _shell.SelectedViewChanged -= OnExploreViewChanged;
+        DisplayLanguage.Changed -= OnDisplayLanguageChanged;
+        if (_shell is not null)
+        {
+            _shell.NavigationSelectionChanged -= OnExploreNavigationChanged;
+            _shell.EffectivePresentationChanged -= OnEffectivePresentationChanged;
+        }
         AppNavigation.SelectionChanged -= OnNavigationSelectionChanged;
         Workspace.Changed -= OnSourceChanged;
-        List<Exception> failures = [];
+        await Task.WhenAll(_levelPresentationTasks.ToArray());
+        failures.AddRange(_levelPresentationFailures);
         await ReleaseAsync(ArchiveTabContent, failures);
         await ReleaseAsync(AudioTabContent, failures);
-        Release(LevelsTabContent, failures);
-        Release(ScenesTabContent, failures);
-        Release(Gen4TabContent, failures);
-        Release(ModelsTabContent, failures);
-        Release(TexturesTabContent, failures);
+        await ReleaseAsync(LevelsTabContent, failures);
+        await ReleaseAsync(ScenesTabContent, failures);
+        await ReleaseAsync(Gen4TabContent, failures);
+        await ReleaseAsync(ModelsTabContent, failures);
+        if (ModelsTabContent.NativeResourcesRetired && LevelsTabContent.NativeResourcesRetired)
+        {
+            try
+            {
+                _nativeGraphics?.Dispose();
+                _nativeGraphics = null;
+                _parityTrace?.Record("native-graphics-released", new { remainingLeases = 0 });
+            }
+            catch (Exception exception) { failures.Add(exception); }
+        }
+        await ReleaseAsync(TexturesTabContent, failures);
         await ReleaseAsync(ScriptsTabContent, failures);
         await ReleaseAsync(Workspace, failures);
         await ReleaseAsync(_sharedSettings, failures);
         Release(_windowChrome, failures);
         Release(Localization, failures);
-        Instance = null;
+        _parityTrace?.Record("window-owners-released", new { failures = failures.Select(static exception => exception.ToString()).ToArray() });
+        await ReleaseAsync(_parityTrace, failures);
         if (failures.Count > 0) throw new AggregateException("Window resource cleanup failed.", failures);
     }
 

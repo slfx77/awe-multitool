@@ -116,18 +116,33 @@ rotationMatrix(t) = bindMatrix * inverse(trackStartMatrix) * trackMatrix(t)
 translation(t)    = bindPosition + trackPosition(t) - trackPosition(0)
 ```
 
-No self-contained corpus clip animates scale/shear, so no speculative matrix order is assigned to
-that absent case. The test gate samples all authored keys plus 61 uniform times, measures skinned
-edge deformation per frame, and keeps a dedicated `jimmyscratch` cap so its historical hair-tip
-tear cannot hide in a percentile.
+Scale/shear controls are full row-major 3x3 matrices. `jimmyscratch.grn` carries 29 two-key
+scale/shear channels, including reflected scale and small off-diagonal terms; the old unsigned row
+lengths are retained for inspection only. Native playback and the existing `aweMatrixAnimations`
+GLB sidecar now retain the raw controls on each bone's scale/shear child. Constant controls are exact
+regardless of degree. Varying degree-zero/one controls use the existing next-knot matrix policies;
+varying higher degrees remain an explicit native limitation. Header word five as the scale degree
+is inferred from the observed 2/2/1 position/orientation/scale layout, not verified against the
+Granny 1 runtime. The two scale knots in `jimmyscratch` span its complete playback interval.
+
+The existing RT deformation gate samples authored keys plus 61 uniform times and keeps a dedicated
+`jimmyscratch` edge cap. Separate focused tests exercise signed scale/shear decoding, native matrix
+child deformation, and exact exported matrix controls; that does not establish engine parity.
 
 ### Why separate Granny 1 clips are not retargeted
 
-Cross-file retargeting is intentionally unsupported. Granny 1 provides no stable bone names or
-track-to-bone identity across files; strings in its hash-ordered metadata do not link to the `0506`
-array. Separate files can also use different arm bind poses. Orientation, hierarchy, subtree, and
-spatial heuristics have all produced mirrored limbs, torn meshes, or discarded real motion. The
-safe contract is therefore self-contained animation only—there is no sibling guessing.
+The `0C02` table maps `0506` bone slots to one-based `0B00` object references. Each object's
+`0F04` reference reaches its `0F00.__ObjectName` metadata. Track `1204` header word zero
+uses the same file-local object identity. Self-contained animation uses this explicit join,
+independent of track order or first-transform similarities. Files without `0C02` retain the
+existing first-transform compatibility assignment; malformed present tables are rejected.
+
+Cross-file playback remains unsupported. Jimmy and Cindy's executable registrations pair
+`jimmybase.grn` / `cindybase.grn` with separate `IDLE` clips through Granny's runtime;
+the idle files contain skeletons and animation without meshes. Shared authored names and
+parent relationships are available, but separate files can use different bind poses.
+Cross-file bind-space and curve behavior still require validation before those registrations
+can drive character playback or cached idle portraits. No nearby file is substituted.
 
 ## Materials and textures
 

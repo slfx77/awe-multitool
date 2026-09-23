@@ -13,7 +13,7 @@ public sealed class GrannyModelLoaderTests(TestPaths paths)
         var exception = Assert.Throws<ArgumentException>(() => GrannyModelLoader.Load(
             "not-present.grn",
             true,
-            "not-present.gr2"));
+            "not-present.gr2", cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("cannot use", exception.Message, StringComparison.OrdinalIgnoreCase);
     }

@@ -1,0 +1,1127 @@
+{
+  "schemaVersion": 1,
+  "application": "AweMultitool",
+  "reviewDate": "2026-09-14",
+  "baselineCommit": "0f6398035a5c1a5a5e4a6b31f565b09aa567e869",
+  "baselineSharedGitlink": "02ef90079c259f7d82b842757795b906e1ade311",
+  "candidateSharedCheckoutCommit": "02ef90079c259f7d82b842757795b906e1ade311",
+  "sourceState": "Original second-slice source hashes and reviews remain historical; the TexturesTab.xaml.cs file and BindWorkflow entry are refreshed by the explicitly source-bound correction record. No acceptance success is inferred for the unbuilt correction.",
+  "scope": "Application adoption of shared deferred Bind/BindKeys/SetRaw, explicit viewer/archive services, removal of application-global owner lookup, and private context rename. Unchanged algorithms are not claimed to receive a complete complexity re-audit. The later texture-filter correction refreshes only its named file/callable; previous reviewed hashes are retained in corrections.",
+  "validation": {
+    "sourceReview": "complete for named changes",
+    "sdkRun": false,
+    "guiRun": false,
+    "testsRun": false,
+    "runtimeAcceptance": "Original native attempt failed its initial selected Texture DepthFilter accessible-name check; later source correction awaits build and native rerun. This review task ran no SDK, GUI or tests.",
+    "blockingFindings": []
+  },
+  "variables": {
+    "A": "Captured resource argument count.",
+    "D": "Visual ancestor depth searched for explicit context.",
+    "E": "Diagnostic message length; failure list retains each message.",
+    "F": "Number of individual failed exports.",
+    "G": "Geometry admitted to existing shared inspection limits.",
+    "H": "Existing event handlers/delegates.",
+    "K": "Catalog/selection size traversed by retained adapter logic.",
+    "L": "Resource-key/declaration characters.",
+    "M": "Six camera menu items; constant in current XAML.",
+    "N": "Captured selected export references.",
+    "O": "Total per-item read/decode/output work or bytes.",
+    "P": "Pending properties or fixed seven-pane composition as specified per profile.",
+    "R": "Existing retained jobs/resources/payloads drained by teardown.",
+    "T": "Formatted display/clipboard characters.",
+    "V": "Existing XAML visual/control population.",
+    "C": "Texture filter ComboBox count, fixed at two in current XAML.",
+    "I": "Total existing texture ComboBoxItem count, fixed at nine (five depth and four size); one TextBlock content per current item."
+  },
+  "costAndOwnershipProfiles": {
+    "borrowed-context": {
+      "inputVariables": [],
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Null validation/reference assignment only. Rename of existing borrowed context; creates no new source, session, job or disposal owner."
+    },
+    "auto-property": {
+      "inputVariables": [],
+      "time": "O(1) generated read",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Auto-property ownership declaration; compiler-generated getter is not an authored explicit accessor."
+    },
+    "borrowed-callback": {
+      "inputVariables": [],
+      "time": "O(1) local plus supplied callback",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Current supplied callback reads MainWindow._closed; arbitrary callback cost remains external."
+    },
+    "context-getter": {
+      "inputVariables": [],
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Returns borrowed WindowWorkflowContext or throws fixed-message exception when unbound. Renamed return type only."
+    },
+    "binding-constructor": {
+      "inputVariables": [
+        "H"
+      ],
+      "time": "O(1) local plus O(H) possible delegate-copy/native callback registration",
+      "auxiliarySpace": "O(1) local plus subscription state",
+      "assumptionsAndExternalCosts": "Only injected context type/name changes. Existing workspace, BrowserSourceLoad and visibility/source subscriptions retain ownership."
+    },
+    "deferred-bind": {
+      "inputVariables": [
+        "A",
+        "D",
+        "P"
+      ],
+      "time": "O(1) local forwarding; shared owner lookup O(D), O(A) shallow argument capture, pending/binding costs external",
+      "auxiliarySpace": "O(1) local plus O(A) shared argument capture/one target-property registration",
+      "assumptionsAndExternalCosts": "Immediate owner or target-local pending registration; no singleton lookup. Existing shared formatter handles ResourceArgument, publication and reentrancy."
+    },
+    "deferred-raw": {
+      "inputVariables": [
+        "D",
+        "P"
+      ],
+      "time": "O(1) forwarding plus O(D) owner lookup and pending/active property removal",
+      "auxiliarySpace": "O(1) local plus existing DP value storage",
+      "assumptionsAndExternalCosts": "Shared SetRaw cancels pending and active localization even when raw value equals displayed value; source values stay untranslated."
+    },
+    "deferred-keys": {
+      "inputVariables": [
+        "L",
+        "A",
+        "D",
+        "P"
+      ],
+      "time": "O(1) forwarding plus O(L) parsing and per-declaration shared binding/lookup",
+      "auxiliarySpace": "O(L) split/parser state plus pending declarations",
+      "assumptionsAndExternalCosts": "Shared vocabulary/parser reused; invalid property/key declarations still fail. No separate application localization engine."
+    },
+    "detached-label": {
+      "inputVariables": [
+        "A",
+        "D",
+        "P"
+      ],
+      "time": "O(1) local control creation plus shared declaration/parent insertion costs",
+      "auxiliarySpace": "O(1) control plus captured arguments/pending state",
+      "assumptionsAndExternalCosts": "UiText.Label/AddLocalizedFact bind before parenting. Shared pending state resolves on target Loaded; no global fallback. Body can be unchanged while dependency behavior changed."
+    },
+    "resource-exception": {
+      "inputVariables": [
+        "L"
+      ],
+      "time": "O(L) worst-case whitespace validation plus exception construction",
+      "auxiliarySpace": "O(1) local references plus runtime exception state",
+      "assumptionsAndExternalCosts": "Retains invariant key, not a window-localized Message. Only Archive preview throws this type and catches ResourceKey for display; no CLI error schema change."
+    },
+    "native-services-constructor": {
+      "inputVariables": [
+        "P",
+        "H"
+      ],
+      "time": "O(1) local validation/assignment plus existing view/inspection/input setup and localization costs",
+      "auxiliarySpace": "O(1) new borrowed service reference; existing view/input state external",
+      "assumptionsAndExternalCosts": "Explicit window service assigned before fallible localization and event registration. No new graphics/source lease or renderer implementation."
+    },
+    "native-inspection-redirection": {
+      "inputVariables": [
+        "G",
+        "E",
+        "A",
+        "D"
+      ],
+      "time": "O(1) changed redirection plus existing bounded geometric inspection C(G), trace serialization and localization/diagnostic costs",
+      "auxiliarySpace": "O(1) changed state; existing hit/history buffers plus O(E) aggregate diagnostics on failure",
+      "assumptionsAndExternalCosts": "Source/current checks and geometric picker retained. Original inspection failure and secondary trace failure reach borrowed window diagnostics. This is not a complete picker complexity or fidelity re-audit."
+    },
+    "viewer-constructor": {
+      "inputVariables": [
+        "V"
+      ],
+      "time": "O(V) existing XAML creation plus constant mode/event setup",
+      "auxiliarySpace": "O(V) existing controls",
+      "assumptionsAndExternalCosts": "Global language subscription and initial direct resource bind removed. Idle key is retained and bound by BindWindowServices; renderer initialization is unchanged and deferred."
+    },
+    "viewer-service-binding": {
+      "inputVariables": [
+        "M",
+        "H",
+        "P",
+        "A",
+        "D"
+      ],
+      "time": "O(M) menu owner assignments plus shared pending drains/subscription/formatting costs",
+      "auxiliarySpace": "O(1) borrowed fields plus shared binding/delegate state",
+      "assumptionsAndExternalCosts": "M is six camera items plus their flyout. Explicit ownership resolves closed menus before first opening. Same owner idempotent; another owner/disposed rejected. Does not initialize WebView, replace model, camera or playback."
+    },
+    "viewer-idle": {
+      "inputVariables": [
+        "L",
+        "A",
+        "D"
+      ],
+      "time": "O(L) key validation plus optional shared binding and display refresh",
+      "auxiliarySpace": "O(1) key reference plus downstream display payload",
+      "assumptionsAndExternalCosts": "Constructor calls can occur before services; key survives until BindWindowServices. Disposed control does not publish."
+    },
+    "viewer-display": {
+      "inputVariables": [
+        "T"
+      ],
+      "time": "O(T) catalog lookups/JSON payload assembly plus asynchronous script transport",
+      "auxiliarySpace": "O(T) payload and serialization state",
+      "assumptionsAndExternalCosts": "Seven fixed display keys plus idle from one injected catalog snapshot. Unbound/uninitialized/disposed returns completed work. Existing ExecuteScriptSafeAsync failure/lifecycle policy retained; no new clock/scene reload."
+    },
+    "viewer-disposal-delta": {
+      "inputVariables": [
+        "H",
+        "R"
+      ],
+      "time": "O(H) possible event-delegate removal plus existing payload/WebView cleanup C(R)",
+      "auxiliarySpace": "O(1) changed fields; existing disposal state external",
+      "assumptionsAndExternalCosts": "Detach exact captured language, clear service/language references. Existing renderer/payload teardown is not re-audited in full."
+    },
+    "clipboard-status-delta": {
+      "inputVariables": [
+        "T"
+      ],
+      "time": "O(1) changed status forwarding plus existing pose formatting/clipboard costs O(T) and platform latency",
+      "auxiliarySpace": "O(T) existing clipboard text plus downstream status state",
+      "assumptionsAndExternalCosts": "Only captured window status recipient changes. Existing command format, invariant number formatting and clipboard behavior retained."
+    },
+    "window-constructor-delta": {
+      "inputVariables": [
+        "V",
+        "P",
+        "M",
+        "H"
+      ],
+      "time": "O(P) composition plus existing XAML C(V), shell/settings/cache and binding costs",
+      "auxiliarySpace": "Existing O(V) control/state plus O(1) borrowed context",
+      "assumptionsAndExternalCosts": "Removes Instance assignment and passes existing WindowWorkflowContext to Archive; all retained panes bound before normal Loaded setup. Shared deferred binding replaces bootstrap fallback. Full window initialization complexity not re-audited."
+    },
+    "pane-composition": {
+      "inputVariables": [
+        "P",
+        "M",
+        "H"
+      ],
+      "time": "O(P) owner admissions plus each pane/viewer binding cost",
+      "auxiliarySpace": "O(1) local",
+      "assumptionsAndExternalCosts": "P is seven. Private field/type renamed; Models and Levels additionally inject their already-existing viewer. No extra source/session."
+    },
+    "pane-binding": {
+      "inputVariables": [
+        "M",
+        "H",
+        "P"
+      ],
+      "time": "O(1) local plus shared pending/subscription costs; Models/Levels add O(M) viewer menu ownership",
+      "auxiliarySpace": "O(1) local plus existing shared binding state",
+      "assumptionsAndExternalCosts": "Only context rename in five panes; two richer panes bind their retained viewer. Same owner/disposed guards retained. Root target SetContext may apply its pending registrations; descendants resolve on Loaded."
+    },
+    "native-presenter-composition": {
+      "inputVariables": [
+        "P",
+        "H"
+      ],
+      "time": "O(1) local plus existing presenter construction and shared binding/input costs",
+      "auxiliarySpace": "O(1) local; existing presenter state external",
+      "assumptionsAndExternalCosts": "Passes Workflow.Window to existing presenter and retains its existing failure event. No new GPU/session ownership."
+    },
+    "picker-redirection": {
+      "inputVariables": [
+        "K"
+      ],
+      "time": "O(1) changed service lookup plus existing native picker/user/source-publication costs",
+      "auxiliarySpace": "O(1) changed local; external picker/source state",
+      "assumptionsAndExternalCosts": "Private context field renamed. Existing input filters and source refresh behavior retained; output paths are not opened as Explore input."
+    },
+    "window-disposal-delta": {
+      "inputVariables": [
+        "R",
+        "H"
+      ],
+      "time": "O(1) removal of global Instance cleanup plus existing ordered owner/drain C(R,H)",
+      "auxiliarySpace": "Existing task/failure aggregation state",
+      "assumptionsAndExternalCosts": "Window-owned context remains borrowed. Sources/settings/localization still retire after dependent panes; no new shutdown algorithm or cancellation guarantee claimed."
+    },
+    "archive-binding": {
+      "inputVariables": [
+        "H",
+        "P",
+        "K"
+      ],
+      "time": "O(1) assignments plus event-delegate O(H), pending binding and existing source/toolbar setup C(P,K)",
+      "auxiliarySpace": "O(1) changed fields plus existing toolbar/source catalog state",
+      "assumptionsAndExternalCosts": "Uses exact context.Workspace and context.Window.Localization. Binds once, captures no second session, starts same existing toolbar/source setup."
+    },
+    "archive-export": {
+      "inputVariables": [
+        "N",
+        "F",
+        "E",
+        "K",
+        "O"
+      ],
+      "time": "O(N) item loop plus selection capture C(K), native picker wait and per-item read/decode/output I/O C(O)",
+      "auxiliarySpace": "O(N) captured references plus O(F*E) failure messages; one source lease and per-item operation buffers",
+      "assumptionsAndExternalCosts": "Capture checks/identities and exact BrowserLease precede picker. Independent export token preserves old-source exports across Explore replacement. Post-picker dismissal/disposal/closing/cancellation prevents writes. Successes remain; errors aggregate; lease release is awaited. Native picker closure itself is external."
+    },
+    "archive-disposal-delta": {
+      "inputVariables": [
+        "R",
+        "K"
+      ],
+      "time": "O(1) added context clearing plus existing tracked-work/source/media/thumbnail draining C(R,K)",
+      "auxiliarySpace": "Existing task and retained-resource state; no new owner",
+      "assumptionsAndExternalCosts": "Cancel export then await tracked tasks before clearing borrowed context. Existing thumbnail/source/playback disposal ordering remains unchanged; not a complete old teardown complexity re-audit."
+    },
+    "texture-filter-owner-composition": {
+      "inputVariables": [
+        "C",
+        "I",
+        "P",
+        "T",
+        "H"
+      ],
+      "time": "O(C + I) local composition plus shared pending-declaration drains, formatted characters T, native dependency-property/UIA publication and event delegate subscription costs.",
+      "auxiliarySpace": "O(C) temporary control-reference array (currently two); shared owner/binding state O(C + I + P), excluding preexisting control/content objects and formatted output.",
+      "assumptionsAndExternalCosts": "UI-thread-only BindWorkflow occurs after InitializeComponent and before pane load. Current XAML has two ComboBoxes, nine preconstructed ComboBoxItems and nine TextBlocks. Each SetContext applies only that target's existing pending declarations; shared controller owns translation subscriptions until window teardown. Same-context early return, null/disposed/different-context guards and exact DisplayLanguage subscription remain unchanged. No enumeration of source assets, decoder work, asynchronous jobs, new controls, raw translation copies, item replacement or filter/selection events are introduced. Text measurement, layout and automation notifications remain native external costs."
+    }
+  },
+  "files": [
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml",
+      "physicalSha256": "62b1bef858a1bdca609d2d2dde56379b1c200c8e3982ca5dc75ef0e840838923",
+      "lfSha256": "9adea3f1ef1594fc4b42f5c5552441c30eee0a708cdc376e69258a8100d25a70"
+    },
+    {
+      "path": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "physicalSha256": "08124763da0b29734b442452cc331937f7299e7f97bb6d33a9adca57720a6362",
+      "lfSha256": "53e72034765f973c071a6d76edaf4be80b044e39735f0536477461b503936e28",
+      "parserPhysicalSourceHasError": false,
+      "baselineParserPhysicalSourceHasError": false
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/AseNativeModelPresenter.cs",
+      "physicalSha256": "6352e7ce534b820ff19c76d4ea9acefb6629ed749312745644434d85247888f0",
+      "lfSha256": "deea8f1f0da6ccd95a7754a53ac92757bf987f3e6cc480af1f3d11118aaef772",
+      "parserPhysicalSourceHasError": true,
+      "baselineParserPhysicalSourceHasError": true
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/LocalizedPreviewException.cs",
+      "physicalSha256": "e4352721d8bccaeae71862ac195e17cf8ed26ac6212e4ed23b3d0496c7b31c65",
+      "lfSha256": "6527020d4e1c60e6b92fae44b5d53e7f54a77a5c9f24f8336b3d780e8fbe9211",
+      "parserPhysicalSourceHasError": false,
+      "baselineParserPhysicalSourceHasError": false
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/SharedFolderBinding.cs",
+      "physicalSha256": "8ab8b5eb44125374d030a605c6ce9449abd25d3e1ca6d3366225c21514ec42b7",
+      "lfSha256": "a8ad14d83a6978409e69479a2479fc7bf6b17b46f07d0d00e46853437245359a",
+      "parserPhysicalSourceHasError": false,
+      "baselineParserPhysicalSourceHasError": false
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/TabChrome.cs",
+      "physicalSha256": "1e70e2a822b422cd09c13959bdf31af2840dc2e5cc5816d364904fe7b4bf765d",
+      "lfSha256": "1dd9965fe0f4d4f45e4a481cab192d5d1c063167cf99e6188d6f62e7d63feb07",
+      "parserPhysicalSourceHasError": false,
+      "baselineParserPhysicalSourceHasError": false
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/UiText.cs",
+      "physicalSha256": "4e6d39f1d1d2bba757e508b58eacdab4248ce0e5ab2b7d4cdf85b416c1403548",
+      "lfSha256": "53a11e5cd3ddb221d6b963b83207aca1048e21a131e0ce6aad55e4508edffe97",
+      "parserPhysicalSourceHasError": false,
+      "baselineParserPhysicalSourceHasError": false
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/WindowWorkflowContext.cs",
+      "physicalSha256": "3d8028ea7fece2d2fe1060d75fc664de13fb44e0a40d38e0e3b563cd4b2159fc",
+      "lfSha256": "3d8028ea7fece2d2fe1060d75fc664de13fb44e0a40d38e0e3b563cd4b2159fc",
+      "parserPhysicalSourceHasError": false,
+      "baselineParserPhysicalSourceHasError": null
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "physicalSha256": "6a8553e926bcef529beed75cd1f95d0a5e154ae2cf39890459abf8e116d6ed31",
+      "lfSha256": "0a945405d3b7faf81086c4f270337de2c43f8b39920b78a79beb27f803dd0b28",
+      "parserPhysicalSourceHasError": true,
+      "baselineParserPhysicalSourceHasError": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ArchiveTab.cs",
+      "physicalSha256": "4160be1733ab385701f9f851c3a5587fa10e7b98b13dc49c0d003d919cd52f77",
+      "lfSha256": "4160be1733ab385701f9f851c3a5587fa10e7b98b13dc49c0d003d919cd52f77",
+      "parserPhysicalSourceHasError": true,
+      "baselineParserPhysicalSourceHasError": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "physicalSha256": "d5113af6863093ff189770f76ae2ddd2f34e690eae567ebf5e42eaf7c838affe",
+      "lfSha256": "a273b01fb3f8e2375b5a36b696bf8c253da5d5e25d75086813ebf847ce2a4756",
+      "parserPhysicalSourceHasError": true,
+      "baselineParserPhysicalSourceHasError": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/Gen4Tab.xaml.cs",
+      "physicalSha256": "73aa9dadcdbc81703653c5116cfae06e85c4c02075fd711b52e96350b44d0ceb",
+      "lfSha256": "5bf4a275db12d55f61fa894fa716a2754e584145d86efc932cbd33866abf889a",
+      "parserPhysicalSourceHasError": true,
+      "baselineParserPhysicalSourceHasError": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "physicalSha256": "22312da2b927410105c15dcf948515e26dfc456e9f8df4d7c556baa546486e8d",
+      "lfSha256": "21b5c9ade5d79abc0426b0872a2e5f34d2333c6b9095f97e39d1e60a9f5be7b1",
+      "parserPhysicalSourceHasError": true,
+      "baselineParserPhysicalSourceHasError": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "physicalSha256": "b7d0663810dc4b31a5965fa0be138c28cf966c9bf79c00439b9f82bbca8abb04",
+      "lfSha256": "21e81c9f9f800f4f70ce67f130fcbb4e91e484bb565fb833138e646ce9de924b",
+      "parserPhysicalSourceHasError": true,
+      "baselineParserPhysicalSourceHasError": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScenesTab.xaml.cs",
+      "physicalSha256": "6b17cf8e1a0c79cac4b3162e20f41a6a7a87bc375382d7bfb37c6d8accec6254",
+      "lfSha256": "17763b698bf6dd8f4ea00c436b33d95b55efb266be5c5bb70b6e6c4f622d136f",
+      "parserPhysicalSourceHasError": true,
+      "baselineParserPhysicalSourceHasError": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "physicalSha256": "c4264b0389484f65fd14ab75d711d6e21ec140b69606d630d45b7f7d31c51532",
+      "lfSha256": "fe93c04056d79181990b9cec39139050240074972c1639d24bd65e8fe44d6de2",
+      "parserPhysicalSourceHasError": true,
+      "baselineParserPhysicalSourceHasError": true
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "physicalSha256": "3f6a05ed7246e6589002b1bfb4c769f1b21d12c5518665a9148b361915a71dc4",
+      "lfSha256": "89dfe919d8a7fa3b2f8a425ca1048c5ee342619b8779e50b9393d966485964ef",
+      "parserPhysicalSourceHasError": true,
+      "baselineParserPhysicalSourceHasError": true
+    }
+  ],
+  "removedSource": [
+    {
+      "path": "src/AweMultitool/App/Helpers/FolderWorkflowContext.cs",
+      "baselineBlobSha256": "9104dfed36c6ba951d2ab3f6149af7e24097384d4318ab812a249b0fce7f257e",
+      "reason": "Renamed private borrowed composition to WindowWorkflowContext; no new owner or framework."
+    }
+  ],
+  "callableReviews": [
+    {
+      "file": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "ModelViewerControl",
+      "kind": "constructor_declaration",
+      "line": 81,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "14b0a16eadc5df794a8709b6abfe709e5083a2235e8e43e27b3ddd80e79254a0",
+      "costAndOwnershipProfile": "viewer-constructor",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "BindWindowServices",
+      "kind": "method_declaration",
+      "line": 94,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [],
+      "lfDeclarationSha256": "cb2dc7b3f2fbba0aa7fd76ff482ab48eb3fe17c1807c107bd024dcffc219c69b",
+      "costAndOwnershipProfile": "viewer-service-binding",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "SetIdlePromptKey",
+      "kind": "method_declaration",
+      "line": 297,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "7b179b6dcc673c1b58e0c8084cb283d60adc008bb63cc1c9abc0f6a8bb86f303",
+      "costAndOwnershipProfile": "viewer-idle",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "OnDisplayLanguageChanged",
+      "kind": "method_declaration",
+      "line": 307,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "f5c1a0e0ee1862c7018a7a42d98e95c99699104249507f2c50b0cd264f34b159",
+      "costAndOwnershipProfile": "viewer-display",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "RefreshDisplayStringsAsync",
+      "kind": "method_declaration",
+      "line": 311,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "014c96f0ce85f484e3cf8e36353714198b7b57943a6bc60f84883233b26b54bc",
+      "costAndOwnershipProfile": "viewer-display",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": [
+        {
+          "line": 315,
+          "lfSha256": "31eeba7db893137bc029bc25abe0fb17cf7719039a0dff21b533442a0d51d705"
+        }
+      ]
+    },
+    {
+      "file": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "Dispose",
+      "kind": "method_declaration",
+      "line": 332,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "a3806679df7ea62717a1be11c96a356cc4b11fdd009ce67a0fe1548fa68c9e1c",
+      "costAndOwnershipProfile": "viewer-disposal-delta",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "name": "CopyPoseToClipboard",
+      "kind": "method_declaration",
+      "line": 590,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "e981a3d19177a665d7057bc913ba583e07d47e3728dc60224ca4630a07c44bf6",
+      "costAndOwnershipProfile": "clipboard-status-delta",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Helpers/AseNativeModelPresenter.cs",
+      "name": "AseNativeModelPresenter",
+      "kind": "constructor_declaration",
+      "line": 49,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "46d20e143c50cdae6db6f2e7600d6b8263d8c15ca6b27e1338de1e292448bbef",
+      "costAndOwnershipProfile": "native-services-constructor",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Helpers/AseNativeModelPresenter.cs",
+      "name": "OnClick",
+      "kind": "method_declaration",
+      "line": 229,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "a4ad3d5f0bda83a0cc26e5e1df0c9ccbf977a3b9b8797e86ac9f1ba5642d9d6e",
+      "costAndOwnershipProfile": "native-inspection-redirection",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Helpers/LocalizedPreviewException.cs",
+      "name": "LocalizedPreviewException",
+      "kind": "constructor_declaration",
+      "line": 14,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "d5f4bc89d88d4f3860465a547a78517f3e13e381e6714b3ac0a64a01983c01aa",
+      "costAndOwnershipProfile": "resource-exception",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Helpers/SharedFolderBinding.cs",
+      "name": "SharedFolderBinding",
+      "kind": "constructor_declaration",
+      "line": 28,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "ae73ac57625f59024d88242a89fe49f7eb612ca4a49d0320ce846f0d94e07c1b",
+      "costAndOwnershipProfile": "binding-constructor",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": [
+        {
+          "line": 39,
+          "lfSha256": "6ca289a78afcecef6378390366af49d0061dfc86ea8223e2ba543a7b2490efc0"
+        }
+      ]
+    },
+    {
+      "file": "src/AweMultitool/App/Helpers/TabChrome.cs",
+      "name": "AddLocalizedFact",
+      "kind": "method_declaration",
+      "line": 21,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "ee3fd346527038946163330601313f82cb4b110531ab9c76f1c152ddf8109813",
+      "costAndOwnershipProfile": "detached-label",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Helpers/UiText.cs",
+      "name": "Bind",
+      "kind": "method_declaration",
+      "line": 21,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "766b367315cafd0e353543fe714061c8a02888ff7ddbe260e89bcd34e6e344be",
+      "costAndOwnershipProfile": "deferred-bind",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Helpers/UiText.cs",
+      "name": "SetValue",
+      "kind": "method_declaration",
+      "line": 25,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "c0c0c398a2f2e495681a2fd0f8bf587314fe2295ad78468ce92b9725847558a8",
+      "costAndOwnershipProfile": "deferred-raw",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Helpers/UiText.cs",
+      "name": "OnKeysChanged",
+      "kind": "method_declaration",
+      "line": 29,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "237e709199967323bcd904fb6ba2e9630a784de0d6eb4d9017fc70c6e979d440",
+      "costAndOwnershipProfile": "deferred-keys",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Helpers/UiText.cs",
+      "name": "Label",
+      "kind": "method_declaration",
+      "line": 33,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "826905910dbac8b65367d4d42791538cf34b5076f5a5a70358ded86bd6a53356",
+      "costAndOwnershipProfile": "detached-label",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Helpers/WindowWorkflowContext.cs",
+      "name": "WindowWorkflowContext",
+      "kind": "constructor_declaration",
+      "line": 17,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [],
+      "lfDeclarationSha256": "ca18aec6b01f17779663f884c65ac98a9b20a2edbdccc3a95039bfbbd691788f",
+      "costAndOwnershipProfile": "borrowed-context",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Helpers/WindowWorkflowContext.cs",
+      "name": "Workspace",
+      "kind": "property_declaration",
+      "line": 28,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [],
+      "lfDeclarationSha256": "c8816c2a2cb0286476245d1abf764a6f93f797007e4d9391724f6725abf79802",
+      "costAndOwnershipProfile": "auto-property",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Helpers/WindowWorkflowContext.cs",
+      "name": "Window",
+      "kind": "property_declaration",
+      "line": 31,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [],
+      "lfDeclarationSha256": "760b371456b109d573a4290c31f0562c96fc7f3b1f25f20fd67f0118e023a9e0",
+      "costAndOwnershipProfile": "auto-property",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Helpers/WindowWorkflowContext.cs",
+      "name": "IsClosing",
+      "kind": "property_declaration",
+      "line": 34,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [],
+      "lfDeclarationSha256": "29a2020ca5c7a631f3c9e0546083ce16b8efa3dd9f3742a7b3c0cde19ca0443c",
+      "costAndOwnershipProfile": "borrowed-callback",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "MainWindow",
+      "kind": "constructor_declaration",
+      "line": 66,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "42acc4ce3b2f6652e7a79e726adad43dd3037597e884193992c2a7c864166a77",
+      "costAndOwnershipProfile": "window-constructor-delta",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": [
+        {
+          "line": 72,
+          "lfSha256": "61262197bdb796e8b42c17e2c2f17aa65c04db2b6a3cac88177c21d2460df738"
+        },
+        {
+          "line": 92,
+          "lfSha256": "755a1d51325a32bf35cd12334995d84c59bf765edb533cbfd487c67b50077b1f"
+        },
+        {
+          "line": 93,
+          "lfSha256": "5dbd11d38d8abbb9fa450ebc88084ebc2f674cfc9e466e6b7e8c17edd8426e2d"
+        }
+      ]
+    },
+    {
+      "file": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "BindFolderWorkflows",
+      "kind": "method_declaration",
+      "line": 98,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "165bd9fc39e43865b7cef63038d9c1bf17afb765754049d6cca7db63c11a2fb2",
+      "costAndOwnershipProfile": "pane-composition",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "OpenFolder_Click",
+      "kind": "method_declaration",
+      "line": 396,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "e86aa3521ded2668092e7ff818f383659e9c8a22b3243780ffa44aaa9a8a66f4",
+      "costAndOwnershipProfile": "picker-redirection",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "OpenArchive_Click",
+      "kind": "method_declaration",
+      "line": 407,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "a1b48e7f842fead0fcf3cca494813accca1af88b7f8ff6a3a3354c300f553a87",
+      "costAndOwnershipProfile": "picker-redirection",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "name": "DisposeCoreAsync",
+      "kind": "method_declaration",
+      "line": 519,
+      "parserDeclarationHasError": true,
+      "baselineMatchingDeclarationErrorFlags": [
+        true
+      ],
+      "lfDeclarationSha256": "be20a244d19aefef986edf10e7ed20af39a0467767bfe3167a58977f0fd1e525",
+      "costAndOwnershipProfile": "window-disposal-delta",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": [
+        {
+          "line": 553,
+          "lfSha256": "524f77356ff3758068505b24ffa83eac103be01fe3c66de269c84e152941d6b5"
+        }
+      ]
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ArchiveTab.cs",
+      "name": "Bind",
+      "kind": "method_declaration",
+      "line": 154,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "99f1e1551c83cee9618ab0824aa9fe33e06438f49fef7361b540d72675f8eb9b",
+      "costAndOwnershipProfile": "archive-binding",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ArchiveTab.cs",
+      "name": "ExportAsync",
+      "kind": "method_declaration",
+      "line": 560,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "802d96221a552403e984caece668cb2c968574e356ce5aee99f735e64c771b71",
+      "costAndOwnershipProfile": "archive-export",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ArchiveTab.cs",
+      "name": "DisposeCoreAsync",
+      "kind": "method_declaration",
+      "line": 629,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "59ca688ea065c7d53c157283f315d5ca6e4dfd1fd412970eb6d707f3e1501fce",
+      "costAndOwnershipProfile": "archive-disposal-delta",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "Workflow",
+      "kind": "property_declaration",
+      "line": 24,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "b4ac79e1f84201eee9cc3c1b40e68ab03ee6f12c3e5a5642ee052502f1c6ee68",
+      "costAndOwnershipProfile": "context-getter",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 93,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "1f1a6fb51d46bd88f4ce74cb6fbe1320b057778435decb8256a7e54fc20f7b15",
+      "costAndOwnershipProfile": "pane-binding",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/Gen4Tab.xaml.cs",
+      "name": "Workflow",
+      "kind": "property_declaration",
+      "line": 19,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "b4ac79e1f84201eee9cc3c1b40e68ab03ee6f12c3e5a5642ee052502f1c6ee68",
+      "costAndOwnershipProfile": "context-getter",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/Gen4Tab.xaml.cs",
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 49,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "7fa254260f36bf9b30d71b5eafa4cca7c0be627256e4d309fb040f4cd3d7dfc9",
+      "costAndOwnershipProfile": "pane-binding",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "name": "Workflow",
+      "kind": "property_declaration",
+      "line": 71,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "b4ac79e1f84201eee9cc3c1b40e68ab03ee6f12c3e5a5642ee052502f1c6ee68",
+      "costAndOwnershipProfile": "context-getter",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 108,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "7743bbf8a0f495f82ba3205639e9f15f29378e816dac138dd2bd2a6cbbf8a819",
+      "costAndOwnershipProfile": "pane-binding",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "Workflow",
+      "kind": "property_declaration",
+      "line": 93,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "b4ac79e1f84201eee9cc3c1b40e68ab03ee6f12c3e5a5642ee052502f1c6ee68",
+      "costAndOwnershipProfile": "context-getter",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 142,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "7743bbf8a0f495f82ba3205639e9f15f29378e816dac138dd2bd2a6cbbf8a819",
+      "costAndOwnershipProfile": "pane-binding",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "name": "EnableNativePreview",
+      "kind": "method_declaration",
+      "line": 196,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "25765e9304ca41f67303523d7365ae8c5bb586018168853fbe74066370752779",
+      "costAndOwnershipProfile": "native-presenter-composition",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScenesTab.xaml.cs",
+      "name": "Workflow",
+      "kind": "property_declaration",
+      "line": 27,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "b4ac79e1f84201eee9cc3c1b40e68ab03ee6f12c3e5a5642ee052502f1c6ee68",
+      "costAndOwnershipProfile": "context-getter",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScenesTab.xaml.cs",
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 71,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "7fa254260f36bf9b30d71b5eafa4cca7c0be627256e4d309fb040f4cd3d7dfc9",
+      "costAndOwnershipProfile": "pane-binding",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "name": "Workflow",
+      "kind": "property_declaration",
+      "line": 22,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "b4ac79e1f84201eee9cc3c1b40e68ab03ee6f12c3e5a5642ee052502f1c6ee68",
+      "costAndOwnershipProfile": "context-getter",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 62,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "7fa254260f36bf9b30d71b5eafa4cca7c0be627256e4d309fb040f4cd3d7dfc9",
+      "costAndOwnershipProfile": "pane-binding",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "Workflow",
+      "kind": "property_declaration",
+      "line": 26,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "b4ac79e1f84201eee9cc3c1b40e68ab03ee6f12c3e5a5642ee052502f1c6ee68",
+      "costAndOwnershipProfile": "context-getter",
+      "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+      "anonymousCallbacks": []
+    },
+    {
+      "file": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "name": "BindWorkflow",
+      "kind": "method_declaration",
+      "line": 88,
+      "parserDeclarationHasError": false,
+      "baselineMatchingDeclarationErrorFlags": [
+        false
+      ],
+      "lfDeclarationSha256": "58035271130d59408e7b61b0ae4840382dfbf129877a3ee5fa2f632248b9c8fb",
+      "costAndOwnershipProfile": "texture-filter-owner-composition",
+      "review": "Scoped correction: bind both retained ComboBoxes, all existing ComboBoxItem automation names and actual TextBlock labels to the borrowed window controller before first opening; reuse XAML resource declarations. No item/content/selection/query mutation or new event subscription. Native revalidation pending.",
+      "anonymousCallbacks": []
+    }
+  ],
+  "findings": [
+    "No remaining MainWindow.Instance, UiText.Language, FolderWorkflowContext or removed TabChrome picker/status/report call sites were found in application/test C# or XAML at review time.",
+    "UiText.Label and AddLocalizedFact now defer target-local declarations rather than consulting a global owner before parenting.",
+    "Shared pending binding state captures resource arguments, permits explicit equal-value raw override, and drains live entries one at a time under reentrancy; no application-owned duplicate localization engine is introduced.",
+    "Both retained model viewers explicitly borrow window services; all six detached camera choices receive context before first open, and language handlers detach the exact borrowed DisplayLanguage.",
+    "Archive output selection/source lease is captured before picker. Post-picker cancellation/close prevents late writes; successful outputs and individual failures retain existing semantics.",
+    "Native presenter error reporting preserves original inspection/secondary trace failures through the injected diagnostic policy; renderer/camera/source lifetime implementation is otherwise retained.",
+    "LocalizedPreviewException remains an Archive-only display restriction. Its ResourceKey is localized by the existing dedicated catch; it adds no CLI schema change.",
+    "After the observed initial Texture DepthFilter accessible-name failure, both filter ComboBoxes, their nine retained items and nine actual TextBlock labels receive explicit Shared localization ownership during BindWorkflow; no selected-index or filter semantics changed."
+  ],
+  "runtimeGaps": [
+    "Actual initial XAML bootstrap, controls and localized text on final consumer payload.",
+    "Initial selected Texture depth/size captions, unopened ComboBox contents and six closed camera menu labels under pseudo-localization.",
+    "Equal-value raw override and reentrant pending binding behavior in actual WinUI, including detached labels.",
+    "Source retained through archive output picker; cancellation/dismissal/close and output-source independence on final payload.",
+    "Native inspection, camera/view/source retention and balanced teardown after injected service adoption.",
+    "No GUI, format/render parity, export correctness, complete localization coverage, cross-controller rebinding or full quality completion follows from static review."
+  ],
+  "hashDefinition": "Raw physical and CRLF-to-LF normalized source SHA256; declaration and nested lambda spans normalized to LF. Declaration spans include attributes/signature/body; XML docs are covered by file hashes. Whole-file tree-sitter error flags can predate this slice; per-declaration flags and same-name baseline flags are recorded, and compiler validation remains separate.",
+  "invalidation": "Changed signatures/bodies invalidate earlier complete method complexity reviews, even where this receipt reviews only a narrow service/lifetime delta. This document supplies useful local bounds and named external costs, not a complete managed-callable census. Unchanged callable bodies retain prior review eligibility; changes after these hashes require refresh.",
+  "corrections": [
+    {
+      "id": "texture-filter-explicit-owner-after-initial-accessibility-failure",
+      "date": "2026-09-14",
+      "sourceBaselineCommit": "60b47377b8d5b13929ae516e79ba813ac802408e",
+      "sharedGitlink": "448d82259b6570e501c8f890ccb73325b4c3ce64",
+      "state": "Reviewed source correction awaiting consumer build and native revalidation.",
+      "historicalFailure": {
+        "receiptPath": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awt-post-gui-20260914\\WindowLocalizationGui1\\acceptance.json",
+        "receiptSha256": "8557b37aa2bcdfbe96a8c2ea6fb1a6b4a77f1ce2fd94f089be1f00cbfe07aa77",
+        "sourceCommit": "60b47377b8d5b13929ae516e79ba813ac802408e",
+        "sharedCommit": "448d82259b6570e501c8f890ccb73325b4c3ce64",
+        "failure": "Caption mismatch for Gui.TexturesTab.Anydepth.Content. Expected 'Any depth'; got ''.",
+        "close": {
+          "processId": 33264,
+          "hwnd": 32641958,
+          "exitCode": 0,
+          "hwndGone": true
+        },
+        "cleanupFailures": [],
+        "interpretation": "The selected DepthFilter item had an empty UIA accessible name before its menu was opened. The failure screenshot was captured after the finally block dismissed the filter popup; it does not establish a blank visible caption. This attempt remains a failure and does not validate later filter/camera steps."
+      },
+      "previousReviewedFile": {
+        "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+        "physicalSha256": "fed3f933e5b1e8e4f605983a32357290cdce2dd113dcd65c976fa38c0f1c94ec",
+        "lfSha256": "3cac945ed5018b32bb52d34544efbefd8bd9d04323b1f2f48713fca12ee06824",
+        "parserPhysicalSourceHasError": true,
+        "baselineParserPhysicalSourceHasError": true
+      },
+      "previousReviewedCallable": {
+        "file": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+        "name": "BindWorkflow",
+        "kind": "method_declaration",
+        "line": 87,
+        "parserDeclarationHasError": false,
+        "baselineMatchingDeclarationErrorFlags": [
+          false
+        ],
+        "lfDeclarationSha256": "1f1a6fb51d46bd88f4ce74cb6fbe1320b057778435decb8256a7e54fc20f7b15",
+        "costAndOwnershipProfile": "pane-binding",
+        "review": "Current changed behavior/ownership scope reviewed statically; no global whole-method quality completion.",
+        "anonymousCallbacks": []
+      },
+      "preCorrectionCommittedFileSha256": "3cac945ed5018b32bb52d34544efbefd8bd9d04323b1f2f48713fca12ee06824",
+      "preCorrectionCommittedLfDeclarationSha256": "1f1a6fb51d46bd88f4ce74cb6fbe1320b057778435decb8256a7e54fc20f7b15",
+      "currentPhysicalFileSha256": "3f6a05ed7246e6589002b1bfb4c769f1b21d12c5518665a9148b361915a71dc4",
+      "currentLfDeclarationSha256": "58035271130d59408e7b61b0ae4840382dfbf129877a3ee5fa2f632248b9c8fb",
+      "semanticDelta": "BindWorkflow resolves existing XAML resource declarations on the two ComboBoxes, each retained item and its actual text content using the same Shared Localization.SetContext API. Collections, content objects, selected indices, query, filter callbacks and source/export/preview ownership remain untouched.",
+      "comparableControlsReview": "BrowserFilterToolbar.InitializeAsync explicitly owns its existing Filters root. TransparentOnly and ClearThumbnailCacheButton are normal visual children of that root and use shared target Loaded resolution when the filter flyout opens; this correction does not create a second binding path for them. The nested ComboBox items/content are the detached targets that now receive explicit pre-open ownership. No other texture ComboBox or detached menu exists in current TexturesTab.xaml.",
+      "validation": {
+        "sourceReview": true,
+        "sdkRun": false,
+        "guiRun": false,
+        "testsRun": false,
+        "nativeAcceptance": "pending",
+        "declarationParserHasError": false,
+        "baselineDeclarationParserHasError": false
+      },
+      "remainingAcceptance": [
+        "Initial depth and size selected accessible names and visual captions before either dropdown opens.",
+        "First-open pseudo-localized depth/size choices and retained selected indices/query.",
+        "Earlier WindowLocalizationGui1 failure does not complete seven-pane, closed-camera-menu or archive acceptance."
+      ]
+    }
+  ]
+}

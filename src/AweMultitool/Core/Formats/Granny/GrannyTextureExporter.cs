@@ -1,4 +1,5 @@
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Core.Formats.Granny;
 
@@ -24,13 +25,18 @@ public static class GrannyTextureExporter
     ///     Every reflected Granny 2 texture. Raw and S3TC are decoded; encoding 3 is reported as
     ///     proprietary Bink and deliberately left untouched; any other encoding is unsupported.
     /// </summary>
-    public static IReadOnlyList<GrannyTextureExportItem> FromGranny2(Gr2TypeTree tree)
+    /// <param name="tree">The reflected Granny 2 texture table.</param>
+    /// <param name="cancellationToken">Job cancellation observed between textures and through every decoded level.</param>
+    /// <returns>Prepared PNG items and explicit unsupported classifications in original order.</returns>
+    public static IReadOnlyList<GrannyTextureExportItem> FromGranny2(Gr2TypeTree tree, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(tree);
+        cancellationToken.ThrowIfCancellationRequested();
         var sources = tree.RootObject["Textures"].ReadObjects();
         var result = new List<GrannyTextureExportItem>(sources.Count);
         for (var index = 0; index < sources.Count; index++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var ordinal = index + 1;
             if (sources[index] is not { } source)
             {
@@ -55,7 +61,7 @@ public static class GrannyTextureExporter
                 continue;
             }
 
-            var texture = Gr2TextureDecoder.Decode(source, $"texture{ordinal}") ??
+            var texture = Gr2TextureDecoder.Decode(source, $"texture{ordinal}", cancellationToken: cancellationToken) ??
                           throw new InvalidDataException(
                               $"Texture {ordinal} uses supported encoding {encoding} but did not decode.");
             result.Add(new GrannyTextureExportItem(
@@ -69,7 +75,17 @@ public static class GrannyTextureExporter
     public static string Write(
         GrannyTextureExportItem item,
         string textureRoot,
-        string relativeSourcePath)
+        string relativeSourcePath) =>
+        WriteAsync(item, textureRoot, relativeSourcePath, CancellationToken.None).GetAwaiter().GetResult();
+
+    /// <summary>Publishes one prepared texture through the shared PNG writer, retaining its ordinal and source-relative name.</summary>
+    /// <param name="item">A decoded texture whose PNG memory remains stable through completion.</param>
+    /// <param name="textureRoot">The explicit output root.</param>
+    /// <param name="relativeSourcePath">The captured model identity used by existing output planning.</param>
+    /// <param name="cancellationToken">The independent job token, checked before publication.</param>
+    /// <returns>The committed PNG path; unsupported textures remain errors for the caller's existing classification.</returns>
+    internal static async Task<string> WriteAsync(GrannyTextureExportItem item, string textureRoot,
+        string relativeSourcePath, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(item);
         if (item.Kind != GrannyTextureExportKind.Decoded || item.Texture is not { } texture)
@@ -79,8 +95,8 @@ public static class GrannyTextureExporter
 
         var output = GrannyExportLayout.TexturePath(
             textureRoot, relativeSourcePath, item.Ordinal, item.SourceName);
-        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-        File.WriteAllBytes(output, texture.PngBytes);
+        await PngExporter.SaveEncodedAsync(texture.PngBytes, output, overwrite: true, cancellationToken)
+            .ConfigureAwait(false);
         return output;
     }
 }

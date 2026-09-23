@@ -3,6 +3,7 @@ using System.Diagnostics;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Operations;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -171,7 +172,8 @@ public static class AseCommand
                     AdditiveEffects.Apply(document.Materials, alpha);
                 }
 
-                var (path, triangles) = GltfModelExporter.Save(document, output, scene.Name);
+                var (path, triangles) = AweOperations.ExportModelAsync(
+                    new ModelExportRequest(document, output, scene.Name), cancellationToken).GetAwaiter().GetResult();
 
                 if (path is null)
                 {

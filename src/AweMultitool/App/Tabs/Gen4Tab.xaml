@@ -4,11 +4,12 @@
     x:Class="AweMultitool.Gen4Tab"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
+    xmlns:catalog="using:AweMultitool.Core.Browsing"
     xmlns:maps="using:Slfx77.Multitool.WinUI.Maps"
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:loc="using:AweMultitool"
-    xmlns:local="using:AweMultitool"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
     <Grid Padding="16">
@@ -43,20 +44,49 @@
 
             <layout:CollapsiblePanel x:Name="BrowserPanel" Grid.Column="0">
                 <layout:CollapsiblePanel.PanelContent>
-                    <ListView x:Name="FileList"
-                              SelectionMode="Single"
-                              SelectionChanged="FileList_SelectionChanged">
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="local:ListRow">
-                                <StackPanel Padding="0,6" AutomationProperties.Name="{x:Bind DisplayName}">
-                                    <TextBlock Text="{x:Bind DisplayName}" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{x:Bind Summary}"
-                                               Style="{StaticResource CaptionTextBlockStyle}"
-                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Grid RowSpacing="8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <browsing:BrowserFilterToolbar x:Name="SearchToolbar"
+                                                       AutomationProperties.AutomationId="Gen4.BrowserFilters">
+                            <browsing:BrowserFilterToolbar.Filters>
+                                <StackPanel Spacing="4">
+                                    <CheckBox x:Name="MarkedGridCheck" IsChecked="True"
+                                              AutomationProperties.AutomationId="Gen4.Filter.Marked"
+                                              Checked="GridKinds_Changed" Unchecked="GridKinds_Changed"
+                                              loc:UiText.Resources="Content=Gen4.FilterMarked" />
+                                    <CheckBox x:Name="EmptyGridCheck" IsChecked="True"
+                                              AutomationProperties.AutomationId="Gen4.Filter.Empty"
+                                              Checked="GridKinds_Changed" Unchecked="GridKinds_Changed"
+                                              loc:UiText.Resources="Content=Gen4.FilterEmpty" />
                                 </StackPanel>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
+                            </browsing:BrowserFilterToolbar.Filters>
+                        </browsing:BrowserFilterToolbar>
+                        <ListView x:Name="FileList" Grid.Row="1"
+                                  AutomationProperties.AutomationId="Gen4.Files"
+                                  SelectionMode="Single"
+                                  SelectionChanged="FileList_SelectionChanged">
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="catalog:Gen4LevelEntry">
+                                    <StackPanel Padding="0,6" AutomationProperties.Name="{x:Bind DisplayName}"
+                                                AutomationProperties.HelpText="{x:Bind RelativePath}">
+                                        <ToolTipService.ToolTip>
+                                            <ToolTip>
+                                                <TextBlock Text="{x:Bind Path}" TextWrapping="Wrap" MaxWidth="560" />
+                                            </ToolTip>
+                                        </ToolTipService.ToolTip>
+                                        <TextBlock Text="{x:Bind DisplayName}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock DataContextChanged="GridSummary_DataContextChanged"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </Grid>
                 </layout:CollapsiblePanel.PanelContent>
             </layout:CollapsiblePanel>
 

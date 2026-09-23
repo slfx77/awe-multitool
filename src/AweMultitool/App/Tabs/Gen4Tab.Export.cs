@@ -1,3 +1,4 @@
+using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Operations;
 using Microsoft.UI.Xaml;
 using Slfx77.Multitool.Core.Operations;

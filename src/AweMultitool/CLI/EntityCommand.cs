@@ -56,6 +56,14 @@ public static class EntityCommand
         return command;
     }
 
+    /// <summary>Inspects the original entity inputs and publishes the existing text, JSON and walk-grid outputs.</summary>
+    /// <param name="input">A single file or an installation root.</param>
+    /// <param name="output">Optional decoded-text destination root.</param>
+    /// <param name="json">Optional level-object JSON destination root.</param>
+    /// <param name="grid">Optional walk-grid PNG destination root.</param>
+    /// <param name="verbose">Whether to list individual entities and file details.</param>
+    /// <param name="cancellationToken">Cancellation during level discovery, bounded parsing and grid rendering.</param>
+    /// <returns>The established zero success or one missing/failed-input result.</returns>
     internal static int Execute(
         string input,
         string? output,
@@ -73,17 +81,21 @@ public static class EntityCommand
         }
 
         var run = new EntityRun(input, output, json, grid, verbose);
-        foreach (var file in Inputs(input))
+        foreach (var file in Inputs(input, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            run.Read(file);
+            run.Read(file, cancellationToken);
         }
 
         run.Report();
         return run.Failed > 0 ? 1 : 0;
     }
 
-    private static string[] Inputs(string input)
+    /// <summary>Retains the original mixed entity-input discovery and full-path ordering.</summary>
+    /// <param name="input">The selected source file or installation.</param>
+    /// <param name="cancellationToken">The command lifetime passed to level candidate enumeration.</param>
+    /// <returns>The same level, class-description and text-script source paths.</returns>
+    private static string[] Inputs(string input, CancellationToken cancellationToken)
     {
         if (!Directory.Exists(input))
         {
@@ -92,7 +104,7 @@ public static class EntityCommand
 
         return
         [
-            .. Gen4Catalog.Levelfiles(input)
+            .. Gen4Catalog.Levelfiles(input, cancellationToken)
                 .Concat(Gen4Catalog.Defs(input))
                 .Concat(Gen4Catalog.Scripts(input))
                 .Order(StringComparer.OrdinalIgnoreCase)
@@ -120,8 +132,19 @@ public static class EntityCommand
 
         private int EmptyScripts { get; set; }
 
-        public void Read(string file)
+        /// <summary>Uses bounded level reads while retaining the existing class-description and text-script decoders.</summary>
+        /// <param name="file">The original input occurrence.</param>
+        /// <param name="cancellationToken">The command lifetime for level sniffing and parsing.</param>
+        public void Read(string file, CancellationToken cancellationToken)
         {
+            var extension = Path.GetExtension(file);
+            var isDefinition = string.Equals(extension, ".def", StringComparison.OrdinalIgnoreCase);
+            if (!isDefinition && !string.Equals(extension, ".txt", StringComparison.OrdinalIgnoreCase))
+            {
+                ReadLevel(file, cancellationToken);
+                return;
+            }
+
             byte[] data;
             try
             {
@@ -134,18 +157,13 @@ public static class EntityCommand
                 return;
             }
 
-            var extension = Path.GetExtension(file);
-            if (string.Equals(extension, ".def", StringComparison.OrdinalIgnoreCase))
+            if (isDefinition)
             {
                 ReadDef(data, file);
             }
-            else if (string.Equals(extension, ".txt", StringComparison.OrdinalIgnoreCase))
+            else
             {
                 ReadScript(data, file);
-            }
-            else if (LevelFile.IsLevelFile(data))
-            {
-                ReadLevel(data, file);
             }
         }
 
@@ -177,17 +195,29 @@ public static class EntityCommand
             }
         }
 
-        private void ReadLevel(byte[] data, string file)
+        /// <summary>Sniffs and parses one original level handle, closing it before reporting or exporting the owned model.</summary>
+        /// <param name="file">The original source path used for labels and destination names.</param>
+        /// <param name="cancellationToken">Cancellation observed during metadata, grid reads and optional grid rendering.</param>
+        private void ReadLevel(string file, CancellationToken cancellationToken)
         {
             LevelDocument level;
             try
             {
-                level = LevelFile.Parse(data, Path.GetFileName(file));
+                using var source = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read,
+                    bufferSize: 4096, FileOptions.RandomAccess);
+                if (!LevelFile.IsLevelFile(source, cancellationToken)) return;
+                level = LevelFile.Parse(source, Path.GetFileName(file), cancellationToken);
             }
             catch (InvalidDataException ex)
             {
                 AnsiConsole.MarkupLine(
                     $"[red]Error:[/] {Markup.Escape(Path.GetFileName(file))}: {Markup.Escape(ex.Message)}");
+                Failed++;
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
                 Failed++;
                 return;
             }
@@ -227,7 +257,7 @@ public static class EntityCommand
 
             if (grid is not null && level.HasWalkGrid)
             {
-                WriteGrid(level, file);
+                WriteGrid(level, file, cancellationToken);
             }
         }
 
@@ -294,9 +324,10 @@ public static class EntityCommand
         /// <summary>Exports the reported document through the same grid operation used by GUI jobs.</summary>
         /// <param name="level">The already parsed level; no second source read is needed.</param>
         /// <param name="file">The original input used by the unchanged CLI destination rules.</param>
-        private void WriteGrid(LevelDocument level, string file)
+        /// <param name="cancellationToken">The command lifetime retained through grid rendering.</param>
+        private void WriteGrid(LevelDocument level, string file, CancellationToken cancellationToken)
         {
-            Gen4GridExportOperation.Execute(new Gen4GridExportRequest(level, Destination(file, grid!, ".png")));
+            Gen4GridExportOperation.Execute(new Gen4GridExportRequest(level, Destination(file, grid!, ".png")), cancellationToken);
         }
 
         private static string LevelText(LevelDocument level)

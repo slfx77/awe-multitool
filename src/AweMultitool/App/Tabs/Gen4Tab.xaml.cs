@@ -1,6 +1,7 @@
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.Core.Browsing;
-using System.Collections.ObjectModel;
+using System.Globalization;
+using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Gen4;
 using AweMultitool.Core.Operations;
 using AweMultitool.Core.Presentation.Maps;
@@ -33,7 +34,8 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
     private long _exportRevision;
     private bool _exportUiActive;
     private readonly LatestOnlyJob _renderJob = new();
-    private readonly ObservableCollection<ListRow> _rows = [];
+    private readonly BrowserFilterController<Gen4LevelEntry> _gridFilter = new(GridSearchFields);
+    private bool _updatingGridProjection;
     private readonly LatestOnlyJob _scanJob = new();
     private bool _constructed;
     private bool _disposed;
@@ -48,7 +50,8 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
     public Gen4Tab()
     {
         InitializeComponent();
-        FileList.ItemsSource = _rows;
+        FileList.ItemsSource = _gridFilter.VisibleItems;
+        SearchToolbar.SearchChanged += GridSearch_Changed;
         MapInspectionHost.Content = Preview.InspectionPanel;
         _mapVisibilityToken = RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
             Preview.SetPresentationActive(Visibility == Visibility.Visible));
@@ -73,6 +76,8 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
             throw new InvalidOperationException("The pane is already bound to another workflow owner.");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
+        SearchToolbar.InitializeSearch(context.Window.Localization);
+        context.Workspace.Changed += OnSourceChanged;
         _export = new ExportJobPresenter<Gen4GridExportRequest>(new Gen4GridExportOperation(),
             ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
         BrowserPanel.Initialize(FilesColumn, BrowserSplitter, context.Window.Localization,
@@ -103,6 +108,9 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         Task exportRetirement = Task.CompletedTask;
         try { exportRetirement = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
         catch (Exception error) { failures.Add(error); }
+        Task toolbarRetirement = Task.CompletedTask;
+        try { toolbarRetirement = SearchToolbar.DisposeAsync().AsTask(); }
+        catch (Exception error) { failures.Add(error); }
 
         // Retains one release failure while allowing independent releases to continue.
         void Detach(Action release)
@@ -112,6 +120,13 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         }
 
         Detach(() => Loaded -= OnLoaded);
+        Detach(() => SearchToolbar.SearchChanged -= GridSearch_Changed);
+        if (_workflowContext is { } context)
+            Detach(() => context.Workspace.Changed -= OnSourceChanged);
+        Detach(_gridFilter.Dispose);
+        _entries = [];
+        _selected = null;
+        _root = null;
         Detach(() => UnregisterPropertyChangedCallback(VisibilityProperty, _mapVisibilityToken));
         Detach(() => _folder?.Dispose());
         Detach(_scanJob.Dispose);
@@ -122,7 +137,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         Detach(SummaryDetails.Dispose);
         try
         {
-            var drain = Task.WhenAll(_pending.Append(exportRetirement));
+            var drain = Task.WhenAll(_pending.Append(exportRetirement).Append(toolbarRetirement));
             await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
             if (drain.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
             else if (drain.IsCanceled) failures.Add(new TaskCanceledException(drain));
@@ -182,6 +197,8 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         }
     }
 
+    /// <summary>Opens the existing shared folder picker and lets source publication reload this pane.</summary>
+    /// <param name="sender">The retained browse command.</param><param name="e">The native activation event.</param>
     private async void Browse_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -205,96 +222,131 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
     private Task LoadAsync(string root, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status, CancellationToken cancellationToken)
     {
         if (_disposed) return Task.CompletedTask;
-        _catalogGeneration++;
+        ClearSourcePresentation();
         _mapSource = Workflow.Workspace.Session.Current;
+        status.SetStatusResource("Status.Gen4Tabxaml.1");
+
+        return Track(() => _scanJob.RunAsync(
+            token => Gen4BrowserCatalog.Scan(root, token),
+            entries => ShowCatalog(root, entries, status), cancellationToken));
+    }
+
+    /// <summary>Releases obsolete rows and previews immediately even while this retained pane is hidden.</summary>
+    /// <param name="sender">The existing workspace that published a replacement source.</param>
+    /// <param name="args">The source-publication notification.</param>
+    private void OnSourceChanged(object? sender, EventArgs args)
+    {
+        if (_disposed || _mapSource is not { } snapshot || Workflow.Workspace.Session.IsCurrent(snapshot)) return;
+        ClearSourcePresentation();
+    }
+
+    /// <summary>Cancels the old catalog, preview and export while retaining the user's search and category choices.</summary>
+    private void ClearSourcePresentation()
+    {
+        _catalogGeneration++;
+        _renderStatusRevision++;
+        _mapSource = null;
         _mapPresentation = null;
         _exportRevision++;
         _exportUiActive = false;
+        _scanJob.Cancel();
         _renderJob.Cancel();
         _export?.Cancel();
         _export?.ClearPresentation();
         _selected = null;
         _root = null;
         _entries = [];
-        _rows.Clear();
+        _gridFilter.ReplaceItems(_entries);
         ExportSelectedButton.IsEnabled = false;
         ExportAllButton.IsEnabled = false;
         Preview.Clear();
         Preview.SetPlaceholderKey("Viewer.IdleGrid");
         ResetDetails();
-        status.SetStatusResource("Status.Gen4Tabxaml.1");
-
-        return Track(() => _scanJob.RunAsync(
-            token => Scan(root, token),
-            entries => ShowCatalog(root, entries, status), cancellationToken));
-    }
-
-    private static List<Gen4LevelEntry> Scan(
-        string root, CancellationToken cancellationToken)
-    {
-        var entries = new List<Gen4LevelEntry>();
-        foreach (var path in Gen4Catalog.Levelfiles(root))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            try
-            {
-                var data = File.ReadAllBytes(path);
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!LevelFile.IsLevelFile(data))
-                {
-                    continue;
-                }
-
-                var document = LevelFile.Parse(data, Path.GetFileName(path));
-                var levelDirectory = Path.GetDirectoryName(path)!;
-                var area = Path.GetFileName(Path.GetDirectoryName(levelDirectory));
-                entries.Add(new Gen4LevelEntry
-                {
-                    Path = path,
-                    RelativePath = Path.GetRelativePath(root, path),
-                    DisplayName = string.IsNullOrEmpty(area)
-                        ? document.Name
-                        : $"{area} · {document.Name}",
-                    ObjectCount = document.Objects.Count,
-                    PropertyCount = document.Objects.Sum(entity => entity.Properties.Count),
-                    HasWalkGrid = document.HasWalkGrid
-                });
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
-            {
-                // One unreadable candidate does not make the rest of the install disappear.
-            }
-        }
-
-        entries.Sort(static (left, right) =>
-            StringComparer.OrdinalIgnoreCase.Compare(left.RelativePath, right.RelativePath));
-        return entries;
     }
 
     /// <summary>Publishes the current grid catalog and its retained source-owned status.</summary>
     /// <param name="root">The scanned folder.</param>
     /// <param name="entries">Grid entries produced by the current scan.</param>
     /// <param name="status">The admitted source's publication service.</param>
-    private void ShowCatalog(string root, List<Gen4LevelEntry> entries, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status)
+    private void ShowCatalog(string root, IReadOnlyList<Gen4LevelEntry> entries, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status)
     {
         _root = root;
         _entries = entries;
 
-        foreach (var entry in entries)
+        _updatingGridProjection = true;
+        try
         {
-            _rows.Add(new Gen4LevelRow
-            {
-                Entry = entry,
-                DisplayName = entry.DisplayName,
-                Summary = $"{entry.ObjectCount:N0} object(s) · " +
-                          (entry.HasWalkGrid ? "marked grid" : "empty grid")
-            });
+            _gridFilter.ReplaceItems(entries);
+            SynchronizeGridSelection();
         }
+        finally { _updatingGridProjection = false; }
 
         var marked = entries.Count(entry => entry.HasWalkGrid);
         ExportAllButton.IsEnabled = marked > 0 && !_exportUiActive;
         status.SetStatusResource("Status.Gen4Tabxaml.2", entries.Count, marked, entries.Count - marked);
+    }
+
+    /// <summary>Provides catalog metadata to shared search without reopening or rendering a level.</summary>
+    /// <param name="entry">The original discovered level occurrence.</param>
+    /// <returns>Its names, paths, invariant object and property counts, and marked or empty grid category.</returns>
+    private static IEnumerable<string?> GridSearchFields(Gen4LevelEntry entry) =>
+        [entry.DisplayName, entry.Path, entry.RelativePath,
+            entry.ObjectCount.ToString(CultureInfo.InvariantCulture) + " objects",
+            entry.PropertyCount.ToString(CultureInfo.InvariantCulture) + " properties",
+            entry.HasWalkGrid ? "marked grid" : "empty grid"];
+
+    /// <summary>Restores the native row when visible without changing the logical grid, camera or layer state.</summary>
+    private void SynchronizeGridSelection()
+    {
+        var updating = _updatingGridProjection;
+        _updatingGridProjection = true;
+        try
+        {
+            FileList.SelectedItem = _selected is not null &&
+                _gridFilter.VisibleItems.Any(entry => ReferenceEquals(entry, _selected)) ? _selected : null;
+        }
+        finally { _updatingGridProjection = updating; }
+    }
+
+    /// <summary>Updates visible rows while preserving the logical preview and complete export catalog.</summary>
+    private void ApplyGridFilter()
+    {
+        if (!_constructed || _disposed) return;
+        _updatingGridProjection = true;
+        try
+        {
+            _gridFilter.SetFilter(SearchToolbar.Query, GridKindVisible);
+            SynchronizeGridSelection();
+        }
+        finally { _updatingGridProjection = false; }
+    }
+
+    /// <summary>Reads the marked and empty category choices without parsing the catalog row again.</summary>
+    /// <param name="entry">The discovered level whose visibility is being projected.</param>
+    /// <returns>Whether the checkbox for this level's grid category is checked.</returns>
+    private bool GridKindVisible(Gen4LevelEntry entry) => entry.HasWalkGrid
+        ? MarkedGridCheck.IsChecked == true : EmptyGridCheck.IsChecked == true;
+
+    /// <summary>Applies the retained shared toolbar's current query.</summary>
+    /// <param name="sender">The existing toolbar.</param><param name="args">Its search-change notification.</param>
+    private void GridSearch_Changed(object? sender, EventArgs args) => ApplyGridFilter();
+
+    /// <summary>Applies the current marked and empty category choices.</summary>
+    /// <param name="sender">The changed native checkbox.</param><param name="args">Its checked-state notification.</param>
+    private void GridKinds_Changed(object sender, RoutedEventArgs args) => ApplyGridFilter();
+
+    /// <summary>Binds metadata for each realized or recycled row through the retained localization owner.</summary>
+    /// <param name="sender">The native summary label.</param>
+    /// <param name="args">The original catalog occurrence, or null when its row is retired.</param>
+    private void GridSummary_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
+    {
+        if (_disposed || args.NewValue is not Gen4LevelEntry entry)
+        {
+            UiText.SetValue(sender, TextBlock.TextProperty, string.Empty);
+            return;
+        }
+        UiText.Bind(sender, TextBlock.TextProperty, entry.HasWalkGrid ? "Gen4.BrowserMarked" : "Gen4.BrowserEmpty",
+            entry.ObjectCount, entry.PropertyCount);
     }
 
     /// <summary>Tracks the selected grid's complete render and failure handling through shutdown.</summary>
@@ -302,12 +354,13 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
     /// <param name="e">The native selection change.</param>
     private async void FileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!_constructed || _disposed)
+        if (!_constructed || _updatingGridProjection || _gridFilter.IsUpdating || _disposed)
         {
             return;
         }
 
-        await Track(ShowSelectedAsync);
+        var requested = FileList.SelectedItem as Gen4LevelEntry;
+        await Track(() => ShowSelectedAsync(requested));
     }
 
     /// <summary>Rebuilds the selected preview when its object-marker option changes.</summary>
@@ -315,23 +368,23 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
     /// <param name="e">The native checked-state change.</param>
     private async void ObjectMarkers_Changed(object sender, RoutedEventArgs e)
     {
-        if (_constructed && !_disposed && FileList.SelectedItem is Gen4LevelRow)
+        if (_constructed && !_disposed && _selected is { } requested)
         {
-            await Track(ShowSelectedAsync);
+            await Track(() => ShowSelectedAsync(requested));
         }
     }
 
     /// <summary>Renders the selected grid and presents failures only for its captured source and selection.</summary>
+    /// <param name="requested">The exact logical selection, including a retained row hidden by the current filter.</param>
     /// <returns>Completion after the existing latest-only render job and its failure handling.</returns>
-    private async Task ShowSelectedAsync()
+    private async Task ShowSelectedAsync(Gen4LevelEntry? requested)
     {
-        Gen4LevelEntry? requested = null;
         var revision = ++_renderStatusRevision;
         var status = WindowWorkflowContext.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
             () => !_disposed && revision == _renderStatusRevision && requested is not null && ReferenceEquals(_selected, requested));
         try
         {
-            if (FileList.SelectedItem is not Gen4LevelRow row)
+            if (requested is null)
             {
                 _renderJob.Cancel();
                 _selected = null;
@@ -343,7 +396,6 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
                 return;
             }
 
-            requested = row.Entry;
             var sameEntry = ReferenceEquals(_selected, requested);
             _selected = requested;
             ExportSelectedButton.IsEnabled = requested.HasWalkGrid && !_exportUiActive;
@@ -376,22 +428,29 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         }
     }
 
+    /// <summary>Parses and renders one grid under the selected source's cancellation token.</summary>
+    /// <param name="entry">The original catalog occurrence selected by the user.</param>
+    /// <param name="includeObjectMarkers">Whether the existing renderer should include its optional object markers.</param>
+    /// <param name="cancellationToken">The latest render and source lifetime.</param>
+    /// <returns>The parsed level and prepared grid pixels for the same catalog occurrence.</returns>
     private static Gen4LevelRender Render(
         Gen4LevelEntry entry, bool includeObjectMarkers, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var data = File.ReadAllBytes(entry.Path);
-        cancellationToken.ThrowIfCancellationRequested();
-        var document = LevelFile.Parse(data, Path.GetFileName(entry.Path));
+        using var source = File.OpenRead(entry.Path);
+        var document = LevelFile.Parse(source, Path.GetFileName(entry.Path), cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var grid = Gen4WalkGridRenderer.Render(document, includeObjectMarkers, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return new Gen4LevelRender(entry, document, grid);
     }
 
+    /// <summary>Publishes the current logical grid selection and retains its camera and map-layer choices on refresh.</summary>
+    /// <param name="render">The completed render for an original catalog occurrence.</param>
     private void ShowRender(Gen4LevelRender render)
     {
-        if (_disposed || _mapSource is not { } snapshot || !Workflow.Workspace.Session.IsCurrent(snapshot)) return;
+        if (_disposed || !ReferenceEquals(_selected, render.Entry) ||
+            _mapSource is not { } snapshot || !Workflow.Workspace.Session.IsCurrent(snapshot)) return;
         var previous = _mapPresentation;
         var presentation = new Gen4MapPresentation(render.Document, render.Grid, snapshot, snapshot.Generation,
             render.Entry, render.Entry.RelativePath, previous);

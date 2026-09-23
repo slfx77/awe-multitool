@@ -321,10 +321,10 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     {
         long generation2 = 0;
         long generation3 = 0;
-        foreach (var entry in _entries)
+        foreach (var generation in _entries.Select(static entry => entry.Generation))
         {
-            if (entry.Generation == SceneGeneration.Generation2) generation2++;
-            else if (entry.Generation == SceneGeneration.Generation3) generation3++;
+            if (generation == SceneGeneration.Generation2) generation2++;
+            else if (generation == SceneGeneration.Generation3) generation3++;
         }
         _sceneTypes.ReplaceOptions(
         [

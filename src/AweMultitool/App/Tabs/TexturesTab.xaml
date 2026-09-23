@@ -95,12 +95,11 @@
                                 <CheckBox x:Name="TransparentOnly" MinWidth="0"
                                           Checked="Filter_Changed" Unchecked="Filter_Changed"
                                           loc:UiText.Resources="Content=Gui.TexturesTab.TransparentOnly.Content" />
-                                <Button x:Name="ClearThumbnailCacheButton" IsEnabled="False"
-                                        HorizontalAlignment="Stretch" Click="ClearThumbnailCache_Click"
-                                        AutomationProperties.AutomationId="Textures.ThumbnailCache.Clear"
-                                        loc:UiText.Resources="Content=ThumbnailCache.Clear;ToolTip=ThumbnailCache.ClearToolTip" />
                             </StackPanel>
                         </browsing:BrowserFilterToolbar.Filters>
+                        <browsing:BrowserFilterToolbar.Actions>
+                            <browsing:ThumbnailCacheControl x:Name="ThumbnailCacheActions" />
+                        </browsing:BrowserFilterToolbar.Actions>
                     </browsing:BrowserFilterToolbar>
 
                     <browsing:ThumbnailGallery x:Name="TextureGallery" Grid.Row="1" />

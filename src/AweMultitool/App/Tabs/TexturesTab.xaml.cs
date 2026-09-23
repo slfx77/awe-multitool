@@ -42,7 +42,6 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         new(item => CanvasBrowserFilter.SearchFields(item.Reference, item.DisplayName));
     private readonly ReadOnlyObservableCollection<CanvasGalleryItem> _gallery;
     private readonly LatestOnlyJob _previewJob = new();
-    private readonly LatestOnlyJob _cacheClearJob = new();
 
     private readonly ObservableCollection<ListRow> _sources = [];
 
@@ -83,6 +82,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         TextureGallery.ThumbnailRequested += OnThumbnailRequested;
         SearchToolbar.SettingsFailed += OnViewSettingsFailed;
         SearchToolbar.SearchChanged += Filter_TextChanged;
+        ThumbnailCacheActions.Failed += OnThumbnailCacheFailed;
 
         Loaded += OnLoaded;
         _constructed = true;
@@ -117,6 +117,8 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             }
         }
         _workflowContext = context;
+        if (_thumbnailCache is { } cache)
+            ThumbnailCacheActions.Initialize(cache, localization, "Textures.ThumbnailCache.Clear");
         _export = new ExportJobPresenter<TextureExportRequest>(new TextureExportOperation(),
             ExportProgress, ExportStatus, CancelExportButton, localization);
         BrowserPanel.Initialize(ListColumn, BrowserSplitter, localization,
@@ -139,7 +141,9 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         _disposed = true;
         // Start each independent drain even if the other owner fails synchronously.
         _exportDisposal = _export is null ? Task.CompletedTask : StartRetirement(_export.DisposeAsync);
-        _viewModeDisposal = StartRetirement(SearchToolbar.DisposeAsync);
+        ThumbnailCacheActions.Failed -= OnThumbnailCacheFailed;
+        _viewModeDisposal = Task.WhenAll(StartRetirement(SearchToolbar.DisposeAsync),
+            StartRetirement(ThumbnailCacheActions.DisposeAsync));
         _containerDisposal = StartRetirement(_containerJob.DisposeAsync);
         Loaded -= OnLoaded;
         _panelClamp?.Dispose();
@@ -151,7 +155,6 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
         _folder?.Dispose();
         _previewJob.Dispose();
-        _cacheClearJob.Dispose();
         try { _thumbnails?.Dispose(); }
         finally { RetireSource(); }
         _filter.Dispose();
@@ -215,25 +218,17 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     {
         ArgumentNullException.ThrowIfNull(cache);
         ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_workflowContext is { } context)
+            ThumbnailCacheActions.Initialize(cache, context.Window.Localization, "Textures.ThumbnailCache.Clear");
         _thumbnailCache = cache;
-        ClearThumbnailCacheButton.IsEnabled = true;
     }
 
-    /// <summary>Clears persistent artwork off the UI thread while retaining current preview and selection.</summary>
-    /// <param name="sender">The contextual clear-cache button.</param>
-    /// <param name="e">The activation event.</param>
-    private async void ClearThumbnailCache_Click(object sender, RoutedEventArgs e)
+    /// <summary>Forwards an unexpected shared cache-action failure to the existing workflow diagnostics.</summary>
+    /// <param name="sender">The shared contextual cache control.</param>
+    /// <param name="error">The original failure; the control retains its localized inline status.</param>
+    private void OnThumbnailCacheFailed(object? sender, Exception error)
     {
-        if (_disposed || _thumbnailCache is not { } cache) return;
-        var status = Workflow.CaptureStatus(() => !_disposed);
-        ClearThumbnailCacheButton.IsEnabled = false;
-        try
-        {
-            await _cacheClearJob.RunAsync(token => cache.Clear(token),
-                cleared => status.SetStatusResource(cleared ? "ThumbnailCache.Cleared" : "ThumbnailCache.ClearFailed"));
-        }
-        catch (Exception error) { status.ReportFailure(nameof(TexturesTab), error); }
-        finally { if (!_disposed) ClearThumbnailCacheButton.IsEnabled = true; }
+        if (!_disposed) Workflow.Window.ReportFailure(nameof(TexturesTab), error);
     }
 
     // Every async void handler below is wrapped: an exception escaping one has no caller to observe

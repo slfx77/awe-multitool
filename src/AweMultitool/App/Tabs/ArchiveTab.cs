@@ -27,6 +27,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private readonly BrowserFilterController<ArchiveGalleryItem> _filter =
         new(static item => new[] { item.Entry.OriginalPath, item.Entry.Reference.Path, item.Entry.ExportPath });
     private readonly BrowserFilterToolbar _toolbar = new();
+    private readonly ThumbnailCacheControl _cacheActions = new();
     private readonly ThumbnailGallery _gallery = new() { ViewMode = BrowserViewMode.List };
     private readonly Dictionary<CabinetCatalogEntry, ArchiveGalleryItem> _tiles = new(ReferenceEqualityComparer.Instance);
     private readonly CheckBox _readableOnly = new();
@@ -76,6 +77,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         AutomationProperties.SetAutomationId(_toolbar, "Archive.FilterToolbar");
         _toolbar.SearchChanged += OnSearchChanged;
         _toolbar.SettingsFailed += OnViewSettingsFailed;
+        _cacheActions.Failed += OnThumbnailCacheFailed;
+        _toolbar.Actions = _cacheActions;
         var filters = new StackPanel { Spacing = 8 };
         UiText.Bind(_readableOnly, ContentControl.ContentProperty, "Archive.ReadableOnly");
         UiText.Bind(_renamedOnly, ContentControl.ContentProperty, "Archive.RenamedOnly");
@@ -168,6 +171,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _workspace = workspace;
         _localization = localization;
         _thumbnailCache = thumbnailCache;
+        _cacheActions.Initialize(thumbnailCache, localization, "Archive.ThumbnailCache.Clear");
         workspace.Changed += OnSourceChanged;
         localization.Language.Changed += OnDisplayLanguageChanged;
         Track(InitializeToolbarAsync(viewSettings));
@@ -187,6 +191,14 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private void OnViewSettingsFailed(object? sender, Exception error)
     {
         if (!_disposed) UiText.SetValue(_exportStatus, TextBlock.TextProperty, error.Message);
+    }
+
+    /// <summary>Reports shared cache-action failures through the existing archive workflow diagnostics.</summary>
+    /// <param name="sender">The shared contextual cache control.</param>
+    /// <param name="error">The original failure, also represented by localized inline status.</param>
+    private void OnThumbnailCacheFailed(object? sender, Exception error)
+    {
+        if (!_disposed) _workflowContext?.Window.ReportFailure(nameof(ArchiveTab), error);
     }
 
     /// <summary>Refreshes existing metadata bindings without decoding, filtering or changing preview and export selection.</summary>
@@ -657,6 +669,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _disposed = true;
         _toolbar.SearchChanged -= OnSearchChanged;
         _toolbar.SettingsFailed -= OnViewSettingsFailed;
+        _cacheActions.Failed -= OnThumbnailCacheFailed;
         _readableOnly.Checked -= OnFilterChanged;
         _readableOnly.Unchecked -= OnFilterChanged;
         _renamedOnly.Checked -= OnFilterChanged;
@@ -665,7 +678,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _gallery.ItemsView.ContainerContentChanging -= OnContainerContentChanging;
         _gallery.ThumbnailRequested -= OnThumbnailRequested;
         if (_localization is not null) _localization.Language.Changed -= OnDisplayLanguageChanged;
-        var toolbarDisposal = _toolbar.DisposeAsync();
+        var toolbarDisposal = Task.WhenAll(_toolbar.DisposeAsync().AsTask(), _cacheActions.DisposeAsync().AsTask());
         RetireThumbnails();
         if (_workspace is not null) _workspace.Changed -= OnSourceChanged;
         if (_selection is not null) _selection.Changed -= OnChecksChanged;

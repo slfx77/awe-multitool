@@ -157,6 +157,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         ModelViewer.BindWindowServices(context.Window);
         _workflowContext = context;
+        ThumbnailCacheActions.Failed += OnThumbnailCacheFailed;
+        if (_thumbnailCache is { } cache)
+            ThumbnailCacheActions.Initialize(cache, context.Window.Localization, "Models.ThumbnailCache.Clear");
         _export = new ExportJobPresenter<ModelExportJobRequest>(new ModelExportJobOperation(),
             ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
         _thumbnailLanguage = context.Window.Localization.Language;
@@ -347,6 +350,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ModelGallery.ThumbnailRequested -= ModelThumbnailRequested;
         SearchToolbar.SearchChanged -= Filter_TextChanged;
         SearchToolbar.SettingsFailed -= ModelViewSettingsFailed;
+        ThumbnailCacheActions.Failed -= OnThumbnailCacheFailed;
         if (_thumbnailLanguage is not null) _thumbnailLanguage.Changed -= ModelThumbnailLanguageChanged;
         var thumbnailRetirement = RetireModelThumbnails();
         if (_nativePresenter is not null) _nativePresenter.PresentationFailed -= OnNativePresentationFailed;
@@ -360,12 +364,17 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _scanJob.Dispose();
         CancelPreview();
         List<Exception> failures = [];
+        Task cacheRetirement;
+        try { cacheRetirement = ThumbnailCacheActions.DisposeAsync().AsTask(); }
+        catch (Exception exception) { failures.Add(exception); cacheRetirement = Task.CompletedTask; }
         Task exportRetirement;
         try { exportRetirement = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
         catch (Exception exception) { failures.Add(exception); exportRetirement = Task.CompletedTask; }
         try { await exportRetirement; }
         catch (Exception exception) { failures.Add(exception); }
         try { await thumbnailRetirement; }
+        catch (Exception exception) { failures.Add(exception); }
+        try { await cacheRetirement; }
         catch (Exception exception) { failures.Add(exception); }
         try { await SearchToolbar.DisposeAsync(); ModelGallery.Dispose(); }
         catch (Exception exception) { failures.Add(exception); }
@@ -819,7 +828,17 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(cache);
         ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_workflowContext is { } context)
+            ThumbnailCacheActions.Initialize(cache, context.Window.Localization, "Models.ThumbnailCache.Clear");
         _thumbnailCache = cache;
+    }
+
+    /// <summary>Forwards an unexpected shared cache-action failure without replacing the retained model preview.</summary>
+    /// <param name="sender">The shared contextual cache control.</param>
+    /// <param name="error">The original failure retained by the workflow diagnostic sink.</param>
+    private void OnThumbnailCacheFailed(object? sender, Exception error)
+    {
+        if (!_disposed) Workflow.Window.ReportFailure(nameof(ModelsTab), error);
     }
 
     /// <summary>Creates one tile per original row without replacing its preview or container identity.</summary>

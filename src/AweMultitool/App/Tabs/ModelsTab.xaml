@@ -48,7 +48,11 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <browsing:BrowserFilterToolbar x:Name="SearchToolbar" Grid.Row="0" Margin="8,0,8,8" />
+                    <browsing:BrowserFilterToolbar x:Name="SearchToolbar" Grid.Row="0" Margin="8,0,8,8">
+                        <browsing:BrowserFilterToolbar.Actions>
+                            <browsing:ThumbnailCacheControl x:Name="ThumbnailCacheActions" />
+                        </browsing:BrowserFilterToolbar.Actions>
+                    </browsing:BrowserFilterToolbar>
                     <browsing:ThumbnailGallery x:Name="ModelGallery" Grid.Row="1">
                         <browsing:ThumbnailGallery.ListItemTemplate>
                             <DataTemplate x:DataType="local:ModelThumbnailTile">

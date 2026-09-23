@@ -38,7 +38,7 @@ public sealed class DdsStreamingTests
         byte[] expected = [red, green, blue, alpha];
         using var stream = new DdsReadProbeStream(bytes, maximumRead: 1);
 
-        var actual = DdsFile.Parse(stream, "short.dds");
+        var actual = DdsFile.Parse(stream, "short.dds", TestContext.Current.CancellationToken);
         var buffered = DdsFile.Parse(bytes, "short.dds");
 
         Assert.Equal((1, 1, bits), (actual.Width, actual.Height, actual.Depth));
@@ -65,7 +65,7 @@ public sealed class DdsStreamingTests
         bytes.CopyTo(embedded, 19);
         using var stream = new DdsReadProbeStream(embedded, maximumRead: 3) { Position = 19 };
 
-        var actual = DdsFile.Parse(stream);
+        var actual = DdsFile.Parse(stream, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, actual.Rgba);
         Assert.Equal(DdsFile.Parse(bytes).Rgba, actual.Rgba);
@@ -83,7 +83,7 @@ public sealed class DdsStreamingTests
         surface.CopyTo(bytes, 17);
         using var stream = new DdsReadProbeStream(bytes) { Position = 17 };
 
-        var actual = DdsFile.Parse(stream, "embedded.dds");
+        var actual = DdsFile.Parse(stream, "embedded.dds", TestContext.Current.CancellationToken);
 
         Assert.Equal(DdsFile.Parse(surface).Rgba, actual.Rgba);
         Assert.Equal(17L + surface.Length, stream.Position);
@@ -101,7 +101,7 @@ public sealed class DdsStreamingTests
         using var stream = new DdsReadProbeStream(bytes);
         byte[] expected = [255, 0, 0, 255, 0, 0, 255, 255];
 
-        var actual = DdsFile.Parse(stream);
+        var actual = DdsFile.Parse(stream, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, actual.Rgba);
         Assert.Equal(DdsFile.Parse(bytes).Rgba, actual.Rgba);
@@ -119,7 +119,7 @@ public sealed class DdsStreamingTests
         using var stream = new DdsReadProbeStream(bytes, declaredLength: 128L + pitch);
         byte[] expected = [17, 34, 51, 128];
 
-        var actual = DdsFile.Parse(stream);
+        var actual = DdsFile.Parse(stream, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, actual.Rgba);
         Assert.Equal(128L + pitch, stream.Position);
@@ -139,7 +139,7 @@ public sealed class DdsStreamingTests
         var complete = CabinetThumbnailImages.Dds();
         using var stream = new DdsReadProbeStream(complete[..length], declaredLength: complete.LongLength);
 
-        var failure = Assert.Throws<InvalidDataException>(() => DdsFile.Parse(stream, "short.dds"));
+        var failure = Assert.Throws<InvalidDataException>(() => DdsFile.Parse(stream, "short.dds", TestContext.Current.CancellationToken));
 
         Assert.Contains("short.dds", failure.Message, StringComparison.Ordinal);
         Assert.True(stream.CanRead);
@@ -157,7 +157,7 @@ public sealed class DdsStreamingTests
         var header = Surface(width, height, 32, width * 4, 0xFF0000, 0xFF00, 0xFF, 0xFF000000, []);
         using var stream = new DdsReadProbeStream(header, declaredLength: 128L + (long)width * height * 4);
 
-        Assert.Throws<InvalidDataException>(() => DdsFile.Parse(stream, "oversized.dds"));
+        Assert.Throws<InvalidDataException>(() => DdsFile.Parse(stream, "oversized.dds", TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() => DdsFile.Parse(header, "oversized.dds"));
 
         Assert.InRange(stream.BytesRead, 0, 128);
@@ -206,7 +206,7 @@ public sealed class DdsStreamingTests
     {
         using var stream = new DdsReadProbeStream(CabinetThumbnailImages.Dds(), seekable: false);
 
-        Assert.Throws<NotSupportedException>(() => DdsFile.Parse(stream));
+        Assert.Throws<NotSupportedException>(() => DdsFile.Parse(stream, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(0, stream.BytesRead);
         Assert.True(stream.CanRead);

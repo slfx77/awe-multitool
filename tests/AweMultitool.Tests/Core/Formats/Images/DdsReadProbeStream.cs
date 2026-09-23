@@ -75,11 +75,11 @@ internal sealed class DdsReadProbeStream : Stream
 
     /// <summary>Preserves normal memory-stream seeking, except when the fixture explicitly disables it.</summary>
     /// <param name="offset">The displacement relative to the requested origin.</param>
-    /// <param name="loc">The reference position used for seeking.</param>
+    /// <param name="origin">The reference position used for seeking.</param>
     /// <returns>The resulting absolute cursor position.</returns>
     /// <exception cref="NotSupportedException">The fixture advertises a nonseekable source.</exception>
-    public override long Seek(long offset, SeekOrigin loc) =>
-        _seekable ? _inner.Seek(offset, loc) : throw new NotSupportedException("The fixture is not seekable.");
+    public override long Seek(long offset, SeekOrigin origin) =>
+        _seekable ? _inner.Seek(offset, origin) : throw new NotSupportedException("The fixture is not seekable.");
 
     /// <summary>Flushes the underlying memory cursor, which has no pending writes.</summary>
     public override void Flush() => _inner.Flush();

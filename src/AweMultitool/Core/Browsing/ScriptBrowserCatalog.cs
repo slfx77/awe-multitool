@@ -1,5 +1,6 @@
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Script;
+using Slfx77.Multitool.Core.Browsing;
 
 namespace AweMultitool.Core.Browsing;
 
@@ -7,6 +8,31 @@ namespace AweMultitool.Core.Browsing;
 public static class ScriptBrowserCatalog
 {
     private static readonly string[] TablePatterns = ["*.sb2", "*.sb3", "*.sd2", "*.sbt"];
+
+    /// <summary>Describes the existing entity, script-table and dialogue-table categories for shared browser controls.</summary>
+    /// <param name="levelCount">Number of retained entity-script levels, without reparsing their sources.</param>
+    /// <param name="tableKinds">Kinds of the retained table occurrences, including duplicate filenames.</param>
+    /// <returns>All three categories with unfiltered counts, retaining zero-count options across source changes.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The level count is negative.</exception>
+    /// <exception cref="ArgumentNullException">The table sequence is null.</exception>
+    public static IReadOnlyList<BrowserTypeFilterOption> CreateTypeFilterOptions(int levelCount, IEnumerable<ScriptTableKind> tableKinds)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(levelCount);
+        ArgumentNullException.ThrowIfNull(tableKinds);
+        long scripts = 0;
+        long dialogue = 0;
+        foreach (var kind in tableKinds)
+        {
+            if (kind == ScriptTableKind.Dialogue) dialogue++;
+            else scripts++;
+        }
+        return
+        [
+            new("Levels", "Scripts.FilterLevels", levelCount),
+            new(nameof(ScriptTableKind.Script), "Scripts.FilterTables", scripts),
+            new(nameof(ScriptTableKind.Dialogue), "Scripts.FilterDialogue", dialogue)
+        ];
+    }
 
     /// <summary>Reads each supported line table once, retaining its decoded content and the hash of those exact bytes.</summary>
     /// <param name="root">The opened directory used by the existing entity and table discovery policies.</param>

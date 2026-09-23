@@ -38,6 +38,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     private const double WalkEyeHeight = 200;
 
     private readonly BrowserFilterController<LevelEntry> _levelFilter = new(LevelBrowserCatalog.SearchFields);
+    private readonly BrowserTypeFilterSelection _levelTypes = new();
     private IReadOnlyList<LevelEntry> _levels = [];
     private LevelEntry? _selectedLevel;
     private bool _updatingLevelProjection;
@@ -85,6 +86,8 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     public LevelsTab()
     {
         InitializeComponent();
+        _levelTypes.ReplaceOptions(LevelBrowserCatalog.CreateTypeFilterOptions(_levels));
+        _levelTypes.Changed += OnLevelTypesChanged;
         LevelList.ItemsSource = _levelFilter.VisibleItems;
         SearchToolbar.SearchChanged += LevelSearch_Changed;
         Loaded += OnLoaded;
@@ -111,6 +114,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         ModelViewer.BindWindowServices(context.Window);
         _workflowContext = context;
         SearchToolbar.InitializeSearch(context.Window.Localization);
+        LevelTypeFilters.Initialize(_levelTypes, context.Window.Localization, "Levels.Filter.Kinds");
         context.Workspace.Changed += OnSourceChanged;
         BrowserPanel.Initialize(FilesColumn, BrowserSplitter, context.Window.Localization,
             "Gui.LevelsTab.Levels.Text", "Levels.BrowserPanel");
@@ -226,6 +230,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
             SelectedLevel = null;
             _levels = [];
             _levelFilter.ReplaceItems(_levels);
+            _levelTypes.ReplaceOptions(LevelBrowserCatalog.CreateTypeFilterOptions(_levels));
             StoryCombo.Items.Clear();
             StoryCombo.IsEnabled = false;
             UpdateLayerAvailability(null);
@@ -277,6 +282,8 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         List<Exception> failures = [];
         CollectCleanupFailure(() => Loaded -= OnLoaded, failures);
         CollectCleanupFailure(() => SearchToolbar.SearchChanged -= LevelSearch_Changed, failures);
+        CollectCleanupFailure(() => _levelTypes.Changed -= OnLevelTypesChanged, failures);
+        CollectCleanupFailure(LevelTypeFilters.Dispose, failures);
         CollectCleanupFailure(_levelFilter.Dispose, failures);
         _levels = [];
         _selectedLevel = null;
@@ -421,6 +428,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         try
         {
             _levels = found;
+            _levelTypes.ReplaceOptions(LevelBrowserCatalog.CreateTypeFilterOptions(found));
             _levelFilter.ReplaceItems(found);
             SynchronizeVisibleSelection();
         }
@@ -442,7 +450,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         finally { _updatingLevelProjection = updating; }
     }
 
-    /// <summary>Applies the shared literal search and workflow-local kind checkboxes without restarting a preview.</summary>
+    /// <summary>Applies shared search and kind visibility decisions without restarting a preview.</summary>
     private void ApplyLevelFilter()
     {
         if (!_constructed || _disposed) return;
@@ -458,21 +466,19 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <summary>Limits visible rows to the selected game-specific kinds without changing export or layer settings.</summary>
     /// <param name="entry">The catalog row whose source identity remains unchanged.</param>
     /// <returns>Whether its kind is enabled in the browser filter dropdown.</returns>
-    private bool LevelKindVisible(LevelEntry entry) => entry.Kind switch
-    {
-        ContainerKind.Level => LevelsKindCheck.IsChecked == true,
-        ContainerKind.Prop => PropsKindCheck.IsChecked == true,
-        ContainerKind.Sky => SkiesKindCheck.IsChecked == true,
-        _ => true
-    };
+    private bool LevelKindVisible(LevelEntry entry) => _levelTypes.IsSelected(entry.Kind.ToString());
 
     /// <summary>Refreshes visibility after the shared search text changes.</summary>
     /// <param name="sender">The existing shared search toolbar.</param><param name="args">The text-change notification.</param>
     private void LevelSearch_Changed(object? sender, EventArgs args) => ApplyLevelFilter();
 
-    /// <summary>Refreshes visibility after a category checkbox changes.</summary>
-    /// <param name="sender">The workflow's kind checkbox.</param><param name="args">The native checked-state notification.</param>
-    private void LevelKinds_Changed(object sender, RoutedEventArgs args) => ApplyLevelFilter();
+    /// <summary>Refreshes visibility after shared kind decisions change, retaining the selected preview and its camera.</summary>
+    /// <param name="sender">The retained Shared kind-selection owner.</param>
+    /// <param name="args">Its committed state notification, including catalog-count updates.</param>
+    private void OnLevelTypesChanged(object? sender, EventArgs args)
+    {
+        if (!_updatingLevelProjection) ApplyLevelFilter();
+    }
 
     /// <summary>Refreshes the selected level while retaining the admitted request for failure publication.</summary>
     /// <param name="sender">The selection or layer control.</param><param name="e">The native control event.</param>
@@ -858,7 +864,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         try
         {
             SearchToolbar.Query = string.Empty;
-            LevelsKindCheck.IsChecked = PropsKindCheck.IsChecked = SkiesKindCheck.IsChecked = true;
+            _levelTypes.SelectAll(true);
             ApplyLevelFilter();
             SelectedLevel = selected;
             await TrackPreview(_ => RefillStoryPickerAsync());

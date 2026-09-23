@@ -3,12 +3,30 @@ using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Omt;
+using Slfx77.Multitool.Core.Browsing;
 
 namespace AweMultitool.Core.Browsing;
 
 /// <summary>Discovers the existing level, prop and sky catalog without creating a viewer or decoding geometry.</summary>
 public static class LevelBrowserCatalog
 {
+    /// <summary>Supplies the three existing browser categories and their unfiltered catalog counts to Shared presentation.</summary>
+    /// <param name="entries">The retained source rows; no container is opened or decoded.</param>
+    /// <returns>Level, prop and sky options, including zero counts so source changes retain each category decision.</returns>
+    /// <exception cref="ArgumentNullException">The catalog is null.</exception>
+    public static IReadOnlyList<BrowserTypeFilterOption> CreateTypeFilterOptions(IEnumerable<LevelEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        var counts = new Dictionary<ContainerKind, long>();
+        foreach (var entry in entries) counts[entry.Kind] = counts.GetValueOrDefault(entry.Kind) + 1;
+        return
+        [
+            new(nameof(ContainerKind.Level), "Gui.LevelsTab.Levels.Text", counts.GetValueOrDefault(ContainerKind.Level)),
+            new(nameof(ContainerKind.Prop), "Gui.LevelsTab.Filter.Props", counts.GetValueOrDefault(ContainerKind.Prop)),
+            new(nameof(ContainerKind.Sky), "Gui.LevelsTab.Filter.Skies", counts.GetValueOrDefault(ContainerKind.Sky))
+        ];
+    }
+
     /// <summary>Reads container directories from the installed game and retains every classified scenario and prop occurrence.</summary>
     /// <param name="openedRoot">The opened folder, resolved through the existing installed-game root policy.</param>
     /// <param name="token">Cancellation observed before scanning, during directory reads and before returning the catalog.</param>

@@ -72,20 +72,7 @@
                     <browsing:BrowserFilterToolbar x:Name="SearchToolbar"
                                                    AutomationProperties.AutomationId="Levels.BrowserFilters">
                         <browsing:BrowserFilterToolbar.Filters>
-                            <StackPanel Spacing="4">
-                                <CheckBox x:Name="LevelsKindCheck" IsChecked="True"
-                                          AutomationProperties.AutomationId="Levels.Filter.Levels"
-                                          Checked="LevelKinds_Changed" Unchecked="LevelKinds_Changed"
-                                          loc:UiText.Resources="Content=Gui.LevelsTab.Levels.Text" />
-                                <CheckBox x:Name="PropsKindCheck" IsChecked="True"
-                                          AutomationProperties.AutomationId="Levels.Filter.Props"
-                                          Checked="LevelKinds_Changed" Unchecked="LevelKinds_Changed"
-                                          loc:UiText.Resources="Content=Gui.LevelsTab.Filter.Props" />
-                                <CheckBox x:Name="SkiesKindCheck" IsChecked="True"
-                                          AutomationProperties.AutomationId="Levels.Filter.Skies"
-                                          Checked="LevelKinds_Changed" Unchecked="LevelKinds_Changed"
-                                          loc:UiText.Resources="Content=Gui.LevelsTab.Filter.Skies" />
-                            </StackPanel>
+                            <browsing:BrowserTypeFilterControl x:Name="LevelTypeFilters" />
                         </browsing:BrowserFilterToolbar.Filters>
                     </browsing:BrowserFilterToolbar>
                     <ListView x:Name="LevelList" Grid.Row="1"

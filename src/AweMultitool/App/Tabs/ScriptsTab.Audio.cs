@@ -197,7 +197,10 @@ public sealed partial class ScriptsTab
         try { UnregisterPropertyChangedCallback(VisibilityProperty, _detailsVisibilityToken); }
         catch (Exception ex) { failures.Add(ex); }
         FileSearchToolbar.SearchChanged -= FileSearch_Changed;
+        _fileTypes.Changed -= FileTypes_Changed;
         FilterBox.SearchChanged -= Filter_SearchChanged;
+        try { FileTypeFilters.Dispose(); }
+        catch (Exception ex) { failures.Add(ex); }
         try { _fileFilter.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }
         try { await FileSearchToolbar.DisposeAsync(); }

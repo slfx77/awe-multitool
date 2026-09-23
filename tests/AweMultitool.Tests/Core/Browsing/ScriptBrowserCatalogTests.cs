@@ -3,6 +3,7 @@ using System.Text;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Script;
 using AweMultitool.Tests.Core.Operations;
+using Slfx77.Multitool.Core.Browsing;
 
 namespace AweMultitool.Tests.Core.Browsing;
 
@@ -50,6 +51,22 @@ public sealed class ScriptBrowserCatalogTests
         Assert.Equal("LEV1", level.Level.LevelId);
         Assert.Empty(level.Level.Objects);
         Assert.Empty(result.Catalog.Failures);
+
+        var kinds = new BrowserTypeFilterSelection();
+        kinds.ReplaceOptions(ScriptBrowserCatalog.CreateTypeFilterOptions(
+            result.Catalog.Levels.Count, result.Tables.Select(source => source.Table.Kind)));
+        Assert.Equal(1, kinds.Options.Single(option => option.Id == "Levels").Count);
+        Assert.Equal(5, kinds.Options.Single(option => option.Id == nameof(ScriptTableKind.Script)).Count);
+        Assert.Equal(1, kinds.Options.Single(option => option.Id == nameof(ScriptTableKind.Dialogue)).Count);
+        kinds.SetSelected("Levels", false);
+        kinds.SetSelected(nameof(ScriptTableKind.Dialogue), false);
+        kinds.ReplaceOptions(ScriptBrowserCatalog.CreateTypeFilterOptions(0, Array.Empty<ScriptTableKind>()));
+        Assert.All(kinds.Options, option => Assert.Equal(0, option.Count));
+        Assert.False(kinds.IsSelected("Levels"));
+        Assert.False(kinds.IsSelected(nameof(ScriptTableKind.Dialogue)));
+        kinds.SetSelected("Levels", true);
+        Assert.True(kinds.IsSelected("Levels"));
+        Assert.False(kinds.IsSelected(nameof(ScriptTableKind.Dialogue)));
     }
 
     /// <summary>Malformed tables and extension-sharing saves are skipped while an exactly empty table remains catalogued.</summary>

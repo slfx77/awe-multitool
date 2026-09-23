@@ -32,6 +32,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
 
     private List<ListRow> _files = [];
     private readonly BrowserFilterController<ListRow> _fileFilter = new(FileSearchFields);
+    private readonly BrowserTypeFilterSelection _fileTypes = new();
     private ListRow? _selectedFile;
     private ListRow? _selectedItem;
     private bool _updatingFileProjection;
@@ -54,6 +55,8 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     public ScriptsTab()
     {
         InitializeComponent();
+        RefreshFileTypes();
+        _fileTypes.Changed += FileTypes_Changed;
         _dialogueMedia = new Slfx77.Multitool.WinUI.Playback.NativeMediaSession(DialoguePlayback);
         _dialogueMedia.Failed += DialogueFailed;
         _detailsVisibilityToken = RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
@@ -82,6 +85,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
         FileSearchToolbar.InitializeSearch(context.Window.Localization);
+        FileTypeFilters.Initialize(_fileTypes, context.Window.Localization, "Scripts.Filter.Kinds");
         FilterBox.InitializeSearch(context.Window.Localization);
         _export = new ExportJobPresenter<ScriptExportRequest>(new ScriptExportOperation(),
             ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
@@ -240,6 +244,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             _files.Add(row);
         }
 
+        RefreshFileTypes();
         UpdateFileProjection(() => _fileFilter.ReplaceItems(_files));
         ExportSelectedButton.IsEnabled = false;
         ExportAllButton.IsEnabled = _files.Count > 0;
@@ -262,6 +267,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _lineRows = [];
         _back.Clear();
         BackButton.IsEnabled = false;
+        RefreshFileTypes();
         UpdateFileProjection(() => _fileFilter.ReplaceItems(_files));
         ReplaceItemSource(Array.Empty<ListRow>());
         ExportSelectedButton.IsEnabled = false;
@@ -306,13 +312,17 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Limits file visibility through workflow-local type checkboxes, independently of exports and preview focus.</summary>
+    /// <summary>Refreshes shared category counts without resetting visibility choices or reopening any source.</summary>
+    private void RefreshFileTypes() => _fileTypes.ReplaceOptions(ScriptBrowserCatalog.CreateTypeFilterOptions(
+        _catalog?.Levels.Count ?? 0, _files.OfType<ScriptTableRow>().Select(row => row.Table.Kind)));
+
+    /// <summary>Limits file visibility through shared type decisions, independently of exports and preview focus.</summary>
     /// <param name="row">The original catalog row.</param><returns>Whether its category is enabled.</returns>
     private bool FileKindVisible(ListRow row) => row switch
     {
-        ScriptFileRow => LevelFilesCheck.IsChecked == true,
-        ScriptTableRow { Table.Kind: ScriptTableKind.Dialogue } => DialogueTablesCheck.IsChecked == true,
-        ScriptTableRow => ScriptTablesCheck.IsChecked == true,
+        ScriptFileRow => _fileTypes.IsSelected("Levels"),
+        ScriptTableRow { Table.Kind: ScriptTableKind.Dialogue } => _fileTypes.IsSelected(nameof(ScriptTableKind.Dialogue)),
+        ScriptTableRow => _fileTypes.IsSelected(nameof(ScriptTableKind.Script)),
         _ => true
     };
 
@@ -341,9 +351,9 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     /// <param name="sender">The retained toolbar.</param><param name="args">The query notification.</param>
     private void FileSearch_Changed(object? sender, EventArgs args) => ApplyFileFilter();
 
-    /// <summary>Refreshes file visibility after a category checkbox changes.</summary>
-    /// <param name="sender">The native checkbox.</param><param name="args">The checked-state notification.</param>
-    private void FileKind_Changed(object sender, RoutedEventArgs args) => ApplyFileFilter();
+    /// <summary>Refreshes file visibility after shared category decisions or counts change.</summary>
+    /// <param name="sender">The retained category-selection owner.</param><param name="args">Its committed state notification.</param>
+    private void FileTypes_Changed(object? sender, EventArgs args) => ApplyFileFilter();
 
     /// <summary>Follows deliberate file selection while projection resets preserve the logical preview identity.</summary>
     /// <param name="sender">The retained file list.</param><param name="e">The native selection change.</param>
@@ -557,7 +567,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         if (!_fileFilter.VisibleItems.Contains(row))
         {
             FileSearchToolbar.Query = string.Empty;
-            LevelFilesCheck.IsChecked = true;
+            _fileTypes.SetSelected("Levels", true);
             ApplyFileFilter();
         }
         if (crossing) FileList.SelectedItem = row;

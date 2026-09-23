@@ -45,20 +45,7 @@
                         <browsing:BrowserFilterToolbar x:Name="FileSearchToolbar"
                                                        AutomationProperties.AutomationId="Scripts.FileFilters">
                             <browsing:BrowserFilterToolbar.Filters>
-                                <StackPanel Spacing="4">
-                                    <CheckBox x:Name="LevelFilesCheck" IsChecked="True"
-                                              AutomationProperties.AutomationId="Scripts.Filter.Levels"
-                                              Checked="FileKind_Changed" Unchecked="FileKind_Changed"
-                                              loc:UiText.Resources="Content=Scripts.FilterLevels" />
-                                    <CheckBox x:Name="ScriptTablesCheck" IsChecked="True"
-                                              AutomationProperties.AutomationId="Scripts.Filter.Tables"
-                                              Checked="FileKind_Changed" Unchecked="FileKind_Changed"
-                                              loc:UiText.Resources="Content=Scripts.FilterTables" />
-                                    <CheckBox x:Name="DialogueTablesCheck" IsChecked="True"
-                                              AutomationProperties.AutomationId="Scripts.Filter.Dialogue"
-                                              Checked="FileKind_Changed" Unchecked="FileKind_Changed"
-                                              loc:UiText.Resources="Content=Scripts.FilterDialogue" />
-                                </StackPanel>
+                                <browsing:BrowserTypeFilterControl x:Name="FileTypeFilters" />
                             </browsing:BrowserFilterToolbar.Filters>
                         </browsing:BrowserFilterToolbar>
                     <ListView x:Name="FileList" Grid.Row="1"

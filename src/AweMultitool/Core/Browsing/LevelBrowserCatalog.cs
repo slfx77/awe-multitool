@@ -18,7 +18,7 @@ public static class LevelBrowserCatalog
     {
         ArgumentNullException.ThrowIfNull(entries);
         var counts = new Dictionary<ContainerKind, long>();
-        foreach (var entry in entries) counts[entry.Kind] = counts.GetValueOrDefault(entry.Kind) + 1;
+        foreach (var kind in entries.Select(entry => entry.Kind)) counts[kind] = counts.GetValueOrDefault(kind) + 1;
         return
         [
             new(nameof(ContainerKind.Level), "Gui.LevelsTab.Levels.Text", counts.GetValueOrDefault(ContainerKind.Level)),

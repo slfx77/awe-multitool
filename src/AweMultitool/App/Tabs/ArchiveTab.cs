@@ -371,7 +371,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             AutomationProperties.SetAutomationId(args.ItemContainer, "Archive." + tile.Entry.Reference.Path);
     }
 
-    /// <summary>Queues actual image artwork only for a realized record in the current source snapshot.</summary>
+    /// <summary>Queues bounded artwork and media metadata only for a realized record in the current source snapshot.</summary>
     /// <param name="sender">The retained shared gallery.</param>
     /// <param name="tile">The realized tile whose source identity must still belong to this catalog.</param>
     private void OnThumbnailRequested(object? sender, ThumbnailTile tile)
@@ -400,11 +400,11 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         try
         {
             var scale = XamlRoot is { RasterizationScale: > 0 } root ? root.RasterizationScale : 1.0;
-            var producer = new CabinetImageThumbnailProducer(source, _thumbnailCache);
+            var producer = new ArchiveThumbnailProducer(source, _thumbnailCache!);
             loader = new ThumbnailLoader<AssetReference>(DispatcherQueue,
                 Math.Max(1, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale)), scale);
             // This new loader has no prior worker, so BeginSession has nothing to synchronously drain.
-            loader.BeginSession(producer.Produce, snapshot.CancellationToken);
+            loader.BeginContentSession(producer.Produce, snapshot.CancellationToken);
             _thumbnailLease = lease;
             _thumbnails = loader;
             return loader;
@@ -493,7 +493,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Prepares a bounded current image or leased WAVE file with shared streaming PCM waveforms and contextual controls.</summary>
+    /// <summary>Prepares a bounded image or admitted native audio/video file under the shared session and original source lease.</summary>
+    /// <param name="entry">The exact focused cabinet record; checks remain independent from preview.</param>
     private async Task PreviewAsync(CabinetCatalogEntry entry)
     {
         var selection = _selection;
@@ -519,17 +520,21 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.Loading");
             materialized = await CabinetEntryMaterialization.CreateAsync(source, entry.Reference, token);
             var result = await AweOperations.PrepareArchivePreviewAsync(
-                new ArchivePreviewRequest(materialized.FilePath, MaximumPreviewPixels), token);
+                new ArchivePreviewRequest(materialized.FilePath, MaximumPreviewPixels, NativeFileMediaProbe.ReadAsync), token);
             token.ThrowIfCancellationRequested();
             if (_disposed || version != _previewVersion || !ReferenceEquals(selection, _selection) ||
                 !_workspace!.Session.IsCurrent(lease.Snapshot)) return;
-            if (result.Wave)
+            if (result.MediaMetadata is { } metadata)
             {
+                if (_tiles.TryGetValue(entry, out var tile)) tile.SetPreviewMetadata(metadata);
                 var sourceToken = lease.Snapshot.CancellationToken;
                 var preparedFile = materialized;
                 var preparedLease = lease;
                 try
                 {
+                    _playback.IsAudioOnly = metadata.VideoTrackCount == 0;
+                    _playback.ShowAudioWaveform = _playback.IsAudioOnly && result.Waveform is not null;
+                    Grid.SetRow(_playback, _playback.IsAudioOnly ? 1 : 2);
                     _playback.Visibility = Visibility.Visible;
                     await _media.ReplaceAsync(_ =>
                     {
@@ -541,7 +546,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                         return Task.FromResult(prepared);
                     }, cancellationToken: sourceToken);
                     if (!_disposed && version == _previewVersion && !_playbackFailed)
-                        UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.WaveReady");
+                        UiText.Bind(_previewStatus, TextBlock.TextProperty,
+                            result.Wave ? "Archive.WaveReady" : metadata.VideoTrackCount > 0 ? "Archive.VideoReady" : "Archive.AudioReady");
                 }
                 catch
                 {
@@ -651,7 +657,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
                                       ObjectDisposedException or System.Runtime.InteropServices.COMException)
         {
-            System.Diagnostics.Trace.TraceWarning("Archive WAVE preview cleanup failed: {0}", ex.Message);
+            System.Diagnostics.Trace.TraceWarning("Archive media preview cleanup failed: {0}", ex.Message);
         }
     }
 

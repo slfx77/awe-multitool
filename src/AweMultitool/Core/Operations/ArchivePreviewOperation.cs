@@ -1,10 +1,11 @@
 using AweMultitool.Core.Formats.Audio;
 using AweMultitool.Core.Formats.Images;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Media;
 
 namespace AweMultitool.Core.Operations;
 
-/// <summary>Prepares an already materialized archive entry for native WAVE playback or image preview.</summary>
+/// <summary>Prepares a materialized archive entry through existing image/WAVE readers and optional native media admission.</summary>
 /// <remarks>The caller retains the immutable prepared file. Metadata cursors close before completion;
 /// optional waveform readers open independently and remain owned by their consumers.</remarks>
 internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePreviewRequest, ArchivePreviewResult>
@@ -12,7 +13,7 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
     /// <summary>Inspects the prepared file and decodes admitted image pixels away from the caller's thread.</summary>
     /// <param name="request">The borrowed immutable file and caller-selected pixel limit.</param>
     /// <param name="cancellationToken">Cancels file inspection and rejects results after synchronous image decoding.</param>
-    /// <returns>Decoded pixels or native WAVE admission with an optional waveform factory.</returns>
+    /// <returns>Decoded pixels or admitted track metadata, with an optional independent WAVE waveform factory.</returns>
     /// <exception cref="ArgumentNullException">The request is null.</exception>
     /// <exception cref="IOException">The prepared file cannot be read.</exception>
     /// <exception cref="InvalidDataException">The sniffed WAVE lacks readable required metadata.</exception>
@@ -39,19 +40,25 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
                 cancellationToken: token).ConfigureAwait(false);
         if (WaveFile.IsWave(header))
         {
+            WaveFile wave;
+            using (var metadata = File.OpenRead(preparedPath)) wave = WaveFile.Read(metadata, token);
             var waveform = await WavePcmSourceAdapter.TryCreateFileFactoryAsync(preparedPath, token).ConfigureAwait(false);
-            if (waveform is null)
-            {
-                // Preserve native-format admission for compressed and extended WAVE without reading sample bodies.
-                using var metadata = File.OpenRead(preparedPath);
-                _ = WaveFile.Read(metadata, token);
-            }
             token.ThrowIfCancellationRequested();
-            return new ArchivePreviewResult(true, null, waveform);
+            return new ArchivePreviewResult(true, null, waveform, new MediaFileMetadata(wave.DisplayDuration, 1, 0));
         }
 
         var info = LooseImageFile.Identify(preparedPath);
-        if (info is null) throw new LocalizedPreviewException("Archive.NoPreview");
+        if (info is null)
+        {
+            if (request.InspectNativeMedia is not { } inspect)
+                throw new LocalizedPreviewException("Archive.NoPreview");
+            token.ThrowIfCancellationRequested();
+            var metadata = await inspect(preparedPath, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            if (metadata is null || metadata.AudioTrackCount == 0 && metadata.VideoTrackCount == 0)
+                throw new LocalizedPreviewException("Archive.NoPreview");
+            return new ArchivePreviewResult(false, null, null, metadata);
+        }
         if (info.Width <= 0 || info.Height <= 0 || (long)info.Width * info.Height > request.MaximumPreviewPixels)
             throw new LocalizedPreviewException("Archive.PixelLimit");
         token.ThrowIfCancellationRequested();

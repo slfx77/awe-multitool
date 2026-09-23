@@ -28,8 +28,10 @@ public static class CabinetAssetTypeHints
         ArgumentNullException.ThrowIfNull(originalPath);
         return Path.GetExtension(originalPath).ToUpperInvariant() switch
         {
-            ".WAV" or ".WAVE" or ".OGG" or ".MP3" or ".FLAC" or ".AIF" or ".AIFF" or ".WMA" => "Audio",
-            ".VID" or ".MP4" or ".AVI" or ".MPG" or ".MPEG" or ".WMV" or ".BIK" or ".MOV" or ".WEBM" => "Video",
+            ".WAV" or ".WAVE" or ".OGG" or ".MP3" or ".FLAC" or ".AIF" or ".AIFF" or ".WMA" or
+                ".AAC" or ".M4A" => "Audio",
+            ".VID" or ".MP4" or ".AVI" or ".MPG" or ".MPEG" or ".WMV" or ".BIK" or ".MOV" or ".WEBM" or
+                ".M4V" or ".MKV" or ".ASF" or ".3GP" or ".3G2" => "Video",
             ".DDS" => "Texture",
             ".BMP" or ".PNG" or ".JPG" or ".JPEG" or ".GIF" or ".TIF" or ".TIFF" or
                 ".TGA" or ".WEBP" or ".PBM" or ".PGM" or ".PPM" or ".QOI" or ".SBG" or ".SBA" => "Image",

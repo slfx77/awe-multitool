@@ -9,6 +9,42 @@ namespace AweMultitool.Tests.Core.Browsing;
 /// <summary>Verifies record identity, ownership, portable destinations, cancellation and structured CLI behavior.</summary>
 public sealed class CabinetBrowsingTests
 {
+    /// <summary>Shared preparation retains exact duplicate-record bytes while temporary names remain independent of source paths.</summary>
+    [Fact]
+    public async Task PreparedMediaPreservesDuplicateOccurrencesAndSafeSuffixes()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new CabinetFixture(("same.mp4", "first"u8.ToArray(), false),
+            ("same.mp4", "second"u8.ToArray(), true), ("no-extension", "third"u8.ToArray(), false));
+        await using var source = new InstallShieldAssetSource(fixture.Header);
+        var first = await CabinetEntryMaterialization.CreateAsync(source, source.Catalog[0].Reference, token);
+        var second = await CabinetEntryMaterialization.CreateAsync(source, source.Catalog[1].Reference, token);
+        var third = await CabinetEntryMaterialization.CreateAsync(source, source.Catalog[2].Reference, token);
+        try
+        {
+            Assert.NotEqual(first.FilePath, second.FilePath);
+            Assert.Equal(".mp4", Path.GetExtension(first.FilePath));
+            Assert.Equal(".mp4", Path.GetExtension(second.FilePath));
+            Assert.Equal(".bin", Path.GetExtension(third.FilePath));
+            Assert.Equal("first", await File.ReadAllTextAsync(first.FilePath, token));
+            Assert.Equal("second", await File.ReadAllTextAsync(second.FilePath, token));
+            Assert.Equal("third", await File.ReadAllTextAsync(third.FilePath, token));
+            Assert.NotEqual(source.Catalog[0].Reference, source.Catalog[1].Reference);
+        }
+        finally
+        {
+            await first.DisposeAsync();
+            await second.DisposeAsync();
+            await third.DisposeAsync();
+        }
+        Assert.False(File.Exists(first.FilePath));
+        Assert.False(File.Exists(second.FilePath));
+        Assert.False(File.Exists(third.FilePath));
+        Assert.False(Directory.Exists(Path.GetDirectoryName(first.FilePath)));
+        Assert.False(Directory.Exists(Path.GetDirectoryName(second.FilePath)));
+        Assert.False(Directory.Exists(Path.GetDirectoryName(third.FilePath)));
+    }
+
     /// <summary>A descriptor cannot silently truncate a valid compressed payload or escape structured CLI failure reporting.</summary>
     [Fact]
     public async Task ExcessDecodedBytesAreRejectedAndReported()

@@ -1,62 +1,63 @@
-using AweMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Playback;
 
 namespace AweMultitool.Core.Browsing;
 
 /// <summary>Owns one temporary original entry for existing filename-based preview decoders.</summary>
 public sealed class CabinetEntryMaterialization : IAsyncDisposable
 {
-    private readonly string _directory;
-    private bool _disposed;
+    private readonly PreparedMediaFile _file;
 
     /// <summary>Captures the exact owned paths after materialization succeeds.</summary>
-    private CabinetEntryMaterialization(string directory, string path)
+    private CabinetEntryMaterialization(PreparedMediaFile file)
     {
-        _directory = directory;
-        FilePath = path;
+        _file = file;
     }
 
-    /// <summary>The independent original payload, retaining a safe version of the original filename.</summary>
-    public string FilePath { get; }
+    /// <summary>The independent original payload, retaining a valid format suffix; display names remain in the catalog.</summary>
+    public string FilePath => _file.FilePath;
 
-    /// <summary>Copies one entry while the caller retains its source lease; it never expands the whole archive.</summary>
+    /// <summary>Copies one exact entry through shared bounded preparation while the caller retains its source lease.</summary>
+    /// <param name="source">The original cabinet retained until copying and source verification finish.</param>
+    /// <param name="reference">The exact catalog record; duplicate original paths remain separate identities.</param>
+    /// <param name="cancellationToken">Cancels source decoding and exact-length preparation.</param>
+    /// <returns>An owner of only the complete prepared file and its private directory.</returns>
     public static async Task<CabinetEntryMaterialization> CreateAsync(InstallShieldAssetSource source,
         AssetReference reference, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
         var entry = source.GetEntry(reference);
-        var directory = Path.Combine(Path.GetTempPath(), "AweMultitool", "archive-preview", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
-        var path = Path.Combine(directory, Path.GetFileName(ArchiveExtractionPath.CanonicalRelativePath(entry.OriginalPath)));
-        var created = false;
+        var extension = SafeExtension(Path.GetExtension(entry.OriginalPath));
+        PreparedMediaFile? file = null;
         try
         {
-            await using var input = await source.OpenReadAsync(reference, cancellationToken).ConfigureAwait(false);
-            await using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write,
-                             FileShare.None, 65536, FileOptions.Asynchronous | FileOptions.SequentialScan))
-            {
-                created = true;
-                await input.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
-            }
+            await using (var input = await source.OpenReadAsync(reference, cancellationToken).ConfigureAwait(false))
+                file = await PreparedMediaFile.CreateAsync(input, extension, entry.Length,
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            return new CabinetEntryMaterialization(directory, path);
+            return new CabinetEntryMaterialization(file);
         }
-        catch
+        catch (Exception failure)
         {
-            if (created) File.Delete(path);
-            Directory.Delete(directory);
+            if (file is not null)
+                try { await file.DisposeAsync().ConfigureAwait(false); }
+                catch (Exception cleanupFailure) { failure.Data["CabinetEntryMaterialization.CleanupFailure"] = cleanupFailure; }
             throw;
         }
     }
 
     /// <summary>Deletes only this materialization's file and now-empty owned directory.</summary>
-    public ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => _file.DisposeAsync();
+
+    /// <summary>Retains a safe source suffix for native decoders without using source names as temporary paths.</summary>
+    /// <param name="extension">The original final suffix, possibly absent or containing nonportable characters.</param>
+    /// <returns>A short ASCII format suffix, or .bin so byte-based admission remains possible.</returns>
+    private static string SafeExtension(string extension)
     {
-        if (_disposed) return ValueTask.CompletedTask;
-        File.Delete(FilePath);
-        Directory.Delete(_directory);
-        _disposed = true;
-        return ValueTask.CompletedTask;
+        if (extension.Length is < 2 or > 17 || extension[0] != '.') return ".bin";
+        foreach (var character in extension.AsSpan(1))
+            if (!char.IsAsciiLetterOrDigit(character)) return ".bin";
+        return extension;
     }
 }

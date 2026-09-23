@@ -63,8 +63,14 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
     public override bool CanRequestThumbnail => ArchiveThumbnailProducer.CanRequestThumbnail(Entry);
 
     /// <summary>Shows an audio or file marker until actual artwork is available; this does not claim format decoding.</summary>
-    public override string NoArtworkGlyph => KnownMedia is { VideoTrackCount: > 0 } ? "\uE714" :
-        _audio || KnownMedia is { AudioTrackCount: > 0 } ? "\uE8D6" : "\uE8A5";
+    public override string NoArtworkGlyph
+    {
+        get
+        {
+            if (KnownMedia is { VideoTrackCount: > 0 }) return "\uE714";
+            return _audio || KnownMedia is { AudioTrackCount: > 0 } ? "\uE8D6" : "\uE8A5";
+        }
+    }
 
     /// <summary>Allows checks only while the original fixed catalog still owns the current window source.</summary>
     public override bool CanCheck => ReferenceEquals(_currentSnapshot(), _selection.Snapshot);
@@ -86,24 +92,39 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
     }
 
     /// <summary>Exposes all original list and detail fields through shared tooltips and accessibility bindings.</summary>
-    public override string Metadata => _catalog.Format("Archive.Details", Entry.OriginalPath, Entry.Reference.Path,
-        Entry.Volume, Entry.Offset, Entry.Length, Entry.StoredLength, Entry.ExportPath,
-        Entry.HasConflictingPath ? _catalog.GetString("Archive.Collision") : string.Empty) +
-        (KnownMedia is not null || _timedMedia ? Environment.NewLine + DurationCaption : string.Empty) +
-        (KnownMedia is { } metadata ? Environment.NewLine + _catalog.Format("Archive.MediaTracks",
-            metadata.AudioTrackCount, metadata.VideoTrackCount) +
-            (metadata.VideoWidth is { } width && metadata.VideoHeight is { } height
-                ? Environment.NewLine + _catalog.Format("Archive.MediaDimensions", width, height) : string.Empty) : string.Empty) +
-        (CanRequestThumbnail ? string.Empty : Environment.NewLine + _catalog.GetString("Archive.ArtworkUnavailable"));
+    public override string Metadata
+    {
+        get
+        {
+            var text = _catalog.Format("Archive.Details", Entry.OriginalPath, Entry.Reference.Path,
+                Entry.Volume, Entry.Offset, Entry.Length, Entry.StoredLength, Entry.ExportPath,
+                Entry.HasConflictingPath ? _catalog.GetString("Archive.Collision") : string.Empty);
+            if (KnownMedia is not null || _timedMedia) text += Environment.NewLine + DurationCaption;
+            if (KnownMedia is { } metadata)
+            {
+                text += Environment.NewLine + _catalog.Format("Archive.MediaTracks", metadata.AudioTrackCount, metadata.VideoTrackCount);
+                if (metadata.VideoWidth is { } width && metadata.VideoHeight is { } height)
+                    text += Environment.NewLine + _catalog.Format("Archive.MediaDimensions", width, height);
+            }
+            if (!CanRequestThumbnail) text += Environment.NewLine + _catalog.GetString("Archive.ArtworkUnavailable");
+            return text;
+        }
+    }
 
     /// <summary>Uses the focused preview's result or the shared worker's generation-checked metadata without new source reads.</summary>
     private MediaFileMetadata? KnownMedia => _previewMetadata ?? MediaMetadata;
 
     /// <summary>Formats nonwrapping hours for display only; serialized identities and timing remain unchanged.</summary>
-    private string DurationCaption => KnownMedia?.Duration is not { } duration ? _catalog.GetString("Archive.DurationUnknown") :
-        duration.TotalHours >= 1
-            ? string.Format(_catalog.Culture, "{0}:{1:00}:{2:00}", (long)duration.TotalHours, duration.Minutes, duration.Seconds)
-            : string.Format(_catalog.Culture, "{0}:{1:00}", (long)duration.TotalMinutes, duration.Seconds);
+    private string DurationCaption
+    {
+        get
+        {
+            if (KnownMedia?.Duration is not { } duration) return _catalog.GetString("Archive.DurationUnknown");
+            return duration.TotalHours >= 1
+                ? string.Format(_catalog.Culture, "{0}:{1:00}:{2:00}", (long)duration.TotalHours, duration.Minutes, duration.Seconds)
+                : string.Format(_catalog.Culture, "{0}:{1:00}", (long)duration.TotalMinutes, duration.Seconds);
+        }
+    }
 
     /// <summary>Publishes completed preview facts after the pane has checked the exact source and preview generations.</summary>
     /// <param name="metadata">The admitted metadata from the same immutable record bytes.</param>

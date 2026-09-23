@@ -546,8 +546,11 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                         return Task.FromResult(prepared);
                     }, cancellationToken: sourceToken);
                     if (!_disposed && version == _previewVersion && !_playbackFailed)
-                        UiText.Bind(_previewStatus, TextBlock.TextProperty,
-                            result.Wave ? "Archive.WaveReady" : metadata.VideoTrackCount > 0 ? "Archive.VideoReady" : "Archive.AudioReady");
+                    {
+                        var readyKey = metadata.VideoTrackCount > 0 ? "Archive.VideoReady" : "Archive.AudioReady";
+                        if (result.Wave) readyKey = "Archive.WaveReady";
+                        UiText.Bind(_previewStatus, TextBlock.TextProperty, readyKey);
+                    }
                 }
                 catch
                 {

@@ -4,6 +4,7 @@ using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Images;
 using Slfx77.Multitool.WinUI.Playback;
+using Slfx77.Multitool.WinUI.Operations;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Operations;
 using AweMultitool.Core.Formats.Audio;
@@ -44,6 +45,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private readonly TextBlock _exportStatus = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Button _export = new();
     private readonly Button _cancelExport = new();
+    private readonly ProgressBar _exportProgress = new() { Visibility = Visibility.Collapsed };
     private readonly NativeMediaPreview _playback = new()
     {
         IsAudioOnly = true, ShowAudioWaveform = true, Volume = 0.8, Visibility = Visibility.Collapsed
@@ -57,7 +59,9 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private InstallShieldAssetSource? _source;
     private CabinetCatalogEntry? _focused;
     private CancellationTokenSource? _previewWork;
-    private CancellationTokenSource? _exportWork;
+    private ExportJobPresenter<CabinetExportItemRequest, CabinetExportItemResult>? _exportJobs;
+    private bool _choosingExportDestination;
+    private bool _exportPickerCanceled;
     private bool _updatingSelection;
     private bool _disposed;
     private bool _playbackFailed;
@@ -140,10 +144,12 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             _selection!.Clear(snapshot);
         });
         ConfigureButton(_export, "Archive.Export", "Archive.Export", (_, _) => Track(ExportAsync()));
-        ConfigureButton(_cancelExport, "Archive.CancelExport", "Archive.CancelExport", (_, _) => _exportWork?.Cancel());
+        ConfigureButton(_cancelExport, "Archive.CancelExport", "Archive.CancelExport", (_, _) => CancelExport());
+        AutomationProperties.SetAutomationId(_exportProgress, "Archive.ExportProgress");
+        _cancelExport.Visibility = Visibility.Collapsed;
         _export.IsEnabled = _cancelExport.IsEnabled = false;
         actions.Children.Add(select); actions.Children.Add(clear); actions.Children.Add(_export); actions.Children.Add(_cancelExport);
-        footer.Children.Add(actions); footer.Children.Add(_exportStatus);
+        footer.Children.Add(actions); footer.Children.Add(_exportProgress); footer.Children.Add(_exportStatus);
         var scope = UiText.Label("Archive.Scope");
         scope.TextWrapping = TextWrapping.Wrap;
         footer.Children.Add(scope);
@@ -172,6 +178,9 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _workflowContext = context;
         _workspace = workspace;
         _localization = localization;
+        _exportJobs = new ExportJobPresenter<CabinetExportItemRequest, CabinetExportItemResult>(
+            new CabinetExportItemOperation(), _exportProgress, _exportStatus, _cancelExport, localization,
+            static result => result.Success is not null);
         _thumbnailCache = thumbnailCache;
         _cacheActions.Initialize(thumbnailCache, localization, "Archive.ThumbnailCache.Clear");
         _typeFilters.Initialize(_assetTypes, localization, "Archive.Filter.Types");
@@ -438,7 +447,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     {
         var count = _selection?.SelectedCount ?? 0;
         UiText.Bind(_summary, TextBlock.TextProperty, "Archive.Counts", _filter.VisibleItems.Count, _source?.Catalog.Count ?? 0, count);
-        _export.IsEnabled = !_disposed && count > 0 && _exportWork is null;
+        _export.IsEnabled = !_disposed && count > 0 && !_choosingExportDestination && _exportJobs?.IsRunning != true;
     }
 
     /// <summary>Shows original identity and its planned export destination before attempting any preview.</summary>
@@ -557,71 +566,68 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Captures selected identities and source ownership before the picker, then observes the shared batch on this pane's dispatcher.</summary>
-    /// <returns>Completion after dismissal, cancellation or export and release of the captured source lease.</returns>
+    /// <summary>Captures cabinet identities before the picker and transfers their source lease to the shared typed export owner.</summary>
+    /// <returns>Completion after picker dismissal or the admitted job and its source retirement.</returns>
+    /// <remarks>Source navigation does not cancel the captured export. Expected per-file failures remain typed results.</remarks>
     private async Task ExportAsync()
     {
         if (_disposed || _workflowContext is not { } context || context.IsClosing ||
-            _exportWork is not null || _selection is not { SelectedCount: > 0 } selection) return;
-        await using var lease = _workspace?.Session.AcquireCurrent();
-        if (lease?.Snapshot.Source is not InstallShieldAssetSource source || !ReferenceEquals(source, _source) ||
-            !ReferenceEquals(lease.Snapshot, selection.Snapshot)) return;
-        var entries = selection.CaptureSelected(lease.Snapshot);
-        using var work = new CancellationTokenSource();
-        _exportWork = work;
-        UpdateSelectionStatus();
-        _cancelExport.IsEnabled = true;
+            _choosingExportDestination || _exportJobs is not { IsRunning: false } export ||
+            _selection is not { SelectedCount: > 0 } selection) return;
+        BrowserLease? lease = _workspace?.Session.AcquireCurrent();
         try
         {
+            if (lease?.Snapshot.Source is not InstallShieldAssetSource source || !ReferenceEquals(source, _source) ||
+                !ReferenceEquals(lease.Snapshot, selection.Snapshot)) return;
+            var entries = selection.CaptureSelected(lease.Snapshot);
+            _choosingExportDestination = true;
+            _exportPickerCanceled = false;
+            UpdateSelectionStatus();
+            _cancelExport.IsEnabled = true;
+            _cancelExport.Visibility = Visibility.Visible;
             var output = await context.Window.PickFolderAsync();
             if (output is null || _disposed || context.IsClosing) return;
-            work.Token.ThrowIfCancellationRequested();
-            var complete = 0;
-            var failureCount = 0;
-            var dispatcher = DispatcherQueue;
-            var request = new SequentialOperationRequest<CabinetExportItemRequest, CabinetExportItemResult>(
-                entries.Select(reference => new CabinetExportItemRequest(source, reference, output)),
-                completed: item =>
-                {
-                    if (item.Result.Success is not null) complete++;
-                    else failureCount++;
-                    var completedCount = complete;
-                    var failedCount = failureCount;
-                    _ = dispatcher.TryEnqueue(() =>
-                    {
-                        // Queued progress belongs to this job even after source replacement, but
-                        // cannot replace its terminal result or a later job's presentation.
-                        if (!_disposed && ReferenceEquals(_exportWork, work) && !work.IsCancellationRequested)
-                            UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportProgress",
-                                source.DisplayName, completedCount, entries.Count, failedCount);
-                    });
-                });
-            var results = await AweOperations.ExportOriginalBatchAsync(request, work.Token);
-            if (!_disposed)
+            if (_exportPickerCanceled)
             {
-                var written = results.Count(item => item.Result.Success is not null);
-                var failures = results.Where(item => item.Result.Failure is not null)
-                    .Select(item => item.Input.Reference.Path + ": " + item.Result.Failure!.Message).ToArray();
-                if (failures.Length > 0)
-                    UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportFailures",
-                        source.DisplayName, written, entries.Count, failures.Length, string.Join("\n", failures.Take(5)));
-                else
-                    UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportProgress",
-                        source.DisplayName, written, entries.Count, 0);
+                UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportCanceled");
+                return;
             }
+            var request = new SequentialOperationRequest<CabinetExportItemRequest, CabinetExportItemResult>(
+                entries.Select(reference => new CabinetExportItemRequest(source, reference, output)));
+            var execution = export.RunAsync(request, ArchiveExportStatus.Create(source.DisplayName), inputOwner: lease);
+            lease = null;
+            _choosingExportDestination = false;
+            var presentation = await execution;
+            // Typed per-file errors are already in the terminal caption. Processing, display,
+            // cancellation and cleanup errors still require observation after owned retirement.
+            presentation.ThrowIfUnreportedFailure();
         }
-        catch (OperationCanceledException) when (work.IsCancellationRequested)
-        { if (!_disposed) UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportCanceled"); }
-        catch (Exception ex) { if (!_disposed) UiText.SetValue(_exportStatus, TextBlock.TextProperty, ex.Message); }
+        catch (Exception ex)
+        {
+            if (!_disposed) UiText.SetValue(_exportStatus, TextBlock.TextProperty, ex.Message);
+            else System.Diagnostics.Trace.TraceWarning("Archive export retirement failed: {0}", ex);
+        }
         finally
         {
-            _exportWork = null;
-            if (!_disposed)
+            try { if (lease is not null) await lease.DisposeAsync(); }
+            finally
             {
-                _cancelExport.IsEnabled = false;
-                UpdateSelectionStatus();
+                _choosingExportDestination = false;
+                if (!_disposed)
+                {
+                    _cancelExport.IsEnabled = export.IsRunning;
+                    if (!export.IsRunning) _cancelExport.Visibility = Visibility.Collapsed;
+                    UpdateSelectionStatus();
+                }
             }
         }
+    }
+
+    /// <summary>Cancels a pending destination choice or delegates admitted work cancellation to its shared owner.</summary>
+    private void CancelExport()
+    {
+        if (_choosingExportDestination) _exportPickerCanceled = true;
+        _exportJobs?.Cancel();
     }
 
     /// <summary>Reports platform playback failure beside the selected archive record.</summary>
@@ -678,8 +684,10 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             var mediaDisposal = _media.DisposeAsync();
             try
             {
-                try { if (_exportWork is { } exportWork) await exportWork.CancelAsync(); }
-                finally { await Task.WhenAll(_pending.Append(_thumbnailRetirement)); }
+                _exportPickerCanceled = true;
+                var exportDisposal = _exportJobs?.DisposeAsync() ?? ValueTask.CompletedTask;
+                try { await Task.WhenAll(_pending.Append(_thumbnailRetirement)); }
+                finally { await exportDisposal; }
             }
             finally
             {

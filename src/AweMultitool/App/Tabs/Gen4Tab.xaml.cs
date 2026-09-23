@@ -1,4 +1,5 @@
 using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.Core.Browsing;
 using System.Globalization;
 using AweMultitool.Core.Browsing;
@@ -354,16 +355,16 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Binds metadata for each realized or recycled row through the retained localization owner.</summary>
-    /// <param name="sender">The native summary label.</param>
+    /// <param name="sender">The shared row whose summary follows the current display language.</param>
     /// <param name="args">The original catalog occurrence, or null when its row is retired.</param>
     private void GridSummary_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
     {
         if (_disposed || args.NewValue is not Gen4LevelEntry entry)
         {
-            UiText.SetValue(sender, TextBlock.TextProperty, string.Empty);
+            UiText.SetValue(sender, BrowserRowView.SummaryProperty, string.Empty);
             return;
         }
-        UiText.Bind(sender, TextBlock.TextProperty, entry.HasWalkGrid ? "Gen4.BrowserMarked" : "Gen4.BrowserEmpty",
+        UiText.Bind(sender, BrowserRowView.SummaryProperty, entry.HasWalkGrid ? "Gen4.BrowserMarked" : "Gen4.BrowserEmpty",
             entry.ObjectCount, entry.PropertyCount);
     }
 

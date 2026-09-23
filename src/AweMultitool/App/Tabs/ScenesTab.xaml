@@ -55,8 +55,10 @@
                                   SelectionChanged="FileList_SelectionChanged">
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="scene:SceneEntry">
-                                    <StackPanel Padding="0,6" AutomationProperties.Name="{x:Bind Stem}"
-                                                AutomationProperties.HelpText="{x:Bind RelativePath}">
+                                    <browsing:BrowserRowView Title="{x:Bind Stem}"
+                                        DataContextChanged="SceneSummary_DataContextChanged"
+                                        AutomationProperties.Name="{x:Bind Stem}"
+                                        AutomationProperties.HelpText="{x:Bind RelativePath}">
                                         <ToolTipService.ToolTip>
                                             <ToolTip>
                                                 <StackPanel Spacing="4" MaxWidth="560">
@@ -65,11 +67,7 @@
                                                 </StackPanel>
                                             </ToolTip>
                                         </ToolTipService.ToolTip>
-                                        <TextBlock Text="{x:Bind Stem}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock DataContextChanged="SceneSummary_DataContextChanged"
-                                                   Style="{StaticResource CaptionTextBlockStyle}"
-                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                    </StackPanel>
+                                    </browsing:BrowserRowView>
                                 </DataTemplate>
                             </ListView.ItemTemplate>
                         </ListView>

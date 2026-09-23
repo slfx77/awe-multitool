@@ -61,19 +61,16 @@
                                   SelectionChanged="FileList_SelectionChanged">
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="catalog:Gen4LevelEntry">
-                                    <StackPanel Padding="0,6" AutomationProperties.Name="{x:Bind DisplayName}"
-                                                AutomationProperties.HelpText="{x:Bind RelativePath}">
+                                    <browsing:BrowserRowView Title="{x:Bind DisplayName}" SummaryTrimming="CharacterEllipsis"
+                                        DataContextChanged="GridSummary_DataContextChanged"
+                                        AutomationProperties.Name="{x:Bind DisplayName}"
+                                        AutomationProperties.HelpText="{x:Bind RelativePath}">
                                         <ToolTipService.ToolTip>
                                             <ToolTip>
                                                 <TextBlock Text="{x:Bind Path}" TextWrapping="Wrap" MaxWidth="560" />
                                             </ToolTip>
                                         </ToolTipService.ToolTip>
-                                        <TextBlock Text="{x:Bind DisplayName}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock DataContextChanged="GridSummary_DataContextChanged"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   Style="{StaticResource CaptionTextBlockStyle}"
-                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                    </StackPanel>
+                                    </browsing:BrowserRowView>
                                 </DataTemplate>
                             </ListView.ItemTemplate>
                         </ListView>

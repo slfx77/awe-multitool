@@ -56,22 +56,13 @@
                     <browsing:ThumbnailGallery x:Name="ModelGallery" Grid.Row="1">
                         <browsing:ThumbnailGallery.ListItemTemplate>
                             <DataTemplate x:DataType="local:ModelThumbnailTile">
-                                <Grid Padding="{x:Bind Row.Indent}" ColumnSpacing="6"
-                                      ToolTipService.ToolTip="{x:Bind Metadata, Mode=OneWay}"
-                                      AutomationProperties.Name="{x:Bind PresentationMetadata, Mode=OneWay}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <FontIcon FontSize="12" Glyph="{x:Bind Row.ChevronGlyph, Mode=OneWay}"
-                                              Visibility="{x:Bind Row.ChevronVisibility}" VerticalAlignment="Center" />
-                                    <StackPanel Grid.Column="1">
-                                        <TextBlock Text="{x:Bind DisplayName, Mode=OneWay}" />
-                                        <TextBlock Text="{x:Bind Caption, Mode=OneWay}"
-                                                   Style="{StaticResource CaptionTextBlockStyle}"
-                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                    </StackPanel>
-                                </Grid>
+                                <browsing:BrowserRowView RowPadding="{x:Bind Row.Indent}"
+                                    Title="{x:Bind DisplayName, Mode=OneWay}" TitleTrimming="None"
+                                    Summary="{x:Bind Caption, Mode=OneWay}"
+                                    ChevronGlyph="{x:Bind Row.ChevronGlyph, Mode=OneWay}"
+                                    ChevronVisibility="{x:Bind Row.ChevronVisibility}"
+                                    ToolTipService.ToolTip="{x:Bind Metadata, Mode=OneWay}"
+                                    AutomationProperties.Name="{x:Bind PresentationMetadata, Mode=OneWay}" />
                             </DataTemplate>
                         </browsing:ThumbnailGallery.ListItemTemplate>
                     </browsing:ThumbnailGallery>

@@ -81,12 +81,9 @@
                               SelectionChanged="LevelList_SelectionChanged">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="local:LevelEntry">
-                                <StackPanel Padding="0,6" AutomationProperties.Name="{x:Bind DisplayName}" ToolTipService.ToolTip="{x:Bind Path}">
-                                    <TextBlock Text="{x:Bind DisplayName}" />
-                                    <TextBlock Text="{x:Bind Summary}"
-                                               Style="{StaticResource CaptionTextBlockStyle}"
-                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                </StackPanel>
+                                <browsing:BrowserRowView Title="{x:Bind DisplayName}" TitleTrimming="None"
+                                    Summary="{x:Bind Summary}" AutomationProperties.Name="{x:Bind DisplayName}"
+                                    ToolTipService.ToolTip="{x:Bind Path}" />
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>

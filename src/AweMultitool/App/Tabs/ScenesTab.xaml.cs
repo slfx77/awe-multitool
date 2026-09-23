@@ -1,4 +1,5 @@
 using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.Core.Browsing;
 using System.Collections.ObjectModel;
 using AweMultitool.Core.Formats.Scene;
@@ -353,20 +354,20 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     private void SceneTypes_Changed(object? sender, EventArgs args) => ApplySceneFilter();
 
     /// <summary>Binds metadata captions for a realized or recycled row through the existing shared localization owner.</summary>
-    /// <param name="sender">The retained native summary label.</param>
+    /// <param name="sender">The shared row whose summary follows the current display language.</param>
     /// <param name="args">The new original scene occurrence, or null when its container is retired.</param>
     private void SceneSummary_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
     {
         if (_disposed || args.NewValue is not SceneEntry entry)
         {
-            UiText.SetValue(sender, TextBlock.TextProperty, string.Empty);
+            UiText.SetValue(sender, BrowserRowView.SummaryProperty, string.Empty);
             return;
         }
         var directory = Path.GetDirectoryName(entry.RelativePath);
         if (string.IsNullOrEmpty(directory))
-            UiText.Bind(sender, TextBlock.TextProperty, "Scene.BrowserGeneration", (int)entry.Generation);
+            UiText.Bind(sender, BrowserRowView.SummaryProperty, "Scene.BrowserGeneration", (int)entry.Generation);
         else
-            UiText.Bind(sender, TextBlock.TextProperty, "Scene.BrowserGenerationDirectory", (int)entry.Generation, directory);
+            UiText.Bind(sender, BrowserRowView.SummaryProperty, "Scene.BrowserGenerationDirectory", (int)entry.Generation, directory);
     }
 
     /// <summary>Prepares the selected scene through its existing render owner and captures source authority before awaiting.</summary>

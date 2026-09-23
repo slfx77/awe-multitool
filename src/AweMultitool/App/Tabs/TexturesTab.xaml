@@ -48,13 +48,8 @@
                               SelectionChanged="SourceList_SelectionChanged">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="local:ListRow">
-                                <StackPanel Padding="0,6" AutomationProperties.Name="{x:Bind DisplayName}">
-                                    <TextBlock Text="{x:Bind DisplayName}" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{x:Bind Summary}"
-                                               Style="{StaticResource CaptionTextBlockStyle}"
-                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                               Visibility="{x:Bind SummaryVisibility}" />
-                                </StackPanel>
+                                <browsing:BrowserRowView Title="{x:Bind DisplayName}" Summary="{x:Bind Summary}"
+                                    AutomationProperties.Name="{x:Bind DisplayName}" />
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>

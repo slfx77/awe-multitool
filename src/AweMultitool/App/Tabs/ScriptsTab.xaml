@@ -54,26 +54,9 @@
                               SelectionChanged="FileList_SelectionChanged">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="local:ListRow">
-                                <Grid Padding="{x:Bind Indent}" ColumnSpacing="6"
-                                      AutomationProperties.Name="{x:Bind DisplayName}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <TextBlock Text="{x:Bind DisplayName}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{x:Bind Summary}"
-                                                   Style="{StaticResource CaptionTextBlockStyle}"
-                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                   Visibility="{x:Bind SummaryVisibility}" />
-                                    </StackPanel>
-                                    <Border Grid.Column="1"
-                                            Visibility="{x:Bind BadgeVisibility}"
-                                            Background="{ThemeResource SystemFillColorCautionBackgroundBrush}"
-                                            CornerRadius="4" Padding="6,1" VerticalAlignment="Center">
-                                        <TextBlock Text="{x:Bind Badge}" Style="{StaticResource CaptionTextBlockStyle}" />
-                                    </Border>
-                                </Grid>
+                                <browsing:BrowserRowView RowPadding="{x:Bind Indent}"
+                                    Title="{x:Bind DisplayName}" Summary="{x:Bind Summary}" Badge="{x:Bind Badge}"
+                                    AutomationProperties.Name="{x:Bind DisplayName}" />
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
@@ -118,14 +101,9 @@
                                   SelectionChanged="ItemList_SelectionChanged">
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="local:ListRow">
-                                    <StackPanel Padding="{x:Bind Indent}"
-                                                AutomationProperties.Name="{x:Bind DisplayName}">
-                                        <TextBlock Text="{x:Bind DisplayName}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{x:Bind Summary}"
-                                                   Style="{StaticResource CaptionTextBlockStyle}"
-                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                   Visibility="{x:Bind SummaryVisibility}" />
-                                    </StackPanel>
+                                    <browsing:BrowserRowView RowPadding="{x:Bind Indent}"
+                                        Title="{x:Bind DisplayName}" Summary="{x:Bind Summary}"
+                                        AutomationProperties.Name="{x:Bind DisplayName}" />
                                 </DataTemplate>
                             </ListView.ItemTemplate>
                         </ListView>

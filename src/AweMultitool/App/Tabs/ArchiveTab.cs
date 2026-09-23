@@ -60,8 +60,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private CabinetCatalogEntry? _focused;
     private CancellationTokenSource? _previewWork;
     private ExportJobPresenter<CabinetExportItemRequest, CabinetExportItemResult>? _exportJobs;
-    private bool _choosingExportDestination;
-    private bool _exportPickerCanceled;
+    private ArchiveExportPickerState _exportPicker;
     private bool _updatingSelection;
     private bool _disposed;
     private bool _playbackFailed;
@@ -447,7 +446,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     {
         var count = _selection?.SelectedCount ?? 0;
         UiText.Bind(_summary, TextBlock.TextProperty, "Archive.Counts", _filter.VisibleItems.Count, _source?.Catalog.Count ?? 0, count);
-        _export.IsEnabled = !_disposed && count > 0 && !_choosingExportDestination && _exportJobs?.IsRunning != true;
+        _export.IsEnabled = !_disposed && count > 0 && _exportPicker == ArchiveExportPickerState.Idle && _exportJobs?.IsRunning != true;
     }
 
     /// <summary>Shows original identity and its planned export destination before attempting any preview.</summary>
@@ -572,7 +571,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private async Task ExportAsync()
     {
         if (_disposed || _workflowContext is not { } context || context.IsClosing ||
-            _choosingExportDestination || _exportJobs is not { IsRunning: false } export ||
+            _exportPicker != ArchiveExportPickerState.Idle || _exportJobs is not { IsRunning: false } export ||
             _selection is not { SelectedCount: > 0 } selection) return;
         BrowserLease? lease = _workspace?.Session.AcquireCurrent();
         try
@@ -580,23 +579,23 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             if (lease?.Snapshot.Source is not InstallShieldAssetSource source || !ReferenceEquals(source, _source) ||
                 !ReferenceEquals(lease.Snapshot, selection.Snapshot)) return;
             var entries = selection.CaptureSelected(lease.Snapshot);
-            _choosingExportDestination = true;
-            _exportPickerCanceled = false;
+            _exportPicker = ArchiveExportPickerState.Choosing;
             UpdateSelectionStatus();
             _cancelExport.IsEnabled = true;
             _cancelExport.Visibility = Visibility.Visible;
             var output = await context.Window.PickFolderAsync();
             if (output is null || _disposed || context.IsClosing) return;
-            if (_exportPickerCanceled)
+            if (_exportPicker == ArchiveExportPickerState.Canceled)
             {
                 UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportCanceled");
                 return;
             }
             var request = new SequentialOperationRequest<CabinetExportItemRequest, CabinetExportItemResult>(
                 entries.Select(reference => new CabinetExportItemRequest(source, reference, output)));
-            var execution = export.RunAsync(request, ArchiveExportStatus.Create(source.DisplayName), inputOwner: lease);
+            var execution = export.RunAsync(request, ArchiveExportStatus.Create(source.DisplayName), inputOwner: lease,
+                cancellationToken: CancellationToken.None);
             lease = null;
-            _choosingExportDestination = false;
+            _exportPicker = ArchiveExportPickerState.Idle;
             var presentation = await execution;
             // Typed per-file errors are already in the terminal caption. Processing, display,
             // cancellation and cleanup errors still require observation after owned retirement.
@@ -612,7 +611,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             try { if (lease is not null) await lease.DisposeAsync(); }
             finally
             {
-                _choosingExportDestination = false;
+                _exportPicker = ArchiveExportPickerState.Idle;
                 if (!_disposed)
                 {
                     _cancelExport.IsEnabled = export.IsRunning;
@@ -626,7 +625,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     /// <summary>Cancels a pending destination choice or delegates admitted work cancellation to its shared owner.</summary>
     private void CancelExport()
     {
-        if (_choosingExportDestination) _exportPickerCanceled = true;
+        if (_exportPicker == ArchiveExportPickerState.Choosing)
+            _exportPicker = ArchiveExportPickerState.Canceled;
         _exportJobs?.Cancel();
     }
 
@@ -684,7 +684,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             var mediaDisposal = _media.DisposeAsync();
             try
             {
-                _exportPickerCanceled = true;
+                if (_exportPicker == ArchiveExportPickerState.Choosing)
+                    _exportPicker = ArchiveExportPickerState.Canceled;
                 var exportDisposal = _exportJobs?.DisposeAsync() ?? ValueTask.CompletedTask;
                 try { await Task.WhenAll(_pending.Append(_thumbnailRetirement)); }
                 finally { await exportDisposal; }

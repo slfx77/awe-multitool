@@ -54,7 +54,7 @@ public sealed partial class ScriptsTab
     /// <returns>Completion after the current row's binding and any paused preview are prepared.</returns>
     private async Task ShowDialogueAudioAsync(ScriptLineRow line)
     {
-        if (_disposed || _dialogueRowsSnapshot is not { } snapshot ||
+        if (_disposed || !_detailsActivity.IsActive || _dialogueRowsSnapshot is not { } snapshot ||
             _currentTable is not { Table.Kind: ScriptTableKind.Dialogue } table || line.Line.Index == 0) return;
         var version = _dialogueVersion;
         using var work = CancellationTokenSource.CreateLinkedTokenSource(_dialogueSourceCancellation);
@@ -98,7 +98,7 @@ public sealed partial class ScriptsTab
         }
         catch (Exception ex)
         {
-            if (!_disposed && version == _dialogueVersion)
+            if (IsDialogueCurrent(version, snapshot))
                 DialoguePreview.SetStatus(DocumentText.Raw(ex.Message));
         }
         finally
@@ -112,7 +112,7 @@ public sealed partial class ScriptsTab
     /// <param name="snapshot">The source generation whose bytes and companions were resolved.</param>
     /// <returns>True only while this row and source still own the visible details.</returns>
     private bool IsDialogueCurrent(int version, BrowserSnapshot snapshot)
-        => !_disposed && version == _dialogueVersion && ReferenceEquals(snapshot, _dialogueRowsSnapshot) &&
+        => !_disposed && _detailsActivity.IsActive && version == _dialogueVersion && ReferenceEquals(snapshot, _dialogueRowsSnapshot) &&
            _folder?.IsCurrent(snapshot) == true;
 
     /// <summary>Transfers a source lease and verified file to native playback with an independent bounded waveform cursor.</summary>
@@ -178,8 +178,10 @@ public sealed partial class ScriptsTab
         _dialogueVersion++;
         Loaded -= OnLoaded;
         List<Exception> failures = [];
-        try { UnregisterPropertyChangedCallback(VisibilityProperty, _detailsVisibilityToken); }
+        try { _detailsActivity.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }
+        ItemsPanel.CollapsedChanged -= OnItemsPanelCollapsedChanged;
+        DetailsPanel.CollapsedChanged -= OnDetailsPanelCollapsedChanged;
         FileSearchToolbar.SearchChanged -= FileSearch_Changed;
         _fileTypes.Changed -= FileTypes_Changed;
         FilterBox.SearchChanged -= Filter_SearchChanged;
@@ -201,6 +203,8 @@ public sealed partial class ScriptsTab
         try { FilesPanel.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }
         try { ItemsPanel.Dispose(); }
+        catch (Exception ex) { failures.Add(ex); }
+        try { DetailsPanel.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }
         try { DetailsPane.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }

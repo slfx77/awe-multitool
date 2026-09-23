@@ -21,6 +21,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
 {
     private WindowWorkflowContext? _workflowContext;
     private PanelWidthClamp? _panelClamp;
+    private GridLength? _itemsWidthBeforeDetailsCollapse;
     private ExportJobPresenter<ScriptExportRequest>? _export;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
@@ -40,7 +41,8 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     private readonly BrowserFilterController<ListRow> _itemFilter = new(ItemSearchFields);
     private bool _updatingItemProjection;
     private readonly CancellationTokenSource _scriptsLifetime = new();
-    private readonly long _detailsVisibilityToken;
+    private readonly PresentationActivity _detailsActivity;
+    private bool _detailsPresentationActive;
 
     private GamScriptCatalog? _catalog;
     private bool _constructed;
@@ -58,8 +60,8 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         InitializeComponent();
         RefreshFileTypes();
         _fileTypes.Changed += FileTypes_Changed;
-        _detailsVisibilityToken = RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
-            DetailsPane.SetPresentationActive(Visibility == Visibility.Visible && DetailsPane.Visibility == Visibility.Visible));
+        _detailsActivity = new PresentationActivity(DetailsPane, UpdateDetailsPresentation, UpdateDetailsPresentation);
+        DetailsPane.SetPresentationActive(false);
         FileList.ItemsSource = _fileFilter.VisibleItems;
         FileSearchToolbar.SearchChanged += FileSearch_Changed;
         FilterBox.SearchChanged += Filter_SearchChanged;
@@ -94,6 +96,10 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             "Gui.ScriptsTab.Files.Text", "Scripts.FilesPanel");
         ItemsPanel.Initialize(ItemsColumn, ItemsSplitter, context.Window.Localization,
             "Scripts.Items", "Scripts.ItemsPanel");
+        DetailsPanel.Initialize(DetailColumn, null, context.Window.Localization,
+            "Gui.ScriptsTab.DetailsPanelItem.Text", "Data.DetailsPanel", collapseToRight: true);
+        ItemsPanel.CollapsedChanged += OnItemsPanelCollapsedChanged;
+        DetailsPanel.CollapsedChanged += OnDetailsPanelCollapsedChanged;
     }
 
     /// <summary>Publishes one shutdown marker before retiring exports, dialogue reads and native ownership.</summary>
@@ -137,7 +143,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         try
         {
             PanelSelector.SelectedItem = DetailsPanelItem;
-            _panelClamp = new PanelWidthClamp(ContentColumnsGrid, FilesColumn, DetailColumn, ItemsColumn);
+            ConfigurePanelClamp();
 
             _folder = new SharedFolderBinding(
                 Workflow, this, nameof(ScriptsTab), path => FolderText.Text = path, LoadAsync);
@@ -593,6 +599,9 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         ItemList.ScrollIntoView(target);
     }
 
+    /// <summary>Switches retained detail and export content while retiring any dialogue whose actual presentation is hidden.</summary>
+    /// <param name="sender">The existing details/export selector.</param>
+    /// <param name="args">The native selected-panel notification.</param>
     private void PanelSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
         if (!_constructed)
@@ -602,7 +611,67 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
 
         var showingDetails = ReferenceEquals(sender.SelectedItem, DetailsPanelItem);
         DetailsPane.Visibility = showingDetails ? Visibility.Visible : Visibility.Collapsed;
-        DetailsPane.SetPresentationActive(showingDetails && Visibility == Visibility.Visible);
         ExportPane.Visibility = showingDetails ? Visibility.Collapsed : Visibility.Visible;
+        UpdateDetailsPresentation();
+    }
+
+    /// <summary>Retains the item panel's own collapsed bounds while lending it space released by the right panel.</summary>
+    /// <param name="sender">The existing item panel whose state just changed.</param>
+    /// <param name="args">The completed native collapse transition.</param>
+    private void OnItemsPanelCollapsedChanged(object? sender, EventArgs args)
+    {
+        if (!_disposed) UpdateItemsWidthForDetailsPanel();
+    }
+
+    /// <summary>Shares the released right-column space with Items and retires dialogue hidden with its retained details.</summary>
+    /// <param name="sender">The existing right panel whose state just changed.</param>
+    /// <param name="args">The completed native collapse transition.</param>
+    private void OnDetailsPanelCollapsedChanged(object? sender, EventArgs args)
+    {
+        if (_disposed) return;
+        UpdateItemsWidthForDetailsPanel();
+        if (_panelClamp is not null) ConfigurePanelClamp();
+        UpdateDetailsPresentation();
+    }
+
+    /// <summary>Lends the flexible width to expanded Items only while Details is collapsed, preserving both native strip owners.</summary>
+    /// <remarks>The temporary width is restored after both panels expand; the shared controllers retain collapsed panel widths.</remarks>
+    private void UpdateItemsWidthForDetailsPanel()
+    {
+        // The boundary belongs to two independently collapsible panels, so its visibility follows both completed states.
+        ItemsSplitter.Visibility = ItemsPanel.IsCollapsed || DetailsPanel.IsCollapsed
+            ? Visibility.Collapsed : Visibility.Visible;
+        if (ItemsPanel.IsCollapsed) return;
+        if (DetailsPanel.IsCollapsed)
+        {
+            _itemsWidthBeforeDetailsCollapse ??= ItemsColumn.Width;
+            ItemsColumn.Width = new GridLength(1, GridUnitType.Star);
+        }
+        else if (_itemsWidthBeforeDetailsCollapse is { } width)
+        {
+            ItemsColumn.Width = width;
+            _itemsWidthBeforeDetailsCollapse = null;
+        }
+    }
+
+    /// <summary>Assigns the existing clamp's flexible role to the visible receiving column without duplicating its width calculation.</summary>
+    private void ConfigurePanelClamp()
+    {
+        _panelClamp?.Dispose();
+        _panelClamp = DetailsPanel.IsCollapsed
+            ? new PanelWidthClamp(ContentColumnsGrid, FilesColumn, ItemsColumn, DetailColumn)
+            : new PanelWidthClamp(ContentColumnsGrid, FilesColumn, DetailColumn, ItemsColumn);
+    }
+
+    /// <summary>Retires hidden dialogue and prepares the retained selected line paused when its actual details become visible again.</summary>
+    private void UpdateDetailsPresentation()
+    {
+        if (_disposed) return;
+        var active = _detailsActivity.IsActive;
+        DetailsPane.SetPresentationActive(active);
+        if (_detailsPresentationActive == active) return;
+        _detailsPresentationActive = active;
+        if (!active) ResetDialogueAudio();
+        else if (_selectedItem is ScriptLineRow line) TrackDialogue(ShowDialogueAudioAsync(line));
     }
 }

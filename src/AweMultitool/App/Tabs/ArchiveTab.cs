@@ -5,8 +5,10 @@ using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Images;
 using Slfx77.Multitool.WinUI.Playback;
 using Slfx77.Multitool.WinUI.Operations;
+using Slfx77.Multitool.WinUI.Documents;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Operations;
+using AweMultitool.Core.Presentation.Archives;
 using AweMultitool.Core.Formats.Audio;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -40,7 +42,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private BrowserLease? _thumbnailLease;
     private Task _thumbnailRetirement = Task.CompletedTask;
     private readonly TextBlock _summary = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _details = new() { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+    private readonly StructuredDetailsView _details = new();
     private readonly TextBlock _previewStatus = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _exportStatus = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Button _export = new();
@@ -52,6 +54,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     };
     private readonly ImagePreviewControl _image = new() { Visibility = Visibility.Collapsed };
     private readonly Grid _preview = new() { RowSpacing = 8 };
+    private readonly RowDefinition _previewRow = new() { Height = new GridLength(3, GridUnitType.Star) };
     private AssetCheckSelection<CabinetCatalogEntry>? _selection;
     private readonly List<Task> _pending = [];
     private readonly NativeMediaSession _media;
@@ -117,8 +120,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         AutomationProperties.SetAutomationId(splitter, "Archive.Splitter");
         Grid.SetColumn(splitter, 1); body.Children.Add(splitter);
         var right = new Grid { RowSpacing = 8 };
-        right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        right.RowDefinitions.Add(new RowDefinition());
+        right.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star) });
+        right.RowDefinitions.Add(_previewRow);
         right.Children.Add(_details);
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -221,11 +224,14 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Switches metadata/preview presentation without changing the catalog or selected export identities.</summary>
+    /// <param name="view">The existing Assets destination displays media beside the retained metadata; Data uses the full inspector height.</param>
     public void ShowView(string view)
     {
         var visibility = view == "assets" ? Visibility.Visible : Visibility.Collapsed;
         if (_preview.Visibility == visibility) return;
         _preview.Visibility = visibility;
+        _previewRow.Height = visibility == Visibility.Visible
+            ? new GridLength(3, GridUnitType.Star) : GridLength.Auto;
         if (view != "assets") ClearPreview();
         else if (_focused is { } entry) Track(PreviewAsync(entry));
     }
@@ -263,7 +269,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             _selection.Changed += OnChecksChanged;
         }
         _focused = null;
-        UiText.SetValue(_details, TextBlock.TextProperty, string.Empty);
+        _details.Clear();
         _updatingSelection = true;
         try
         {
@@ -450,14 +456,14 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Shows original identity and its planned export destination before attempting any preview.</summary>
+    /// <param name="entry">The exact current catalog occurrence, independent of checked exports and visibility filters.</param>
     private void Focus(CabinetCatalogEntry entry)
     {
-        if (CurrentSelectionSnapshot() is null || _selection?.ContainsNode(entry) != true ||
+        if (CurrentSelectionSnapshot() is not { } snapshot || _selection?.ContainsNode(entry) != true ||
             ReferenceEquals(_focused, entry)) return;
         _focused = entry;
-        UiText.Bind(_details, TextBlock.TextProperty, "Archive.Details", entry.OriginalPath, entry.Reference.Path, entry.Volume,
-            entry.Offset, entry.Length, entry.StoredLength, entry.ExportPath,
-            entry.HasConflictingPath ? new UiTextArgument("Archive.Collision") : (object)string.Empty);
+        _details.SetDocument(ArchiveDetailsPresentation.Create(entry, snapshot, snapshot.Generation),
+            sourceCancellation: snapshot.CancellationToken);
         if (_preview.Visibility == Visibility.Visible) Track(PreviewAsync(entry));
     }
 
@@ -698,7 +704,11 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                     try { _playback.Dispose(); }
                     finally
                     {
-                        try { await toolbarDisposal; }
+                        try
+                        {
+                            try { _details.Dispose(); }
+                            finally { await toolbarDisposal; }
+                        }
                         finally
                         {
                             try { _gallery.Dispose(); }

@@ -137,27 +137,25 @@
                                    Style="{StaticResource MultitoolColumnSplitterStyle}"
                                    AutomationProperties.AutomationId="Scripts.ItemsSplitter" />
 
-            <Border Grid.Column="4" Style="{StaticResource CardBorderStyle}" AutomationProperties.AutomationId="Data.DetailsPanel">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-
-                    <SelectorBar x:Name="PanelSelector" Grid.Row="0" Margin="4,4,4,0"
+            <layout:CollapsiblePanel x:Name="DetailsPanel" Grid.Column="4"
+                                     AutomationProperties.AutomationId="Data.DetailsPanel">
+                <layout:CollapsiblePanel.HeaderContent>
+                    <SelectorBar x:Name="PanelSelector" Margin="0"
                                  SelectionChanged="PanelSelector_SelectionChanged">
                         <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.ScriptsTab.DetailsPanelItem.Text" />
                         <SelectorBarItem x:Name="ExportPanelItem" loc:UiText.Resources="Text=Gui.ScriptsTab.ExportPanelItem.Text" />
                     </SelectorBar>
-
-                    <documents:StructuredDetailsView x:Name="DetailsPane" Grid.Row="1"
+                </layout:CollapsiblePanel.HeaderContent>
+                <layout:CollapsiblePanel.PanelContent>
+                <Grid>
+                    <documents:StructuredDetailsView x:Name="DetailsPane"
                         AutomationProperties.AutomationId="Scripts.Details">
                         <documents:StructuredDetailsView.WorkflowContent>
                             <playback:NativeDialoguePreview x:Name="DialoguePreview" Visibility="Collapsed" />
                         </documents:StructuredDetailsView.WorkflowContent>
                     </documents:StructuredDetailsView>
 
-                    <ScrollViewer x:Name="ExportPane" Grid.Row="1" Visibility="Collapsed"
+                    <ScrollViewer x:Name="ExportPane" Visibility="Collapsed"
                                   VerticalScrollBarVisibility="Auto">
                         <StackPanel Padding="12,8,12,12" Spacing="8">
                             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Gui.ScriptsTab.Exportscripts.Text" />
@@ -185,7 +183,8 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
-            </Border>
+                </layout:CollapsiblePanel.PanelContent>
+            </layout:CollapsiblePanel>
         </Grid>
     </Grid>
 </UserControl>

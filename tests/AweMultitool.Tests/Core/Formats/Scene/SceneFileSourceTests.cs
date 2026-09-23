@@ -22,8 +22,8 @@ public sealed class SceneFileSourceTests
         if (cancel)
             Assert.Throws<OperationCanceledException>(() => SceneFile.OpenSource(source, cancellationToken: cancellation.Token));
         else
-            Assert.Throws<InvalidDataException>(() => SceneFile.OpenSource(source, cancellationToken: cancellation.Token));
-        Assert.Throws<ObjectDisposedException>(() => source.OpenRead(0, source.Length));
+            Assert.Throws<InvalidDataException>(() => SceneFile.OpenSource(source, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Throws<ObjectDisposedException>(() => source.OpenRead(0, source.Length, TestContext.Current.CancellationToken));
         AssertReleased(fixture.SourcePath, bytes.Length);
     }
 
@@ -96,9 +96,9 @@ public sealed class SceneFileSourceTests
         using var scene = SceneFile.OpenFile(fixture.SourcePath, cancellationToken: TestContext.Current.CancellationToken);
         var animation = scene.Records[3];
         var expected = animation.Data.ToArray();
-        using var first = animation.OpenDataRead();
-        using var second = animation.OpenDataRead();
-        using var trailer = animation.OpenTrailingRead();
+        using var first = animation.OpenDataRead(TestContext.Current.CancellationToken);
+        using var second = animation.OpenDataRead(TestContext.Current.CancellationToken);
+        using var trailer = animation.OpenTrailingRead(TestContext.Current.CancellationToken);
 
         Assert.True(first.CanRead);
         Assert.True(first.CanSeek);
@@ -130,8 +130,8 @@ public sealed class SceneFileSourceTests
         File.Move(fixture.SourcePath, fixture.RetiredPath);
         fixture.Write(SceneFileSourceFixture.Create("generation2"));
         using var replacement = SceneFile.OpenFile(fixture.SourcePath, cancellationToken: TestContext.Current.CancellationToken);
-        using (var data = animation.OpenDataRead())
-        using (var trailer = animation.OpenTrailingRead())
+        using (var data = animation.OpenDataRead(TestContext.Current.CancellationToken))
+        using (var trailer = animation.OpenTrailingRead(TestContext.Current.CancellationToken))
         {
             Assert.Equal(original.AsSpan(animation.Offset, animation.Length).ToArray(), ReadAll(data));
             Assert.Equal(original.AsSpan(animation.Offset + animation.Length, animation.TrailingLength).ToArray(), ReadAll(trailer));
@@ -153,19 +153,21 @@ public sealed class SceneFileSourceTests
         fixture.Write(bytes);
         using var scene = SceneFile.OpenFile(fixture.SourcePath, cancellationToken: TestContext.Current.CancellationToken);
         var animation = scene.Records[3];
-        using var data = animation.OpenDataRead();
-        using var trailer = animation.OpenTrailingRead();
+        using var data = animation.OpenDataRead(TestContext.Current.CancellationToken);
+        using var trailer = animation.OpenTrailingRead(TestContext.Current.CancellationToken);
 
+#pragma warning disable S6966 // Synchronous retirement is under test; awaiting here would wait for these admitted cursors.
         scene.Dispose();
+#pragma warning restore S6966
         var retirement = scene.DisposeAsync().AsTask();
         Assert.False(retirement.IsCompleted);
-        Assert.Throws<ObjectDisposedException>(() => animation.OpenDataRead());
-        Assert.Throws<ObjectDisposedException>(() => animation.OpenTrailingRead());
+        Assert.Throws<ObjectDisposedException>(() => animation.OpenDataRead(TestContext.Current.CancellationToken));
+        Assert.Throws<ObjectDisposedException>(() => animation.OpenTrailingRead(TestContext.Current.CancellationToken));
         Assert.Equal(bytes.AsSpan(animation.Offset, animation.Length).ToArray(), ReadAll(data));
         Assert.Equal(bytes.AsSpan(animation.Offset + animation.Length, animation.TrailingLength).ToArray(), ReadAll(trailer));
-        data.Dispose();
+        await data.DisposeAsync();
         Assert.False(retirement.IsCompleted);
-        trailer.Dispose();
+        await trailer.DisposeAsync();
         await retirement.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         await scene.DisposeAsync();
         AssertReleased(fixture.SourcePath, bytes.Length);
@@ -178,9 +180,11 @@ public sealed class SceneFileSourceTests
         var bytes = SceneFileSourceFixture.Create("lcp-chain");
         using var scene = SceneFile.Parse(bytes);
         var animation = scene.Records[3];
+#pragma warning disable S6966 // This compatibility assertion explicitly verifies that synchronous disposal leaves borrowed bytes available.
         scene.Dispose();
-        using var data = animation.OpenDataRead();
-        using var trailer = animation.OpenTrailingRead();
+#pragma warning restore S6966
+        using var data = animation.OpenDataRead(TestContext.Current.CancellationToken);
+        using var trailer = animation.OpenTrailingRead(TestContext.Current.CancellationToken);
         var retirement = scene.DisposeAsync();
         Assert.True(retirement.IsCompletedSuccessfully);
         await retirement;
@@ -208,7 +212,7 @@ public sealed class SceneFileSourceTests
             var animation = scene.Records[3];
             Assert.Equal(token, Assert.Throws<OperationCanceledException>(() => animation.OpenDataRead(token)).CancellationToken);
             Assert.Equal(token, Assert.Throws<OperationCanceledException>(() => animation.OpenTrailingRead(token)).CancellationToken);
-            using var stillAvailable = animation.OpenDataRead();
+            using var stillAvailable = animation.OpenDataRead(TestContext.Current.CancellationToken);
             Assert.Equal(bytes.AsSpan(animation.Offset, animation.Length).ToArray(), ReadAll(stillAvailable));
         }
         AssertReleased(fixture.SourcePath, bytes.Length);
@@ -225,9 +229,11 @@ public sealed class SceneFileSourceTests
         var malformed = recognizedPreamble ? "NECS"u8.ToArray() : "bad"u8.ToArray();
         fixture.Write(malformed);
         if (recognizedPreamble)
-            Assert.Throws<ArgumentOutOfRangeException>(() => SceneFile.OpenFile(fixture.SourcePath));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                SceneFile.OpenFile(fixture.SourcePath, cancellationToken: TestContext.Current.CancellationToken));
         else
-            Assert.Throws<InvalidDataException>(() => SceneFile.OpenFile(fixture.SourcePath));
+            Assert.Throws<InvalidDataException>(() =>
+                SceneFile.OpenFile(fixture.SourcePath, cancellationToken: TestContext.Current.CancellationToken));
         AssertReleased(fixture.SourcePath, malformed.Length);
         fixture.Write(SceneFileSourceFixture.Create("dynamic"));
         using var replacement = SceneFile.OpenFile(fixture.SourcePath, cancellationToken: TestContext.Current.CancellationToken);
@@ -250,6 +256,7 @@ public sealed class SceneFileSourceTests
         var name = "";
         for (var attempt = 0; attempt < 8; attempt++) name = camera.Name;
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        TestContext.Current.TestOutputHelper?.WriteLine($"Virtual camera metadata: fileLength={length}, allocatedBytes={allocated}.");
 
         Assert.True(scene.IsComplete);
         Assert.True(scene.HasTerminator);

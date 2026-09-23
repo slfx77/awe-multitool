@@ -128,7 +128,11 @@ internal sealed class SceneFileSourceFixture : IDisposable
         var root = Path.GetFullPath(_root);
         if (!root.StartsWith(parent, StringComparison.OrdinalIgnoreCase) ||
             !Path.GetFileName(root).StartsWith("awt-scene-source-", StringComparison.Ordinal))
+        {
+#pragma warning disable S3877 // Fail closed before deletion if fixture containment is violated; continuing disposal would be unsafe.
             throw new InvalidOperationException("The scene fixture escaped its owned temporary directory.");
+#pragma warning restore S3877
+        }
         File.Delete(SourcePath);
         File.Delete(RetiredPath);
         Directory.Delete(root);

@@ -451,7 +451,12 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         SceneRender? prepared = null;
         try
         {
-            await _renderJob.RunAsync(token => prepared = SceneComposition.Compose(entry, root, options, token),
+            await _renderJob.RunAsync(token =>
+                {
+                    var render = SceneComposition.Compose(entry, root, options, token);
+                    prepared = render;
+                    return render;
+                },
                 render =>
                 {
                     ShowComposite(render);

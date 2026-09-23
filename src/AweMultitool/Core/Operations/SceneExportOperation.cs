@@ -26,8 +26,12 @@ internal sealed class SceneExportOperation : IExecutableOperation<SceneExportReq
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var render = request.Prepared ?? (composed = SceneComposition.Compose(
-                request.Entry, request.Root, request.Options, cancellationToken));
+            var render = request.Prepared;
+            if (render is null)
+            {
+                composed = SceneComposition.Compose(request.Entry, request.Root, request.Options, cancellationToken);
+                render = composed;
+            }
             var composite = render.Composite;
             if (request.RequireDrawableArt && !HasDrawableArt(composite)) return false;
             cancellationToken.ThrowIfCancellationRequested();

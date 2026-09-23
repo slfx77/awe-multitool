@@ -11,6 +11,8 @@ using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.WinUI.Playback;
 using Slfx77.Multitool.Core.Playback;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Playback;
 
 namespace AweMultitool;
 
@@ -34,6 +36,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
 
     private ExportJobPresenter<AudioExportRequest>? _export;
     private readonly NativeMediaSession _media;
+    private readonly DecodedMediaProviderChain _mediaDecoders = new([new FfmpegDecoderProvider()]);
     private readonly List<Task> _pending = [];
     private readonly LatestOnlyJob _scanJob = new();
     private readonly OwnedPreparation<AudioPreviewSelection> _selectionJob = new();
@@ -698,7 +701,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         Track(PreparePlaybackAsync(autoPlay));
     }
 
-    /// <summary>Prepares the current WAVE or its authored finite loop using shared native source ownership.</summary>
+    /// <summary>Prepares the current WAVE or authored finite loop through Windows codecs, with optional shared decoded fallback.</summary>
     /// <param name="autoPlay">Whether the unchanged active presentation may start after preparation.</param>
     private async Task PreparePlaybackAsync(bool autoPlay)
     {
@@ -736,12 +739,18 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
                     }
                     var waveformSource = await WavePcmSourceAdapter.TryCreateFileFactoryAsync(path, token);
                     token.ThrowIfCancellationRequested();
-                    var prepared = rendered is null
-                        ? PreparedMediaInput.FromFile(path, originalLease, lease)
-                        : PreparedMediaInput.FromFile(path, rendered, originalLease, lease);
+                    var originalName = Path.GetFileName(reference.Origin == AudioOrigin.LooseFile ? reference.SourcePath : reference.Name);
+                    if (string.IsNullOrWhiteSpace(originalName)) originalName = Path.GetFileName(path);
+                    var mediaInput = new MediaDecoderInput(path, originalName);
+                    var fileLease = originalLease ?? throw new InvalidOperationException("Audio preview ownership was already transferred.");
+                    var inputOwner = rendered is null
+                        ? new MediaInputOwner(fileLease, lease)
+                        : new MediaInputOwner(rendered, fileLease, lease);
+                    // The shared factory owns all prerequisites on entry, including cancellation or failed admission.
                     rendered = null;
                     originalLease = null;
                     lease = null;
+                    var prepared = await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, _mediaDecoders, token);
                     try
                     {
                         if (waveformSource is not null)
@@ -763,7 +772,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         }
         catch (OperationCanceledException) { /* A replaced source or preview has no current error to display. */ }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
-                                      ArgumentException or System.Runtime.InteropServices.COMException)
+                                      ArgumentException or NotSupportedException or TimeoutException or System.Runtime.InteropServices.COMException)
         {
             if (!_disposed && version == _playbackVersion && ReferenceEquals(_selected, reference) &&
                 _folder?.IsCurrent(snapshot) == true)

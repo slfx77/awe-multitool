@@ -3,6 +3,8 @@ using AweMultitool.Core.Formats.Audio;
 using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.WinUI.Playback;
 using BindingStatus = AweMultitool.Core.Formats.Script.DialogueAudioStatus;
 
@@ -13,6 +15,7 @@ public sealed partial class ScriptsTab
 {
     private readonly Dictionary<string, DialogueAudioReport> _dialogueReports = new(StringComparer.Ordinal);
     private readonly List<Task> _dialoguePending = [];
+    private readonly DecodedMediaProviderChain _dialogueDecoders = new([new FfmpegDecoderProvider()]);
     private BrowserSnapshot? _dialogueRowsSnapshot;
     private CancellationToken _dialogueSourceCancellation;
     private CancellationTokenRegistration _dialogueRetired;
@@ -115,12 +118,12 @@ public sealed partial class ScriptsTab
         => !_disposed && _detailsActivity.IsActive && version == _dialogueVersion && ReferenceEquals(snapshot, _dialogueRowsSnapshot) &&
            _folder?.IsCurrent(snapshot) == true;
 
-    /// <summary>Transfers a source lease and verified file to native playback with an independent bounded waveform cursor.</summary>
+    /// <summary>Transfers a verified voice and source lease through Windows-first playback, retaining its optimized PCM waveform when available.</summary>
     /// <param name="candidate">The single voice identity and hash accepted by the game-specific resolver.</param>
     /// <param name="snapshot">The source whose table selected this voice.</param>
     /// <param name="version">The selected row revision.</param>
     /// <param name="cancellationToken">Shared preparation cancellation, including source retirement.</param>
-    /// <returns>Native input owning its temporary file and source lease.</returns>
+    /// <returns>Native or shared decoded input owning its verified temporary file and source lease.</returns>
     /// <exception cref="OperationCanceledException">The source or selected row was replaced.</exception>
     private async Task<PreparedMediaInput> PrepareDialogueAsync(DialogueAudioCandidate candidate,
         BrowserSnapshot snapshot, int version, CancellationToken cancellationToken)
@@ -136,12 +139,30 @@ public sealed partial class ScriptsTab
             cancellationToken.ThrowIfCancellationRequested();
             if (!IsDialogueCurrent(version, snapshot))
                 throw new OperationCanceledException("The dialogue source or row was replaced.", cancellationToken);
-            var input = PreparedMediaInput.FromFile(prepared.FilePath, prepared, lease);
-            if (waveform is not null)
-                input.WithWaveformSource(waveform, WavePcmSourceAdapter.CreateCacheRequest(prepared.FilePath));
+            var path = prepared.FilePath;
+            var originalName = Path.GetFileName(candidate.Audio.Origin == AudioOrigin.LooseFile
+                ? candidate.Audio.SourcePath : candidate.Audio.Name);
+            if (string.IsNullOrWhiteSpace(originalName)) originalName = Path.GetFileName(path);
+            var mediaInput = new MediaDecoderInput(path, originalName);
+            var inputOwner = new MediaInputOwner(prepared, lease);
+            // Ownership transfers before asynchronous native admission or optional decoder fallback can fail.
             prepared = null;
             lease = null;
-            return input;
+            var input = await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, _dialogueDecoders, cancellationToken);
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!IsDialogueCurrent(version, snapshot))
+                    throw new OperationCanceledException("The dialogue source or row was replaced.", cancellationToken);
+                if (waveform is not null)
+                    input.WithWaveformSource(waveform, WavePcmSourceAdapter.CreateCacheRequest(path));
+                return input;
+            }
+            catch
+            {
+                await input.DisposeAsync();
+                throw;
+            }
         }
         finally
         {

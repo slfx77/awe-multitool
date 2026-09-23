@@ -201,8 +201,12 @@ public sealed class NativeGlbIorTests
         AssertBinding(material.SpecularColorTexture, new Vector2(0.875f, 0.625f), new Vector2(0.75f, 2), 0.75f, 1);
         Assert.Equal(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAGElEQVR4nGM40PDuf8OBd/8ZHEAMh3f/AWoQC7Wge7wcAAAAAElFTkSuQmCC"),
             Assert.Single(scene.Images).CopyContent());
+        // The importer retains authored sampler zero and appends the explicit glTF fallback.
+        Assert.Equal(2, scene.Samplers.Count);
         Assert.Equal(new SceneSampler(SceneTextureWrap.Repeat, SceneTextureWrap.ClampToEdge,
-            SceneTextureFilter.Nearest, SceneTextureFilter.Nearest), Assert.Single(scene.Samplers));
+            SceneTextureFilter.Nearest, SceneTextureFilter.Nearest), scene.Samplers[0]);
+        Assert.Equal(new SceneSampler(SceneTextureWrap.Repeat, SceneTextureWrap.Repeat,
+            SceneTextureFilter.Automatic, SceneTextureFilter.Automatic), scene.Samplers[1]);
         Assert.Equal<int>([0, 1, 2], primitive.Indices);
         Assert.Equal(new[] { new Vector3(-1, -1, 0), new Vector3(1, -1, 0), new Vector3(0, 1, 0) },
             primitive.Vertices.Select(vertex => vertex.Position));

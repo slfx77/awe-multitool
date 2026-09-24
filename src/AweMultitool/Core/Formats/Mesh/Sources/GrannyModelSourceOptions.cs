@@ -58,8 +58,10 @@ public static class GrannyModelSourceOptions
         var normalized = AssetPath.Normalize(name);
         if (!name.Contains('/', StringComparison.Ordinal) && !name.Contains('\\', StringComparison.Ordinal))
             return await context.CompanionResolver(context.Item, normalized, token).ConfigureAwait(false);
+        var separator = normalized.LastIndexOf('/');
+        var folder = separator < 0 ? null : normalized[..separator];
         var matches = new List<ModelSourceItem>();
-        await foreach (var entry in context.Item.Source.EnumerateAsync(cancellationToken: token).ConfigureAwait(false))
+        await foreach (var entry in context.Item.Source.EnumerateAsync(folder, token).ConfigureAwait(false))
         {
             token.ThrowIfCancellationRequested();
             if (!context.Item.Source.PathComparer.Equals(entry.Reference.Path, normalized)) continue;

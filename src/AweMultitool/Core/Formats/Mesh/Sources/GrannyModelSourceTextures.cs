@@ -19,7 +19,7 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
 {
     private readonly Dictionary<AssetReference, byte[]> _bytes = [];
     private readonly Dictionary<string, ModelTexture?> _textures = new(StringComparer.OrdinalIgnoreCase);
-    private IReadOnlyList<ModelSourceItem>? _loose;
+    private Dictionary<string, ModelSourceItem[]>? _looseByStem;
     private ModelSourceItem? _sibling;
     private bool _siblingResolved;
     private long _retainedBytes;
@@ -87,22 +87,25 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
         return _sibling;
     }
 
-    /// <summary>Indexes eligible loose-image metadata once, excluding unrelated actor portraits while preserving source identity.</summary>
+    /// <summary>Looks up one stem in the ordered catalog and validates only that requested name's match budget and occurrences.</summary>
     private ModelSourceItem[] LooseCandidates(string stem)
     {
-        _loose ??= IndexLooseAsync().AsTask().GetAwaiter().GetResult();
-        var candidates = _loose.Where(item => string.Equals(GrannyTextureLibrary.SourceStem(item.Reference.Path), stem,
-            StringComparison.OrdinalIgnoreCase)).ToArray();
+        _looseByStem ??= IndexLooseAsync().AsTask().GetAwaiter().GetResult();
+        token.ThrowIfCancellationRequested();
+        if (!_looseByStem.TryGetValue(stem, out var candidates)) return [];
         if (candidates.Length > 256) throw new NotSupportedException("Granny texture selection exceeds 256 matching occurrences.");
         for (var index = 1; index < candidates.Length; index++)
+        {
+            token.ThrowIfCancellationRequested();
             if (context.Item.Source.PathComparer.Equals(candidates[index - 1].Reference.Path, candidates[index].Reference.Path) &&
                 candidates[index - 1].Reference != candidates[index].Reference)
                 throw new InvalidDataException($"Texture '{candidates[index].Reference.Path}' is ambiguous across source occurrences.");
+        }
         return candidates;
     }
 
-    /// <summary>Bounds retained catalog metadata without opening any candidate image payload.</summary>
-    private async ValueTask<IReadOnlyList<ModelSourceItem>> IndexLooseAsync()
+    /// <summary>Bounds and orders catalog metadata once, then indexes stems without opening payloads or admitting unrequested matches.</summary>
+    private async ValueTask<Dictionary<string, ModelSourceItem[]>> IndexLooseAsync()
     {
         var items = new List<ModelSourceItem>();
         var folder = DirectoryName(context.Item.Reference.Path);
@@ -117,7 +120,26 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
             if (items.Count == 65536) throw new NotSupportedException("Granny loose-image catalog exceeds 65,536 entries.");
             items.Add(new ModelSourceItem(context.Item.Source, entry));
         }
-        return GrannyLooseImageOrder.Order(items, token);
+        var groups = new Dictionary<string, List<ModelSourceItem>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in GrannyLooseImageOrder.Order(items, token))
+        {
+            token.ThrowIfCancellationRequested();
+            var stem = GrannyTextureLibrary.SourceStem(item.Reference.Path);
+            if (!groups.TryGetValue(stem, out var group))
+            {
+                group = [];
+                groups.Add(stem, group);
+            }
+            group.Add(item);
+        }
+        var index = new Dictionary<string, ModelSourceItem[]>(groups.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (var (stem, group) in groups)
+        {
+            token.ThrowIfCancellationRequested();
+            index.Add(stem, group.ToArray());
+        }
+        token.ThrowIfCancellationRequested();
+        return index;
     }
 
     /// <summary>Gets the normalized virtual parent including its separator.</summary>

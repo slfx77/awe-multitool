@@ -37,6 +37,102 @@ public sealed class GrannyModelSourceTextureTests
         Assert.Single(source.Opened);
     }
 
+    /// <summary>Each requested name keeps its own precedence; absent names and cached case variants do not open unrelated art.</summary>
+    [Fact]
+    public async Task DistinctNamesPreservePrecedenceAndMissingResults()
+    {
+        await using var source = new GrannyModelSourceTestSource();
+        var model = new ModelSourceItem(source, source.Add("models/body.grn", []));
+        var png = ImageWriter.WritePngToMemory(1, 1, Pixel);
+        source.Add("models/face.png", png);
+        source.Add("models/coat.png", png);
+        source.Add("coat.png", png);
+        source.Add("face.png", png);
+        source.Add("png/face.png", png);
+        using var input = new MemoryStream();
+        await using var cache = new AseModelReadCache();
+        var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
+            TestContext.Current.CancellationToken);
+
+        Assert.Null(textures.Resolve("missing.bmp"));
+        Assert.Empty(source.Opened);
+        var enumerationCount = source.EnumeratedPrefixes.Count;
+        var coat = textures.Resolve("C:\\artist\\coat.bmp");
+        var face = textures.Resolve("face.bmp");
+        Assert.NotNull(coat);
+        Assert.NotNull(face);
+        Assert.Same(coat, textures.Resolve("COAT.bmp"));
+        Assert.Same(face, textures.Resolve("FACE.bmp"));
+        Assert.Null(textures.Resolve("MISSING.bmp"));
+
+        Assert.Equal(new[] { "coat.png", "png/face.png" }, source.Opened.Select(reference => reference.Path));
+        Assert.Equal(source.Opened, textures.NativeStates.Select(state => state.SourceLocation!.AssetReference!));
+        Assert.Equal(enumerationCount, source.EnumeratedPrefixes.Count);
+    }
+
+    /// <summary>An unreadable preferred candidate falls through within its name without consuming another texture's payload.</summary>
+    [Fact]
+    public async Task UnreadablePreferredArtFallsBackInOrder()
+    {
+        await using var source = new GrannyModelSourceTestSource();
+        var model = new ModelSourceItem(source, source.Add("models/body.grn", []));
+        var png = ImageWriter.WritePngToMemory(1, 1, Pixel);
+        source.Add("models/art.png", png);
+        source.Add("png/art.png", [1, 2, 3]);
+        source.Add("art.png", png);
+        source.Add("png/other.png", png);
+        using var input = new MemoryStream();
+        await using var cache = new AseModelReadCache();
+        var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
+            TestContext.Current.CancellationToken);
+
+        Assert.NotNull(textures.Resolve("art.bmp"));
+        Assert.Equal(new[] { "png/art.png", "art.png" }, source.Opened.Select(reference => reference.Path));
+        Assert.NotNull(textures.Resolve("other.bmp"));
+        Assert.Equal(new[] { "png/art.png", "art.png", "png/other.png" }, source.Opened.Select(reference => reference.Path));
+        Assert.Contains(textures.Diagnostics, diagnostic => diagnostic.Code == "awt.granny.companion-unreadable");
+    }
+
+    /// <summary>Duplicate occurrences fail only when their texture is requested and never choose an arbitrary occurrence.</summary>
+    [Fact]
+    public async Task AmbiguousOccurrencesDoNotPoisonUnrelatedNames()
+    {
+        await using var source = new GrannyModelSourceTestSource();
+        var model = new ModelSourceItem(source, source.Add("models/body.grn", []));
+        var png = ImageWriter.WritePngToMemory(1, 1, Pixel);
+        source.Add("png/conflict.png", png, "first");
+        source.Add("png/other.png", png);
+        source.Add("png/conflict.png", png, "second");
+        using var input = new MemoryStream();
+        await using var cache = new AseModelReadCache();
+        var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
+            TestContext.Current.CancellationToken);
+
+        Assert.NotNull(textures.Resolve("other.bmp"));
+        Assert.Throws<InvalidDataException>(() => textures.Resolve("conflict.bmp"));
+        Assert.Equal("png/other.png", Assert.Single(source.Opened).Path);
+    }
+
+    /// <summary>The match limit remains local to the requested stem even when another indexed name exceeds it.</summary>
+    [Fact]
+    public async Task MatchBudgetIsCheckedOnlyForRequestedName()
+    {
+        await using var source = new GrannyModelSourceTestSource();
+        var model = new ModelSourceItem(source, source.Add("models/body.grn", []));
+        var png = ImageWriter.WritePngToMemory(1, 1, Pixel);
+        source.Add("other.png", png);
+        for (var index = 0; index < 257; index++) source.Add($"art{index}/crowded.png", []);
+        using var input = new MemoryStream();
+        await using var cache = new AseModelReadCache();
+        var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
+            TestContext.Current.CancellationToken);
+
+        Assert.NotNull(textures.Resolve("other.bmp"));
+        Assert.Null(textures.Resolve("missing.bmp"));
+        Assert.Throws<NotSupportedException>(() => textures.Resolve("crowded.bmp"));
+        Assert.Equal("other.png", Assert.Single(source.Opened).Path);
+    }
+
     /// <summary>Virtual directories follow sorted siblings and the same reverse-stack descendant order as LooseImageIndex.</summary>
     [Fact]
     public async Task DescendantOrderingMatchesExistingPhysicalWalk()

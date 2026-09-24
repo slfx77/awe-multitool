@@ -13,6 +13,8 @@ internal sealed class GrannyModelSourceTestSource : IAssetSource
     public StringComparer PathComparer => StringComparer.Ordinal;
     internal bool Disposed { get; private set; }
     internal List<AssetReference> Opened { get; } = [];
+    internal List<string?> EnumeratedPrefixes { get; } = [];
+    internal int EnumeratedEntries { get; private set; }
 
     /// <summary>Registers bytes under an original path and independently addressable archive occurrence.</summary>
     internal AssetEntry Add(string path, byte[] bytes, string? occurrence = null)
@@ -27,10 +29,16 @@ internal sealed class GrannyModelSourceTestSource : IAssetSource
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         await Task.CompletedTask;
+        cancellationToken.ThrowIfCancellationRequested();
+        ObjectDisposedException.ThrowIf(Disposed, this);
+        EnumeratedPrefixes.Add(prefix);
+        var directory = prefix is null ? string.Empty : AssetPath.Normalize(prefix).TrimEnd('/');
         foreach (var (entry, _) in _entries.Values)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (prefix is null || entry.Reference.Path.StartsWith(prefix, StringComparison.Ordinal)) yield return entry;
+            if (directory.Length != 0 && !entry.Reference.Path.StartsWith(directory + "/", StringComparison.Ordinal)) continue;
+            EnumeratedEntries++;
+            yield return entry;
         }
     }
 

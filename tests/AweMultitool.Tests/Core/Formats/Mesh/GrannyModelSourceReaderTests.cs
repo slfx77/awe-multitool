@@ -144,6 +144,34 @@ public sealed class GrannyModelSourceReaderTests
         Assert.Empty(source.Opened);
     }
 
+    /// <summary>Explicit folders avoid unrelated source trees while retaining exact archive-occurrence disambiguation.</summary>
+    [Theory]
+    [InlineData("clips/idle.grn")]
+    [InlineData(".\\clips\\idle.grn")]
+    public async Task ExplicitAnimationScopesMetadataToItsContainingFolder(string path)
+    {
+        await using var source = new GrannyModelSourceTestSource();
+        var model = source.Add("models/body.grn", []);
+        var selected = source.Add("clips/idle.grn", [], "chosen");
+        source.Add("clips/idle.grn", [], "other");
+        source.Add("clips/nested/idle.grn", [], "nested");
+        for (var index = 0; index < 256; index++) source.Add($"unrelated/{index}/idle.grn", []);
+        source.Add("clips-neighbor/idle.grn", []);
+        using var input = new MemoryStream();
+        await using var cache = new AseModelReadCache();
+        var context = new ModelReadContext(new ModelSourceItem(source, model), input, cache,
+            appOptions: new Dictionary<string, string>
+            {
+                [GrannyModelSourceOptions.AnimationSourceOption] = path,
+                [GrannyModelSourceOptions.AnimationOccurrenceOption] = "chosen"
+            });
+        Assert.Equal(selected.Reference, GrannyModelSourceOptions.ResolveAnimation(context,
+            TestContext.Current.CancellationToken)!.Reference);
+        Assert.Equal("clips", Assert.Single(source.EnumeratedPrefixes));
+        Assert.Equal(3, source.EnumeratedEntries);
+        Assert.Empty(source.Opened);
+    }
+
     /// <summary>Granny 2 external clips use the selected source, retain independent native packets and never reopen the model.</summary>
     [Fact]
     public async Task Granny2ExternalAnimationKeepsItsOriginalOccurrenceAndClip()

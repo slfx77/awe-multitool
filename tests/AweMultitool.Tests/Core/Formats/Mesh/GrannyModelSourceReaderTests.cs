@@ -20,7 +20,7 @@ public sealed class GrannyModelSourceReaderTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void RegisteredProbeUsesContentAndReportsInspectionLimitation(bool secondGeneration)
+    public void RegisteredProbeUsesContentAndReportsInspectionCapability(bool secondGeneration)
     {
         var bytes = ModelBytes(secondGeneration);
         var entry = new AssetEntry(new AssetReference("fixture", "misnamed.bin", "entry-8"), bytes.Length);
@@ -30,7 +30,7 @@ public sealed class GrannyModelSourceReaderTests
         var probe = reader.Probe(new ModelSourceCandidate(entry, bytes, true));
         Assert.Equal(ModelProbeKind.Supported, probe.Kind);
         Assert.Equal(ModelProbeConfidence.Confirmed, probe.Confidence);
-        Assert.False(reader.SupportsInspectionWithoutPixelDecoding);
+        Assert.Equal(!secondGeneration, reader.SupportsInspectionWithoutPixelDecoding);
         Assert.Equal(expected, registry.Probe(new ModelSourceCandidate(entry, bytes, true),
             TestContext.Current.CancellationToken).Reader!.FormatId);
         Assert.Equal(ModelProbeKind.NotAModel, reader.Probe(new ModelSourceCandidate(entry, "random"u8, true)).Kind);
@@ -226,19 +226,32 @@ public sealed class GrannyModelSourceReaderTests
             new ModelReadContext(item, input, cache, appOptions: options), TestContext.Current.CancellationToken));
     }
 
-    /// <summary>Cancellation and unsupported inspection fail before the borrowed payload is consumed.</summary>
+    /// <summary>Granny 2 continues to reject inspection before consuming the borrowed source.</summary>
+    [Fact]
+    public async Task Granny2InspectionRemainsUnsupportedWithoutReading()
+    {
+        await using var source = new GrannyModelSourceTestSource();
+        var entry = source.Add("model.gr2", ModelBytes(true));
+        var item = new ModelSourceItem(source, entry);
+        using var input = new MemoryStream(ModelBytes(true), writable: false);
+        await using var cache = new AseModelReadCache();
+        Assert.Throws<NotSupportedException>(() => Reader(true).Read(item,
+            new ModelReadContext(item, input, cache, purpose: ModelReadPurpose.Inspection), TestContext.Current.CancellationToken));
+        Assert.Equal(0, input.Position);
+        Assert.True(input.CanRead);
+    }
+
+    /// <summary>Cancellation fails before either generation consumes its borrowed payload.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task UnsupportedInspectionAndCancellationDoNotRead(bool secondGeneration)
+    public async Task CancellationDoesNotRead(bool secondGeneration)
     {
         await using var source = new GrannyModelSourceTestSource();
         var entry = source.Add("model.bin", ModelBytes(secondGeneration));
         var item = new ModelSourceItem(source, entry);
         using var input = new MemoryStream(ModelBytes(secondGeneration), writable: false);
         await using var cache = new AseModelReadCache();
-        Assert.Throws<NotSupportedException>(() => Reader(secondGeneration).Read(item,
-            new ModelReadContext(item, input, cache, purpose: ModelReadPurpose.Inspection), TestContext.Current.CancellationToken));
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         await cancellation.CancelAsync();
         Assert.ThrowsAny<OperationCanceledException>(() => Reader(secondGeneration).Read(item,

@@ -59,9 +59,12 @@ internal sealed class GrnPreparedModel
     /// <param name="cancellationToken">Cancels copying and assembly before publication.</param>
     /// <returns>The existing legacy hierarchy, materials, complete and four-slot bindings, and channel sidecars.</returns>
     /// <exception cref="OperationCanceledException">Compatibility assembly is canceled.</exception>
+    /// <exception cref="NotSupportedException">Inspection-only material preparation has not resolved image or alpha behavior.</exception>
     internal LegacyModelDocument ToLegacyDocument(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (Materials.IsInspection)
+            throw new NotSupportedException("Granny 1 inspection requires material preparation before legacy assembly.");
         var document = new LegacyModelDocument
         {
             Name = Name, SourceKind = ModelSourceKind.Granny1, SourceIdentity = SourceIdentity,

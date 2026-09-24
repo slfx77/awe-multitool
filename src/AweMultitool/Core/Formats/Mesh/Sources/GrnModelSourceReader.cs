@@ -7,11 +7,13 @@ using Slfx77.Multitool.Core.Models.Sources;
 namespace AweMultitool.Core.Formats.Mesh.Sources;
 
 /// <summary>Reads original Granny 1 occurrences into the maintained complete appearance and independent native source state.</summary>
-/// <remarks>Conversion is implemented. Metadata-only inspection remains unsupported because material preparation decodes pixels.</remarks>
+/// <remarks>Inspection retains encoded candidates and unresolved material preparation; conversion keeps the existing decoded appearance.</remarks>
 public sealed class GrnModelSourceReader : IModelSourceReader
 {
     /// <inheritdoc />
     public string FormatId => "awt.grn";
+    /// <inheritdoc />
+    public bool SupportsInspectionWithoutPixelDecoding => true;
 
     /// <summary>Recognizes the original fixed-offset Granny 1 signature independently of filename extensions.</summary>
     public ModelProbeResult Probe(ModelSourceCandidate candidate)
@@ -31,7 +33,7 @@ public sealed class GrnModelSourceReader : IModelSourceReader
     /// <exception cref="NotSupportedException">The read purpose, source budgets or existing appearance behavior are unsupported.</exception>
     public ModelReadResult Read(ModelSourceItem item, ModelReadContext context, CancellationToken cancellationToken)
     {
-        var units = GrannyModelSourceRead.Validate(item, context, cancellationToken);
+        var units = GrannyModelSourceRead.Validate(item, context, true, cancellationToken);
         var own = GrannyModelSourceOptions.OwnAnimation(context);
         var bytes = GrannyModelSourceRead.ReadBytes(context.Input, cancellationToken);
         var census = GrannyModelSourceRead.CensusGrn(bytes, cancellationToken);
@@ -54,9 +56,15 @@ public sealed class GrnModelSourceReader : IModelSourceReader
             body.OfCode(0x0506).Count(), out var tables, cancellationToken) && tables.Textures.Length <= 1;
         var textures = new GrannyModelSourceTextures(context, singleTexture, cancellationToken);
         var name = Path.GetFileNameWithoutExtension(item.Reference.Path);
-        var document = animation is null
-            ? GrnModelAppearanceBuilder.Build(source, name, textures.Resolve, own, item.Reference.ToString(), cancellationToken)
-            : GrnModelAppearanceBuilder.Build(source, animation, name, textures.Resolve, item.Reference.ToString(),
+        ModelDocument? document;
+        if (context.Purpose == ModelReadPurpose.Inspection)
+            document = GrnModelAppearanceBuilder.Inspect(source, animation, name, textures.Inspect, own,
+                item.Reference.ToString(), animationItem?.Reference.ToString(), cancellationToken);
+        else if (animation is null)
+            document = GrnModelAppearanceBuilder.Build(source, name, textures.Resolve, own,
+                item.Reference.ToString(), cancellationToken);
+        else
+            document = GrnModelAppearanceBuilder.Build(source, animation, name, textures.Resolve, item.Reference.ToString(),
                 animationItem!.Reference.ToString(), cancellationToken);
         if (document is null)
             throw new InvalidDataException("The Granny 1 source has no complete supported model geometry; animation-only inputs require an explicit model.");

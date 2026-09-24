@@ -19,13 +19,18 @@ internal sealed class GrnMaterialPreparation
     /// <param name="materials">Ordinary Shared surfaces in original material order.</param>
     /// <param name="textures">Resolved image owners in original successful slot order.</param>
     /// <param name="samplers">Per-textured-material sampling, initially repeating until geometry determines wrap.</param>
-    private GrnMaterialPreparation(SceneMaterial[] materials, ModelTexture[] textures, SceneSampler[] samplers)
+    /// <param name="sourceImages">Optional owned encoded inspection candidates; null selects prepared conversion.</param>
+    /// <param name="nativeStates">Optional original material and texture-slot mappings.</param>
+    private GrnMaterialPreparation(SceneMaterial[] materials, ModelTexture[] textures, SceneSampler[] samplers,
+        IReadOnlyList<SceneImage>? sourceImages = null, IReadOnlyList<SceneNativeState>? nativeStates = null)
     {
         Materials = materials;
         Textures = textures;
         _samplers = samplers;
         Samplers = Array.AsReadOnly(samplers);
         _repeatTextures = Enumerable.Repeat(true, materials.Length).ToArray();
+        SourceImages = sourceImages;
+        NativeStates = nativeStates ?? Array.Empty<SceneNativeState>();
     }
 
     /// <summary>Gets ordinary surfaces using the existing factors and texture-only alpha policy.</summary>
@@ -36,6 +41,21 @@ internal sealed class GrnMaterialPreparation
     internal IReadOnlyList<SceneSampler> Samplers { get; }
     /// <summary>Gets per-material wrap decisions, including untextured legacy material flags.</summary>
     internal IReadOnlyList<bool> RepeatTextures => _repeatTextures;
+
+    /// <summary>Gets owned encoded candidates for inspection, or null for pixel-prepared conversion.</summary>
+    internal IReadOnlyList<SceneImage>? SourceImages { get; }
+    /// <summary>Gets source slot and candidate mappings, separate from resolved texture bindings.</summary>
+    internal IReadOnlyList<SceneNativeState> NativeStates { get; }
+    /// <summary>Gets whether the preparation deliberately retains unresolved texture interpretation.</summary>
+    internal bool IsInspection => SourceImages is not null;
+
+    /// <summary>Retains immutable inspection images and state without creating legacy textures or candidate bindings.</summary>
+    /// <param name="materials">Source surfaces in original material order.</param>
+    /// <param name="images">Owned encoded candidates in source precedence order.</param>
+    /// <param name="nativeStates">Owned slot and material mappings.</param>
+    /// <returns>Inspection-only preparation with no selected texture or sampler.</returns>
+    internal static GrnMaterialPreparation FromInspection(SceneMaterial[] materials, SceneImage[] images,
+        SceneNativeState[] nativeStates) => new(materials, [], [], Array.AsReadOnly(images), Array.AsReadOnly(nativeStates));
 
     /// <summary>Resolves original texture slots and prepares surfaces using the existing Granny 1 presentation rules.</summary>
     /// <param name="sources">Joined material factors and original texture slot indices.</param>

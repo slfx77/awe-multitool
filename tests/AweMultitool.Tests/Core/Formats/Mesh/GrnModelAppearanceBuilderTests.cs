@@ -380,7 +380,9 @@ public sealed class GrnModelAppearanceBuilderTests
     }
 
     /// <summary>Adds a named texture slot with optional authoritative RGBA bytes to the existing skinned triangle.</summary>
-    private static GrannyFile TexturedModel(bool embedded)
+    /// <param name="embedded">Whether the texture slot includes its original pixel record.</param>
+    /// <returns>The same real-layout source used by appearance and no-pixel inspection checks.</returns>
+    internal static GrannyFile TexturedModel(bool embedded)
     {
         var source = GrnModelBuilderTests.BoneModel([GrnModelBuilderTests.BonePayload(0)]);
         var records = source.Body!.Records.Select(record => record.Code == 0x0d02

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using AweMultitool.Core.BinaryIO;
@@ -17,7 +18,15 @@ namespace AweMultitool.Core.Formats.Mesh.Sources;
 /// <remarks>No artist-machine path is opened. Embedded precedence remains in the existing generation-specific builder.</remarks>
 internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool allowSiblingFallback, CancellationToken token)
 {
+    /// <summary>The aggregate owned encoded-image limit, separate from the original companion read cache.</summary>
+    internal const int MaximumInspectedImageBytes = AseModelReadCache.MaximumCompanionBytes;
+    /// <summary>The maximum distinct external image occurrences retained by one model inspection.</summary>
+    internal const int MaximumInspectedImages = 4096;
     private readonly Dictionary<AssetReference, byte[]> _bytes = [];
+    private readonly Dictionary<string, IReadOnlyList<SceneImage>> _inspections = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<(AssetReference Reference, int CanvasOrdinal), SceneImage> _inspectedImages = [];
+    private IReadOnlyList<CanvasRef>? _siblingCanvases;
+    private long _inspectedImageBytes;
     private readonly Dictionary<string, ModelTexture?> _textures = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, ModelSourceItem[]>? _looseByStem;
     private ModelSourceItem? _sibling;
@@ -63,6 +72,138 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
             Diagnose("awt.granny.companion-missing", $"No decodable retained-source art matches '{name}'. Embedded decoding, when supported, remains governed by the model generation.");
         _textures.Add(stem, selected);
         return selected;
+    }
+
+    /// <summary>Retains every permitted encoded candidate in resolution order without selecting a decoder winner.</summary>
+    /// <param name="name">The source texture reference; only the existing normalized basename policy is used.</param>
+    /// <returns>Owned images ordered as exact sibling canvas, loose occurrences, then permitted largest sibling canvas.</returns>
+    /// <remarks>Malformed image headers remain encoded candidates with unknown metadata and an explicit diagnostic.
+    /// Alpha interpretation and decoder success remain unresolved. Cached results retain no source or stream.</remarks>
+    /// <exception cref="NotSupportedException">A name, catalog, candidate, or encoded-byte budget is exceeded.</exception>
+    /// <exception cref="InvalidDataException">A matching source path or canvas name is ambiguous.</exception>
+    /// <exception cref="OperationCanceledException">The read's cancellation token was canceled.</exception>
+    internal IReadOnlyList<SceneImage> Inspect(string name)
+    {
+        token.ThrowIfCancellationRequested();
+        var stem = GrannyTextureLibrary.SourceStem(name);
+        if (_inspections.TryGetValue(stem, out var existing)) return existing;
+        if (_inspections.Count == 4096) throw new NotSupportedException("Granny external texture inspection exceeds 4,096 names.");
+        var result = new List<SceneImage>();
+        if (stem.Length != 0)
+        {
+            var sibling = SiblingContainer();
+            var exact = -1;
+            var largest = -1;
+            if (sibling is not null)
+            {
+                _siblingCanvases ??= ReadSiblingCanvases(sibling);
+                for (var ordinal = 0; ordinal < _siblingCanvases.Count; ordinal++)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var canvas = _siblingCanvases[ordinal];
+                    if (canvas.Name.Equals(stem, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (exact >= 0) throw new InvalidDataException($"Texture canvas '{stem}' is ambiguous in {sibling.Reference}.");
+                        exact = ordinal;
+                    }
+                    if (largest < 0 || canvas.Length > _siblingCanvases[largest].Length) largest = ordinal;
+                }
+                if (exact >= 0) result.Add(InspectCanvas(sibling, exact));
+            }
+            foreach (var candidate in LooseCandidates(stem))
+            {
+                token.ThrowIfCancellationRequested();
+                var image = InspectLoose(candidate);
+                if (!result.Contains(image)) result.Add(image);
+            }
+            if (allowSiblingFallback && sibling is not null && largest >= 0 && exact < 0)
+                result.Add(InspectCanvas(sibling, largest));
+        }
+        if (result.Count == 0)
+            Diagnose("awt.granny.companion-missing", $"No retained-source art candidate matches '{name}'. No decoder success or alpha interpretation has been inferred.");
+        token.ThrowIfCancellationRequested();
+        var retained = result.AsReadOnly();
+        _inspections.Add(stem, retained);
+        return retained;
+    }
+
+    /// <summary>Indexes the retained sibling once through the existing metadata-only canvas catalog.</summary>
+    private IReadOnlyList<CanvasRef> ReadSiblingCanvases(ModelSourceItem item)
+    {
+        using var input = new MemoryStream(Read(item), writable: false);
+        var canvases = CanvasCatalog.ReadLive(item.Reference.Path, input, token);
+        if (canvases.Count > 65536) throw new NotSupportedException("Granny sibling canvas catalog exceeds 65,536 entries.");
+        token.ThrowIfCancellationRequested();
+        return canvases;
+    }
+
+    /// <summary>Owns one loose occurrence without converting its bytes or asserting decoded opacity.</summary>
+    private SceneImage InspectLoose(ModelSourceItem item)
+    {
+        token.ThrowIfCancellationRequested();
+        var key = (item.Reference, -1);
+        if (_inspectedImages.TryGetValue(key, out var existing)) return existing;
+        RequireImageSlot();
+        if (item.Length is { } length) RequireImageBytes(length);
+        var bytes = Read(item);
+        RequireImageBytes(bytes.Length);
+        var metadata = GrannyEncodedImageMetadata.Loose(bytes, item.Reference.Path);
+        return RetainImage(key, Path.GetFileName(item.Reference.Path), metadata, bytes,
+            new SceneSourceLocation(item.Reference.ToString(), byteOffset: 0, byteLength: bytes.Length,
+                assetReference: item.Reference), new JsonObject
+            {
+                ["candidateKind"] = "loose", ["sourceExtension"] = Path.GetExtension(item.Reference.Path)
+            });
+    }
+
+    /// <summary>Owns an exact full canvas payload, retaining its ordinal even when labels or byte ranges repeat.</summary>
+    private SceneImage InspectCanvas(ModelSourceItem item, int ordinal)
+    {
+        token.ThrowIfCancellationRequested();
+        var key = (item.Reference, ordinal);
+        if (_inspectedImages.TryGetValue(key, out var existing)) return existing;
+        RequireImageSlot();
+        var canvas = _siblingCanvases![ordinal];
+        RequireImageBytes(canvas.Length);
+        var payload = Read(item).AsSpan(canvas.Offset, canvas.Length);
+        var metadata = GrannyEncodedImageMetadata.Canvas(payload, canvas.Info);
+        return RetainImage(key, canvas.Name, metadata, payload,
+            new SceneSourceLocation(item.Reference.ToString(),
+                string.Create(CultureInfo.InvariantCulture, $"canvas:{ordinal}"), canvas.Offset, canvas.Length, item.Reference),
+            new JsonObject { ["candidateKind"] = "sibling-canvas", ["canvasOrdinal"] = ordinal,
+                ["chunkId"] = canvas.ChunkId, ["canvasOffset"] = canvas.Offset, ["canvasLength"] = canvas.Length });
+    }
+
+    /// <summary>Copies a pre-admitted encoded candidate once and publishes its immutable source identity and header diagnostics.</summary>
+    private SceneImage RetainImage((AssetReference Reference, int CanvasOrdinal) key, string name,
+        GrannyEncodedImageMetadata metadata, ReadOnlySpan<byte> bytes, SceneSourceLocation location, JsonObject extras)
+    {
+        token.ThrowIfCancellationRequested();
+        extras["selection"] = "candidate; decoder success and material alpha interpretation unresolved";
+        extras["headerIssue"] = metadata.Issue;
+        if (metadata.Issue is not null)
+            Diagnose("awt.granny.companion-header", $"Texture candidate {location.SourceIdentity} ({location.ElementIdentity ?? "loose"}): {metadata.Issue}");
+        var original = new SceneImagePayload(metadata.Container, bytes, MaximumInspectedImageBytes);
+        token.ThrowIfCancellationRequested();
+        var image = new SceneImage(name, new SceneImageSource(metadata.Container, metadata.Descriptor, original, location,
+            origin: SceneImageOrigin.PlatformCompanion), extras.ToJsonString());
+        _inspectedImageBytes += bytes.Length;
+        _inspectedImages.Add(key, image);
+        return image;
+    }
+
+    /// <summary>Rejects another distinct candidate before opening or copying its payload.</summary>
+    private void RequireImageSlot()
+    {
+        if (_inspectedImages.Count == MaximumInspectedImages)
+            throw new NotSupportedException("Granny external inspection exceeds 4,096 encoded image occurrences.");
+    }
+
+    /// <summary>Rejects the next immutable payload copy before allocating it, separately from the companion input cache.</summary>
+    private void RequireImageBytes(long length)
+    {
+        if (length < 0 || length > MaximumInspectedImageBytes - _inspectedImageBytes)
+            throw new NotSupportedException("Granny external inspection exceeds the aggregate 128 MiB copied-image budget.");
     }
 
     /// <summary>Finds only the model's actual sibling OMT; matching basenames in unrelated folders are not siblings.</summary>

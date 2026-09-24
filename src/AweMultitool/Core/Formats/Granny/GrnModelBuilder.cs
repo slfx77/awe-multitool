@@ -126,6 +126,41 @@ public static class GrnModelBuilder
     internal static GrnPreparedModel? PrepareModel(GrannyFile grn, string name,
         Func<string, ModelTexture?>? resolveTexture = null, bool animate = false, string? sourceIdentity = null,
         GrannyFile? animation = null, string? animationSourceIdentity = null, CancellationToken cancellationToken = default)
+        => PrepareModelCore(grn, name, resolveTexture, null, false, animate, sourceIdentity,
+            animation, animationSourceIdentity, cancellationToken);
+
+    /// <summary>Prepares geometry and animation while retaining encoded texture candidates without decoding pixels.</summary>
+    /// <param name="grn">Borrowed parsed model, not retained.</param>
+    /// <param name="name">The presentation label.</param>
+    /// <param name="resolveTexture">Optional borrowed resolver returning owned encoded candidates in original precedence order.</param>
+    /// <param name="animate">Whether to prepare the model's own animation.</param>
+    /// <param name="sourceIdentity">Exact model identity for source provenance.</param>
+    /// <param name="animation">Optional explicitly selected clip.</param>
+    /// <param name="animationSourceIdentity">Exact selected clip identity.</param>
+    /// <param name="cancellationToken">Cancels source traversal, copying and publication.</param>
+    /// <returns>Owned inspection preparation, or null under existing missing-model rules.</returns>
+    /// <exception cref="NotSupportedException">The existing geometry or inspection retention budget is exceeded.</exception>
+    /// <exception cref="InvalidDataException">An explicit animation cannot bind to the model.</exception>
+    /// <exception cref="OperationCanceledException">Preparation is canceled.</exception>
+    internal static GrnPreparedModel? InspectModel(GrannyFile grn, string name,
+        Func<string, IReadOnlyList<SceneImage>>? resolveTexture = null, bool animate = false, string? sourceIdentity = null,
+        GrannyFile? animation = null, string? animationSourceIdentity = null, CancellationToken cancellationToken = default)
+        => PrepareModelCore(grn, name, null, resolveTexture, true, animate, sourceIdentity,
+            animation, animationSourceIdentity, cancellationToken);
+
+    /// <summary>Shares table joining, geometry, rig and animation preparation across conversion and inspection.</summary>
+    /// <param name="grn">Borrowed model tables.</param><param name="name">Presentation label.</param>
+    /// <param name="resolveTexture">Conversion-only prepared pixel resolver.</param>
+    /// <param name="inspectTexture">Inspection-only encoded candidate resolver.</param>
+    /// <param name="inspection">Whether to leave texture selection and alpha interpretation unresolved.</param>
+    /// <param name="animate">Self-animation selection.</param><param name="sourceIdentity">Exact model identity.</param>
+    /// <param name="animation">Explicit clip source.</param><param name="animationSourceIdentity">Exact clip identity.</param>
+    /// <param name="cancellationToken">Cancels preparation and owned buffer publication.</param>
+    /// <returns>Owned source-independent preparation, or null when drawable model data is absent.</returns>
+    private static GrnPreparedModel? PrepareModelCore(GrannyFile grn, string name,
+        Func<string, ModelTexture?>? resolveTexture, Func<string, IReadOnlyList<SceneImage>>? inspectTexture,
+        bool inspection, bool animate, string? sourceIdentity, GrannyFile? animation,
+        string? animationSourceIdentity, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(grn);
         cancellationToken.ThrowIfCancellationRequested();
@@ -135,7 +170,9 @@ public static class GrnModelBuilder
         if (bones.Length == 0 || !TryReadModelTables(body, bones.Length, out var sources, cancellationToken)) return null;
         var identities = GrnSkeletonIdentityMap.Read(body, bones.Length);
         var skeleton = PrepareSkeleton(bones, identities?.BoneNames, cancellationToken);
-        var materials = GrnMaterialPreparation.Prepare(sources.Materials, sources.Textures, resolveTexture, cancellationToken);
+        var materials = inspection
+            ? GrnMaterialInspection.Prepare(sources.Materials, sources.Textures, inspectTexture, sourceIdentity, cancellationToken)
+            : GrnMaterialPreparation.Prepare(sources.Materials, sources.Textures, resolveTexture, cancellationToken);
         var geometry = new GrnGeometryPreparation[sources.Meshes.Length];
         long geometryBytes = 0;
         for (var index = 0; index < sources.Meshes.Length; index++)

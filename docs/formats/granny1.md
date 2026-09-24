@@ -171,6 +171,23 @@ LGPL provenance.
 
 ## Product paths and verification
 
+The registered `mesh info` reader also has a no-pixel inspection path. It shares
+geometry, skinning and explicitly selected animation preparation with conversion,
+but retains original embedded texture records and permitted external candidates
+in order. Each textured material carries an unresolved preparation requirement;
+inspection does not choose a candidate by guessing whether its pixels decode, or
+infer opacity from a header. The shared GLB and Blender writers report that
+requirement instead of admitting a default material. Granny 2 inspection remains
+unsupported until its separate material path is implemented.
+
+Candidate metadata preserves original slots, occurrences and names independently
+of display labels. Malformed image bodies remain encoded data. External candidates
+reuse the retained source's sibling/loose precedence and bounded read cache;
+inspection neither opens artist-machine paths nor invokes the image decoders.
+Existing conversion still prepares pixels and alpha through its original path.
+This source integration has focused synthetic checks but awaits current-source
+build/test execution; the corpus figures below describe earlier verified paths.
+
 The same model loader feeds command-line export, the Models tab, and headless capture:
 
 ```text

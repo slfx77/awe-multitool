@@ -16,14 +16,25 @@ internal static class GrannyModelSourceRead
     private const int MaximumFullBytes = 128 * 1024 * 1024;
 
     /// <summary>Checks borrowed identity and read purpose before parsing or companion decoding can begin.</summary>
-    internal static SceneUnits Validate(ModelSourceItem item, ModelReadContext context, CancellationToken token)
+    internal static SceneUnits Validate(ModelSourceItem item, ModelReadContext context, CancellationToken token) =>
+        Validate(item, context, false, token);
+
+    /// <summary>Checks borrowed identity and permits inspection only for a reader with an implemented encoded-material path.</summary>
+    /// <param name="item">The exact original source occurrence.</param>
+    /// <param name="context">The borrowed input and requested read purpose.</param>
+    /// <param name="supportsInspection">Whether this generation implements complete geometry and encoded images without pixel decoding.</param>
+    /// <param name="token">Cancels before any input or companion work.</param>
+    /// <returns>The caller's explicit or unknown physical source units.</returns>
+    /// <exception cref="NotSupportedException">The generation does not implement the requested inspection purpose.</exception>
+    internal static SceneUnits Validate(ModelSourceItem item, ModelReadContext context, bool supportsInspection,
+        CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(context);
         token.ThrowIfCancellationRequested();
         if (item.Reference != context.Item.Reference || !ReferenceEquals(item.Source, context.Item.Source))
             throw new ArgumentException("The Granny reader must borrow the context's exact source occurrence.", nameof(item));
-        if (context.Purpose == ModelReadPurpose.Inspection)
+        if (context.Purpose == ModelReadPurpose.Inspection && !supportsInspection)
             throw new NotSupportedException("Granny source inspection without pixel decoding is not implemented; conversion uses the existing complete appearance producer.");
         if (context.AppOptions.ContainsKey(OmtModelSelection.OptionName))
             throw new ArgumentException("omt-shape-ordinal applies only to OMT inputs.", nameof(context));
@@ -143,7 +154,10 @@ internal static class GrannyModelSourceRead
         var diagnostics = original.Diagnostics.Concat(textures.Diagnostics).Append(new SceneDiagnostic(
             "awt.granny.source-interpretation", DocumentText.Raw(
                 "Typed geometry is the existing derived appearance: skin weights are normalized, missing normals are repaired, " +
-                "source basis is represented by the existing Y-up parent transform, and textures use existing decoding, alpha and UV-wrap rules. " +
+                "source basis is represented by the existing Y-up parent transform. " +
+                (context.Purpose == ModelReadPurpose.Inspection
+                    ? "Encoded texture candidates are retained without decoding pixels; source materials explicitly retain unresolved texture selection and alpha preparation. "
+                    : "Textures use existing decoding, alpha and UV-wrap rules. ") +
                 "Original record/section payloads are retained independently; this is not exact typed interpretation of every source field. " +
                 "Only explicitly selected animation is applied. Unknown native declarations are not claims of rendering support. " +
                 (context.NativeDetail == ModelNativeDetail.Full ? "Complete original file bytes are retained in ordered chunks." :

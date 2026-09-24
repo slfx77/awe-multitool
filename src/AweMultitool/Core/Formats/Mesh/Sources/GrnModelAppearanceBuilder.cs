@@ -50,6 +50,27 @@ internal static class GrnModelAppearanceBuilder
             animationSourceIdentity, cancellationToken);
     }
 
+    /// <summary>Retains complete geometry, rig and selected animation with encoded material candidates instead of decoded pixels.</summary>
+    /// <param name="grn">The borrowed original model.</param>
+    /// <param name="animation">An explicitly selected borrowed clip, or null.</param>
+    /// <param name="name">The original model label.</param>
+    /// <param name="resolveTextures">Returns ordered, owned encoded companion candidates without selecting a decoder outcome.</param>
+    /// <param name="animate">Whether to use the model's own animation when no separate clip is supplied.</param>
+    /// <param name="sourceIdentity">The exact model occurrence.</param>
+    /// <param name="animationSourceIdentity">The exact separate animation occurrence.</param>
+    /// <param name="cancellationToken">Cancels preparation and source-state copying.</param>
+    /// <returns>A structurally valid inspection document, or null when drawable geometry is absent.</returns>
+    /// <exception cref="NotSupportedException">The source exceeds preparation limits or contains unsupported native animation.</exception>
+    internal static ModelDocument? Inspect(GrannyFile grn, GrannyFile? animation, string name,
+        Func<string, IReadOnlyList<SceneImage>> resolveTextures, bool animate, string? sourceIdentity,
+        string? animationSourceIdentity, CancellationToken cancellationToken)
+    {
+        var parts = GrnModelBuilder.InspectModel(grn, name, resolveTextures, animate, sourceIdentity,
+            animation, animationSourceIdentity, cancellationToken);
+        return parts is null ? null : Compose(parts, Capture(grn, animation, sourceIdentity,
+            animationSourceIdentity, cancellationToken), cancellationToken);
+    }
+
     /// <summary>Uses the single game preparation and captures exact parsed records before source retirement.</summary>
     private static ModelDocument? BuildCore(GrannyFile grn, GrannyFile? animation, string name,
         Func<string, ModelTexture?>? resolveTexture, bool animate, string? sourceIdentity,
@@ -157,16 +178,18 @@ internal static class GrnModelAppearanceBuilder
         var extras = new JsonObject { ["aweGrnAppearanceProfile"] = Profile };
         if (parts.AnimationSourceIdentity is { } animationIdentity) extras["aweAnimationSource"] = animationIdentity;
         var result = new ModelDocument("Granny1", parts.Name, [new SceneDefinition(parts.Name, roots)],
-            nodes, meshes, parts.Materials.Materials, images.Images, parts.Materials.Samplers, animations,
+            nodes, meshes, parts.Materials.Materials, parts.Materials.SourceImages ?? images.Images,
+            parts.Materials.Samplers, animations,
             sourceIdentity: parts.SourceIdentity, skins: [ModelRigPreparation.Skin(parts.Skeleton.Skin, cancellationToken)],
             units: SceneUnits.Unknown,
             sourceBasis: new SceneSourceBasis(Vector3.UnitY, Vector3.UnitZ, SceneHandedness.RightHanded,
                 normalizedByReader: true, provenance: SceneValueProvenance.ReverseEngineered,
                 evidence: "Prepared presentation retains source-local geometry and exact skin binds under the existing skeleton Z-up to Y-up parent rotation. Physical source units remain unknown."),
-            nativeStates: nativeStates, extrasJson: extras.ToJsonString(), diagnostics:
+            nativeStates: nativeStates.Concat(parts.Materials.NativeStates), extrasJson: extras.ToJsonString(), diagnostics:
             [new SceneDiagnostic("awt.grn.derived-appearance", DocumentText.Raw(
                 "Prepared appearance preserves existing skin palettes, authored scale/shear, selected animation and texture-slot rules. Parsed source records remain separate from derived presentation; encoded file layout is not reconstructed."))]);
-        SceneValidation.Validate(result, cancellationToken);
+        if (parts.Materials.IsInspection) SceneValidation.ValidateStructure(result, cancellationToken);
+        else SceneValidation.Validate(result, cancellationToken);
         return result;
     }
 }

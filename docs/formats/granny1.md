@@ -204,6 +204,7 @@ The explicit source root only sets companion scope. It does not change how the
 input path resolves, and animation lookup cannot escape it. Inspection units may
 remain unknown. External animation uses the same additional memory allowance as
 conversion and remains owned until inspection and cleanup finish.
+The same conversion route also supports [shared JSON and file reports](../ase-shared-model-workflow.md#conversion-reports).
 
 The same model loader feeds command-line export, the Models tab, and headless capture:
 

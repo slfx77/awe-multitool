@@ -53,6 +53,53 @@ public sealed class ModelCommandParsingTests
         Assert.Equal(0.01, Value<double?>(parsed, "--source-meters-per-unit"));
         Assert.False(Value<bool>(parsed, "--overwrite"));
         Assert.Null(Value<string>(parsed, "--source-root"));
+        Assert.False(Value<bool>(parsed, "--json"));
+        Assert.Null(Value<string>(parsed, "--report"));
+    }
+
+    /// <summary>JSON stdout and file reporting remain independent of each other and model writer options.</summary>
+    /// <param name="json">Whether the detailed report replaces stdout text.</param>
+    /// <param name="fileReport">Whether to request an independent report file.</param>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void ConvertAcceptsIndependentJsonAndFileReports(bool json, bool fileReport)
+    {
+        const string reportPath = "reports/model run.json";
+        var arguments = new List<string> { "mesh", "convert", "models/model.gr2", "chosen.glb",
+            "--source-meters-per-unit", "0.01", "--source-root", "model sources",
+            "--granny-own-animation", "false", "--granny-animation-source", "./clips/Idle.gr2",
+            "--granny-animation-occurrence", "clip-entry-17", "--overwrite", "--scale", "2" };
+        if (json) arguments.Add("--json");
+        if (fileReport) arguments.AddRange(["--report", reportPath]);
+
+        var parsed = Program.BuildRootCommand().Parse(arguments.ToArray());
+
+        Assert.Empty(parsed.Errors);
+        Assert.Equal(json, Value<bool>(parsed, "--json"));
+        Assert.Equal(fileReport ? reportPath : null, Value<string>(parsed, "--report"));
+        Assert.Equal("models/model.gr2", parsed.GetValue<string>("input"));
+        Assert.Equal("chosen.glb", parsed.GetValue<string>("output_path"));
+        Assert.Equal("model sources", Value<string>(parsed, "--source-root"));
+        Assert.Equal(0.01, Value<double?>(parsed, "--source-meters-per-unit"));
+        Assert.Equal("glb", Value<string>(parsed, "--format"));
+        Assert.Equal(2d, Value<double>(parsed, "--scale"));
+        Assert.True(Value<bool>(parsed, "--overwrite"));
+        Assert.False(Value<bool?>(parsed, "--granny-own-animation"));
+        Assert.Equal("./clips/Idle.gr2", Value<string>(parsed, "--granny-animation-source"));
+        Assert.Equal("clip-entry-17", Value<string>(parsed, "--granny-animation-occurrence"));
+    }
+
+    /// <summary>A named report requires its own path without consuming the JSON stdout flag.</summary>
+    [Fact]
+    public void MissingConversionReportPathIsAUsageError()
+    {
+        var command = MeshCommand.Create();
+        Assert.NotEmpty(command.Parse(["convert", "model.ase", "chosen.glb", "--source-meters-per-unit", "1",
+            "--report"]).Errors);
+        Assert.NotEmpty(command.Parse(["convert", "model.ase", "chosen.glb", "--source-meters-per-unit", "1",
+            "--report", "--json"]).Errors);
     }
 
     /// <summary>The Blender writer, unit declaration, scale and overwrite flag remain distinct workflow inputs.</summary>

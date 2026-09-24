@@ -88,3 +88,29 @@ any release gate.
 OMT now has a separately registered source reader and exact directory selection;
 its supported profiles and remaining acceptance work are recorded in
 [the OMT workflow](omt-shared-model-workflow.md).
+
+## Conversion reports
+
+The shared model route supports `--json` for UTF-8 JSON on standard output and
+`--report <file.json>` for a separately published report. Both use Shared's
+version-one conversion report, including item identities, outcomes, source
+coverage, fidelity and available memory observations. They can be used together:
+
+```text
+AweMultitool mesh convert model.ase output.glb --source-meters-per-unit 0.01 --json --report reports/model.json
+```
+
+The report filename resolves from the current directory, independently of
+`--source-root`. Existing reports are preserved using Shared's timestamped naming;
+`--overwrite` applies only to model outputs. Text remains the default. JSON mode
+keeps standard output free of text and writes the published report filename and
+any report failure to standard error. The borrowed output stream remains open.
+
+Per-item failure or cancellation after planning retains successful model outputs
+and terminal report accounting. Errors before a plan exists are reported on
+standard error without inventing a completed JSON report. A failed JSON stream
+can contain partial JSON; it does not cancel conversion or another report
+destination. The returned exit code remains Shared's conversion result.
+
+These switches apply to all registered model readers, including Granny and OMT.
+Their integration cases await current-source build and test execution.

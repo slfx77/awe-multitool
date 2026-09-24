@@ -65,11 +65,30 @@ public static class ModelWorkflow
     public static ModelConvertRequest CreateConversionRequest(IEnumerable<ModelInputItem> inputs, string output,
         ModelConvertOptions options, double? sourceMetersPerUnit, int? omtShapeOrdinal,
         IReadOnlyDictionary<string, string>? readerOptions, CancellationToken cancellationToken = default)
+        => CreateConversionRequest(inputs, output, options, sourceMetersPerUnit, omtShapeOrdinal, readerOptions,
+            null, null, cancellationToken);
+
+    /// <summary>Captures conversion with independent file and borrowed-stream reports using Shared's existing schema.</summary>
+    /// <param name="inputs">Exact retained input occurrences, whose sources remain owned by the caller.</param>
+    /// <param name="output">The captured model destination.</param>
+    /// <param name="options">Shared writer, scale, layers and model replacement policy.</param>
+    /// <param name="sourceMetersPerUnit">An explicit physical source-unit assumption.</param>
+    /// <param name="omtShapeOrdinal">Optional original OMT shape ordinal.</param>
+    /// <param name="readerOptions">Explicit immutable reader choices captured before execution.</param>
+    /// <param name="reportPath">Optional JSON report filename; existing reports are never overwritten.</param>
+    /// <param name="reportStream">Optional caller-owned JSON destination, retained exclusively through execution and never closed here.</param>
+    /// <param name="cancellationToken">Cancels request capture; the operation has its independent execution token.</param>
+    /// <returns>The existing executable request with report destinations retained separately from model output.</returns>
+    public static ModelConvertRequest CreateConversionRequest(IEnumerable<ModelInputItem> inputs, string output,
+        ModelConvertOptions options, double? sourceMetersPerUnit, int? omtShapeOrdinal,
+        IReadOnlyDictionary<string, string>? readerOptions, string? reportPath, Stream? reportStream,
+        CancellationToken cancellationToken = default)
     {
         var appOptions = Options(sourceMetersPerUnit, omtShapeOrdinal, readerOptions);
         var externalAnimation = appOptions.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption);
-        return new(new ModelOutputRequest(inputs, output, options, cancellationToken: cancellationToken),
-            _ => new AseModelReadCache(), item => EstimateMemory(item, externalAnimation), appOptions: appOptions);
+        return new(new ModelOutputRequest(inputs, output, options, reportPath, cancellationToken),
+            _ => new AseModelReadCache(), item => EstimateMemory(item, externalAnimation), appOptions: appOptions,
+            reportStream: reportStream);
     }
 
     /// <summary>Captures inspection choices under the same retained source and companion policy as conversion.</summary>
@@ -192,13 +211,35 @@ public static class ModelWorkflow
     /// <param name="sourceRoot">Optional companion root; null preserves the model's containing folder.</param>
     /// <param name="cancellationToken">Cancels mapping, planning, reading and conversion.</param>
     /// <returns>The existing per-item result, including successful outputs and individual failures.</returns>
-    public static async Task<ModelConvertResult> ConvertAsync(string input, string output, string format, double scale,
+    public static Task<ModelConvertResult> ConvertAsync(string input, string output, string format, double scale,
         bool overwrite, double? sourceMetersPerUnit, int? omtShapeOrdinal,
         IReadOnlyDictionary<string, string>? readerOptions, string? sourceRoot, CancellationToken cancellationToken)
+        => ConvertAsync(input, output, format, scale, overwrite, sourceMetersPerUnit, omtShapeOrdinal,
+            readerOptions, sourceRoot, null, null, cancellationToken);
+
+    /// <summary>Converts a named source while Shared streams its detailed results to optional independent destinations.</summary>
+    /// <param name="input">The original loose model beneath the retained source root.</param>
+    /// <param name="output">The model destination file or directory.</param>
+    /// <param name="format">The registered Shared writer identifier.</param>
+    /// <param name="scale">The positive output multiplier after source-unit conversion.</param>
+    /// <param name="overwrite">Whether model outputs may be replaced; reports never use this policy.</param>
+    /// <param name="sourceMetersPerUnit">The explicit source-unit assumption.</param>
+    /// <param name="omtShapeOrdinal">Optional original OMT shape ordinal.</param>
+    /// <param name="readerOptions">Explicit reader choices relative to the retained root.</param>
+    /// <param name="sourceRoot">Optional companion folder; null retains the input-folder default.</param>
+    /// <param name="reportPath">Optional JSON filename interpreted from the current directory, independently of the source root.</param>
+    /// <param name="reportStream">Borrowed exclusive report stream; the caller retains ownership after success or failure.</param>
+    /// <param name="cancellationToken">Cancels conversion; Shared finalizes terminal report accounting independently.</param>
+    /// <returns>Unchanged per-item outcomes with report failures separate from successful model outputs.</returns>
+    public static async Task<ModelConvertResult> ConvertAsync(string input, string output, string format, double scale,
+        bool overwrite, double? sourceMetersPerUnit, int? omtShapeOrdinal,
+        IReadOnlyDictionary<string, string>? readerOptions, string? sourceRoot, string? reportPath, Stream? reportStream,
+        CancellationToken cancellationToken)
     {
         await using var source = await ModelFileSource.OpenAsync(input, sourceRoot, cancellationToken).ConfigureAwait(false);
         var request = CreateConversionRequest([source.Input], output,
-            new ModelConvertOptions(format, scale, overwrite), sourceMetersPerUnit, omtShapeOrdinal, readerOptions, cancellationToken);
+            new ModelConvertOptions(format, scale, overwrite), sourceMetersPerUnit, omtShapeOrdinal, readerOptions,
+            reportPath, reportStream, cancellationToken);
         var result = await ConvertAsync(request, cancellationToken).ConfigureAwait(false);
         await RetireReturnedResourcesAsync(result).ConfigureAwait(false);
         return result;

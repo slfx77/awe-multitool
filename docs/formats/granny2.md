@@ -339,6 +339,7 @@ it cannot be combined with an external clip. An explicit
 `--granny-animation-occurrence` disambiguates a repeated companion identity.
 Physical units remain optional for inspection. The selected external clip uses
 the same companion memory estimate and retained root as conversion.
+Conversion also supports [shared JSON and file reports](../ase-shared-model-workflow.md#conversion-reports).
 
 The material collector bounds retained encoded image data to 512 MiB and 65,536
 constituents, with separate 16,777,216-character aggregate budgets for image metadata

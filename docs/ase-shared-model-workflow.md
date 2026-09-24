@@ -113,4 +113,6 @@ can contain partial JSON; it does not cancel conversion or another report
 destination. The returned exit code remains Shared's conversion result.
 
 These switches apply to all registered model readers, including Granny and OMT.
-Their integration cases await current-source build and test execution.
+Focused integration cases cover report routing, existing text output, source-relative
+identities, report preservation and stream ownership. They do not establish GUI or
+corpus acceptance.

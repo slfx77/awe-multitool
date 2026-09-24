@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Mesh.Conversion;
@@ -96,7 +97,7 @@ internal sealed class Gr2MaterialInspection(Func<string, IReadOnlyList<SceneImag
         cancellationToken.ThrowIfCancellationRequested();
         if (external is null) throw new InvalidDataException("The Granny encoded candidate resolver returned null.");
         var externalRows = Retain(external);
-        var embedded = Gr2TextureInspection.Read(texture, FormattableString.Invariant($"texture{group}"), sourceIdentity,
+        var embedded = Gr2TextureInspection.Read(texture, string.Create(CultureInfo.InvariantCulture, $"texture{group}"), sourceIdentity,
             MaximumImageBytes - _imageBytes, cancellationToken);
         var embeddedRows = Retain(embedded);
         AddState(new SceneElementRef(SceneElementKind.Document), "awt.gr2.texture-group", new JsonObject

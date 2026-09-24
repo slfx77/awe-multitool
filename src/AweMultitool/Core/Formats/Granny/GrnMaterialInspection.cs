@@ -86,7 +86,7 @@ internal static class GrnMaterialInspection
         {
             cancellationToken.ThrowIfCancellationRequested();
             var source = sources[index];
-            var name = sources.Count == 1 ? "granny" : FormattableString.Invariant($"granny_material{index + 1}");
+            var name = sources.Count == 1 ? "granny" : string.Create(CultureInfo.InvariantCulture, $"granny_material{index + 1}");
             if (source.TextureSlot is { } slot)
             {
                 if ((uint)slot >= (uint)textures.Count)
@@ -141,12 +141,12 @@ internal static class GrnMaterialInspection
             pixelFormatNamespace: format.HasValue ? Container : null,
             pixelFormatCode: format?.ToString(CultureInfo.InvariantCulture),
             bitsPerPixel: format == 0 ? 32 : null,
-            channels: format is 0 or 5 ? SceneTextureChannels.Rgba : format == 4 ? SceneTextureChannels.Rgb : SceneTextureChannels.Unknown,
+            channels: format switch { 0 or 5 => SceneTextureChannels.Rgba, 4 => SceneTextureChannels.Rgb, _ => SceneTextureChannels.Unknown },
             compression: format switch { 0 => "none", 4 => "BIKi", 5 => "BIKi-alpha", _ => null },
             layout: "original-12-byte-header-and-body");
-        var name = FormattableString.Invariant($"texture{slot + 1}.embedded{ordinal}");
+        var name = string.Create(CultureInfo.InvariantCulture, $"texture{slot + 1}.embedded{ordinal}");
         var location = sourceIdentity is null ? null : new SceneSourceLocation(sourceIdentity,
-            FormattableString.Invariant($"texture-slot:{slot}/pixel-record:{ordinal}"));
+            string.Create(CultureInfo.InvariantCulture, $"texture-slot:{slot}/pixel-record:{ordinal}"));
         var metadata = new JsonObject
         {
             ["textureSlot"] = slot, ["embeddedOrdinal"] = ordinal, ["tag"] = record.Tag,

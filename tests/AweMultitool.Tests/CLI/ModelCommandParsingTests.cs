@@ -100,6 +100,17 @@ public sealed class ModelCommandParsingTests
             "--report"]).Errors);
         Assert.NotEmpty(command.Parse(["convert", "model.ase", "chosen.glb", "--source-meters-per-unit", "1",
             "--report", "--json"]).Errors);
+        Assert.NotEmpty(command.Parse(["convert", "model.ase", "chosen.glb", "--source-meters-per-unit", "1",
+            "--report=--json"]).Errors);
+        Assert.NotEmpty(command.Parse(["convert", "model.ase", "chosen.glb", "--source-meters-per-unit", "1",
+            "--report", "--source-root"]).Errors);
+        Assert.NotEmpty(command.Parse(["convert", "model.grn", "chosen.glb", "--source-meters-per-unit", "1",
+            "--report", "--granny-animation-source"]).Errors);
+        var literal = command.Parse(["convert", "model.ase", "chosen.glb", "--source-meters-per-unit", "1",
+            "--report", "./--json"]);
+        Assert.Empty(literal.Errors);
+        Assert.Equal("./--json", Value<string>(literal, "--report"));
+        Assert.False(Value<bool>(literal, "--json"));
     }
 
     /// <summary>The Blender writer, unit declaration, scale and overwrite flag remain distinct workflow inputs.</summary>

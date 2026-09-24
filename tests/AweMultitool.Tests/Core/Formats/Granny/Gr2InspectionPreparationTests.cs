@@ -104,7 +104,13 @@ public sealed class Gr2InspectionPreparationTests
             Assert.Equal(before.MatrixTracks[index].Interpolation, after.MatrixTracks[index].Interpolation);
             Assert.Equal(before.MatrixTracks[index].CurveDurationSeconds, after.MatrixTracks[index].CurveDurationSeconds);
         }
-        Assert.Equal(before.TransformBases, after.TransformBases);
+        Assert.NotEmpty(before.TransformBases);
+        Assert.Equal(before.TransformBases.Count, after.TransformBases.Count);
+        for (var index = 0; index < before.TransformBases.Count; index++)
+        {
+            Assert.Equal(before.TransformBases[index].NodeIndex, after.TransformBases[index].NodeIndex);
+            Assert.Equal(before.TransformBases[index].PostTransform, after.TransformBases[index].PostTransform);
+        }
     }
 
     /// <summary>Malformed encoded texture bodies remain inspectable without ever calling the conversion decoder.</summary>

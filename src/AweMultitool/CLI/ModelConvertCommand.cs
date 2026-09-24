@@ -49,6 +49,15 @@ public static class ModelConvertCommand
         command.Options.Add(json);
         command.Options.Add(report);
         var grannyOptions = new GrannyModelCommandOptions(command);
+        command.Validators.Add(result =>
+        {
+            var reportResult = result.GetResult(report);
+            if (reportResult is not { Implicit: false }) return;
+            if (reportResult.Tokens.Count != 1 || string.IsNullOrWhiteSpace(reportResult.Tokens[0].Value) ||
+                command.Options.Any(option => option.Name == reportResult.Tokens[0].Value ||
+                    option.Aliases.Contains(reportResult.Tokens[0].Value, StringComparer.Ordinal)))
+                result.AddError("--report requires a JSON report filename; use ./ for a filename matching an option.");
+        });
         command.SetAction((parse, token) => ExecuteAsync(parse.GetValue(input)!, parse.GetValue(output)!,
             parse.GetValue(format)!, parse.GetValue(scale), parse.GetValue(overwrite), parse.GetValue(units),
             Console.Out, Console.Error, parse.GetValue(shape), grannyOptions.Capture(parse), parse.GetValue(sourceRoot),

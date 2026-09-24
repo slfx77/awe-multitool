@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+using System.Buffers.Binary;
 using System.Numerics;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Sources;
@@ -60,6 +61,11 @@ public sealed class ModelInspectionSelectionTests
         var model = external
             ? GrnModelBuilderTests.BoneModel([GrnModelBuilderTests.BonePayload(0)])
             : GrnModelBuilderTests.BoneModel([GrnModelBuilderTests.BonePayload(0)], clip);
+        if (external)
+        {
+            model = WithRootIdentity(model);
+            clip = WithRootIdentity(clip);
+        }
         await using var source = new GrannyModelSourceTestSource();
         var input = Input(source, GrannyModelSourceFixture.Encode(model));
         var selected = source.Add("clips/idle.grn", GrannyModelSourceFixture.Encode(clip), "chosen");
@@ -103,6 +109,61 @@ public sealed class ModelInspectionSelectionTests
             readerOptions: new Dictionary<string, string> { [AseModelUnits.OptionName] = "1" },
             cancellationToken: TestContext.Current.CancellationToken));
         Assert.Empty(source.Opened);
+    }
+
+    /// <summary>Adds one authored root identity to the model or clip, with an explicit file-local track reference.</summary>
+    /// <param name="file">The synthetic one-bone model or one-track animation to copy.</param>
+    /// <returns>A complete identity tree used by the production external-animation binder.</returns>
+    private static GrannyFile WithRootIdentity(GrannyFile file)
+    {
+        ReadOnlySpan<byte> names = "__ObjectName\0root\0"u8;
+        var strings = new byte[8 + names.Length];
+        BinaryPrimitives.WriteUInt32LittleEndian(strings, 2);
+        BinaryPrimitives.WriteUInt32LittleEndian(strings.AsSpan(4), (uint)names.Length);
+        names.CopyTo(strings.AsSpan(8));
+        var records = new List<GrannyRecord>
+        {
+            IdentityRecord(0x0200, strings),
+            IdentityRecord(0x0507, descendants: 2), IdentityRecord(0x0505, descendants: 1),
+            IdentityRecord(0x0506, GrnModelBuilderTests.BonePayload(0)),
+            IdentityRecord(0x0c08, Words(1)), IdentityRecord(0x0c02, Words(1)),
+            IdentityRecord(0x0b01, descendants: 2), IdentityRecord(0x0b00, descendants: 1),
+            IdentityRecord(0x0f04, Words(1)), IdentityRecord(0x0f03, descendants: 3),
+            IdentityRecord(0x0f00, descendants: 2), IdentityRecord(0x0f01, Words(0), 1),
+            IdentityRecord(0x0f02, Words(0, 1))
+        };
+        foreach (var record in file.Body!.Records)
+        {
+            if (record.Code == 0x0506) continue;
+            if (record.Code == 0x1204)
+            {
+                var payload = record.Payload.ToArray();
+                BinaryPrimitives.WriteUInt32LittleEndian(payload, 1);
+                records.Add(IdentityRecord(0x1204, payload, record.DescendantCount));
+            }
+            else records.Add(record);
+        }
+        return new GrannyFile
+        {
+            Name = file.Name,
+            Sections = [new GrannySection { Tag = GrannyFile.BodySectionTag, Records = records }]
+        };
+    }
+
+    /// <summary>Creates one original-layout reference record without sharing mutable payload changes.</summary>
+    /// <param name="code">The source tag code.</param><param name="payload">Owned bytes, or an empty structural record.</param>
+    /// <param name="descendants">The count of following records in this subtree.</param><returns>The encoded record.</returns>
+    private static GrannyRecord IdentityRecord(uint code, byte[]? payload = null, int descendants = 0) =>
+        new() { Tag = 0xca5e0000 | code, Payload = payload ?? [], DescendantCount = descendants };
+
+    /// <summary>Encodes the fixture's authored one-based references in little-endian order.</summary>
+    /// <param name="values">The exact source words.</param><returns>Owned encoded references.</returns>
+    private static byte[] Words(params uint[] values)
+    {
+        var result = new byte[values.Length * sizeof(uint)];
+        for (var index = 0; index < values.Length; index++)
+            BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(index * sizeof(uint)), values[index]);
+        return result;
     }
 
     /// <summary>Registers an original model occurrence without opening a file or creating another source owner.</summary>

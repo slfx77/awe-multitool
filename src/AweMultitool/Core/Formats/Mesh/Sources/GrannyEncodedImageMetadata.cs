@@ -19,7 +19,9 @@ internal sealed record GrannyEncodedImageMetadata(string Container, SceneTexture
     /// <returns>Honest declared metadata, or unknown fields with a reason while leaving the bytes retainable.</returns>
     internal static GrannyEncodedImageMetadata Loose(byte[] bytes, string name)
     {
-        var container = DdsFile.IsDds(bytes) ? "dds" : ImageWriter.IsPng(bytes) ? "png" : "unknown";
+        var container = "unknown";
+        if (DdsFile.IsDds(bytes)) container = "dds";
+        else if (ImageWriter.IsPng(bytes)) container = "png";
         try
         {
             if (container == "dds")
@@ -49,7 +51,9 @@ internal sealed record GrannyEncodedImageMetadata(string Container, SceneTexture
     /// <returns>Known source storage declarations while keeping alpha meaning unknown even when a mechanism is declared.</returns>
     internal static GrannyEncodedImageMetadata Canvas(ReadOnlySpan<byte> bytes, CanvasInfo? info)
     {
-        var container = bytes.StartsWith("OmCv"u8) ? "OmCv" : bytes.StartsWith("OmMC"u8) ? "OmMC" : "omt.canvas";
+        var container = "omt.canvas";
+        if (bytes.StartsWith("OmCv"u8)) container = "OmCv";
+        else if (bytes.StartsWith("OmMC"u8)) container = "OmMC";
         if (info is null)
             return new(container, new SceneTextureDescriptor(), "Canvas header could not be interpreted; full original payload retained.");
         var storage = info.Omt;

@@ -65,7 +65,7 @@ public sealed class ModelConvertCommandTests
         Assert.Contains("NotAModel:", text.ToString(), StringComparison.Ordinal);
         Assert.Contains("exit code: 1", text.ToString(), StringComparison.Ordinal);
         Assert.Empty(error.ToString());
-        text.Write("still open");
+        await text.WriteAsync("still open".AsMemory(), token);
     }
 
     /// <summary>A failed borrowed JSON destination is reported on stderr without mixing text into stdout.</summary>

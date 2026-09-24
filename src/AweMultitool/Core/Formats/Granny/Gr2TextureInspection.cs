@@ -105,17 +105,18 @@ internal static class Gr2TextureInspection
             cancellationToken.ThrowIfCancellationRequested();
             var levelWidth = (row.Mip is null or 0) && width > 0 ? width : null;
             var levelHeight = (row.Mip is null or 0) && height > 0 ? height : null;
+            var mipPresence = row.Bytes.HasValue ? SceneTextureMipPresence.Authored : SceneTextureMipPresence.Missing;
             var descriptor = new SceneTextureDescriptor(width: levelWidth, height: levelHeight,
                 pixelFormatNamespace: encoding.HasValue ? "awt.gr2.encoding" : null,
                 pixelFormatCode: encoding?.ToString(CultureInfo.InvariantCulture),
                 mipLevels: row.Mip is { } ordinal
-                    ? [new SceneTextureMip(ordinal, row.Bytes.HasValue ? SceneTextureMipPresence.Authored : SceneTextureMipPresence.Missing,
+                    ? [new SceneTextureMip(ordinal, mipPresence,
                         levelWidth, levelHeight)] : null,
                 layout: "original-image-mip-payload");
-            var identity = FormattableString.Invariant($"texture:{texture.Address.Section}:{texture.Address.Offset}/image:{row.Image}/mip:{row.Mip}");
+            var identity = string.Create(CultureInfo.InvariantCulture, $"texture:{texture.Address.Section}:{texture.Address.Offset}/image:{row.Image}/mip:{row.Mip}");
             var location = sourceIdentity is null ? null : new SceneSourceLocation(sourceIdentity, identity);
             var payload = row.Bytes is { } bytes ? new SceneImagePayload(Container, bytes.Span) : null;
-            result.Add(new SceneImage(FormattableString.Invariant($"{name}.image{row.Image}.mip{row.Mip}"),
+            result.Add(new SceneImage(string.Create(CultureInfo.InvariantCulture, $"{name}.image{row.Image}.mip{row.Mip}"),
                 new SceneImageSource(Container, descriptor, payload, location, origin: SceneImageOrigin.SourceReference,
                     missingReason: row.Missing), row.Json));
         }

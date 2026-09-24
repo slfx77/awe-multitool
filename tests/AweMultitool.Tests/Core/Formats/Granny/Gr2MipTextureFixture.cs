@@ -43,7 +43,9 @@ internal sealed class Gr2MipTextureFixture
         Member(384, Gr2MemberType.Int32, "BitsForComponent", arrayWidth: 4);
         Member(480, Gr2MemberType.ReferenceToArray, "MIPLevels", 560);
         Member(560, Gr2MemberType.Int32, "Stride");
-        Member(592, Gr2MemberType.ReferenceToArray, omitPixels ? "UnrecognizedPixels" : usePixelBytes ? "PixelBytes" : "Pixels", 688);
+        var pixelMember = usePixelBytes ? "PixelBytes" : "Pixels";
+        if (omitPixels) pixelMember = "UnrecognizedPixels";
+        Member(592, Gr2MemberType.ReferenceToArray, pixelMember, 688);
         Member(688, Gr2MemberType.UInt8, "Value");
 
         Relocate(1024, String("authored.tga"));

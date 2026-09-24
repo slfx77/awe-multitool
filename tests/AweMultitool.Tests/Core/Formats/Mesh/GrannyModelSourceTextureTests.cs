@@ -8,6 +8,10 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Checks the retained-source texture adapter against AWE's established loose-image precedence and exclusions.</summary>
 public sealed class GrannyModelSourceTextureTests
 {
+    private static readonly string[] DistinctTexturePaths = ["coat.png", "png/face.png"];
+    private static readonly string[] FallbackTexturePaths = ["png/art.png", "art.png"];
+    private static readonly string[] FallbackAndOtherTexturePaths = ["png/art.png", "art.png", "png/other.png"];
+
     private static readonly byte[] Pixel = [31, 71, 193, 255];
     private static readonly string[] CompetingPaths = ["models/art.png", "png/nested/art.png", "art.png", "png/art.png"];
     private static readonly string[] DirectoryPaths = ["a/child/art.png", "png/nested/art.png", "z/child/art.png",
@@ -65,7 +69,7 @@ public sealed class GrannyModelSourceTextureTests
         Assert.Same(face, textures.Resolve("FACE.bmp"));
         Assert.Null(textures.Resolve("MISSING.bmp"));
 
-        Assert.Equal(new[] { "coat.png", "png/face.png" }, source.Opened.Select(reference => reference.Path));
+        Assert.Equal(DistinctTexturePaths, source.Opened.Select(reference => reference.Path));
         Assert.Equal(source.Opened, textures.NativeStates.Select(state => state.SourceLocation!.AssetReference!));
         Assert.Equal(enumerationCount, source.EnumeratedPrefixes.Count);
     }
@@ -87,9 +91,9 @@ public sealed class GrannyModelSourceTextureTests
             TestContext.Current.CancellationToken);
 
         Assert.NotNull(textures.Resolve("art.bmp"));
-        Assert.Equal(new[] { "png/art.png", "art.png" }, source.Opened.Select(reference => reference.Path));
+        Assert.Equal(FallbackTexturePaths, source.Opened.Select(reference => reference.Path));
         Assert.NotNull(textures.Resolve("other.bmp"));
-        Assert.Equal(new[] { "png/art.png", "art.png", "png/other.png" }, source.Opened.Select(reference => reference.Path));
+        Assert.Equal(FallbackAndOtherTexturePaths, source.Opened.Select(reference => reference.Path));
         Assert.Contains(textures.Diagnostics, diagnostic => diagnostic.Code == "awt.granny.companion-unreadable");
     }
 

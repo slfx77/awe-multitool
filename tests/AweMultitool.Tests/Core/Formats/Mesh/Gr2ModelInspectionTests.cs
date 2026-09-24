@@ -13,6 +13,8 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Exercises original Granny 2 inspection through the production reader and shared executable operation.</summary>
 public sealed class Gr2ModelInspectionTests
 {
+    private static readonly int[] ExternalCandidateIndices = [0, 1];
+
     /// <summary>Inspection retains independent repeated-name rigs and placements with the same geometry as conversion.</summary>
     [Fact]
     public async Task UntexturedInspectionPreservesAllPlacementsAndBorrowedOwnership()
@@ -116,7 +118,7 @@ public sealed class Gr2ModelInspectionTests
         Assert.Equal(alternate.Reference, result.Document.Images[1].Source!.Location!.AssetReference);
         var group = Assert.Single(result.Document.NativeStates, state => state.Kind == "awt.gr2.texture-group");
         using var mapping = JsonDocument.Parse(group.PayloadJson);
-        Assert.Equal(new[] { 0, 1 }, mapping.RootElement.GetProperty("externalCandidates").EnumerateArray()
+        Assert.Equal(ExternalCandidateIndices, mapping.RootElement.GetProperty("externalCandidates").EnumerateArray()
             .Select(row => row.GetProperty("imageIndex").GetInt32()));
         Assert.Equal(2, Assert.Single(mapping.RootElement.GetProperty("embeddedConstituents").EnumerateArray())
             .GetProperty("imageIndex").GetInt32());

@@ -111,6 +111,28 @@ public static class ModelWorkflow
             appOptions: appOptions);
     }
 
+    /// <summary>Captures one writer's actual admission using the same preparation, source and memory policy as conversion.</summary>
+    /// <param name="input">The exact source occurrence, borrowed until resolution and returned cleanup handles retire.</param>
+    /// <param name="options">The selected registered writer and its immutable scale, layer and writer options.</param>
+    /// <param name="sourceMetersPerUnit">The explicit physical source-unit assumption required by conversion readers.</param>
+    /// <param name="omtShapeOrdinal">Optional original OMT shape ordinal.</param>
+    /// <param name="readerOptions">Explicit Granny animation choices copied before the operation begins.</param>
+    /// <param name="cancellationToken">Cancels capture before opening input or creating a cache.</param>
+    /// <returns>An inspection request resolving every admission row for one writer without creating model output.</returns>
+    /// <exception cref="ArgumentException">A reader option attempts to override separately owned settings or is unsupported.</exception>
+    public static ModelInfoRequest CreateFidelityRequest(ModelInputItem input, ModelConvertOptions options,
+        double? sourceMetersPerUnit, int? omtShapeOrdinal = null,
+        IReadOnlyDictionary<string, string>? readerOptions = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(options);
+        cancellationToken.ThrowIfCancellationRequested();
+        var appOptions = Options(sourceMetersPerUnit, omtShapeOrdinal, readerOptions);
+        var externalAnimation = appOptions.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption);
+        return new(input, _ => new AseModelReadCache(), item => EstimateMemory(item, externalAnimation),
+            writers: [options], appOptions: appOptions, resolveFidelity: true);
+    }
+
     /// <summary>Inspects an existing retained source without taking source or companion ownership.</summary>
     public static Task<ModelInfoResult> InfoAsync(ModelInfoRequest request, CancellationToken cancellationToken = default) =>
         new ModelInfoOperation(CreateReaders(), CreateWriters(), ModelProcessMemoryObserver.CreateGate())
@@ -153,6 +175,29 @@ public static class ModelWorkflow
     {
         await using var source = await ModelFileSource.OpenAsync(input, sourceRoot, cancellationToken).ConfigureAwait(false);
         var request = CreateInspectionRequest(source.Input, sourceMetersPerUnit, omtShapeOrdinal, readerOptions, cancellationToken);
+        var result = await InfoAsync(request, cancellationToken).ConfigureAwait(false);
+        await RetireAsync(result.UnretiredInput, result.UnretiredCache).ConfigureAwait(false);
+        return result;
+    }
+
+    /// <summary>Resolves one writer's admission for a loose source while retaining its original companion folder.</summary>
+    /// <param name="input">The original loose model beneath the selected source root.</param>
+    /// <param name="format">The selected registered writer identifier.</param>
+    /// <param name="scale">A positive output multiplier after source units are converted to meters.</param>
+    /// <param name="sourceMetersPerUnit">The explicit physical source-unit assumption.</param>
+    /// <param name="omtShapeOrdinal">Optional original OMT shape ordinal.</param>
+    /// <param name="readerOptions">Explicit Granny animation choices within the retained source.</param>
+    /// <param name="sourceRoot">Optional companion folder; null preserves the input-folder default.</param>
+    /// <param name="cancellationToken">Cancels mapping, admission, source preparation and fidelity resolution.</param>
+    /// <returns>The existing Shared metadata and complete admission rows, without invoking writer output or creating a model file.</returns>
+    public static async Task<ModelInfoResult> FidelityAsync(string input, string format, double scale,
+        double? sourceMetersPerUnit, int? omtShapeOrdinal = null,
+        IReadOnlyDictionary<string, string>? readerOptions = null, string? sourceRoot = null,
+        CancellationToken cancellationToken = default)
+    {
+        await using var source = await ModelFileSource.OpenAsync(input, sourceRoot, cancellationToken).ConfigureAwait(false);
+        var request = CreateFidelityRequest(source.Input, new ModelConvertOptions(format, scale), sourceMetersPerUnit,
+            omtShapeOrdinal, readerOptions, cancellationToken);
         var result = await InfoAsync(request, cancellationToken).ConfigureAwait(false);
         await RetireAsync(result.UnretiredInput, result.UnretiredCache).ConfigureAwait(false);
         return result;

@@ -116,3 +116,28 @@ These switches apply to all registered model readers, including Granny and OMT.
 Focused integration cases cover report routing, existing text output, source-relative
 identities, report preservation and stream ownership. They do not establish GUI or
 corpus acceptance.
+
+## Writer fidelity without model output
+
+`mesh fidelity` prepares the selected original source and resolves one writer's
+actual admission rows without writing a model file. The writer and physical
+source-unit assumption are required:
+
+```text
+AweMultitool mesh fidelity model.ase --format glb --source-meters-per-unit 0.01
+AweMultitool mesh fidelity model.ase --format blend --source-meters-per-unit 0.01 --scale 2 --json
+```
+
+The route supports `--source-root`, `--omt-shape-ordinal` and the same explicit
+Granny own/external animation choices as conversion. It uses conversion source
+preparation, including texture decoding when needed, under the existing memory
+gate and retained source lifetime. `--scale` defaults to one. It accepts no model
+output path or overwrite option.
+
+Text and `--json` use the existing Shared inspection formatters with every
+fidelity row included; JSON retains the `multitool.mesh-info/1` schema. Each writer
+failure remains explicit. Admission describes the implemented writer's planned
+handling of the prepared source; it does not prove a completed file, a Blender
+round trip or rendered parity. Blender admission does not launch Blender.
+`mesh info` keeps its existing pixel-free
+inspection behavior and optional units.

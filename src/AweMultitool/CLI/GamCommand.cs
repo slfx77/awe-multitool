@@ -43,6 +43,14 @@ public static class GamCommand
         return command;
     }
 
+    /// <summary>Inspects GAM files through bounded reads and exports requested JSON with per-file failure reporting.</summary>
+    /// <param name="input">An existing GAM file or folder searched recursively.</param>
+    /// <param name="jsonDirectory">The optional export root; relative source paths remain distinct.</param>
+    /// <param name="classFilter">An optional exact class-code or object-tag filter.</param>
+    /// <param name="verbose">Whether to list every object when no class filter is supplied.</param>
+    /// <param name="cancellationToken">Cancels parsing and the shared script export operation.</param>
+    /// <returns>Zero when all inputs parse; one for missing input or any reported parse failure.</returns>
+    /// <exception cref="OperationCanceledException">The inspection or export is canceled.</exception>
     internal static int Execute(
         string input, string? jsonDirectory, string? classFilter, bool verbose,
         CancellationToken cancellationToken = default)
@@ -77,7 +85,7 @@ public static class GamCommand
             GamLevel level;
             try
             {
-                level = GamFile.Parse(File.ReadAllBytes(file), Path.GetFileName(file));
+                level = GamFile.ParseFile(file, cancellationToken: cancellationToken);
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException)
             {

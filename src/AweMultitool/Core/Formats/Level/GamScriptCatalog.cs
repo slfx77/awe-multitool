@@ -100,8 +100,14 @@ public sealed class GamScriptCatalog
     /// <summary>Every reference in every level, resolved where possible.</summary>
     public IReadOnlyList<GamScriptLink> Links { get; }
 
+    /// <summary>Loads entity scripts through bounded file reads in the existing deterministic resolution order.</summary>
+    /// <param name="root">The root folder searched recursively for GAM files.</param>
+    /// <param name="cancellationToken">Cancels before enumeration and during each entity-file parse.</param>
+    /// <returns>The retained script catalog with a separate message for each unreadable or malformed file.</returns>
+    /// <exception cref="OperationCanceledException">The source lifetime is canceled; no partial catalog is returned.</exception>
     public static GamScriptCatalog Load(string root, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         // IgnoreInaccessible: the classic SearchOption overload throws on the first unreadable
         // subdirectory, which would turn one denied folder into an empty catalogue.
         var files = Directory.GetFiles(root, "*.gam", new EnumerationOptions
@@ -132,7 +138,7 @@ public sealed class GamScriptCatalog
 
             try
             {
-                var level = GamFile.Parse(File.ReadAllBytes(file), fileName);
+                var level = GamFile.ParseFile(file, fileName, cancellationToken);
                 levels.Add(new GamScriptLevel
                 {
                     Path = file,
@@ -148,6 +154,7 @@ public sealed class GamScriptCatalog
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return new GamScriptCatalog(levels, failures);
     }
 

@@ -573,7 +573,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         if (lease is null || lease.Snapshot.CancellationToken != _catalogSourceCancellation) return;
         var token = lease.Snapshot.CancellationToken;
         var gates = entry is { Kind: ContainerKind.Level, Scenario: { } scenario }
-            ? await Task.Run(() => LevelAssembler.StoryGates(scenario), token)
+            ? await Task.Run(() => LevelAssembler.StoryGates(scenario, token), token)
             : [];
         token.ThrowIfCancellationRequested();
         if (_disposed || !ReferenceEquals(SelectedLevel, entry) || !_folder!.IsCurrent(lease.Snapshot)) return;

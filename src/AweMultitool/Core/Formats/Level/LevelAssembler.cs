@@ -102,22 +102,42 @@ public static class LevelAssembler
     ///     the story when any entity is gated at all.
     /// </remarks>
     public static IReadOnlyList<int> StoryGates(string omtPath)
+        => StoryGates(omtPath, CancellationToken.None);
+
+    /// <summary>Discovers story gates for the sole registered scenario with cancellable entity reads.</summary>
+    /// <param name="omtPath">The container whose entity pairing is resolved.</param>
+    /// <param name="cancellationToken">Cancels discovery before reading or between entity rows.</param>
+    /// <returns>Sorted story gates, or an empty list when no entity scenario exists.</returns>
+    public static IReadOnlyList<int> StoryGates(string omtPath, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(omtPath);
-        return FindScenario(omtPath) is { } scenario ? StoryGates(scenario) : [];
+        cancellationToken.ThrowIfCancellationRequested();
+        var scenario = FindScenario(omtPath);
+        cancellationToken.ThrowIfCancellationRequested();
+        return scenario is not null ? StoryGates(scenario, cancellationToken) : [];
     }
 
     /// <summary>The story-progress values at which this explicit scenario's population changes.</summary>
     public static IReadOnlyList<int> StoryGates(LevelScenario scenario)
+        => StoryGates(scenario, CancellationToken.None);
+
+    /// <summary>Reads one scenario's GAM through a bounded file stream and collects its authored story gates.</summary>
+    /// <param name="scenario">The explicit registered container/entity pairing.</param>
+    /// <param name="cancellationToken">Cancels file reads and gate collection.</param>
+    /// <returns>Sorted nonnegative gates, including zero when any gate exists.</returns>
+    /// <exception cref="InvalidDataException">The entity file is invalid or exceeds GAM admission limits.</exception>
+    /// <exception cref="OperationCanceledException">The source or operation lifetime is canceled.</exception>
+    public static IReadOnlyList<int> StoryGates(LevelScenario scenario, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scenario);
+        cancellationToken.ThrowIfCancellationRequested();
         scenario = ValidateScenario(scenario);
 
-        var level = GamFile.Parse(
-            File.ReadAllBytes(scenario.EntityFilePath), Path.GetFileName(scenario.EntityFilePath));
+        var level = GamFile.ParseFile(scenario.EntityFilePath, cancellationToken: cancellationToken);
         var gates = new SortedSet<int>();
         foreach (var entity in level.Objects)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             foreach (var key in (ReadOnlySpan<string>)["RequiredLevel", "ExactLevel", "RemoveLevel"])
             {
                 if (entity.GetWord(key) is { } gate && gate >= 0)
@@ -132,6 +152,7 @@ public static class LevelAssembler
             gates.Add(0);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return [.. gates];
     }
 
@@ -207,6 +228,10 @@ public static class LevelAssembler
     private static LevelAssemblyResult BuildCore(
         OmSceneSource source, LevelScenario? scenario, LevelAssemblyOptions? options, CancellationToken cancellationToken)
     {
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken, source.SourceCancellationToken);
+        cancellationToken = lifetime.Token;
+        cancellationToken.ThrowIfCancellationRequested();
         options ??= new LevelAssemblyOptions();
         var omtPath = source.Path;
         var name = Path.GetFileNameWithoutExtension(omtPath);
@@ -225,6 +250,7 @@ public static class LevelAssembler
         if (entityPath is null || !wantsEntities)
         {
             document.RecomputeTriangleCount();
+            cancellationToken.ThrowIfCancellationRequested();
             return new LevelAssemblyResult
             {
                 Document = document,
@@ -236,7 +262,7 @@ public static class LevelAssembler
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var level = GamFile.Parse(File.ReadAllBytes(entityPath), Path.GetFileName(entityPath));
+        var level = GamFile.ParseFile(entityPath, cancellationToken: cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         using var placer = new EntityPlacer(omtPath, document, options, source, cancellationToken);
         foreach (var entity in level.Objects)
@@ -246,6 +272,7 @@ public static class LevelAssembler
 
         warnings.AddRange(placer.Warnings);
         document.RecomputeTriangleCount();
+        cancellationToken.ThrowIfCancellationRequested();
 
         return new LevelAssemblyResult
         {

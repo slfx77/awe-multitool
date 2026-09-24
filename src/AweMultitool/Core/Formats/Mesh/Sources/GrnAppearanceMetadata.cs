@@ -37,11 +37,11 @@ internal sealed class GrnAppearanceMetadata
             rows += 1L + records.Count;
             if (rows > ModelDocument.MaximumNativeStates)
                 throw new NotSupportedException("Granny appearance retention exceeds 65,536 native-state rows.");
-            foreach (var payload in records.Select(record => record.Payload))
+            foreach (var length in records.Select(record => record.Payload.Length))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                rawBytes += payload.Length;
-                if (payload.Length > SceneNativeState.MaximumRawBytes || rawBytes > MaximumBytes)
+                rawBytes += length;
+                if (length > SceneNativeState.MaximumRawBytes || rawBytes > MaximumBytes)
                     throw new NotSupportedException("Granny appearance retention exceeds its 64 MiB record or 128 MiB aggregate budget.");
             }
         }

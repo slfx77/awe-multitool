@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: 0BSD
 using System.Buffers.Binary;
 using AweMultitool.Core.Formats.Granny;
+using Slfx77.Multitool.Core.Models.Catalog;
 using Slfx77.Multitool.Core.Models.Sources;
 
 namespace AweMultitool.Core.Formats.Mesh.Sources;
 
 /// <summary>Reads original little-endian Granny 2 revision 6 inputs using the existing full model/rig/animation producer.</summary>
 /// <remarks>Inspection preserves complete placements and encoded texture constituents without choosing a decoded material.</remarks>
-public sealed class Gr2ModelSourceReader : IModelSourceReader
+public sealed class Gr2ModelSourceReader : IModelSourceReader, IModelSourceFormatMetadataProvider
 {
     private static ReadOnlySpan<byte> Magic => [0xb8, 0x67, 0xb0, 0xca, 0xf8, 0x6d, 0xb1, 0x0f,
         0x84, 0x72, 0x8c, 0x7e, 0x5e, 0x19, 0x00, 0x1e];
@@ -16,6 +17,9 @@ public sealed class Gr2ModelSourceReader : IModelSourceReader
     public string FormatId => "awt.gr2";
     /// <inheritdoc />
     public bool SupportsInspectionWithoutPixelDecoding => true;
+
+    /// <summary>The registered reader's exact revision coverage and unresolved physical-unit policy.</summary>
+    public ModelSourceFormatMetadata FormatMetadata => AweModelFormatMetadata.Gr2;
 
     /// <summary>Recognizes the original signature and supported header format/revision from bounded content.</summary>
     public ModelProbeResult Probe(ModelSourceCandidate candidate)

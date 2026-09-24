@@ -5,12 +5,13 @@ using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Models.Catalog;
 using Slfx77.Multitool.Core.Models.Sources;
 
 namespace AweMultitool.Core.Formats.Mesh.Sources;
 
 /// <summary>Reads ASE 200 directly into Shared source state, preserving original geometry and borrowed source ownership.</summary>
-public sealed class AseModelSourceReader : IModelSourceReader
+public sealed class AseModelSourceReader : IModelSourceReader, IModelSourceFormatMetadataProvider
 {
     /// <summary>The source-text allocation ceiling; larger files fail explicitly without partial models.</summary>
     public const int MaximumSourceBytes = 64 * 1024 * 1024;
@@ -19,6 +20,9 @@ public sealed class AseModelSourceReader : IModelSourceReader
     public string FormatId => "awt.ase";
     /// <inheritdoc />
     public bool SupportsInspectionWithoutPixelDecoding => true;
+
+    /// <summary>The registered reader's exact revision coverage and unresolved physical-unit policy.</summary>
+    public ModelSourceFormatMetadata FormatMetadata => AweModelFormatMetadata.Ase;
 
     /// <summary>Recognizes ASE from the ASCII signature and revision, independent of its filename.</summary>
     public ModelProbeResult Probe(ModelSourceCandidate candidate)

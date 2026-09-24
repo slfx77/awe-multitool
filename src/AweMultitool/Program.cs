@@ -102,7 +102,7 @@ public static class Program
     {
         var parsed = BuildRootCommand().Parse(args);
         if (parsed.CommandResult.Command.Name is not ("dialogue-audio" or "archive-browse" or "capabilities") &&
-            !(parsed.CommandResult.Command.Name is "info" or "fidelity" or "convert" &&
+            !(parsed.CommandResult.Command.Name is "formats" or "info" or "validate" or "fidelity" or "convert" &&
               parsed.CommandResult.Parent is System.CommandLine.Parsing.CommandResult { Command.Name: "mesh" }))
             AnsiConsole.Write(new FigletText("AWE Multitool").Color(Color.Aqua));
         return parsed.Invoke();

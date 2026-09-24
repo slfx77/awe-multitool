@@ -2,6 +2,7 @@
 using System.Globalization;
 using AweMultitool.Core.Formats.Granny;
 using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Models.Catalog;
 using Slfx77.Multitool.Core.Models.Export;
 using Slfx77.Multitool.Core.Models.Inspection;
 using Slfx77.Multitool.Core.Models.Sources;
@@ -22,6 +23,12 @@ public static class ModelWorkflow
 
     /// <summary>Registers the actual Shared GLB and Blender implementations, with portable external-tool discovery.</summary>
     public static ModelWriterRegistry CreateWriters() => new([new ModelGlbWriter(), new ModelBlendWriter()]);
+
+    /// <summary>Captures declared source and writer capabilities from the existing registered implementations.</summary>
+    /// <param name="cancellationToken">Cancels capability metadata enumeration.</param>
+    /// <returns>The shared model format catalog without opening a selected model.</returns>
+    public static ModelFormatCatalog CreateFormatCatalog(CancellationToken cancellationToken = default) =>
+        ModelFormatCatalog.Capture(CreateReaders(), CreateWriters(), cancellationToken);
 
     /// <summary>Maps a loose model beneath an already-retained source root without acquiring another source owner.</summary>
     /// <param name="source">The caller's folder source, retained through processing and returned cleanup handles.</param>
@@ -111,6 +118,27 @@ public static class ModelWorkflow
             appOptions: appOptions);
     }
 
+    /// <summary>Captures pixel-free reading and normalized-document structural validation without requesting writer work.</summary>
+    /// <param name="input">The exact source occurrence, borrowed through validation and returned cleanup handles.</param>
+    /// <param name="sourceMetersPerUnit">Optional physical source-unit assumption; omission remains unknown.</param>
+    /// <param name="omtShapeOrdinal">Optional original OMT shape ordinal.</param>
+    /// <param name="readerOptions">Explicit source-relative Granny animation choices copied before execution.</param>
+    /// <param name="cancellationToken">Cancels capture before opening input or creating a cache.</param>
+    /// <returns>An inspection-purpose request with no writer plans or fidelity resolution.</returns>
+    /// <remarks>The Shared read lifetime validates the normalized document. Success does not establish that every original
+    /// source declaration is supported, that encoded pixels decode, or that any writer can preserve the model.</remarks>
+    public static ModelInfoRequest CreateValidationRequest(ModelInputItem input, double? sourceMetersPerUnit = null,
+        int? omtShapeOrdinal = null, IReadOnlyDictionary<string, string>? readerOptions = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        cancellationToken.ThrowIfCancellationRequested();
+        var appOptions = Options(sourceMetersPerUnit, omtShapeOrdinal, readerOptions);
+        var externalAnimation = appOptions.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption);
+        return new(input, _ => new AseModelReadCache(), item => EstimateMemory(item, externalAnimation),
+            writers: Array.Empty<ModelConvertOptions>(), appOptions: appOptions);
+    }
+
     /// <summary>Captures one writer's actual admission using the same preparation, source and memory policy as conversion.</summary>
     /// <param name="input">The exact source occurrence, borrowed until resolution and returned cleanup handles retire.</param>
     /// <param name="options">The selected registered writer and its immutable scale, layer and writer options.</param>
@@ -175,6 +203,27 @@ public static class ModelWorkflow
     {
         await using var source = await ModelFileSource.OpenAsync(input, sourceRoot, cancellationToken).ConfigureAwait(false);
         var request = CreateInspectionRequest(source.Input, sourceMetersPerUnit, omtShapeOrdinal, readerOptions, cancellationToken);
+        var result = await InfoAsync(request, cancellationToken).ConfigureAwait(false);
+        await RetireAsync(result.UnretiredInput, result.UnretiredCache).ConfigureAwait(false);
+        return result;
+    }
+
+    /// <summary>Validates one loose model's normalized structure under its retained source and companion lifetime.</summary>
+    /// <param name="input">The original loose model beneath the selected source root.</param>
+    /// <param name="sourceMetersPerUnit">Optional physical source-unit assumption; omission remains unknown.</param>
+    /// <param name="omtShapeOrdinal">Optional original OMT shape ordinal.</param>
+    /// <param name="readerOptions">Explicit Granny animation choices within the retained source.</param>
+    /// <param name="sourceRoot">Optional companion folder; null preserves the input-folder default.</param>
+    /// <param name="cancellationToken">Cancels mapping, admission, reading and structural validation.</param>
+    /// <returns>The existing Shared inspection result without writer reports, pixel decoding or model output.</returns>
+    /// <remarks>Validation covers the normalized document produced by the selected reader, not complete support for all source bytes.</remarks>
+    public static async Task<ModelInfoResult> ValidateAsync(string input, double? sourceMetersPerUnit = null,
+        int? omtShapeOrdinal = null, IReadOnlyDictionary<string, string>? readerOptions = null,
+        string? sourceRoot = null, CancellationToken cancellationToken = default)
+    {
+        await using var source = await ModelFileSource.OpenAsync(input, sourceRoot, cancellationToken).ConfigureAwait(false);
+        var request = CreateValidationRequest(source.Input, sourceMetersPerUnit, omtShapeOrdinal, readerOptions,
+            cancellationToken);
         var result = await InfoAsync(request, cancellationToken).ConfigureAwait(false);
         await RetireAsync(result.UnretiredInput, result.UnretiredCache).ConfigureAwait(false);
         return result;

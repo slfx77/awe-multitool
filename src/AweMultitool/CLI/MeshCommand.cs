@@ -57,7 +57,9 @@ public static class MeshCommand
         command.Options.Add(iconsOption);
         command.Options.Add(scenarioOption);
         command.Options.Add(verboseOption);
+        command.Subcommands.Add(ModelFormatsCommand.Create());
         command.Subcommands.Add(ModelInfoCommand.Create());
+        command.Subcommands.Add(ModelValidateCommand.Create());
         command.Subcommands.Add(ModelFidelityCommand.Create());
         command.Subcommands.Add(ModelConvertCommand.Create());
 

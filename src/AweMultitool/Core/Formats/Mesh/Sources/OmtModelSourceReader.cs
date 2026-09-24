@@ -4,17 +4,21 @@ using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Omt;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Models.Catalog;
 using Slfx77.Multitool.Core.Models.Sources;
 
 namespace AweMultitool.Core.Formats.Mesh.Sources;
 
 /// <summary>Reads one exact OMT shape and its in-container materials and canvases directly into Shared source contracts.</summary>
-public sealed class OmtModelSourceReader : IModelSourceReader
+public sealed class OmtModelSourceReader : IModelSourceReader, IModelSourceFormatMetadataProvider
 {
     /// <inheritdoc />
     public string FormatId => "awt.omt";
     /// <inheritdoc />
     public bool SupportsInspectionWithoutPixelDecoding => true;
+
+    /// <summary>The registered reader's exact revision coverage and unresolved physical-unit policy.</summary>
+    public ModelSourceFormatMetadata FormatMetadata => AweModelFormatMetadata.Omt;
 
     /// <summary>Recognizes container signatures independently of names, leaving bounded directory admission to the full read.</summary>
     public ModelProbeResult Probe(ModelSourceCandidate candidate)

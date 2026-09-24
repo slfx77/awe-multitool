@@ -141,3 +141,44 @@ handling of the prepared source; it does not prove a completed file, a Blender
 round trip or rendered parity. Blender admission does not launch Blender.
 `mesh info` keeps its existing pixel-free
 inspection behavior and optional units.
+
+## Normalized model validation
+
+`mesh validate` reads one selected source and validates the normalized document's
+structure through Shared's existing read lifetime. It does not select or run a
+writer, decode texture pixels, or produce a model file. Units remain optional:
+
+```text
+AweMultitool mesh validate model.ase
+AweMultitool mesh validate game/models/body.gr2 --source-root game --granny-animation-source ./clips/idle.gr2 --json
+```
+
+The route shares inspection's `--source-root`, `--omt-shape-ordinal`, explicit
+Granny animation choices and optional `--source-meters-per-unit`. Text and
+`--json` use the existing Shared inspection formatters and exit codes; JSON keeps
+the `multitool.mesh-info/1` schema with an empty `writers` array. Cancellation,
+source and companion errors, and failed cleanup remain explicit.
+
+A successful result establishes structural validity for the normalized document
+produced by the reader. It does not establish support for every original source
+byte or declaration, successful texture decoding, writer fidelity or rendered
+parity. Use `mesh fidelity --format ... --source-meters-per-unit ...` to resolve
+a selected writer's admission separately.
+
+## Registered model formats
+
+`mesh formats` lists the readers and writers registered in the shared model route,
+their supported source profiles, default unit provenance and conditional admission
+rules. It requires no input file:
+
+```text
+AweMultitool mesh formats
+AweMultitool mesh formats --json
+```
+
+JSON uses the `multitool.mesh-formats/1` schema. The catalog covers ASE, OMT,
+Granny 1/2, GLB and Blender registrations; it does not include other legacy format
+routes. Source units remain unknown until explicitly supplied. Listing metadata
+does not open a model, decode pixels, resolve per-model fidelity, check Blender's
+installation or launch it. Use `mesh fidelity` for a selected writer's actual
+admission of a prepared source.

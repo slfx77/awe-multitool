@@ -2,18 +2,22 @@
 using System.Buffers.Binary;
 using AweMultitool.Core.Formats.Granny;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Models.Catalog;
 using Slfx77.Multitool.Core.Models.Sources;
 
 namespace AweMultitool.Core.Formats.Mesh.Sources;
 
 /// <summary>Reads original Granny 1 occurrences into the maintained complete appearance and independent native source state.</summary>
 /// <remarks>Inspection retains encoded candidates and unresolved material preparation; conversion keeps the existing decoded appearance.</remarks>
-public sealed class GrnModelSourceReader : IModelSourceReader
+public sealed class GrnModelSourceReader : IModelSourceReader, IModelSourceFormatMetadataProvider
 {
     /// <inheritdoc />
     public string FormatId => "awt.grn";
     /// <inheritdoc />
     public bool SupportsInspectionWithoutPixelDecoding => true;
+
+    /// <summary>The registered reader's exact revision coverage and unresolved physical-unit policy.</summary>
+    public ModelSourceFormatMetadata FormatMetadata => AweModelFormatMetadata.Grn;
 
     /// <summary>Recognizes the original fixed-offset Granny 1 signature independently of filename extensions.</summary>
     public ModelProbeResult Probe(ModelSourceCandidate candidate)

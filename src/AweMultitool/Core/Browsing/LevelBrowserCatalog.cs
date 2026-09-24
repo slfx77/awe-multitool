@@ -120,13 +120,16 @@ public static class LevelBrowserCatalog
             ];
         }
 
-        return shapeChunks.Select(shape => new LevelEntry
+        return chunks.Select(static (chunk, ordinal) => (Chunk: chunk, Ordinal: ordinal))
+            .Where(static occurrence => occurrence.Chunk.Directory == OmtFile.ShapeType)
+            .Select(occurrence => new LevelEntry
         {
             Path = file,
-            DisplayName = $"{stem} · {shape.Name}",
+            DisplayName = $"{stem} · {occurrence.Chunk.Name}",
             ShapeCount = 1,
             Kind = ContainerKind.Prop,
-            ShapeId = shape.Id,
+            ShapeId = occurrence.Chunk.Id,
+            ShapeOrdinal = occurrence.Ordinal,
             Summary = $"prop from {stem}.omt"
         });
     }

@@ -26,6 +26,9 @@ public sealed class LevelEntry
     /// <summary>The chunk id of the one shape to draw, or -1 for the whole container.</summary>
     public int ShapeId { get; init; } = -1;
 
+    /// <summary>The prop's zero-based position in the complete original OMT directory, including nonshape entries; null for levels and skies.</summary>
+    public int? ShapeOrdinal { get; init; }
+
     /// <summary>Heading this entry sits under in the grouped list.</summary>
     public string Group => Kind switch
     {

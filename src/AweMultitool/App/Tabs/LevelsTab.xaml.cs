@@ -1,6 +1,7 @@
 using AweMultitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using System.Globalization;
@@ -66,7 +67,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     private NativeSceneCameraState? _recompositionCamera;
     private bool _selectingLevel;
     private bool _presentationActive = true;
-    private Func<LegacyModelDocument, BrowserSnapshot?, long, Exception, Task>? _nativeFailureFallback;
+    private Func<object, BrowserSnapshot?, long, Exception, Task>? _nativeFailureFallback;
     private Func<Task>? _resumeBrowserPreview;
     private long _browserLoadSerial;
     private bool _browserLoading;
@@ -187,6 +188,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         if (_nativePresenter is not null) throw new InvalidOperationException("Native Levels was already configured.");
         _nativePresenter = new NativeModelPresenter(NativeLevelHost, graphics, Workflow.Window, trace);
         _nativePresenter.PresentationFailed += OnNativePresentationFailed;
+        _nativePresenter.SharedPresentationFailed += OnNativePresentationFailed;
         _nativePresenter.SetPresentationActive(_presentationActive);
     }
 
@@ -290,7 +292,10 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         CollectCleanupFailure(Workspace.Dispose, failures);
         CollectCleanupFailure(() => _folder?.Dispose(), failures);
         if (_nativePresenter is not null)
+        {
             CollectCleanupFailure(() => _nativePresenter.PresentationFailed -= OnNativePresentationFailed, failures);
+            CollectCleanupFailure(() => _nativePresenter.SharedPresentationFailed -= OnNativePresentationFailed, failures);
+        }
         CollectCleanupFailure(CancelPreview, failures);
         var pending = _pendingPreviews.ToArray();
         try { await Task.WhenAll(pending); }
@@ -667,10 +672,10 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         ModelViewer.SetInfoResource("Viewer.ConvertingModel", entry.DisplayName);
         try
         {
-            var result = await Task.Run(() => LevelPreviewBuilder.Build(entry.Path, entry.Scenario,
-                entry.Kind == ContainerKind.Prop ? entry.ShapeId : null, options, token), token);
+            var result = await Task.Run(() => LevelPreviewBuilder.Prepare(entry.Path, entry.Scenario,
+                entry.Kind == ContainerKind.Prop ? entry.ShapeId : null, options, token, entry.ShapeOrdinal), token);
             if (!IsCurrent(entry, cts, snapshot, token)) return;
-            var preparation = new ModelPreviewPreparation(result.Document, frames: 1);
+            var preparation = result.Preparation;
             ModelViewer.SetLoading(false);
             ModelViewer.CaptureSource = entry.Path;
             var captureOptions = CaptureOptionsFor(entry, options);
@@ -688,8 +693,13 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
                 var mapCoordinates = entry is { Kind: ContainerKind.Level, Scenario: { } scenario }
                     ? LevelMapCoordinates.Create(scenario)
                     : null;
-                if (await _nativePresenter.TryShowAsync(result.Document, snapshot, preserveCamera,
-                    (float)WalkEyeHeight, retainedCamera, new NativeCaptureCommand(entry.Path, captureOptions), mapCoordinates, token))
+                var captureCommand = new NativeCaptureCommand(entry.Path, captureOptions);
+                var adopted = preparation.SharedScene is { } scene
+                    ? await _nativePresenter.TryShowAsync(scene, snapshot, preserveCamera,
+                        (float)WalkEyeHeight, retainedCamera, captureCommand, mapCoordinates, token)
+                    : await _nativePresenter.TryShowAsync(preparation.Document!, snapshot, preserveCamera,
+                        (float)WalkEyeHeight, retainedCamera, captureCommand, mapCoordinates, token);
+                if (adopted)
                 {
                     if (!IsCurrent(entry, cts, snapshot, token)) return;
                     _presentedEntry = entry;
@@ -698,6 +708,8 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
                 }
                 if (!IsCurrent(entry, cts, snapshot, token)) return;
                 _nativeFailureFallback = null;
+                if (preparation.SharedScene is not null && _nativePresenter.ImportedUnsupportedReason is null)
+                    throw new InvalidDataException("The native renderer could not prepare the shared model. See diagnostics for the native failure.");
                 await _nativePresenter.ClearAsync();
             }
             if (!IsCurrent(entry, cts, snapshot, token)) return;
@@ -734,14 +746,14 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <summary>Forwards one current native failure into tracked application-specific fallback.</summary>
     /// <param name="document">The adopted model identity.</param><param name="snapshot">Its source.</param>
     /// <param name="request">The failed native request.</param><param name="failure">The renderer failure.</param>
-    private void OnNativePresentationFailed(LegacyModelDocument document, BrowserSnapshot? snapshot, long request, Exception failure)
+    private void OnNativePresentationFailed(object document, BrowserSnapshot? snapshot, long request, Exception failure)
     {
         if (_disposed || _nativeFailureFallback is not { } fallback) return;
         var status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
         ObserveDeferred(TrackPreview(_ => fallback(document, snapshot, request, failure)), status);
     }
 
-    /// <summary>Retains source ownership while a failed native adoption settles, then runs the existing fallback once.</summary>
+    /// <summary>Drains failed native adoption before reporting it; only the retained legacy path uses resource-failure fallback.</summary>
     /// <param name="document">The failed model identity.</param><param name="failedSource">The failed source identity.</param>
     /// <param name="request">The exact native request.</param><param name="failure">The original diagnostic.</param>
     /// <param name="preparation">The existing prepared data; geometry is not decoded again.</param>
@@ -749,24 +761,37 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <param name="owner">The original selection owner.</param><param name="snapshot">The original source.</param>
     /// <param name="status">The captured publisher.</param><param name="initialCompletion">The initial tracked adoption.</param>
     /// <param name="token">The selection lifetime.</param><returns>The observed fallback and source cleanup.</returns>
-    private async Task HandleNativeFailureAsync(LegacyModelDocument document, BrowserSnapshot? failedSource, long request,
-        Exception failure, ModelPreviewPreparation preparation, LevelAssemblyResult result, LevelEntry entry,
+    private async Task HandleNativeFailureAsync(object document, BrowserSnapshot? failedSource, long request,
+        Exception failure, ModelPreviewPreparation preparation, LevelPreviewResult result, LevelEntry entry,
         CancellationTokenSource owner, BrowserSnapshot snapshot, IWindowWorkflowServices status,
         Task initialCompletion, CancellationToken token)
     {
-        if (!ReferenceEquals(failedSource, snapshot) || !ReferenceEquals(document, result.Document) ||
+        if (!ReferenceEquals(failedSource, snapshot) ||
+            !(ReferenceEquals(document, preparation.Document) || ReferenceEquals(document, preparation.SharedScene)) ||
             !IsCurrent(entry, owner, snapshot, token)) return;
         await using var lease = snapshot.AcquireLease();
         try { await initialCompletion; }
         catch (Exception) { return; } // The initial operation already owns its failure report.
-        if (!IsCurrent(entry, owner, snapshot, token) || _nativePresenter?.IsCurrent(document, snapshot, request) != true) return;
+        if (!IsCurrent(entry, owner, snapshot, token) || !IsCurrentNative(document, snapshot, request)) return;
         _nativeFailureFallback = null;
         Report(failure, status);
-        await _nativePresenter.ClearAsync();
+        if (document is ModelDocument) return;
+        await _nativePresenter!.ClearAsync();
         if (!IsCurrent(entry, owner, snapshot, token)) return;
         await ShowBrowserPreparedAsync(preparation, result, entry, owner, snapshot, status,
             preserveCamera: false, propagateFailure: false, token);
     }
+
+    /// <summary>Checks the original document type against the single shared presenter's request and source authority.</summary>
+    /// <param name="document">The exact retained identity reported by native presentation.</param>
+    /// <param name="snapshot">The original source snapshot.</param><param name="request">The adopted native request.</param>
+    /// <returns>Whether the legacy or shared document still owns the live presentation.</returns>
+    private bool IsCurrentNative(object document, BrowserSnapshot snapshot, long request) => document switch
+    {
+        ModelDocument scene => _nativePresenter?.IsCurrent(scene, snapshot, request) == true,
+        LegacyModelDocument legacy => _nativePresenter?.IsCurrent(legacy, snapshot, request) == true,
+        _ => false
+    };
 
     /// <summary>Defers browser serialization while hidden and retains the same prepared output when navigation resumes.</summary>
     /// <param name="preparation">Owned normalized data and lazy GLB output.</param><param name="result">Assembly diagnostics.</param>
@@ -775,7 +800,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <param name="preserveCamera">Retains this same browser scene's view when recomposing layers.</param>
     /// <param name="propagateFailure">Whether empty fixture geometry fails startup.</param>
     /// <param name="token">The selection lifetime.</param><returns>Completed adoption or inactive deferral.</returns>
-    private async Task ShowBrowserPreparedAsync(ModelPreviewPreparation preparation, LevelAssemblyResult result,
+    private async Task ShowBrowserPreparedAsync(ModelPreviewPreparation preparation, LevelPreviewResult result,
         LevelEntry entry, CancellationTokenSource owner, BrowserSnapshot snapshot, IWindowWorkflowServices status,
         bool preserveCamera, bool propagateFailure, CancellationToken token)
     {
@@ -799,10 +824,10 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         }
         if (result.SpriteCount + result.MeshCount > 0)
             ModelViewer.SetInfoResource("Viewer.LevelEntityInfo", entry.ShapeCount, output.Triangles,
-                result.Document.Textures.Count, result.SpriteCount, result.MeshCount, output.Glb.Length / 1024);
+                result.TextureCount, result.SpriteCount, result.MeshCount, output.Glb.Length / 1024);
         else
             ModelViewer.SetInfoResource("Viewer.LevelInfo", entry.ShapeCount, output.Triangles,
-                result.Document.Textures.Count, output.Glb.Length / 1024);
+                result.TextureCount, output.Glb.Length / 1024);
         await ModelViewer.SetPresentationActiveAsync(_presentationActive);
         if (!IsCurrent(entry, owner, snapshot, token) || !_presentationActive) return;
         var serial = ++_browserLoadSerial;
@@ -821,7 +846,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <param name="snapshot">The original source.</param><param name="status">The original publisher.</param>
     /// <param name="preserveCamera">Same-scene camera policy.</param><param name="propagateFailure">Explicit startup failure policy.</param>
     /// <param name="token">The captured lifetime.</param><returns>The resumed load and lease cleanup.</returns>
-    private async Task ResumeBrowserPreparedAsync(ModelPreviewPreparation preparation, LevelAssemblyResult result,
+    private async Task ResumeBrowserPreparedAsync(ModelPreviewPreparation preparation, LevelPreviewResult result,
         LevelEntry entry, CancellationTokenSource owner, BrowserSnapshot snapshot, IWindowWorkflowServices status,
         bool preserveCamera, bool propagateFailure, CancellationToken token)
     {
@@ -834,7 +859,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <summary>Preserves the existing loaded-level message and first assembly warning for either backend.</summary>
     /// <param name="status">The original publisher.</param><param name="entry">The original row.</param>
     /// <param name="result">The original assembly diagnostics.</param>
-    private static void PublishLoaded(IWindowWorkflowServices status, LevelEntry entry, LevelAssemblyResult result) =>
+    private static void PublishLoaded(IWindowWorkflowServices status, LevelEntry entry, LevelPreviewResult result) =>
         status.SetStatus(result.Warnings.Count > 0
             ? $"Loaded {entry.DisplayName}. {result.Warnings[0]}" : $"Loaded {entry.DisplayName}.");
 
@@ -887,7 +912,9 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         var switches = new List<string>();
         if (entry.Kind == ContainerKind.Prop)
         {
-            switches.Add($"--shape-id {entry.ShapeId.ToString(CultureInfo.InvariantCulture)}");
+            switches.Add(entry.ShapeOrdinal is { } ordinal
+                ? $"--shape-ordinal {ordinal.ToString(CultureInfo.InvariantCulture)}"
+                : $"--shape-id {entry.ShapeId.ToString(CultureInfo.InvariantCulture)}");
         }
         else if (entry.Scenario is { } scenario)
         {

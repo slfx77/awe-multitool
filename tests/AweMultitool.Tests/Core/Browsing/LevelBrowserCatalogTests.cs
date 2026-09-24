@@ -34,6 +34,7 @@ public sealed class LevelBrowserCatalogTests
         Assert.Equal("2 shape(s), 1 texture(s)", alpha.Summary);
         Assert.Equal(2, alpha.ShapeCount);
         Assert.Equal(-1, alpha.ShapeId);
+        Assert.Null(alpha.ShapeOrdinal);
         Assert.Equal("Levels", alpha.Group);
         Assert.Equal(Path.Combine(directory.Root, "omt", "Alpha.omt"), alpha.Path);
         Assert.Equal(Path.Combine(directory.Root, "gam", "alpha.gam"), alpha.Scenario!.EntityFilePath);
@@ -44,6 +45,8 @@ public sealed class LevelBrowserCatalogTests
         var secondProp = rows[5];
         Assert.Equal(1729, firstProp.ShapeId);
         Assert.Equal(7, secondProp.ShapeId);
+        Assert.Equal(0, firstProp.ShapeOrdinal);
+        Assert.Equal(1, secondProp.ShapeOrdinal);
         Assert.Equal(firstProp.Path, secondProp.Path);
         Assert.NotSame(firstProp, secondProp);
         Assert.Equal("Props", firstProp.Group);
@@ -53,7 +56,35 @@ public sealed class LevelBrowserCatalogTests
         Assert.Equal("sky · 2 texture(s)", rows[6].Summary);
         Assert.Equal("Skies", rows[6].Group);
         Assert.Equal(-1, rows[6].ShapeId);
+        Assert.All(rows.Where(static row => row.Kind != ContainerKind.Prop), static row => Assert.Null(row.ShapeOrdinal));
         Assert.Null(rows[6].Scenario);
+    }
+
+    /// <summary>Repeated shape identifiers and labels retain different full-directory positions after nonshape entries and sorting.</summary>
+    [Fact]
+    public void ScanRetainsOriginalDirectoryOrdinalsForDuplicatePropIds()
+    {
+        using var directory = new ModelExportTestDirectory();
+        CreateInstallation(directory.Root, sequel: false);
+        var source = WriteContainer(directory.Root, "kits.omt", [(1729, "wheel"), (1729, "wheel"), (7, "axle")],
+            textures: 2, texturesFirst: true);
+        var rows = LevelBrowserCatalog.Scan(directory.Root, TestContext.Current.CancellationToken);
+        Assert.Equal(["kits · axle", "kits · wheel_1729", "kits · wheel_1729"], rows.Select(static row => row.DisplayName));
+        Assert.Equal([4, 2, 3], rows.Select(static row => row.ShapeOrdinal!.Value));
+        Assert.Equal([7, 1729, 1729], rows.Select(static row => row.ShapeId));
+        Assert.All(rows, row =>
+        {
+            Assert.Equal(source, row.Path);
+            Assert.Equal(ContainerKind.Prop, row.Kind);
+            Assert.Equal(1, row.ShapeCount);
+            Assert.Equal("prop from kits.omt", row.Summary);
+            Assert.Null(row.Scenario);
+        });
+        Assert.Equal(3, rows.Select(static row => (row.Path, row.ShapeOrdinal)).Distinct().Count());
+        using var browser = new BrowserFilterController<LevelEntry>(LevelBrowserCatalog.SearchFields);
+        browser.ReplaceItems(rows);
+        browser.SetFilter("wheel");
+        Assert.Collection(browser.VisibleItems, row => Assert.Same(rows[1], row), row => Assert.Same(rows[2], row));
     }
 
     /// <summary>The sequel retains each mapped population and rejects a misleading same-stem container pairing.</summary>
@@ -214,8 +245,10 @@ public sealed class LevelBrowserCatalogTests
     /// <param name="name">The container filename.</param>
     /// <param name="shapes">Authored shape ids and names, including duplicates.</param>
     /// <param name="textures">The number of texture directory entries.</param>
+    /// <param name="texturesFirst">Whether nonshape entries precede the shape category in the complete directory.</param>
     /// <returns>The full source path for identity assertions.</returns>
-    private static string WriteContainer(string root, string name, (int Id, string Name)[] shapes, int textures = 0)
+    private static string WriteContainer(string root, string name, (int Id, string Name)[] shapes, int textures = 0,
+        bool texturesFirst = false)
     {
         Directory.CreateDirectory(Path.Combine(root, "omt"));
         var path = Path.Combine(root, "omt", name);
@@ -223,12 +256,21 @@ public sealed class LevelBrowserCatalogTests
         stream.Write("0MF2"u8);
         WriteWord(stream, 8);
         WriteWord(stream, 2);
-        stream.Write("3DSh"u8);
-        WriteWord(stream, shapes.Length);
-        foreach (var shape in shapes) WriteEntry(stream, shape.Id, shape.Name);
-        stream.Write("Canv"u8);
-        WriteWord(stream, textures);
-        for (var texture = 0; texture < textures; texture++) WriteEntry(stream, texture, "texture" + texture);
+        for (var category = 0; category < 2; category++)
+        {
+            if ((category == 0) == texturesFirst)
+            {
+                stream.Write("Canv"u8);
+                WriteWord(stream, textures);
+                for (var texture = 0; texture < textures; texture++) WriteEntry(stream, texture, "texture" + texture);
+            }
+            else
+            {
+                stream.Write("3DSh"u8);
+                WriteWord(stream, shapes.Length);
+                foreach (var shape in shapes) WriteEntry(stream, shape.Id, shape.Name);
+            }
+        }
         WriteWord(stream, 0);
         return path;
     }

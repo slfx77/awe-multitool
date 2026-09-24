@@ -1,4 +1,8 @@
+using System.Globalization;
+using AweMultitool.Core.Formats.Archives;
+using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
+using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Formats.Omt;
 
 namespace AweMultitool.Core.Formats.Level;
@@ -6,6 +10,63 @@ namespace AweMultitool.Core.Formats.Level;
 /// <summary>Prepares an explicit level scenario or individual OMT prop without creating viewer/export bytes.</summary>
 internal static class LevelPreviewBuilder
 {
+    /// <summary>Prepares exact props directly for native presentation while retaining the existing whole-level assembly path.</summary>
+    /// <param name="path">The selected OMT container, opened only during preparation.</param>
+    /// <param name="scenario">The explicit entity population; it cannot accompany a prop selection.</param>
+    /// <param name="shapeId">The prop's chunk ID, or null for a whole level or an ordinal-only prop selection.</param>
+    /// <param name="options">The caller's collision, layer and story choices.</param>
+    /// <param name="cancellationToken">Cancels source reads, geometry preparation and result publication.</param>
+    /// <param name="shapeOrdinal">The exact all-entry directory position, before filtering or sorting; an accompanying ID must agree.</param>
+    /// <returns>Owned presentation data and counters; source handles close before return and output encoding remains deferred.</returns>
+    /// <exception cref="ArgumentException">A prop also selects an entity scenario.</exception>
+    /// <exception cref="InvalidDataException">The selected prop is absent, has another ID, or the ordinal is not a shape.</exception>
+    /// <exception cref="InvalidOperationException">An ID-only selection matches multiple original shapes.</exception>
+    /// <exception cref="OperationCanceledException">Preparation was canceled before publication.</exception>
+    internal static LevelPreviewResult Prepare(string path, LevelScenario? scenario, int? shapeId,
+        LevelAssemblyOptions options, CancellationToken cancellationToken, int? shapeOrdinal = null)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(options);
+        if (shapeId is null && shapeOrdinal is null)
+        {
+            var assembled = Build(path, scenario, null, options, cancellationToken);
+            return new LevelPreviewResult(new ModelPreviewPreparation(assembled.Document, frames: 1),
+                assembled.EntityCount, assembled.SpriteCount, assembled.MeshCount,
+                assembled.Document.Textures.Count, assembled.Warnings);
+        }
+        if (scenario is not null) throw new ArgumentException("A prop cannot also select a level scenario.", nameof(scenario));
+        using var source = OmSceneSource.Open(path, cancellationToken: cancellationToken);
+        var shape = SelectShape(source, shapeId, shapeOrdinal);
+        var identity = string.Create(CultureInfo.InvariantCulture, $"{Path.GetFullPath(path)}/omt-shape:{source.GetOrdinal(shape)}");
+        var scene = OmtModelAppearanceBuilder.BuildShape(source, shape, shape.Name, options.IncludeCollision,
+            identity, cancellationToken);
+        var preparation = ModelPreviewPreparation.FromScene(scene, 1, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return new LevelPreviewResult(preparation, 0, 0, 1, scene.Images.Count, []);
+    }
+
+    /// <summary>Resolves an exact original occurrence or preserves the legacy rejection of ambiguous chunk IDs.</summary>
+    /// <param name="source">The scoped source whose original directory remains available during preparation.</param>
+    /// <param name="shapeId">An optional ID constraint; required when no ordinal is supplied.</param>
+    /// <param name="shapeOrdinal">An optional all-entry position, including non-shape entries.</param>
+    /// <returns>The source's original shape entry, never a copied or substituted occurrence.</returns>
+    /// <exception cref="InvalidDataException">No shape satisfies the requested occurrence and ID.</exception>
+    /// <exception cref="InvalidOperationException">An ID-only request matches multiple shapes.</exception>
+    private static ArchiveEntry SelectShape(OmSceneSource source, int? shapeId, int? shapeOrdinal)
+    {
+        if (shapeOrdinal is { } ordinal)
+        {
+            if ((uint)ordinal >= (uint)source.Entries.Count)
+                throw new InvalidDataException($"OMT shape ordinal {ordinal} is absent from {Path.GetFileName(source.Path)}.");
+            var entry = source.Entries[ordinal];
+            if (entry.Directory != OmtFile.ShapeType || shapeId is { } expected && entry.Id != expected)
+                throw new InvalidDataException($"OMT directory ordinal {ordinal} does not match the selected shape.");
+            return entry;
+        }
+        return source.Entries.SingleOrDefault(entry => entry.Directory == OmtFile.ShapeType && entry.Id == shapeId) ??
+            throw new InvalidDataException($"OMT shape {shapeId} is absent from {Path.GetFileName(source.Path)}.");
+    }
+
     /// <summary>Runs the existing game builders under the caller's retained source lifetime.</summary>
     /// <param name="path">The selected OMT container.</param>
     /// <param name="scenario">The explicit entity population, or null for an independent container.</param>

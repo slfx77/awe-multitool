@@ -21,9 +21,9 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <summary>Reports the exact adopted application model, browser snapshot and native request that failed.</summary>
     /// <remarks>Observers track their fallback work; no source lease transfers through this notification.</remarks>
     internal event Action<LegacyModelDocument, BrowserSnapshot?, long, Exception>? PresentationFailed;
-    /// <summary>Reports a failed imported GLB without substituting an application model identity.</summary>
+    /// <summary>Reports a failed prepared or imported shared scene with its exact retained identity.</summary>
     internal event Action<ModelDocument, BrowserSnapshot?, long, Exception>? SharedPresentationFailed;
-    /// <summary>Gets the explicit capability reason when the most recent imported GLB was not admitted.</summary>
+    /// <summary>Gets the explicit capability reason when the most recent shared scene was not admitted.</summary>
     internal string? ImportedUnsupportedReason { get; private set; }
 
     /// <summary>Creates the shared presenter around the pane's retained native controls and borrowed window services.</summary>
@@ -57,14 +57,29 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         NativeCaptureCommand captureCommand, CancellationToken cancellationToken) =>
         TryShowAsync(document, snapshot, false, null, null, captureCommand, cancellationToken);
 
-    /// <summary>Feeds a retained GLB scene directly into Shared while preserving its source lease, clips and capture recipe.</summary>
-    /// <param name="scene">The complete imported shared scene.</param>
-    /// <param name="snapshot">The existing browser source, or null for an independently opened GLB.</param>
-    /// <param name="captureCommand">The exact original GLB input for copied native state replay.</param>
+    /// <summary>Feeds a retained shared scene into native presentation with model camera defaults.</summary>
+    /// <param name="scene">The complete directly prepared or imported shared scene.</param>
+    /// <param name="snapshot">The existing browser source, or null for an independent file.</param>
+    /// <param name="captureCommand">The exact source recipe for copied native state replay.</param>
     /// <param name="cancellationToken">Source and selected-row lifetime.</param>
     /// <returns>Whether native binding succeeded; ImportedUnsupportedReason distinguishes capability rejection from resource failure.</returns>
     internal Task<bool> TryShowAsync(ModelDocument scene, BrowserSnapshot? snapshot,
         NativeCaptureCommand captureCommand, CancellationToken cancellationToken)
+        => TryShowAsync(scene, snapshot, false, null, null, captureCommand, null, cancellationToken);
+
+    /// <summary>Admits a shared scene with the same camera, map and source lifetime used by assembled levels.</summary>
+    /// <param name="scene">The retained shared scene, independent of its original readers.</param>
+    /// <param name="snapshot">The borrowed source snapshot retained by the shared native owner.</param>
+    /// <param name="preserveCamera">Whether this same source's recomposition retains its camera.</param>
+    /// <param name="eyeHeight">Optional world-space walk height; null retains model defaults.</param>
+    /// <param name="retainedCamera">The camera captured before canceling the previous preparation.</param>
+    /// <param name="captureCommand">The exact source and occurrence recipe for capture replay.</param>
+    /// <param name="mapCoordinates">Optional world coordinates used by the overview and scene variants.</param>
+    /// <param name="cancellationToken">The selection and source lifetime.</param>
+    /// <returns>Whether binding succeeded; capability rejection remains distinct from a resource failure.</returns>
+    internal Task<bool> TryShowAsync(ModelDocument scene, BrowserSnapshot? snapshot,
+        bool preserveCamera, float? eyeHeight, NativeSceneCameraState? retainedCamera,
+        NativeCaptureCommand captureCommand, MapCoordinateSpace? mapCoordinates, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scene);
         ImportedUnsupportedReason = null;
@@ -72,17 +87,18 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         {
             try
             {
-                return await PrepareImportedSceneAsync(scene, scene.DefaultSceneIndex, snapshot, captureCommand, token);
+                return await PrepareSharedSceneAsync(scene, scene.DefaultSceneIndex, snapshot, captureCommand, mapCoordinates, token);
             }
             catch (NotSupportedException failure)
             {
                 token.ThrowIfCancellationRequested();
                 ImportedUnsupportedReason = failure.Message;
-                _trace?.Record("admission", new { profile = "awt-imported-glb", Accepted = false,
-                    Reason = failure.Message, scene.SourceIdentity, sourceGeneration = snapshot?.Generation });
+                _trace?.Record("admission", new { profile = SharedProfile(scene), Accepted = false,
+                    Reason = failure.Message, scene.SourceIdentity, producer = scene.SourceFormat,
+                    sourceGeneration = snapshot?.Generation });
                 return null;
             }
-        }, snapshot, false, null, null, cancellationToken);
+        }, snapshot, preserveCamera, eyeHeight, retainedCamera, cancellationToken);
     }
 
     /// <summary>Adapts the application document inside the shared current-request boundary, then presents its owned scene.</summary>
@@ -187,16 +203,18 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
             }
         };
 
-    /// <summary>Admits and measures exact GLB roots without decoding again or changing the original export document.</summary>
-    /// <param name="scene">The complete retained imported document.</param>
+    /// <summary>Admits and measures retained shared roots without decoding again or changing the export document.</summary>
+    /// <param name="scene">The complete directly prepared or imported document.</param>
     /// <param name="sceneIndex">The requested scene ordinal; duplicate labels do not affect selection.</param>
     /// <param name="snapshot">The existing borrowed browser snapshot retained by shared native input.</param>
     /// <param name="captureCommand">The immutable original source recipe used with the selected capture state.</param>
+    /// <param name="mapCoordinates">Optional world coordinates retained across authored scene selection.</param>
     /// <param name="cancellationToken">Shared preparation and source lifetime.</param>
     /// <returns>The selected scene's bounds, source identity, capture recipe and repeatable admission callback.</returns>
     /// <exception cref="NotSupportedException">The requested roots or materials cannot be rendered faithfully.</exception>
-    private async Task<NativeScenePresentation> PrepareImportedSceneAsync(ModelDocument scene, int sceneIndex,
-        BrowserSnapshot? snapshot, NativeCaptureCommand captureCommand, CancellationToken cancellationToken)
+    private async Task<NativeScenePresentation> PrepareSharedSceneAsync(ModelDocument scene, int sceneIndex,
+        BrowserSnapshot? snapshot, NativeCaptureCommand captureCommand, MapCoordinateSpace? mapCoordinates,
+        CancellationToken cancellationToken)
     {
         var bounds = await Task.Run(() =>
         {
@@ -208,17 +226,24 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         cancellationToken.ThrowIfCancellationRequested();
         _trace?.Record("admission", new
         {
-            profile = "awt-imported-glb", Accepted = true, Reason = (string?)null,
+            profile = SharedProfile(scene), Accepted = true, Reason = (string?)null,
             scene.SourceIdentity, sourceGeneration = snapshot?.Generation,
-            documentFlow = "GLB -> SceneGlbImporter -> ModelDocument -> NativeSceneInput",
+            documentFlow = "Retained ModelDocument -> NativeSceneInput", producer = scene.SourceFormat,
             scene.DefaultSceneIndex, sceneIndex, clips = scene.Animations.Count, visualParity = "not-assessed"
         });
         return new NativeScenePresentation(scene, bounds, scene, NativeModelPreviewAdmission.Frame, sceneIndex)
         {
             CreateCaptureCommand = captureCommand.Format,
-            PrepareSceneAsync = (index, token) => PrepareImportedSceneAsync(scene, index, snapshot, captureCommand, token)
+            MapCoordinates = mapCoordinates,
+            PrepareSceneAsync = (index, token) => PrepareSharedSceneAsync(scene, index, snapshot, captureCommand, mapCoordinates, token)
         };
     }
+
+    /// <summary>Preserves the GLB diagnostic identifier while distinguishing scenes prepared directly by game adapters.</summary>
+    /// <param name="scene">The retained scene whose declared producer identifies its preparation.</param>
+    /// <returns>The invariant native admission profile; filenames do not determine the producer.</returns>
+    private static string SharedProfile(ModelDocument scene) =>
+        scene.SourceFormat == "glTF2" ? "awt-imported-glb" : "awt-prepared-scene";
 
     /// <summary>Captures the current shared camera before the caller cancels a same-world recomposition request.</summary>
     /// <returns>The exact immutable camera and mode, or null when no live binding remains.</returns>

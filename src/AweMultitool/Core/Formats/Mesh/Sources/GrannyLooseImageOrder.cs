@@ -28,7 +28,11 @@ internal static class GrannyLooseImageOrder
             var path = item.Reference.Path;
             var end = path.LastIndexOf('/');
             var folder = end < 0 ? string.Empty : path[..end];
-            if (!files.TryGetValue(folder, out var group)) files.Add(folder, group = []);
+            if (!files.TryGetValue(folder, out var group))
+            {
+                group = [];
+                files.Add(folder, group);
+            }
             group.Add(item);
             for (var current = folder; current.Length > 0;)
             {
@@ -37,7 +41,8 @@ internal static class GrannyLooseImageOrder
                 if (!children.TryGetValue(parent, out var peers))
                 {
                     if (children.Count == 65536) throw new NotSupportedException("Granny loose-image hierarchy exceeds 65,536 directories.");
-                    children.Add(parent, peers = new SortedSet<string>(Comparer<string>.Create(ComparePaths)));
+                    peers = new SortedSet<string>(Comparer<string>.Create(ComparePaths));
+                    children.Add(parent, peers);
                 }
                 peers.Add(current);
                 current = parent;

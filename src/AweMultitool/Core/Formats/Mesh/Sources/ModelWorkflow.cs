@@ -197,11 +197,11 @@ public static class ModelWorkflow
             options.Add(OmtModelSelection.OptionName, ordinal.ToString(CultureInfo.InvariantCulture));
         }
         if (readerOptions is not null)
-            foreach (var (key, value) in readerOptions)
+            foreach (var (key, optionValue) in readerOptions)
             {
                 if (!GrannyModelSourceOptions.IsOption(key))
                     throw new ArgumentException($"Unknown or separately owned model reader option '{key}'.", nameof(readerOptions));
-                options.Add(key, value);
+                options.Add(key, optionValue);
             }
         return options;
     }

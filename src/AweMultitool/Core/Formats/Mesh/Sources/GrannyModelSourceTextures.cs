@@ -50,8 +50,8 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
                 }
                 if (selected is not null) break;
             }
-            if (candidates.Count > 1 && selected is not null)
-                Diagnose("awt.granny.companion-precedence", $"Texture '{name}' has {candidates.Count} candidates. The existing direct-png/root/recursive precedence selected one; exact consumed occurrence and hash are retained.");
+            if (candidates.Length > 1 && selected is not null)
+                Diagnose("awt.granny.companion-precedence", $"Texture '{name}' has {candidates.Length} candidates. The existing direct-png/root/recursive precedence selected one; exact consumed occurrence and hash are retained.");
         }
         if (selected is null && allowSiblingFallback && sibling is not null)
         {
@@ -88,7 +88,7 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
     }
 
     /// <summary>Indexes eligible loose-image metadata once, excluding unrelated actor portraits while preserving source identity.</summary>
-    private IReadOnlyList<ModelSourceItem> LooseCandidates(string stem)
+    private ModelSourceItem[] LooseCandidates(string stem)
     {
         _loose ??= IndexLooseAsync().AsTask().GetAwaiter().GetResult();
         var candidates = _loose.Where(item => string.Equals(GrannyTextureLibrary.SourceStem(item.Reference.Path), stem,

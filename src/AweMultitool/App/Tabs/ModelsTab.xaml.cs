@@ -465,7 +465,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
         else
         {
-            var info = GrannyModelLoader.Inspect(filePath);
+            var info = GrannyModelLoader.Inspect(filePath, CancellationToken.None);
             if (!info.HasModel)
             {
                 throw new InvalidDataException($"{Path.GetFileName(filePath)} does not contain a renderable model.");
@@ -1170,7 +1170,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 return;
             }
 
-            if (GrannyModelLoader.Inspect(filePath).IsGranny2 != (entry.Source == ModelSource.Granny2))
+            if (GrannyModelLoader.Inspect(filePath, CancellationToken.None).IsGranny2 != (entry.Source == ModelSource.Granny2))
             {
                 throw new InvalidDataException("The animation must use the same Granny generation as the selected model.");
             }

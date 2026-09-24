@@ -11,6 +11,7 @@ using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Formats.Omt;
 using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Localization;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -313,6 +314,8 @@ public static class CaptureCommand
         }
 
         AnsiConsole.MarkupLine($"[grey]{Markup.Escape(source.Detail)}[/]");
+        WriteDiagnostics(source.SharedScene?.Diagnostics ?? source.Document?.Diagnostics ?? [],
+            Console.Error, SharedStrings.Create(), cancellationToken);
 
         var pose = cameraX is { } x && cameraY is { } y && cameraZ is { } z
             ? new CapturePose(x, y, z, yaw, pitch, fov)
@@ -399,6 +402,29 @@ public static class CaptureCommand
         {
             standardError.WriteLine($"Capture failed: {exception}");
             return 1;
+        }
+    }
+
+    /// <summary>Reports retained source limitations before either capture backend renders its available content.</summary>
+    /// <param name="diagnostics">Warnings from the prepared source, in their original order.</param>
+    /// <param name="destination">Borrowed diagnostic output; ordinary capture output and exit codes are unchanged.</param>
+    /// <param name="strings">The display catalog also used by the shared native diagnostic controls.</param>
+    /// <param name="cancellationToken">Cancels between messages and before each write.</param>
+    /// <exception cref="OperationCanceledException">The capture has been canceled.</exception>
+    /// <exception cref="IOException">The diagnostic output cannot be written.</exception>
+    internal static void WriteDiagnostics(IReadOnlyList<SceneDiagnostic> diagnostics, TextWriter destination,
+        IStringCatalog strings, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(diagnostics);
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentNullException.ThrowIfNull(strings);
+        cancellationToken.ThrowIfCancellationRequested();
+        foreach (var diagnostic in diagnostics)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var message = diagnostic.Message.Resolve(strings);
+            cancellationToken.ThrowIfCancellationRequested();
+            destination.WriteLine($"[{diagnostic.Code}] {message}");
         }
     }
 

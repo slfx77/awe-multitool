@@ -1,11 +1,53 @@
 using System.Buffers.Binary;
 using System.CommandLine;
 using AweMultitool.CLI;
+using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Tests.CLI;
 
 public sealed class CaptureCommandTests
 {
+    /// <summary>A successful geometry capture still reports unsupported source content without interpreting source text as markup.</summary>
+    [Fact]
+    public void CaptureReportsRetainedTextureLimitationAndPreservesSuccess()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var diagnostic = new SceneDiagnostic("granny.texture.unsupported-encoding",
+            DocumentText.Resource("SceneDiagnostics.TextureUnavailable", DocumentText.Raw("body[0].bmp"),
+                DocumentText.Resource("SceneDiagnostics.Encoding", "Granny 2", 3, 0)));
+        var strings = SharedStrings.Create();
+
+        CaptureCommand.WriteDiagnostics([diagnostic], error, strings, TestContext.Current.CancellationToken);
+        var captured = false;
+        var exitCode = CaptureCommand.ExecuteNativeCapture(() => captured = true, "capture.png", output, error);
+
+        Assert.True(captured);
+        Assert.Equal(0, exitCode);
+        Assert.Contains("Captured ", output.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("unsupported-encoding", output.ToString(), StringComparison.Ordinal);
+        Assert.Equal($"[{diagnostic.Code}] {diagnostic.Message.Resolve(strings)}{Environment.NewLine}", error.ToString());
+        Assert.Contains("body[0].bmp", error.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Granny 2 encoding 3", error.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>No source diagnostics produces no extra output; canceled requests do not publish stale warnings.</summary>
+    [Fact]
+    public void CaptureDiagnosticsHonorEmptyInputAndCancellation()
+    {
+        using var error = new StringWriter();
+        var strings = SharedStrings.Create();
+        CaptureCommand.WriteDiagnostics([], error, strings, TestContext.Current.CancellationToken);
+        Assert.Empty(error.ToString());
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        Assert.Throws<OperationCanceledException>(() => CaptureCommand.WriteDiagnostics(
+            [new SceneDiagnostic("unsupported", DocumentText.Raw("missing texture"))], error, strings, cancellation.Token));
+        Assert.Empty(error.ToString());
+    }
+
     /// <summary>Once native work starts, output and retirement failures remain command failures without a second renderer.</summary>
     /// <param name="retirementFailure">Whether the failure comes from owner retirement instead of the output writer.</param>
     [Theory]

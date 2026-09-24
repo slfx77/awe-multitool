@@ -100,7 +100,7 @@ internal sealed class OmtAppearanceMetadata
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentOutOfRangeException.ThrowIfNegative(directoryOrdinal);
         ArgumentOutOfRangeException.ThrowIfNegative(materialIndex);
-        if (imageIndex is { } image) ArgumentOutOfRangeException.ThrowIfNegative(image, nameof(imageIndex));
+        if (imageIndex is < 0) throw new ArgumentOutOfRangeException(nameof(imageIndex));
         token.ThrowIfCancellationRequested();
         CheckIdentityCapacity(material.Name, entry);
         const int length = 69;

@@ -18,6 +18,7 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 public sealed class OmtModelAppearanceBuilderTests
 {
     private const string SourceIdentity = "fixture:source-generation-17/container-occurrence-3";
+    private static readonly int[] Triangle = [0, 1, 2];
 
     /// <summary>Direct preparation preserves geometry, alpha, UV wrapping and decoded pixels without an interchange round trip.</summary>
     /// <param name="textured">Whether the referenced canvas remains in the container.</param>
@@ -48,7 +49,7 @@ public sealed class OmtModelAppearanceBuilderTests
         Assert.Null(actual.Nodes[2].MeshIndex);
         Assert.Null(actual.Nodes[3].MeshIndex);
         var primitive = Assert.Single(actual.Meshes[0].Primitives);
-        Assert.Equal(new[] { 0, 1, 2 }, primitive.Indices);
+        Assert.Equal(Triangle, primitive.Indices);
         Assert.Equal(new Vector3(1, 2, -6), primitive.Vertices[0].Position);
         Assert.Equal(Vector3.UnitZ, primitive.Vertices[0].Normal);
         Assert.Equal(Vector2.Zero, primitive.Vertices[0].TexCoord);
@@ -236,12 +237,15 @@ public sealed class OmtModelAppearanceBuilderTests
         using var fixture = new OmtThumbnailFixture();
         using var source = Open(fixture, OmtNativePreviewAdmissionTests.Container(fixture.Payload));
         using var peer = OmSceneSource.Open(source.Path, cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Throws<ArgumentException>(() => OmtModelAppearanceBuilder.BuildShape(source, peer.Entries[0], "foreign"));
+        Assert.Throws<ArgumentException>(() => OmtModelAppearanceBuilder.BuildShape(source, peer.Entries[0], "foreign",
+            cancellationToken: TestContext.Current.CancellationToken));
         var entry = source.Entries[0];
         var copied = new ArchiveEntry { Name = entry.Name, Directory = entry.Directory, Id = entry.Id,
             Offset = entry.Offset, Size = entry.Size };
-        Assert.Throws<ArgumentException>(() => OmtModelAppearanceBuilder.BuildShape(source, copied, "copied"));
-        Assert.Single(OmtModelAppearanceBuilder.BuildShape(source, entry, "valid").Meshes);
+        Assert.Throws<ArgumentException>(() => OmtModelAppearanceBuilder.BuildShape(source, copied, "copied",
+            cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Single(OmtModelAppearanceBuilder.BuildShape(source, entry, "valid",
+            cancellationToken: TestContext.Current.CancellationToken).Meshes);
         using var cursor = source.OpenRead(entry, TestContext.Current.CancellationToken);
         Assert.True(cursor.CanRead);
     }

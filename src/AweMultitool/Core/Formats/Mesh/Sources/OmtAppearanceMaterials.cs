@@ -31,8 +31,12 @@ internal sealed class OmtAppearanceMaterials
         foreach (var entry in source.Entries)
         {
             token.ThrowIfCancellationRequested();
-            var entries = entry.Directory == OmtFile.MaterialType ? _materialEntries :
-                entry.Directory == OmtFile.CanvasType ? _canvasEntries : null;
+            var entries = entry.Directory switch
+            {
+                OmtFile.MaterialType => _materialEntries,
+                OmtFile.CanvasType => _canvasEntries,
+                _ => null
+            };
             if (entries is not null && !entries.TryAdd(entry.Id, entry)) entries[entry.Id] = null;
         }
     }

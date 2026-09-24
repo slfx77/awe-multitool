@@ -1357,11 +1357,13 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             entry.ChunkId, includeCollision, animateOwnAnimation, animationPath, OmtDirectoryOrdinal: entry.OmtDirectoryOrdinal);
         RefreshModelThumbnail(entry, presentationRequest);
 
-        _lastStem = entry.Source == ModelSource.Ase
-            ? Path.GetFileNameWithoutExtension(path)
-            : entry.Source == ModelSource.Shape && entry.OmtDirectoryOrdinal is { } shapeOrdinal
-                ? $"{Path.GetFileNameWithoutExtension(path)}.shape-{shapeOrdinal.ToString(CultureInfo.InvariantCulture)}"
-                : entry.DisplayName;
+        _lastStem = entry.Source switch
+        {
+            ModelSource.Ase => Path.GetFileNameWithoutExtension(path),
+            ModelSource.Shape when entry.OmtDirectoryOrdinal is { } shapeOrdinal =>
+                $"{Path.GetFileNameWithoutExtension(path)}.shape-{shapeOrdinal.ToString(CultureInfo.InvariantCulture)}",
+            _ => entry.DisplayName
+        };
         var textureSourcePath = entry.Source == ModelSource.Ase ? path : entry.Path;
         _lastTextureRelativeSource = GrannyExportLayout.RelativeSourcePath(
             textureSourcePath, _modelRoot);

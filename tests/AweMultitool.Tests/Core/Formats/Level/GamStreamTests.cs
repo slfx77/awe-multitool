@@ -58,7 +58,7 @@ public sealed class GamStreamTests
 
         var actual = GamFile.Parse(stream, payload.Length + 2L, "embedded", TestContext.Current.CancellationToken);
 
-        AssertEquivalent(GamFile.Parse(payload, "embedded"), actual);
+        AssertEquivalent(GamFile.Parse(payload, "embedded", TestContext.Current.CancellationToken), actual);
         Assert.Equal(payload.Length, actual.BytesConsumed);
         Assert.Equal(payload.Length, stream.BytesRead);
         Assert.InRange(stream.LargestReadRequest, 1, 16 * 1024);
@@ -85,7 +85,8 @@ public sealed class GamStreamTests
         for (var length = 0; length < valid.Length; length++) malformed.Add(valid[..length]);
         foreach (var payload in malformed)
         {
-            var expected = Assert.Throws<InvalidDataException>(() => GamFile.Parse(payload, "malformed"));
+            var expected = Assert.Throws<InvalidDataException>(() => GamFile.Parse(payload, "malformed",
+                TestContext.Current.CancellationToken));
             using var stream = new GamReadProbeStream(payload, maximumRead: 2);
             var actual = Assert.Throws<InvalidDataException>(() => GamFile.Parse(stream, payload.Length,
                 "malformed", TestContext.Current.CancellationToken));
@@ -127,7 +128,7 @@ public sealed class GamStreamTests
         else Assert.InRange(stream.BytesRead, 1, bytes.Length - 1);
         Assert.ThrowsAny<OperationCanceledException>(() => GamFile.Parse(bytes, "canceled", cancellation.Token));
         using var retry = new GamReadProbeStream(bytes, maximumRead: 3);
-        AssertEquivalent(GamFile.Parse(bytes), GamFile.Parse(retry, bytes.Length,
+        AssertEquivalent(GamFile.Parse(bytes, "level", TestContext.Current.CancellationToken), GamFile.Parse(retry, bytes.Length,
             cancellationToken: TestContext.Current.CancellationToken));
     }
 
@@ -136,21 +137,25 @@ public sealed class GamStreamTests
     public void LimitsRejectDeclaredSizesAndCountsBeforePayloadReads()
     {
         using var empty = new GamReadProbeStream([]);
-        Assert.Throws<ArgumentOutOfRangeException>(() => GamFile.Parse(empty, -1));
-        Assert.Throws<InvalidDataException>(() => GamFile.Parse(empty, GamFile.MaximumInputBytes + 1L));
+        Assert.Throws<ArgumentOutOfRangeException>(() => GamFile.Parse(empty, -1,
+            cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => GamFile.Parse(empty, GamFile.MaximumInputBytes + 1L,
+            cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(0, empty.BytesRead);
         Assert.False(empty.IsDisposed);
 
         byte[] header = [.. "LEV1"u8, 0, 0, 0, 0];
         BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4), checked((uint)GamFile.MaximumObjects + 1u));
         using var objects = new GamReadProbeStream(header);
-        Assert.Throws<InvalidDataException>(() => GamFile.Parse(objects, GamFile.MaximumInputBytes));
+        Assert.Throws<InvalidDataException>(() => GamFile.Parse(objects, GamFile.MaximumInputBytes,
+            cancellationToken: TestContext.Current.CancellationToken));
         Assert.InRange(objects.BytesRead, 0, 8);
 
         var propertiesHeader = CreateLevel([]);
         BinaryPrimitives.WriteUInt32BigEndian(propertiesHeader.AsSpan(12), 1025);
         using var properties = new GamReadProbeStream(propertiesHeader);
-        Assert.Throws<InvalidDataException>(() => GamFile.Parse(properties, GamFile.MaximumInputBytes));
+        Assert.Throws<InvalidDataException>(() => GamFile.Parse(properties, GamFile.MaximumInputBytes,
+            cancellationToken: TestContext.Current.CancellationToken));
         Assert.InRange(properties.BytesRead, 0, 16);
         Assert.False(properties.IsDisposed);
     }
@@ -168,10 +173,11 @@ public sealed class GamStreamTests
         var path = Path.Combine(directory.Root, "fixture.gam");
         var payload = outcome == 1 ? AllKinds()[..^1] : AllKinds();
         File.WriteAllBytes(path, payload);
-        if (outcome == 1) Assert.Throws<InvalidDataException>(() => GamFile.ParseFile(path, "malformed"));
+        if (outcome == 1) Assert.Throws<InvalidDataException>(() => GamFile.ParseFile(path, "malformed",
+            TestContext.Current.CancellationToken));
         else if (outcome == 2) Assert.ThrowsAny<OperationCanceledException>(() =>
             GamFile.ParseFile(path, cancellationToken: new CancellationToken(canceled: true)));
-        else AssertEquivalent(GamFile.Parse(payload), GamFile.ParseFile(path,
+        else AssertEquivalent(GamFile.Parse(payload, "level", TestContext.Current.CancellationToken), GamFile.ParseFile(path,
             cancellationToken: TestContext.Current.CancellationToken));
 
         using var exclusive = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);

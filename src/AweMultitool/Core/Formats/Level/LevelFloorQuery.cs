@@ -112,10 +112,9 @@ internal sealed class LevelFloorQuery
     /// <exception cref="NotSupportedException">Adding a triangle would exceed the caller's memory ceiling.</exception>
     private void Append(OmShape shape, List<(Vector3 A, Vector3 B, Vector3 C)> triangles, CancellationToken token)
     {
-        foreach (var polygon in shape.Polygons)
+        foreach (var corners in shape.Polygons.Select(static polygon => polygon.Vertices))
         {
             token.ThrowIfCancellationRequested();
-            var corners = polygon.Vertices;
             for (var index = 1; index + 1 < corners.Length; index++)
             {
                 if ((index & 1023) == 0) token.ThrowIfCancellationRequested();

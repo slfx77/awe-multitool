@@ -107,7 +107,7 @@ public sealed class OmtModelSourceReaderTests
         var primitive = Assert.Single(Assert.Single(glb.LogicalMeshes).Primitives);
         var positions = primitive.GetVertexAccessor("POSITION").AsVector3Array();
         Assert.Equal(new Vector3(1, 2, 6), positions[0]);
-        var instance = Assert.Single(glb.LogicalNodes.Where(node => node.Mesh is not null));
+        var instance = Assert.Single(glb.LogicalNodes, node => node.Mesh is not null);
         var worldPosition = Vector3.Transform(positions[0], instance.WorldMatrix);
         Assert.True(Vector3.Distance(new Vector3(.01f, .02f, -.06f), worldPosition) < 1e-6f);
         var image = Assert.Single(glb.LogicalImages);

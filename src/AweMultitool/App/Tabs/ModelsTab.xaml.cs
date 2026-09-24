@@ -1726,7 +1726,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="sender">Export button.</param><param name="e">Click event.</param>
     private void ExportGlb_Click(object sender, RoutedEventArgs e) => BeginExport(ExportGlbAsync);
 
-    /// <summary>Captures the original selected ASE file and common writer choices before the destination picker.</summary>
+    /// <summary>Captures the original selected model and common writer choices before the destination picker.</summary>
     private void ConvertSource_Click(object sender, RoutedEventArgs e) => BeginExport(ConvertSourceAsync);
 
     /// <summary>Runs direct conversion through the existing pane job while retaining the original source across navigation.</summary>

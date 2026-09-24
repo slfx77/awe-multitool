@@ -124,21 +124,25 @@ public sealed class OmMaterialSourceTests
         for (var length = 0; length < complete.Length; length++)
         {
             var truncated = complete.AsMemory(0, length);
-            Assert.Throws<InvalidDataException>(() => OmMaterialFile.ParseSource(truncated.Span));
+            Assert.Throws<InvalidDataException>(() => OmMaterialFile.ParseSource(truncated.Span,
+                cancellationToken: TestContext.Current.CancellationToken));
         }
         Assert.Equal(52, OmMaterialFile.Parse(complete.AsSpan(0, 50)).BytesConsumed);
 
         byte[] unknownType = [0, 1, 0, 3];
-        Assert.Throws<NotSupportedException>(() => OmMaterialFile.ParseSource(unknownType));
+        Assert.Throws<NotSupportedException>(() => OmMaterialFile.ParseSource(unknownType,
+            cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(3, OmMaterialFile.Parse(unknownType).MaterialType);
         Assert.Equal(6, OmMaterialFile.Parse(unknownType).BytesConsumed);
         var unknownRevision = Material(0, 0);
         BinaryPrimitives.WriteInt16BigEndian(unknownRevision, 0);
-        Assert.Throws<NotSupportedException>(() => OmMaterialFile.ParseSource(unknownRevision));
+        Assert.Throws<NotSupportedException>(() => OmMaterialFile.ParseSource(unknownRevision,
+            cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(0, OmMaterialFile.Parse(unknownRevision).Version);
 
         var oversized = new byte[OmMaterialFile.MaximumSourcePayloadBytes + 1];
-        Assert.Throws<InvalidDataException>(() => OmMaterialFile.ParseSource(oversized));
+        Assert.Throws<InvalidDataException>(() => OmMaterialFile.ParseSource(oversized,
+            cancellationToken: TestContext.Current.CancellationToken));
     }
 
     /// <summary>Borrowed streams remain open at their incoming offset after success, malformed data and cancellation.</summary>
@@ -156,7 +160,8 @@ public sealed class OmMaterialSourceTests
         Assert.True(stream.CanRead);
         Assert.Equal(payload.Length, Assert.IsType<OmMaterialSource>(parsed.Source).PayloadLength);
         using var malformed = new MemoryStream(prefixed[..(3 + 51)], writable: false) { Position = 3 };
-        Assert.Throws<InvalidDataException>(() => OmMaterialFile.ParseSource(malformed));
+        Assert.Throws<InvalidDataException>(() => OmMaterialFile.ParseSource(malformed,
+            cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(3, malformed.Position);
         Assert.True(malformed.CanRead);
         using var canceled = new CancellationTokenSource();
@@ -179,7 +184,9 @@ public sealed class OmMaterialSourceTests
     private static byte[] Material(short type, uint alphaBits, ushort contain = 0, ushort filled = 0,
         bool extendedTrailer = false)
     {
-        var fields = type == 0 ? 16 : type == 1 ? 36 : 40 + (contain == 1 ? filled == 0 ? 2 : 10 : 0);
+        var fields = type switch { 0 => 16, 1 => 36, _ => 40 };
+        if (type is not (0 or 1) && contain == 1)
+            fields += filled == 0 ? 2 : 10;
         var bytes = new byte[fields + 2 + (extendedTrailer ? 3 : 0)];
         BinaryPrimitives.WriteInt16BigEndian(bytes, 1);
         BinaryPrimitives.WriteInt16BigEndian(bytes.AsSpan(2), type);

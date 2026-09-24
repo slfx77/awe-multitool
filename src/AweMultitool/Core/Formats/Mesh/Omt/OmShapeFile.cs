@@ -104,6 +104,8 @@ public static class OmShapeFile
     private static OmShape ParseSourceCore(BorrowedBinaryReader payload, string name, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (payload.Length < 8)
+            throw new InvalidDataException($"'{name}': the shape signature and revision are truncated.");
         if (payload.Length > MaximumSourceBytes)
             throw new NotSupportedException($"'{name}': the exact shape extent exceeds 256 MiB.");
         try { return ParseCore(payload, name, true, cancellationToken); }
@@ -185,7 +187,8 @@ public static class OmShapeFile
         var polygonCount = ReadInt32(payload, p);
         p += 4;
         // Strict revision two requires at least three 16-byte corners, a 22-byte header and a 14-byte tail.
-        var minimumPolygonSize = retainSource ? 84 : version > 0 ? 36 : 28;
+        var minimumPolygonSize = version > 0 ? 36 : 28;
+        if (retainSource) minimumPolygonSize = 84;
         if (polygonCount < 0 || !BigEndian.IsRangeWithin(p, (long)polygonCount * minimumPolygonSize, payload.Length))
             throw new InvalidDataException($"'{name}': {polygonCount} polygons do not fit in the chunk.");
         if (retainSource) RequireCount(polygonCount, name, "polygons");
@@ -482,11 +485,11 @@ public static class OmShapeFile
             if (!IsFinite(normal)) nonFinite++;
             else if (normal == Vector3.Zero) zero++;
         }
-        foreach (var polygon in polygons)
+        foreach (var normal in polygons.Select(polygon => polygon.Normal))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!IsFinite(polygon.Normal)) nonFiniteFaces++;
-            else if (polygon.Normal == Vector3.Zero) zeroFaces++;
+            if (!IsFinite(normal)) nonFiniteFaces++;
+            else if (normal == Vector3.Zero) zeroFaces++;
         }
         return new(nonFinite, zero, nonFiniteFaces, zeroFaces);
     }

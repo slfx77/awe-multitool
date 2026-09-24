@@ -64,7 +64,7 @@ public sealed class AseModelSourceReaderTests
             .Select(state => JsonNode.Parse(state.PayloadJson)!)
             .Where(node => node["tag"]!.GetValue<string>() == "*UNKNOWN_FIELD")
             .Select(node => node["values"]!.GetValue<string>()).ToArray();
-        Assert.Equal(new[] { "\"first value\"", "\"second value\"" }, values);
+        Assert.Equal(["\"first value\"", "\"second value\""], values);
         Assert.Equal(baseline.Document.Meshes[0].Primitives[0].Vertices,
             extended.Document.Meshes[0].Primitives[0].Vertices);
     }
@@ -84,7 +84,7 @@ public sealed class AseModelSourceReaderTests
         Assert.Equal(first.Reference, result.Coverage.Source);
         Assert.Equal(first.Reference.ToString(), result.Document.SourceIdentity);
         Assert.NotEqual(result.Document.SourceIdentity, other.Document.SourceIdentity);
-        var raw = Assert.Single(result.Document.NativeStates.Where(state => state.Kind == "awt.ase.raw"));
+        var raw = Assert.Single(result.Document.NativeStates, state => state.Kind == "awt.ase.raw");
         Assert.Equal(firstBytes, raw.CopyRawContent());
         Assert.Equal(first.Reference, raw.SourceLocation!.AssetReference);
         Assert.Equal(new[] { first.Reference, second.Reference }, source.Opened.Select(item => item.Reference));
@@ -102,16 +102,16 @@ public sealed class AseModelSourceReaderTests
             *GEOMOBJECT { *NODE_NAME "same" }
             """));
         var result = await ReadAsync(source, entry);
-        Assert.Equal(new[] { "same", "Bip01", "same" }, result.Document.Nodes.Select(node => node.Name));
+        Assert.Equal(["same", "Bip01", "same"], result.Document.Nodes.Select(node => node.Name));
         Assert.Null(result.Document.Nodes[1].MeshIndex);
         Assert.Null(result.Document.Nodes[2].MeshIndex);
         Assert.All(result.Document.Nodes, node => Assert.Equal(Matrix4x4.Identity, node.LocalTransform));
         var primitive = Assert.Single(Assert.Single(result.Document.Meshes).Primitives);
         Assert.Equal(4, primitive.PointIndices!.PointCount);
-        Assert.Equal(new[] { 0, 1, 2 }, primitive.PointIndices.Values);
+        Assert.Equal([0, 1, 2], primitive.PointIndices.Values);
         Assert.Equal(new Vector3(2, 3, 4), primitive.Vertices[0].Position);
         Assert.Equal(new Vector3(0, 3, 0), primitive.Vertices[0].Normal);
-        Assert.Equal(4, Assert.Single(primitive.Attributes.Where(attribute => attribute.Name == "ase.points")).Count);
+        Assert.Equal(4, Assert.Single(primitive.Attributes, attribute => attribute.Name == "ase.points").Count);
         Assert.Equal(Vector3.UnitZ, result.Document.SourceBasis!.Up);
         Assert.False(result.Document.SourceBasis.NormalizedByReader);
     }
@@ -159,7 +159,7 @@ public sealed class AseModelSourceReaderTests
         var metadata = await ReadAsync(source, entry);
         var full = await ReadAsync(source, entry, detail: ModelNativeDetail.Full);
         Assert.DoesNotContain(metadata.Document.NativeStates, state => state.Kind == "awt.ase.raw");
-        var raw = Assert.Single(full.Document.NativeStates.Where(state => state.Kind == "awt.ase.raw"));
+        var raw = Assert.Single(full.Document.NativeStates, state => state.Kind == "awt.ase.raw");
         Assert.True(raw.HasRawContent);
         Assert.Equal(bytes, raw.CopyRawContent());
         Assert.Equal(metadata.Coverage.TotalCount, full.Coverage.TotalCount);

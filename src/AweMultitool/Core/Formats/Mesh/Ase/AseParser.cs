@@ -710,7 +710,12 @@ public static class AseParser
                         var found = -1;
                         for (var slot = 0; slot < 3; slot++)
                         {
-                            var point = slot == 0 ? face.A : slot == 1 ? face.B : face.C;
+                            var point = slot switch
+                            {
+                                0 => face.A,
+                                1 => face.B,
+                                _ => face.C
+                            };
                             if ((matchedCorners & (1 << slot)) == 0 && point == vertexIndex) { found = slot; break; }
                         }
                         reader.Require(found >= 0, "Corner normal vertex identities must cover their face's vertices exactly.");
@@ -796,11 +801,13 @@ public static class AseParser
             RequireIndex(reader, item.MaterialRef, materials.Count, "object material");
             var material = materials[item.MaterialRef];
             foreach (var frame in item.Frames)
-            foreach (var face in frame.Faces)
             {
-                reader.CheckCancellation();
-                RequireIndex(reader, face.MaterialId, material.SubMaterials.Count == 0 ? 1 : material.SubMaterials.Count,
-                    "face submaterial");
+                foreach (var face in frame.Faces)
+                {
+                    reader.CheckCancellation();
+                    RequireIndex(reader, face.MaterialId, material.SubMaterials.Count == 0 ? 1 : material.SubMaterials.Count,
+                        "face submaterial");
+                }
             }
         }
     }

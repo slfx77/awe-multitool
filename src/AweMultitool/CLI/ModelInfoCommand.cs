@@ -74,7 +74,7 @@ public static class ModelInfoCommand
             {
                 using var writer = new Utf8JsonWriter(jsonOutput, new JsonWriterOptions { Indented = true });
                 ModelInfoJsonFormatter.Write(writer, result, verbose, outputToken);
-                writer.Flush();
+                await writer.FlushAsync(outputToken).ConfigureAwait(false);
             }
             else
             {

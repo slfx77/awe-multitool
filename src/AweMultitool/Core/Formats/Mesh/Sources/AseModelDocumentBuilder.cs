@@ -189,7 +189,7 @@ public static class AseModelDocumentBuilder
 
     /// <summary>Resolves exact material-list ordinals without the legacy out-of-range submaterial fallback.</summary>
     private static int? ResolveMaterial(IReadOnlyList<AseMaterial> materials, int materialRef, int materialId,
-        IReadOnlyDictionary<string, int> indices)
+        Dictionary<string, int> indices)
     {
         if (materialRef == -1) return null;
         var material = materials[materialRef];
@@ -348,11 +348,11 @@ public static class AseModelDocumentBuilder
     private static void ValidateBudget(AseScene scene, CancellationToken cancellationToken)
     {
         long bytes = 0;
-        foreach (var obj in scene.Objects)
+        foreach (var frames in scene.Objects.Select(static obj => obj.Frames))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            bytes = checked(bytes + 4L * obj.Frames.Count * obj.Frames.Count);
-            foreach (var frame in obj.Frames)
+            bytes = checked(bytes + 4L * frames.Count * frames.Count);
+            foreach (var frame in frames)
             {
                 bytes = checked(bytes + 12L * frame.Vertices.Length + 240L * frame.Faces.Length);
                 if (bytes > MaximumGeometryBytes)
@@ -404,17 +404,6 @@ public static class AseModelDocumentBuilder
         return bytes;
     }
 
-    /// <summary>Retains one complete source vector table without assigning unused rows to a false geometry domain.</summary>
-    private static void AddFrameVectors(List<SceneNativeState> native, SceneElementRef target, string kind,
-        int frameIndex, ReadOnlySpan<Vector3> values)
-    {
-        if (values.Length == 0) return;
-        native.Add(new SceneNativeState(target, kind, 1, new JsonObject
-        {
-            ["frameIndex"] = frameIndex, ["count"] = values.Length, ["encoding"] = "float32-le-xyz"
-        }.ToJsonString(), rawBytes: Encode(values)));
-    }
-
     /// <summary>Encodes vectors without coordinate changes and rejects nonfinite source components.</summary>
     private static byte[] Encode(ReadOnlySpan<Vector3> values)
     {
@@ -429,6 +418,17 @@ public static class AseModelDocumentBuilder
             BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(index * 12 + 8), value.Z);
         }
         return bytes;
+    }
+
+    /// <summary>Retains one complete source vector table without assigning unused rows to a false geometry domain.</summary>
+    private static void AddFrameVectors(List<SceneNativeState> native, SceneElementRef target, string kind,
+        int frameIndex, ReadOnlySpan<Vector3> values)
+    {
+        if (values.Length == 0) return;
+        native.Add(new SceneNativeState(target, kind, 1, new JsonObject
+        {
+            ["frameIndex"] = frameIndex, ["count"] = values.Length, ["encoding"] = "float32-le-xyz"
+        }.ToJsonString(), rawBytes: Encode(values)));
     }
 
     /// <summary>Creates source-index JSON without reflection-based serialization or mutable shared nodes.</summary>

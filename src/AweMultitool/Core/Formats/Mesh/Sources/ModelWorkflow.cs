@@ -26,14 +26,6 @@ public static class ModelWorkflow
         new ModelInfoOperation(CreateReaders(), CreateWriters(), ModelProcessMemoryObserver.CreateGate())
             .ExecuteAsync(request, cancellationToken);
 
-    /// <summary>Converts existing retained inputs through one shared registry and serial executable operation.</summary>
-    public static Task<ModelConvertResult> ConvertAsync(ModelConvertRequest request, CancellationToken cancellationToken = default)
-    {
-        var writers = CreateWriters();
-        return new ModelConvertOperation(new ModelOutputPlanner(CreateReaders(), writers), writers,
-            ModelProcessMemoryObserver.CreateGate()).ExecuteAsync(request, cancellationToken);
-    }
-
     /// <summary>Inspects one named loose file while retaining its containing folder and encoded companions.</summary>
     /// <param name="input">An existing file; directory and archive expansion are separate adapter work.</param>
     /// <param name="sourceMetersPerUnit">Optional explicit physical-scale assumption; absent inspection units remain unknown.</param>
@@ -48,6 +40,14 @@ public static class ModelWorkflow
             EstimateMemory, appOptions: Options(sourceMetersPerUnit)), cancellationToken).ConfigureAwait(false);
         await RetireAsync(result.UnretiredInput, result.UnretiredCache).ConfigureAwait(false);
         return result;
+    }
+
+    /// <summary>Converts existing retained inputs through one shared registry and serial executable operation.</summary>
+    public static Task<ModelConvertResult> ConvertAsync(ModelConvertRequest request, CancellationToken cancellationToken = default)
+    {
+        var writers = CreateWriters();
+        return new ModelConvertOperation(new ModelOutputPlanner(CreateReaders(), writers), writers,
+            ModelProcessMemoryObserver.CreateGate()).ExecuteAsync(request, cancellationToken);
     }
 
     /// <summary>Converts one loose file with Shared skip, overwrite, exact destination and failure semantics.</summary>
@@ -88,7 +88,7 @@ public static class ModelWorkflow
     }
 
     /// <summary>Validates and serializes the explicit reader option independently of writer output scaling.</summary>
-    private static IReadOnlyDictionary<string, string> Options(double? factor)
+    private static Dictionary<string, string> Options(double? factor)
     {
         if (factor is null) return new Dictionary<string, string>();
         if (!double.IsFinite(factor.Value) || factor.Value <= 0)

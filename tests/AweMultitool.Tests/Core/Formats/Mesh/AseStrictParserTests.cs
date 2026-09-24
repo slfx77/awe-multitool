@@ -78,12 +78,8 @@ public sealed class AseStrictParserTests
     [InlineData("*MESH_TFACE 0 0 1 2", "*MESH_TFACE 0 0 1 4")]
     [InlineData("*TIMEVALUE 0", "*TIMEVALUE invalid")]
     [InlineData("*TIMEVALUE 0", "")]
-    public void StrictIndexedDomainsRejectLossyFallbacks(string before, string after)
-    {
-        var text = Scene(Object("mesh", Mesh(0))).Replace(before, after, StringComparison.Ordinal);
-
-        Assert.Throws<InvalidDataException>(() => Parse(text));
-    }
+    public void StrictIndexedDomainsRejectLossyFallbacks(string before, string after) =>
+        AssertMalformedMeshReplacement(before, after);
 
     /// <summary>Authored normal blocks cannot vanish after incomplete, duplicate or unrelated vertex declarations.</summary>
     /// <param name="before">The valid normal record.</param>
@@ -93,12 +89,8 @@ public sealed class AseStrictParserTests
     [InlineData("*MESH_VERTEXNORMAL 1 0 0 4", "*MESH_VERTEXNORMAL 0 0 0 4")]
     [InlineData("*MESH_VERTEXNORMAL 1 0 0 4", "*MESH_VERTEXNORMAL 3 0 0 4")]
     [InlineData("*MESH_FACENORMAL 0 0 0 2", "*MESH_FACENORMAL 1 0 0 2")]
-    public void StrictNormalsRejectIncompleteOrForeignCornerDomains(string before, string after)
-    {
-        var text = Scene(Object("mesh", Mesh(0))).Replace(before, after, StringComparison.Ordinal);
-
-        Assert.Throws<InvalidDataException>(() => Parse(text));
-    }
+    public void StrictNormalsRejectIncompleteOrForeignCornerDomains(string before, string after) =>
+        AssertMalformedMeshReplacement(before, after);
 
     /// <summary>Material counts and references are validated instead of relying on list-order fallback.</summary>
     /// <param name="before">The valid declaration.</param>
@@ -108,7 +100,13 @@ public sealed class AseStrictParserTests
     [InlineData("*MATERIAL_COUNT 1", "*MATERIAL_COUNT bad")]
     [InlineData("*MATERIAL_REF 0", "*MATERIAL_REF 1")]
     [InlineData("*MESH_MTLID 0", "*MESH_MTLID 1")]
-    public void StrictMaterialDomainsRejectMissingOrForeignSlots(string before, string after)
+    public void StrictMaterialDomainsRejectMissingOrForeignSlots(string before, string after) =>
+        AssertMalformedMeshReplacement(before, after);
+
+    /// <summary>Replaces a declared source fragment and requires strict parsing to report malformed data.</summary>
+    /// <param name="before">The complete valid fixture fragment to replace.</param>
+    /// <param name="after">The malformed replacement from the theory's source-domain case.</param>
+    private static void AssertMalformedMeshReplacement(string before, string after)
     {
         var text = Scene(Object("mesh", Mesh(0))).Replace(before, after, StringComparison.Ordinal);
 

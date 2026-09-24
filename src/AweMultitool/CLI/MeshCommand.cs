@@ -62,6 +62,7 @@ public static class MeshCommand
         command.Subcommands.Add(ModelValidateCommand.Create());
         command.Subcommands.Add(ModelFidelityCommand.Create());
         command.Subcommands.Add(ModelConvertCommand.Create());
+        command.Subcommands.Add(ModelPackageCommand.Create());
 
         command.SetAction((parseResult, cancellationToken) => Task.FromResult(Execute(
             parseResult.GetValue(inputArgument)!,

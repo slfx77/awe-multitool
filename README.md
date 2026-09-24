@@ -121,6 +121,20 @@ AweMultitool granny  model.grn --animate --textures png -o glb
 AweMultitool granny  model.gr2 --animation idle.gr2 --textures png -o glb
 ```
 
+`mesh package` prepares a Blender import ZIP from an original ASE, selected OMT
+shape, or Granny model without locating or launching Blender. Declare physical
+source units explicitly; `--scale` defaults to one and existing packages are
+skipped unless `--overwrite` is supplied:
+
+```text
+AweMultitool mesh package character.ASE character.zip --source-meters-per-unit 0.01
+AweMultitool mesh package game/models/body.gr2 body.zip --source-root game --source-meters-per-unit 1 --granny-animation-source ./clips/idle.gr2
+```
+
+Package creation retains the writer's planned fidelity rows. It does not establish
+a completed `.blend` conversion or rendered parity. See the [shared package
+workflow](docs/model-package-workflow.md) for source selection and output behavior.
+
 Recursive Granny export preserves each source's relative directory. Decoded textures carry a stable
 one-based export ordinal. Granny 2 raw, S3TC and both Bink texture revisions decode through managed
 code, including authored mips; unsupported encodings retain their reflected slots and explicit

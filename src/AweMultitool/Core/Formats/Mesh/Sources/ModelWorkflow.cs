@@ -7,6 +7,7 @@ using Slfx77.Multitool.Core.Models.Export;
 using Slfx77.Multitool.Core.Models.Inspection;
 using Slfx77.Multitool.Core.Models.Sources;
 using Slfx77.Multitool.Media.Blender;
+using Slfx77.Multitool.Media.Blender.Operations;
 using Slfx77.Multitool.Media.Models;
 using Slfx77.Multitool.Media.Processing.Models;
 
@@ -258,6 +259,70 @@ public static class ModelWorkflow
         var writers = CreateWriters();
         return new ModelConvertOperation(new ModelOutputPlanner(CreateReaders(), writers), writers,
             ModelProcessMemoryObserver.CreateGate()).ExecuteAsync(request, cancellationToken);
+    }
+
+    /// <summary>Captures package preparation with the same readers, source units, companion allowance and cache as conversion.</summary>
+    /// <param name="input">The exact occurrence whose source remains owned by the caller through cleanup.</param>
+    /// <param name="output">An exact ZIP destination, interpreted independently of the source root.</param>
+    /// <param name="options">Shared Blender preparation, output scale and replacement options.</param>
+    /// <param name="sourceMetersPerUnit">The required physical source-unit assumption.</param>
+    /// <param name="omtShapeOrdinal">Optional original OMT shape ordinal.</param>
+    /// <param name="readerOptions">Explicit Granny choices captured before source reading.</param>
+    /// <param name="cancellationToken">Cancels capture before any input is opened.</param>
+    /// <returns>The Shared package request; it neither discovers nor launches Blender.</returns>
+    /// <exception cref="ArgumentException">Units are absent or a reader choice overrides independently owned settings.</exception>
+    public static ModelPackageRequest CreatePackageRequest(ModelInputItem input, string output,
+        ModelConvertOptions options, double? sourceMetersPerUnit, int? omtShapeOrdinal = null,
+        IReadOnlyDictionary<string, string>? readerOptions = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(options);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (sourceMetersPerUnit is null)
+            throw new ArgumentException("Package preparation requires explicit source meters per unit.", nameof(sourceMetersPerUnit));
+        var appOptions = Options(sourceMetersPerUnit, omtShapeOrdinal, readerOptions);
+        var externalAnimation = appOptions.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption);
+        return new(input, Path.GetFullPath(output), _ => new AseModelReadCache(), item => EstimateMemory(item, externalAnimation),
+            options, appOptions: appOptions);
+    }
+
+    /// <summary>Prepares a package from a retained source using Shared's admission, staging and cleanup implementation.</summary>
+    /// <param name="request">Captured input, reader selection and destination; its source remains owned by the caller.</param>
+    /// <param name="cancellationToken">Cancels preparation and output publication.</param>
+    /// <returns>The Shared result, including any resources requiring another cleanup attempt before source release.</returns>
+    public static Task<ModelPackageResult> PackageAsync(ModelPackageRequest request, CancellationToken cancellationToken = default) =>
+        new ModelPackageOperation(CreateReaders(), ModelProcessMemoryObserver.CreateGate()).ExecuteAsync(request, cancellationToken);
+
+    /// <summary>Prepares one original model and its companions as a ZIP while retaining the source through cleanup.</summary>
+    /// <param name="input">The loose model beneath the selected companion root.</param>
+    /// <param name="output">The exact ZIP filename; no Blender executable is required.</param>
+    /// <param name="scale">A positive multiplier after source-unit conversion to meters.</param>
+    /// <param name="overwrite">Whether an existing package may be replaced.</param>
+    /// <param name="sourceMetersPerUnit">The explicit physical source-unit assumption.</param>
+    /// <param name="omtShapeOrdinal">Optional original OMT shape ordinal.</param>
+    /// <param name="readerOptions">Explicit Granny animation choices scoped to the retained source root.</param>
+    /// <param name="sourceRoot">Optional companion folder, or null for the model's containing folder.</param>
+    /// <param name="cancellationToken">Cancels mapping, preparation and publication.</param>
+    /// <returns>The Shared outcome with original failures retained after returned cleanup handles are retried.</returns>
+    public static async Task<ModelPackageResult> PackageAsync(string input, string output, double scale, bool overwrite,
+        double? sourceMetersPerUnit, int? omtShapeOrdinal = null, IReadOnlyDictionary<string, string>? readerOptions = null,
+        string? sourceRoot = null, CancellationToken cancellationToken = default)
+    {
+        await using var source = await ModelFileSource.OpenAsync(input, sourceRoot, cancellationToken).ConfigureAwait(false);
+        var request = CreatePackageRequest(source.Input, output, new ModelConvertOptions("blend", scale, overwrite),
+            sourceMetersPerUnit, omtShapeOrdinal, readerOptions, cancellationToken);
+        var result = await PackageAsync(request, cancellationToken).ConfigureAwait(false);
+        await RetireReturnedResourcesAsync(result).ConfigureAwait(false);
+        return result;
+    }
+
+    /// <summary>Retries failed package-input cleanup before a caller releases its retained source.</summary>
+    /// <param name="result">The original result; its cleanup failure remains visible after a successful retry.</param>
+    /// <returns>Completion after the returned input and cache have received another retirement attempt.</returns>
+    public static ValueTask RetireReturnedResourcesAsync(ModelPackageResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return RetireAsync(result.UnretiredInput, result.UnretiredCache);
     }
 
     /// <summary>Converts one loose file with Shared skip, overwrite, exact destination and failure semantics.</summary>

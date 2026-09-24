@@ -21,7 +21,6 @@ internal static class NativeGlbAdmission
         cancellationToken.ThrowIfCancellationRequested();
         reason = state is null ? null : NativeCaptureAdmission.ValidateState(scene, state);
         if (reason is not null) return false;
-        SceneValidation.Validate(scene, cancellationToken);
         return TryAdmitSelectedScene(scene, state?.SceneIndex ?? scene.DefaultSceneIndex,
             captureAllClips && state is null, out reason, cancellationToken);
     }
@@ -46,12 +45,11 @@ internal static class NativeGlbAdmission
             reason = $"The requested scene index {sceneIndex} does not exist in the source ({scene.Scenes.Count} scenes).";
             return false;
         }
-        SceneValidation.Validate(scene, cancellationToken);
         return TryAdmitSelectedScene(scene, sceneIndex, captureAllClips, out reason, cancellationToken);
     }
 
-    /// <summary>Applies the common pose and framing checks to a validated scene identity.</summary>
-    /// <param name="scene">The validated immutable document.</param>
+    /// <summary>Admits source preparation and applies common validation, pose and framing checks.</summary>
+    /// <param name="scene">The immutable document; unresolved source materials require preparation before legacy pose evaluation.</param>
     /// <param name="sceneIndex">An existing scene index, already resolved from explicit or default selection.</param>
     /// <param name="captureAllClips">Whether all authored clips must support simultaneous capture.</param>
     /// <param name="reason">The unsupported presentation reason, or null on admission.</param>
@@ -63,6 +61,8 @@ internal static class NativeGlbAdmission
         reason = null;
         try
         {
+            SceneValidation.RequirePreparedMaterials(scene, cancellationToken);
+            SceneValidation.Validate(scene, cancellationToken);
             var presentation = new ScenePresentationWorkspace(scene, sceneIndex, cancellationToken);
             if (!presentation.HasPreviewGeometry)
             {

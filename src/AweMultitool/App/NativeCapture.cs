@@ -93,6 +93,7 @@ internal static class NativeCapture
     /// <exception cref="OperationCanceledException">Validation is canceled.</exception>
     internal static void ValidateImportedMaterials(ModelDocument scene, int sceneIndex, CancellationToken cancellationToken)
     {
+        NativeSceneMaterialAdmission.Validate(scene, sceneIndex, cancellationToken);
         var evaluator = new ScenePoseEvaluator(scene, cancellationToken);
         if ((uint)sceneIndex >= (uint)scene.Scenes.Count)
             throw new ArgumentOutOfRangeException(nameof(sceneIndex), sceneIndex, "The requested scene does not exist in the source.");

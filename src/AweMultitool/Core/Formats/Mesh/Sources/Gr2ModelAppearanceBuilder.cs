@@ -125,7 +125,9 @@ internal static class Gr2ModelAppearanceBuilder
             return new ModelPreviewPreparation(parts.ToLegacyDocument(cancellationToken), frames);
         var scene = Compose(parts, Gr2AppearanceMetadata.Capture(model, animation, sourceIdentity,
             animationSourceIdentity, cancellationToken), cancellationToken);
-        return ModelPreviewPreparation.FromScene(scene, frames, token => EncodeBrowser(parts, token), cancellationToken);
+        return parts.UnresolvedMaterials.Count == 0
+            ? ModelPreviewPreparation.FromScene(scene, frames, token => EncodeBrowser(parts, token), cancellationToken)
+            : ModelPreviewPreparation.FromSourceScene(scene, frames, token => EncodeBrowser(parts, token), cancellationToken);
     }
 
     /// <summary>Runs the existing compatibility writer on an independent projection without reopening any source.</summary>
@@ -173,10 +175,11 @@ internal static class Gr2ModelAppearanceBuilder
             materials.AddRange(sourceMaterials);
         else
         {
-            foreach (var material in parts.Materials)
+            for (var index = 0; index < parts.Materials.Count; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                materials.Add(ModelAppearanceMaterials.Create(material, parts.Textures, samplers));
+                materials.Add(parts.UnresolvedMaterials.TryGetValue(index, out var unresolved) ? unresolved :
+                    ModelAppearanceMaterials.Create(parts.Materials[index], parts.Textures, samplers));
             }
         }
         var fallback = materials.Count;
@@ -216,7 +219,7 @@ internal static class Gr2ModelAppearanceBuilder
                 SceneHandedness.RightHanded, normalizedByReader: true, provenance: SceneValueProvenance.ReverseEngineered,
                 evidence: "Prepared presentation preserves exact source-local geometry, rigs and instance placements under the existing outer Z-up to Y-up rotation. Physical source units remain unknown."),
             nativeStates: nativeStates.Concat(parts.NativeStates), diagnostics: diagnostics);
-        if (parts.IsInspection) SceneValidation.ValidateStructure(result, cancellationToken);
+        if (parts.IsInspection || parts.UnresolvedMaterials.Count != 0) SceneValidation.ValidateStructure(result, cancellationToken);
         else SceneValidation.Validate(result, cancellationToken);
         return result;
     }

@@ -131,7 +131,7 @@ public sealed class Gr2ModelAppearanceBuilderTests
         AssertReplay(expected, Assert.IsType<ModelDocument>(reopened.SharedScene));
     }
 
-    /// <summary>External art wins, then proprietary decoding, then supported embedded decoding; unavailable encodings remain diagnostic.</summary>
+    /// <summary>External art wins, then proprietary decoding, then supported embedded decoding; unavailable encodings remain unresolved.</summary>
     /// <param name="encoding">The embedded Granny texture encoding.</param>
     /// <param name="external">Whether the source owner supplies matching external art.</param>
     /// <param name="proprietary">Whether an application codec supplies unsupported embedded pixels.</param>
@@ -178,10 +178,17 @@ public sealed class Gr2ModelAppearanceBuilderTests
             Assert.Empty(actual.Images);
             Assert.Equal("granny.texture.unsupported-encoding", Assert.Single(sourceDiagnostics).Code);
             Assert.Null(Assert.Single(actual.Materials).Texture);
+            var requirement = Assert.Single(actual.Materials).Source!.RequiredPreparation!;
+            Assert.Equal("awt.gr2.material-preparation", requirement.Code);
+            Assert.Contains("encoding 3", requirement.Reason, StringComparison.Ordinal);
+            Assert.Throws<NotSupportedException>(() => SceneValidation.RequirePreparedMaterials(actual,
+                TestContext.Current.CancellationToken));
+            Assert.Throws<NotSupportedException>(() => prepared.GetExportGlb(TestContext.Current.CancellationToken));
         }
         else
         {
             Assert.Empty(sourceDiagnostics);
+            Assert.Null(Assert.Single(actual.Materials).Source?.RequiredPreparation);
             Assert.Equal(SceneAlphaMode.Blend, Assert.Single(actual.Materials).AlphaMode);
             using var pixels = SixLabors.ImageSharp.Image.Load<Rgba32>(Assert.Single(actual.Images).CopyContent());
             var color = external ? new Rgba32(0, 0, 255, 127) : new Rgba32(255, 0, 0, 127);

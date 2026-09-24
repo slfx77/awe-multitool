@@ -46,14 +46,10 @@ internal sealed class Gr2MaterialInspection(Func<string, IReadOnlyList<SceneImag
         if (Materials.Count >= MaximumEntries)
             throw new NotSupportedException("Granny 2 inspection exceeds 65,536 materials.");
         int? group = texture is null ? null : TextureGroup(texture);
-        var requirement = texture is null ? null : new SceneMaterialPreparationRequirement(
-            "awt.gr2.material-preparation",
-            "Texture candidate selection, embedded constituent decoding and pixel-dependent alpha behavior require " +
-            "Granny material preparation. Inspection does not select a successful decoder result.");
-        Materials.Add(requirement is null
+        Materials.Add(texture is null
             ? new SceneMaterial(name, Vector4.One, doubleSided: true, unlit: true)
-            : SceneMaterial.FromSource(name, new SceneMaterialSource(Vector4.One, true, SceneLightingModel.Lambert,
-                requiredPreparation: requirement), new SceneRenderState(cull: SceneCullMode.None)));
+            : UnresolvedMaterial(name, "Texture candidate selection, embedded constituent decoding and pixel-dependent alpha behavior require " +
+                "Granny material preparation. Inspection does not select a successful decoder result."));
         _materialInputs.Add(new JsonObject
         {
             ["materialOrdinal"] = index, ["materialAddress"] = Address(address), ["name"] = name,
@@ -63,6 +59,15 @@ internal sealed class Gr2MaterialInspection(Func<string, IReadOnlyList<SceneImag
             ["interpretation"] = "existing-direct-or-first-diffuse-map"
         });
     }
+
+    /// <summary>Retains a textured source's unresolved interpretation without asserting that its white summary is prepared appearance.</summary>
+    /// <param name="name">The original material label.</param>
+    /// <param name="reason">The inspection or failed conversion preparation reason, including available original slot identities.</param>
+    /// <returns>An immutable material requiring actual texture and alpha preparation before rendered output.</returns>
+    internal static SceneMaterial UnresolvedMaterial(string name, string reason) =>
+        SceneMaterial.FromSource(name, new SceneMaterialSource(Vector4.One, true, SceneLightingModel.Lambert,
+            requiredPreparation: new SceneMaterialPreparationRequirement("awt.gr2.material-preparation", reason)),
+            new SceneRenderState(cull: SceneCullMode.None));
 
     /// <summary>Publishes material mappings after the shared geometry pass computes its existing UV-wrap policy.</summary>
     /// <param name="materials">Prepared material placeholders with final wrap decisions in matching order.</param>

@@ -198,7 +198,7 @@ public static class Gr2ModelBuilder
         return new Gr2PreparedModel(name, sourceIdentity, animationSourceIdentity, context.Nodes, context.Skins,
             context.Meshes, context.Materials, context.Textures, context.Scenes, context.SkeletalAnimations,
             context.ExtrasJson, context.Diagnostics, context.RequiresLegacyBindExport, context.NativePreviewLimitations,
-            inspection?.Images, inspection?.Materials, inspection?.NativeStates);
+            inspection?.Images, inspection?.Materials, inspection?.NativeStates, context.UnresolvedMaterials);
     }
 
     /// <summary>Prepares one model's indexed placement, rigid attachments and optional skeleton through the existing rules.</summary>
@@ -1632,6 +1632,8 @@ public static class Gr2ModelBuilder
         public List<ModelMesh> Meshes { get; } = [];
         /// <summary>Gets existing interpreted surface values.</summary>
         public List<RenderMaterial> Materials { get; } = [];
+        /// <summary>Gets conversion-only unresolved authored texture materials, keyed by their exact global prepared slot.</summary>
+        public Dictionary<int, SceneMaterial> UnresolvedMaterials { get; } = [];
         /// <summary>Gets source-independent encoded image snapshots.</summary>
         public List<ModelTexture> Textures { get; } = [];
         /// <summary>Gets completed scene root definitions.</summary>
@@ -1880,6 +1882,14 @@ public static class Gr2ModelBuilder
 
             var result = Materials.Count;
             inspection?.AddMaterial(result, material.Address, materialName, textureObject);
+            if (inspection is null && textureObject is not null && textureIndex is null)
+            {
+                ReserveGeometry(2048);
+                var subformat = FindMember(textureObject, "SubFormat")?.ReadInt32();
+                UnresolvedMaterials.Add(result, Gr2MaterialInspection.UnresolvedMaterial(materialName,
+                    FormattableString.Invariant($"No texture candidate or decoder produced pixels for authored material section {material.Address.Section} offset {material.Address.Offset}, texture section {textureObject.Address.Section} offset {textureObject.Address.Offset} (encoding {textureObject["Encoding"].ReadInt32()}, subformat {subformat}). ") +
+                    "Texture decoding and pixel-dependent alpha preparation remain unresolved."));
+            }
             Materials.Add(render);
             materials.Add(material.Address, result);
             return result;

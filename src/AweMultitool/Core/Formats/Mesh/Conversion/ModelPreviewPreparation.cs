@@ -86,6 +86,34 @@ internal sealed class ModelPreviewPreparation
     {
         ArgumentNullException.ThrowIfNull(scene);
         SceneValidation.Validate(scene, cancellationToken);
+        return RetainScene(scene, frames, browserExport, cancellationToken);
+    }
+
+    /// <summary>Retains a structurally valid source scene whose unresolved material requirements still need native and writer admission.</summary>
+    /// <param name="scene">The owned source scene, including explicit unresolved material interpretation.</param>
+    /// <param name="frames">The selected animation frame count.</param>
+    /// <param name="browserExport">The existing owned compatibility producer, invoked only when browser output is requested.</param>
+    /// <param name="cancellationToken">Cancels structure validation and publication.</param>
+    /// <returns>Retained source content with deferred compatibility output, without claiming native or file-output readiness.</returns>
+    /// <remarks>Native and file writers must reject unprepared source materials through their own admission guards.
+    /// No input stream, source resolver or mutable caller buffer may be retained by the compatibility producer.</remarks>
+    internal static ModelPreviewPreparation FromSourceScene(ModelDocument scene, int frames,
+        Func<CancellationToken, (byte[]? GlbBytes, int Triangles)> browserExport, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(browserExport);
+        SceneValidation.ValidateStructure(scene, cancellationToken);
+        return RetainScene(scene, frames, browserExport, cancellationToken);
+    }
+
+    /// <summary>Retains previously validated scene ownership and independent deferred browser/file caches.</summary>
+    /// <param name="scene">The owned validated scene.</param><param name="frames">Its selected animation frame count.</param>
+    /// <param name="browserExport">Optional owned compatibility callback.</param>
+    /// <param name="cancellationToken">Cancels triangle counting and publication.</param>
+    /// <returns>The retained preparation without encoding or invoking a compatibility callback.</returns>
+    private static ModelPreviewPreparation RetainScene(ModelDocument scene, int frames,
+        Func<CancellationToken, (byte[]? GlbBytes, int Triangles)>? browserExport, CancellationToken cancellationToken)
+    {
         var triangles = SceneValidation.CountSceneTriangles(scene, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return new ModelPreviewPreparation(null, frames)
@@ -170,6 +198,7 @@ internal sealed class ModelPreviewPreparation
     /// <returns>Owned GLB bytes and the exact scene triangle count, or null bytes for an empty presentation.</returns>
     private static (byte[]? GlbBytes, int Triangles) EncodeScene(ModelDocument scene, CancellationToken cancellationToken)
     {
+        SceneValidation.RequirePreparedMaterials(scene, cancellationToken);
         var triangles = SceneValidation.CountSceneTriangles(scene, cancellationToken);
         if (triangles == 0) return (null, 0);
         var graph = SceneGltfBuilder.Build(scene, GltfExportIntent.Viewer, cancellationToken);

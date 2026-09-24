@@ -16,7 +16,7 @@ internal sealed class Gr2PreparedModel
     /// <param name="nodes">Globally indexed owned nodes.</param>
     /// <param name="skins">Owned complete palettes and exact and historical inverse binds.</param>
     /// <param name="meshes">Owned material-group geometry.</param>
-    /// <param name="materials">Completed interpreted surfaces and wrap decisions.</param>
+    /// <param name="materials">Legacy appearance summaries and wrap decisions; unresolved authored textures remain separate requirements.</param>
     /// <param name="textures">Independent encoded image snapshots.</param>
     /// <param name="scenes">Owned scene root definitions.</param>
     /// <param name="skeletalAnimations">Owned exact and compatibility channels.</param>
@@ -27,14 +27,16 @@ internal sealed class Gr2PreparedModel
     /// <param name="sourceImages">Inspection-only original image constituents; null preserves conversion.</param>
     /// <param name="sourceMaterials">Inspection-only surfaces in the same indices as materials.</param>
     /// <param name="nativeStates">Owned original-address and constituent mappings.</param>
-    /// <exception cref="ArgumentException">Inspection collections are incomplete or their material count differs.</exception>
+    /// <param name="unresolvedMaterials">Conversion-only material overrides keyed by exact prepared slot, retaining failed authored texture preparation.</param>
+    /// <exception cref="ArgumentException">Inspection collections are incomplete, or unresolved overrides have invalid slots, labels or requirements.</exception>
     internal Gr2PreparedModel(string name, string? sourceIdentity, string? animationSourceIdentity,
         IEnumerable<ModelNode> nodes, IEnumerable<ModelSkin> skins, IEnumerable<ModelMesh> meshes,
         IEnumerable<RenderMaterial> materials, IEnumerable<ModelTexture> textures, IEnumerable<ModelScene> scenes,
         IEnumerable<ModelSkeletalAnimation> skeletalAnimations, string? extrasJson,
         IEnumerable<SceneDiagnostic> diagnostics, bool requiresLegacyBindExport,
         IEnumerable<string> nativePreviewLimitations, IEnumerable<SceneImage>? sourceImages = null,
-        IEnumerable<SceneMaterial>? sourceMaterials = null, IEnumerable<SceneNativeState>? nativeStates = null)
+        IEnumerable<SceneMaterial>? sourceMaterials = null, IEnumerable<SceneNativeState>? nativeStates = null,
+        IReadOnlyDictionary<int, SceneMaterial>? unresolvedMaterials = null)
     {
         Name = name;
         SourceIdentity = sourceIdentity;
@@ -57,6 +59,21 @@ internal sealed class Gr2PreparedModel
         if (SourceMaterials is not null && SourceMaterials.Count != Materials.Count)
             throw new ArgumentException("Inspection materials must preserve prepared material indices.", nameof(sourceMaterials));
         NativeStates = Array.AsReadOnly(nativeStates?.ToArray() ?? []);
+        if (unresolvedMaterials is not null && (unresolvedMaterials.Count > Materials.Count ||
+            IsInspection && unresolvedMaterials.Count != 0))
+            throw new ArgumentException("Unresolved conversion materials must fit their prepared material domain.", nameof(unresolvedMaterials));
+        var overrides = new Dictionary<int, SceneMaterial>(unresolvedMaterials?.Count ?? 0);
+        if (unresolvedMaterials is not null)
+        {
+            foreach (var (index, material) in unresolvedMaterials)
+            {
+                if ((uint)index >= (uint)Materials.Count || material?.Source?.RequiredPreparation is null ||
+                    !StringComparer.Ordinal.Equals(material.Name, Materials[index].Name))
+                    throw new ArgumentException("Unresolved conversion material identity or preparation requirement is invalid.", nameof(unresolvedMaterials));
+                overrides.Add(index, material);
+            }
+        }
+        UnresolvedMaterials = new System.Collections.ObjectModel.ReadOnlyDictionary<int, SceneMaterial>(overrides);
     }
 
     /// <summary>Gets the existing document label.</summary>
@@ -71,7 +88,7 @@ internal sealed class Gr2PreparedModel
     internal IReadOnlyList<ModelSkin> Skins { get; }
     /// <summary>Gets prepared material-group geometry.</summary>
     internal IReadOnlyList<ModelMesh> Meshes { get; }
-    /// <summary>Gets completed interpreted materials.</summary>
+    /// <summary>Gets legacy appearance summaries; unresolved authored texture requirements remain separate from these defaults.</summary>
     internal IReadOnlyList<RenderMaterial> Materials { get; }
     /// <summary>Gets owned encoded texture snapshots.</summary>
     internal IReadOnlyList<ModelTexture> Textures { get; }
@@ -93,6 +110,9 @@ internal sealed class Gr2PreparedModel
     internal IReadOnlyList<SceneImage>? SourceImages { get; }
     /// <summary>Gets inspection surfaces indexed exactly like Materials, or null for conversion preparation.</summary>
     internal IReadOnlyList<SceneMaterial>? SourceMaterials { get; }
+    /// <summary>Gets immutable conversion-only overrides for authored texture slots whose actual preparation did not produce pixels.</summary>
+    /// <remarks>Keys retain prepared material indices. These requirements do not change inspection purpose or legacy browser appearance.</remarks>
+    internal IReadOnlyDictionary<int, SceneMaterial> UnresolvedMaterials { get; }
     /// <summary>Gets original-address mappings and constituent groups independent of the source tree.</summary>
     internal IReadOnlyList<SceneNativeState> NativeStates { get; }
 

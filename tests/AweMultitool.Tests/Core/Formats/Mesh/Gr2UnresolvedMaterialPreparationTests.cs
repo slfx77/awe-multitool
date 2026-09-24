@@ -14,14 +14,14 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Prevents an authored but undecodable Granny 2 texture from becoming a successful white prepared material.</summary>
 public sealed class Gr2UnresolvedMaterialPreparationTests
 {
-    /// <summary>Unsupported encoding and absent encoded payload keep material/texture identity without becoming inspection mode.</summary>
+    /// <summary>Unsupported subformats and absent encoded payload keep material/texture identity without becoming inspection mode.</summary>
     /// <param name="emptyPayload">Whether the authored mip contains no encoded bytes.</param>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void AuthoredUnresolvedTextureKeepsExactSlotAndPurpose(bool emptyPayload)
     {
-        var tree = Gr2ModelAppearanceBuilderTests.TexturedModel(3, emptyPayload ? [] : [0xfe]);
+        var tree = Gr2ModelAppearanceBuilderTests.TexturedModel(3, emptyPayload ? [] : [0xfe], subFormat: 8);
         var token = TestContext.Current.CancellationToken;
         var parts = Assert.IsType<Gr2PreparedModel>(Gr2ModelBuilder.PrepareModel(tree, "model",
             sourceIdentity: "fixture:actor/entry-9", cancellationToken: token));
@@ -37,7 +37,7 @@ public sealed class Gr2UnresolvedMaterialPreparationTests
         Assert.Equal("awt.gr2.material-preparation", requirement.Code);
         Assert.Contains("material section 0 offset 6080", requirement.Reason, StringComparison.Ordinal);
         Assert.Contains("texture section 1 offset 1024", requirement.Reason, StringComparison.Ordinal);
-        Assert.Contains("encoding 3, subformat 2", requirement.Reason, StringComparison.Ordinal);
+        Assert.Contains("encoding 3, subformat 8", requirement.Reason, StringComparison.Ordinal);
         Assert.Equal("fixture:actor/entry-9", parts.SourceIdentity);
         Assert.NotNull(parts.ToLegacyDocument(token));
 
@@ -77,7 +77,7 @@ public sealed class Gr2UnresolvedMaterialPreparationTests
     public void OverridesAreImmutableAndValidateIdentity()
     {
         var parts = Assert.IsType<Gr2PreparedModel>(Gr2ModelBuilder.PrepareModel(
-            Gr2ModelAppearanceBuilderTests.TexturedModel(3), "model", cancellationToken: TestContext.Current.CancellationToken));
+            Gr2ModelAppearanceBuilderTests.TexturedModel(3, subFormat: 8), "model", cancellationToken: TestContext.Current.CancellationToken));
         var material = Assert.Single(parts.UnresolvedMaterials).Value;
         var supplied = new Dictionary<int, SceneMaterial> { [0] = material };
         var captured = Copy(parts, supplied);
@@ -99,7 +99,7 @@ public sealed class Gr2UnresolvedMaterialPreparationTests
     {
         var token = TestContext.Current.CancellationToken;
         var scene = Assert.IsType<ModelDocument>(Gr2ModelAppearanceBuilder.Build(
-            Gr2ModelAppearanceBuilderTests.TexturedModel(3), "model", cancellationToken: token));
+            Gr2ModelAppearanceBuilderTests.TexturedModel(3, subFormat: 8), "model", cancellationToken: token));
         var calls = 0;
         var browser = new byte[] { 7, 8, 9 };
         var prepared = ModelPreviewPreparation.FromSourceScene(scene, 1, _ => { calls++; return (browser, 1); }, token);
@@ -128,7 +128,7 @@ public sealed class Gr2UnresolvedMaterialPreparationTests
     public async Task OriginalReaderRejectsUnresolvedFidelityWithoutLosingAnimation()
     {
         var token = TestContext.Current.CancellationToken;
-        var bytes = GrannyModelSourceFixture.Encode(Gr2ModelAppearanceBuilderTests.TexturedModel(3, []));
+        var bytes = GrannyModelSourceFixture.Encode(Gr2ModelAppearanceBuilderTests.TexturedModel(3, [], subFormat: 8));
         await using var source = new GrannyModelSourceTestSource();
         var item = new ModelSourceItem(source, source.Add("models/actor.gr2", bytes, "model-entry-9"));
         var animation = source.Add("clips/idle.gr2", Gr2RootPlacementFixture.Create(), "clip-entry-7");

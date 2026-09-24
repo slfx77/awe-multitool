@@ -3,11 +3,11 @@ using AweMultitool.Core.Formats.Granny;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
 
-/// <summary>Acceptance gates for the open Granny 2 texture encodings.</summary>
+/// <summary>Acceptance gates for the implemented Granny 2 texture encodings.</summary>
 public sealed class Gr2TextureCorpusTests(TestPaths paths)
 {
     [CorpusFact]
-    public void EveryRawAndS3tcTextureDecodesToItsDeclaredTopMip()
+    public void EverySupportedTextureDecodesToItsDeclaredTopMip()
     {
         Assert.SkipUnless(paths.Gr2Games.Count == 5, "The five Granny 2 games are not staged.");
 
@@ -30,7 +30,7 @@ public sealed class Gr2TextureCorpusTests(TestPaths paths)
 
                     var texture = Gr2TextureDecoder.Decode(source, $"texture{index + 1}",
                         cancellationToken: TestContext.Current.CancellationToken);
-                    if (encoding is not (1 or 2))
+                    if (encoding is not (1 or 2 or 3))
                     {
                         Assert.Null(texture);
                         continue;
@@ -47,11 +47,11 @@ public sealed class Gr2TextureCorpusTests(TestPaths paths)
 
         Assert.Equal(21, raw);
         Assert.Equal(6, s3tc);
-        Assert.Equal(raw + s3tc, decoded);
+        Assert.Equal(1_480, decoded);
     }
 
     [CorpusFact]
-    public void ManagedExporterWritesAllOpenTexturesAndOnlyCountsProprietaryBink()
+    public void ManagedExporterWritesAllSupportedTextures()
     {
         Assert.SkipUnless(paths.Gr2Games.Count == 5, "The five Granny 2 games are not staged.");
 
@@ -104,8 +104,8 @@ public sealed class Gr2TextureCorpusTests(TestPaths paths)
 
             Assert.Equal(21, raw);
             Assert.Equal(6, s3tc);
-            Assert.Equal(27, decoded);
-            Assert.Equal(1_453, bink);
+            Assert.Equal(1_480, decoded);
+            Assert.Equal(0, bink);
             Assert.Equal(0, unsupported);
             Assert.Equal(
                 decoded,

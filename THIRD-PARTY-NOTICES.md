@@ -97,3 +97,16 @@ Granny curve evaluation routines from
 component is copyright (c) 2026 cppctamber / CarbonEngineJS contributors and is licensed under the
 MIT License. The complete CarbonEngineJS MIT permission and warranty notice is reproduced in the
 Granny Oodle1 section above and retained in the adapted source file.
+
+## Granny Bink texture decoder
+
+The old-format entropy, plane and wavelet implementation under
+`src/AweMultitool/Core/Formats/Granny/Textures/` adapts `GrannyTextureIGC.js`,
+`igc-arith.js`, `igc-plane.js`, `igc-idwt.js`, `igc-pipeline.js` and `igc-yuv.js`
+from [Stitchuuuu/granny-ro-js](https://github.com/Stitchuuuu/granny-ro-js/tree/955189e060bf38270cbc3ea8cba610e98c7f62dc),
+revision `955189e060bf38270cbc3ea8cba610e98c7f62dc`. Copyright (c) 2026 Stitchuuuu
+<stitchuuuu@icloud.com>, MIT. The complete upstream license, including its
+additional attribution sections, is distributed in `LICENSES/granny-ro-js-MIT.txt`.
+The C# adaptation preserves those terms. The independently implemented newer
+entropy classes and interface contracts are owned application code under 0BSD.
+No proprietary Granny runtime, game texture, or SDK source is distributed.

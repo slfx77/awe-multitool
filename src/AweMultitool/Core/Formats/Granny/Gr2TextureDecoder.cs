@@ -1,11 +1,12 @@
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Formats.Granny.Textures;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Core.Formats.Granny;
 
-/// <summary>Decodes the non-proprietary pixel encodings carried by Granny 2 textures.</summary>
+/// <summary>Decodes supported packed, S3TC and Granny Bink texture revisions with managed codecs.</summary>
 internal static class Gr2TextureDecoder
 {
     private const int ComponentCount = 4;
@@ -13,8 +14,8 @@ internal static class Gr2TextureDecoder
     internal const long DefaultMaximumDecodedBytes = 256L * 1024 * 1024;
 
     /// <summary>
-    ///     Decodes every authored mip of the first image when a reflected Granny texture uses Raw or S3TC pixels;
-    ///     proprietary Granny Bink and user-defined encodings return null.
+    ///     Decodes every authored mip of the first image for supported pixel encodings;
+    ///     unimplemented Granny Bink revisions and user-defined encodings return null.
     /// </summary>
     /// <param name="texture">The reflected texture and its borrowed source payloads.</param>
     /// <param name="fallbackName">Label used when no authored source name exists.</param>
@@ -43,7 +44,8 @@ internal static class Gr2TextureDecoder
         var width = texture["Width"].ReadInt32();
         var height = texture["Height"].ReadInt32();
         var encoding = texture["Encoding"].ReadInt32();
-        if (encoding is not (1 or 2))
+        var subFormat = encoding is 2 or 3 ? texture["SubFormat"].ReadInt32() : 0;
+        if (encoding is not (1 or 2 or 3) || encoding == 3 && !Gr2BinkTextureDecoder.IsSupported(subFormat))
         {
             return null;
         }
@@ -77,7 +79,6 @@ internal static class Gr2TextureDecoder
         Span<int> shifts = stackalloc int[ComponentCount];
         Span<int> bits = stackalloc int[ComponentCount];
         var bytesPerPixel = 0;
-        var subFormat = encoding == 2 ? texture["SubFormat"].ReadInt32() : 0;
         if (encoding == 1)
         {
             var layout = texture["Layout"].ReadObject() ?? throw Invalid(stem, "raw texture has no pixel layout");
@@ -105,7 +106,8 @@ internal static class Gr2TextureDecoder
                 strides[level] = mip["Stride"].ReadInt32();
                 ValidateRawPayload(stem, levelWidth, levelHeight, strides[level], bytesPerPixel, payloads[level].Length);
             }
-            else ValidateS3tcPayload(stem, levelWidth, levelHeight, subFormat, payloads[level].Length);
+            else if (encoding == 2) ValidateS3tcPayload(stem, levelWidth, levelHeight, subFormat, payloads[level].Length);
+            else Gr2BinkTextureDecoder.Validate(payloads[level], levelWidth, levelHeight, subFormat);
             levelWidth = Math.Max(levelWidth / 2, 1);
             levelHeight = Math.Max(levelHeight / 2, 1);
         }
@@ -117,9 +119,14 @@ internal static class Gr2TextureDecoder
         for (var level = 0; level < mipLevels.Count; level++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var decoded = encoding == 1
-                ? DecodeRaw(stem, levelWidth, levelHeight, strides[level], bytesPerPixel, shifts, bits, payloads[level].Span, cancellationToken)
-                : DecodeS3tc(stem, levelWidth, levelHeight, subFormat, payloads[level].Span, cancellationToken);
+            var decoded = encoding switch
+            {
+                1 => DecodeRaw(stem, levelWidth, levelHeight, strides[level], bytesPerPixel, shifts, bits, payloads[level].Span, cancellationToken),
+                2 => DecodeS3tc(stem, levelWidth, levelHeight, subFormat, payloads[level].Span, cancellationToken),
+                _ => CreateTexture(stem, levelWidth, levelHeight,
+                    Gr2BinkTextureDecoder.Decode(payloads[level], levelWidth, levelHeight, subFormat,
+                        cancellationToken: cancellationToken), cancellationToken)
+            };
             if (level == 0) first = decoded;
             else lower.Add(new SceneImageMipLevel(levelWidth, levelHeight, decoded.PngBytes));
             levelWidth = Math.Max(levelWidth / 2, 1);

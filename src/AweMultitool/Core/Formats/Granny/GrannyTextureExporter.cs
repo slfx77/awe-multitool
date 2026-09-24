@@ -1,4 +1,5 @@
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Formats.Granny.Textures;
 using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Core.Formats.Granny;
@@ -22,8 +23,8 @@ public static class GrannyTextureExporter
     }
 
     /// <summary>
-    ///     Every reflected Granny 2 texture. Raw and S3TC are decoded; encoding 3 is reported as
-    ///     proprietary Bink and deliberately left untouched; any other encoding is unsupported.
+    ///     Every reflected Granny 2 texture. Implemented raw, S3TC and Bink revisions are decoded;
+    ///     other Bink revisions retain their existing classification and other encodings are unsupported.
     /// </summary>
     /// <param name="tree">The reflected Granny 2 texture table.</param>
     /// <param name="cancellationToken">Job cancellation observed between textures and through every decoded level.</param>
@@ -47,14 +48,14 @@ public static class GrannyTextureExporter
 
             var sourceName = source["FromFileName"].ReadString();
             var encoding = source["Encoding"].ReadInt32();
-            if (encoding == 3)
+            if (encoding == 3 && !Gr2BinkTextureDecoder.IsSupported(source["SubFormat"].ReadInt32()))
             {
                 result.Add(new GrannyTextureExportItem(
                     ordinal, sourceName, encoding, GrannyTextureExportKind.ProprietaryBink, null));
                 continue;
             }
 
-            if (encoding is not (1 or 2))
+            if (encoding is not (1 or 2 or 3))
             {
                 result.Add(new GrannyTextureExportItem(
                     ordinal, sourceName, encoding, GrannyTextureExportKind.Unsupported, null));

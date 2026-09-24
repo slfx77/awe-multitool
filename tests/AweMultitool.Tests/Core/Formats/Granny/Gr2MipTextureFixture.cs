@@ -17,19 +17,19 @@ internal sealed class Gr2MipTextureFixture
 
     /// <summary>Builds the reader-facing first-image mip array without bypassing reflection or pixel-member lookup.</summary>
     internal static Gr2Object Create(int encoding, int width, int height, IReadOnlyList<byte[]> levels,
-        bool usePixelBytes = false, int? lastStride = null) =>
+        bool usePixelBytes = false, int? lastStride = null, int subFormat = 2) =>
         new Gr2MipTextureFixture(levels.Sum(level => level.Length), 1, levels.Count).Build(encoding, width, height,
-            [levels], usePixelBytes, lastStride, false);
+            [levels], usePixelBytes, lastStride, false, subFormat);
 
     /// <summary>Builds every authored image and mip, optionally retaining a schema with no recognized pixel field.</summary>
     internal static Gr2Object CreateImages(int encoding, int width, int height,
-        IReadOnlyList<IReadOnlyList<byte[]>> images, bool usePixelBytes = false, bool omitPixels = false) =>
+        IReadOnlyList<IReadOnlyList<byte[]>> images, bool usePixelBytes = false, bool omitPixels = false, int subFormat = 2) =>
         new Gr2MipTextureFixture(images.Sum(image => image.Sum(level => level.Length)), images.Count,
-            images.Sum(image => image.Count)).Build(encoding, width, height, images, usePixelBytes, null, omitPixels);
+            images.Sum(image => image.Count)).Build(encoding, width, height, images, usePixelBytes, null, omitPixels, subFormat);
 
     /// <summary>Writes the actual reflected texture records and parses them through the existing Granny reader.</summary>
     private Gr2Object Build(int encoding, int width, int height, IReadOnlyList<IReadOnlyList<byte[]>> images,
-        bool usePixelBytes, int? lastStride, bool omitPixels)
+        bool usePixelBytes, int? lastStride, bool omitPixels, int subFormat = 2)
     {
         Member(0, Gr2MemberType.String, "FromFileName");
         Member(32, Gr2MemberType.Int32, "Width");
@@ -52,7 +52,7 @@ internal sealed class Gr2MipTextureFixture
         Write(1028, width);
         Write(1032, height);
         Write(1036, encoding);
-        Write(1040, 2); // DXT3, when compressed.
+        Write(1040, subFormat);
         Relocate(1044, 1088);
         Write(1048, images.Count);
         if (images.Count > 0) Relocate(1052, 2048);

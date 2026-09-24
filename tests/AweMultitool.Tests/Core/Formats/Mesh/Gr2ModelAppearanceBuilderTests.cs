@@ -133,16 +133,17 @@ public sealed class Gr2ModelAppearanceBuilderTests
 
     /// <summary>External art wins, then proprietary decoding, then supported embedded decoding; unavailable encodings remain unresolved.</summary>
     /// <param name="encoding">The embedded Granny texture encoding.</param>
+    /// <param name="subFormat">The embedded subtype; flag 0x8 remains unsupported for encoding 3.</param>
     /// <param name="external">Whether the source owner supplies matching external art.</param>
     /// <param name="proprietary">Whether an application codec supplies unsupported embedded pixels.</param>
     [Theory]
-    [InlineData(1, true, true)]
-    [InlineData(3, false, true)]
-    [InlineData(1, false, false)]
-    [InlineData(3, false, false)]
-    public void TexturePrecedencePixelsAndUnsupportedDiagnosticsRemainOwned(int encoding, bool external, bool proprietary)
+    [InlineData(1, 2, true, true)]
+    [InlineData(3, 8, false, true)]
+    [InlineData(1, 2, false, false)]
+    [InlineData(3, 8, false, false)]
+    public void TexturePrecedencePixelsAndUnsupportedDiagnosticsRemainOwned(int encoding, int subFormat, bool external, bool proprietary)
     {
-        var source = TexturedModel(encoding);
+        var source = TexturedModel(encoding, subFormat: subFormat);
         var original = Payloads(source);
         var externalArt = Texture(0, 0, 255);
         var proprietaryArt = Texture(0, 255, 0);
@@ -157,11 +158,12 @@ public sealed class Gr2ModelAppearanceBuilderTests
         {
             proprietaryCalls++;
             Assert.Equal(encoding, texture["Encoding"].ReadInt32());
+            Assert.Equal(subFormat, texture["SubFormat"].ReadInt32());
             return proprietary ? proprietaryArt : null;
         }, sourceIdentity: SourceIdentity, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Null(prepared.Document);
         var actual = Assert.IsType<ModelDocument>(prepared.SharedScene);
-        var expected = Native(Assert.IsType<LegacyModelDocument>(Gr2ModelBuilder.Build(TexturedModel(encoding), "model",
+        var expected = Native(Assert.IsType<LegacyModelDocument>(Gr2ModelBuilder.Build(TexturedModel(encoding, subFormat: subFormat), "model",
             resolveTexture: _ => external ? Texture(0, 0, 255) : null,
             decodeProprietaryTexture: (_, _) => proprietary ? Texture(0, 255, 0) : null,
             sourceIdentity: SourceIdentity, cancellationToken: TestContext.Current.CancellationToken)));
@@ -180,7 +182,7 @@ public sealed class Gr2ModelAppearanceBuilderTests
             Assert.Null(Assert.Single(actual.Materials).Texture);
             var requirement = Assert.Single(actual.Materials).Source!.RequiredPreparation!;
             Assert.Equal("awt.gr2.material-preparation", requirement.Code);
-            Assert.Contains("encoding 3", requirement.Reason, StringComparison.Ordinal);
+            Assert.Contains("encoding 3, subformat 8", requirement.Reason, StringComparison.Ordinal);
             Assert.Throws<NotSupportedException>(() => SceneValidation.RequirePreparedMaterials(actual,
                 TestContext.Current.CancellationToken));
             Assert.Throws<NotSupportedException>(() => prepared.GetExportGlb(TestContext.Current.CancellationToken));
@@ -421,10 +423,11 @@ public sealed class Gr2ModelAppearanceBuilderTests
     }
 
     /// <summary>Attaches the existing reflected mip fixture to the existing model material through a small independent reference schema.</summary>
-    internal static Gr2TypeTree TexturedModel(int encoding, byte[]? pixels = null)
+    internal static Gr2TypeTree TexturedModel(int encoding, byte[]? pixels = null, int subFormat = 2)
     {
         var source = Gr2BindShearFixture.Create(true, Matrix4x4.Identity);
-        var texture = Gr2MipTextureFixture.Create(encoding, 1, 1, [pixels ?? Gr2MipTextureFixture.Raw(1, 1, 255, 0, 0, 127)]);
+        var texture = Gr2MipTextureFixture.Create(encoding, 1, 1,
+            [pixels ?? Gr2MipTextureFixture.Raw(1, 1, 255, 0, 0, 127)], subFormat: subFormat);
         var data = source.File.Sections[0].Data.ToArray();
         var relocations = source.File.Sections[0].Source.Relocations.ToList();
         data.AsSpan(1504, 32).CopyTo(data.AsSpan(6000));

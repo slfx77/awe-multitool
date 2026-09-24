@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using Slfx77.Multitool.Core.Media;
@@ -46,6 +47,8 @@ internal static class AudioWaveformProbe
         ExitCode = 1;
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(90));
         var token = deadline.Token;
+        using var diagnostics = new ConsoleTraceListener(useErrorStream: true);
+        Trace.Listeners.Add(diagnostics);
         List<string> checks = [];
         Dictionary<string, string?> observations = new(StringComparer.Ordinal);
         Exception? failure = startupFailure;
@@ -73,7 +76,8 @@ internal static class AudioWaveformProbe
             Require(File.Exists(coldPath), "native-playback-retains-prepared-input", checks);
             checks.Add("cold-native-player-clock-advanced");
             await WaitAsync(() => audio.WaveformProbePreview.AudioWaveform.Envelope?.IsFinal == true &&
-                audio.WaveformProbeSession.WaveformCacheHit is not null, "cold waveform", audio, token);
+                audio.WaveformProbeSession.WaveformCacheHit is not null &&
+                audio.WaveformProbeSession.IsWaveformPreparationComplete, "cold waveform", audio, token);
             var cold = audio.WaveformProbePreview.AudioWaveform.Envelope!;
             Require(audio.WaveformProbeSession.WaveformCacheHit == false, "cold-waveform-generated", checks);
             Require(cold.SampleRate == 16000 && cold.Channels == 1 && cold.ProcessedFrames > 0 &&
@@ -103,7 +107,8 @@ internal static class AudioWaveformProbe
                 audio.TrySelectWaveformProbeInput("cached-tone.wav"), "warm catalog selection", audio, token);
             await WaitAsync(() => audio.WaveformProbeSession.Player is not null &&
                 audio.WaveformProbePreview.AudioWaveform.Envelope?.IsFinal == true &&
-                audio.WaveformProbeSession.WaveformCacheHit is not null, "warm waveform", audio, token);
+                audio.WaveformProbeSession.WaveformCacheHit is not null &&
+                audio.WaveformProbeSession.IsWaveformPreparationComplete, "warm waveform", audio, token);
             warmPath = audio.WaveformProbePreparedPath ?? throw new InvalidOperationException("The reopened selection has no prepared input.");
             observations["warmPreparedPath"] = warmPath;
             observations["warmCacheHit"] = audio.WaveformProbeSession.WaveformCacheHit?.ToString();
@@ -128,6 +133,7 @@ internal static class AudioWaveformProbe
         catch (Exception error) { failure = error; }
         finally
         {
+            observations["cacheUnavailableReason"] = audio.WaveformProbeSession.WaveformCacheUnavailableReason;
             observations["waveformFailure"] = audio.WaveformProbeSession.WaveformFailure?.ToString();
             observations["finalCacheHit"] = audio.WaveformProbeSession.WaveformCacheHit?.ToString();
             observations["playbackFailure"] = playbackFailure?.ToString();
@@ -146,8 +152,9 @@ internal static class AudioWaveformProbe
             catch (Exception reporting)
             {
                 ExitCode = 1;
-                Console.Error.WriteLine("Audio waveform probe receipt failed: " + reporting);
+                await Console.Error.WriteLineAsync("Audio waveform probe receipt failed: " + reporting);
             }
+            Trace.Listeners.Remove(diagnostics);
             await close();
         }
     }
@@ -158,7 +165,7 @@ internal static class AudioWaveformProbe
     /// <returns>Completion when the state is observed.</returns>
     private static async Task WaitAsync(Func<bool> ready, string stage, AudioTab audio, CancellationToken token)
     {
-        Console.WriteLine("Audio waveform probe: " + stage);
+        await Console.Out.WriteLineAsync("Audio waveform probe: " + stage);
         try
         {
             while (!ready())

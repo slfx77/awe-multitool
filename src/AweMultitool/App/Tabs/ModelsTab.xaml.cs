@@ -6,6 +6,7 @@ using AweMultitool.Core.CommandLine;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Level;
+using AweMultitool.Core.Localization;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Inspection;
 using AweMultitool.Core.Formats.Mesh.Ase;
@@ -68,9 +69,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="key">The invariant shared catalog key.</param><returns>The current display text.</returns>
     private string ThumbnailText(string key) => ThumbnailStrings.GetString(key);
 
-    /// <summary>Gets a shared catalog snapshot for the window's current display language.</summary>
-    private IStringCatalog ThumbnailStrings => SharedStrings.Create(Workflow.Window.Localization.Language.Culture,
-        Workflow.Window.Localization.Language.IsPseudoLocalized);
+    /// <summary>Combines the existing application snapshot and shared thumbnail labels for the window's current language.</summary>
+    private IStringCatalog ThumbnailStrings => new ModelThumbnailStringCatalog(Workflow.Window.Localization.Language.Catalog,
+        SharedStrings.Create(Workflow.Window.Localization.Language.Culture, Workflow.Window.Localization.Language.IsPseudoLocalized));
 
     /// <summary>The shared composition's retained viewport, retired by the existing presenter.</summary>
     private NativeSceneView NativeModelView => NativeModelHost.View;

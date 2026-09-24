@@ -39,7 +39,9 @@ internal static class ModelPreviewBuilder
     /// Hashing captures exact consumed bytes; it does not claim an atomic snapshot of concurrent external writes.</remarks>
     /// <remarks>Verified idle registrations supply a separate animation only for a selected model in the same
     /// authored class. They never substitute animation-only geometry for the selected source. An unavailable
-    /// automatic clip retains the source rest model with explicit metadata; explicit caller errors still propagate.</remarks>
+    /// automatic clip retains the source rest model with explicit metadata; explicit caller errors still propagate.
+    /// Explicit Granny animation selections sample the same first clip at zero as native Models, independently
+    /// of whether that clip has a verified idle registration.</remarks>
     internal static ModelThumbnailPreparation PrepareThumbnail(ModelPreviewRequest request, string? root,
         CancellationToken cancellationToken = default)
     {
@@ -80,7 +82,8 @@ internal static class ModelPreviewBuilder
             prepared = PrepareCore(request with { PrepareNativeGlb = true }, textures, grannyTextures,
                 companions, content, cancellationToken);
         }
-        return new ModelThumbnailPreparation(prepared, content.Complete(), idle, unavailable);
+        return ModelThumbnailPreparation.Create(prepared, content.Complete(), idle, unavailable,
+            request.AnimationPath is not null || request.AnimateOwnAnimation);
     }
 
     /// <summary>Runs the unchanged format interpretation with optional shared same-read identity tracking.</summary>

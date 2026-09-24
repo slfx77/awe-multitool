@@ -22,6 +22,7 @@
   "Models.Details.ExecutableSha256": "Executable SHA-256",
   "Models.Details.NoneKnown": "No known association",
   "Models.Details.OwnAnimation": "Own file",
+  "Models.Thumbnail.SelectedPose": "Selected animation: {0} (clip {1} of {2}), at 0 seconds.",
   "Models.Details.BindPose": "Bind pose",
   "Models.Details.FormatGranny1": "Granny 1",
   "Models.Details.FormatGranny2": "Granny 2",

@@ -23,7 +23,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     private const long Mebibyte = 1024L * 1024;
     private const int MaximumPixels = 2048;
     /// <summary>Versions application import, default-scene selection, framing and fixed appearance; shared capture versions renderer pixels.</summary>
-    private const string Recipe = "awt-native-model-thumbnail-registered-idle-face-native-metadata-omt-reads-default-scene-v11";
+    private const string Recipe = "awt-native-model-thumbnail-explicit-first-clip-idle-face-native-metadata-omt-reads-default-scene-v12";
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
     private readonly string _root;
     private readonly BrowserSnapshot? _snapshot;
@@ -107,7 +107,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
             if (prepared.IdleBinding is not null)
                 portrait = prepared.Model.Document is { } model
                     ? GrnPortraitBinding.TryCreate(model, scene) : GrnPortraitBinding.TryCreate(scene);
-            var capture = CreateCaptureRequest(pixels, scene, prepared.IdleBinding is not null, portrait);
+            var capture = CreateCaptureRequest(pixels, scene, prepared.Animation, portrait);
             var image = await _producer.GetAsync(key, captureToken => AcquireAsync(scene, sceneIndex, captureToken), capture, token)
                 .ConfigureAwait(false);
             return new ThumbnailContent(image, PoseMessages(prepared, portrait is not null)
@@ -167,24 +167,25 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         }
     }
 
-    /// <summary>Creates transparent native artwork at a registered idle with an explicit face region, or the source rest fallback.</summary>
+    /// <summary>Creates transparent artwork at the selected first clip or rest, with a verified face region when available.</summary>
     /// <param name="pixels">The admitted square output edge.</param>
     /// <param name="scene">The exact normalized document used by the capture and optional anatomical binding.</param>
-    /// <param name="idle">Whether the single prepared clip has a verified idle registration.</param>
+    /// <param name="animation">The exact first clip selected by the prepared source, independently of verified idle provenance.</param>
     /// <param name="portrait">An optional source-resolved facial and shoulder binding for that exact scene.</param>
     /// <returns>The complete versioned pixel recipe, with explicit native payload limits.</returns>
-    private static NativeSceneCaptureRequest CreateCaptureRequest(int pixels, ModelDocument scene, bool idle,
+    private static NativeSceneCaptureRequest CreateCaptureRequest(int pixels, ModelDocument scene, ModelThumbnailAnimation? animation,
         GrnPortraitBinding? portrait)
     {
-        if (idle && scene.Animations.Count != 1)
-            throw new InvalidDataException("A registered Granny idle must prepare one exact clip.");
+        if (animation is not null && (animation.ClipCount != scene.Animations.Count ||
+            (uint)animation.ClipIndex >= (uint)scene.Animations.Count || scene.Animations[animation.ClipIndex].Name != animation.Name))
+            throw new InvalidDataException("The thumbnail animation selection does not match its prepared scene.");
         (PortraitRegion Region, Vector3 Facing, Vector3 Up)? measured = null;
         var appearance = new NativeSceneAppearance(new CameraPose(new(0, 0, -5), Vector3.UnitZ, Vector3.UnitY),
             CameraLens.Orthographic(2, .01f, 100), new Vector3(.04f), Vector3.UnitY, 1, Vector3.One);
         return new NativeSceneCaptureRequest(pixels, pixels, appearance)
         {
             BackgroundAlpha = 0,
-            ClipIndex = idle ? 0 : null,
+            ClipIndex = animation?.ClipIndex,
             TimeSeconds = 0,
             LoopClip = false,
             MeasureBounds = portrait is null ? null : (pose, token) =>
@@ -204,7 +205,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     }
 
     /// <summary>Uses the shared portrait camera's full-model fallback over the sampled pose without inventing a face anchor.</summary>
-    /// <param name="bounds">The actual rest-pose framing bounds produced by native capture.</param>
+    /// <param name="bounds">The actual selected-pose framing bounds produced by native capture.</param>
     /// <param name="aspect">The physical output aspect ratio.</param>
     /// <returns>A Y-up orthographic isometric camera facing the model's explicit -Z front.</returns>
     /// <exception cref="InvalidDataException">No frameable indexed geometry remains.</exception>
@@ -218,13 +219,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     /// <returns>Immutable display expressions consumed by the existing shared thumbnail metadata lifecycle.</returns>
     private static IEnumerable<DocumentText> PoseMessages(ModelThumbnailPreparation prepared, bool portrait)
     {
-        if (prepared.IdleBinding is { } idle)
-            yield return DocumentText.Resource("Models.Thumbnail.RegisteredIdle", idle.Registration.File,
-                idle.Code, idle.Class, idle.Registration.Tag, idle.Registration.Site, idle.ExecutableSha256);
-        else
-            yield return DocumentText.Resource("Models.Thumbnail.RestPose");
-        if (prepared.UnavailableIdlePath is { } unavailable)
-            yield return DocumentText.Resource("Models.Thumbnail.IdleUnavailable", unavailable);
+        foreach (var message in prepared.PoseMessages()) yield return message;
         yield return DocumentText.Resource(portrait ? "Models.Thumbnail.FaceFraming" : "Models.Thumbnail.FullModelFraming");
     }
 
@@ -249,7 +244,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 ModelSource.Granny2 => AweMultitool.Core.Formats.Mesh.Sources.Gr2ModelAppearanceBuilder.Profile,
                 _ => ""
             },
-            "time:0;transparent;light:+Y,1;ambient:1;registered-idle:facial-axes-and-region;fallback:rest,front:-Z,up:+Y,full-model"];
+            "time:0;transparent;light:+Y,1;ambient:1;selected:first-source-clip;registered-idle:facial-axes-and-region;fallback:front:-Z,up:+Y,full-model"];
         try
         {
             long length = 128;
@@ -265,6 +260,12 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 if (request.OmtDirectoryOrdinal is { } ordinal) writer.Write(ordinal);
                 writer.Write(request.IncludeCollision);
                 writer.Write(request.AnimateOwnAnimation);
+                writer.Write(prepared.Animation is not null);
+                if (prepared.Animation is { } animation)
+                {
+                    writer.Write(animation.ClipIndex);
+                    writer.Write(animation.ClipCount);
+                }
                 writer.Write(sceneIndex);
                 writer.Write(pixels);
                 writer.Write(prepared.ContentHash);

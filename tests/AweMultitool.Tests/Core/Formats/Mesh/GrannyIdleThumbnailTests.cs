@@ -46,10 +46,19 @@ public sealed class GrannyIdleThumbnailTests(TestPaths paths)
             Assert.Equal(actor + "idle", Assert.Single(thumbnailScene.Animations).Name);
             Assert.NotNull(GrnPortraitBinding.TryCreate(thumbnailScene));
             Assert.Equal(binding, thumbnail.IdleBinding);
+            var thumbnailAnimation = Assert.IsType<ModelThumbnailAnimation>(thumbnail.Animation);
+            Assert.Equal(0, thumbnailAnimation.ClipIndex);
+            Assert.Equal(1, thumbnailAnimation.ClipCount);
+            Assert.Equal(actor + "idle", thumbnailAnimation.Name);
             Assert.Null(thumbnail.UnavailableIdlePath);
             var explicitThumbnail = ModelPreviewBuilder.PrepareThumbnail(
                 request with { AnimationPath = idlePath }, build.InstalledDir, token);
             Assert.Equal(thumbnail.ContentHash, explicitThumbnail.ContentHash);
+            Assert.Equal(thumbnail.Animation, explicitThumbnail.Animation);
+            var restPreparation = ModelPreviewBuilder.Prepare(request, cancellationToken: token);
+            Assert.Empty(restPreparation.SharedScene!.Animations);
+            Assert.Throws<InvalidDataException>(() => ModelThumbnailPreparation.Create(restPreparation,
+                null, binding, null, explicitAnimation: false));
             var paired = ModelPreviewBuilder.Prepare(
                 request with { AnimationPath = idlePath }, cancellationToken: token);
             Assert.True(paired.HasContent);

@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: 0BSD
-using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using SixLabors.ImageSharp.PixelFormats;
-using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
@@ -13,9 +11,9 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Checks production model/thumbnail preparation against two existing Granny 2 source fixtures.</summary>
 public sealed class Gr2ModelAppearanceCorpusTests(TestPaths paths)
 {
-    /// <summary>Explicit idle pairing retains pose and metadata while the known unsupported texture remains an untextured fallback.</summary>
+    /// <summary>Explicit idle pairing retains authored pose and metadata with its managed embedded texture.</summary>
     [CorpusFact]
-    public void BiologistPreviewAndThumbnailRetainIdlePoseWithUnsupportedTexture()
+    public void BiologistPreviewAndThumbnailRetainIdlePoseAndEmbeddedTexture()
     {
         var build = paths.Build(AweGame.LightsCameraPants);
         Assert.SkipUnless(build is not null, "Lights Camera Pants is not staged.");
@@ -44,21 +42,26 @@ public sealed class Gr2ModelAppearanceCorpusTests(TestPaths paths)
         var retainedRoles = scene.NativeStates.Where(state => state.Kind == "awt.gr2.appearance-container")
             .Select(state => JsonNode.Parse(state.PayloadJson)!["role"]!.GetValue<string>()).ToArray();
         Assert.Equal(["model", "animation"], retainedRoles);
-        AssertBiologistTextureFallback(scene);
+        AssertBiologistTexture(scene);
         AssertImages(expected!, scene);
         AssertPoseReplay(expected!, scene);
 
         var thumbnail = ModelPreviewBuilder.PrepareThumbnail(request, build.InstalledDir, token);
         Assert.Null(thumbnail.Model.Document);
+        var thumbnailAnimation = Assert.IsType<ModelThumbnailAnimation>(thumbnail.Animation);
+        Assert.Equal(0, thumbnailAnimation.ClipIndex);
+        Assert.Equal(1, thumbnailAnimation.ClipCount);
+        Assert.Equal(clip.Name, thumbnailAnimation.Name);
+        Assert.Null(thumbnail.IdleBinding);
         Assert.Equal(preview.Frames, thumbnail.Model.Frames);
         var thumbnailScene = Assert.IsType<ModelDocument>(thumbnail.Model.SharedScene);
         Assert.Equal(scene.SourceIdentity, thumbnailScene.SourceIdentity);
-        AssertBiologistTextureFallback(thumbnailScene);
+        AssertBiologistTexture(thumbnailScene);
         AssertPoseReplay(scene, thumbnailScene);
         var still = ModelPreviewBuilder.Prepare(request with { AnimationPath = null }, cancellationToken: token);
         var stillScene = Assert.IsType<ModelDocument>(still.SharedScene);
         Assert.Empty(stillScene.Animations);
-        AssertBiologistTextureFallback(stillScene);
+        AssertBiologistTexture(stillScene);
     }
 
     /// <summary>A rigid attachment retains its bind cancellation and authored managed DXT image through production preparation.</summary>
@@ -93,21 +96,24 @@ public sealed class Gr2ModelAppearanceCorpusTests(TestPaths paths)
         AssertPoseReplay(expected!, scene);
     }
 
-    /// <summary>Requires the known encoding-3 limitation instead of interpreting an empty image comparison as appearance parity.</summary>
+    /// <summary>Requires the authored embedded texture instead of accepting empty-image appearance parity.</summary>
     /// <param name="scene">The production model, thumbnail or rest-pose result.</param>
-    private static void AssertBiologistTextureFallback(ModelDocument scene)
+    private static void AssertBiologistTexture(ModelDocument scene)
     {
-        Assert.Empty(scene.Images);
+        var image = Assert.Single(scene.Images);
+        using var pixels = SixLabors.ImageSharp.Image.Load<Rgba32>(image.CopyContent());
+        Assert.Equal((256, 256), (pixels.Width, pixels.Height));
         var material = Assert.Single(scene.Materials);
-        Assert.Null(material.Texture);
+        Assert.Equal(0, Assert.IsType<SceneTextureBinding>(material.Texture).ImageIndex);
+        Assert.Null(material.Source?.RequiredPreparation);
         Assert.Equal(Vector4.One, material.BaseColor);
         Assert.True(material.Unlit);
         Assert.Equal(SceneAlphaMode.Opaque, material.AlphaMode);
-        var diagnostic = Assert.Single(scene.Diagnostics,
-            entry => entry.Code == "granny.texture.unsupported-encoding");
-        var message = diagnostic.Message.Resolve(SharedStrings.Create(CultureInfo.GetCultureInfo("en-US")));
-        Assert.Contains("biologist.bmp", message, StringComparison.Ordinal);
-        Assert.Contains("Granny 2 encoding 3", message, StringComparison.Ordinal);
+        Assert.DoesNotContain(scene.Diagnostics, diagnostic => diagnostic.Code == "granny.texture.unsupported-encoding");
+        Assert.True(NativeModelThumbnailAdmission.TryAdmit(ModelPreviewPreparation.FromScene(scene, 1, TestContext.Current.CancellationToken),
+            out var admitted, out var sceneIndex, out var reason, TestContext.Current.CancellationToken), reason);
+        Assert.Same(scene, admitted);
+        Assert.Equal(scene.DefaultSceneIndex, sceneIndex);
     }
 
     /// <summary>Compares all prepared image bytes, lower mips and sampler policies without encoding another file.</summary>

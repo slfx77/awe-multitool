@@ -690,7 +690,8 @@ public static class CaptureCommand
                 }
             }
 
-            var identity = FormattableString.Invariant($"{Path.GetFullPath(input)}/omt-shape:{source.GetOrdinal(shape)}");
+            var identity = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{Path.GetFullPath(input)}/omt-shape:{source.GetOrdinal(shape)}");
             var scene = OmtModelAppearanceBuilder.BuildShape(source, shape, shape.Name, layers.IncludeCollision,
                 identity, cancellationToken);
             var prepared = ModelPreviewPreparation.FromScene(scene, 1, cancellationToken);

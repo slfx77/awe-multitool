@@ -79,6 +79,7 @@ public sealed class OmtModelCanvasTests
         Assert.Equal(SceneTextureChannels.Rgba, derivation.Descriptor.Channels);
         Assert.Equal(SceneAlphaMeaning.Straight, derivation.Descriptor.AlphaMeaning);
         Assert.Equal(SceneColorSpace.Unknown, derivation.Descriptor.ColorSpace);
+        Assert.Equal("row-major", derivation.Descriptor.Layout);
         Assert.Empty(derivation.Descriptor.MipLevels);
         using var png = SixLabors.ImageSharp.Image.Load<Rgba32>(derivation.Payload.Content);
         Assert.Equal(new Rgba32(255, 0, 255, 0), png[0, 0]);

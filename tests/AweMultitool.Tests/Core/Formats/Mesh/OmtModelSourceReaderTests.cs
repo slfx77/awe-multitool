@@ -105,7 +105,10 @@ public sealed class OmtModelSourceReaderTests
         var glb = SharpGLTF.Schema2.ModelRoot.Load(output);
         var primitive = Assert.Single(Assert.Single(glb.LogicalMeshes).Primitives);
         var positions = primitive.GetVertexAccessor("POSITION").AsVector3Array();
-        Assert.True(Vector3.Distance(new Vector3(.01f, .02f, -.06f), positions[0]) < 1e-6f);
+        Assert.Equal(new Vector3(1, 2, 6), positions[0]);
+        var instance = Assert.Single(glb.LogicalNodes.Where(node => node.Mesh is not null));
+        var worldPosition = Vector3.Transform(positions[0], instance.WorldMatrix);
+        Assert.True(Vector3.Distance(new Vector3(.01f, .02f, -.06f), worldPosition) < 1e-6f);
         Assert.Single(glb.LogicalImages);
         var originalHash = SHA256.HashData(await File.ReadAllBytesAsync(output, token));
         var skipped = await ModelWorkflow.ConvertAsync(input, output, "glb", 1, false, .01, 0, token);

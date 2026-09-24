@@ -50,7 +50,7 @@ public static class ModelConvertCommand
     /// <param name="format">The registered GLB or Blender writer identifier.</param>
     /// <param name="scale">The finite positive multiplier applied after physical unit conversion.</param>
     /// <param name="overwrite">Whether the workflow may replace model outputs.</param>
-    /// <param name="sourceMetersPerUnit">The explicit meters per source unit required by the current ASE adapter.</param>
+    /// <param name="sourceMetersPerUnit">The explicit meters per source unit required by the current AWE adapters.</param>
     /// <param name="standardOutput">The borrowed result destination, left open.</param>
     /// <param name="error">The borrowed destination for failures outside a conversion result.</param>
     /// <param name="cancellationToken">Cancels work and normal output; a returned canceled batch remains reportable.</param>

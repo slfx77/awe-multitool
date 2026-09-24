@@ -136,7 +136,7 @@ public static class OmtModelCanvasBuilder
         var descriptor = new SceneTextureDescriptor(info.Width, info.Height, depth: 1, arrayLayers: 1, isCube: false,
             pixelFormatNamespace: "PNG", pixelFormatCode: "RGBA8", bitsPerPixel: 32,
             channels: SceneTextureChannels.Rgba, compression: "DEFLATE", alphaMeaning: SceneAlphaMeaning.Straight,
-            layout: "top-left; RGBA8; color space unknown; no synthesized mip levels");
+            layout: "row-major");
         return new SceneImageDerivation("awt.omt-canvas-rgba8-png.v1", [], Details(layout, workingBytes),
             "Decoded RGBA8 presentation; original palette precision, packed layout and canvas metadata remain only in the retained original. No lossless source equivalence is claimed.",
             payload, descriptor);
@@ -164,6 +164,7 @@ public static class OmtModelCanvasBuilder
             ["fourBitOrder"] = info.Depth == 4 ? "low nibble first, matching the existing decoder" : "not applicable",
             ["alphaRule"] = info.Transparency == TransparencyKind.ColorKey ? "whole source pixel equals color key: 0; otherwise 255" : "opaque 255",
             ["colorSpace"] = "unknown; no transfer function applied",
+            ["derivedLayout"] = "row-major; top-left; RGBA8; no synthesized mip levels",
             ["sourceOnlyData"] = "attributes, palette description/precision/inverse lookup, padding and packed run layout remain in original bytes",
             ["losslessSourceEquivalent"] = false,
             ["admittedWorkingBytes"] = workingBytes

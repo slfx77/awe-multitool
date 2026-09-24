@@ -99,7 +99,7 @@ public static class ModelWorkflow
     /// <param name="format">The registered writer ID: glb or blend.</param>
     /// <param name="scale">A positive output multiplier after source meters-per-unit conversion.</param>
     /// <param name="overwrite">Whether the named output may replace an existing file.</param>
-    /// <param name="sourceMetersPerUnit">The required explicit source-scale assumption for current ASE conversion.</param>
+    /// <param name="sourceMetersPerUnit">The required explicit source-scale assumption for current AWE conversion.</param>
     /// <param name="cancellationToken">Cancels planning, reading, writing and bounded external execution.</param>
     /// <returns>Shared per-item results; successful outputs survive other item failures.</returns>
     public static Task<ModelConvertResult> ConvertAsync(string input, string output, string format, double scale,
@@ -174,7 +174,7 @@ public static class ModelWorkflow
         "8x source size (64 MiB if unknown), 512 MiB retained geometry, 2x 128 MiB encoded companions, and 512 MiB writer/image workspace, including OMT's bounded canvas decoder and derived PNGs. Known engine-class inputs additionally reserve 8x the 128 MiB donor scan budget for text and parsed candidate geometry; shared reserves apply.");
 
     /// <summary>Retries returned synchronous-reader resources before retiring the convenience method's folder source.</summary>
-    /// <remarks>No background decoder work exists in the ASE reader. Shared results retain any original cleanup failure.</remarks>
+    /// <remarks>No background decoder work exists in these source readers. Shared results retain any original cleanup failure.</remarks>
     private static async ValueTask RetireAsync(Stream? input, IModelReadCacheScope? cache)
     {
         try { if (input is not null) await input.DisposeAsync().ConfigureAwait(false); }

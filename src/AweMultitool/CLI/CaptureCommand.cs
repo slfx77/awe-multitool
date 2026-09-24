@@ -297,7 +297,7 @@ public static class CaptureCommand
         CaptureSource source;
         try
         {
-            source = BuildSource(input, layers, animation, renderer != WebRenderer, cancellationToken);
+            source = BuildSource(input, layers, animation, renderer != WebRenderer, viewState, cancellationToken);
         }
         catch (Exception ex) when (
             ex is InvalidDataException or InvalidOperationException or NotSupportedException or
@@ -620,11 +620,12 @@ public static class CaptureCommand
     /// <param name="layers">Validated level or exact OMT shape selection.</param>
     /// <param name="animation">Validated source-animation choices.</param>
     /// <param name="prepareNativeGlb">Whether a direct GLB also needs native import.</param>
+    /// <param name="viewState">Copied native state; layered level captures reconstruct the same complete composition as the GUI.</param>
     /// <param name="cancellationToken">Cancels source reads and prepared scene construction.</param>
     /// <returns>Owned capture content, or the existing command error representation.</returns>
     /// <exception cref="OperationCanceledException">Preparation is canceled.</exception>
     private static CaptureSource BuildSource(string input, CaptureLayers layers, CaptureAnimation animation,
-        bool prepareNativeGlb, CancellationToken cancellationToken)
+        bool prepareNativeGlb, SceneCaptureState? viewState, CancellationToken cancellationToken)
     {
         var extension = Path.GetExtension(input);
         if (layers.ShapeId is not null &&
@@ -746,6 +747,20 @@ public static class CaptureCommand
         }
 
         var levelOptions = layers.ToLevelAssemblyOptions();
+        if (viewState?.AnimationLayers is not null)
+        {
+            var composed = LevelPreviewBuilder.PrepareComposed(input, scenario, null, levelOptions,
+                cancellationToken: cancellationToken);
+            var prepared = composed.Preparation;
+            if (prepared.Triangles == 0) return Failure("The container has no drawable geometry.", true);
+            var composedSky = composed.SkyContainer is { } includedSky ? $", sky {includedSky}" : "";
+            return new CaptureSource(null, null, true,
+                $"{Path.GetFileName(input)}" +
+                (composed.Scenario is { } selectedScenario ? $" [{selectedScenario.EntityStem}]" : "") +
+                $": {prepared.Triangles:N0} triangles, " +
+                $"{composed.SpriteCount} sprite(s), {composed.MeshCount} entity mesh(es){composedSky}",
+                SharedScene: prepared.SharedScene, Prepared: prepared);
+        }
         var assembly = scenario is null
             ? LevelAssembler.Build(input, levelOptions, cancellationToken)
             : LevelAssembler.Build(scenario, levelOptions, cancellationToken);

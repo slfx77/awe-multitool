@@ -46,6 +46,28 @@ public sealed class NativeCaptureAdmissionTests
         Assert.Contains("--animation", clipError);
     }
 
+    /// <summary>Layered replay checks every original clip before native resources are acquired and retains the explicit sampled pose.</summary>
+    [Fact]
+    public void CopiedLayeredStateChecksEveryOriginalClipBeforeRendering()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var document = Fixture(2);
+        var state = CaptureState(0, null, [new(0, .5f, .25f), new(1, 1.5f, .75f)]);
+        Assert.True(NativeCaptureAdmission.TryAdapt(document, state, out var scene, out var reason, token), reason);
+        var evaluator = new ScenePoseEvaluator(scene, token);
+        var pose = evaluator.CreateWorkspace(0, cancellationToken: token);
+        evaluator.EvaluateLayers(pose, state.AnimationLayers!, state.PresentationTimeSeconds, token);
+        Assert.Equal(state.AnimationLayers, pose.AnimationLayers);
+        Assert.Equal(new Vector3(50.5f, 0, 0), pose.GetWorldPositions(0).Span[1]);
+
+        var stale = CaptureState(0, null, [new(0, .5f), new(2, 1.5f)]);
+        Assert.False(NativeCaptureAdmission.TryAdapt(document, stale, out _, out var error, token));
+        Assert.Contains("animation layer 1", error);
+        Assert.Contains("clip index 2", error);
+        Assert.Contains("scenario", error);
+        Assert.Null(NativeCaptureAdmission.ValidateState(scene, CaptureState(0, null, [])));
+    }
+
     /// <summary>Explicit viewport replay keeps the selected authored roots while automatic capture retains its union fallback.</summary>
     [Fact]
     public void CopiedStateSelectsOriginalSceneWithoutChangingAutomaticCapturePolicy()
@@ -211,9 +233,11 @@ public sealed class NativeCaptureAdmissionTests
     /// <summary>Creates a valid copied camera carrying the selected source identities.</summary>
     /// <param name="sceneIndex">The original scene index being checked.</param>
     /// <param name="clipIndex">The selected clip, or null for authored rest.</param>
+    /// <param name="layers">Explicit sampled layers, or null for the original single-clip state.</param>
     /// <returns>A portable native capture specification.</returns>
-    private static SceneCaptureState CaptureState(int sceneIndex, int? clipIndex) => new(sceneIndex, 320, 200,
+    private static SceneCaptureState CaptureState(int sceneIndex, int? clipIndex,
+        IReadOnlyList<SceneAnimationLayer>? layers = null) => new(sceneIndex, 320, 200,
         CameraPose.LookAt(new Vector3(0, 0, -10), Vector3.Zero, Vector3.UnitY),
         CameraLens.Orthographic(8, 0.1f, 100), Vector3.Zero, Vector3.UnitY, Vector3.One, 1, false,
-        clipIndex, clipIndex.HasValue ? 1 : 0, 7);
+        clipIndex, clipIndex.HasValue ? 1 : 0, 7, animationLayers: layers);
 }

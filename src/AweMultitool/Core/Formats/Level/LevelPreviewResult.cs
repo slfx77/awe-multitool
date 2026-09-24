@@ -19,9 +19,12 @@ internal sealed class LevelPreviewResult
     /// <param name="warnings">Existing assembly warnings in stable display order; empty for independently selected props.</param>
     /// <param name="composition">Optional exact source-placement mappings for a directly composed complete level.</param>
     /// <param name="timeline">Optional simultaneous independent clip selections for that same composed document.</param>
+    /// <param name="scenario">The resolved entity population, retained for capture status and source provenance.</param>
+    /// <param name="skyContainer">The resolved sky container name, or null when none was included.</param>
     internal LevelPreviewResult(ModelPreviewPreparation preparation, int entityCount, int spriteCount,
         int meshCount, int textureCount, IReadOnlyList<string> warnings,
-        ModelCompositionResult? composition = null, SceneAnimationTimeline? timeline = null)
+        ModelCompositionResult? composition = null, SceneAnimationTimeline? timeline = null,
+        LevelScenario? scenario = null, string? skyContainer = null)
     {
         ArgumentNullException.ThrowIfNull(preparation);
         ArgumentNullException.ThrowIfNull(warnings);
@@ -36,6 +39,8 @@ internal sealed class LevelPreviewResult
         Warnings = Array.AsReadOnly(warnings.ToArray());
         Composition = composition;
         Timeline = timeline;
+        Scenario = scenario;
+        SkyContainer = skyContainer;
     }
 
     /// <summary>Gets the owned presentation and its lazy browser/export encoding.</summary>
@@ -54,4 +59,8 @@ internal sealed class LevelPreviewResult
     internal ModelCompositionResult? Composition { get; }
     /// <summary>The immutable simultaneous animation policy; adoption must use one playback owner for all these independent clocks.</summary>
     internal SceneAnimationTimeline? Timeline { get; }
+    /// <summary>Gets the entity population actually resolved during assembly, including automatic sole-scenario selection.</summary>
+    internal LevelScenario? Scenario { get; }
+    /// <summary>Gets the sky container actually included by the source's loader rules.</summary>
+    internal string? SkyContainer { get; }
 }

@@ -14,6 +14,8 @@ namespace AweMultitool.Tests.Core.Formats.Level;
 /// <summary>Exercises the opt-in level seam through actual placement and independent skinned animation, without a renderer or GLB writer.</summary>
 public sealed class LevelSceneCompositionTests
 {
+    private static readonly float[] ExpectedLayerTimes = [.5f, 2.5f, .5f, 2.5f];
+    private static readonly float[] FullWeights = [.1f, .15f, .2f, .25f, .3f];
     /// <summary>The same synthetic scenario preserves legacy assembly while direct composition retains exact entity occurrences.</summary>
     [Fact]
     public void ComposedScenarioMatchesLegacyPlacementAndOwnsDataAfterSourceRetirement()
@@ -43,6 +45,8 @@ public sealed class LevelSceneCompositionTests
         Assert.Equal(0, result.SpriteCount);
         Assert.Equal(assembled.EntityCount, result.EntityCount);
         Assert.Equal(assembled.MeshCount, result.MeshCount);
+        Assert.Equal(assembled.Scenario, result.Scenario);
+        Assert.Equal(assembled.SkyContainer, result.SkyContainer);
         Assert.Equal(legacy.TextureCount, result.TextureCount);
         Assert.Equal(4, result.Preparation.Triangles);
         Assert.Empty(result.Warnings);
@@ -128,7 +132,7 @@ public sealed class LevelSceneCompositionTests
         }
         var layers = new SceneAnimationLayer[timeline.Clips.Count];
         timeline.Sample(2.5, layers, token);
-        Assert.Equal(new[] { .5f, 2.5f, .5f, 2.5f }, layers.Select(static layer => layer.TimeSeconds));
+        Assert.Equal(ExpectedLayerTimes, layers.Select(static layer => layer.TimeSeconds));
         var evaluator = new ScenePoseEvaluator(scene, token);
         var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, token);
         evaluator.EvaluateLayers(pose, layers, 2.5, token);
@@ -210,7 +214,7 @@ public sealed class LevelSceneCompositionTests
                 SceneTransformProperty.Translation, [0, 3], [0, 0, 0, 0, 3, 0])])
         };
         var influences = new SceneSkinInfluences(5, Enumerable.Range(0, 3).SelectMany(static _ => Enumerable.Range(0, 5)),
-            Enumerable.Range(0, 3).SelectMany(static _ => new[] { .1f, .15f, .2f, .25f, .3f }));
+            Enumerable.Range(0, 3).SelectMany(static _ => FullWeights));
         var primitive = new ScenePrimitive("surface", new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY }
             .Select(static point => new SceneVertex(point, Vector3.UnitZ, Vector4.One, Vector2.Zero)),
             [0, 1, 2], 0, skinInfluences: influences);

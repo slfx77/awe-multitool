@@ -63,7 +63,7 @@ internal sealed class LevelSceneComposition
         var preparation = ModelPreviewPreparation.FromScene(document, 1, _cancellationToken);
         _cancellationToken.ThrowIfCancellationRequested();
         return new LevelPreviewResult(preparation, assembled.EntityCount, assembled.SpriteCount, assembled.MeshCount,
-            document.Images.Count, assembled.Warnings, composition, timeline);
+            document.Images.Count, assembled.Warnings, composition, timeline, assembled.Scenario, assembled.SkyContainer);
     }
 
     /// <summary>Snapshots a still-legacy reader's complete template without flattening its graph or merging separate clips.</summary>

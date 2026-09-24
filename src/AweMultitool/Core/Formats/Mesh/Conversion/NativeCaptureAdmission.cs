@@ -62,6 +62,12 @@ internal static class NativeCaptureAdmission
         if (state.ClipIndex is { } clip && (uint)clip >= (uint)scene.Animations.Count)
             return $"--view-state clip index {clip} does not exist in the selected source ({scene.Animations.Count} clips). " +
                    "Retain the original --animate or --animation input when replaying an animated model.";
+        if (state.AnimationLayers is { } layers)
+            for (var index = 0; index < layers.Count; index++)
+                if ((uint)layers[index].ClipIndex >= (uint)scene.Animations.Count)
+                    return $"--view-state animation layer {index} references clip index {layers[index].ClipIndex}, " +
+                           $"which does not exist in the selected source ({scene.Animations.Count} clips). " +
+                           "Retain the original scenario, layer and animation inputs when replaying a composed level.";
         return null;
     }
 }

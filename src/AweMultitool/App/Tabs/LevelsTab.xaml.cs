@@ -621,7 +621,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     private Task ShowSelectedAsync(bool preserveCamera, bool propagateFailure = false) =>
         TrackPreview(completion => ShowSelectedCoreAsync(preserveCamera, propagateFailure, completion));
 
-    /// <summary>Prepares exact source-owned geometry before choosing an admitted viewer; GLB creation is deferred.</summary>
+    /// <summary>Composes exact source-owned geometry and independent animation timing before viewer admission; GLB creation is deferred.</summary>
     /// <param name="preserveCamera">Whether this is a layer/story recomposition.</param>
     /// <param name="propagateFailure">Whether invalid fixture input must fail startup.</param>
     /// <param name="completion">This operation's lifetime, awaited by late native failure fallback.</param>
@@ -672,8 +672,8 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         ModelViewer.SetInfoResource("Viewer.ConvertingModel", entry.DisplayName);
         try
         {
-            var result = await Task.Run(() => LevelPreviewBuilder.Prepare(entry.Path, entry.Scenario,
-                entry.Kind == ContainerKind.Prop ? entry.ShapeId : null, options, token, entry.ShapeOrdinal), token);
+            var result = await Task.Run(() => LevelPreviewBuilder.PrepareComposed(entry.Path, entry.Scenario,
+                entry.Kind == ContainerKind.Prop ? entry.ShapeId : null, options, entry.ShapeOrdinal, token), token);
             if (!IsCurrent(entry, cts, snapshot, token)) return;
             var preparation = result.Preparation;
             ModelViewer.SetLoading(false);
@@ -696,7 +696,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
                 var captureCommand = new NativeCaptureCommand(entry.Path, captureOptions);
                 var adopted = preparation.SharedScene is { } scene
                     ? await _nativePresenter.TryShowAsync(scene, snapshot, preserveCamera,
-                        (float)WalkEyeHeight, retainedCamera, captureCommand, mapCoordinates, token)
+                        (float)WalkEyeHeight, retainedCamera, captureCommand, mapCoordinates, result.Timeline, token)
                     : await _nativePresenter.TryShowAsync(preparation.Document!, snapshot, preserveCamera,
                         (float)WalkEyeHeight, retainedCamera, captureCommand, mapCoordinates, token);
                 if (adopted)

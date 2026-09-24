@@ -52,8 +52,10 @@ from a verified idle registration. Same-read animation/texture identities and
 the updated appearance profile invalidate earlier cached artwork. Granny 2
 face anchors remain unimplemented; its fallback framing is explicitly full-model.
 
-The exact-source Windows GUI build timed out at the default 4 GiB admission gate
-before compilation. Its build and textured native captures remain pending.
+Windows GUI Release passes at `3d33291` / `f01a27d`. Its one new analyzer warning
+is corrected by the catalog property type change in `8c0751e`; that final rebuild
+timed out at the default 4 GiB gate before compilation. Native textured captures
+and the warning-cleanup build remain pending.
 Rendered actor parity, additional codec revisions,
 broader platform acceptance and the remaining modernization milestones are not
 established by matching texture bytes. Private fixtures remain external to Git.

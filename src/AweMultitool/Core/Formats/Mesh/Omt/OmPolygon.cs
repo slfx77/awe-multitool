@@ -16,4 +16,7 @@ public sealed class OmPolygon
 
     /// <summary>Chunk id of the <c>3DMa</c> material, or -1 when the polygon is untextured.</summary>
     public int MaterialChunkId { get; init; } = -1;
+
+    /// <summary>Exact source flags, sorting values and material link when strict source parsing was requested.</summary>
+    public OmPolygonSourceMetadata? Source { get; init; }
 }

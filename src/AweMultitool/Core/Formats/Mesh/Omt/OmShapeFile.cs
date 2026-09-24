@@ -19,6 +19,12 @@ namespace AweMultitool.Core.Formats.Mesh.Omt;
 public static class OmShapeFile
 {
     private const int MaxSupportedVersion = 5;
+    /// <summary>The largest exact encoded shape extent admitted by strict source parsing.</summary>
+    public const int MaximumSourceBytes = 256 * 1024 * 1024;
+    /// <summary>The maximum entries in any strict point, normal, polygon or sphere domain.</summary>
+    public const int MaximumSourceElements = 4 * 1024 * 1024;
+    /// <summary>The maximum aggregate strict polygon corners before allocating further source geometry.</summary>
+    public const int MaximumSourceCorners = 16 * 1024 * 1024;
 
     /// <summary>Checks for the shape magic without consuming or copying its payload.</summary>
     /// <param name="payload">The candidate bytes, which may be shorter than the magic.</param>
@@ -59,12 +65,67 @@ public static class OmShapeFile
         }
     }
 
+    /// <summary>Reads an exact revision-two source chunk without discarding shape or polygon declarations.</summary>
+    /// <param name="payload">Exactly one complete shape chunk; trailing bytes are rejected.</param>
+    /// <param name="name">The source label used in the result and malformed-input diagnostics.</param>
+    /// <param name="cancellationToken">Cancels before parsing and between bounded array entries.</param>
+    /// <returns>Original coordinate, polygon and normal values with complete additive source metadata.</returns>
+    /// <exception cref="InvalidDataException">Geometry, indices or encoded extent are malformed.</exception>
+    /// <exception cref="NotSupportedException">The revision or bounded source domain is unsupported.</exception>
+    public static OmShape ParseSource(ReadOnlySpan<byte> payload, string name = "shape",
+        CancellationToken cancellationToken = default) => ParseSourceCore(new BorrowedBinaryReader(payload), name, cancellationToken);
+
+    /// <summary>Reads an exact borrowed revision-two shape extent and restores its original stream position.</summary>
+    /// <param name="stream">A caller-owned seekable stream bounded to one complete shape chunk.</param>
+    /// <param name="name">The original source label.</param>
+    /// <param name="cancellationToken">Cancels reads and source validation without disposing the stream.</param>
+    /// <returns>Authored geometry and previously ignored declarations, without normal substitution.</returns>
+    /// <exception cref="InvalidDataException">Geometry, indices or encoded extent are malformed.</exception>
+    /// <exception cref="NotSupportedException">The revision or bounded source domain is unsupported.</exception>
+    public static OmShape ParseSource(Stream stream, string name = "shape", CancellationToken cancellationToken = default)
+    {
+        var payload = new BorrowedBinaryReader(stream, cancellationToken);
+        var position = stream.Position;
+        var failed = false;
+        try { return ParseSourceCore(payload, name, cancellationToken); }
+        catch { failed = true; throw; }
+        finally
+        {
+            if (!failed) stream.Position = position;
+            else
+            {
+                try { stream.Position = position; }
+                catch { /* Preserve the parsing or cancellation failure if the borrowed source also fails to seek. */ }
+            }
+        }
+    }
+
+    /// <summary>Turns strict extent arithmetic and truncated reads into explicit malformed-input failures.</summary>
+    private static OmShape ParseSourceCore(BorrowedBinaryReader payload, string name, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (payload.Length > MaximumSourceBytes)
+            throw new NotSupportedException($"'{name}': the exact shape extent exceeds 256 MiB.");
+        try { return ParseCore(payload, name, true, cancellationToken); }
+        catch (OverflowException exception)
+        { throw new InvalidDataException($"'{name}': a shape count or offset overflows its encoded domain.", exception); }
+        catch (ArgumentOutOfRangeException exception)
+        { throw new InvalidDataException($"'{name}': a required shape field is truncated or outside its extent.", exception); }
+        catch (EndOfStreamException exception)
+        { throw new InvalidDataException($"'{name}': the borrowed shape stream ended inside a required field.", exception); }
+    }
+
     /// <summary>Parses a bounded borrowed extent through the common span and stream implementation.</summary>
     /// <param name="payload">The candidate shape extent, with caller-managed ownership and position restoration.</param>
     /// <param name="name">The diagnostic and resulting shape name.</param>
     /// <returns>The decoded shape and exact extent consumed within the candidate.</returns>
-    internal static OmShape Parse(BorrowedBinaryReader payload, string name)
+    internal static OmShape Parse(BorrowedBinaryReader payload, string name) => ParseCore(payload, name, false, default);
+
+    /// <summary>Shares field decoding while limiting complete source retention and validation to the opt-in reader.</summary>
+    private static OmShape ParseCore(BorrowedBinaryReader payload, string name, bool retainSource,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         payload.CheckCancellation();
         Span<byte> signature = stackalloc byte[4];
         var magic = signature[..(int)Math.Min(signature.Length, payload.Length)];
@@ -79,6 +140,12 @@ public static class OmShapeFile
         var version = ReadInt32(payload, p);
         p += 4;
 
+        if (retainSource && version != 2)
+        {
+            if (version < 0) throw new InvalidDataException($"'{name}': negative shape revision {version} is invalid.");
+            throw new NotSupportedException($"'{name}': strict source reading supports shape revision 2, not {version}.");
+        }
+
         if (version > MaxSupportedVersion)
         {
             throw new InvalidDataException(
@@ -91,34 +158,67 @@ public static class OmShapeFile
             BigEndian.F32(sphere, 0), BigEndian.F32(sphere, 4),
             BigEndian.F32(sphere, 8), BigEndian.F32(sphere, 12));
         p += 16;
-        p += 16; // global bounding sphere
+        var globalSphere = Vector4.Zero;
+        if (retainSource)
+        {
+            RequireFinite(visualSphere, name, "visual sphere");
+            globalSphere = ReadSphere(payload, p, name);
+        }
+        p += 16;
+
+        var customFarZ = 0f;
+        ushort customFarZFlag = 0;
 
         if (version is > 0 and < 3)
         {
-            p += 4; // custom far-Z clip
-            p += 2; // do-custom-far-Z-clip, stored as a 16-bit bool
+            if (retainSource)
+            {
+                customFarZ = ReadFloat32(payload, p);
+                if (!float.IsFinite(customFarZ)) throw new InvalidDataException($"'{name}': custom far-Z clip is nonfinite.");
+                customFarZFlag = ReadUInt16(payload, p + 4);
+            }
+            p += 6;
         }
 
-        var vertices = ReadVectors(payload, ref p, name, "vertex");
+        var vertices = ReadVectors(payload, ref p, name, "vertex", retainSource, cancellationToken);
 
         var polygonCount = ReadInt32(payload, p);
         p += 4;
-        var minimumPolygonSize = version > 0 ? 36 : 28;
+        // Strict revision two requires at least three 16-byte corners, a 22-byte header and a 14-byte tail.
+        var minimumPolygonSize = retainSource ? 84 : version > 0 ? 36 : 28;
         if (polygonCount < 0 || !BigEndian.IsRangeWithin(p, (long)polygonCount * minimumPolygonSize, payload.Length))
             throw new InvalidDataException($"'{name}': {polygonCount} polygons do not fit in the chunk.");
+        if (retainSource) RequireCount(polygonCount, name, "polygons");
         var polygons = new OmPolygon[polygonCount];
+        var cornerCount = 0;
         for (var i = 0; i < polygonCount; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             payload.CheckCancellation();
-            polygons[i] = ReadPolygon(payload, ref p, version, name, i);
+            polygons[i] = ReadPolygon(payload, ref p, version, name, i, retainSource, cancellationToken);
+            if (retainSource && (cornerCount = checked(cornerCount + polygons[i].Vertices.Length)) > MaximumSourceCorners)
+                throw new NotSupportedException($"'{name}': the aggregate shape corner domain exceeds its limit.");
         }
 
         // Bounding spheres: four floats each, unused when converting.
         var boundingSphereCount = ReadInt32(payload, p);
         p += 4;
-        Advance(ref p, checked(boundingSphereCount * 16), payload.Length, name, "bounding spheres");
+        Vector4[] boundingSpheres = [];
+        if (retainSource)
+        {
+            RequireCount(boundingSphereCount, name, "bounding spheres");
+            Require(p, checked(boundingSphereCount * 16), payload.Length, name, "bounding spheres");
+            boundingSpheres = new Vector4[boundingSphereCount];
+            for (var index = 0; index < boundingSphereCount; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                boundingSpheres[index] = ReadSphere(payload, p, name);
+                p += 16;
+            }
+        }
+        else Advance(ref p, checked(boundingSphereCount * 16), payload.Length, name, "bounding spheres");
 
-        var normals = ReadVectors(payload, ref p, name, "normal");
+        var normals = ReadVectors(payload, ref p, name, "normal", retainSource, cancellationToken);
 
         // Versions above 2 add vertex colours, flags and extra texture passes. This game ships
         // version 2, so those blocks are absent; refuse rather than mis-parse if one ever appears.
@@ -129,6 +229,14 @@ public static class OmShapeFile
         }
 
         payload.CheckCancellation();
+        OmShapeSourceMetadata? source = null;
+        if (retainSource)
+        {
+            if (p != payload.Length) throw new InvalidDataException($"'{name}': source shape has {payload.Length - p} unexplained trailing bytes.");
+            ValidateSourceIndices(vertices, normals, polygons, name, cancellationToken);
+            source = new(globalSphere, customFarZ, customFarZFlag, boundingSpheres,
+                SummarizeNormals(normals, polygons, cancellationToken));
+        }
         return new OmShape
         {
             Name = name,
@@ -137,7 +245,8 @@ public static class OmShapeFile
             Vertices = vertices,
             Normals = normals,
             Polygons = polygons,
-            BytesConsumed = p
+            BytesConsumed = p,
+            Source = source
         };
     }
 
@@ -147,7 +256,8 @@ public static class OmShapeFile
     /// <param name="name">The diagnostic shape name.</param>
     /// <param name="what">The vector kind used in malformed-input diagnostics.</param>
     /// <returns>The decoded vertex or normal array.</returns>
-    private static Vector3[] ReadVectors(BorrowedBinaryReader payload, ref int p, string name, string what)
+    private static Vector3[] ReadVectors(BorrowedBinaryReader payload, ref int p, string name, string what,
+        bool retainSource, CancellationToken cancellationToken)
     {
         var count = ReadInt32(payload, p);
         p += 4;
@@ -156,14 +266,18 @@ public static class OmShapeFile
         {
             throw new InvalidDataException($"'{name}': {count} {what} entries do not fit in the chunk.");
         }
+        if (retainSource) RequireCount(count, name, what);
 
         var values = new Vector3[count];
         Span<byte> vector = stackalloc byte[12];
         for (var i = 0; i < count; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             payload.Read(p, vector);
             values[i] = new Vector3(
                 BigEndian.F32(vector, 0), BigEndian.F32(vector, 4), BigEndian.F32(vector, 8));
+            if (retainSource && what == "vertex" && !IsFinite(values[i]))
+                throw new InvalidDataException($"'{name}': vertex {i} contains a nonfinite coordinate.");
             p += 12;
         }
 
@@ -178,25 +292,41 @@ public static class OmShapeFile
     /// <param name="index">The polygon index for malformed-input diagnostics.</param>
     /// <returns>The authored corners, face normal, sidedness and material identity.</returns>
     private static OmPolygon ReadPolygon(
-        BorrowedBinaryReader payload, ref int p, int version, string name, int index)
+        BorrowedBinaryReader payload, ref int p, int version, string name, int index, bool retainSource,
+        CancellationToken cancellationToken)
     {
         Require(p, 12, payload.Length, name, $"polygon {index} header");
 
-        var twoSided = ReadUInt16(payload, p) != 0;
+        var twoSidedFlag = ReadUInt16(payload, p);
+        var twoSided = twoSidedFlag != 0;
         p += 2;
+        var selectedFlag = retainSource ? ReadUInt16(payload, p) : (ushort)0;
         p += 2; // selected
+        var priorityKey = retainSource ? unchecked((short)ReadUInt16(payload, p)) : (short)0;
         p += 2; // priority key
+        var userId = retainSource ? unchecked((uint)ReadInt32(payload, p)) : 0u;
         p += 4; // user id
+
+        var correctSorting = 0f;
+        var backCorrectSorting = 0f;
 
         if (version > 0)
         {
+            if (retainSource)
+            {
+                correctSorting = ReadFloat32(payload, p);
+                backCorrectSorting = ReadFloat32(payload, p + 4);
+            }
             p += 8; // correctSorting + backCorrectSorting
         }
 
+        var sortReference = retainSource ? unchecked((short)ReadUInt16(payload, p)) : (short)0;
         p += 2; // sort reference point
 
         int cornerCount = ReadUInt16(payload, p);
         p += 2;
+        if (retainSource && cornerCount < 3)
+            throw new InvalidDataException($"'{name}': polygon {index} has fewer than three corners.");
 
         // Legacy corner: vertexIndex, u, v, and (version > 1) normalIndex.
         var cornerSize = version > 1 ? 16 : 12;
@@ -206,10 +336,13 @@ public static class OmShapeFile
         Span<byte> corner = stackalloc byte[16];
         for (var i = 0; i < cornerCount; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             payload.Read(p, corner[..cornerSize]);
             var vertexIndex = BigEndian.I32(corner, 0);
             var u = BigEndian.F32(corner, 4);
             var v = BigEndian.F32(corner, 8);
+            if (retainSource && (!float.IsFinite(u) || !float.IsFinite(v)))
+                throw new InvalidDataException($"'{name}': polygon {index} corner {i} has a nonfinite texture coordinate.");
             p += cornerSize;
 
             // Before version 2 the normal was implicitly the vertex's own index.
@@ -230,11 +363,18 @@ public static class OmShapeFile
         p += 12;
 
         var materialChunkId = -1;
-        var loadMaterial = BigEndian.I16(tail, 12) != 0;
+        var loadMaterialFlag = BigEndian.U16(tail, 12);
+        var loadMaterial = loadMaterialFlag != 0;
         p += 2;
+        OmStreamLinkSource? materialLink = null;
         if (loadMaterial)
         {
-            materialChunkId = ReadStreamLink(payload, ref p, name, index);
+            if (retainSource)
+            {
+                materialLink = OmStreamLinkSource.Read(payload, ref p, name, cancellationToken);
+                materialChunkId = materialLink.ChunkId ?? -1;
+            }
+            else materialChunkId = ReadStreamLink(payload, ref p, name, index);
         }
 
         return new OmPolygon
@@ -242,7 +382,9 @@ public static class OmShapeFile
             Vertices = corners,
             Normal = normal,
             TwoSided = twoSided,
-            MaterialChunkId = materialChunkId
+            MaterialChunkId = materialChunkId,
+            Source = retainSource ? new OmPolygonSourceMetadata(twoSidedFlag, selectedFlag, priorityKey, userId,
+                correctSorting, backCorrectSorting, sortReference, loadMaterialFlag, materialLink) : null
         };
     }
 
@@ -281,6 +423,76 @@ public static class OmShapeFile
         p += 4;
         return chunkId;
     }
+
+    /// <summary>Rejects excessive source counts before allocating their decoded arrays.</summary>
+    private static void RequireCount(int count, string name, string what)
+    {
+        if (count < 0) throw new InvalidDataException($"'{name}': {what} has a negative count.");
+        if (count > MaximumSourceElements)
+            throw new NotSupportedException($"'{name}': {what} exceeds the {MaximumSourceElements} source-entry limit.");
+    }
+
+    /// <summary>Reads one original sphere without changing center coordinates or radius.</summary>
+    private static Vector4 ReadSphere(BorrowedBinaryReader payload, int offset, string name)
+    {
+        Span<byte> bytes = stackalloc byte[16];
+        payload.Read(offset, bytes);
+        var sphere = new Vector4(BigEndian.F32(bytes, 0), BigEndian.F32(bytes, 4), BigEndian.F32(bytes, 8), BigEndian.F32(bytes, 12));
+        RequireFinite(sphere, name, "bounding sphere");
+        return sphere;
+    }
+
+    /// <summary>Rejects nonfinite geometric bounds while preserving every finite signed source value.</summary>
+    private static void RequireFinite(Vector4 value, string name, string what)
+    {
+        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || !float.IsFinite(value.Z) || !float.IsFinite(value.W))
+            throw new InvalidDataException($"'{name}': {what} contains nonfinite geometry.");
+    }
+
+    /// <summary>Checks only component finiteness, without normalizing directions or collapsing signed zero.</summary>
+    private static bool IsFinite(Vector3 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+
+    /// <summary>Validates every exact corner identity after both source point and normal domains are available.</summary>
+    private static void ValidateSourceIndices(Vector3[] vertices, Vector3[] normals, OmPolygon[] polygons,
+        string name, CancellationToken cancellationToken)
+    {
+        for (var polygonIndex = 0; polygonIndex < polygons.Length; polygonIndex++)
+        {
+            foreach (var corner in polygons[polygonIndex].Vertices)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if ((uint)corner.VertexIndex >= (uint)vertices.Length)
+                    throw new InvalidDataException($"'{name}': polygon {polygonIndex} references vertex {corner.VertexIndex} outside the source domain.");
+                if ((uint)corner.NormalIndex >= (uint)normals.Length)
+                    throw new InvalidDataException($"'{name}': polygon {polygonIndex} references normal {corner.NormalIndex} outside the source domain.");
+            }
+        }
+    }
+
+    /// <summary>Reports every zero or nonfinite direction without modifying its original component bits.</summary>
+    private static OmShapeNormalSummary SummarizeNormals(Vector3[] normals, OmPolygon[] polygons, CancellationToken cancellationToken)
+    {
+        var nonFinite = 0;
+        var zero = 0;
+        var nonFiniteFaces = 0;
+        var zeroFaces = 0;
+        foreach (var normal in normals)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!IsFinite(normal)) nonFinite++;
+            else if (normal == Vector3.Zero) zero++;
+        }
+        foreach (var polygon in polygons)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!IsFinite(polygon.Normal)) nonFiniteFaces++;
+            else if (polygon.Normal == Vector3.Zero) zeroFaces++;
+        }
+        return new(nonFinite, zero, nonFiniteFaces, zeroFaces);
+    }
+
+    /// <summary>Reads an original float32 field without numeric conversion or finite-value substitution.</summary>
+    private static float ReadFloat32(BorrowedBinaryReader payload, int offset) => BitConverter.Int32BitsToSingle(ReadInt32(payload, offset));
 
     /// <summary>Reads a big-endian word, preserving its signed bit representation for legacy indices.</summary>
     /// <param name="payload">The borrowed extent.</param>

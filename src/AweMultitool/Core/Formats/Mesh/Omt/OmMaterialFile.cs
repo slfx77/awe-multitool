@@ -10,14 +10,18 @@ namespace AweMultitool.Core.Formats.Mesh.Omt;
 /// <remarks>
 ///     <para>Specification and evidence trail: <c>docs/formats/omt-shape.md</c>.</para>
 ///     <para>
-///         This game ships version 1, which selects the "OMT 1.x" layout — colour channels are 16-bit RGB
+///         This game ships version 1, which selects the "OMT 1.x" layout — color channels are 16-bit RGB
 ///         triples with no alpha, and the texture arrives as a stream link guarded by a <c>contain</c>
-///         selector. Booleans are 16-bit. The record is a fixed 52 bytes here.
+///         selector. Booleans are 16-bit. The filled texture-link form occupies 52 bytes including the
+///         observed trailer; other forms are shorter. Source parsing also retains additional trailer bytes.
 ///     </para>
 /// </remarks>
 public static class OmMaterialFile
 {
     private const int MaxSupportedVersion = 3;
+
+    /// <summary>The complete source-material allocation ceiling, including uninterpreted trailer bytes.</summary>
+    public const int MaximumSourcePayloadBytes = 1024 * 1024;
 
     /// <summary>
     ///     Every material chunk carries two bytes past the end of the record the reference reader
@@ -49,13 +53,67 @@ public static class OmMaterialFile
         finally { stream.Position = position; }
     }
 
+    /// <summary>Retains every field and trailer byte from one complete supported material chunk.</summary>
+    /// <param name="payload">Exactly one material payload, including its complete trailer.</param>
+    /// <param name="name">The source material name used in the existing interpretation and diagnostics.</param>
+    /// <param name="cancellationToken">Cancels before parsing, between fields and during trailer copying.</param>
+    /// <returns>The unchanged interpreted material with its original values attached through <see cref="OmMaterial.Source"/>.</returns>
+    /// <exception cref="NotSupportedException">The revision or type has no source-preserving layout.</exception>
+    /// <exception cref="InvalidDataException">The payload is truncated or exceeds the bounded allocation limit.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation was requested; no input is owned.</exception>
+    public static OmMaterial ParseSource(ReadOnlySpan<byte> payload, string name = "material",
+        CancellationToken cancellationToken = default) => ParseSource(new BorrowedBinaryReader(payload), name, cancellationToken);
+
+    /// <summary>Preserves one bounded material payload from a borrowed readable, seekable stream.</summary>
+    /// <param name="stream">The material starts at the current position and extends through the stream's captured end.</param>
+    /// <param name="name">The source material name used in output and diagnostics.</param>
+    /// <param name="cancellationToken">Cancels field reads and bounded trailer copying.</param>
+    /// <returns>The legacy interpretation and complete source metadata without retaining the stream.</returns>
+    /// <exception cref="NotSupportedException">Only revision one and material types zero through two are supported.</exception>
+    /// <exception cref="InvalidDataException">The material is truncated or exceeds the source allocation ceiling.</exception>
+    /// <remarks>The input remains open and its incoming position is restored on success, failure and cancellation.</remarks>
+    public static OmMaterial ParseSource(Stream stream, string name = "material", CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var payload = new BorrowedBinaryReader(stream, cancellationToken);
+        var position = stream.Position;
+        try { return ParseSource(payload, name, cancellationToken); }
+        finally { stream.Position = position; }
+    }
+
+    /// <summary>Validates the source allocation boundary and translates truncated field ranges into malformed-input failures.</summary>
+    /// <param name="payload">The complete borrowed material extent.</param>
+    /// <param name="name">The source material label.</param>
+    /// <param name="cancellationToken">The independent source parsing lifetime.</param>
+    /// <returns>One fully retained supported material.</returns>
+    private static OmMaterial ParseSource(BorrowedBinaryReader payload, string name, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (payload.Length > MaximumSourcePayloadBytes)
+            throw new InvalidDataException($"'{name}': material payload exceeds {MaximumSourcePayloadBytes} bytes.");
+        try { return Parse(payload, name, preserveSource: true, cancellationToken); }
+        catch (ArgumentOutOfRangeException failure)
+        { throw new InvalidDataException($"'{name}': material fields or trailer exceed the captured payload.", failure); }
+    }
+
     /// <summary>Interprets the same supported material fields from borrowed bytes or a bounded stream.</summary>
     /// <param name="payload">The material's captured extent and cancellation.</param>
     /// <param name="name">The source material name used for output and diagnostics.</param>
     /// <returns>Owned values without retaining the source.</returns>
-    internal static OmMaterial Parse(BorrowedBinaryReader payload, string name)
+    internal static OmMaterial Parse(BorrowedBinaryReader payload, string name) =>
+        Parse(payload, name, preserveSource: false, CancellationToken.None);
+
+    /// <summary>Shares the authored layout between the compatible preview and strict source-preserving entry points.</summary>
+    /// <param name="payload">The captured material extent.</param>
+    /// <param name="name">The diagnostic material name.</param>
+    /// <param name="preserveSource">Whether original fields and complete trailing bytes must be retained.</param>
+    /// <param name="cancellationToken">Cancels source capture even when the reader borrows an in-memory span.</param>
+    /// <returns>The existing interpretation, optionally accompanied by its exact source fields.</returns>
+    private static OmMaterial Parse(BorrowedBinaryReader payload, string name, bool preserveSource,
+        CancellationToken cancellationToken)
     {
         payload.CheckCancellation();
+        cancellationToken.ThrowIfCancellationRequested();
         if (payload.Length < 4)
         {
             throw new InvalidDataException($"'{name}': material chunk is only {payload.Length} bytes.");
@@ -64,6 +122,9 @@ public static class OmMaterialFile
         var p = 0;
         var version = ReadInt16(payload, p);
         p += 2;
+
+        if (preserveSource && version != 1)
+            throw new NotSupportedException($"'{name}': source material revision {version} is unsupported; revision one is required.");
 
         if (version > MaxSupportedVersion)
         {
@@ -78,8 +139,12 @@ public static class OmMaterialFile
                 "(this game ships version 1).");
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         var materialType = ReadInt16(payload, p);
         p += 2;
+
+        if (preserveSource && materialType is < 0 or > 2)
+            throw new NotSupportedException($"'{name}': source material type {materialType} is unsupported; types zero through two are required.");
 
         // The reference reader abandons the record for unknown sub-types rather than guessing.
         if (materialType > 2)
@@ -93,41 +158,85 @@ public static class OmMaterialFile
             };
         }
 
-        var alphaChannel = ReadFloat32(payload, p);
+        cancellationToken.ThrowIfCancellationRequested();
+        var alphaBits = ReadUInt32(payload, p);
+        var alphaChannel = BitConverter.Int32BitsToSingle(unchecked((int)alphaBits));
         p += 4;
-        p += 2; // no-fog flag
+        cancellationToken.ThrowIfCancellationRequested();
+        var noFogFlag = preserveSource ? unchecked((ushort)ReadInt16(payload, p)) : (ushort)0;
+        p += 2;
 
         Vector3 emission = default, specular = default, ambient = default;
         Vector3 diffuse;
         var gouraud = false;
         var textureChunkId = -1;
+        OmMaterialRgb16? sourceEmission = null, sourceSpecular = null, sourceAmbient = null;
+        OmMaterialRgb16 sourceDiffuse;
+        ushort? gouraudFlag = null, shadedFlag = null, containFlag = null;
+        OmStreamLinkSource? textureLink = null;
 
         if (materialType == 0)
         {
-            diffuse = ReadRgb(payload, ref p);
+            sourceDiffuse = ReadRgb(payload, ref p, cancellationToken);
+            diffuse = sourceDiffuse.Normalize();
         }
         else
         {
-            emission = ReadRgb(payload, ref p);
-            diffuse = ReadRgb(payload, ref p);
-            specular = ReadRgb(payload, ref p);
-            ambient = ReadRgb(payload, ref p);
+            sourceEmission = ReadRgb(payload, ref p, cancellationToken);
+            emission = sourceEmission.Value.Normalize();
+            sourceDiffuse = ReadRgb(payload, ref p, cancellationToken);
+            diffuse = sourceDiffuse.Normalize();
+            sourceSpecular = ReadRgb(payload, ref p, cancellationToken);
+            specular = sourceSpecular.Value.Normalize();
+            sourceAmbient = ReadRgb(payload, ref p, cancellationToken);
+            ambient = sourceAmbient.Value.Normalize();
 
-            gouraud = ReadInt16(payload, p) != 0;
+            cancellationToken.ThrowIfCancellationRequested();
+            gouraudFlag = unchecked((ushort)ReadInt16(payload, p));
+            gouraud = gouraudFlag != 0;
             p += 2;
 
             if (materialType == 2)
             {
-                p += 2; // shaded flag
+                cancellationToken.ThrowIfCancellationRequested();
+                if (preserveSource) shadedFlag = unchecked((ushort)ReadInt16(payload, p));
+                p += 2;
 
+                cancellationToken.ThrowIfCancellationRequested();
                 var contain = ReadInt16(payload, p);
+                containFlag = unchecked((ushort)contain);
                 p += 2;
 
                 if (contain == 1)
                 {
-                    textureChunkId = OmShapeFile.ReadStreamLink(payload, ref p, name, 0);
+                    if (preserveSource)
+                    {
+                        textureLink = OmStreamLinkSource.Read(payload, ref p, name, cancellationToken);
+                        textureChunkId = textureLink.ChunkId ?? -1;
+                    }
+                    else textureChunkId = OmShapeFile.ReadStreamLink(payload, ref p, name, 0);
                 }
             }
+        }
+
+        OmMaterialSource? source = null;
+        if (preserveSource)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var remaining = payload.Length - p;
+            if (remaining < TrailerSize)
+                throw new InvalidDataException($"'{name}': material is missing its complete two-byte trailer.");
+            var trailer = new byte[checked((int)remaining)];
+            for (var copied = 0; copied < trailer.Length;)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var count = Math.Min(4096, trailer.Length - copied);
+                payload.Read(p + copied, trailer.AsSpan(copied, count));
+                copied += count;
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            source = new OmMaterialSource(alphaBits, noFogFlag, sourceDiffuse, sourceEmission, sourceSpecular,
+                sourceAmbient, gouraudFlag, shadedFlag, containFlag, textureLink, p, trailer);
         }
 
         return new OmMaterial
@@ -142,23 +251,26 @@ public static class OmMaterialFile
             Ambient = ambient,
             Gouraud = gouraud,
             TextureChunkId = textureChunkId,
-            BytesConsumed = p + TrailerSize
+            BytesConsumed = p + TrailerSize,
+            Source = source
         };
     }
 
-    /// <summary>Reads a 16-bit-per-channel RGB triple and normalizes it to 0..1.</summary>
+    /// <summary>Reads an exact unsigned 16-bit-per-channel RGB triple before any preview interpretation.</summary>
     /// <param name="payload">The bounded material extent.</param>
     /// <param name="p">The field offset, advanced through the six-byte triple.</param>
-    /// <returns>The authored unsigned channel values normalized without color conversion.</returns>
-    private static Vector3 ReadRgb(BorrowedBinaryReader payload, ref int p)
+    /// <param name="cancellationToken">Cancels before the fixed-size field read.</param>
+    /// <returns>The authored unsigned channels without color conversion.</returns>
+    private static OmMaterialRgb16 ReadRgb(BorrowedBinaryReader payload, ref int p, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         Span<byte> bytes = stackalloc byte[6];
         payload.Read(p, bytes);
         var r = BigEndian.U16(bytes, 0);
         var g = BigEndian.U16(bytes, 2);
         var b = BigEndian.U16(bytes, 4);
         p += 6;
-        return new Vector3(r / 65535f, g / 65535f, b / 65535f);
+        return new OmMaterialRgb16(r, g, b);
     }
 
     /// <summary>Reads one authored signed two-byte field through the common bounded reader.</summary>
@@ -172,14 +284,14 @@ public static class OmMaterialFile
         return BigEndian.I16(bytes, 0);
     }
 
-    /// <summary>Reads one authored floating-point field without changing its bit interpretation.</summary>
+    /// <summary>Reads one authored four-byte word without changing its bit pattern.</summary>
     /// <param name="payload">The material extent and cancellation.</param>
     /// <param name="offset">The material-relative field offset.</param>
-    /// <returns>The big-endian single-precision value, including nonfinite source values.</returns>
-    private static float ReadFloat32(BorrowedBinaryReader payload, int offset)
+    /// <returns>The exact unsigned big-endian word.</returns>
+    private static uint ReadUInt32(BorrowedBinaryReader payload, int offset)
     {
         Span<byte> bytes = stackalloc byte[4];
         payload.Read(offset, bytes);
-        return BigEndian.F32(bytes, 0);
+        return BigEndian.U32(bytes, 0);
     }
 }

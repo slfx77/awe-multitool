@@ -9,7 +9,7 @@ public sealed class OmMaterial
 
     public int Version { get; init; }
 
-    /// <summary>Material sub-type: 0 = flat colour, 1 = lit, 2 = lit with an optional texture.</summary>
+    /// <summary>Material sub-type: 0 = flat color, 1 = lit, 2 = lit with an optional texture.</summary>
     public int MaterialType { get; init; }
 
     /// <summary>
@@ -32,4 +32,8 @@ public sealed class OmMaterial
     public int TextureChunkId { get; init; } = -1;
 
     public int BytesConsumed { get; init; }
+
+    /// <summary>Original supported source fields, populated only by the opt-in source-preserving parser.</summary>
+    /// <remarks>The ordinary preview properties keep their existing interpretation and defaults.</remarks>
+    public OmMaterialSource? Source { get; init; }
 }

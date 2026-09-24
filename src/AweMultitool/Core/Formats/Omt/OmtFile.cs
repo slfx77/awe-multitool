@@ -14,6 +14,13 @@ namespace AweMultitool.Core.Formats.Omt;
 /// </remarks>
 public static class OmtFile
 {
+    /// <summary>The aggregate strict census limit across header, type, entry and free-block records.</summary>
+    public const int MaximumStrictDirectoryRecords = 65536;
+    /// <summary>The largest original name accepted by strict reading, in Latin-1 characters.</summary>
+    public const int MaximumStrictNameCharacters = 1024 * 1024;
+    /// <summary>The aggregate original-name character budget for one strict directory.</summary>
+    public const int MaximumStrictTotalNameCharacters = 8 * 1024 * 1024;
+
     /// <summary>Directory chunk type codes seen in this game.</summary>
     public const string CanvasType = "Canv";
 
@@ -83,11 +90,50 @@ public static class OmtFile
         finally { source.Position = position; }
     }
 
+    /// <summary>Reads a complete revision-two source directory, retaining original occurrences and its raw record census.</summary>
+    /// <param name="data">The borrowed complete container; payload bodies are not decoded or copied.</param>
+    /// <param name="cancellationToken">Cancels record traversal and bounded name decoding.</param>
+    /// <returns>Validated source records alongside the unchanged legacy extraction-name projection.</returns>
+    /// <exception cref="InvalidDataException">A count, name, extent or required trailing directory record is malformed.</exception>
+    /// <exception cref="NotSupportedException">The revision or metadata budget is unsupported; compressed v3 is not admitted.</exception>
+    public static OmtDirectory ReadStrict(ReadOnlySpan<byte> data, CancellationToken cancellationToken = default) =>
+        ReadStrictCore(new BorrowedBinaryReader(data), cancellationToken);
+
+    /// <summary>Reads strict source metadata from a borrowed seekable container without reopening a path or consuming payloads.</summary>
+    /// <param name="source">The complete container beginning at the stream's incoming position.</param>
+    /// <param name="cancellationToken">Cancels bounded reads and directory traversal.</param>
+    /// <returns>A strict revision-two directory with original names, signed IDs and exact occurrence ordinals.</returns>
+    /// <exception cref="InvalidDataException">Required metadata or an extent is malformed.</exception>
+    /// <exception cref="NotSupportedException">The revision or bounded metadata profile is unsupported.</exception>
+    /// <remarks>The stream stays open and its incoming position is restored after success, failure or cancellation.</remarks>
+    public static OmtDirectory ReadStrict(Stream source, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        var reader = new BorrowedBinaryReader(source, cancellationToken);
+        var position = source.Position;
+        try { return ReadStrictCore(reader, cancellationToken); }
+        finally { source.Position = position; }
+    }
+
+    /// <summary>Uses the existing parser with strict capture and consistent malformed-input failures.</summary>
+    private static OmtDirectory ReadStrictCore(BorrowedBinaryReader reader, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try { return ReadCore(reader, new OmtDirectorySourceCapture(cancellationToken)); }
+        catch (Exception exception) when (exception is ArgumentOutOfRangeException or OverflowException or EndOfStreamException)
+        {
+            throw new InvalidDataException("The OMT source directory contains a truncated or unrepresentable field.", exception);
+        }
+    }
+
     /// <summary>Parses one directory through bounded random reads without loading referenced asset payloads.</summary>
     /// <param name="reader">The borrowed span or stream with a container-relative origin.</param>
+    /// <param name="capture">Optional strict source census and budget; null preserves legacy parsing.</param>
     /// <returns>The original ordered entries, disambiguated names and valid recovery ranges.</returns>
-    internal static OmtDirectory ReadCore(BorrowedBinaryReader reader)
+    internal static OmtDirectory ReadCore(BorrowedBinaryReader reader, OmtDirectorySourceCapture? capture = null)
     {
+        capture?.CheckCancellation();
         reader.CheckCancellation();
         if (reader.Length > int.MaxValue)
             throw new InvalidDataException("OMT offsets exceed the supported signed 32-bit range.");
@@ -100,9 +146,12 @@ public static class OmtFile
         Span<byte> header = stackalloc byte[8];
         reader.Read(0, header);
         var version = GetVersion(header);
+        if (capture is not null && version != 2)
+            throw new NotSupportedException("Strict OMT source reading supports 0MF2 only; 0MFS and 0MF3 compression require separate source admission.");
+        capture?.Record(OmtDirectoryRecordKind.Header, 0, 8);
         var directoryOffset = (int)ReadUInt32(reader, 4);
         var position = directoryOffset;
-        if (!BigEndian.IsRangeWithin(position, 4, length))
+        if (!BigEndian.IsRangeWithin(position, 4, length) || capture is not null && position < 8)
         {
             throw new InvalidDataException(
                 $"OMT directory offset {position} lies outside the {length}-byte file.");
@@ -110,10 +159,13 @@ public static class OmtFile
 
         var typeCount = (int)ReadUInt32(reader, position);
         position += 4;
+        capture?.ValidateCount(typeCount, position, 8, length);
+        var typeCountOrdinal = capture?.Record(OmtDirectoryRecordKind.TypeCount, position - 4, 4, parent: 0, count: typeCount);
 
         var entries = new List<ArchiveEntry>();
         for (var t = 0; t < typeCount; t++)
         {
+            capture?.CheckCancellation();
             reader.CheckCancellation();
             if (!BigEndian.IsRangeWithin(position, 8, length))
             {
@@ -123,10 +175,15 @@ public static class OmtFile
             var type = ReadTag(reader, position);
             var chunkCount = (int)ReadUInt32(reader, position + 4);
             position += 8;
+            capture?.ValidateCount(chunkCount, position, 13, length);
+            var typeOrdinal = capture?.Record(OmtDirectoryRecordKind.TypeHeader, position - 8, 8,
+                parent: typeCountOrdinal, count: chunkCount, type: type);
 
             for (var c = 0; c < chunkCount; c++)
             {
+                capture?.CheckCancellation();
                 reader.CheckCancellation();
+                var recordOffset = position;
                 if (!BigEndian.IsRangeWithin(position, 13, length))
                 {
                     throw new InvalidDataException($"OMT directory truncated in chunk type '{type}', entry {c}.");
@@ -137,7 +194,7 @@ public static class OmtFile
                 var size = (int)ReadUInt32(reader, position + 8);
                 position += 12;
 
-                var name = version >= 2 ? ReadOmString(reader, ref position) : $"{type}_{id}";
+                var name = version >= 2 ? ReadOmString(reader, ref position, capture: capture) : $"{type}_{id}";
 
                 if (version >= 3)
                 {
@@ -149,6 +206,8 @@ public static class OmtFile
                     throw new InvalidDataException(
                         $"OMT chunk '{type}/{name}' spans [{offset}, {offset + size}) which lies outside the {length}-byte file.");
                 }
+
+                capture?.Entry(t, c, type, id, name, offset, size, recordOffset, position - recordOffset, typeOrdinal!.Value);
 
                 entries.Add(new ArchiveEntry
                 {
@@ -163,15 +222,22 @@ public static class OmtFile
 
         // Chunk names are not unique within a type — the database keys on the numeric id, not the
         // name. Extraction needs distinct paths, so suffix any repeat with its chunk id.
+        capture?.CheckCancellation();
         DisambiguateNames(entries);
+        capture?.CheckCancellation();
 
         // The free-block list follows. Parsing it proves the directory was consumed exactly rather
         // than merely far enough, and its ranges are what the carver reads.
         var freeBlocks = new List<OmtFreeBlock>();
+        if (capture is not null && !BigEndian.IsRangeWithin(position, 4, length))
+            throw new InvalidDataException("The strict OMT directory is missing its free-block count.");
         if (BigEndian.IsRangeWithin(position, 4, length))
         {
             var freeCount = (int)ReadUInt32(reader, position);
             position += 4;
+            capture?.ValidateCount(freeCount, position, 8, length);
+            var freeCountOrdinal = capture?.Record(OmtDirectoryRecordKind.FreeBlockCount, position - 4, 4,
+                parent: 0, count: freeCount);
 
             if (freeCount < 0 || !BigEndian.IsRangeWithin(position, (long)freeCount * 8, length))
             {
@@ -181,10 +247,15 @@ public static class OmtFile
 
             for (var f = 0; f < freeCount; f++)
             {
+                capture?.CheckCancellation();
                 reader.CheckCancellation();
                 var offset = (int)ReadUInt32(reader, position);
                 var size = (int)ReadUInt32(reader, position + 4);
                 position += 8;
+                if (capture is not null && !BigEndian.IsRangeWithin(offset, size, length))
+                    throw new InvalidDataException("A strict OMT free-block extent lies outside its original container.");
+                capture?.Record(OmtDirectoryRecordKind.FreeBlock, position - 8, 8,
+                    parent: freeCountOrdinal, freeBlock: f);
 
                 // A stale range that no longer addresses file content is a corrupt list, not a
                 // carve candidate; drop it rather than handing the carver a bad slice.
@@ -195,10 +266,18 @@ public static class OmtFile
             }
         }
 
+        if (capture is not null && position != length)
+            throw new InvalidDataException("The strict OMT trailing directory does not consume the complete container extent.");
+        capture?.CheckCancellation();
+
         return new OmtDirectory
         {
-            Entries = entries,
-            FreeBlocks = freeBlocks,
+            Version = version,
+            IsStrictSourceRead = capture is not null,
+            SourceEntries = capture?.Entries ?? [],
+            SourceCensus = capture?.Records ?? [],
+            Entries = capture is null ? entries : entries.AsReadOnly(),
+            FreeBlocks = capture is null ? freeBlocks : freeBlocks.AsReadOnly(),
             DirectoryOffset = directoryOffset,
             DirectoryEnd = position
         };
@@ -250,8 +329,10 @@ public static class OmtFile
     /// <param name="reader">The borrowed data and its container-relative origin.</param>
     /// <param name="position">The existing parser cursor, advanced by exactly the encoded string.</param>
     /// <param name="decodeText">False validates and advances past unused text without allocating it.</param>
+    /// <param name="capture">Optional strict source-name retention and character budget.</param>
     /// <returns>The original Latin-1 characters, or an empty string when only advancing.</returns>
-    internal static string ReadOmString(BorrowedBinaryReader reader, ref int position, bool decodeText = true)
+    internal static string ReadOmString(BorrowedBinaryReader reader, ref int position, bool decodeText = true,
+        OmtDirectorySourceCapture? capture = null)
     {
         if (!BigEndian.IsRangeWithin(position, 1, reader.Length))
             throw new InvalidDataException($"OMT string at {position} runs past the end of the file.");
@@ -268,11 +349,13 @@ public static class OmtFile
         reader.Read(position, prefix);
         if (c1 == 0xff && prefix[1] == 0xff)
         {
+            if (capture is not null && !BigEndian.IsRangeWithin(position, 6, reader.Length))
+                throw new InvalidDataException("The strict OMT long-name prefix is truncated.");
             var length = (int)ReadUInt32(reader, position + 2);
             position += 6;
             if (length < 0 || !BigEndian.IsRangeWithin(position, length, reader.Length))
                 throw new InvalidDataException($"OMT long string declares {length} characters, which does not fit.");
-            var text = decodeText ? reader.ReadLatin1(position, length) : "";
+            var text = decodeText ? ReadName(reader, position, length, capture) : "";
             position += length;
             return text;
         }
@@ -280,10 +363,15 @@ public static class OmtFile
         var remaining = c1 - 1;
         if (!BigEndian.IsRangeWithin(position, remaining, reader.Length))
             throw new InvalidDataException($"OMT string declares {c1} characters, which does not fit.");
-        var shortText = decodeText ? reader.ReadLatin1(position - 1, c1) : "";
+        var shortText = decodeText ? ReadName(reader, position - 1, c1, capture) : "";
         position += remaining;
         return shortText;
     }
+
+    /// <summary>Preserves legacy name decoding and applies strict text budgets only for opted-in source reads.</summary>
+    private static string ReadName(BorrowedBinaryReader reader, int offset, int length,
+        OmtDirectorySourceCapture? capture) => capture is null
+        ? reader.ReadLatin1(offset, length) : capture.ReadName(reader, offset, length);
 
     /// <summary>Reads one big-endian directory integer without a payload-sized buffer.</summary>
     /// <param name="reader">The borrowed metadata source.</param>

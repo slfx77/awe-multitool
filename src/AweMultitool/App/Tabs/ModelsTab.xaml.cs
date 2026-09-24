@@ -1343,13 +1343,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         var companions = _companions;
         var includeCollision = CollisionCheckBox.IsChecked == true;
 
-        // A character's list holds every animation; the selector says which file to load.
-        var path = entry.Path;
-        if (entry.AnimationPaths.Count > 1 && AnimationCombo.SelectedIndex >= 0 &&
-            AnimationCombo.SelectedIndex < entry.AnimationPaths.Count)
-        {
-            path = entry.AnimationPaths[AnimationCombo.SelectedIndex];
-        }
+        var path = SelectedModelPath(entry);
 
         var animationOption = (AnimationCombo.SelectedItem as ComboBoxItem)?.Tag as string;
         var animateOwnAnimation = entry.Source == ModelSource.Granny1 && animationOption == "Models.Animation.Own";
@@ -1679,10 +1673,17 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         ExportGlbButton.IsEnabled = enabled;
         ExportTexturesButton.IsEnabled = enabled && _lastDocument is { Textures.Count: > 0 };
-        SourceConversionSection.Visibility = _lastDetailsRequest?.Source == ModelSource.Ase
+        SourceConversionSection.Visibility = SelectedRow is ModelEntry { Source: ModelSource.Ase }
             ? Visibility.Visible : Visibility.Collapsed;
-        ConvertSourceButton.IsEnabled = _lastDetailsRequest?.Source == ModelSource.Ase;
+        ConvertSourceButton.IsEnabled = SelectedRow is ModelEntry { Source: ModelSource.Ase };
     }
+
+    /// <summary>Captures the selected original model or ASE animation file without depending on preview preparation.</summary>
+    /// <param name="entry">The current catalog occurrence, retained independently from checked export selection.</param>
+    /// <returns>The physical source path represented by the current animation selector.</returns>
+    private string SelectedModelPath(ModelEntry entry) => entry.AnimationPaths.Count > 1 &&
+        AnimationCombo.SelectedIndex >= 0 && AnimationCombo.SelectedIndex < entry.AnimationPaths.Count
+        ? entry.AnimationPaths[AnimationCombo.SelectedIndex] : entry.Path;
 
     /// <summary>Runs the existing parser, companion and animation preparation without requiring a GLB writer.</summary>
     /// <param name="entry">Captured selected model identity and options.</param><param name="path">Selected model or ASE clip path.</param>
@@ -1731,7 +1732,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         var revision = _exportRequestRevision;
         try
         {
-            if (_lastDetailsRequest is not { Source: ModelSource.Ase } selected) return;
+            if (SelectedRow is not ModelEntry { Source: ModelSource.Ase } selected) return;
+            var selectedPath = SelectedModelPath(selected);
             var options = SourceConversionOptions.CaptureOptions();
             var units = SourceMetersPerUnit.Value;
             if (!double.IsFinite(units) || units <= 0)
@@ -1744,10 +1746,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             await using var lease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
             if (_modelRoot is not null && (lease is null || root is null ||
                 lease.Snapshot.CancellationToken != _modelSourceCancellation)) return;
-            await using var independent = lease is null ? new FolderAssetSource(Path.GetDirectoryName(selected.Path)!) : null;
+            await using var independent = lease is null ? new FolderAssetSource(Path.GetDirectoryName(selectedPath)!) : null;
             var source = lease?.Snapshot.Source ?? independent!;
             var input = ModelWorkflow.CreateFileInput(source,
-                lease is null ? Path.GetDirectoryName(selected.Path)! : root!, selected.Path);
+                lease is null ? Path.GetDirectoryName(selectedPath)! : root!, selectedPath);
             var folder = await PickFolderAsync();
             if (folder is null) return;
             // The pane job supplies execution cancellation; preview replacement must not cancel this export.

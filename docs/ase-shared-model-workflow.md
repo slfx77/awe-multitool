@@ -25,8 +25,9 @@ and overwrite controls for an ASE selection. Its contextual source-unit field
 supplies the same explicit assumption as the CLI. The existing pane job owner
 runs both paths, retains the original opened-folder lease across the picker and
 conversion, and shows per-item results. The previous prepared-model exports remain
-available until parity passes. The new controls currently require a successfully
-prepared ASE selection; GUI interaction and rendered parity remain acceptance work.
+available until parity passes. Source conversion uses the selected original ASE
+or animation file independently of preview preparation; a rendering failure does
+not disable it. GUI interaction and rendered parity remain acceptance work.
 
 The strict source route preserves original point/object/material order, empty
 nodes, UVW, normal identities, material face runs, raw frame ticks and accepted

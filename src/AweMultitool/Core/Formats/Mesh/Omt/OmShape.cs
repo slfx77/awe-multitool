@@ -21,6 +21,9 @@ public sealed class OmShape
     /// <summary>Bytes consumed. Equal to the chunk size for a well-formed shape.</summary>
     public int BytesConsumed { get; init; }
 
+    /// <summary>Complete revision-two source declarations when parsed through ParseSource; absent for legacy parsing.</summary>
+    public OmShapeSourceMetadata? Source { get; init; }
+
     /// <summary>Triangles produced by fan-triangulating every polygon.</summary>
     public int TriangleCount => Polygons.Sum(polygon => Math.Max(polygon.Vertices.Length - 2, 0));
 }

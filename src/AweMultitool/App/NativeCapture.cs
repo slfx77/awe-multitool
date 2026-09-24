@@ -55,6 +55,23 @@ internal static class NativeCapture
         return CaptureAsync(scene, scene.DefaultSceneIndex, request, outputPath, overwrite, cancellationToken);
     }
 
+    /// <summary>Replays the exact camera, selected clip and independent effects clock copied from a native viewport.</summary>
+    /// <param name="scene">The scene admitted with the copied state and ordinary source options.</param>
+    /// <param name="state">The source-relative scene identity, selected pose and complete rendering state.</param>
+    /// <param name="outputPath">The validated PNG destination.</param>
+    /// <param name="overwrite">Whether the completed PNG may replace an existing file.</param>
+    /// <param name="cancellationToken">Command cancellation.</param>
+    /// <returns>Completion after native retirement and successful PNG commit.</returns>
+    /// <exception cref="ArgumentException">A copied scene or clip identity is absent from the source.</exception>
+    internal static Task RunAsync(ModelDocument scene, SceneCaptureState state, string outputPath, bool overwrite,
+        CancellationToken cancellationToken)
+    {
+        if (NativeCaptureAdmission.ValidateState(scene, state) is { } failure)
+            throw new ArgumentException(failure, nameof(state));
+        return CaptureAsync(scene, state.SceneIndex, NativeSceneCaptureRequest.FromState(state), outputPath,
+            overwrite, cancellationToken);
+    }
+
     /// <summary>Captures supported authored anatomy through the same native face-framing request as the model gallery.</summary>
     /// <param name="scene">The exact admitted prepared document retaining its authored anatomy and selected source clips.</param>
     /// <param name="width">Validated output width.</param>
@@ -80,23 +97,6 @@ internal static class NativeCapture
         int? clipIndex = scene.Animations.Count > 0 ? 0 : null;
         var request = ModelPortraitCapture.CreateRequest(width, height, scene, clipIndex, portrait, animationTime);
         return CaptureAsync(scene, scene.DefaultSceneIndex, request, outputPath, overwrite, cancellationToken);
-    }
-
-    /// <summary>Replays the exact camera, selected clip and independent effects clock copied from a native viewport.</summary>
-    /// <param name="scene">The scene admitted with the copied state and ordinary source options.</param>
-    /// <param name="state">The source-relative scene identity, selected pose and complete rendering state.</param>
-    /// <param name="outputPath">The validated PNG destination.</param>
-    /// <param name="overwrite">Whether the completed PNG may replace an existing file.</param>
-    /// <param name="cancellationToken">Command cancellation.</param>
-    /// <returns>Completion after native retirement and successful PNG commit.</returns>
-    /// <exception cref="ArgumentException">A copied scene or clip identity is absent from the source.</exception>
-    internal static Task RunAsync(ModelDocument scene, SceneCaptureState state, string outputPath, bool overwrite,
-        CancellationToken cancellationToken)
-    {
-        if (NativeCaptureAdmission.ValidateState(scene, state) is { } failure)
-            throw new ArgumentException(failure, nameof(state));
-        return CaptureAsync(scene, state.SceneIndex, NativeSceneCaptureRequest.FromState(state), outputPath,
-            overwrite, cancellationToken);
     }
 
     /// <summary>Checks the native shader's imported material capabilities before auto capture commits to a renderer.</summary>

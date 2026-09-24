@@ -351,11 +351,14 @@ public static class CaptureCommand
             string? reason;
             bool admitted;
             if (source.Document is { } document)
-                admitted = portrait
-                    ? NativeModelPreviewAdmission.TryAdapt(document, out scene, out reason, cancellationToken)
-                    : viewState is null
-                    ? NativeCaptureAdmission.TryAdapt(document, out scene, out reason, cancellationToken)
-                    : NativeCaptureAdmission.TryAdapt(document, viewState, out scene, out reason, cancellationToken);
+            {
+                if (portrait)
+                    admitted = NativeModelPreviewAdmission.TryAdapt(document, out scene, out reason, cancellationToken);
+                else if (viewState is null)
+                    admitted = NativeCaptureAdmission.TryAdapt(document, out scene, out reason, cancellationToken);
+                else
+                    admitted = NativeCaptureAdmission.TryAdapt(document, viewState, out scene, out reason, cancellationToken);
+            }
             else
             {
                 scene = source.SharedScene;
@@ -381,13 +384,18 @@ public static class CaptureCommand
             {
                 // Admission fallback happens before acquiring native owners or opening output. Once
                 // native execution starts, a render, output or retirement failure ends this command.
-                return ExecuteNativeCapture(() => (portrait
-                    ? NativeCapture.RunPortraitAsync(scene!, width, height, output, animation.TimeSeconds, force, cancellationToken)
-                    : viewState is null
-                    ? NativeCapture.RunAsync(scene!, source.IsLevel, pose, width, height,
-                        output, animation.TimeSeconds, force, cancellationToken)
-                    : NativeCapture.RunAsync(scene!, viewState, output, force, cancellationToken)).GetAwaiter().GetResult(),
-                    output, Console.Out, Console.Error);
+                return ExecuteNativeCapture(() =>
+                {
+                    Task capture;
+                    if (portrait)
+                        capture = NativeCapture.RunPortraitAsync(scene!, width, height, output, animation.TimeSeconds, force, cancellationToken);
+                    else if (viewState is null)
+                        capture = NativeCapture.RunAsync(scene!, source.IsLevel, pose, width, height,
+                            output, animation.TimeSeconds, force, cancellationToken);
+                    else
+                        capture = NativeCapture.RunAsync(scene!, viewState, output, force, cancellationToken);
+                    capture.GetAwaiter().GetResult();
+                }, output, Console.Out, Console.Error);
             }
         }
 

@@ -34,6 +34,7 @@ public sealed class ModelCommandParsingTests
         Assert.True(Value<bool>(parsed, "--json"));
         Assert.True(Value<bool>(parsed, "--verbose"));
         Assert.Null(Value<double?>(parsed, "--source-meters-per-unit"));
+        Assert.Null(Value<string>(parsed, "--source-root"));
         Assert.True(Program.IsCliMode(["mesh", "info", "model.ase"]));
     }
 
@@ -51,6 +52,7 @@ public sealed class ModelCommandParsingTests
         Assert.Equal(1d, Value<double>(parsed, "--scale"));
         Assert.Equal(0.01, Value<double?>(parsed, "--source-meters-per-unit"));
         Assert.False(Value<bool>(parsed, "--overwrite"));
+        Assert.Null(Value<string>(parsed, "--source-root"));
     }
 
     /// <summary>The Blender writer, unit declaration, scale and overwrite flag remain distinct workflow inputs.</summary>
@@ -65,6 +67,40 @@ public sealed class ModelCommandParsingTests
         Assert.Equal(2.5, Value<double>(parsed, "--scale"));
         Assert.Equal(0.01, Value<double?>(parsed, "--source-meters-per-unit"));
         Assert.True(Value<bool>(parsed, "--overwrite"));
+    }
+
+    /// <summary>Both model routes retain an explicit companion root independently of the selected input and output.</summary>
+    [Fact]
+    public void ExplicitSourceRootDoesNotReplaceTheSelectedModel()
+    {
+        const string sourceRoot = "game fixtures/pack";
+        const string sourceModel = "game fixtures/pack/models/model.gr2";
+        var command = MeshCommand.Create();
+        var info = command.Parse(["info", "game fixtures/pack/models/model.ase", "--source-root", sourceRoot, "--json"]);
+        var convert = command.Parse(["convert", sourceModel, "chosen.glb", "--source-meters-per-unit", "1",
+            "--source-root", sourceRoot, "--granny-animation-source", "./motions/idle.gr2"]);
+        Assert.Empty(info.Errors);
+        Assert.Empty(convert.Errors);
+        Assert.Equal(sourceRoot, Value<string>(info, "--source-root"));
+        Assert.Equal("game fixtures/pack/models/model.ase", info.GetValue<string>("input"));
+        Assert.True(Value<bool>(info, "--json"));
+        Assert.Null(Value<double?>(info, "--source-meters-per-unit"));
+        Assert.Equal(sourceRoot, Value<string>(convert, "--source-root"));
+        Assert.Equal(sourceModel, convert.GetValue<string>("input"));
+        Assert.Equal("chosen.glb", convert.GetValue<string>("output_path"));
+        Assert.Equal("./motions/idle.gr2", Value<string>(convert, "--granny-animation-source"));
+        Assert.Equal("glb", Value<string>(convert, "--format"));
+        Assert.False(Value<bool>(convert, "--overwrite"));
+    }
+
+    /// <summary>A supplied root option requires a folder argument without changing omission defaults.</summary>
+    [Fact]
+    public void MissingSourceRootValueIsAUsageError()
+    {
+        var command = MeshCommand.Create();
+        Assert.NotEmpty(command.Parse(["info", "model.ase", "--source-root"]).Errors);
+        Assert.NotEmpty(command.Parse(["convert", "model.gr2", "chosen.glb", "--source-meters-per-unit", "1",
+            "--source-root"]).Errors);
     }
 
     /// <summary>Granny conversion defaults to bind pose without inserting reader options into existing calls.</summary>

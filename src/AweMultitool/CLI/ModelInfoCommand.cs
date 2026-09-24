@@ -18,17 +18,19 @@ public static class ModelInfoCommand
         var input = new Argument<string>("input") { Description = "ASE file or an OMT container with one selected shape" };
         var units = CreateSourceUnitsOption(required: false);
         var shape = CreateOmtShapeOption();
+        var sourceRoot = CreateSourceRootOption();
         var json = new Option<bool>("--json") { Description = "Write the invariant model information JSON schema" };
         var verbose = new Option<bool>("-v", "--verbose") { Description = "Include source metadata and individual writer fidelity rows" };
         var command = new Command("info", "Inspect a model through the shared model workflow");
         command.Arguments.Add(input);
         command.Options.Add(units);
         command.Options.Add(shape);
+        command.Options.Add(sourceRoot);
         command.Options.Add(json);
         command.Options.Add(verbose);
         command.SetAction((parse, token) => ExecuteAsync(parse.GetValue(input)!, parse.GetValue(units),
             parse.GetValue(json), parse.GetValue(verbose), Console.Out, Console.OpenStandardOutput(), Console.Error,
-            parse.GetValue(shape), token));
+            parse.GetValue(shape), parse.GetValue(sourceRoot), token));
         return command;
     }
 
@@ -41,6 +43,15 @@ public static class ModelInfoCommand
         Required = required,
         Arity = ArgumentArity.ExactlyOne,
         CustomParser = result => ParsePositiveNumber(result, "--source-meters-per-unit")
+    };
+
+    /// <summary>Creates the optional retained folder boundary shared by inspection and conversion.</summary>
+    /// <returns>An optional folder path; omission retains the selected model's containing folder.</returns>
+    /// <remarks>The workflow validates that the root contains the one selected model. This option does not select a batch.</remarks>
+    internal static Option<string> CreateSourceRootOption() => new("--source-root")
+    {
+        Description = "Folder containing the selected model and companions; defaults to the model's containing folder. Input and output paths still resolve from the current directory.",
+        Arity = ArgumentArity.ExactlyOne
     };
 
     /// <summary>Creates an exact original OMT occurrence selector shared by info and convert.</summary>
@@ -85,12 +96,29 @@ public static class ModelInfoCommand
         ExecuteAsync(input, sourceMetersPerUnit, json, verbose, textOutput, jsonOutput, error, null, cancellationToken);
 
     /// <summary>Inspects an optional exact OMT shape and prints the unchanged shared schema and exit codes.</summary>
+    internal static Task<int> ExecuteAsync(string input, double? sourceMetersPerUnit, bool json, bool verbose,
+        TextWriter textOutput, Stream jsonOutput, TextWriter error, int? omtShapeOrdinal, CancellationToken cancellationToken) =>
+        ExecuteAsync(input, sourceMetersPerUnit, json, verbose, textOutput, jsonOutput, error, omtShapeOrdinal, null, cancellationToken);
+
+    /// <summary>Inspects one original model under an explicitly retained folder while preserving shared output and failure conventions.</summary>
+    /// <param name="input">The explicitly selected loose model inside the retained source root.</param>
+    /// <param name="sourceMetersPerUnit">The physical source-unit assumption, or null when unknown.</param>
+    /// <param name="json">Whether to write the invariant JSON schema instead of text.</param>
+    /// <param name="verbose">Whether output includes detailed source and writer accounting.</param>
+    /// <param name="textOutput">The borrowed text destination, left open.</param>
+    /// <param name="jsonOutput">The borrowed UTF-8 JSON destination, left open.</param>
+    /// <param name="error">The borrowed destination for workflow failures.</param>
+    /// <param name="omtShapeOrdinal">An optional exact OMT directory occurrence.</param>
+    /// <param name="sourceRoot">An explicit folder containing the model and companions, or null for the model's containing folder.</param>
+    /// <param name="cancellationToken">Cancels inspection and normal output.</param>
+    /// <returns>The shared exit code, one for workflow failure, or 130 for requested cancellation.</returns>
     internal static async Task<int> ExecuteAsync(string input, double? sourceMetersPerUnit, bool json, bool verbose,
-        TextWriter textOutput, Stream jsonOutput, TextWriter error, int? omtShapeOrdinal, CancellationToken cancellationToken)
+        TextWriter textOutput, Stream jsonOutput, TextWriter error, int? omtShapeOrdinal, string? sourceRoot,
+        CancellationToken cancellationToken)
     {
         try
         {
-            var result = await ModelWorkflow.InfoAsync(input, sourceMetersPerUnit, omtShapeOrdinal, cancellationToken).ConfigureAwait(false);
+            var result = await ModelWorkflow.InfoAsync(input, sourceMetersPerUnit, omtShapeOrdinal, sourceRoot, cancellationToken).ConfigureAwait(false);
             var outputToken = result.ExitCode == 130 ? CancellationToken.None : cancellationToken;
             if (json)
             {

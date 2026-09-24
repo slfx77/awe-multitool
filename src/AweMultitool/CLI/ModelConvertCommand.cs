@@ -31,6 +31,7 @@ public static class ModelConvertCommand
         var overwrite = new Option<bool>("--overwrite") { Description = "Replace existing model outputs; reports are never overwritten" };
         var units = ModelInfoCommand.CreateSourceUnitsOption(required: true);
         var shape = ModelInfoCommand.CreateOmtShapeOption();
+        var sourceRoot = ModelInfoCommand.CreateSourceRootOption();
         var ownAnimation = new Option<bool?>("--granny-own-animation")
         {
             Description = "Explicit true or false to select a Granny model's own animation; omitted means bind pose",
@@ -54,6 +55,7 @@ public static class ModelConvertCommand
         command.Options.Add(overwrite);
         command.Options.Add(units);
         command.Options.Add(shape);
+        command.Options.Add(sourceRoot);
         command.Options.Add(ownAnimation);
         command.Options.Add(animationSource);
         command.Options.Add(animationOccurrence);
@@ -74,7 +76,7 @@ public static class ModelConvertCommand
             parse.GetValue(format)!, parse.GetValue(scale), parse.GetValue(overwrite), parse.GetValue(units),
             Console.Out, Console.Error, parse.GetValue(shape),
             GrannyConversionSelection.CaptureOptions(parse.GetValue(ownAnimation), parse.GetValue(animationSource),
-                parse.GetValue(animationOccurrence)), token));
+                parse.GetValue(animationOccurrence)), parse.GetValue(sourceRoot), token));
         return command;
     }
 
@@ -112,14 +114,34 @@ public static class ModelConvertCommand
     /// <param name="readerOptions">Captured reader choices; unrelated readers reject inapplicable options.</param>
     /// <param name="cancellationToken">Cancels source reads, conversion and normal output.</param>
     /// <returns>The shared exit code, one for workflow failure, or 130 for requested cancellation.</returns>
+    internal static Task<int> ExecuteAsync(string input, string output, string format, double scale, bool overwrite,
+        double? sourceMetersPerUnit, TextWriter standardOutput, TextWriter error, int? omtShapeOrdinal,
+        IReadOnlyDictionary<string, string>? readerOptions, CancellationToken cancellationToken) =>
+        ExecuteAsync(input, output, format, scale, overwrite, sourceMetersPerUnit, standardOutput, error,
+            omtShapeOrdinal, readerOptions, null, cancellationToken);
+
+    /// <summary>Converts one original model and its companions under an optional explicit source-folder owner.</summary>
+    /// <param name="input">The explicitly selected loose model inside the retained source root.</param>
+    /// <param name="output">The exact output file or directory.</param>
+    /// <param name="format">The registered shared writer identifier.</param>
+    /// <param name="scale">A finite positive multiplier after source units are converted to meters.</param>
+    /// <param name="overwrite">Whether existing outputs may be replaced.</param>
+    /// <param name="sourceMetersPerUnit">The explicit physical source-unit assumption.</param>
+    /// <param name="standardOutput">The borrowed destination for unchanged shared conversion accounting.</param>
+    /// <param name="error">The borrowed destination for workflow failures.</param>
+    /// <param name="omtShapeOrdinal">An optional exact OMT directory occurrence.</param>
+    /// <param name="readerOptions">Explicit source-relative reader choices, interpreted within the retained folder.</param>
+    /// <param name="sourceRoot">An explicit folder containing the model and companions, or null for the model's containing folder.</param>
+    /// <param name="cancellationToken">Cancels source reads, conversion and normal output.</param>
+    /// <returns>The shared exit code, one for workflow failure, or 130 for requested cancellation.</returns>
     internal static async Task<int> ExecuteAsync(string input, string output, string format, double scale, bool overwrite,
         double? sourceMetersPerUnit, TextWriter standardOutput, TextWriter error, int? omtShapeOrdinal,
-        IReadOnlyDictionary<string, string>? readerOptions, CancellationToken cancellationToken)
+        IReadOnlyDictionary<string, string>? readerOptions, string? sourceRoot, CancellationToken cancellationToken)
     {
         try
         {
             var result = await ModelWorkflow.ConvertAsync(input, output, format, scale, overwrite,
-                sourceMetersPerUnit, omtShapeOrdinal, readerOptions, cancellationToken).ConfigureAwait(false);
+                sourceMetersPerUnit, omtShapeOrdinal, readerOptions, sourceRoot, cancellationToken).ConfigureAwait(false);
             ModelConvertTextFormatter.Write(standardOutput, result,
                 result.ExitCode == 130 ? CancellationToken.None : cancellationToken);
             return result.ExitCode;

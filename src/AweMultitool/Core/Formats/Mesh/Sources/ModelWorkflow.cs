@@ -29,14 +29,8 @@ public static class ModelWorkflow
     /// <param name="path">The selected physical model file beneath the root.</param>
     /// <returns>Exact source-relative identity and separately retained physical output-collision identity.</returns>
     /// <exception cref="ArgumentException">The file traverses outside the declared source root.</exception>
-    public static ModelInputItem CreateFileInput(IAssetSource source, string physicalRoot, string path)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        var full = GetInputPath(path);
-        var relative = AssetPath.Normalize(Path.GetRelativePath(Path.GetFullPath(physicalRoot), full));
-        return ModelInputItem.File(new ModelSourceItem(source, new AssetEntry(new AssetReference(source.Id, relative),
-            new FileInfo(full).Length, Provenance: full)), full);
-    }
+    public static ModelInputItem CreateFileInput(IAssetSource source, string physicalRoot, string path) =>
+        ModelFileSource.CreateInput(source, physicalRoot, path);
 
     /// <summary>Captures the common GUI/CLI conversion request under the caller's existing input ownership.</summary>
     /// <param name="inputs">The exact input occurrences retained by the caller.</param>
@@ -92,12 +86,22 @@ public static class ModelWorkflow
         CancellationToken cancellationToken = default) => InfoAsync(input, sourceMetersPerUnit, null, cancellationToken);
 
     /// <summary>Inspects an exact selected OMT shape or a sole model while preserving the original loose-file ownership policy.</summary>
+    public static Task<ModelInfoResult> InfoAsync(string input, double? sourceMetersPerUnit, int? omtShapeOrdinal,
+        CancellationToken cancellationToken = default) =>
+        InfoAsync(input, sourceMetersPerUnit, omtShapeOrdinal, null, cancellationToken);
+
+    /// <summary>Inspects one named model under an explicitly retained companion root without expanding a batch.</summary>
+    /// <param name="input">The existing loose model path, independent of the optional source root.</param>
+    /// <param name="sourceMetersPerUnit">Optional physical source-unit assumption.</param>
+    /// <param name="omtShapeOrdinal">Optional exact OMT directory ordinal.</param>
+    /// <param name="sourceRoot">Optional containing companion root; null retains the existing input-folder default.</param>
+    /// <param name="cancellationToken">Cancels mapping, probing, reading and planning.</param>
+    /// <returns>The same Shared inspection result and format-specific capability decisions.</returns>
     public static async Task<ModelInfoResult> InfoAsync(string input, double? sourceMetersPerUnit, int? omtShapeOrdinal,
-        CancellationToken cancellationToken = default)
+        string? sourceRoot, CancellationToken cancellationToken)
     {
-        var path = GetInputPath(input);
-        await using var source = new FolderAssetSource(Path.GetDirectoryName(path)!);
-        var result = await InfoAsync(new ModelInfoRequest(FileItem(source, path), _ => new AseModelReadCache(),
+        await using var source = await ModelFileSource.OpenAsync(input, sourceRoot, cancellationToken).ConfigureAwait(false);
+        var result = await InfoAsync(new ModelInfoRequest(source.Input, _ => new AseModelReadCache(),
             EstimateMemory, appOptions: Options(sourceMetersPerUnit, omtShapeOrdinal)), cancellationToken).ConfigureAwait(false);
         await RetireAsync(result.UnretiredInput, result.UnretiredCache).ConfigureAwait(false);
         return result;
@@ -138,13 +142,30 @@ public static class ModelWorkflow
     /// <param name="omtShapeOrdinal">Optional OMT shape selection, invalid for Granny inputs.</param>
     /// <param name="readerOptions">Declared Granny options relative to the model's retained containing folder.</param>
     /// <param name="cancellationToken">Cancels planning, source preparation, writing and cleanup boundaries.</param>
+    public static Task<ModelConvertResult> ConvertAsync(string input, string output, string format, double scale,
+        bool overwrite, double? sourceMetersPerUnit, int? omtShapeOrdinal,
+        IReadOnlyDictionary<string, string>? readerOptions, CancellationToken cancellationToken = default) =>
+        ConvertAsync(input, output, format, scale, overwrite, sourceMetersPerUnit, omtShapeOrdinal,
+            readerOptions, null, cancellationToken);
+
+    /// <summary>Converts one named model while retaining an explicit folder root for all selected companions.</summary>
+    /// <param name="input">The original loose model; it must lie inside the declared source root.</param>
+    /// <param name="output">The unchanged named-file destination or output directory.</param>
+    /// <param name="format">The registered Shared writer identifier.</param>
+    /// <param name="scale">A positive output multiplier after source units are converted to meters.</param>
+    /// <param name="overwrite">Whether the output may replace an existing model.</param>
+    /// <param name="sourceMetersPerUnit">An explicit source-unit assumption.</param>
+    /// <param name="omtShapeOrdinal">Optional original OMT shape ordinal.</param>
+    /// <param name="readerOptions">Explicit reader choices relative to the retained source root.</param>
+    /// <param name="sourceRoot">Optional companion root; null preserves the model's containing folder.</param>
+    /// <param name="cancellationToken">Cancels mapping, planning, reading and conversion.</param>
+    /// <returns>The existing per-item result, including successful outputs and individual failures.</returns>
     public static async Task<ModelConvertResult> ConvertAsync(string input, string output, string format, double scale,
         bool overwrite, double? sourceMetersPerUnit, int? omtShapeOrdinal,
-        IReadOnlyDictionary<string, string>? readerOptions, CancellationToken cancellationToken = default)
+        IReadOnlyDictionary<string, string>? readerOptions, string? sourceRoot, CancellationToken cancellationToken)
     {
-        var path = GetInputPath(input);
-        await using var source = new FolderAssetSource(Path.GetDirectoryName(path)!);
-        var request = CreateConversionRequest([FileItem(source, path)], output,
+        await using var source = await ModelFileSource.OpenAsync(input, sourceRoot, cancellationToken).ConfigureAwait(false);
+        var request = CreateConversionRequest([source.Input], output,
             new ModelConvertOptions(format, scale, overwrite), sourceMetersPerUnit, omtShapeOrdinal, readerOptions, cancellationToken);
         var result = await ConvertAsync(request, cancellationToken).ConfigureAwait(false);
         await RetireReturnedResourcesAsync(result).ConfigureAwait(false);
@@ -164,20 +185,6 @@ public static class ModelWorkflow
             catch (Exception failure) { (failures ??= []).Add(failure); }
         }
         if (failures is not null) throw new AggregateException("Model input retirement failed.", failures);
-    }
-
-    /// <summary>Preserves explicit input identity without enumerating unrelated files before the content probe.</summary>
-    private static ModelInputItem FileItem(FolderAssetSource source, string path) => ModelInputItem.File(
-        new ModelSourceItem(source, new AssetEntry(new AssetReference(source.Id, Path.GetFileName(path)),
-            new FileInfo(path).Length, Provenance: path)), path);
-
-    /// <summary>Rejects missing or non-file inputs before allocating a source owner.</summary>
-    private static string GetInputPath(string input)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(input);
-        var path = Path.GetFullPath(input);
-        if (!File.Exists(path)) throw new FileNotFoundException("The model input must be an existing loose file.", path);
-        return path;
     }
 
     /// <summary>Validates and serializes the explicit reader option independently of writer output scaling.</summary>

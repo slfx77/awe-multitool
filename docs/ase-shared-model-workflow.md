@@ -1,0 +1,53 @@
+# ASE shared model workflow
+
+The new `mesh info` and `mesh convert` routes read ASE 200 directly into Shared
+`ModelDocument`. Existing `mesh <input> -o ...` and `ase` workflows retain their
+legacy implementation while source and rendered parity remain outstanding.
+
+```text
+AweMultitool mesh info model.ase --json
+AweMultitool mesh convert model.ase output.glb --source-meters-per-unit 0.01
+AweMultitool mesh convert model.ase output.blend --source-meters-per-unit 0.01
+```
+
+`0.01` is an example of an explicit assumption, not an established game scale.
+Inspection without this option reports unknown units. Conversion requires a
+positive finite source factor; `--scale` multiplies the resulting meter-based
+output. Blender is optional, discovered through Shared's external-tool policy,
+and must satisfy the writer's version requirement. It is not bundled or launched
+by `mesh info`.
+
+The application owns ASE parsing, source-unit interpretation and the recovered
+class-to-texture table. Shared owns recognition arbitration, writer registration,
+inspection formatting, output planning, serial jobs, memory admission and GLB/
+Blender writing. `ModelWorkflow` also accepts requests under existing GUI source
+leases; adding that overload does not establish GUI adoption.
+
+The strict source route preserves original point/object/material order, empty
+nodes, UVW, normal identities, material face runs, raw frame ticks and accepted
+animation frames. It does not weld vertices or reinterpret reference transforms
+as additional vertex transforms. An independent whole-text census includes
+unknown declarations; those remain native metadata and do not imply rendered
+support. Full native detail additionally retains original source bytes. Original
+source SHA-256 and exact asset occurrence are retained.
+
+Texture resolution uses the recovered class table first, then material references
+for unclaimed meshes. Safe relative paths stay inside the borrowed source; artist
+drive paths are names, never authority to open external files. Missing and
+ambiguous candidates remain explicit. Encoded companions are retained once per
+read without pixel decoding during inspection.
+
+Current boundaries are explicit: loose-file CLI input, ASE revision 200, ASCII/
+UTF-8 text, dense ordered material domains, complete indexed geometry, stable
+topology/UVs and increasing representable frame ticks. Sparse/reordered materials,
+malformed input, incompatible animation and exceeded budgets fail before output.
+The limits are 64 MiB source text, 65,536 syntax fields, 32 nested blocks, 128 MiB
+encoded companions and 512 MiB retained geometry, with Shared's 4 GiB admission
+floor and running reserve. Additional writer work is included in the estimate.
+
+Unlit diffuse, repeating samplers and linear frame interpolation are declared
+preview assumptions. Donor reconstruction, OMT registration, game-wide texture
+sources, advanced source materials, verified physical units, actual Blender
+round trips and GUI/rendered parity remain open. Existing commands continue to
+provide their existing coverage. This slice does not complete AWE migration or
+any release gate.

@@ -18,6 +18,9 @@ public sealed class AseMeshFrame
     /// <summary>Texture coordinates, empty when the object is untextured.</summary>
     public required Vector2[] TexCoords { get; init; }
 
+    /// <summary>Authored UVW values before the portable V flip; retained by strict parsing without welding.</summary>
+    public Vector3[] SourceTexCoords { get; init; } = [];
+
     /// <summary>Per-face texture-coordinate indices, empty when the object is untextured.</summary>
     public required AseTextureFace[] TexFaces { get; init; }
 
@@ -25,4 +28,10 @@ public sealed class AseMeshFrame
     ///     Per-corner normals, three to a face, in face order. Empty when the mesh carries none.
     /// </summary>
     public required Vector3[] CornerNormals { get; init; }
+
+    /// <summary>Authored face normals indexed by source face identity, or empty when not declared.</summary>
+    public Vector3[] FaceNormals { get; init; } = [];
+
+    /// <summary>Source vertex identities of the authored corner normals, in matching face-group and corner order.</summary>
+    public int[] CornerNormalVertexIndices { get; init; } = [];
 }

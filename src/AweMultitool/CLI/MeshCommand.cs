@@ -57,6 +57,8 @@ public static class MeshCommand
         command.Options.Add(iconsOption);
         command.Options.Add(scenarioOption);
         command.Options.Add(verboseOption);
+        command.Subcommands.Add(ModelInfoCommand.Create());
+        command.Subcommands.Add(ModelConvertCommand.Create());
 
         command.SetAction((parseResult, cancellationToken) => Task.FromResult(Execute(
             parseResult.GetValue(inputArgument)!,

@@ -5,6 +5,9 @@ public sealed class AseScene
 {
     public required string Name { get; init; }
 
+    /// <summary>The validated export revision for strict parsing, or null when legacy parsing did not inspect it.</summary>
+    public int? Revision { get; init; }
+
     /// <summary>
     ///     The file this was read from, which is the key the engine's class table is indexed by.
     /// </summary>

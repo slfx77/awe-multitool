@@ -5,6 +5,8 @@
     <Project Path="shared/Multitool.Shared/third_party/SharpGLTF/SharpGLTF.Core.csproj" />
     <Project Path="shared/Multitool.Shared/src/Slfx77.Multitool.Core/Slfx77.Multitool.Core.csproj" />
     <Project Path="shared/Multitool.Shared/src/Slfx77.Multitool.Media/Slfx77.Multitool.Media.csproj" />
+    <Project Path="shared/Multitool.Shared/src/Slfx77.Multitool.Media.Processing/Slfx77.Multitool.Media.Processing.csproj" />
+    <Project Path="shared/Multitool.Shared/src/Slfx77.Multitool.Media.Blender/Slfx77.Multitool.Media.Blender.csproj" />
     <Project Path="shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Slfx77.Multitool.WinUI.csproj" />
     <Project Path="shared/Multitool.Shared/src/Slfx77.Multitool.WinUI.Direct3D12/Slfx77.Multitool.WinUI.Direct3D12.csproj" />
   </Folder>

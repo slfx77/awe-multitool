@@ -48,6 +48,9 @@
     <ProjectReference Include="../../shared/Multitool.Shared/src/Slfx77.Multitool.Media/Slfx77.Multitool.Media.csproj"
                       AdditionalProperties="TargetFramework=net10.0;TargetFrameworks=;RuntimeIdentifier=;RuntimeIdentifiers=;SelfContained=false;PublishSingleFile=false"
                       GlobalPropertiesToRemove="TargetFramework;TargetFrameworks;RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishSingleFile" />
+    <ProjectReference Include="../../shared/Multitool.Shared/src/Slfx77.Multitool.Media.Blender/Slfx77.Multitool.Media.Blender.csproj"
+                      AdditionalProperties="TargetFramework=net10.0;TargetFrameworks=;RuntimeIdentifier=;RuntimeIdentifiers=;SelfContained=false;PublishSingleFile=false"
+                      GlobalPropertiesToRemove="TargetFramework;TargetFrameworks;RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishSingleFile" />
     <PackageReference Include="SharpGLTF.Toolkit" />
     <!-- ImageSharp 4 requires a renewable build-time key for direct dependencies, including OSS.
          Stay on the advisory-free v3 line until the project accepts that CI/contributor burden. -->

@@ -1,5 +1,13 @@
 # Third-party notices
 
+## Shared model writers
+
+The pinned `Multitool.Shared` source supplies the GLB writer and optional Blender
+writer. Shared notices are distributed under `notices/`. The Blender integration
+script is owned 0BSD code; Blender itself is a separately installed external tool
+and is not distributed with this application. The source and distribution terms
+for imported dependencies remain in their corresponding notices.
+
 ## SixLabors.ImageSharp
 
 The application uses [SixLabors.ImageSharp 3.1.12](https://github.com/SixLabors/ImageSharp) for

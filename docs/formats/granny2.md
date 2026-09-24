@@ -327,6 +327,19 @@ writers reject that unresolved requirement explicitly; inspection itself can sti
 complete and report it without selecting a writer. Conversion retains its existing
 pixel path. No new proprietary codec is supplied.
 
+Inspection and conversion share explicit animation options and source ownership:
+
+```text
+AweMultitool mesh info game/models/actor.gr2 --source-root game --granny-animation-source ./motions/idle.gr2 --json
+```
+
+Without an animation option, inspection uses the rest pose. Use
+`--granny-own-animation true` only to select clips authored in the model itself;
+it cannot be combined with an external clip. An explicit
+`--granny-animation-occurrence` disambiguates a repeated companion identity.
+Physical units remain optional for inspection. The selected external clip uses
+the same companion memory estimate and retained root as conversion.
+
 The material collector bounds retained encoded image data to 512 MiB and 65,536
 constituents, with separate 16,777,216-character aggregate budgets for image metadata
 and native mapping text. Existing external companion limits also apply. These are retention

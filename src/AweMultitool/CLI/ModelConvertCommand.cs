@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using System.CommandLine;
 using AweMultitool.Core.Formats.Mesh.Sources;
-using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Models.Export;
 
 namespace AweMultitool.CLI;
@@ -32,21 +31,6 @@ public static class ModelConvertCommand
         var units = ModelInfoCommand.CreateSourceUnitsOption(required: true);
         var shape = ModelInfoCommand.CreateOmtShapeOption();
         var sourceRoot = ModelInfoCommand.CreateSourceRootOption();
-        var ownAnimation = new Option<bool?>("--granny-own-animation")
-        {
-            Description = "Explicit true or false to select a Granny model's own animation; omitted means bind pose",
-            Arity = ArgumentArity.ExactlyOne
-        };
-        var animationSource = new Option<string>("--granny-animation-source")
-        {
-            Description = "Retained source-relative Granny clip path or companion name; use ./ for an exact root file",
-            Arity = ArgumentArity.ExactlyOne
-        };
-        var animationOccurrence = new Option<string>("--granny-animation-occurrence")
-        {
-            Description = "Exact occurrence token for the selected retained Granny animation source",
-            Arity = ArgumentArity.ExactlyOne
-        };
         var command = new Command("convert", "Convert models through the shared GLB or Blender writer");
         command.Arguments.Add(input);
         command.Arguments.Add(output);
@@ -56,27 +40,10 @@ public static class ModelConvertCommand
         command.Options.Add(units);
         command.Options.Add(shape);
         command.Options.Add(sourceRoot);
-        command.Options.Add(ownAnimation);
-        command.Options.Add(animationSource);
-        command.Options.Add(animationOccurrence);
-        command.Validators.Add(result =>
-        {
-            // Command validators also run after arity or conversion failures. Inspect tokens and
-            // option presence here; GetValue would throw instead of preserving those usage errors.
-            var ownResult = result.GetResult(ownAnimation);
-            var sourceResult = result.GetResult(animationSource);
-            var occurrenceResult = result.GetResult(animationOccurrence);
-            if (ownResult is { Tokens.Count: 1 } && bool.TryParse(ownResult.Tokens[0].Value, out var own) && own &&
-                sourceResult is { Implicit: false })
-                result.AddError("--granny-own-animation true cannot be combined with --granny-animation-source.");
-            if (occurrenceResult is { Implicit: false } && sourceResult is not { Implicit: false })
-                result.AddError("--granny-animation-occurrence requires --granny-animation-source.");
-        });
+        var grannyOptions = new GrannyModelCommandOptions(command);
         command.SetAction((parse, token) => ExecuteAsync(parse.GetValue(input)!, parse.GetValue(output)!,
             parse.GetValue(format)!, parse.GetValue(scale), parse.GetValue(overwrite), parse.GetValue(units),
-            Console.Out, Console.Error, parse.GetValue(shape),
-            GrannyConversionSelection.CaptureOptions(parse.GetValue(ownAnimation), parse.GetValue(animationSource),
-                parse.GetValue(animationOccurrence)), parse.GetValue(sourceRoot), token));
+            Console.Out, Console.Error, parse.GetValue(shape), grannyOptions.Capture(parse), parse.GetValue(sourceRoot), token));
         return command;
     }
 

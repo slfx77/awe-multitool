@@ -72,6 +72,26 @@ public static class ModelWorkflow
             _ => new AseModelReadCache(), item => EstimateMemory(item, externalAnimation), appOptions: appOptions);
     }
 
+    /// <summary>Captures inspection choices under the same retained source and companion policy as conversion.</summary>
+    /// <param name="input">The exact source occurrence; the caller retains its source through inspection and cleanup.</param>
+    /// <param name="sourceMetersPerUnit">Optional physical source-unit assumption; omission remains unknown.</param>
+    /// <param name="omtShapeOrdinal">Optional original OMT shape ordinal.</param>
+    /// <param name="readerOptions">Explicit Granny animation choices copied before the operation begins.</param>
+    /// <param name="cancellationToken">Cancels capture before creating any cache or opening input.</param>
+    /// <returns>An immutable request with all registered writer plans and the selected companion memory allowance.</returns>
+    /// <exception cref="ArgumentException">A reader key attempts to override separately owned units/shape or is unsupported.</exception>
+    public static ModelInfoRequest CreateInspectionRequest(ModelInputItem input, double? sourceMetersPerUnit,
+        int? omtShapeOrdinal = null, IReadOnlyDictionary<string, string>? readerOptions = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        cancellationToken.ThrowIfCancellationRequested();
+        var appOptions = Options(sourceMetersPerUnit, omtShapeOrdinal, readerOptions);
+        var externalAnimation = appOptions.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption);
+        return new(input, _ => new AseModelReadCache(), item => EstimateMemory(item, externalAnimation),
+            appOptions: appOptions);
+    }
+
     /// <summary>Inspects an existing retained source without taking source or companion ownership.</summary>
     public static Task<ModelInfoResult> InfoAsync(ModelInfoRequest request, CancellationToken cancellationToken = default) =>
         new ModelInfoOperation(CreateReaders(), CreateWriters(), ModelProcessMemoryObserver.CreateGate())
@@ -97,12 +117,24 @@ public static class ModelWorkflow
     /// <param name="sourceRoot">Optional containing companion root; null retains the existing input-folder default.</param>
     /// <param name="cancellationToken">Cancels mapping, probing, reading and planning.</param>
     /// <returns>The same Shared inspection result and format-specific capability decisions.</returns>
-    public static async Task<ModelInfoResult> InfoAsync(string input, double? sourceMetersPerUnit, int? omtShapeOrdinal,
+    public static Task<ModelInfoResult> InfoAsync(string input, double? sourceMetersPerUnit, int? omtShapeOrdinal,
         string? sourceRoot, CancellationToken cancellationToken)
+        => InfoAsync(input, sourceMetersPerUnit, omtShapeOrdinal, null, sourceRoot, cancellationToken);
+
+    /// <summary>Inspects a model with explicit animation choices scoped to its retained companion root.</summary>
+    /// <param name="input">The original loose model beneath the source root.</param>
+    /// <param name="sourceMetersPerUnit">Optional physical source-unit assumption.</param>
+    /// <param name="omtShapeOrdinal">Optional original OMT shape ordinal.</param>
+    /// <param name="readerOptions">Explicit own/external Granny animation choices; omission preserves the rest pose.</param>
+    /// <param name="sourceRoot">Optional companion folder; null preserves the input-folder default.</param>
+    /// <param name="cancellationToken">Cancels mapping, admission, inspection and writer planning.</param>
+    /// <returns>The unchanged Shared inspection result with original input, companion and writer failures retained.</returns>
+    public static async Task<ModelInfoResult> InfoAsync(string input, double? sourceMetersPerUnit, int? omtShapeOrdinal,
+        IReadOnlyDictionary<string, string>? readerOptions, string? sourceRoot, CancellationToken cancellationToken)
     {
         await using var source = await ModelFileSource.OpenAsync(input, sourceRoot, cancellationToken).ConfigureAwait(false);
-        var result = await InfoAsync(new ModelInfoRequest(source.Input, _ => new AseModelReadCache(),
-            EstimateMemory, appOptions: Options(sourceMetersPerUnit, omtShapeOrdinal)), cancellationToken).ConfigureAwait(false);
+        var request = CreateInspectionRequest(source.Input, sourceMetersPerUnit, omtShapeOrdinal, readerOptions, cancellationToken);
+        var result = await InfoAsync(request, cancellationToken).ConfigureAwait(false);
         await RetireAsync(result.UnretiredInput, result.UnretiredCache).ConfigureAwait(false);
         return result;
     }

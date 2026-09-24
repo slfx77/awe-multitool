@@ -76,15 +76,21 @@ public sealed class ModelCommandParsingTests
         const string sourceRoot = "game fixtures/pack";
         const string sourceModel = "game fixtures/pack/models/model.gr2";
         var command = MeshCommand.Create();
-        var info = command.Parse(["info", "game fixtures/pack/models/model.ase", "--source-root", sourceRoot, "--json"]);
+        var info = command.Parse(["info", sourceModel, "--source-root", sourceRoot, "--json", "--verbose",
+            "--granny-own-animation", "false", "--granny-animation-source", "./motions/idle.gr2",
+            "--granny-animation-occurrence", "clip-entry-17"]);
         var convert = command.Parse(["convert", sourceModel, "chosen.glb", "--source-meters-per-unit", "1",
             "--source-root", sourceRoot, "--granny-animation-source", "./motions/idle.gr2"]);
         Assert.Empty(info.Errors);
         Assert.Empty(convert.Errors);
         Assert.Equal(sourceRoot, Value<string>(info, "--source-root"));
-        Assert.Equal("game fixtures/pack/models/model.ase", info.GetValue<string>("input"));
+        Assert.Equal(sourceModel, info.GetValue<string>("input"));
         Assert.True(Value<bool>(info, "--json"));
+        Assert.True(Value<bool>(info, "--verbose"));
         Assert.Null(Value<double?>(info, "--source-meters-per-unit"));
+        Assert.False(Value<bool?>(info, "--granny-own-animation"));
+        Assert.Equal("./motions/idle.gr2", Value<string>(info, "--granny-animation-source"));
+        Assert.Equal("clip-entry-17", Value<string>(info, "--granny-animation-occurrence"));
         Assert.Equal(sourceRoot, Value<string>(convert, "--source-root"));
         Assert.Equal(sourceModel, convert.GetValue<string>("input"));
         Assert.Equal("chosen.glb", convert.GetValue<string>("output_path"));
@@ -103,59 +109,69 @@ public sealed class ModelCommandParsingTests
             "--source-root"]).Errors);
     }
 
-    /// <summary>Granny conversion defaults to bind pose without inserting reader options into existing calls.</summary>
-    [Fact]
-    public void GrannyConversionOptionsAreAbsentByDefault()
+    /// <summary>Both Granny routes default to bind pose without inserting reader options into existing calls.</summary>
+    /// <param name="route">The model inspection or conversion command.</param>
+    [Theory]
+    [InlineData("info")]
+    [InlineData("convert")]
+    public void GrannyOptionsAreAbsentByDefault(string route)
     {
-        var parsed = MeshCommand.Create().Parse(["convert", "model.grn", "exports", "--source-meters-per-unit", "1"]);
+        var parsed = MeshCommand.Create().Parse(GrannyArguments(route));
         Assert.Empty(parsed.Errors);
         Assert.Null(Value<bool?>(parsed, "--granny-own-animation"));
         Assert.Null(Value<string>(parsed, "--granny-animation-source"));
         Assert.Null(Value<string>(parsed, "--granny-animation-occurrence"));
-        Assert.Equal("glb", Value<string>(parsed, "--format"));
+        if (route == "convert") Assert.Equal("glb", Value<string>(parsed, "--format"));
+        else Assert.Null(Value<double?>(parsed, "--source-meters-per-unit"));
     }
 
     /// <summary>Explicit own-clip choices retain both true and false rather than silently omitting a false value.</summary>
+    /// <param name="route">The model inspection or conversion command.</param>
     /// <param name="text">The stable Boolean option spelling.</param><param name="expected">The explicit selection.</param>
     [Theory]
-    [InlineData("true", true)]
-    [InlineData("false", false)]
-    public void GrannyOwnAnimationIsExplicit(string text, bool expected)
+    [InlineData("info", "true", true)]
+    [InlineData("info", "false", false)]
+    [InlineData("convert", "true", true)]
+    [InlineData("convert", "false", false)]
+    public void GrannyOwnAnimationIsExplicit(string route, string text, bool expected)
     {
-        var parsed = MeshCommand.Create().Parse(["convert", "model.grn", "exports", "--source-meters-per-unit", "1",
-            "--granny-own-animation", text]);
+        var parsed = MeshCommand.Create().Parse(GrannyArguments(route, "--granny-own-animation", text));
         Assert.Empty(parsed.Errors);
         Assert.Equal(expected, Value<bool?>(parsed, "--granny-own-animation"));
     }
 
     /// <summary>The command retains source-relative animation paths and exact occurrence tokens without rewriting them.</summary>
-    [Fact]
-    public void GrannyClipAndOccurrenceRemainExact()
+    /// <param name="route">The model inspection or conversion command.</param>
+    [Theory]
+    [InlineData("info")]
+    [InlineData("convert")]
+    public void GrannyClipAndOccurrenceRemainExact(string route)
     {
-        var parsed = MeshCommand.Create().Parse(["convert", "model.gr2", "chosen.glb", "--source-meters-per-unit", "1",
+        var parsed = MeshCommand.Create().Parse(GrannyArguments(route,
             "--granny-own-animation", "false", "--granny-animation-source", "./motions/Idle.gr2",
-            "--granny-animation-occurrence", "archive-entry-17"]);
+            "--granny-animation-occurrence", "archive-entry-17"));
         Assert.Empty(parsed.Errors);
         Assert.Equal("./motions/Idle.gr2", Value<string>(parsed, "--granny-animation-source"));
         Assert.Equal("archive-entry-17", Value<string>(parsed, "--granny-animation-occurrence"));
         Assert.False(Value<bool?>(parsed, "--granny-own-animation"));
     }
 
-    /// <summary>Conflicting selections and incomplete animation choices cannot execute a conversion.</summary>
-    [Fact]
-    public void InvalidGrannySelectionsAreUsageErrors()
+    /// <summary>Conflicting selections and incomplete animation choices cannot execute either model route.</summary>
+    /// <param name="route">The model inspection or conversion command.</param>
+    [Theory]
+    [InlineData("info")]
+    [InlineData("convert")]
+    public void InvalidGrannySelectionsAreUsageErrors(string route)
     {
         var command = MeshCommand.Create();
-        Assert.NotEmpty(command.Parse(["convert", "model.grn", "exports", "--source-meters-per-unit", "1",
-            "--granny-own-animation"]).Errors);
-        Assert.NotEmpty(command.Parse(["convert", "model.grn", "exports", "--source-meters-per-unit", "1",
-            "--granny-own-animation", "sometimes"]).Errors);
-        Assert.NotEmpty(command.Parse(["convert", "model.grn", "exports", "--source-meters-per-unit", "1",
-            "--granny-own-animation", "true", "--granny-animation-source", "idle.grn"]).Errors);
-        Assert.NotEmpty(command.Parse(["convert", "model.grn", "exports", "--source-meters-per-unit", "1",
-            "--granny-animation-occurrence", "entry-7"]).Errors);
-        Assert.NotEmpty(command.Parse(["convert", "model.grn", "exports", "--source-meters-per-unit", "1",
-            "--granny-animation-source"]).Errors);
+        Assert.NotEmpty(command.Parse(GrannyArguments(route, "--granny-own-animation")).Errors);
+        Assert.NotEmpty(command.Parse(GrannyArguments(route, "--granny-own-animation", "sometimes")).Errors);
+        Assert.NotEmpty(command.Parse(GrannyArguments(route,
+            "--granny-own-animation", "true", "--granny-animation-source", "idle.grn")).Errors);
+        Assert.NotEmpty(command.Parse(GrannyArguments(route, "--granny-animation-occurrence", "entry-7")).Errors);
+        Assert.NotEmpty(command.Parse(GrannyArguments(route, "--granny-animation-source")).Errors);
+        Assert.NotEmpty(command.Parse(GrannyArguments(route,
+            "--granny-animation-source", "idle.grn", "--granny-animation-occurrence")).Errors);
     }
 
     /// <summary>Missing required declarations, inputs, output paths and unsupported writer names cannot execute.</summary>
@@ -207,6 +223,14 @@ public sealed class ModelCommandParsingTests
         Assert.True(Value<bool>(parsed, "--verbose"));
         Assert.Contains(root.Subcommands, command => command.Name == "ase");
     }
+
+    /// <summary>Supplies each route's required arguments while preserving inspection's unknown-unit default.</summary>
+    /// <param name="route">The model inspection or conversion command.</param>
+    /// <param name="options">The explicit animation arguments under test.</param>
+    /// <returns>A complete invocation that performs parsing only.</returns>
+    private static string[] GrannyArguments(string route, params string[] options) => route == "info"
+        ? ["info", "model.grn", .. options]
+        : ["convert", "model.grn", "exports", "--source-meters-per-unit", "1", .. options];
 
     /// <summary>Reads a typed option by its primary name or alias in the selected command.</summary>
     /// <typeparam name="T">The registered option value type.</typeparam>

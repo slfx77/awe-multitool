@@ -189,6 +189,22 @@ Existing conversion still prepares pixels and alpha through its original path.
 This source integration has focused synthetic checks but awaits current-source
 build/test execution; the corpus figures below describe earlier verified paths.
 
+`mesh info` and `mesh convert` use the same explicit animation options. Omission
+keeps the rest pose; `--granny-own-animation true` selects the model's own clips.
+`--granny-animation-source` chooses one retained companion, with
+`--granny-animation-occurrence` available for an exact repeated-source identity.
+Own and external animation cannot both be selected. For example:
+
+```text
+AweMultitool mesh info actor.grn --granny-own-animation true --json
+AweMultitool mesh info game/models/actor.grn --source-root game --granny-animation-source ./motions/idle.grn --json
+```
+
+The explicit source root only sets companion scope. It does not change how the
+input path resolves, and animation lookup cannot escape it. Inspection units may
+remain unknown. External animation uses the same additional memory allowance as
+conversion and remains owned until inspection and cleanup finish.
+
 The same model loader feeds command-line export, the Models tab, and headless capture:
 
 ```text

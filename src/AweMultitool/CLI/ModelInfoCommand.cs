@@ -15,7 +15,7 @@ public static class ModelInfoCommand
     /// <returns>The model info subcommand; source ownership remains with <see cref="ModelWorkflow"/>.</returns>
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "ASE file or an OMT container with one selected shape" };
+        var input = new Argument<string>("input") { Description = "An ASE, Granny 1/2 file or an OMT container with one selected shape" };
         var units = CreateSourceUnitsOption(required: false);
         var shape = CreateOmtShapeOption();
         var sourceRoot = CreateSourceRootOption();
@@ -28,9 +28,10 @@ public static class ModelInfoCommand
         command.Options.Add(sourceRoot);
         command.Options.Add(json);
         command.Options.Add(verbose);
+        var grannyOptions = new GrannyModelCommandOptions(command);
         command.SetAction((parse, token) => ExecuteAsync(parse.GetValue(input)!, parse.GetValue(units),
             parse.GetValue(json), parse.GetValue(verbose), Console.Out, Console.OpenStandardOutput(), Console.Error,
-            parse.GetValue(shape), parse.GetValue(sourceRoot), token));
+            parse.GetValue(shape), grannyOptions.Capture(parse), parse.GetValue(sourceRoot), token));
         return command;
     }
 
@@ -112,13 +113,34 @@ public static class ModelInfoCommand
     /// <param name="sourceRoot">An explicit folder containing the model and companions, or null for the model's containing folder.</param>
     /// <param name="cancellationToken">Cancels inspection and normal output.</param>
     /// <returns>The shared exit code, one for workflow failure, or 130 for requested cancellation.</returns>
-    internal static async Task<int> ExecuteAsync(string input, double? sourceMetersPerUnit, bool json, bool verbose,
+    internal static Task<int> ExecuteAsync(string input, double? sourceMetersPerUnit, bool json, bool verbose,
         TextWriter textOutput, Stream jsonOutput, TextWriter error, int? omtShapeOrdinal, string? sourceRoot,
+        CancellationToken cancellationToken) =>
+        ExecuteAsync(input, sourceMetersPerUnit, json, verbose, textOutput, jsonOutput, error, omtShapeOrdinal,
+            null, sourceRoot, cancellationToken);
+
+    /// <summary>Inspects one model with explicit reader choices under the retained companion folder.</summary>
+    /// <param name="input">The explicitly selected loose model inside the retained source root.</param>
+    /// <param name="sourceMetersPerUnit">The physical source-unit assumption, or null when unknown.</param>
+    /// <param name="json">Whether to write the invariant JSON schema instead of text.</param>
+    /// <param name="verbose">Whether output includes detailed source and writer accounting.</param>
+    /// <param name="textOutput">The borrowed text destination, left open.</param>
+    /// <param name="jsonOutput">The borrowed UTF-8 JSON destination, left open.</param>
+    /// <param name="error">The borrowed destination for workflow failures.</param>
+    /// <param name="omtShapeOrdinal">An optional exact OMT directory occurrence.</param>
+    /// <param name="readerOptions">Explicit source-relative reader choices, interpreted within the retained folder.</param>
+    /// <param name="sourceRoot">An explicit companion folder, or null for the model's containing folder.</param>
+    /// <param name="cancellationToken">Cancels inspection and normal output.</param>
+    /// <returns>The shared exit code, one for workflow failure, or 130 for requested cancellation.</returns>
+    internal static async Task<int> ExecuteAsync(string input, double? sourceMetersPerUnit, bool json, bool verbose,
+        TextWriter textOutput, Stream jsonOutput, TextWriter error, int? omtShapeOrdinal,
+        IReadOnlyDictionary<string, string>? readerOptions, string? sourceRoot,
         CancellationToken cancellationToken)
     {
         try
         {
-            var result = await ModelWorkflow.InfoAsync(input, sourceMetersPerUnit, omtShapeOrdinal, sourceRoot, cancellationToken).ConfigureAwait(false);
+            var result = await ModelWorkflow.InfoAsync(input, sourceMetersPerUnit, omtShapeOrdinal, readerOptions,
+                sourceRoot, cancellationToken).ConfigureAwait(false);
             var outputToken = result.ExitCode == 130 ? CancellationToken.None : cancellationToken;
             if (json)
             {

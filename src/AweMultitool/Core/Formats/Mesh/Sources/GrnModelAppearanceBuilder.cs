@@ -5,6 +5,7 @@ using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Media.Models;
 
 namespace AweMultitool.Core.Formats.Mesh.Sources;
 
@@ -97,7 +98,7 @@ internal static class GrnModelAppearanceBuilder
     }
 
     /// <summary>Copies model and explicit animation records under one aggregate retention budget.</summary>
-    private static IReadOnlyList<SceneNativeState> Capture(GrannyFile model, GrannyFile? animation,
+    private static List<SceneNativeState> Capture(GrannyFile model, GrannyFile? animation,
         string? sourceIdentity, string? animationIdentity, CancellationToken cancellationToken)
     {
         var metadata = new GrnAppearanceMetadata();

@@ -53,7 +53,7 @@ internal sealed class GrnGeometryPreparation
     /// <exception cref="NotSupportedException">Expanded geometry exceeds the 512 MiB preparation estimate.</exception>
     /// <exception cref="OperationCanceledException">Preparation is canceled.</exception>
     internal static GrnGeometryPreparation? Prepare(GrnMeshSource source, int boneCount,
-        CancellationToken cancellationToken = default, long maximumWorkingBytes = MaximumGeometryBytes)
+        long maximumWorkingBytes = MaximumGeometryBytes, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();

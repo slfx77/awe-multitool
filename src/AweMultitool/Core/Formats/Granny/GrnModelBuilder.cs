@@ -141,8 +141,8 @@ public static class GrnModelBuilder
         for (var index = 0; index < sources.Meshes.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var mesh = GrnGeometryPreparation.Prepare(sources.Meshes[index], bones.Length, cancellationToken,
-                512L * 1024 * 1024 - geometryBytes);
+            var mesh = GrnGeometryPreparation.Prepare(sources.Meshes[index], bones.Length,
+                512L * 1024 * 1024 - geometryBytes, cancellationToken);
             if (mesh is null) return null;
             geometryBytes = checked(geometryBytes + 128L * mesh.Vertices.Length + 4L * mesh.Indices.Length);
             foreach (var binding in mesh.VertexSkin)

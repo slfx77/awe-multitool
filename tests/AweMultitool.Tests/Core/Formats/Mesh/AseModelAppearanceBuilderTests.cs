@@ -92,11 +92,11 @@ public sealed class AseModelAppearanceBuilderTests
         var evaluator = new ScenePoseEvaluator(actual, TestContext.Current.CancellationToken);
         var pose = evaluator.CreateWorkspace(0, TestContext.Current.CancellationToken);
         evaluator.EvaluateClip(pose, 0, 1.5f, TestContext.Current.CancellationToken);
-        Assert.Equal(new Vector3(0, 2, 0), pose.GetWorldPositions(0)[0]);
+        Assert.Equal(new Vector3(0, 2, 0), pose.GetWorldPositions(0).Span[0]);
         evaluator.EvaluateClip(pose, 0, 1f, TestContext.Current.CancellationToken);
-        Assert.Equal(new Vector3(0, 1, 0), pose.GetWorldPositions(0)[0]);
+        Assert.Equal(new Vector3(0, 1, 0), pose.GetWorldPositions(0).Span[0]);
         evaluator.EvaluateClip(pose, 0, 1.5f, TestContext.Current.CancellationToken);
-        Assert.Equal(new Vector3(0, 2, 0), pose.GetWorldPositions(0)[0]);
+        Assert.Equal(new Vector3(0, 2, 0), pose.GetWorldPositions(0).Span[0]);
     }
 
     /// <summary>Boundary welding matches the established presentation while all caller-owned position frames remain unchanged.</summary>

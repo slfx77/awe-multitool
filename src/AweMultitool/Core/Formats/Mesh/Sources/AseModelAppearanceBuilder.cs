@@ -59,7 +59,7 @@ internal static class AseModelAppearanceBuilder
                 details["donorTopologyAdopted"] = adopted;
                 details["normalRule"] = adopted ? "welded-rest-face-normal" : "rest-corner-normal-with-y-up-fallback";
                 details["weldClusters"] = new JsonArray(clusters.Select(cluster =>
-                    (JsonNode)new JsonArray(cluster.Select(point => (JsonNode)JsonValue.Create(point)!).ToArray())).ToArray());
+                    (JsonNode)new JsonArray(cluster.Select(point => (JsonNode)JsonValue.Create(point)).ToArray())).ToArray());
                 if (surface is { } borrowed)
                     metadata.Capture(borrowed.Object, objectIndex, "donor", cancellationToken);
                 var primitives = BuildPrimitives(scene, obj, surface, materials, adopted, cancellationToken);
@@ -114,7 +114,11 @@ internal static class AseModelAppearanceBuilder
         {
             token.ThrowIfCancellationRequested();
             var key = index < surfaceFrame.Faces.Length ? surfaceFrame.Faces[index].MaterialId : topology[index].MaterialId;
-            if (!groups.TryGetValue(key, out var faces)) groups.Add(key, faces = []);
+            if (!groups.TryGetValue(key, out var faces))
+            {
+                faces = [];
+                groups.Add(key, faces);
+            }
             faces.Add(index);
         }
         var result = new List<ScenePrimitive>();
@@ -216,7 +220,7 @@ internal static class AseModelAppearanceBuilder
     {
         ["aweAsePoseTiming"] = new JsonObject { ["version"] = 1, ["coincidentKeyPolicy"] = "last-authored-pose",
             ["sourcePoseTimes"] = new JsonArray(obj.Frames.Select(frame =>
-                (JsonNode)JsonValue.Create((float)frame.TimeValue / AseParser.TicksPerSecond)!).ToArray()) }
+                (JsonNode)JsonValue.Create((float)frame.TimeValue / AseParser.TicksPerSecond)).ToArray()) }
     }.ToJsonString();
 
     /// <summary>Finds a donor by reference identity, never by a potentially repeated object label.</summary>
@@ -230,21 +234,21 @@ internal static class AseModelAppearanceBuilder
     private static void ValidateBudget(AseScene scene, AseScene? donor, CancellationToken token)
     {
         long bytes = 0;
-        foreach (var obj in scene.Objects.Concat(donor?.Objects ?? []))
+        foreach (var frames in scene.Objects.Concat(donor?.Objects ?? []).Select(static obj => obj.Frames))
         {
             token.ThrowIfCancellationRequested();
-            bytes = checked(bytes + 4096 + 4L * obj.Frames.Count * obj.Frames.Count);
-            if (obj.Frames.Count > 0)
+            bytes = checked(bytes + 4096 + 4L * frames.Count * frames.Count);
+            if (frames.Count > 0)
             {
                 // Every pose expands over the rest topology, even when later source frames omit faces.
                 // Reserve construction and immutable copies plus worst-case per-face material groups.
-                var faces = (long)obj.Frames[0].Faces.Length;
+                var faces = (long)frames[0].Faces.Length;
                 var corners = checked(3 * faces);
                 bytes = checked(bytes + 128 * corners +
-                    (48 * corners + 160 * faces) * (obj.Frames.Count - 1));
+                    (48 * corners + 160 * faces) * (frames.Count - 1));
             }
             if (bytes > MaximumBytes) throw new NotSupportedException("ASE prepared object metadata exceeds the working budget.");
-            foreach (var frame in obj.Frames)
+            foreach (var frame in frames)
             {
                 token.ThrowIfCancellationRequested();
                 bytes = checked(bytes + 48L * frame.Vertices.Length + 256L * frame.Faces.Length +

@@ -22,7 +22,7 @@ public static class GrannyCommand
         var texturesOption = new Option<string?>("--textures")
         {
             Description =
-                "Write decoded textures as PNG beneath this directory (proprietary GR2 Bink is skipped)"
+                "Write decoded textures as PNG beneath this directory (unsupported GR2 Bink revisions are skipped)"
         };
         var animateOption = new Option<bool>("-a", "--animate")
         {

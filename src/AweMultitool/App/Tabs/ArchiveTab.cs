@@ -79,6 +79,22 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private int _previewVersion;
     private Task? _disposeTask;
 
+    /// <summary>Lets the opt-in consumer probe switch the real gallery layout without requesting decoder work directly.</summary>
+    internal BrowserViewMode MediaProbeViewMode
+    {
+        get => _gallery.ViewMode;
+        set { if (Diagnostics.ArchiveMediaProbe.IsEnabled) _gallery.ViewMode = value; }
+    }
+
+    /// <summary>Snapshots the current real tile adapters for bounded opt-in metadata and realization observations.</summary>
+    internal IReadOnlyList<ArchiveGalleryItem> MediaProbeTiles => _tiles.Values.ToArray();
+
+    /// <summary>Reports whether thumbnail work left interactive selection and playback untouched.</summary>
+    internal bool MediaProbeHasNoPreview => _media.Player is null && _focused is null && _gallery.ItemsView.SelectedItem is null;
+
+    /// <summary>The source owner's actual detached-thumbnail retirement task, including any cleanup failures.</summary>
+    internal Task MediaProbeRetirement => _thumbnailRetirement;
+
     /// <summary>Creates one retained catalog and preview in the shared two-column workspace for Data and Assets.</summary>
     public ArchiveTab()
     {
@@ -404,7 +420,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         try
         {
             var scale = XamlRoot is { RasterizationScale: > 0 } root ? root.RasterizationScale : 1.0;
-            var producer = new ArchiveThumbnailProducer(source, _thumbnailCache!);
+            var producer = new ArchiveThumbnailProducer(source, _thumbnailCache!, _mediaDecoders);
             loader = new ThumbnailLoader<AssetReference>(DispatcherQueue,
                 Math.Max(1, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale)), scale);
             // This new loader has no prior worker, so BeginSession has nothing to synchronously drain.

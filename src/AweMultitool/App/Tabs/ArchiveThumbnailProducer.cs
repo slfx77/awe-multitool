@@ -4,13 +4,14 @@ using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.Media.Video;
 using Slfx77.Multitool.WinUI.Images;
 using Slfx77.Multitool.WinUI.Playback;
 
 namespace AweMultitool;
 
-/// <summary>Adapts exact cabinet records to existing image thumbnails and shared native media metadata/poster processing.</summary>
+/// <summary>Adapts exact cabinet records to existing image thumbnails and shared Windows-first media metadata/poster processing.</summary>
 /// <remarks>Runs only on a bounded thumbnail worker. The caller retains the cabinet lease until the worker drains;
 /// offscreen native inspection retires its own player without interactive tile playback. This adapter never
 /// dispatches UI updates or changes source selection.</remarks>
@@ -20,20 +21,22 @@ internal sealed class ArchiveThumbnailProducer
     private readonly InstallShieldAssetSource _source;
     private readonly ApplicationThumbnailCache _cache;
     private readonly CabinetImageThumbnailProducer _images;
-    private static readonly VideoPosterCachePolicy PosterPolicy = new("awt-cabinet-native-video-v1",
-        NativeFileVideoPoster.CacheIdentity, "rgba8;square-pixels;no-tile-playback",
-        NativeFileVideoPoster.RecipeId);
+    private readonly DecodedMediaProviderChain _mediaDecoders;
 
     /// <summary>Borrows the current source and common per-application cache without starting decoder work.</summary>
     /// <param name="source">The exact source retained by the shared thumbnail loader's lease.</param>
     /// <param name="cache">The existing 512 MiB application thumbnail storage owner.</param>
-    internal ArchiveThumbnailProducer(InstallShieldAssetSource source, ApplicationThumbnailCache cache)
+    /// <param name="mediaDecoders">The same optional provider chain used by the archive's interactive native player.</param>
+    internal ArchiveThumbnailProducer(InstallShieldAssetSource source, ApplicationThumbnailCache cache,
+        DecodedMediaProviderChain mediaDecoders)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(cache);
+        ArgumentNullException.ThrowIfNull(mediaDecoders);
         _source = source;
         _cache = cache;
         _images = new CabinetImageThumbnailProducer(source, cache);
+        _mediaDecoders = mediaDecoders;
     }
 
     /// <summary>Uses filename hints only to schedule bounded candidates; actual bytes still determine decoding support.</summary>
@@ -68,19 +71,40 @@ internal sealed class ArchiveThumbnailProducer
             var image = _images.Produce(reference, cellPixels, token);
             if (image is not null) return new ThumbnailContent(image);
         }
-        await using var prepared = await CabinetEntryMaterialization.CreateAsync(_source, reference, token).ConfigureAwait(false);
-        await using var guard = new FileStream(prepared.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read,
-            4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        var header = new byte[12];
-        _ = await guard.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false,
-            cancellationToken: token).ConfigureAwait(false);
-        guard.Position = 0;
-        MediaFileMetadata metadata;
+        CabinetEntryMaterialization? prepared = await CabinetEntryMaterialization.CreateAsync(_source, reference, token).ConfigureAwait(false);
         try
         {
-            if (WaveFile.IsWave(header))
-                metadata = new MediaFileMetadata(WaveFile.Read(guard, token).DisplayDuration, 1, 0);
-            else metadata = await NativeFileMediaProbe.ReadAsync(prepared.FilePath, token).ConfigureAwait(false);
+            await using (var guard = new FileStream(prepared.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                4096, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            {
+                var header = new byte[12];
+                _ = await guard.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false,
+                    cancellationToken: token).ConfigureAwait(false);
+                if (WaveFile.IsWave(header))
+                {
+                    guard.Position = 0;
+                    var wave = WaveFile.Read(guard, token);
+                    token.ThrowIfCancellationRequested();
+                    return new ThumbnailContent(null, mediaMetadata: new MediaFileMetadata(wave.DisplayDuration, 1, 0));
+                }
+            }
+            var input = new MediaDecoderInput(prepared.FilePath, Path.GetFileName(entry.OriginalPath), reference);
+            var owner = prepared;
+            // Shared owns this exact immutable input on entry, including failure and cancellation.
+            prepared = null;
+            var result = await WindowsFirstMediaThumbnail.ReadAsync(input, owner, _mediaDecoders,
+                cellPixels, _cache, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            return new ThumbnailContent(result.Poster, CreateDiagnostics(result.PosterFailure, result.DecodedDescription), result.Metadata);
+        }
+        catch (Exception error) when (error.Data.Contains(WindowsFirstMediaInput.RetirementDataKey) ||
+                                      error.Data.Contains(WindowsFirstMediaInput.CleanupFailureDataKey) ||
+                                      error.Data.Contains(DecodedMediaProviderChain.RetirementDataKey) ||
+                                      error.Data.Contains(DecodedMediaProviderChain.CleanupFailureDataKey))
+        {
+            // The shared worker catches ordinary format errors. Keep a live retirement owner observable instead
+            // of letting that handler replace the original failure and its retryable owner with a negative tile.
+            throw new InvalidOperationException("Archive media thumbnail retirement is incomplete.", error);
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or TimeoutException or
                                       System.Runtime.InteropServices.COMException)
@@ -89,29 +113,35 @@ internal sealed class ArchiveThumbnailProducer
             return new ThumbnailContent(null,
                 [DocumentText.Resource("Archive.NoPreview"), DocumentText.Raw(error.Message[..Math.Min(error.Message.Length, 2048)])]);
         }
-        token.ThrowIfCancellationRequested();
-        if (metadata.VideoTrackCount == 0) return new ThumbnailContent(null, mediaMetadata: metadata);
-        try
+        finally
         {
-            var poster = await CachedVideoPoster.ReadPreparedFileAsync(prepared.FilePath, reference,
-                Path.GetFileName(entry.OriginalPath), cellPixels, PosterPolicy, _cache,
-                static (_, cancellation) =>
-                {
-                    cancellation.ThrowIfCancellationRequested();
-                    return ValueTask.CompletedTask;
-                },
-                async (_, pixels, cancellation) => await NativeFileVideoPoster.ReadAsync(prepared.FilePath, pixels,
-                    cancellation).ConfigureAwait(false), token).ConfigureAwait(false);
-            token.ThrowIfCancellationRequested();
-            return new ThumbnailContent(poster, mediaMetadata: metadata);
+            if (prepared is not null) await prepared.DisposeAsync().ConfigureAwait(false);
         }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or TimeoutException or
-                                      System.Runtime.InteropServices.COMException)
+    }
+
+    /// <summary>Preserves metadata and unsupported occurrences through bounded expressions resolved by the existing live catalog.</summary>
+    /// <param name="posterFailure">A capture failure after successful media admission.</param>
+    /// <param name="description">The selected decoder's complete track catalog, including unsupported occurrences.</param>
+    /// <returns>At most nineteen localized/raw messages, below the shared thumbnail text budget.</returns>
+    private static IReadOnlyList<DocumentText> CreateDiagnostics(Exception? posterFailure, DecodedMediaDescription? description)
+    {
+        List<DocumentText> messages = [];
+        if (posterFailure is not null)
         {
-            token.ThrowIfCancellationRequested();
-            return new ThumbnailContent(null,
-                [DocumentText.Resource("Archive.PosterUnavailable"), DocumentText.Raw(error.Message[..Math.Min(error.Message.Length, 2048)])],
-                metadata);
+            messages.Add(DocumentText.Resource("Archive.PosterUnavailable"));
+            messages.Add(DocumentText.Raw(posterFailure.Message[..Math.Min(posterFailure.Message.Length, 2048)]));
         }
+        var unsupported = description?.Tracks.Where(track => !track.IsSupported).ToArray() ?? [];
+        foreach (var track in unsupported.Take(16))
+        {
+            var reason = string.IsNullOrWhiteSpace(track.UnsupportedReason)
+                ? DocumentText.Resource("Playback.Tracks.Unsupported")
+                : DocumentText.Raw(track.UnsupportedReason[..Math.Min(track.UnsupportedReason.Length, 512)]);
+            messages.Add(DocumentText.Resource("Archive.UnsupportedMediaTrack", track.Id[..Math.Min(track.Id.Length, 128)],
+                track.Codec[..Math.Min(track.Codec.Length, 96)], reason));
+        }
+        if (unsupported.Length > 16)
+            messages.Add(DocumentText.Resource("Archive.AdditionalUnsupportedTracks", unsupported.Length - 16));
+        return messages;
     }
 }

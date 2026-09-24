@@ -215,6 +215,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             }
             else if (App.StartupSource is { } source) await Workspace.OpenSourceAsync(source);
             if (Diagnostics.AudioWaveformProbe.IsEnabled) await RunAudioWaveformProbeAsync();
+            else if (Diagnostics.ArchiveMediaProbe.IsEnabled) await RunArchiveMediaProbeAsync();
         }
         catch (OperationCanceledException ex) when (App.ViewerParity is not null &&
             (_closed || ex.CancellationToken.IsCancellationRequested))
@@ -223,6 +224,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         }
         catch (Exception ex)
         {
+            if (Diagnostics.ArchiveMediaProbe.IsEnabled)
+            {
+                await RunArchiveMediaProbeAsync(ex);
+                return;
+            }
             if (Diagnostics.AudioWaveformProbe.IsEnabled)
             {
                 await RunAudioWaveformProbeAsync(ex);
@@ -255,6 +261,17 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         this, AudioTabContent, route =>
         {
             _shell!.SelectRoute(route);
+            ShowExplore();
+            SynchronizeExploreNavigation();
+        }, () => _lifetime.CloseAsync(), startupFailure);
+
+    /// <summary>Runs explicit archive-thumbnail evidence through the mounted Assets destination and normal window lifetime.</summary>
+    /// <param name="startupFailure">An earlier startup failure retained in the same receipt and cleanup path.</param>
+    /// <returns>Completion of the bounded consumer check and coordinated native closure.</returns>
+    private Task RunArchiveMediaProbeAsync(Exception? startupFailure = null) => Diagnostics.ArchiveMediaProbe.RunAsync(
+        this, ArchiveTabContent, () =>
+        {
+            _shell!.SelectedView = "assets";
             ShowExplore();
             SynchronizeExploreNavigation();
         }, () => _lifetime.CloseAsync(), startupFailure);

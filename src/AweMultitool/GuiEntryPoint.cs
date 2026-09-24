@@ -40,7 +40,8 @@ internal static class GuiEntryPoint
 
         // Application.Start returns after ordered window closure. Zero is an interactive exit,
         // never an assertion of native rendering, source correspondence, or visual parity.
-        return Diagnostics.AudioWaveformProbe.ExitCode ?? (parity is not null && App.ViewerParityStartupFailed ? 1 : 0);
+        return Diagnostics.AudioWaveformProbe.ExitCode ?? Diagnostics.ArchiveMediaProbe.ExitCode ??
+            (parity is not null && App.ViewerParityStartupFailed ? 1 : 0);
     }
 }
 #endif

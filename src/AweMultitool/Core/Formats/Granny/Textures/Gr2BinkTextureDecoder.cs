@@ -24,7 +24,7 @@ internal static class Gr2BinkTextureDecoder
     /// <param name="source">Borrowed bytes for one complete authored mip.</param>
     /// <param name="width">Visible image width, before 16-pixel wavelet padding.</param>
     /// <param name="height">Visible image height, before 16-pixel wavelet padding.</param>
-    /// <param name="subFormat">Alpha bit 0 and scaled-RGB bit 1.</param>
+    /// <param name="subFormat">Alpha bit 0, scaled-RGB bit 1 and newer entropy bit 2.</param>
     /// <param name="maximumWorkingBytes">Maximum decoded pixels, planes and entropy workspace in bytes.</param>
     /// <exception cref="InvalidDataException">Dimensions, budget or declared stream extents are invalid.</exception>
     /// <exception cref="NotSupportedException">The subformat is not implemented.</exception>
@@ -76,7 +76,7 @@ internal static class Gr2BinkTextureDecoder
     /// <param name="source">Borrowed bytes for a single mip, including its scratch-size header when compressed.</param>
     /// <param name="width">Visible image width.</param>
     /// <param name="height">Visible image height.</param>
-    /// <param name="subFormat">The reflected old-format alpha and color-space flags.</param>
+    /// <param name="subFormat">The reflected alpha, color-space and entropy-revision flags.</param>
     /// <param name="maximumWorkingBytes">Bound for output and temporary allocations, checked before decoding.</param>
     /// <param name="cancellationToken">Cancels admission, entropy decoding, reconstruction and color conversion.</param>
     /// <returns>An independently owned row-major RGBA byte array.</returns>

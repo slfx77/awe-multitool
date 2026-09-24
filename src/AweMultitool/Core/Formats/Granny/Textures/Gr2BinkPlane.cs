@@ -4,7 +4,7 @@ using System.Buffers.Binary;
 
 namespace AweMultitool.Core.Formats.Granny.Textures;
 
-/// <summary>Decodes the old Granny Bink arithmetic/raw streams into four levels of signed wavelet coefficients.</summary>
+/// <summary>Decodes either Granny Bink entropy revision into four levels of signed wavelet coefficients.</summary>
 /// <remarks>Adapted from granny-ro-js; see NOTICE.md. Every encoded stream has an independent checked span.
 /// Coefficients intentionally wrap to signed sixteen bits; predictor state retains the original integer precision.</remarks>
 internal static class Gr2BinkPlane
@@ -19,6 +19,7 @@ internal static class Gr2BinkPlane
     /// <param name="height">Positive padded height divisible by sixteen.</param>
     /// <param name="rowMask">Optional first-plane zero-row flags, one per full-resolution row.</param>
     /// <param name="token">Cancellation checked across bands, rows and entropy operations.</param>
+    /// <param name="newer">Selects the newer byte range coder and frozen cumulative-frequency model.</param>
     /// <returns>The exact declared byte count, including the two length words.</returns>
     /// <exception cref="InvalidDataException">A length, bitstream, alphabet or coefficient context is invalid.</exception>
     internal static int Decode(ReadOnlyMemory<byte> source, short[] output, int width, int height,

@@ -21,6 +21,7 @@ internal sealed class ModelPreviewPreparation
     private bool _exported;
     private bool _fileExported;
     private bool? _requiresSeparateExport;
+    private Func<CancellationToken, (byte[]? GlbBytes, int Triangles)>? _sceneBrowserExport;
 
     /// <summary>Captures completed parser output or an already validated GLB without allocating converted output.</summary>
     /// <param name="document">Prepared source-independent model, or null for absent geometry/direct GLB input.</param>
@@ -71,6 +72,17 @@ internal sealed class ModelPreviewPreparation
     /// <remarks>No input stream, texture resolver or donor is retained for future work. Direct imported GLBs
     /// use FromGlb instead so their exact source bytes remain authoritative.</remarks>
     internal static ModelPreviewPreparation FromScene(ModelDocument scene, int frames, CancellationToken cancellationToken)
+        => FromScene(scene, frames, null, cancellationToken);
+
+    /// <summary>Retains a full Shared scene and an optional deferred compatibility encoding for the old browser.</summary>
+    /// <param name="scene">Owned native geometry, complete bindings and exact animation.</param>
+    /// <param name="frames">The selected animation frame count.</param>
+    /// <param name="browserExport">Optional source-independent compatibility producer; file export never uses it.</param>
+    /// <param name="cancellationToken">Cancels validation and publication.</param>
+    /// <returns>Independent lazy browser and complete file output caches over the same prepared source.</returns>
+    /// <remarks>The compatibility producer must retain owned prepared parts only, never reopen paths or borrow a source lease.</remarks>
+    internal static ModelPreviewPreparation FromScene(ModelDocument scene, int frames,
+        Func<CancellationToken, (byte[]? GlbBytes, int Triangles)>? browserExport, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scene);
         SceneValidation.Validate(scene, cancellationToken);
@@ -79,6 +91,7 @@ internal sealed class ModelPreviewPreparation
         return new ModelPreviewPreparation(null, frames)
         {
             SharedScene = scene,
+            _sceneBrowserExport = browserExport,
             _triangles = triangles,
             _exported = false
         };
@@ -132,7 +145,7 @@ internal sealed class ModelPreviewPreparation
             cancellationToken.ThrowIfCancellationRequested();
             if (!_exported)
             {
-                var result = SharedScene is { } scene ? EncodeScene(scene, cancellationToken) : _export(Document!);
+                var result = EncodeBrowser(cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 _glb = result.GlbBytes;
                 Volatile.Write(ref _triangles, result.Triangles);
@@ -140,6 +153,15 @@ internal sealed class ModelPreviewPreparation
             }
             return (_glb, _triangles);
         }
+    }
+
+    /// <summary>Chooses the explicit compatibility producer without modifying the full native scene.</summary>
+    /// <param name="cancellationToken">Cancellation passed to Shared or the owned compatibility producer.</param>
+    /// <returns>The selected browser representation; file output has its own cache when projected.</returns>
+    private (byte[]? GlbBytes, int Triangles) EncodeBrowser(CancellationToken cancellationToken)
+    {
+        if (_sceneBrowserExport is { } browserExport) return browserExport(cancellationToken);
+        return SharedScene is { } scene ? EncodeScene(scene, cancellationToken) : _export(Document!);
     }
 
     /// <summary>Uses Shared's maintained graph builder and encoder for an already normalized presentation.</summary>
@@ -151,6 +173,7 @@ internal sealed class ModelPreviewPreparation
         var triangles = SceneValidation.CountSceneTriangles(scene, cancellationToken);
         if (triangles == 0) return (null, 0);
         var graph = SceneGltfBuilder.Build(scene, GltfExportIntent.Viewer, cancellationToken);
+        AweGltfMatrixMetadata.Apply(graph.Model, cancellationToken);
         return (GltfExporter.Encode(graph, cancellationToken), triangles);
     }
 
@@ -168,7 +191,19 @@ internal sealed class ModelPreviewPreparation
         lock (_gate)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (Document is null) return GetGlb(cancellationToken);
+            if (Document is null)
+            {
+                if (_sceneBrowserExport is null || SharedScene is not { } scene) return GetGlb(cancellationToken);
+                if (!_fileExported)
+                {
+                    var result = EncodeScene(scene, cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    _fileGlb = result.GlbBytes;
+                    _fileTriangles = result.Triangles;
+                    _fileExported = true;
+                }
+                return (_fileGlb, _fileTriangles);
+            }
             _requiresSeparateExport ??= GltfModelExporter.RequiresSeparateFileExport(Document, cancellationToken);
             if (!_requiresSeparateExport.Value) return GetGlb(cancellationToken);
             if (!_fileExported)

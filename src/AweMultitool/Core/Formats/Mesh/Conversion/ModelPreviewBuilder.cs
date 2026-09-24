@@ -97,7 +97,6 @@ internal static class ModelPreviewBuilder
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
-        LegacyModelDocument? document;
         var frames = 1;
         var path = request.Path;
         switch (request.Source)
@@ -128,16 +127,8 @@ internal static class ModelPreviewBuilder
                 }
             case ModelSource.Granny1:
             case ModelSource.Granny2:
-                document = grannyTextures is null
-                    ? GrannyModelLoader.Load(path, request.AnimateOwnAnimation, request.AnimationPath, content, cancellationToken)
-                    : GrannyModelLoader.Load(path, grannyTextures, request.AnimateOwnAnimation, request.AnimationPath, content, cancellationToken);
-                if (document is null)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    return new ModelPreviewPreparation(null, 1);
-                }
-                frames = AnimationFrameCount(document);
-                break;
+                return GrannyModelLoader.LoadPrepared(path, grannyTextures, request.AnimateOwnAnimation,
+                    request.AnimationPath, content, cancellationToken) ?? new ModelPreviewPreparation(null, 1);
             case ModelSource.Glb:
                 var sourceGlb = SourceFileRead.ReadAllBytes(path, content);
                 ValidateGlb(sourceGlb, path);
@@ -148,8 +139,6 @@ internal static class ModelPreviewBuilder
             default:
                 throw new InvalidOperationException($"Unsupported model source {request.Source}.");
         }
-        cancellationToken.ThrowIfCancellationRequested();
-        return new ModelPreviewPreparation(document, frames);
     }
 
     /// <summary>Rejects stale occurrence selections before reading a different shape with an equal database identifier.</summary>
@@ -165,16 +154,6 @@ internal static class ModelPreviewBuilder
             throw new InvalidDataException("The captured OMT shape occurrence no longer matches its original directory position.");
         return source.Entries[ordinal];
     }
-
-    /// <summary>Preserves the longest existing skeletal TRS or matrix track count, with one frame when no tracks exist.</summary>
-    /// <param name="document">The model returned by the existing Granny reader.</param>
-    /// <returns>The original animation frame-count convention used by preview details.</returns>
-    private static int AnimationFrameCount(LegacyModelDocument document) =>
-        document.SkeletalAnimations
-            .SelectMany(clip => clip.Tracks.Select(track => track.Times.Count)
-                .Concat(clip.MatrixTracks.Select(track => track.Times.Count)))
-            .DefaultIfEmpty(1)
-            .Max();
 
     /// <summary>Checks the existing glTF 2 binary header contract before retaining original bytes.</summary>
     /// <param name="data">Complete source bytes, without rewriting chunks or padding.</param>

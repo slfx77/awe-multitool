@@ -103,8 +103,10 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 return new ThumbnailContent(null, messages);
             }
             var key = CreateKey(request, prepared, sceneIndex, pixels);
-            var portrait = prepared.IdleBinding is not null && prepared.Model.Document is { } model
-                ? GrnPortraitBinding.TryCreate(model, scene) : null;
+            GrnPortraitBinding? portrait = null;
+            if (prepared.IdleBinding is not null)
+                portrait = prepared.Model.Document is { } model
+                    ? GrnPortraitBinding.TryCreate(model, scene) : GrnPortraitBinding.TryCreate(scene);
             var capture = CreateCaptureRequest(pixels, scene, prepared.IdleBinding is not null, portrait);
             var image = await _producer.GetAsync(key, captureToken => AcquireAsync(scene, sceneIndex, captureToken), capture, token)
                 .ConfigureAwait(false);
@@ -243,6 +245,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
             {
                 ModelSource.Ase => AweMultitool.Core.Formats.Mesh.Sources.AseModelAppearanceBuilder.Profile,
                 ModelSource.Shape => AweMultitool.Core.Formats.Mesh.Sources.OmtModelAppearanceBuilder.Profile,
+                ModelSource.Granny1 => AweMultitool.Core.Formats.Mesh.Sources.GrnModelAppearanceBuilder.Profile,
                 _ => ""
             },
             "time:0;transparent;light:+Y,1;ambient:1;registered-idle:facial-axes-and-region;fallback:rest,front:-Z,up:+Y,full-model"];

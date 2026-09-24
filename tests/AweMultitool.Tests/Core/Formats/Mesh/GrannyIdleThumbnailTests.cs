@@ -1,6 +1,8 @@
+using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
@@ -37,9 +39,12 @@ public sealed class GrannyIdleThumbnailTests(TestPaths paths)
             var request = new ModelPreviewRequest(ModelSource.Granny1, basePath, actor);
             var thumbnail = ModelPreviewBuilder.PrepareThumbnail(request, build.InstalledDir, token);
             Assert.True(thumbnail.Model.HasContent);
-            Assert.Equal(Path.GetFullPath(basePath), thumbnail.Model.Document!.SourceIdentity);
-            Assert.Equal(Path.GetFullPath(idlePath), thumbnail.Model.Document.AnimationSourceIdentity);
-            Assert.Equal(actor + "idle", Assert.Single(thumbnail.Model.Document.SkeletalAnimations).Name);
+            Assert.Null(thumbnail.Model.Document);
+            var thumbnailScene = Assert.IsType<ModelDocument>(thumbnail.Model.SharedScene);
+            Assert.Equal(Path.GetFullPath(basePath), thumbnailScene.SourceIdentity);
+            Assert.Equal(Path.GetFullPath(idlePath), JsonNode.Parse(thumbnailScene.ExtrasJson!)!["aweAnimationSource"]!.GetValue<string>());
+            Assert.Equal(actor + "idle", Assert.Single(thumbnailScene.Animations).Name);
+            Assert.NotNull(GrnPortraitBinding.TryCreate(thumbnailScene));
             Assert.Equal(binding, thumbnail.IdleBinding);
             Assert.Null(thumbnail.UnavailableIdlePath);
             var explicitThumbnail = ModelPreviewBuilder.PrepareThumbnail(
@@ -48,8 +53,10 @@ public sealed class GrannyIdleThumbnailTests(TestPaths paths)
             var paired = ModelPreviewBuilder.Prepare(
                 request with { AnimationPath = idlePath }, cancellationToken: token);
             Assert.True(paired.HasContent);
-            Assert.Equal(Path.GetFullPath(idlePath), paired.Document!.AnimationSourceIdentity);
-            Assert.Equal(actor + "idle", Assert.Single(paired.Document.SkeletalAnimations).Name);
+            Assert.Null(paired.Document);
+            var pairedScene = Assert.IsType<ModelDocument>(paired.SharedScene);
+            Assert.Equal(Path.GetFullPath(idlePath), JsonNode.Parse(pairedScene.ExtrasJson!)!["aweAnimationSource"]!.GetValue<string>());
+            Assert.Equal(actor + "idle", Assert.Single(pairedScene.Animations).Name);
         }
     }
 }

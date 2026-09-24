@@ -157,18 +157,17 @@ internal static class ModelNeutralSceneAdapter
                     ? primitive.MaterialIndex : fallbackIndex;
                 primitives.Add(new ScenePrimitive(primitive.Name, vertices, primitive.Indices, material,
                     SceneColorEncoding.UnsignedByteNormalized, targets, primitive.ExtrasJson,
-                    skinInfluences: SkinInfluences(primitive, cancellationToken)));
+                    skinInfluences: ModelRigPreparation.SkinInfluences(primitive.VertexSkin, primitive.Vertices.Length, cancellationToken)));
             }
             meshes.Add(SceneMorphDomains.CompleteTrailingTargets(
                 new SceneMesh(mesh.Name, primitives, PoseTiming(mesh, document.Animation)), cancellationToken));
         }
 
-        var nodes = document.Nodes.Select(node => Node(node, includePresentation)).ToArray();
-        var skins = document.Skins.Select(static skin => new SceneSkin(skin.Name, skin.JointNodeIndices,
-            skin.InverseBindMatrices, skin.SkeletonRootNodeIndex, JointNames(skin.JointNames))).ToArray();
+        var nodes = document.Nodes.Select(node => ModelRigPreparation.Node(node, includePresentation)).ToArray();
+        var skins = document.Skins.Select(skin => ModelRigPreparation.Skin(skin, cancellationToken)).ToArray();
         var scenes = Scenes(document, prepareForExport, cancellationToken);
         var tracks = MorphTracks(document, meshes, out var durationSeconds, cancellationToken);
-        var animations = SkeletalAnimations(document, prepareForExport, cancellationToken);
+        var animations = ModelRigPreparation.SkeletalAnimations(document.SkeletalAnimations, prepareForExport, cancellationToken);
         var morph = tracks.Count > 0 ? new SceneAnimation(document.Animation?.Name ?? "idle", tracks,
             durationSeconds: durationSeconds) : null;
         if (prepareForExport && !preserveAnimationIdentity)
@@ -455,16 +454,6 @@ internal static class ModelNeutralSceneAdapter
         return tracks;
     }
 
-    /// <summary>Retains optional authored palette names separately from generated scene-node labels.</summary>
-    /// <param name="names">Source names in exact skin-palette order, or null when unavailable.</param>
-    /// <returns>Owned object-shaped source metadata, or null without authored names.</returns>
-    private static string? JointNames(IReadOnlyList<string>? names)
-    {
-        if (names is null) return null;
-        var array = new JsonArray();
-        foreach (var name in names) array.Add(name);
-        return new JsonObject { ["aweJointNames"] = array }.ToJsonString();
-    }
 
     /// <summary>Retains the complete native pose-time domain, original primitive target counts and coincident-key playback rule.</summary>
     /// <param name="mesh">Source primitives whose target slots share the same authored pose indices.</param>
@@ -510,190 +499,6 @@ internal static class ModelNeutralSceneAdapter
         _ => throw new InvalidDataException("Unsupported portable alpha mode.")
     };
 
-    /// <summary>Retains hierarchy, skin identity, transforms and explicitly requested camera-dependent presentation.</summary>
-    /// <param name="node">The game builder's indexed node.</param>
-    /// <param name="includePresentation">Whether native sky and billboard metadata is retained.</param>
-    /// <returns>An independently owned shared node with the same children and instance binding.</returns>
-    private static SceneNode Node(ModelNode node, bool includePresentation)
-    {
-        var presentation = includePresentation ? Presentation(node) : null;
-        return node.LocalTrs is { } trs
-            ? new SceneNode(node.Name, new SceneTrs(trs.Translation, trs.Rotation, trs.Scale),
-                node.ChildNodeIndices, node.MeshIndex, skinIndex: node.SkinIndex, presentation: presentation)
-            : new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex, skinIndex: node.SkinIndex,
-                presentation: presentation);
-    }
-
-    /// <summary>Maps only the game's known camera-facing conventions; sky inheritance remains a shared graph responsibility.</summary>
-    /// <param name="node">The source node, whose transform and label are retained separately.</param>
-    /// <returns>Immutable typed presentation, or null for an ordinary node.</returns>
-    private static SceneNodePresentation? Presentation(ModelNode node)
-    {
-        if (!node.Sky && node.Billboard is null && node.Flipbook is null) return null;
-        var mode = node.Billboard switch
-        {
-            null => SceneBillboardMode.None,
-            ModelBillboard.Axial => SceneBillboardMode.AxialY,
-            ModelBillboard.Spherical => SceneBillboardMode.CameraPlane,
-            _ => throw new InvalidDataException("Unknown source billboard mode.")
-        };
-        var flipbook = node.Flipbook is { } frame
-            ? new SceneFlipbookFrame(frame.Group.ToString(CultureInfo.InvariantCulture), frame.Frame, frame.Count, frame.PeriodMs / 1000d)
-            : null;
-        return new SceneNodePresentation(node.Sky, mode, flipbook);
-    }
-
-    /// <summary>Copies every positive influence, merging repeated palette entries instead of pruning them.</summary>
-    /// <param name="primitive">The exact vertex domain and complete or legacy binding list.</param>
-    /// <param name="cancellationToken">Cancellation checked while visiting vertices and influences.</param>
-    /// <returns>Owned vertex-major bindings padded with zero-weight slot zero, or null for rigid primitives.</returns>
-    /// <exception cref="InvalidDataException">Binding indices, weights or vertex counts are malformed.</exception>
-    private static SceneSkinInfluences? SkinInfluences(ModelPrimitive primitive, CancellationToken cancellationToken)
-    {
-        if (primitive.VertexSkin is not { } source) return null;
-        if (source.Count != primitive.Vertices.Length) throw new InvalidDataException("A skin binding must match every source vertex.");
-        var rows = new List<ModelVertexInfluence>[source.Count];
-        var stride = 1;
-        for (var vertex = 0; vertex < source.Count; vertex++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var binding = source[vertex];
-            var merged = new Dictionary<int, double>();
-            var count = binding.AllInfluences?.Count ?? 4;
-            for (var slot = 0; slot < count; slot++)
-            {
-                if ((slot & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
-                var influence = binding.AllInfluences is { } complete ? complete[slot] : LegacyInfluence(binding, slot);
-                if (influence.JointIndex < 0 || !float.IsFinite(influence.Weight) || influence.Weight < 0)
-                    throw new InvalidDataException("Skin influences require finite nonnegative weights and palette indices.");
-                if (influence.Weight > 0)
-                    merged[influence.JointIndex] = merged.GetValueOrDefault(influence.JointIndex) + influence.Weight;
-            }
-            var row = merged.Select(static pair => new ModelVertexInfluence(pair.Key, (float)pair.Value)).ToList();
-            if (row.Count == 0) throw new InvalidDataException("A vertex has no positive skin influence; no fallback joint is inferred.");
-            rows[vertex] = row;
-            stride = Math.Max(stride, row.Count);
-        }
-        var joints = new int[checked(source.Count * stride)];
-        var weights = new float[joints.Length];
-        for (var vertex = 0; vertex < rows.Length; vertex++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            for (var slot = 0; slot < rows[vertex].Count; slot++)
-            {
-                if ((slot & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
-                joints[vertex * stride + slot] = rows[vertex][slot].JointIndex;
-                weights[vertex * stride + slot] = rows[vertex][slot].Weight;
-            }
-        }
-        return new SceneSkinInfluences(stride, joints, weights);
-    }
-
-    /// <summary>Reads one legacy floating-point joint slot without truncating fractional or overflowing indices.</summary>
-    /// <param name="binding">The original four-slot reader result.</param>
-    /// <param name="slot">A slot from zero through three.</param>
-    /// <returns>The integral palette index and unchanged weight.</returns>
-    [SuppressMessage("Major Code Smell", "S1244:Floating point numbers should not be tested for equality",
-        Justification = "Serialized joint identifiers must be exactly integral; an approximate comparison would admit a different palette index.")]
-    private static ModelVertexInfluence LegacyInfluence(ModelVertexSkin binding, int slot)
-    {
-        var joint = binding.Joints[slot];
-        if (!float.IsFinite(joint) || joint < 0 || joint >= 2147483648f || joint != MathF.Truncate(joint))
-            throw new InvalidDataException("A legacy skin joint is not an integral palette index.");
-        return new ModelVertexInfluence((int)joint, binding.Weights[slot]);
-    }
-
-    /// <summary>Copies every skeletal clip in source order with exact duration and interpolation semantics.</summary>
-    /// <param name="document">The normalized game output.</param>
-    /// <param name="prepareForExport">Whether standard channels use the legacy sorted, last-coincident-value export policy.</param>
-    /// <param name="cancellationToken">Cancellation checked during channel and key traversal.</param>
-    /// <returns>Independent clips preserving duplicate display names and exact target node indices.</returns>
-    private static List<SceneAnimation> SkeletalAnimations(LegacyModelDocument document, bool prepareForExport,
-        CancellationToken cancellationToken)
-    {
-        var animations = new List<SceneAnimation>(document.SkeletalAnimations.Count);
-        foreach (var source in document.SkeletalAnimations)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var transforms = prepareForExport
-                ? AweExportTransformTracks.Create(source, cancellationToken)
-                : CopyTransformTracks(source, cancellationToken);
-            var matrices = new List<SceneMatrixTrack>(source.MatrixTracks.Count);
-            foreach (var track in source.MatrixTracks)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var interpolation = track.Interpolation switch
-                {
-                    ModelKeyframeInterpolation.StepNext => SceneMatrixInterpolation.NextKey,
-                    ModelKeyframeInterpolation.Linear => SceneMatrixInterpolation.LinearExtrapolatedEnd,
-                    ModelKeyframeInterpolation.QuadraticGranny2 => SceneMatrixInterpolation.QuadraticGranny2,
-                    _ => throw new InvalidDataException("The model matrix interpolation is unsupported.")
-                };
-                matrices.Add(new SceneMatrixTrack(track.NodeIndex, track.Times, track.Matrices, interpolation,
-                    track.CurveDurationSeconds));
-            }
-            if (transforms.Count == 0 && matrices.Count == 0 && source.TransformBases.Count == 0)
-                throw new InvalidDataException("An authored skeletal clip contains no supported channels.");
-            animations.Add(new SceneAnimation(source.Name, [], transformTracks: transforms,
-                matrixTracks: matrices, durationSeconds: source.Duration, transformBases: source.TransformBases));
-        }
-        return animations;
-    }
-
-    /// <summary>Copies source transform channels exactly for strict native admission.</summary>
-    /// <param name="source">The clip whose key order, component lengths and repeated targets are retained.</param>
-    /// <param name="cancellationToken">Cancellation checked while copying channels and values.</param>
-    /// <returns>Independent channels in authored track and component order.</returns>
-    private static List<SceneTransformTrack> CopyTransformTracks(ModelSkeletalAnimation source,
-        CancellationToken cancellationToken)
-    {
-        var transforms = new List<SceneTransformTrack>();
-        foreach (var track in source.Tracks)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (track.Translations is { } translations)
-                transforms.Add(new SceneTransformTrack(track.NodeIndex, SceneTransformProperty.Translation,
-                    track.Times, VectorValues(translations, cancellationToken)));
-            if (track.Rotations is { } rotations)
-                transforms.Add(new SceneTransformTrack(track.NodeIndex, SceneTransformProperty.Rotation,
-                    track.Times, RotationValues(rotations, cancellationToken)));
-            if (track.Scales is { } scales)
-                transforms.Add(new SceneTransformTrack(track.NodeIndex, SceneTransformProperty.Scale,
-                    track.Times, VectorValues(scales, cancellationToken)));
-        }
-        return transforms;
-    }
-
-    /// <summary>Copies vector channels under cancellation without changing key order or values.</summary>
-    /// <param name="values">Parallel source vectors.</param>
-    /// <param name="cancellationToken">Cancellation checked for every key.</param>
-    /// <returns>Key-major XYZ scalar values.</returns>
-    private static IEnumerable<float> VectorValues(IReadOnlyList<Vector3> values, CancellationToken cancellationToken)
-    {
-        foreach (var value in values)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            yield return value.X;
-            yield return value.Y;
-            yield return value.Z;
-        }
-    }
-
-    /// <summary>Copies already normalized reader rotations without changing signs or interpolation.</summary>
-    /// <param name="values">Parallel source quaternions.</param>
-    /// <param name="cancellationToken">Cancellation checked for every key.</param>
-    /// <returns>Key-major XYZW scalar values.</returns>
-    private static IEnumerable<float> RotationValues(IReadOnlyList<Quaternion> values, CancellationToken cancellationToken)
-    {
-        foreach (var value in values)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            yield return value.X;
-            yield return value.Y;
-            yield return value.Z;
-            yield return value.W;
-        }
-    }
 
     /// <summary>Names only explicitly identified producer families.</summary>
     /// <param name="kind">The admitted game builder identity.</param>

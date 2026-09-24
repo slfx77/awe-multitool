@@ -633,11 +633,14 @@ public static class CaptureCommand
         if (extension.Equals(".grn", StringComparison.OrdinalIgnoreCase) ||
             extension.Equals(".gr2", StringComparison.OrdinalIgnoreCase))
         {
-            var document = GrannyModelLoader.Load(
-                input, animation.AnimateOwn, animation.AnimationPath, cancellationToken: cancellationToken);
-            return document is null
-                ? Failure("The Granny file contains no drawable model.")
-                : Model(input, document);
+            var prepared = GrannyModelLoader.LoadPrepared(input, animateOwnAnimation: animation.AnimateOwn,
+                animationPath: animation.AnimationPath, cancellationToken: cancellationToken);
+            if (prepared is null) return Failure("The Granny file contains no drawable model.");
+            return prepared.Triangles == 0
+                ? Failure("The model has no drawable geometry.")
+                : new CaptureSource(prepared.Document, null, false,
+                    $"{Path.GetFileName(input)}: {prepared.Triangles:N0} triangles",
+                    SharedScene: prepared.SharedScene, Prepared: prepared);
         }
 
         if (animation.AnimateOwn || animation.AnimationPath is not null)
@@ -732,14 +735,6 @@ public static class CaptureCommand
             (assembly.Scenario is { } selected ? $" [{selected.EntityStem}]" : "") +
             $": {levelTriangles:N0} triangles, " +
             $"{assembly.SpriteCount} sprite(s), {assembly.MeshCount} entity mesh(es){sky}");
-    }
-
-    private static CaptureSource Model(string input, LegacyModelDocument document)
-    {
-        var triangles = TriangleCount(document);
-        return triangles == 0
-            ? Failure("The model has no drawable geometry.")
-            : new CaptureSource(document, null, false, $"{Path.GetFileName(input)}: {triangles:N0} triangles");
     }
 
     private static int TriangleCount(LegacyModelDocument document) =>

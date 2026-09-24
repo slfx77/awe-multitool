@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Presentation;
@@ -47,14 +48,63 @@ internal sealed class GrnPortraitBinding
         if (model.SourceKind != ModelSourceKind.Granny1 || model.Skins.Count != 1 ||
             model.Skins[0].JointNames is not { } names) return null;
         var skin = model.Skins[0];
-        if (names.Count != skin.JointNodeIndices.Length || names.Any(string.IsNullOrWhiteSpace))
+        var joints = ResolveJoints(names, skin.JointNodeIndices);
+        if (joints is null) return null;
+        ValidateCorrespondence(model, scene);
+        return Create(scene, joints);
+    }
+
+    /// <summary>Resolves the same anatomy directly from retained Granny 1 skin metadata without requiring a legacy model.</summary>
+    /// <param name="scene">The directly prepared or adapted Granny 1 scene owning its indexed hierarchy and authored joint names.</param>
+    /// <returns>A binding for complete supported anatomy, or null when the format or semantic metadata is unavailable.</returns>
+    /// <exception cref="InvalidDataException">Present names are malformed or ambiguous, indices are invalid, or ancestry contradicts the anatomy.</exception>
+    internal static GrnPortraitBinding? TryCreate(ModelDocument scene)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        if (scene.SourceFormat != "Granny1" || scene.Skins.Count != 1 ||
+            scene.Skins[0].ExtrasJson is not { } extras) return null;
+        using var metadata = JsonDocument.Parse(extras);
+        if (!metadata.RootElement.TryGetProperty("aweJointNames", out var authored)) return null;
+        var skin = scene.Skins[0];
+        if (authored.ValueKind != JsonValueKind.Array || authored.GetArrayLength() != skin.JointNodeIndices.Count)
+            throw new InvalidDataException("Granny portrait joint names must identify every skin palette entry.");
+        var names = new string[authored.GetArrayLength()];
+        var index = 0;
+        foreach (var value in authored.EnumerateArray())
+        {
+            if (value.ValueKind != JsonValueKind.String)
+                throw new InvalidDataException("Granny portrait joint names must be authored strings.");
+            if ((uint)skin.JointNodeIndices[index] >= (uint)scene.Nodes.Count)
+                throw new InvalidDataException("A portrait joint lies outside its normalized scene.");
+            names[index++] = value.GetString()!;
+        }
+        var joints = ResolveJoints(names, skin.JointNodeIndices);
+        return joints is null ? null : Create(scene, joints);
+    }
+
+    /// <summary>Validates authored palette names once for both direct and legacy scene entry points.</summary>
+    /// <param name="names">The exact source names in skin palette order.</param>
+    /// <param name="indices">The corresponding normalized joint node indices.</param>
+    /// <returns>Owned semantic indices, or null when the complete supported anatomy is absent.</returns>
+    /// <exception cref="InvalidDataException">Names are missing, malformed or duplicated within a present palette.</exception>
+    private static Dictionary<string, int>? ResolveJoints(IReadOnlyList<string> names, IReadOnlyList<int> indices)
+    {
+        if (names.Count != indices.Count || names.Any(string.IsNullOrWhiteSpace))
             throw new InvalidDataException("Granny portrait joint names must identify every skin palette entry.");
         var joints = new Dictionary<string, int>(names.Count, StringComparer.Ordinal);
         for (var index = 0; index < names.Count; index++)
-            if (!joints.TryAdd(names[index], skin.JointNodeIndices[index]))
+            if (!joints.TryAdd(names[index], indices[index]))
                 throw new InvalidDataException("Granny portrait anatomy contains an ambiguous authored joint name.");
-        if (RequiredNames.Any(name => !joints.ContainsKey(name))) return null;
-        ValidateCorrespondence(model, scene);
+        return RequiredNames.Any(name => !joints.ContainsKey(name)) ? null : joints;
+    }
+
+    /// <summary>Validates the existing anatomical ancestry and selects the unchanged face and shoulder region.</summary>
+    /// <param name="scene">The normalized hierarchy retained by the resulting binding.</param>
+    /// <param name="joints">The complete privately owned authored anatomy map.</param>
+    /// <returns>A binding to this exact scene with the existing extended-hair exclusion policy.</returns>
+    /// <exception cref="InvalidDataException">The hierarchy is malformed or contradicts authored anatomy.</exception>
+    private static GrnPortraitBinding Create(ModelDocument scene, Dictionary<string, int> joints)
+    {
         var parents = Parents(scene);
         RequireDescendant(joints["Bip01 Neck"], joints["Bip01 Spine"], parents);
         RequireDescendant(joints["Bip01 Head"], joints["Bip01 Neck"], parents);

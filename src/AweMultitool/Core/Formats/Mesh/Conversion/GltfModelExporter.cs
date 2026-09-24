@@ -47,7 +47,15 @@ public static class GltfModelExporter
     ///     <see cref="Save" />.
     /// </remarks>
     public static (byte[]? GlbBytes, int Triangles) BuildGlbBytes(LegacyModelDocument document) =>
-        EncodePresentation(document, retainBrowserProjection: true, CancellationToken.None);
+        BuildBrowserGlbBytes(document, CancellationToken.None);
+
+    /// <summary>Encodes the existing browser representation while observing the owning preview's cancellation.</summary>
+    /// <param name="document">Owned prepared geometry and complete bindings; browser projection leaves them unchanged.</param>
+    /// <param name="cancellationToken">Cancels adaptation, shared graph construction and guarded encoding.</param>
+    /// <returns>The compatible GLB and triangle count, or no bytes when geometry is absent.</returns>
+    internal static (byte[]? GlbBytes, int Triangles) BuildBrowserGlbBytes(LegacyModelDocument document,
+        CancellationToken cancellationToken) =>
+        EncodePresentation(document, retainBrowserProjection: true, cancellationToken);
 
     /// <summary>Encodes generated GUI exports with complete skin bindings, exact native rest matrices and original presentation materials.</summary>
     /// <param name="document">The completed source model, including all authored influences.</param>

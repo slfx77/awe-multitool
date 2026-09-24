@@ -20,6 +20,8 @@ public sealed class GrnPortraitBindingTests(TestPaths paths)
         var model = Load(actor);
         var scene = Normalize(model);
         var binding = Assert.IsType<GrnPortraitBinding>(GrnPortraitBinding.TryCreate(model, scene));
+        var directBinding = Assert.IsType<GrnPortraitBinding>(GrnPortraitBinding.TryCreate(scene));
+        Assert.Equal(binding.RegionNodeIndices, directBinding.RegionNodeIndices);
         var skin = Assert.Single(model.Skins);
         Assert.NotNull(skin.JointNames);
         using var metadata = JsonDocument.Parse(Assert.IsType<string>(scene.Skins[0].ExtrasJson));
@@ -49,6 +51,12 @@ public sealed class GrnPortraitBindingTests(TestPaths paths)
         {
             evaluator.EvaluateClip(pose, 0, time, token);
             var frame = binding.MeasureFrame(pose, token);
+            var directFrame = directBinding.MeasureFrame(pose, token);
+            Assert.Equal(frame.Region.FaceAnchor, directFrame.Region.FaceAnchor);
+            Assert.Equal(frame.Region.HeadAndShouldersBounds.Minimum, directFrame.Region.HeadAndShouldersBounds.Minimum);
+            Assert.Equal(frame.Region.HeadAndShouldersBounds.Maximum, directFrame.Region.HeadAndShouldersBounds.Maximum);
+            Assert.Equal(frame.Facing, directFrame.Facing);
+            Assert.Equal(frame.Up, directFrame.Up);
             AssertFaceCropRetainsGeometry(pose, binding, frame);
             var world = pose.WorldMatrices.Span;
             var expectedAnchor = (world[nodes["left-eyelid01"]].Translation * 0.5f +

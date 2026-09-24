@@ -26,7 +26,7 @@ public sealed class Gr2PortraitBindingTests(TestPaths paths)
     public void CompleteProfileBindsWithoutUsingPresentationLabels()
     {
         var scene = Synthetic();
-        var binding = Assert.IsType<PortraitAnatomyBinding>(Gr2PortraitBinding.TryCreate(scene));
+        var binding = Assert.IsType<PortraitAnatomyBinding>(Gr2PortraitBinding.TryCreate(scene, TestContext.Current.CancellationToken));
         var joints = Joints(scene);
         foreach (var name in new[] { "Bone_11", "Bone_12", "Bone_13", "Bone_15", "Bone_17", "Bone_18",
                      "Bone_19", "Bone_20", "Bone_21", "Bone_22", "Bone_26", "Bone_27" })
@@ -50,8 +50,8 @@ public sealed class Gr2PortraitBindingTests(TestPaths paths)
     {
         var original = Synthetic();
         var changed = Reindex(original, reverseNodes, reversePalette);
-        var before = RestFrame(original, Assert.IsType<PortraitAnatomyBinding>(Gr2PortraitBinding.TryCreate(original)));
-        var after = RestFrame(changed, Assert.IsType<PortraitAnatomyBinding>(Gr2PortraitBinding.TryCreate(changed)));
+        var before = RestFrame(original, Assert.IsType<PortraitAnatomyBinding>(Gr2PortraitBinding.TryCreate(original, TestContext.Current.CancellationToken)));
+        var after = RestFrame(changed, Assert.IsType<PortraitAnatomyBinding>(Gr2PortraitBinding.TryCreate(changed, TestContext.Current.CancellationToken)));
         Assert.Equal(before.Region.FaceAnchor, after.Region.FaceAnchor);
         Assert.Equal(before.Region.HeadAndShouldersBounds.Minimum, after.Region.HeadAndShouldersBounds.Minimum);
         Assert.Equal(before.Region.HeadAndShouldersBounds.Maximum, after.Region.HeadAndShouldersBounds.Maximum);
@@ -83,7 +83,7 @@ public sealed class Gr2PortraitBindingTests(TestPaths paths)
         };
         var changed = Copy(scene, skins: [new SceneSkin(skin.Name, skin.JointNodeIndices,
             skin.InverseBindMatrices, skin.SkeletonRootNodeIndex, extras)]);
-        Assert.Null(Gr2PortraitBinding.TryCreate(changed));
+        Assert.Null(Gr2PortraitBinding.TryCreate(changed, TestContext.Current.CancellationToken));
     }
 
     /// <summary>The complete name set does not authorize a different source hierarchy.</summary>
@@ -99,7 +99,7 @@ public sealed class Gr2PortraitBindingTests(TestPaths paths)
         var newParent = joints["Bone_13"];
         nodes[oldParent] = Node(nodes[oldParent], nodes[oldParent].Children.Where(child => child != eyebrowParent));
         nodes[newParent] = Node(nodes[newParent], nodes[newParent].Children.Append(eyebrowParent));
-        Assert.Null(Gr2PortraitBinding.TryCreate(Copy(scene, nodes: nodes)));
+        Assert.Null(Gr2PortraitBinding.TryCreate(Copy(scene, nodes: nodes), TestContext.Current.CancellationToken));
     }
 
     /// <summary>A small additional positive lane is enough to contradict a measured accessory assignment.</summary>
@@ -121,11 +121,11 @@ public sealed class Gr2PortraitBindingTests(TestPaths paths)
         weights[0] = .999f;
         weights[1] = .001f;
         meshes[meshIndex] = new SceneMesh(meshName, [Primitive(primitive, new SceneSkinInfluences(2, lanes, weights))]);
-        Assert.Null(Gr2PortraitBinding.TryCreate(Copy(scene, meshes: meshes)));
+        Assert.Null(Gr2PortraitBinding.TryCreate(Copy(scene, meshes: meshes), TestContext.Current.CancellationToken));
         weights[0] = 1;
         weights[1] = 0;
         meshes[meshIndex] = new SceneMesh(meshName, [Primitive(primitive, new SceneSkinInfluences(2, lanes, weights))]);
-        Assert.NotNull(Gr2PortraitBinding.TryCreate(Copy(scene, meshes: meshes)));
+        Assert.NotNull(Gr2PortraitBinding.TryCreate(Copy(scene, meshes: meshes), TestContext.Current.CancellationToken));
     }
 
     /// <summary>Ambiguous mesh identities, instances and rigs do not choose an arbitrary portrait subject.</summary>
@@ -133,15 +133,15 @@ public sealed class Gr2PortraitBindingTests(TestPaths paths)
     public void RepeatedMeshOrRigIdentityDoesNotBind()
     {
         var scene = Synthetic();
-        Assert.Null(Gr2PortraitBinding.TryCreate(Copy(scene, skins: [scene.Skins[0], scene.Skins[0]])));
+        Assert.Null(Gr2PortraitBinding.TryCreate(Copy(scene, skins: [scene.Skins[0], scene.Skins[0]]), TestContext.Current.CancellationToken));
         var meshes = scene.Meshes.ToArray();
         meshes[2] = new SceneMesh("Hat", meshes[2].Primitives);
-        Assert.Null(Gr2PortraitBinding.TryCreate(Copy(scene, meshes: meshes)));
+        Assert.Null(Gr2PortraitBinding.TryCreate(Copy(scene, meshes: meshes), TestContext.Current.CancellationToken));
         var nodes = scene.Nodes.ToArray();
         var glassNode = Array.FindIndex(nodes, node => node.MeshIndex == 2);
         var node = nodes[glassNode];
         nodes[glassNode] = new SceneNode(node.Name, node.LocalTransform, node.Children, meshIndex: 1, skinIndex: 0);
-        Assert.Null(Gr2PortraitBinding.TryCreate(Copy(scene, nodes: nodes)));
+        Assert.Null(Gr2PortraitBinding.TryCreate(Copy(scene, nodes: nodes), TestContext.Current.CancellationToken));
     }
 
     /// <summary>The production Biologist model retains its measured accessories and facial anchor through idle replay.</summary>
@@ -157,14 +157,19 @@ public sealed class Gr2PortraitBindingTests(TestPaths paths)
         var prepared = ModelPreviewBuilder.Prepare(new ModelPreviewRequest(ModelSource.Granny2, model,
             "biologist", AnimationPath: animation), cancellationToken: token);
         var scene = Assert.IsType<ModelDocument>(prepared.SharedScene);
-        var binding = Assert.IsType<PortraitAnatomyBinding>(Gr2PortraitBinding.TryCreate(scene));
+        var binding = Assert.IsType<PortraitAnatomyBinding>(Gr2PortraitBinding.TryCreate(scene, TestContext.Current.CancellationToken));
         var joints = Joints(scene);
         foreach (var name in new[] { "Bone_17", "Bone_18", "Bone_19", "Bone_20" })
             Assert.Contains(joints[name], binding.RegionNodeIndices);
         var evaluator = new ScenePoseEvaluator(scene, token);
         var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, token);
         evaluator.EvaluateRest(pose, token);
-        Assert.True(Vector3.Dot(binding.MeasureFrame(pose, token).Facing, Vector3.UnitZ) > .99f);
+        // Independently evaluated source matrices: the authored face tilts 12.8 degrees above +Z.
+        // See docs/granny-portrait-bindings.md for the fixture and measurement provenance.
+        var rest = binding.MeasureFrame(pose, token);
+        Assert.InRange(Vector3.Distance(rest.Facing, new Vector3(0.000000097f, 0.22174549f, 0.97510458f)), 0, .0001f);
+        Assert.InRange(Vector3.Distance(rest.Up, new Vector3(-0.00042525f, 0.97510449f, -0.22174547f)), 0, .0001f);
+        Assert.InRange(Vector3.Distance(rest.Region.FaceAnchor, new Vector3(0.04242560f, 108.97148132f, 26.34652710f)), 0, .001f);
         var duration = Assert.IsType<float>(Assert.Single(scene.Animations).DurationSeconds);
         Vector3? firstAnchor = null;
         foreach (var time in new[] { 0f, duration * .25f, 0f })
@@ -224,8 +229,9 @@ public sealed class Gr2PortraitBindingTests(TestPaths paths)
             nodes.Add(new SceneNode("repeated presentation label", Matrix4x4.Identity, meshIndex: meshes.Count - 1, skinIndex: 0));
         }
         var root = nodes.Count;
+        int[] rootIndices = [0];
         nodes.Add(new SceneNode("repeated presentation label", Matrix4x4.CreateTranslation(3, 1, -2),
-            new[] { 0 }.Concat(Enumerable.Range(names.Length * 2, meshes.Count))));
+            rootIndices.Concat(Enumerable.Range(names.Length * 2, meshes.Count))));
         var skin = new SceneSkin("arbitrary label", Enumerable.Range(0, names.Length).Select(index => index * 2 + 1),
             points.Select(point => Matrix4x4.CreateTranslation(-point)), 0, Metadata(names));
         return new ModelDocument("Granny2", "unrelated filename", [new SceneDefinition("scene", [root])],

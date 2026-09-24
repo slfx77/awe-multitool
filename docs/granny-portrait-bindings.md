@@ -31,6 +31,15 @@ and glasses. The feature midpoint stays at the image center; framing includes th
 posed region rather than guessing a percentage of full-body height. Shared rejects
 degenerate or inward-facing landmarks and poses from replacement documents.
 
+The corpus regression uses independently evaluated float32 source transforms,
+not an assumed global forward axis. The rest face points approximately
+`(0, 0.22174549, 0.97510458)`, a 12.8-degree upward tilt, with face anchor
+`(0.04242560, 108.97148132, 26.34652710)` in source units. Model SHA-256:
+`dec2abe389c3eb7387147d4f25990f6c816b8e5c4d68d67e1ccaa6c101edaf91`.
+The source dump and independent calculation are recorded in canonical Shared's
+`TestOutput/archive-waveform-20260914/Gr2PortraitAnatomy02/`, with dump SHA-256
+`45690327ddfaa65337b645d357f6601422548d8a2bf79288111961bf3bc8b727`.
+
 A crop does not establish that an animation is idle. The gallery retains its existing
 registered-idle, explicit-first-clip and rest-pose distinctions. CLI portraits use
 the first explicitly supplied clip at `--animation-time`, or rest without a clip.

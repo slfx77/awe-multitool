@@ -101,7 +101,7 @@ public sealed class ModelNeutralSceneAdapterTests
         var binding = Assert.Single(GrnModelBuilder.ParseSkin(new GrannyRecord
         {
             Tag = 0xca5e0702, Payload = payload, DescendantCount = 0
-        }, 1, 5));
+        }, 1, 5, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(5, binding.AllInfluences!.Count);
         Assert.Equal(new Vector4(0, 1, 2, 3), binding.Joints);
         Assert.Equal(new Vector4(0.25f), binding.Weights);

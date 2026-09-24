@@ -169,12 +169,12 @@ public sealed class SharedGltfDirectPreparedExportTests
         var evaluator = new ScenePoseEvaluator(actual, token);
         var pose = evaluator.CreateWorkspace(0, token);
         evaluator.EvaluateRest(pose, token);
-        Assert.InRange(Vector3.Distance(new(1, .9f, 0), pose.GetWorldPositions(0)[0]), 0, .000002f);
+        Assert.InRange(Vector3.Distance(new(1, .9f, 0), pose.GetWorldPositions(0).Span[0]), 0, .000002f);
         float[] times = [0, .5f, 1, .5f, 0];
         foreach (var time in times)
         {
             evaluator.EvaluateClip(pose, 0, time, token);
-            Assert.InRange(Vector3.Distance(new(1, .9f + time, 0), pose.GetWorldPositions(0)[0]), 0, .000002f);
+            Assert.InRange(Vector3.Distance(new(1, .9f + time, 0), pose.GetWorldPositions(0).Span[0]), 0, .000002f);
         }
     }
 

@@ -34,10 +34,12 @@ public sealed class GrnModelAppearanceBuilderTests
         var skin = Assert.Single(actual.Meshes[0].Primitives).SkinInfluences!;
         Assert.Equal(6, skin.InfluencesPerVertex);
         for (var vertex = 0; vertex < 3; vertex++)
-        for (var slot = 0; slot < Palette.Length; slot++)
         {
-            Assert.Equal(Palette[slot], skin.JointIndices[vertex * Palette.Length + slot]);
-            Assert.Equal((slot + 1) / 21f, skin.Weights[vertex * Palette.Length + slot], 6);
+            for (var slot = 0; slot < Palette.Length; slot++)
+            {
+                Assert.Equal(Palette[slot], skin.JointIndices[vertex * Palette.Length + slot]);
+                Assert.Equal((slot + 1) / 21f, skin.Weights[vertex * Palette.Length + slot], 6);
+            }
         }
         AssertPayloads(original, source);
         ClearPayloads(source);

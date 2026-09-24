@@ -31,7 +31,7 @@ public sealed class GrnModelBuilderTests
                 -rotation.X * 2, -rotation.Y * 2, -rotation.Z * 2, -rotation.W * 2))
         };
 
-        Assert.Equal(Reversed, GrnModelBuilder.MatchTracksToBones(rest, tracks));
+        Assert.Equal(Reversed, GrnModelBuilder.MatchTracksToBones(rest, tracks, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class GrnModelBuilderTests
 
         // Cheapest-first takes bone1->track0 (distance 1), stranding bone0 with track1 (distance 10).
         // The global solution is bone0->track0 (distance 4), bone1->track1 (distance 5).
-        Assert.Equal(Identity, GrnModelBuilder.MatchTracksToBones(rest, tracks));
+        Assert.Equal(Identity, GrnModelBuilder.MatchTracksToBones(rest, tracks, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public sealed class GrnModelBuilderTests
             Curves(Vector3.Zero, Quaternion.Identity)
         };
 
-        Assert.Equal(Reversed, GrnModelBuilder.MatchTracksToBones(rest, tracks));
+        Assert.Equal(Reversed, GrnModelBuilder.MatchTracksToBones(rest, tracks, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public sealed class GrnModelBuilderTests
             PositionCurves(Vector3.Zero)
         };
 
-        Assert.Equal(Reversed, GrnModelBuilder.MatchTracksToBones(rest, tracks));
+        Assert.Equal(Reversed, GrnModelBuilder.MatchTracksToBones(rest, tracks, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class GrnModelBuilderTests
             Curves(Vector3.Zero, Quaternion.Identity)
         };
 
-        Assert.Equal(Reversed, GrnModelBuilder.MatchTracksToBones(rest, tracks));
+        Assert.Equal(Reversed, GrnModelBuilder.MatchTracksToBones(rest, tracks, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public sealed class GrnModelBuilderTests
         WriteInfluence(0, 0f); // Explicitly unweighted: must fall back to root joint 0.
 
         var skin = new GrannyRecord { Tag = 0xca5e0702, Payload = payload, DescendantCount = 0 };
-        var bindings = GrnModelBuilder.ParseSkin(skin, 2, 5, [2, 4, 1, 3, 0]);
+        var bindings = GrnModelBuilder.ParseSkin(skin, 2, 5, [2, 4, 1, 3, 0], TestContext.Current.CancellationToken);
 
         Assert.Equal(new Vector4(4, 3, 0, 1), bindings[0].Joints);
         Assert.Equal(1f, bindings[0].Weights.X + bindings[0].Weights.Y +
@@ -365,7 +365,7 @@ public sealed class GrnModelBuilderTests
         var payload = new byte[12];
         var skin = new GrannyRecord { Tag = 0xca5e0702, Payload = payload, DescendantCount = 0 };
 
-        var bindings = GrnModelBuilder.ParseSkin(skin, 2, 5, SingletonPalette);
+        var bindings = GrnModelBuilder.ParseSkin(skin, 2, 5, SingletonPalette, TestContext.Current.CancellationToken);
 
         Assert.All(bindings, binding =>
         {

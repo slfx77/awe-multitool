@@ -888,10 +888,10 @@ public static class Gr2ModelBuilder
         {
             context.CancellationToken.ThrowIfCancellationRequested();
             context.AdmitEntries(sourceClip.TrackGroups.Count, "animation track groups");
-            foreach (var tracks in sourceClip.TrackGroups.Select(static group => group.TransformTracks))
+            foreach (var trackCount in sourceClip.TrackGroups.Select(static group => group.TransformTracks.Count))
             {
-                context.AdmitEntries(tracks.Count, "animation tracks");
-                context.ReserveAnimation(256L * tracks.Count);
+                context.AdmitEntries(trackCount, "animation tracks");
+                context.ReserveAnimation(256L * trackCount);
             }
             var trackNames = new HashSet<string>(StringComparer.Ordinal);
             var splitNames = new HashSet<string>(StringComparer.Ordinal);

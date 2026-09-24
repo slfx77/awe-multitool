@@ -86,7 +86,11 @@ internal static class ArchiveMediaProbe
             catch (Exception cleanup) { failure = failure is null ? cleanup : new AggregateException(failure, cleanup); }
             ExitCode = failure is null ? 0 : 1;
             try { await WriteReceiptAsync(checks, observations, failure); }
-            catch (Exception reporting) { ExitCode = 1; Console.Error.WriteLine("Archive media receipt failed: " + reporting); }
+            catch (Exception reporting)
+            {
+                ExitCode = 1;
+                await Console.Error.WriteLineAsync("Archive media receipt failed: " + reporting);
+            }
             await close();
         }
     }
@@ -121,8 +125,12 @@ internal static class ArchiveMediaProbe
         writer.WriteString("probe", "awe-archive-media");
         writer.WriteBoolean("success", failure is null);
         writer.WriteNumber("completedChecks", checks.Count);
-        writer.WriteStartArray("checks"); foreach (var check in checks) writer.WriteStringValue(check); writer.WriteEndArray();
-        writer.WriteStartArray("observations"); foreach (var item in observations) writer.WriteStringValue(item); writer.WriteEndArray();
+        writer.WriteStartArray("checks");
+        foreach (var check in checks) writer.WriteStringValue(check);
+        writer.WriteEndArray();
+        writer.WriteStartArray("observations");
+        foreach (var item in observations) writer.WriteStringValue(item);
+        writer.WriteEndArray();
         writer.WriteString("failure", failure?.ToString());
         writer.WriteEndObject();
         await writer.FlushAsync();

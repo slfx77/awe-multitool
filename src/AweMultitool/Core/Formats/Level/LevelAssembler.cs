@@ -587,13 +587,6 @@ public static class LevelAssembler
         /// <summary>One spin revolution: 16384 angle units at 20 units per millisecond.</summary>
         private const float AtomCycleMs = 16384f / 20f;
 
-        /// <summary>
-        ///     <c>sprites.omt</c> chunk 106, a canvas literally named <c>hidden</c>: the silver "?"
-        ///     the designers stamped on script-revealed quest items. <c>C3DPickupItem</c> hard-codes
-        ///     this index as never drawn.
-        /// </summary>
-        private const int HiddenPlaceholderChunk = 106;
-
         /// <summary>The class table of the game this level belongs to, not whichever shipped first.</summary>
         private readonly GamClassTable _classes = GamClassTable.ForFile(omtPath);
 
@@ -608,7 +601,7 @@ public static class LevelAssembler
         private readonly List<string> _warnings = [];
         private int _atomGroups;
         private AseCompanionIndex? _companions;
-        private List<(Vector3 A, Vector3 B, Vector3 C)>? _floorTriangles;
+        private readonly LevelFloorQuery _floor = new(primarySource, cancellationToken);
         private GrannyTextureLibrary? _grannyTextures;
 
         private GameTextureLibrary? _textures;
@@ -623,12 +616,12 @@ public static class LevelAssembler
         public void Place(GamObject entity)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!PassesStoryGate(entity))
+            if (!LevelEntityVisibility.PassesStoryGate(entity, options.StoryProgress))
             {
                 return;
             }
 
-            if (HiddenAtSpawn(entity) && !options.IncludeEditorIcons)
+            if (LevelEntityVisibility.HiddenAtSpawn(entity) && !options.IncludeEditorIcons)
             {
                 return;
             }
@@ -642,103 +635,6 @@ public static class LevelAssembler
             {
                 TryPlaceMesh(entity);
             }
-        }
-
-        /// <summary>
-        ///     Whether the entity is hidden the moment it spawns and no story progress can reveal it —
-        ///     only a trigger fired by a scene. A level view that places these shows effects the player
-        ///     never meets standing in the room.
-        /// </summary>
-        /// <remarks>
-        ///     <para>
-        ///         <c>3ROC</c> is here for a different reason from the rest, and a surprising one: its row
-        ///         is not a placement at all. The entity loader (<c>CEditor::LoadGame</c>, <c>0x46e170</c>)
-        ///         has a "load only one" rule — before creating an object it asks <c>IsAlreadyLoaded</c>
-        ///         (<c>0x46e6a0</c>) whether one of that class exists already, and if so streams the row's
-        ///         properties onto that instance instead of spawning another. Exactly three classes opt in,
-        ///         by setting the byte at <c>base+0xc9</c> in their constructors: <c>C3DJimmy</c>,
-        ///         <c>C3DGoddard</c> and <c>C3DRocketShip</c>.
-        ///     </para>
-        ///     <para>
-        ///         <c>C3DJimmy</c>'s constructor builds the rocket itself (<c>0x42243f</c>) and hides it on
-        ///         the spot (<c>0x422481</c>). Jimmy is object 0 in all 35 entity files and the rocket,
-        ///         where present, is object 1, so by the time the <c>3ROC</c> row is read the rocket already
-        ///         exists — hidden — and the row only configures it. Nothing at load undoes that:
-        ///         <c>InitiallyVisible</c> is −1, which the spawn check at <c>0x40e7b0</c> ignores. Only
-        ///         "Activating Rocket" (<c>0x42944d</c>) reveals it, and that teleports it to Jimmy. The
-        ///         row's position is stale editor state, which is why 30 of the 32 sit at one of two
-        ///         copy-pasted spots.
-        ///     </para>
-        /// </remarks>
-        private static bool HiddenAtSpawn(GamObject entity)
-        {
-            if (StartsHiddenAndUngated(entity))
-            {
-                return true;
-            }
-
-            return entity.ClassCode switch
-            {
-                "3PIC" => PickupHiddenAtSpawn(entity),
-                "3ANI" => AnimatedSpriteHiddenAtSpawn(entity),
-                // Jimmy's rocket. Its row configures an object that already exists, hidden — see
-                // the remarks above.
-                "3ROC" => true,
-                _ => false
-            };
-        }
-
-        /// <summary>
-        ///     An object the spawn-time check at <c>0x40e7b0</c> hides outright — <c>InitiallyVisible</c>
-        ///     of 0 — and that no story gate can ever bring back, because it declares neither
-        ///     <c>RequiredLevel</c> nor <c>ExactLevel</c> for the gate to pass. The game shows these
-        ///     only through a trigger's <c>ToggleObject</c>: the teleport flashes, the tractor beams,
-        ///     the launch-pad rockets, the shrink ray, the lab plants.
-        /// </summary>
-        private static bool StartsHiddenAndUngated(GamObject entity)
-        {
-            if ((entity.GetWord("InitiallyVisible") ?? -1) != 0)
-            {
-                return false;
-            }
-
-            return (entity.GetWord("RequiredLevel") ?? -1) == -1
-                   && (entity.GetWord("ExactLevel") ?? -1) == -1;
-        }
-
-        /// <summary>
-        ///     The two spawn-time hides in <c>C3DPickupItem::PostLoad</c> (<c>0x436200</c>): the class
-        ///     force-hides any pickup whose art is canvas 106 — <c>sprites.omt</c>'s literal
-        ///     <c>hidden</c> "?" placeholder, used by quest items a cutscene reveals — and an
-        ///     <c>InitallyActive</c> of 0 (the game's own spelling) hides and disables the item until
-        ///     a trigger's <c>ToggleObject</c>/<c>ActivateObject</c> switches it on. Note that
-        ///     <c>RequiredPicNum</c> plays no part here: it gates collection, not visibility
-        ///     (<c>CanPickup</c>, <c>0x436830</c>).
-        /// </summary>
-        private static bool PickupHiddenAtSpawn(GamObject entity)
-        {
-            if ((entity.GetWord("InitallyActive") ?? 1) == 0)
-            {
-                return true;
-            }
-
-            return (entity.GetWord("SpriteIndex") ?? -1) == HiddenPlaceholderChunk;
-        }
-
-        /// <summary>
-        ///     <c>C3DAnimatedSprite::PostLoad</c> (<c>0x40ef70</c>): <c>Activated</c> 0 hides the
-        ///     sprite, then <c>InitallyVisible</c> (sic — this class misspells it) overrides with an
-        ///     explicit 0 or 1, while −1 leaves the <c>Activated</c> outcome standing.
-        /// </summary>
-        private static bool AnimatedSpriteHiddenAtSpawn(GamObject entity)
-        {
-            var initiallyVisible = entity.GetWord("InitallyVisible") ?? -1;
-            if (initiallyVisible != -1)
-            {
-                return initiallyVisible == 0;
-            }
-
-            return (entity.GetWord("Activated") ?? 1) == 0;
         }
 
         /// <summary>
@@ -814,43 +710,6 @@ public static class LevelAssembler
             }
 
             return true;
-        }
-
-        /// <summary>
-        ///     Whether the entity exists at the selected story progress. Always true when no progress
-        ///     is selected.
-        /// </summary>
-        /// <remarks>
-        ///     A transcription of the game's own check, decompiled at <c>0x40e340</c>: an exact gate
-        ///     wins outright, an ungated object falls back to its initial visibility, and everything
-        ///     else lives in the half-open range <c>[RequiredLevel, RemoveLevel)</c>.
-        /// </remarks>
-        private bool PassesStoryGate(GamObject entity)
-        {
-            if (options.StoryProgress is not { } progress)
-            {
-                return true;
-            }
-
-            var exact = entity.GetWord("ExactLevel") ?? -1;
-            if (exact != -1)
-            {
-                return progress == exact;
-            }
-
-            var required = entity.GetWord("RequiredLevel") ?? -1;
-            if (required == -1)
-            {
-                return (entity.GetWord("InitiallyVisible") ?? -1) != 0;
-            }
-
-            if (progress < required)
-            {
-                return false;
-            }
-
-            var remove = entity.GetWord("RemoveLevel") ?? -1;
-            return remove == -1 || progress < remove;
         }
 
         /// <summary>
@@ -1109,7 +968,7 @@ public static class LevelAssembler
         /// </remarks>
         private float GroundLift(MeshTemplate template, Vector3 position)
         {
-            if (FloorBelow(position) is not { } floor)
+            if (_floor.FindFloorBelow(position) is not { } floor)
             {
                 return 0f;
             }
@@ -1118,95 +977,6 @@ public static class LevelAssembler
             var lift = floor - feet;
 
             return lift > 0f ? lift : 0f;
-        }
-
-        /// <summary>
-        ///     The floor height under an entity: the highest polygon at its position no higher than
-        ///     its origin, or <see langword="null" /> over a void.
-        /// </summary>
-        /// <remarks>
-        ///     Cast against the container's raw shapes rather than the assembled document, because the
-        ///     engine's ground includes what it never draws: the <c>BLOCKING_*</c> volumes and the
-        ///     polygons whose material link dangles. Carl stands on <c>Mesh01</c> in <c>level1b</c>,
-        ///     a shape that is invisible in-game and absent from the drawable scene.
-        /// </remarks>
-        private float? FloorBelow(Vector3 position)
-        {
-            float? best = null;
-            foreach (var (a, b, c) in FloorTriangles())
-            {
-                // Barycentric containment in the horizontal plane, engine coordinates throughout.
-                var den = (b.X - a.X) * (c.Z - a.Z) - (b.Z - a.Z) * (c.X - a.X);
-                if (MathF.Abs(den) < 1e-9f)
-                {
-                    continue;
-                }
-
-                var px = position.X - a.X;
-                var pz = position.Z - a.Z;
-                var u = (px * (c.Z - a.Z) - pz * (c.X - a.X)) / den;
-                var v = ((b.X - a.X) * pz - (b.Z - a.Z) * px) / den;
-                if (u < 0f || v < 0f || u + v > 1f)
-                {
-                    continue;
-                }
-
-                var y = a.Y + u * (b.Y - a.Y) + v * (c.Y - a.Y);
-                if (y <= position.Y + 1f && (best is null || y > best))
-                {
-                    best = y;
-                }
-            }
-
-            return best;
-        }
-
-        /// <summary>Builds the floor query triangles from bounded primary-source shape reads once per assembly.</summary>
-        private List<(Vector3 A, Vector3 B, Vector3 C)> FloorTriangles()
-        {
-            if (_floorTriangles is not null)
-            {
-                return _floorTriangles;
-            }
-
-            _floorTriangles = [];
-            try
-            {
-                foreach (var entry in primarySource.Entries)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (entry.Directory != OmtFile.ShapeType)
-                    {
-                        continue;
-                    }
-
-                    using var payload = primarySource.OpenRead(entry, cancellationToken);
-                    var shape = OmShapeFile.Parse(payload, entry.Name, cancellationToken);
-                    AppendFloorTriangles(shape);
-                }
-            }
-            catch (Exception ex) when (ex is IOException or InvalidDataException)
-            {
-                // Without geometry there is no floor to settle onto; entities stay where placed.
-            }
-
-            return _floorTriangles;
-        }
-
-        /// <summary>Copies only the triangulated source positions required by entity floor placement.</summary>
-        private void AppendFloorTriangles(OmShape shape)
-        {
-            foreach (var corners in shape.Polygons.Select(static polygon => polygon.Vertices))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                for (var i = 1; i + 1 < corners.Length; i++)
-                {
-                    _floorTriangles!.Add((
-                        shape.Vertices[corners[0].VertexIndex],
-                        shape.Vertices[corners[i].VertexIndex],
-                        shape.Vertices[corners[i + 1].VertexIndex]));
-                }
-            }
         }
 
         /// <summary>The template's lowest vertex, relative to the entity origin.</summary>

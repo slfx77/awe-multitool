@@ -160,7 +160,7 @@ public static class ModelWorkflow
         }
         if (omtShapeOrdinal is { } ordinal)
         {
-            ArgumentOutOfRangeException.ThrowIfNegative(ordinal, nameof(omtShapeOrdinal));
+            if (ordinal < 0) throw new ArgumentOutOfRangeException(nameof(omtShapeOrdinal), "The original OMT directory ordinal must be nonnegative.");
             options.Add(OmtModelSelection.OptionName, ordinal.ToString(CultureInfo.InvariantCulture));
         }
         return options;

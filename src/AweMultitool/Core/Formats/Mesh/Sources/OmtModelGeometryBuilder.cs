@@ -198,9 +198,11 @@ public static class OmtModelGeometryBuilder
         nx /= length;
         ny /= length;
         nz /= length;
-        var droppedAxis = Math.Abs(nx) >= Math.Abs(ny) && Math.Abs(nx) >= Math.Abs(nz) ? 0 :
-            Math.Abs(ny) >= Math.Abs(nz) ? 1 : 2;
-        var orientation = Math.Sign(droppedAxis == 0 ? nx : droppedAxis == 1 ? ny : nz);
+        int droppedAxis;
+        if (Math.Abs(nx) >= Math.Abs(ny) && Math.Abs(nx) >= Math.Abs(nz)) droppedAxis = 0;
+        else if (Math.Abs(ny) >= Math.Abs(nz)) droppedAxis = 1;
+        else droppedAxis = 2;
+        var orientation = Math.Sign(droppedAxis switch { 0 => nx, 1 => ny, _ => nz });
         var tolerance = extent * extent * 1e-10;
         foreach (var corner in polygon.Vertices)
         {
@@ -222,8 +224,12 @@ public static class OmtModelGeometryBuilder
                 var p = shape.Vertices[corner.VertexIndex];
                 double ax = (double)b.X - a.X, ay = (double)b.Y - a.Y, az = (double)b.Z - a.Z;
                 double px = (double)p.X - a.X, py = (double)p.Y - a.Y, pz = (double)p.Z - a.Z;
-                var cross = droppedAxis == 0 ? ay * pz - az * py :
-                    droppedAxis == 1 ? az * px - ax * pz : ax * py - ay * px;
+                var cross = droppedAxis switch
+                {
+                    0 => ay * pz - az * py,
+                    1 => az * px - ax * pz,
+                    _ => ax * py - ay * px
+                };
                 if (cross * orientation < -tolerance)
                     throw new NotSupportedException($"OMT polygon {ordinal} is concave or self-intersecting; reader triangulation is unsupported.");
             }

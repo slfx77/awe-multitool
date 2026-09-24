@@ -34,7 +34,11 @@ internal sealed class OmtModelSourceState
         {
             cancellationToken.ThrowIfCancellationRequested();
             var key = (entry.Type, entry.Id);
-            if (!_entries.TryGetValue(key, out var entries)) _entries.Add(key, entries = []);
+            if (!_entries.TryGetValue(key, out var entries))
+            {
+                entries = [];
+                _entries.Add(key, entries);
+            }
             entries.Add(entry);
         }
     }
@@ -85,8 +89,7 @@ internal sealed class OmtModelSourceState
             Materials.Add(built.Material);
             NativeStates.AddRange(built.NativeStates, _cancellationToken);
             // These explain shared projection rules, so duplicate messages add no information per variant.
-            foreach (var diagnostic in built.Diagnostics)
-                if (_diagnosticCodes.Add(diagnostic.Code)) Diagnostics.Add(diagnostic);
+            Diagnostics.AddRange(built.Diagnostics.Where(diagnostic => _diagnosticCodes.Add(diagnostic.Code)));
         }
         if (missing > 0)
             Diagnostics.Add(new SceneDiagnostic("awt.omt.no-draw", DocumentText.Raw(

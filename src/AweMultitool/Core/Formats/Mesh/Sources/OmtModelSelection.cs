@@ -34,7 +34,7 @@ public static class OmtModelSelection
         {
             if (entry.Type != OmtFile.ShapeType) continue;
             if (selected is not null)
-                throw new NotSupportedException(FormattableString.Invariant($"The OMT container has several shapes. Supply --omt-shape-ordinal using its original directory entry ordinal. First choices: {selected.Ordinal} (ID {selected.Id}), {entry.Ordinal} (ID {entry.Id}). Names and IDs are not unique identities."));
+                throw new NotSupportedException(string.Create(CultureInfo.InvariantCulture, $"The OMT container has several shapes. Supply --omt-shape-ordinal using its original directory entry ordinal. First choices: {selected.Ordinal} (ID {selected.Id}), {entry.Ordinal} (ID {entry.Id}). Names and IDs are not unique identities."));
             selected = entry;
         }
         return selected ?? throw new NotSupportedException("The OMT container contains no 3DSh model entries.");

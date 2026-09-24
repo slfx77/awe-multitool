@@ -9,6 +9,7 @@ using AweMultitool.Core.Formats.Omt;
 using AweMultitool.Tests.Core.Formats.Canvas;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Models.Export;
 using Slfx77.Multitool.Core.Models.Sources;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
@@ -96,6 +97,9 @@ public sealed class OmtModelSourceReaderTests
         var output = Path.Combine(fixture.Root, "selected.glb");
         await File.WriteAllBytesAsync(input, OmtNativePreviewAdmissionTests.Container(fixture.Payload), token);
         var converted = await ModelWorkflow.ConvertAsync(input, output, "glb", 1, false, .01, 0, token);
+        using var details = new StringWriter(CultureInfo.InvariantCulture);
+        ModelConvertTextFormatter.Write(details, converted, token);
+        TestContext.Current.TestOutputHelper!.WriteLine(details.ToString());
         Assert.Equal(0, converted.ExitCode);
         Assert.True(File.Exists(output));
         var glb = SharpGLTF.Schema2.ModelRoot.Load(output);

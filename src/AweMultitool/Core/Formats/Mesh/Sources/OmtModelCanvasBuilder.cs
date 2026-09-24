@@ -98,9 +98,9 @@ public static class OmtModelCanvasBuilder
             pixelFormatNamespace: "OMT canvas depth", pixelFormatCode: info.Depth.ToString(CultureInfo.InvariantCulture),
             bitsPerPixel: info.Depth, channels: info.Depth switch
             { <= 8 => SceneTextureChannels.Indexed, 16 => SceneTextureChannels.Rgba, _ => SceneTextureChannels.Rgb },
-            compression: FormattableString.Invariant($"PackBits; unitBytes={omt.PackUnitSize}"),
+            compression: string.Create(CultureInfo.InvariantCulture, $"PackBits; unitBytes={omt.PackUnitSize}"),
             alphaMeaning: info.Transparency == TransparencyKind.None ? SceneAlphaMeaning.Opaque : SceneAlphaMeaning.Unknown,
-            layout: FormattableString.Invariant($"revision={omt.Version}; storage={storage}; top-left; rowBytes={omt.RowBytes}; palette={omt.PaletteKind}; paletteEntries={omt.PaletteEntries}; paletteChannelBits={(omt.PaletteKind == "none" ? "not applicable" : "16")}; alpha={info.Transparency}"));
+            layout: string.Create(CultureInfo.InvariantCulture, $"revision={omt.Version}; storage={storage}; top-left; rowBytes={omt.RowBytes}; palette={omt.PaletteKind}; paletteEntries={omt.PaletteEntries}; paletteChannelBits={(omt.PaletteKind == "none" ? "not applicable" : "16")}; alpha={info.Transparency}"));
     }
 
     /// <summary>Admits memory before pixel allocation and records the existing decoder's explicit RGBA8 derivation.</summary>

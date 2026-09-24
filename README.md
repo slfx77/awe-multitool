@@ -122,8 +122,10 @@ AweMultitool granny  model.gr2 --animation idle.gr2 --textures png -o glb
 ```
 
 Recursive Granny export preserves each source's relative directory. Decoded textures carry a stable
-one-based export ordinal; Granny 2 preserves its reflected source slots, including proprietary Bink
-slots that are counted and skipped without failing the managed export.
+one-based export ordinal. Granny 2 raw, S3TC and both Bink texture revisions decode through managed
+code, including authored mips; unsupported encodings retain their reflected slots and explicit
+diagnostics. No proprietary Granny runtime is required for production decoding. Supported revisions,
+limits and validation are documented in [Granny Bink texture support](docs/granny-bink-textures.md).
 
 On Windows, `capture` uses the shared native renderer for supported source models and GLB scenes,
 and falls back to the bundled three.js viewer for unsupported presentation features. Use `--renderer native`

@@ -1,5 +1,6 @@
 using System.Numerics;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Core.Formats.Mesh.Ase;
 
@@ -266,6 +267,15 @@ public static class AseSceneBuilder
         indices.Add(baseIndex + 2);
     }
 
+    /// <summary>Registers textures and copies the common ASE recipe into the existing mutable output model.</summary>
+    /// <param name="origin">The mesh and surface identities used by class/donor lookup.</param>
+    /// <param name="material">The selected material or class-only fallback.</param>
+    /// <param name="hasTexCoords">Whether texture lookup is permitted.</param>
+    /// <param name="doubleSided">The existing geometry culling decision.</param>
+    /// <param name="document">The existing mutable result and first-name-occurrence texture registry.</param>
+    /// <param name="textures">The borrowed game texture adapter.</param>
+    /// <param name="cache">The unchanged ordinal material cache.</param>
+    /// <returns>The registered material index.</returns>
     private static int ResolveMaterial(
         SurfaceOrigin origin,
         AseMaterial? material,
@@ -275,22 +285,16 @@ public static class AseSceneBuilder
         GameTextureLibrary? textures,
         Dictionary<string, int> cache)
     {
-        var key = $"{origin.SurfaceFile}|{material?.Name}|{material?.DiffuseBitmap}|" +
-                  $"{hasTexCoords}|{doubleSided}";
+        var key = AseMaterialPreparation.CacheKey(origin.SurfaceFile, material, hasTexCoords, doubleSided);
         if (cache.TryGetValue(key, out var cached))
         {
             return cached;
         }
 
-        // The class table names the skin; the material's own bitmap path is a dead reference to the
-        // artist's drive and only gets a say for meshes no class claims. A mesh with no material at
-        // all still gets its class texture, which is how the poses that ship without one are drawn.
-        // A mesh with no coordinates cannot wear a texture: every corner would sample the same
-        // texel, painting the model one flat colour picked from the corner of the sheet.
+        var prepared = AseMaterialPreparation.Resolve(origin.MeshFile, origin.SurfaceFile, material,
+            hasTexCoords, doubleSided, textures);
         var textureIndex = -1;
-        var texture = hasTexCoords
-            ? textures?.ResolveForMesh(origin.MeshFile, material?.DiffuseBitmap, origin.SurfaceFile)
-            : null;
+        var texture = prepared.Texture;
         if (texture is not null)
         {
             textureIndex = document.Textures.FindIndex(t => t.Name == texture.Name);
@@ -301,47 +305,30 @@ public static class AseSceneBuilder
             }
         }
 
-        // Max stores transparency, glTF stores opacity.
-        var alpha = Math.Clamp(1f - (material?.Transparency ?? 0f), 0f, 1f);
-        var diffuse = material?.Diffuse ?? Vector3.One;
+        var registered = textureIndex >= 0 ? document.Textures[textureIndex] : null;
+        var shared = prepared.CreateMaterial(textureIndex >= 0 ? new SceneTextureBinding(textureIndex, 0) : null,
+            registered?.HasTransparency == true, registered?.HasSoftAlpha == true);
 
         var index = document.Materials.Count;
         document.Materials.Add(new RenderMaterial
         {
-            Name = material?.Name ?? "class",
-            BaseColor = textureIndex >= 0
-                ? new Vector4(1f, 1f, 1f, alpha)
-                : new Vector4(diffuse, alpha),
+            Name = shared.Name,
+            BaseColor = shared.BaseColor,
             TextureIndex = textureIndex >= 0 ? textureIndex : null,
-            DoubleSided = doubleSided,
-            // Unlit, like the level geometry. A PBR response gives these surfaces a specular lobe
-            // they never had: even at roughness 1 the dielectric Fresnel term climbs towards white
-            // at grazing angles, so a character seen from below washes out as though fogged.
-            Unlit = true,
-            AlphaMode = ResolveAlphaMode(alpha, textureIndex >= 0 ? document.Textures[textureIndex] : null)
+            DoubleSided = shared.DoubleSided,
+            Unlit = shared.Unlit,
+            AlphaCutoff = shared.AlphaCutoff,
+            AlphaMode = shared.AlphaMode switch
+            {
+                SceneAlphaMode.Opaque => ModelAlphaMode.Opaque,
+                SceneAlphaMode.Mask => ModelAlphaMode.Mask,
+                SceneAlphaMode.Blend => ModelAlphaMode.Blend,
+                _ => throw new InvalidOperationException("The ASE material recipe returned an unsupported alpha mode.")
+            }
         });
 
         cache[key] = index;
         return index;
-    }
-
-    /// <summary>
-    ///     Picks how a material's transparency is drawn.
-    /// </summary>
-    /// <remarks>
-    ///     A colour key alpha-tests, which keeps depth writes on. A real alpha ramp cannot: alpha
-    ///     testing has no partial coverage, so a feathered edge gets a hard cutoff at half opacity and
-    ///     turns jagged. The first two generations only ever have the key; the later ones ship Targas
-    ///     with genuine ramps.
-    /// </remarks>
-    private static ModelAlphaMode ResolveAlphaMode(float alpha, ModelTexture? texture)
-    {
-        if (alpha < 1f - 1f / 255f || texture?.HasSoftAlpha == true)
-        {
-            return ModelAlphaMode.Blend;
-        }
-
-        return texture?.HasTransparency == true ? ModelAlphaMode.Mask : ModelAlphaMode.Opaque;
     }
 
     /// <summary>Which files a primitive's skin may be looked up under.</summary>

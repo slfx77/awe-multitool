@@ -344,7 +344,9 @@ public static class CaptureCommand
         var glb = source.Glb;
         if (glb is null)
         {
-            (glb, _) = GltfModelExporter.BuildGlbBytes(source.Document!);
+            (glb, _) = source.Prepared is { } prepared
+                ? prepared.GetGlb(cancellationToken)
+                : GltfModelExporter.BuildGlbBytes(source.Document!);
             if (glb is null)
             {
                 AnsiConsole.MarkupLine(source.IsLevel
@@ -543,11 +545,13 @@ public static class CaptureCommand
     /// <param name="IsLevel">Whether automatic framing uses the level view.</param>
     /// <param name="Detail">The summary line printed before rendering.</param>
     /// <param name="Error">An input error that ends the command.</param>
-    /// <param name="SharedScene">The directly imported GLB scene, without an application model round trip.</param>
+    /// <param name="SharedScene">The directly prepared or imported shared scene, without an application model round trip.</param>
     /// <param name="NativeUnsupportedReason">An explicit importer capability requiring the original-byte viewer.</param>
+    /// <param name="Prepared">Owned prepared appearance retaining deferred encoding for the web capture backend.</param>
     private sealed record CaptureSource(
         LegacyModelDocument? Document, byte[]? Glb, bool IsLevel, string Detail, string? Error = null,
-        ModelDocument? SharedScene = null, string? NativeUnsupportedReason = null);
+        ModelDocument? SharedScene = null, string? NativeUnsupportedReason = null,
+        ModelPreviewPreparation? Prepared = null);
 
     private static CaptureSource Failure(string error, bool isLevel = false) => new(null, null, isLevel, "", error);
 
@@ -596,11 +600,15 @@ public static class CaptureCommand
 
         if (extension.Equals(".ase", StringComparison.OrdinalIgnoreCase))
         {
-            var scene = AseParser.ParseFile(input);
             var directory = Path.GetDirectoryName(Path.GetFullPath(input)) ?? ".";
-            var donor = new AseCompanionIndex(directory).FindDonor(scene, input);
-            var textures = GameTextureLibrary.ForFile(input);
-            return Model(input, AseSceneBuilder.Build(scene, textures, donor));
+            var prepared = ModelPreviewBuilder.Prepare(
+                new ModelPreviewRequest(ModelSource.Ase, input, Path.GetFileName(input)),
+                textures: GameTextureLibrary.ForFile(input), companions: new AseCompanionIndex(directory),
+                cancellationToken: cancellationToken);
+            return prepared.Triangles == 0
+                ? Failure("The model has no drawable geometry.")
+                : new CaptureSource(null, null, false, $"{Path.GetFileName(input)}: {prepared.Triangles:N0} triangles",
+                    SharedScene: prepared.SharedScene, Prepared: prepared);
         }
 
         if (!extension.Equals(".omt", StringComparison.OrdinalIgnoreCase))

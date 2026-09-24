@@ -1446,8 +1446,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 }
                 // A real native resource failure is not a capability fallback and must remain visible.
                 if (_nativePresenter.ImportedUnsupportedReason is not { } unsupported)
-                    throw new InvalidDataException("The native renderer could not prepare the imported GLB. See diagnostics for the native failure.");
-                _parityTrace?.Record("native-fallback", new { reason = unsupported, source = "glb-admission" });
+                    throw new InvalidDataException("The native renderer could not prepare the shared model. See diagnostics for the native failure.");
+                _parityTrace?.Record("native-fallback", new { reason = unsupported, source = result.SourceGlbSha256.IsEmpty ? "shared-model-admission" : "glb-admission" });
                 await ShowPreparedBrowserAsync(result, entry, path, cts, sourceLease?.Snapshot, propagateFailure, status, token);
                 return;
             }
@@ -1673,7 +1673,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private void SetExportEnabled(bool enabled)
     {
         ExportGlbButton.IsEnabled = enabled;
-        ExportTexturesButton.IsEnabled = enabled && _lastDocument is { Textures.Count: > 0 };
+        ExportTexturesButton.IsEnabled = enabled && (_lastDocument is { Textures.Count: > 0 } ||
+            _lastPreparation?.SharedScene is { Images.Count: > 0 });
         SourceConversionSection.Visibility = SupportsSourceConversion(SelectedRow as ModelEntry)
             ? Visibility.Visible : Visibility.Collapsed;
         ConvertSourceButton.IsEnabled = SupportsSourceConversion(SelectedRow as ModelEntry);
@@ -1839,13 +1840,13 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         try
         {
-            if (_lastDocument is not { } document || document.Textures.Count == 0)
-            {
-                return;
-            }
-
+            var prepared = _lastPreparation;
+            if (prepared is null) return;
             var relativeSource = _lastTextureRelativeSource;
-            var textures = GrannyTextureExporter.FromDocument(document);
+            var textures = prepared.Document is { } document
+                ? GrannyTextureExporter.FromDocument(document) : [];
+            var images = prepared.SharedScene?.Images;
+            if (textures.Count == 0 && images is not { Count: > 0 }) return;
 
             var folder = await PickFolderAsync();
             if (folder is null)
@@ -1854,12 +1855,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             }
 
             var failures = new List<Exception>();
-            var requests = textures.Select(texture =>
-            {
-                var request = new ModelTextureExportRequest(texture, folder, relativeSource);
-                return new ModelExportJobRequest(request, failure => failures.Add(new IOException(
-                    $"Texture {texture.Ordinal} from '{relativeSource}' failed: {failure.Message}", failure)));
-            }).ToArray();
+            var captured = images is not null
+                ? images.Select((image, index) => new ModelTextureExportRequest(image, index + 1, folder, relativeSource))
+                : textures.Select(texture => new ModelTextureExportRequest(texture, folder, relativeSource));
+            var requests = captured.Select(request => new ModelExportJobRequest(request,
+                failure => failures.Add(new IOException(
+                    $"Texture {request.Ordinal} from '{relativeSource}' failed: {failure.Message}", failure)))).ToArray();
             try { await RunModelExportAsync(requests); }
             finally
             {

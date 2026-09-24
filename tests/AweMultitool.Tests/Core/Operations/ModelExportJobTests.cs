@@ -1,14 +1,121 @@
+using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Tests.Core.Operations;
 
 /// <summary>Checks model-specific failure policy through the actual shared sequential job and registered writer.</summary>
 public sealed class ModelExportJobTests
 {
+    /// <summary>Shared images use the registered PNG operation with exact bytes, relative model folders and one-based duplicate-name slots.</summary>
+    [Fact]
+    public async Task SharedImagesExportExactOwnedBytesToRelativeOrdinalPaths()
+    {
+        using var fixture = new ModelExportTestDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var input = ImageWriter.WritePngToMemory(2, 1, [11, 23, 37, 255, 41, 53, 67, 128]);
+        var expected = input.ToArray();
+        var image = new SceneImage(@"Z:\Artists\Benny\body?.tga", input);
+        input[0] = 0;
+        var relative = Path.Combine("actors", "benny", "bennystop.ASE");
+        var first = new ModelTextureExportRequest(image, 3, fixture.Root, relative);
+        var second = new ModelTextureExportRequest(image, 4, fixture.Root, relative);
+        Assert.Same(image, first.Image);
+        Assert.Null(first.Item);
+        Assert.Equal(relative, first.RelativeSource);
+        Assert.Equal(image.Name, first.SourceName);
+
+        var firstPath = await AweOperations.ExportModelTextureAsync(first, token);
+        var secondPath = await AweOperations.ExportModelTextureAsync(second, token);
+
+        Assert.Equal(Path.Combine(fixture.Root, "actors", "benny", "bennystop", "3-body_.png"), firstPath);
+        Assert.Equal(Path.Combine(fixture.Root, "actors", "benny", "bennystop", "4-body_.png"), secondPath);
+        Assert.Equal(expected, await File.ReadAllBytesAsync(firstPath, token));
+        Assert.Equal(expected, await File.ReadAllBytesAsync(secondPath, token));
+        Assert.Equal(expected, image.CopyContent());
+        Assert.Equal(2, Directory.GetFiles(fixture.Root, "*", SearchOption.AllDirectories).Length);
+    }
+
+    /// <summary>An unprepared source-image failure keeps its existing destination and allows neighboring prepared images to commit.</summary>
+    [Fact]
+    public async Task SharedImageFailureKeepsSuccessfulItemsAndExistingDestination()
+    {
+        using var fixture = new ModelExportTestDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var bytes = ImageWriter.WritePngToMemory(1, 1, [11, 22, 33, 255]);
+        var previous = ImageWriter.WritePngToMemory(1, 1, [44, 55, 66, 255]);
+        var relative = Path.Combine("characters", "pose.ASE");
+        var previousPath = Path.Combine(fixture.Root, "characters", "pose", "2-source.png");
+        Directory.CreateDirectory(Path.GetDirectoryName(previousPath)!);
+        await File.WriteAllBytesAsync(previousPath, previous, token);
+        SceneImage[] images = [new("skin.tga", bytes),
+            new("source.dds", new SceneImageSource("dds", new SceneTextureDescriptor(), null,
+                missingReason: "Synthetic unresolved source image; no prepared PNG exists.")),
+            new("skin.tga", bytes)];
+        var failures = new List<(string RelativeSource, int Ordinal, Exception Error)>();
+        var requests = images.Select((image, index) =>
+        {
+            var export = new ModelTextureExportRequest(image, index + 1, fixture.Root, relative);
+            return new ModelExportJobRequest(export,
+                error => failures.Add((export.RelativeSource, export.Ordinal, error)));
+        }).ToArray();
+        await using var job = new OwnedSequentialJob<ModelExportJobRequest, bool>(new ModelExportJobOperation());
+
+        var result = await job.RunAsync(new SequentialOperationRequest<ModelExportJobRequest, bool>(requests),
+            cancellationToken: token);
+
+        Assert.Equal(OperationJobOutcome.Completed, result.Outcome);
+        Assert.Null(result.ExecutionFailure);
+        Assert.Equal<bool>([true, false, true], result.Results.Select(item => item.Result));
+        Assert.Equal([1, 2, 3], result.Results.Select(item => item.Input.Texture!.Ordinal));
+        var failure = Assert.Single(failures);
+        Assert.Equal(relative, failure.RelativeSource);
+        Assert.Equal(2, failure.Ordinal);
+        Assert.IsType<InvalidOperationException>(failure.Error);
+        Assert.Equal(previous, await File.ReadAllBytesAsync(previousPath, token));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(Path.Combine(fixture.Root, "characters", "pose", "1-skin.png"), token));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(Path.Combine(fixture.Root, "characters", "pose", "3-skin.png"), token));
+        Assert.Equal(3, Directory.GetFiles(fixture.Root, "*", SearchOption.AllDirectories).Length);
+    }
+
+    /// <summary>Shared-image cancellation stops the queue after a confirmed PNG without recording cancellation as an item failure.</summary>
+    [Fact]
+    public async Task SharedImageCancellationRetainsConfirmedOutputAndSkipsLaterItems()
+    {
+        using var fixture = new ModelExportTestDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var bytes = ImageWriter.WritePngToMemory(1, 1, [77, 88, 99, 255]);
+        var image = new SceneImage("skin.tga", bytes);
+        var relative = Path.Combine("characters", "pose.ASE");
+        var failures = new List<Exception>();
+        var first = new ModelExportJobRequest(new ModelTextureExportRequest(image, 1, fixture.Root, relative), failures.Add);
+        var second = new ModelExportJobRequest(new ModelTextureExportRequest(image, 2, fixture.Root, relative), failures.Add);
+        var operation = new ModelExportJobOperation();
+        using var canceled = CancellationTokenSource.CreateLinkedTokenSource(token);
+        await canceled.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation.ExecuteAsync(first, canceled.Token));
+        Assert.False(Directory.Exists(fixture.Root));
+        Assert.Empty(failures);
+        await using var job = new OwnedSequentialJob<ModelExportJobRequest, bool>(operation);
+
+        var result = await job.RunAsync(new SequentialOperationRequest<ModelExportJobRequest, bool>(
+            [first, second], completed: _ => job.Cancel()), cancellationToken: token);
+
+        Assert.Equal(OperationJobOutcome.Canceled, result.Outcome);
+        Assert.True(result.CancellationRequested);
+        Assert.Null(result.ExecutionFailure);
+        Assert.Null(result.CancellationFailure);
+        Assert.True(Assert.Single(result.Results).Result);
+        Assert.Empty(failures);
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(Path.Combine(fixture.Root, "characters", "pose", "1-skin.png"), token));
+        Assert.False(File.Exists(Path.Combine(fixture.Root, "characters", "pose", "2-skin.png")));
+        Assert.Single(Directory.GetFiles(fixture.Root, "*", SearchOption.AllDirectories));
+    }
+
     /// <summary>An unreadable middle source retains its relative identity while valid neighbors commit to distinct paths.</summary>
     /// <returns>Completion after all real source preparations, writes and failure observations finish.</returns>
     [Fact]

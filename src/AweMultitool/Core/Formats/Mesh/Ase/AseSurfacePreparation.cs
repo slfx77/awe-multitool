@@ -10,23 +10,31 @@ internal static class AseSurfacePreparation
 {
     /// <summary>Moves nearby open-boundary vertices to each cluster's mean in every animation frame.</summary>
     /// <param name="obj">A mesh-bearing object whose position arrays the caller permits this method to mutate.</param>
+    /// <param name="maximumComparisons">Maximum squared boundary candidate count; legacy callers retain an unrestricted default.</param>
+    /// <param name="cancellationToken">Cancels before mutation and during boundary discovery, clustering and frame averaging.</param>
+    /// <returns>Owned cluster membership used in every pose, for derived-appearance provenance.</returns>
     /// <remarks>Clusters use the first frame's existing enumeration order and 1.5% of its radius. The same
     /// point identities are averaged in every frame; indices, normals, UVs and the donor remain unchanged.
     /// Callers must supply consistent point domains across frames, as the existing preview requires.</remarks>
-    internal static void WeldOpenBoundaries(AseGeometryObject obj)
+    internal static IReadOnlyList<IReadOnlyList<int>> WeldOpenBoundaries(AseGeometryObject obj,
+        long maximumComparisons = long.MaxValue, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var rest = obj.Frames[0];
-        var open = OpenBoundaryVertices(rest);
+        var open = OpenBoundaryVertices(rest, cancellationToken);
         if (open.Count < 2)
         {
-            return;
+            return [];
         }
-
-        var tolerance = 0.015f * ObjectRadius(rest);
-        foreach (var cluster in ClusterByDistance(open, rest.Vertices, tolerance))
+        if ((long)open.Count * open.Count > maximumComparisons)
+            throw new NotSupportedException("ASE boundary welding exceeds its comparison budget.");
+        var tolerance = 0.015f * ObjectRadius(rest, cancellationToken);
+        var clusters = ClusterByDistance(open, rest.Vertices, tolerance, cancellationToken);
+        foreach (var cluster in clusters)
         {
             foreach (var vertices in obj.Frames.Select(static frame => frame.Vertices))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var centre = Vector3.Zero;
                 foreach (var vertex in cluster)
                 {
@@ -40,16 +48,19 @@ internal static class AseSurfacePreparation
                 }
             }
         }
+        cancellationToken.ThrowIfCancellationRequested();
+        return clusters.Select(cluster => (IReadOnlyList<int>)cluster.AsReadOnly()).ToArray();
     }
 
     /// <summary>Collects vertices on edges used by exactly one face, preserving the existing encounter order.</summary>
     /// <param name="frame">The rest snapshot supplying triangle point identities.</param>
     /// <returns>Distinct boundary point indices; coincident positions do not merge their identities.</returns>
-    private static List<int> OpenBoundaryVertices(AseMeshFrame frame)
+    private static List<int> OpenBoundaryVertices(AseMeshFrame frame, CancellationToken cancellationToken)
     {
         var uses = new Dictionary<(int, int), int>();
         foreach (var face in frame.Faces)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             foreach (var (a, b) in (ReadOnlySpan<(int, int)>)
                      [(face.A, face.B), (face.B, face.C), (face.C, face.A)])
             {
@@ -61,6 +72,7 @@ internal static class AseSurfacePreparation
         var open = new HashSet<int>();
         foreach (var ((a, b), count) in uses)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (count == 1)
             {
                 open.Add(a);
@@ -74,11 +86,12 @@ internal static class AseSurfacePreparation
     /// <summary>Measures the maximum point distance from the single-precision arithmetic mean.</summary>
     /// <param name="frame">The original rest positions before welding.</param>
     /// <returns>The existing preview radius, or zero for an empty point table.</returns>
-    private static float ObjectRadius(AseMeshFrame frame)
+    private static float ObjectRadius(AseMeshFrame frame, CancellationToken cancellationToken)
     {
         var centre = Vector3.Zero;
         foreach (var vertex in frame.Vertices)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             centre += vertex;
         }
 
@@ -87,6 +100,7 @@ internal static class AseSurfacePreparation
         var radius = 0f;
         foreach (var vertex in frame.Vertices)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             radius = MathF.Max(radius, Vector3.Distance(vertex, centre));
         }
 
@@ -98,22 +112,24 @@ internal static class AseSurfacePreparation
     /// <param name="positions">The unchanged rest positions used for every comparison.</param>
     /// <param name="tolerance">The inclusive seed distance; this is not a transitive distance closure.</param>
     /// <returns>Clusters containing at least two points, with the established seed and member order.</returns>
-    private static List<List<int>> ClusterByDistance(List<int> candidates, Vector3[] positions, float tolerance)
+    private static List<List<int>> ClusterByDistance(List<int> candidates, Vector3[] positions, float tolerance,
+        CancellationToken cancellationToken)
     {
         var clusters = new List<List<int>>();
         var used = new HashSet<int>();
         foreach (var seed in candidates)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!used.Add(seed))
             {
                 continue;
             }
 
             var cluster = new List<int> { seed };
-            foreach (var other in candidates.Where(o =>
-                         !used.Contains(o) &&
-                         Vector3.Distance(positions[seed], positions[o]) <= tolerance))
+            foreach (var other in candidates)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (used.Contains(other) || !(Vector3.Distance(positions[seed], positions[other]) <= tolerance)) continue;
                 used.Add(other);
                 cluster.Add(other);
             }

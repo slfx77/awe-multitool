@@ -239,6 +239,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
             Path.GetFullPath(request.Path), request.AnimationPath is { } clip ? Path.GetFullPath(clip) : "",
             prepared.IdleBinding?.Registration.File ?? "", prepared.IdleBinding?.Code ?? "",
             prepared.IdleBinding?.ExecutableSha256 ?? "", "companions:same-read-v1",
+            request.Source == ModelSource.Ase ? AweMultitool.Core.Formats.Mesh.Sources.AseModelAppearanceBuilder.Profile : "",
             "time:0;transparent;light:+Y,1;ambient:1;registered-idle:facial-axes-and-region;fallback:rest,front:-Z,up:+Y,full-model"];
         try
         {

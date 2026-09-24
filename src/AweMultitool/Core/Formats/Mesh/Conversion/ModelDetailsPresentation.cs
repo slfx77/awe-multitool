@@ -113,7 +113,7 @@ internal static class ModelDetailsPresentation
         }
         DocumentText? note = request.Source == ModelSource.Ase && string.IsNullOrWhiteSpace(engineClass)
             ? Text("NoKnownClass") : null;
-        if (result.Document is { Textures.Count: 0 })
+        if (result.Document is { Textures.Count: 0 } || result.SharedScene is { Images.Count: 0 })
         {
             var textureNote = Text(request.Source switch
             {

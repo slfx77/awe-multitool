@@ -34,8 +34,8 @@ public sealed class ModelThumbnailPreparationTests : IDisposable
         Assert.Equal(length, new FileInfo(path).Length);
         Assert.NotEqual(original.ContentHash, changed.ContentHash);
         Assert.Equal(changed.ContentHash, Prepare(path).ContentHash);
-        Assert.NotEqual(original.Model.Document!.Meshes[0].Primitives[0].Vertices.Max(vertex => vertex.Position.X),
-            changed.Model.Document!.Meshes[0].Primitives[0].Vertices.Max(vertex => vertex.Position.X));
+        Assert.NotEqual(original.Model.SharedScene!.Meshes[0].Primitives[0].Vertices.Max(vertex => vertex.Position.X),
+            changed.Model.SharedScene!.Meshes[0].Primitives[0].Vertices.Max(vertex => vertex.Position.X));
     }
 
     /// <summary>A texture-less animation borrows its donor's surface and invalidates when that donor changes.</summary>
@@ -50,8 +50,8 @@ public sealed class ModelThumbnailPreparationTests : IDisposable
         File.SetLastWriteTimeUtc(donor, timestamp);
         var changed = Prepare(path);
         Assert.NotEqual(original.ContentHash, changed.ContentHash);
-        Assert.Equal(0.25f, original.Model.Document!.Meshes[0].Primitives[0].Vertices.Max(vertex => vertex.TexCoord.X));
-        Assert.Equal(0.75f, changed.Model.Document!.Meshes[0].Primitives[0].Vertices.Max(vertex => vertex.TexCoord.X));
+        Assert.Equal(0.25f, original.Model.SharedScene!.Meshes[0].Primitives[0].Vertices.Max(vertex => vertex.TexCoord.X));
+        Assert.Equal(0.75f, changed.Model.SharedScene!.Meshes[0].Primitives[0].Vertices.Max(vertex => vertex.TexCoord.X));
         Assert.Equal(changed.ContentHash, Prepare(path).ContentHash);
     }
 
@@ -61,11 +61,11 @@ public sealed class ModelThumbnailPreparationTests : IDisposable
     {
         var path = WriteAse("bennystop.ASE", true);
         var missing = Prepare(path);
-        Assert.Empty(missing.Model.Document!.Textures);
+        Assert.Empty(missing.Model.SharedScene!.Images);
         var png = Path.Combine(Directory.CreateDirectory(Path.Combine(_root, "png")).FullName, "benny.png");
         File.WriteAllBytes(png, ImageWriter.WritePngToMemory(1, 1, [255, 0, 0, 255]));
         var red = Prepare(path);
-        Assert.Single(red.Model.Document!.Textures);
+        Assert.Single(red.Model.SharedScene!.Images);
         Assert.NotEqual(missing.ContentHash, red.ContentHash);
         var timestamp = File.GetLastWriteTimeUtc(png);
         File.WriteAllBytes(png, ImageWriter.WritePngToMemory(1, 1, [0, 0, 255, 255]));
@@ -73,7 +73,7 @@ public sealed class ModelThumbnailPreparationTests : IDisposable
         var blue = Prepare(path);
         Assert.NotEqual(red.ContentHash, blue.ContentHash);
         Assert.Equal(blue.ContentHash, Prepare(path).ContentHash);
-        Assert.NotEqual(red.Model.Document.Textures[0].PngBytes, blue.Model.Document!.Textures[0].PngBytes);
+        Assert.NotEqual(red.Model.SharedScene.Images[0].CopyContent(), blue.Model.SharedScene!.Images[0].CopyContent());
     }
 
     /// <summary>Cancellation is observed before file discovery and does not publish a partial fingerprint.</summary>
@@ -96,9 +96,10 @@ public sealed class ModelThumbnailPreparationTests : IDisposable
         var request = new ModelPreviewRequest(ModelSource.Ase, path, "Benny");
         var direct = ModelPreviewBuilder.PrepareThumbnail(request, null, TestContext.Current.CancellationToken);
         var catalog = Prepare(path);
-        Assert.Single(direct.Model.Document!.Textures);
+        Assert.Null(direct.Model.Document);
+        Assert.Single(direct.Model.SharedScene!.Images);
         Assert.Equal(catalog.ContentHash, direct.ContentHash);
-        Assert.Equal(catalog.Model.Document!.Textures[0].PngBytes, direct.Model.Document.Textures[0].PngBytes);
+        Assert.Equal(catalog.Model.SharedScene!.Images[0].CopyContent(), direct.Model.SharedScene.Images[0].CopyContent());
     }
 
     /// <summary>Invokes the same private-context builder used by the actual Models gallery.</summary>
@@ -109,8 +110,10 @@ public sealed class ModelThumbnailPreparationTests : IDisposable
         var result = ModelPreviewBuilder.PrepareThumbnail(new ModelPreviewRequest(ModelSource.Ase, path, "Benny"),
             _root, TestContext.Current.CancellationToken);
         Assert.Equal(32, result.ContentHash?.Length);
-        Assert.NotNull(result.Model.Document);
-        Assert.Equal(1, result.Model.Document.TriangleCount);
+        Assert.Null(result.Model.Document);
+        Assert.NotNull(result.Model.SharedScene);
+        Assert.Equal(1, result.Model.Triangles);
+        Assert.Equal(1, result.Model.SharedScene.Meshes.Sum(mesh => mesh.Primitives.Sum(primitive => primitive.Indices.Count / 3)));
         return result;
     }
 

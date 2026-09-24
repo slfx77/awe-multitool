@@ -73,26 +73,9 @@ public sealed class LegacyModelDocument
     /// </remarks>
     public void ApplyTextureWrapFromUvBounds()
     {
-        const float tolerance = 1f / 512f;
-
-        var repeats = new bool[Materials.Count];
-        foreach (var primitive in Meshes.SelectMany(mesh => mesh.Primitives))
-        {
-            if ((uint)primitive.MaterialIndex >= (uint)repeats.Length || repeats[primitive.MaterialIndex])
-            {
-                continue;
-            }
-
-            foreach (var uv in primitive.Vertices.Select(vertex => vertex.TexCoord))
-            {
-                if (uv.X < -tolerance || uv.X > 1f + tolerance ||
-                    uv.Y < -tolerance || uv.Y > 1f + tolerance)
-                {
-                    repeats[primitive.MaterialIndex] = true;
-                    break;
-                }
-            }
-        }
+        var repeats = ModelTextureWrapPolicy.Evaluate(Materials.Count,
+            Meshes.SelectMany(static mesh => mesh.Primitives).Select(static primitive =>
+                (primitive.MaterialIndex, primitive.Vertices.Select(static vertex => vertex.TexCoord))));
 
         for (var i = 0; i < Materials.Count; i++)
         {

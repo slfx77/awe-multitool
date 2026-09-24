@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Media.Models;
 using Slfx77.Multitool.Media.Models.Import;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
@@ -47,7 +48,7 @@ internal sealed class ModelPreviewPreparation
 
     /// <summary>Gets the complete prepared document for native admission and texture export.</summary>
     internal LegacyModelDocument? Document { get; }
-    /// <summary>Gets an imported GLB's retained shared scene without constructing an application model or re-exporting.</summary>
+    /// <summary>Gets a directly prepared or imported shared scene without constructing an application model.</summary>
     internal ModelDocument? SharedScene { get; private init; }
     /// <summary>Gets the SHA-256 of the exact retained GLB bytes passed to import; other preparations expose no content fingerprint.</summary>
     internal ReadOnlyMemory<byte> SourceGlbSha256 { get; private init; }
@@ -55,10 +56,33 @@ internal sealed class ModelPreviewPreparation
     internal string? NativeUnsupportedReason { get; private init; }
     /// <summary>Gets the selected animation frame count without serializing it.</summary>
     internal int Frames { get; }
-    /// <summary>Gets whether preparation produced a document or direct GLB, before backend-specific geometry admission.</summary>
-    internal bool HasContent => Document is not null || _glb is not null;
+    /// <summary>Gets whether preparation produced an application/shared document or direct GLB, before backend-specific geometry admission.</summary>
+    internal bool HasContent => Document is not null || SharedScene is not null || _glb is not null;
     /// <summary>Gets the prepared scene count, updated to the browser writer's exact count after successful encoding.</summary>
     internal int Triangles => Volatile.Read(ref _triangles);
+
+    /// <summary>Retains a directly prepared normalized shared scene while deferring GLB generation until it is requested.</summary>
+    /// <param name="scene">The immutable source-independent presentation, with ordinary materials and relative morph targets.</param>
+    /// <param name="frames">The existing selected animation's frame count.</param>
+    /// <param name="cancellationToken">Cancels strict presentation validation and triangle counting.</param>
+    /// <returns>A native-ready preparation whose browser and file requests share one successful lazy encoding.</returns>
+    /// <exception cref="InvalidDataException">The scene still needs source-feature lowering or has invalid presentation domains.</exception>
+    /// <exception cref="OperationCanceledException">The source or selection was replaced before preparation completed.</exception>
+    /// <remarks>No input stream, texture resolver or donor is retained for future work. Direct imported GLBs
+    /// use FromGlb instead so their exact source bytes remain authoritative.</remarks>
+    internal static ModelPreviewPreparation FromScene(ModelDocument scene, int frames, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        SceneValidation.Validate(scene, cancellationToken);
+        var triangles = SceneValidation.CountSceneTriangles(scene, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return new ModelPreviewPreparation(null, frames)
+        {
+            SharedScene = scene,
+            _triangles = triangles,
+            _exported = false
+        };
+    }
 
     /// <summary>Imports a self-contained GLB once while preserving its exact bytes for existing export and explicit fallback.</summary>
     /// <param name="bytes">Validated source bytes retained unchanged by this preparation.</param>
@@ -92,11 +116,12 @@ internal sealed class ModelPreviewPreparation
         }
     }
 
-    /// <summary>Runs the existing viewer GLB writer only when requested and retains successful output for this selection.</summary>
+    /// <summary>Runs the applicable shared or legacy viewer GLB path only when requested and retains successful output for this selection.</summary>
     /// <param name="cancellationToken">Checked before entry and around the synchronous writer, including cached reads.</param>
     /// <returns>The browser representation and triangle count; null bytes preserve the writer's no-geometry result.</returns>
     /// <exception cref="OperationCanceledException">The caller's token is canceled before output is published.</exception>
-    /// <remarks>The synchronous writer is not interrupted internally. Its caller awaits completion before releasing
+    /// <remarks>The shared builder and encoder receive cancellation; legacy callbacks are checked before and after execution.
+    /// SharpGLTF's synchronous work between guarded stream writes cannot be interrupted. The caller awaits completion before releasing
     /// preparation work. Concurrent requests serialize through one gate; a waiting request checks cancellation when
     /// admitted. Failed/canceled attempts are not cached and do not discard the native document.</remarks>
     internal (byte[]? Glb, int Triangles) GetGlb(CancellationToken cancellationToken)
@@ -107,7 +132,7 @@ internal sealed class ModelPreviewPreparation
             cancellationToken.ThrowIfCancellationRequested();
             if (!_exported)
             {
-                var result = _export(Document!);
+                var result = SharedScene is { } scene ? EncodeScene(scene, cancellationToken) : _export(Document!);
                 cancellationToken.ThrowIfCancellationRequested();
                 _glb = result.GlbBytes;
                 Volatile.Write(ref _triangles, result.Triangles);
@@ -115,6 +140,18 @@ internal sealed class ModelPreviewPreparation
             }
             return (_glb, _triangles);
         }
+    }
+
+    /// <summary>Uses Shared's maintained graph builder and encoder for an already normalized presentation.</summary>
+    /// <param name="scene">The retained immutable scene; no source or companion is opened.</param>
+    /// <param name="cancellationToken">Cancels counting, graph construction and guarded encoding.</param>
+    /// <returns>Owned GLB bytes and the exact scene triangle count, or null bytes for an empty presentation.</returns>
+    private static (byte[]? GlbBytes, int Triangles) EncodeScene(ModelDocument scene, CancellationToken cancellationToken)
+    {
+        var triangles = SceneValidation.CountSceneTriangles(scene, cancellationToken);
+        if (triangles == 0) return (null, 0);
+        var graph = SceneGltfBuilder.Build(scene, GltfExportIntent.Viewer, cancellationToken);
+        return (GltfExporter.Encode(graph, cancellationToken), triangles);
     }
 
     /// <summary>Retains complete generated bindings and native rest matrices while preserving GUI materials and exact original GLB bytes.</summary>

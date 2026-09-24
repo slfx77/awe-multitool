@@ -1,11 +1,49 @@
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
 /// <summary>Checks native document admission independently of deferred viewer/export GLB production.</summary>
 public sealed class ModelPreviewPreparationTests
 {
+    /// <summary>Direct native scenes remain available without a legacy document and share one successful lazy viewer/file encoding.</summary>
+    [Fact]
+    public void DirectSharedSceneRetainsIdentityAndReusesLazyExport()
+    {
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(Fixture(), out var scene, out var reason,
+            TestContext.Current.CancellationToken), reason);
+        var preparation = ModelPreviewPreparation.FromScene(scene!, 7, TestContext.Current.CancellationToken);
+        Assert.Null(preparation.Document);
+        Assert.Same(scene, preparation.SharedScene);
+        Assert.True(preparation.HasContent);
+        Assert.Equal(7, preparation.Frames);
+        Assert.Equal(2, preparation.Triangles);
+        Assert.True(preparation.SourceGlbSha256.IsEmpty);
+        var viewer = preparation.GetGlb(TestContext.Current.CancellationToken);
+        Assert.NotNull(viewer.Glb);
+        Assert.Equal(2, viewer.Triangles);
+        Assert.Same(viewer.Glb, preparation.GetGlb(TestContext.Current.CancellationToken).Glb);
+        Assert.Same(viewer.Glb, preparation.GetExportGlb(TestContext.Current.CancellationToken).Glb);
+        Assert.Same(scene, preparation.SharedScene);
+        SceneValidation.Validate(scene!, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Cancellation rejects direct preparation or an export request without discarding a retained native scene.</summary>
+    [Fact]
+    public void DirectSharedSceneCancellationPreservesUncanceledRetry()
+    {
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(Fixture(), out var scene, out var reason,
+            TestContext.Current.CancellationToken), reason);
+        var preparation = ModelPreviewPreparation.FromScene(scene!, 1, TestContext.Current.CancellationToken);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        Assert.Throws<OperationCanceledException>(() => ModelPreviewPreparation.FromScene(scene!, 1, cancellation.Token));
+        Assert.Throws<OperationCanceledException>(() => preparation.GetGlb(cancellation.Token));
+        Assert.Same(scene, preparation.SharedScene);
+        Assert.NotNull(preparation.GetGlb(TestContext.Current.CancellationToken).Glb);
+    }
+
     /// <summary>The real ASE fixture reaches the existing native admission path even when GLB export cannot succeed.</summary>
     [Fact]
     public void NativeAdmissionDoesNotInvokeExporter()

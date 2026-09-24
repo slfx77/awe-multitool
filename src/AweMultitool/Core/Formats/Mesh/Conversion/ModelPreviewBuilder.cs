@@ -3,6 +3,7 @@ using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Omt;
+using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Formats.Omt;
 using Slfx77.Multitool.Media.IO;
 
@@ -103,9 +104,11 @@ internal static class ModelPreviewBuilder
         {
             case ModelSource.Ase:
                 var scene = AseParser.ParseFile(path, content);
-                document = AseSceneBuilder.Build(scene, textures, companions?.FindDonor(scene, path));
-                frames = document.Animation?.FrameTimes.Count ?? 1;
-                break;
+                var donor = companions?.FindDonor(scene, path);
+                var appearance = AseModelAppearanceBuilder.Build(scene, textures, donor, cancellationToken);
+                frames = scene.Objects.Where(obj => obj.Frames.Count > 1)
+                    .Select(obj => obj.Frames.Count).DefaultIfEmpty(1).Max();
+                return ModelPreviewPreparation.FromScene(appearance, frames, cancellationToken);
             case ModelSource.Shape:
                 using (var source = OmSceneSource.Open(path, content, cancellationToken))
                 {

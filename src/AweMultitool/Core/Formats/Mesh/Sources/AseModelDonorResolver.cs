@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using System.Numerics;
+using System.Collections.ObjectModel;
 using System.Security.Cryptography;
 using System.Text;
 using AweMultitool.Core.Formats.Mesh.Ase;
@@ -67,11 +68,12 @@ public static class AseModelDonorResolver
         var sourceClass = AseClassTable.Default.ClassFor(originalReference.Path);
         var sourceName = Path.GetFileNameWithoutExtension(originalReference.Path);
         var scannedBytes = 0;
-        foreach (var entry in siblings.OrderBy(static entry => entry.Reference.Path, StringComparer.OrdinalIgnoreCase))
+        foreach (var reference in siblings.Select(static entry => entry.Reference)
+            .OrderBy(static reference => reference.Path, StringComparer.OrdinalIgnoreCase))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (entry.Reference == originalReference) continue;
-            var matches = await context.CompanionResolver(context.Item, Path.GetFileName(entry.Reference.Path),
+            if (reference == originalReference) continue;
+            var matches = await context.CompanionResolver(context.Item, Path.GetFileName(reference.Path),
                 cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             if (matches.Count > 1)
@@ -81,12 +83,12 @@ public static class AseModelDonorResolver
             if (matches.Count == 0)
                 return new(AseModelDonorStatus.Missing, original, originalReference,
                     "An enumerated donor sibling is no longer resolvable by the retained-source companion policy.",
-                    candidates: [entry.Reference]);
+                    candidates: [reference]);
             var item = matches[0];
-            if (!ReferenceEquals(item.Source, context.Item.Source) || item.Reference != entry.Reference)
+            if (!ReferenceEquals(item.Source, context.Item.Source) || item.Reference != reference)
                 return new(AseModelDonorStatus.Ambiguous, original, originalReference,
                     "The companion policy returned a different source occurrence than the admitted sibling; no path fallback was used.",
-                    candidates: [entry.Reference, item.Reference]);
+                    candidates: [reference, item.Reference]);
 
             byte[] bytes;
             await using (var input = await item.OpenReadAsync(cancellationToken).ConfigureAwait(false))
@@ -137,7 +139,7 @@ public static class AseModelDonorResolver
         .Select(static obj => (obj.Frames[0].Vertices.Length, obj.Frames[0].Faces.Length)).ToArray();
 
     /// <summary>Pairs source mesh ordinals and evaluates donor triangles against original rest positions.</summary>
-    private static IReadOnlyList<AseModelDonorObjectMapping> PairObjects(AseScene original, AseScene donor,
+    private static ReadOnlyCollection<AseModelDonorObjectMapping> PairObjects(AseScene original, AseScene donor,
         CancellationToken cancellationToken)
     {
         var originals = original.Objects.Select(static (obj, index) => (Object: obj, Index: index))
@@ -155,10 +157,12 @@ public static class AseModelDonorResolver
             var borrowedArea = Area(own.Vertices, surface.Faces, cancellationToken);
             var ratio = ownArea > 0 && borrowedArea > 0 ? borrowedArea / ownArea : null;
             var adopt = canBorrow && ratio is > .98f and < 1.02f;
+            var reason = adopt
+                ? "Existing float-area ratio admits donor topology for an explicitly derived preview; original faces and normals remain separate."
+                : "Existing area rule rejects donor topology. Original face order must remain; no exact reconstructed appearance is claimed.";
+            if (!canBorrow) reason = "The paired donor object has no complete surface domain.";
             pairs.Add(new(originals[index].Index, donors[index].Index, canBorrow, adopt, ownArea, borrowedArea,
-                !canBorrow ? "The paired donor object has no complete surface domain." : adopt
-                    ? "Existing float-area ratio admits donor topology for an explicitly derived preview; original faces and normals remain separate."
-                    : "Existing area rule rejects donor topology. Original face order must remain; no exact reconstructed appearance is claimed."));
+                reason));
         }
         return pairs.AsReadOnly();
     }

@@ -1673,6 +1673,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private static InspectionDomain DetailsDomain(ModelEntry entry) =>
         new(entry, 0, new object(), typeof(ModelDetailsPresentation), typeof(ModelEntry), 0);
 
+    /// <summary>Enables prepared exports independently of the original ASE source conversion controls.</summary>
+    /// <param name="enabled">Whether the current prepared preview supports the existing export path.</param>
     private void SetExportEnabled(bool enabled)
     {
         ExportGlbButton.IsEnabled = enabled;

@@ -16,11 +16,6 @@ internal sealed class ModelExportJobRequest
         ConversionCompleted = completed;
     }
 
-    /// <summary>The direct source conversion request, or null for a legacy prepared export.</summary>
-    internal ModelConvertRequest? Conversion { get; }
-    /// <summary>The result observer for direct conversion, retaining failures and skips beyond the presenter's count.</summary>
-    internal Action<ModelConvertResult>? ConversionCompleted { get; }
-
     /// <summary>Captures a model export without starting its preparation or writing.</summary>
     /// <param name="export">The prepared model or captured source recipe.</param>
     /// <param name="reportFailure">Optional synchronous worker-thread observer that records an individual failure and allows later items to run.</param>
@@ -40,6 +35,11 @@ internal sealed class ModelExportJobRequest
         Texture = texture;
         ReportFailure = reportFailure;
     }
+
+    /// <summary>The direct source conversion request, or null for a legacy prepared export.</summary>
+    internal ModelConvertRequest? Conversion { get; }
+    /// <summary>The result observer for direct conversion, retaining failures and skips beyond the presenter's count.</summary>
+    internal Action<ModelConvertResult>? ConversionCompleted { get; }
 
     /// <summary>Gets the model input, or null for a texture item.</summary>
     internal ModelExportRequest? Export { get; }

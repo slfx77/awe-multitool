@@ -20,8 +20,13 @@ by `mesh info`.
 The application owns ASE parsing, source-unit interpretation and the recovered
 class-to-texture table. Shared owns recognition arbitration, writer registration,
 inspection formatting, output planning, serial jobs, memory admission and GLB/
-Blender writing. `ModelWorkflow` also accepts requests under existing GUI source
-leases; adding that overload does not establish GUI adoption.
+Blender writing. The Models Export panel now hosts Shared's native format, scale
+and overwrite controls for an ASE selection. Its contextual source-unit field
+supplies the same explicit assumption as the CLI. The existing pane job owner
+runs both paths, retains the original opened-folder lease across the picker and
+conversion, and shows per-item results. The previous prepared-model exports remain
+available until parity passes. The new controls currently require a successfully
+prepared ASE selection; GUI interaction and rendered parity remain acceptance work.
 
 The strict source route preserves original point/object/material order, empty
 nodes, UVW, normal identities, material face runs, raw frame ticks and accepted
@@ -36,6 +41,24 @@ for unclaimed meshes. Safe relative paths stay inside the borrowed source; artis
 drive paths are names, never authority to open external files. Missing and
 ambiguous candidates remain explicit. Encoded companions are retained once per
 read without pixel decoding during inspection.
+
+Known engine-class files without UVs also resolve a donor suggestion under the
+same retained source. The existing ordered topology, engine-class, basename-prefix
+and area rules are preserved. Searches admit at most 256 sibling ASE entries and
+128 MiB of source bytes, retaining only the current best parsed donor and the
+candidate being examined. Duplicate occurrences, absence, malformed candidates
+and unsupported zero-face reconstruction are explicit. The original typed geometry
+is never replaced: `awt.ase.donor-surface` records status, path, occurrence and hash,
+with `geometryReconstructed: false`. Applying the donor to a derived appearance
+remains separate work. Known-class admission includes an additional 1 GiB estimate
+for donor text and parsed geometry.
+
+GLB intentionally excludes native payloads, source-attribute copies and original
+polygon/point domains under the approved design. Those seven dropped rows in the
+earlier triangle smoke are expected exclusions. The eighth row, normal provenance,
+is now retained as compact typed metadata in `multitoolFidelity`; exact billboard
+declarations use `multitoolBillboard`. Retaining declarations does not implement
+camera-facing behavior in an ordinary GLB viewer.
 
 Current boundaries are explicit: loose-file CLI input, ASE revision 200, ASCII/
 UTF-8 text, dense ordered material domains, complete indexed geometry, stable

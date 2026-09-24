@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using Slfx77.Multitool.Core.Assets;
@@ -13,6 +14,52 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Checks retained-source donor matching and provenance without converting or repairing original mesh data.</summary>
 public sealed class AseModelDonorResolverTests
 {
+    /// <summary>The production reader records an engine-class donor without replacing original topology, UVs or animation frames.</summary>
+    [Fact]
+    public async Task ProductionReaderRetainsOriginalGeometryAndExactDonorMetadata()
+    {
+        await using var source = new MemorySource();
+        var originalBytes = Encoding.UTF8.GetBytes(Text(false, animated: true));
+        var owner = source.Add("ase/bennywalk.ASE", originalBytes, "clip-entry-3");
+        var donorText = Text(true).Replace("A: 0 B: 1 C: 2", "A: 0 B: 1 C: 3", StringComparison.Ordinal);
+        var donorBytes = Encoding.UTF8.GetBytes("\uFEFF" + donorText);
+        var donor = source.Add("ase/bennystop.ASE", donorBytes, "surface-entry-9");
+        var item = new ModelSourceItem(source, owner);
+        await using var input = await item.OpenReadAsync(TestContext.Current.CancellationToken);
+        await using var cache = new AseModelReadCache();
+        var result = new AseModelSourceReader().Read(item,
+            new ModelReadContext(item, input, cache, purpose: ModelReadPurpose.Inspection), TestContext.Current.CancellationToken);
+
+        var primitive = Assert.Single(Assert.Single(result.Document.Meshes).Primitives);
+        Assert.Equal([Vector3.Zero, Vector3.UnitX, Vector3.UnitY], primitive.Vertices.Select(vertex => vertex.Position));
+        Assert.Equal([0, 1, 2], primitive.PointIndices!.Values);
+        Assert.Equal(4, primitive.PointIndices.PointCount);
+        Assert.All(primitive.Vertices, vertex => Assert.Equal(Vector2.Zero, vertex.TexCoord));
+        Assert.Equal(2, primitive.MorphTargets.Count);
+        Assert.All(primitive.MorphTargets, target =>
+            Assert.Equal([Vector3.Zero, Vector3.UnitX, Vector3.UnitY], target.AbsolutePositions));
+        Assert.Empty(result.Document.Images);
+        Assert.Equal(owner.Reference, result.Coverage.Source);
+        Assert.Equal(owner.Reference.ToString(), result.Document.SourceIdentity);
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(originalBytes)), result.Document.SourceProvenance!.Sha256);
+
+        var native = Assert.Single(result.Document.NativeStates, state => state.Kind == "awt.ase.donor-surface");
+        var metadata = JsonNode.Parse(native.PayloadJson)!;
+        Assert.Equal("Resolved", metadata["status"]!.GetValue<string>());
+        Assert.Equal(donor.Reference.SourceId, metadata["sourceId"]!.GetValue<string>());
+        Assert.Equal(donor.Reference.Path, metadata["path"]!.GetValue<string>());
+        Assert.Equal(donor.Reference.OccurrenceId, metadata["occurrence"]!.GetValue<string>());
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(donorBytes)), metadata["sha256"]!.GetValue<string>());
+        Assert.False(metadata["geometryReconstructed"]!.GetValue<bool>());
+        var diagnostic = Assert.Single(result.Document.Diagnostics, row => row.Code == "awt.ase.donor-surface");
+        Assert.True(diagnostic.Message.RetainedCharacterCount > 0);
+        Assert.Single(result.Document.Diagnostics, row => row.Code == "awt.ase.interpretation-limits");
+        Assert.True(input.CanRead);
+        Assert.False(source.Disposed);
+        Assert.Equal([owner.Reference, donor.Reference], source.Opened.Select(opened => opened.Reference));
+        Assert.True(source.Opened[1].Stream.Disposed);
+    }
+
     /// <summary>A selected surface retains original frames and donor byte identity without giving the resolver source ownership.</summary>
     [Fact]
     public async Task SuggestsExactDonorAndLeavesOriginalFramesUnchanged()
@@ -203,7 +250,7 @@ public sealed class AseModelDonorResolverTests
         await using var cache = new AseModelReadCache();
         var context = new ModelReadContext(new(source, owner), input, cache, purpose: ModelReadPurpose.Inspection);
         using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         var original = Parse(Text(false));
         await Assert.ThrowsAsync<OperationCanceledException>(() => AseModelDonorResolver.ResolveAsync(
             original, context, cancellation.Token).AsTask());

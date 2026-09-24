@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using System.Globalization;
+using AweMultitool.Core.Formats.Mesh.Ase;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Models.Export;
 using Slfx77.Multitool.Core.Models.Inspection;
@@ -136,11 +137,12 @@ public static class ModelWorkflow
         return new Dictionary<string, string> { [AseModelUnits.OptionName] = factor.Value.ToString("R", CultureInfo.InvariantCulture) };
     }
 
-    /// <summary>Accounts for bounded source text, expanded geometry, encoded companions and writer image working space.</summary>
+    /// <summary>Accounts for source text, expanded geometry, optional donor parsing, encoded companions and writer working space.</summary>
     public static ModelMemoryEstimate EstimateMemory(ModelInputItem item) => new(
         item.Source.Entry.Length ?? AseModelSourceReader.MaximumSourceBytes,
-        AseModelDocumentBuilder.MaximumGeometryBytes + 2L * AseModelReadCache.MaximumCompanionBytes + 512L * 1024 * 1024,
-        "8x source size (64 MiB if unknown), 512 MiB retained geometry, 2x 128 MiB encoded companions, and 512 MiB writer image workspace; shared reserves apply.");
+        AseModelDocumentBuilder.MaximumGeometryBytes + 2L * AseModelReadCache.MaximumCompanionBytes + 512L * 1024 * 1024 +
+            (AseClassTable.Default.ClassFor(item.Source.Reference.Path) is null ? 0 : 8L * AseModelDonorResolver.MaximumScannedBytes),
+        "8x source size (64 MiB if unknown), 512 MiB retained geometry, 2x 128 MiB encoded companions, and 512 MiB writer image workspace. Known engine-class inputs additionally reserve 8x the 128 MiB donor scan budget for text and parsed candidate geometry; shared reserves apply.");
 
     /// <summary>Retries returned synchronous-reader resources before retiring the convenience method's folder source.</summary>
     /// <remarks>No background decoder work exists in the ASE reader. Shared results retain any original cleanup failure.</remarks>

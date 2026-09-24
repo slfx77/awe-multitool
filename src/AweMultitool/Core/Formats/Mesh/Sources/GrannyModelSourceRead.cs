@@ -153,7 +153,7 @@ internal static class GrannyModelSourceRead
             context.Item.Reference.ToString(), original.ExtrasJson, original.Skins, diagnostics, units, original.SourceBasis,
             native, original.LayerSets)
         { SourceProvenance = new SceneSourceProvenance(context.Item.Reference.Path, Convert.ToHexStringLower(SHA256.HashData(bytes))) };
-        SceneValidation.Validate(document, token);
+        SceneValidation.ValidateStructure(document, token);
         var coverage = new ModelSourceCoverage(context.Item.Reference,
             "Complete original Granny section/tag-table inventory, independent of successful model and material preparation. " +
             "NativeOnly describes exact retained source records or section packets; typed appearance remains derived. File layout has its own disposition.",

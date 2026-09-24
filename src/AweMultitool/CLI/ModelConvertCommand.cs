@@ -59,9 +59,15 @@ public static class ModelConvertCommand
         command.Options.Add(animationOccurrence);
         command.Validators.Add(result =>
         {
-            if (result.GetValue(ownAnimation) == true && result.GetValue(animationSource) is not null)
+            // Command validators also run after arity or conversion failures. Inspect tokens and
+            // option presence here; GetValue would throw instead of preserving those usage errors.
+            var ownResult = result.GetResult(ownAnimation);
+            var sourceResult = result.GetResult(animationSource);
+            var occurrenceResult = result.GetResult(animationOccurrence);
+            if (ownResult is { Tokens.Count: 1 } && bool.TryParse(ownResult.Tokens[0].Value, out var own) && own &&
+                sourceResult is { Implicit: false })
                 result.AddError("--granny-own-animation true cannot be combined with --granny-animation-source.");
-            if (result.GetValue(animationOccurrence) is not null && result.GetValue(animationSource) is null)
+            if (occurrenceResult is { Implicit: false } && sourceResult is not { Implicit: false })
                 result.AddError("--granny-animation-occurrence requires --granny-animation-source.");
         });
         command.SetAction((parse, token) => ExecuteAsync(parse.GetValue(input)!, parse.GetValue(output)!,

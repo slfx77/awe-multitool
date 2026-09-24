@@ -68,14 +68,11 @@ internal static class GrannyModelSourceFixture
             var section = source.Sections[ordinal];
             var table = 0x58 + ordinal * 44;
             Write(bytes, table, (uint)section.Compression);
-            Write(bytes, table + 4, (uint)offset);
             Write(bytes, table + 8, (uint)section.Data.Length);
             Write(bytes, table + 12, (uint)section.ExpandedDataSize);
             Write(bytes, table + 16, (uint)section.Alignment);
             Write(bytes, table + 20, (uint)section.First16Bit);
             Write(bytes, table + 24, (uint)section.First8Bit);
-            section.Data.Span.CopyTo(bytes.AsSpan(offset));
-            offset += section.Data.Length;
             Write(bytes, table + 28, (uint)offset);
             Write(bytes, table + 32, (uint)section.Relocations.Count);
             foreach (var relocation in section.Relocations)
@@ -95,6 +92,9 @@ internal static class GrannyModelSourceFixture
                 Write(bytes, offset + 12, (uint)row.Type.Offset);
                 offset += 16;
             }
+            Write(bytes, table + 4, (uint)offset);
+            section.Data.Span.CopyTo(bytes.AsSpan(offset));
+            offset += section.Data.Length;
         }
         return bytes;
     }

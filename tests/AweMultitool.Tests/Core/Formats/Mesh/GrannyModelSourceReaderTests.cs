@@ -132,7 +132,7 @@ public sealed class GrannyModelSourceReaderTests
         var item = new ModelSourceItem(source, model);
         using var input = new MemoryStream();
         await using var cache = new AseModelReadCache();
-        /// <summary>Captures one explicit path and optional occurrence under the same borrowed model.</summary>
+        // Captures one explicit path and optional occurrence under the same borrowed model.
         ModelReadContext Context(string path, string? occurrence = null) => new(item, input, cache,
             appOptions: occurrence is null ? new Dictionary<string, string> { [GrannyModelSourceOptions.AnimationSourceOption] = path }
                 : new Dictionary<string, string> { [GrannyModelSourceOptions.AnimationSourceOption] = path,
@@ -212,7 +212,7 @@ public sealed class GrannyModelSourceReaderTests
         Assert.Throws<NotSupportedException>(() => Reader(secondGeneration).Read(item,
             new ModelReadContext(item, input, cache, purpose: ModelReadPurpose.Inspection), TestContext.Current.CancellationToken));
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         Assert.ThrowsAny<OperationCanceledException>(() => Reader(secondGeneration).Read(item,
             new ModelReadContext(item, input, cache, appOptions: Units()), cancellation.Token));
         Assert.Equal(0, input.Position);
@@ -241,7 +241,8 @@ public sealed class GrannyModelSourceReaderTests
             var result = await new ModelConvertOperation(new ModelOutputPlanner(readers, writers), writers, memory)
                 .ExecuteAsync(request, TestContext.Current.CancellationToken);
             var converted = Assert.Single(result.Items);
-            Assert.Equal(ModelItemOutcome.Converted, converted.Outcome);
+            Assert.True(converted.Outcome == ModelItemOutcome.Converted,
+                $"Expected Converted, received {converted.Outcome}: {converted.Reason}");
             Assert.True(converted.BytesWritten > 20, converted.Reason);
             Assert.NotNull(converted.Coverage);
             Assert.NotNull(converted.Memory);

@@ -131,7 +131,8 @@ public sealed class ModelDumpWorkflowTests
         Assert.Equal(3, first.GetProperty("vertices").GetArrayLength());
         Assert.Equal(new[] { -3f, 0f, -1f }, first.GetProperty("vertices")[0].GetProperty("position")
             .EnumerateArray().Select(value => value.GetSingle()));
-        Assert.Equal(new[] { 0, 1, 2 }, first.GetProperty("indices").EnumerateArray().Select(value => value.GetInt32()));
+        int[] expectedIndices = [0, 1, 2];
+        Assert.Equal(expectedIndices, first.GetProperty("indices").EnumerateArray().Select(value => value.GetInt32()));
         var native = document.GetProperty("nativeStates").EnumerateArray().ToArray();
         Assert.Contains(native, state => state.GetProperty("kind").GetString() == "awt.ase.scene");
         var originals = native.Where(state => state.GetProperty("kind").GetString() == "awt.ase.raw").ToArray();

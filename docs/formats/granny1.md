@@ -177,8 +177,9 @@ but retains original embedded texture records and permitted external candidates
 in order. Each textured material carries an unresolved preparation requirement;
 inspection does not choose a candidate by guessing whether its pixels decode, or
 infer opacity from a header. The shared GLB and Blender writers report that
-requirement instead of admitting a default material. Granny 2 inspection remains
-unsupported until its separate material path is implemented.
+requirement instead of admitting a default material. Granny 2 now has a separate
+[encoded inspection path](granny2.md#shared-model-inspection) over its reflected
+texture tables.
 
 Candidate metadata preserves original slots, occurrences and names independently
 of display labels. Malformed image bodies remain encoded data. External candidates

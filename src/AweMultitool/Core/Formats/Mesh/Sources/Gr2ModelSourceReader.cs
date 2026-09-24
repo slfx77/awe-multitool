@@ -6,7 +6,7 @@ using Slfx77.Multitool.Core.Models.Sources;
 namespace AweMultitool.Core.Formats.Mesh.Sources;
 
 /// <summary>Reads original little-endian Granny 2 revision 6 inputs using the existing full model/rig/animation producer.</summary>
-/// <remarks>Conversion retains every model placement. Metadata-only inspection requires a future non-decoding material path.</remarks>
+/// <remarks>Inspection preserves complete placements and encoded texture constituents without choosing a decoded material.</remarks>
 public sealed class Gr2ModelSourceReader : IModelSourceReader
 {
     private static ReadOnlySpan<byte> Magic => [0xb8, 0x67, 0xb0, 0xca, 0xf8, 0x6d, 0xb1, 0x0f,
@@ -14,6 +14,8 @@ public sealed class Gr2ModelSourceReader : IModelSourceReader
 
     /// <inheritdoc />
     public string FormatId => "awt.gr2";
+    /// <inheritdoc />
+    public bool SupportsInspectionWithoutPixelDecoding => true;
 
     /// <summary>Recognizes the original signature and supported header format/revision from bounded content.</summary>
     public ModelProbeResult Probe(ModelSourceCandidate candidate)
@@ -50,9 +52,13 @@ public sealed class Gr2ModelSourceReader : IModelSourceReader
         if (clips is { Count: 0 }) throw new InvalidDataException("The selected Granny 2 source contains no supported animation clips.");
         cancellationToken.ThrowIfCancellationRequested();
         var textures = new GrannyModelSourceTextures(context, allowSiblingFallback: false, cancellationToken);
-        var document = Gr2ModelAppearanceBuilder.Build(source, Path.GetFileNameWithoutExtension(item.Reference.Path),
-            textures.Resolve, animations: clips, sourceIdentity: item.Reference.ToString(),
-            animationSourceIdentity: animationItem?.Reference.ToString(), cancellationToken: cancellationToken);
+        var name = Path.GetFileNameWithoutExtension(item.Reference.Path);
+        var document = context.Purpose == ModelReadPurpose.Inspection
+            ? Gr2ModelAppearanceBuilder.Inspect(source, name, textures.Inspect, clips,
+                item.Reference.ToString(), animationItem?.Reference.ToString(), cancellationToken)
+            : Gr2ModelAppearanceBuilder.Build(source, name,
+                textures.Resolve, animations: clips, sourceIdentity: item.Reference.ToString(),
+                animationSourceIdentity: animationItem?.Reference.ToString(), cancellationToken: cancellationToken);
         if (document is null)
             throw new InvalidDataException("The Granny 2 source has no supported model geometry; animation-only inputs require an explicit model.");
         if (clips is not null && document.Animations.Count != clips.Count)

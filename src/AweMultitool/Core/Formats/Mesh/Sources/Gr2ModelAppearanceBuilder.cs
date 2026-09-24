@@ -40,6 +40,27 @@ internal static class Gr2ModelAppearanceBuilder
             cancellationToken);
     }
 
+    /// <summary>Retains the complete prepared model with encoded texture constituents and unresolved material selection.</summary>
+    /// <param name="model">Borrowed reflected model tables.</param>
+    /// <param name="name">The original model label.</param>
+    /// <param name="resolver">Returns ordered owned external candidates without decoding pixels.</param>
+    /// <param name="animations">Explicitly selected semantic clips, or null for the rest pose.</param>
+    /// <param name="sourceIdentity">The exact model source occurrence.</param>
+    /// <param name="animationSourceIdentity">The exact separate animation occurrence, when selected.</param>
+    /// <param name="cancellationToken">Cancels preparation and source-state copying.</param>
+    /// <returns>A complete structural inspection document, or null when no drawable model exists.</returns>
+    /// <exception cref="NotSupportedException">The retained source exceeds budgets or supported geometry/animation interpretation.</exception>
+    internal static ModelDocument? Inspect(Gr2TypeTree model, string name,
+        Func<string, IReadOnlyList<SceneImage>> resolver, IReadOnlyList<Gr2AnimationClip>? animations,
+        string? sourceIdentity, string? animationSourceIdentity, CancellationToken cancellationToken)
+    {
+        var parts = Gr2ModelBuilder.InspectModel(model, name, resolver, animations,
+            sourceIdentity, animationSourceIdentity, cancellationToken);
+        return parts is null ? null : Compose(parts,
+            Gr2AppearanceMetadata.Capture(model, null, sourceIdentity, animationSourceIdentity, cancellationToken),
+            cancellationToken);
+    }
+
     /// <summary>Prepares a native scene and a deferred browser projection from the same source-independent parts.</summary>
     /// <param name="model">Borrowed model type tree.</param>
     /// <param name="name">The presentation label.</param>
@@ -148,10 +169,15 @@ internal static class Gr2ModelAppearanceBuilder
             images.Register(index.ToString(CultureInfo.InvariantCulture), parts.Textures[index], cancellationToken);
         var samplers = new List<SceneSampler>();
         var materials = new List<SceneMaterial>(parts.Materials.Count);
-        foreach (var material in parts.Materials)
+        if (parts.SourceMaterials is { } sourceMaterials)
+            materials.AddRange(sourceMaterials);
+        else
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            materials.Add(ModelAppearanceMaterials.Create(material, parts.Textures, samplers));
+            foreach (var material in parts.Materials)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                materials.Add(ModelAppearanceMaterials.Create(material, parts.Textures, samplers));
+            }
         }
         var fallback = materials.Count;
         if (parts.Meshes.SelectMany(static mesh => mesh.Primitives).Any(primitive =>
@@ -184,13 +210,14 @@ internal static class Gr2ModelAppearanceBuilder
         if (parts.AnimationSourceIdentity is { } animationIdentity) extras.Add("aweAnimationSource", animationIdentity);
         var diagnostics = parts.Diagnostics.Concat([new SceneDiagnostic("awt.gr2.derived-appearance", DocumentText.Raw(
             "Prepared appearance preserves the existing model placements, exact rigs, selected animation and external-first texture rules. Original encoded sections and parsed tables remain separate; unparsed header and gap bytes are not reconstructed."))]);
-        var result = new ModelDocument("Granny2", parts.Name, scenes, nodes, meshes, materials, images.Images,
+        var result = new ModelDocument("Granny2", parts.Name, scenes, nodes, meshes, materials, parts.SourceImages ?? images.Images,
             samplers, animations, sourceIdentity: parts.SourceIdentity, skins: skins, extrasJson: extras.ToJsonString(),
             units: SceneUnits.Unknown, sourceBasis: new SceneSourceBasis(Vector3.UnitY, Vector3.UnitZ,
                 SceneHandedness.RightHanded, normalizedByReader: true, provenance: SceneValueProvenance.ReverseEngineered,
                 evidence: "Prepared presentation preserves exact source-local geometry, rigs and instance placements under the existing outer Z-up to Y-up rotation. Physical source units remain unknown."),
-            nativeStates: nativeStates, diagnostics: diagnostics);
-        SceneValidation.Validate(result, cancellationToken);
+            nativeStates: nativeStates.Concat(parts.NativeStates), diagnostics: diagnostics);
+        if (parts.IsInspection) SceneValidation.ValidateStructure(result, cancellationToken);
+        else SceneValidation.Validate(result, cancellationToken);
         return result;
     }
 }

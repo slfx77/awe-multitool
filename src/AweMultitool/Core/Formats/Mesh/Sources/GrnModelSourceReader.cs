@@ -33,7 +33,7 @@ public sealed class GrnModelSourceReader : IModelSourceReader
     /// <exception cref="NotSupportedException">The read purpose, source budgets or existing appearance behavior are unsupported.</exception>
     public ModelReadResult Read(ModelSourceItem item, ModelReadContext context, CancellationToken cancellationToken)
     {
-        var units = GrannyModelSourceRead.Validate(item, context, true, cancellationToken);
+        var units = GrannyModelSourceRead.Validate(item, context, cancellationToken);
         var own = GrannyModelSourceOptions.OwnAnimation(context);
         var bytes = GrannyModelSourceRead.ReadBytes(context.Input, cancellationToken);
         var census = GrannyModelSourceRead.CensusGrn(bytes, cancellationToken);

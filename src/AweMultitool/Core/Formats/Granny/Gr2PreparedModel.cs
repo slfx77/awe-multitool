@@ -24,12 +24,17 @@ internal sealed class Gr2PreparedModel
     /// <param name="diagnostics">Existing immutable source diagnostic rows.</param>
     /// <param name="requiresLegacyBindExport">Whether unresolved authored binds prevent native admission.</param>
     /// <param name="nativePreviewLimitations">Existing explicit native limitations.</param>
+    /// <param name="sourceImages">Inspection-only original image constituents; null preserves conversion.</param>
+    /// <param name="sourceMaterials">Inspection-only surfaces in the same indices as materials.</param>
+    /// <param name="nativeStates">Owned original-address and constituent mappings.</param>
+    /// <exception cref="ArgumentException">Inspection collections are incomplete or their material count differs.</exception>
     internal Gr2PreparedModel(string name, string? sourceIdentity, string? animationSourceIdentity,
         IEnumerable<ModelNode> nodes, IEnumerable<ModelSkin> skins, IEnumerable<ModelMesh> meshes,
         IEnumerable<RenderMaterial> materials, IEnumerable<ModelTexture> textures, IEnumerable<ModelScene> scenes,
         IEnumerable<ModelSkeletalAnimation> skeletalAnimations, string? extrasJson,
         IEnumerable<SceneDiagnostic> diagnostics, bool requiresLegacyBindExport,
-        IEnumerable<string> nativePreviewLimitations)
+        IEnumerable<string> nativePreviewLimitations, IEnumerable<SceneImage>? sourceImages = null,
+        IEnumerable<SceneMaterial>? sourceMaterials = null, IEnumerable<SceneNativeState>? nativeStates = null)
     {
         Name = name;
         SourceIdentity = sourceIdentity;
@@ -45,6 +50,13 @@ internal sealed class Gr2PreparedModel
         Diagnostics = Array.AsReadOnly(diagnostics.ToArray());
         RequiresLegacyBindExport = requiresLegacyBindExport;
         NativePreviewLimitations = Array.AsReadOnly(nativePreviewLimitations.ToArray());
+        if ((sourceImages is null) != (sourceMaterials is null))
+            throw new ArgumentException("Inspection images and materials must be supplied together.");
+        SourceImages = sourceImages is null ? null : Array.AsReadOnly(sourceImages.ToArray());
+        SourceMaterials = sourceMaterials is null ? null : Array.AsReadOnly(sourceMaterials.ToArray());
+        if (SourceMaterials is not null && SourceMaterials.Count != Materials.Count)
+            throw new ArgumentException("Inspection materials must preserve prepared material indices.", nameof(sourceMaterials));
+        NativeStates = Array.AsReadOnly(nativeStates?.ToArray() ?? []);
     }
 
     /// <summary>Gets the existing document label.</summary>
@@ -75,14 +87,25 @@ internal sealed class Gr2PreparedModel
     internal bool RequiresLegacyBindExport { get; }
     /// <summary>Gets the exact existing native-admission limitations.</summary>
     internal IReadOnlyList<string> NativePreviewLimitations { get; }
+    /// <summary>Gets whether this preparation retains unresolved source inputs instead of decoded appearance.</summary>
+    internal bool IsInspection => SourceImages is not null;
+    /// <summary>Gets owned original encoded image constituents, or null for conversion preparation.</summary>
+    internal IReadOnlyList<SceneImage>? SourceImages { get; }
+    /// <summary>Gets inspection surfaces indexed exactly like Materials, or null for conversion preparation.</summary>
+    internal IReadOnlyList<SceneMaterial>? SourceMaterials { get; }
+    /// <summary>Gets original-address mappings and constituent groups independent of the source tree.</summary>
+    internal IReadOnlyList<SceneNativeState> NativeStates { get; }
 
     /// <summary>Creates independent compatibility output from prepared owners without decoding or source reads.</summary>
     /// <param name="cancellationToken">Cancels between owned component copies and before publication.</param>
     /// <returns>The existing legacy document with unchanged grouping, order, metadata and compatibility sidecars.</returns>
     /// <exception cref="OperationCanceledException">Compatibility assembly is canceled.</exception>
+    /// <exception cref="NotSupportedException">Inspection-only material inputs require actual appearance preparation.</exception>
     internal LegacyModelDocument ToLegacyDocument(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (IsInspection)
+            throw new NotSupportedException("Granny 2 inspection requires material preparation before legacy assembly.");
         var document = new LegacyModelDocument
         {
             Name = Name, SourceKind = ModelSourceKind.Granny2, SourceIdentity = SourceIdentity,

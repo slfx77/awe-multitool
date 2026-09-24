@@ -307,6 +307,38 @@ that they are unrelated art.
 Absolute source-workstation texture paths are never recreated on extraction. Output retains only the
 source leaf plus a one-based texture ordinal, because 17 files contain colliding source basenames.
 
+## Shared model inspection
+
+The registered `mesh info` reader supports inspection without pixel decoding.
+It shares geometry, placements, rigs and explicitly selected animation preparation
+with conversion. Each reflected texture retains its external candidates separately
+from its embedded `Images`/`MIPLevels` constituents. Every embedded part owns the
+original payload, image and mip ordinals, reflected addresses, declared encoding,
+dimensions, layout and stride. Parts are not presented as complete image files or
+interchangeable texture choices. Missing fields and payloads remain explicit;
+unknown encodings and malformed pixel bodies do not require a working decoder.
+Malformed reflected pointers and tables still fail validation.
+
+Texture groups use section/object addresses, never display names. External inputs
+reuse the existing source catalog, occurrence identity, precedence and bounded
+read cache. Referenced materials carry `awt.gr2.material-preparation` until actual
+texture selection, decoding and alpha interpretation occur. Shared GLB and Blender
+writers reject that unresolved requirement explicitly; inspection itself can still
+complete and report it without selecting a writer. Conversion retains its existing
+pixel path. No new proprietary codec is supplied.
+
+The material collector bounds retained encoded image data to 512 MiB and 65,536
+constituents, with separate 16,777,216-character aggregate budgets for image metadata
+and native mapping text. Existing external companion limits also apply. These are retention
+bounds, not a hard process-memory cap. Source images and mappings own no decoder,
+source tree or callback after preparation returns.
+
+This integration has focused synthetic cases for the original reader and shared
+inspection operation, malformed encoded bodies, source retirement, grouped identity,
+geometry/rig/animation continuity, bounds and cancellation. Current-source build and
+test execution remain pending; the corpus measurements above describe earlier
+verified paths and do not establish acceptance for this inspection addition.
+
 ## Remaining boundary
 
 Full-matrix scale/shear is lossless through the renderer-neutral IR, GLB sidecar, bundled viewer, and

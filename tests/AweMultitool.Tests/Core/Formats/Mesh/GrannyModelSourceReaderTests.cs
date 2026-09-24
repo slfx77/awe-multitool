@@ -30,7 +30,7 @@ public sealed class GrannyModelSourceReaderTests
         var probe = reader.Probe(new ModelSourceCandidate(entry, bytes, true));
         Assert.Equal(ModelProbeKind.Supported, probe.Kind);
         Assert.Equal(ModelProbeConfidence.Confirmed, probe.Confidence);
-        Assert.Equal(!secondGeneration, reader.SupportsInspectionWithoutPixelDecoding);
+        Assert.True(reader.SupportsInspectionWithoutPixelDecoding);
         Assert.Equal(expected, registry.Probe(new ModelSourceCandidate(entry, bytes, true),
             TestContext.Current.CancellationToken).Reader!.FormatId);
         Assert.Equal(ModelProbeKind.NotAModel, reader.Probe(new ModelSourceCandidate(entry, "random"u8, true)).Kind);
@@ -226,18 +226,23 @@ public sealed class GrannyModelSourceReaderTests
             new ModelReadContext(item, input, cache, appOptions: options), TestContext.Current.CancellationToken));
     }
 
-    /// <summary>Granny 2 continues to reject inspection before consuming the borrowed source.</summary>
+    /// <summary>Granny 2 inspection retains complete untextured geometry while leaving borrowed input and source open.</summary>
     [Fact]
-    public async Task Granny2InspectionRemainsUnsupportedWithoutReading()
+    public async Task Granny2InspectionRetainsGeometryAndBorrowedOwnership()
     {
         await using var source = new GrannyModelSourceTestSource();
         var entry = source.Add("model.gr2", ModelBytes(true));
         var item = new ModelSourceItem(source, entry);
         using var input = new MemoryStream(ModelBytes(true), writable: false);
         await using var cache = new AseModelReadCache();
-        Assert.Throws<NotSupportedException>(() => Reader(true).Read(item,
-            new ModelReadContext(item, input, cache, purpose: ModelReadPurpose.Inspection), TestContext.Current.CancellationToken));
-        Assert.Equal(0, input.Position);
+        var result = Reader(true).Read(item,
+            new ModelReadContext(item, input, cache, purpose: ModelReadPurpose.Inspection), TestContext.Current.CancellationToken);
+        Assert.Equal(3, Assert.Single(Assert.Single(result.Document.Meshes).Primitives).Indices.Count);
+        Assert.NotEmpty(result.Document.Skins);
+        Assert.Equal(SceneValueProvenance.Unknown, result.Document.Units!.Provenance);
+        Assert.Equal(entry.Reference, result.Coverage.Source);
+        Assert.Empty(source.Opened);
+        Assert.False(source.Disposed);
         Assert.True(input.CanRead);
     }
 

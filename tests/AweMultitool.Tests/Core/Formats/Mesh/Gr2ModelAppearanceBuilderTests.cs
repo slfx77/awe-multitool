@@ -382,7 +382,7 @@ public sealed class Gr2ModelAppearanceBuilderTests
     }
 
     /// <summary>Combines existing model fixtures as independent logical sections, preserving duplicate authored rig and mesh names.</summary>
-    private static Gr2TypeTree MultipleModels(bool skinned)
+    internal static Gr2TypeTree MultipleModels(bool skinned)
     {
         var first = Gr2BindShearFixture.Create(skinned, Matrix4x4.Identity, shearedPlacement: true);
         var placement = Matrix4x4.CreateTranslation(5, 0, 0); placement.M12 = 2;
@@ -413,10 +413,10 @@ public sealed class Gr2ModelAppearanceBuilderTests
     }
 
     /// <summary>Attaches the existing reflected mip fixture to the existing model material through a small independent reference schema.</summary>
-    private static Gr2TypeTree TexturedModel(int encoding)
+    internal static Gr2TypeTree TexturedModel(int encoding, byte[]? pixels = null)
     {
         var source = Gr2BindShearFixture.Create(true, Matrix4x4.Identity);
-        var texture = Gr2MipTextureFixture.Create(encoding, 1, 1, [Gr2MipTextureFixture.Raw(1, 1, 255, 0, 0, 127)]);
+        var texture = Gr2MipTextureFixture.Create(encoding, 1, 1, [pixels ?? Gr2MipTextureFixture.Raw(1, 1, 255, 0, 0, 127)]);
         var data = source.File.Sections[0].Data.ToArray();
         var relocations = source.File.Sections[0].Source.Relocations.ToList();
         data.AsSpan(1504, 32).CopyTo(data.AsSpan(6000));

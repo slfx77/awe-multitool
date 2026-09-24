@@ -108,6 +108,37 @@ public static class Gr2ModelBuilder
         IReadOnlyList<Gr2AnimationClip>? sourceAnimations = null,
         string? sourceIdentity = null,
         string? animationSourceIdentity = null, CancellationToken cancellationToken = default)
+        => PrepareCore(tree, name, resolveTexture, decodeProprietaryTexture, sourceAnimations, sourceIdentity,
+            animationSourceIdentity, null, cancellationToken);
+
+    /// <summary>Prepares the same geometry, placements and animation while retaining undecoded material inputs.</summary>
+    /// <param name="tree">Borrowed parsed objects.</param><param name="name">Document label.</param>
+    /// <param name="resolveTexture">Borrowed external source-image resolver; no pixel decoding is requested.</param>
+    /// <param name="sourceAnimations">Optional explicitly selected semantic clips.</param>
+    /// <param name="sourceIdentity">Exact model identity.</param><param name="animationSourceIdentity">Exact animation identity.</param>
+    /// <param name="cancellationToken">Cancels preparation and source-image copies before publication.</param>
+    /// <returns>Inspection-only owned preparation, or null without drawable geometry.</returns>
+    /// <remarks>Referenced textures remain unresolved even when their encoded constituents are available.</remarks>
+    internal static Gr2PreparedModel? InspectModel(Gr2TypeTree tree, string name,
+        Func<string, IReadOnlyList<SceneImage>>? resolveTexture = null,
+        IReadOnlyList<Gr2AnimationClip>? sourceAnimations = null, string? sourceIdentity = null,
+        string? animationSourceIdentity = null, CancellationToken cancellationToken = default)
+        => PrepareCore(tree, name, null, null, sourceAnimations, sourceIdentity, animationSourceIdentity,
+            new Gr2MaterialInspection(resolveTexture, sourceIdentity, cancellationToken), cancellationToken);
+
+    /// <summary>Shares all model, rig, geometry and animation interpretation between material purposes.</summary>
+    /// <param name="tree">Borrowed parsed model objects.</param><param name="name">Document label.</param>
+    /// <param name="resolveTexture">Conversion-only external texture resolver.</param>
+    /// <param name="decodeProprietaryTexture">Conversion-only proprietary decoder.</param>
+    /// <param name="sourceAnimations">Explicit semantic clips.</param><param name="sourceIdentity">Model identity.</param>
+    /// <param name="animationSourceIdentity">Animation identity.</param>
+    /// <param name="inspection">Transient undecoded material owner, or null for unchanged conversion.</param>
+    /// <param name="cancellationToken">Preparation lifetime.</param>
+    /// <returns>Owned preparation without callbacks or source-tree references.</returns>
+    private static Gr2PreparedModel? PrepareCore(Gr2TypeTree tree, string name,
+        Func<string, ModelTexture?>? resolveTexture, Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture,
+        IReadOnlyList<Gr2AnimationClip>? sourceAnimations, string? sourceIdentity, string? animationSourceIdentity,
+        Gr2MaterialInspection? inspection, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(tree);
@@ -126,7 +157,7 @@ public static class Gr2ModelBuilder
         }
 
         var context = new BuildContext(
-            tree, resolveTexture, decodeProprietaryTexture, sourceAnimations, cancellationToken);
+            tree, resolveTexture, decodeProprietaryTexture, sourceAnimations, inspection, cancellationToken);
         context.AdmitEntries(models.Count, "models");
         context.AdmitEntries(context.SourceAnimations.Count, "animations");
         context.ReserveGeometry(512L * models.Count);
@@ -166,7 +197,8 @@ public static class Gr2ModelBuilder
         cancellationToken.ThrowIfCancellationRequested();
         return new Gr2PreparedModel(name, sourceIdentity, animationSourceIdentity, context.Nodes, context.Skins,
             context.Meshes, context.Materials, context.Textures, context.Scenes, context.SkeletalAnimations,
-            context.ExtrasJson, context.Diagnostics, context.RequiresLegacyBindExport, context.NativePreviewLimitations);
+            context.ExtrasJson, context.Diagnostics, context.RequiresLegacyBindExport, context.NativePreviewLimitations,
+            inspection?.Images, inspection?.Materials, inspection?.NativeStates);
     }
 
     /// <summary>Prepares one model's indexed placement, rigid attachments and optional skeleton through the existing rules.</summary>
@@ -1567,11 +1599,13 @@ public static class Gr2ModelBuilder
     /// <param name="tree">Borrowed model type tree.</param><param name="externalTexture">Original external-first art resolver.</param>
     /// <param name="proprietaryTexture">Original game-specific fallback decoder.</param>
     /// <param name="sourceAnimations">Borrowed explicit semantic clips.</param><param name="cancellationToken">Preparation lifetime.</param>
+    /// <param name="inspection">Optional undecoded source-material collector.</param>
     private sealed class BuildContext(
         Gr2TypeTree tree,
         Func<string, ModelTexture?>? externalTexture,
         Func<Gr2Object, string, ModelTexture?>? proprietaryTexture,
-        IReadOnlyList<Gr2AnimationClip>? sourceAnimations, CancellationToken cancellationToken)
+        IReadOnlyList<Gr2AnimationClip>? sourceAnimations, Gr2MaterialInspection? inspection,
+        CancellationToken cancellationToken)
     {
         private const int MaximumAnimationIntervals = 1_000_000;
         private const long MaximumPreparedBytes = 512L * 1024 * 1024;
@@ -1669,6 +1703,7 @@ public static class Gr2ModelBuilder
                     (primitive.MaterialIndex, primitive.Vertices.Select(static vertex => vertex.TexCoord))),
                 cancellationToken);
             for (var index = 0; index < Materials.Count; index++) Materials[index].RepeatTexture = repeat[index];
+            inspection?.CompleteWrap(Materials);
         }
 
         /// <summary>Reuses one prepared clip per original semantic source object and preserves naming order.</summary>
@@ -1812,7 +1847,7 @@ public static class Gr2ModelBuilder
             AdmitEntries(materials.Count + 1, "materials");
             ReserveGeometry(512);
             var textureObject = ResolveTextureObject(material, []);
-            var textureIndex = textureObject is null ? null : TextureIndex(textureObject);
+            var textureIndex = textureObject is null || inspection is not null ? null : TextureIndex(textureObject);
             var materialName = ReadString(material, "Name");
             if (string.IsNullOrWhiteSpace(materialName))
             {
@@ -1844,6 +1879,7 @@ public static class Gr2ModelBuilder
             }
 
             var result = Materials.Count;
+            inspection?.AddMaterial(result, material.Address, materialName, textureObject);
             Materials.Add(render);
             materials.Add(material.Address, result);
             return result;

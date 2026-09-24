@@ -15,27 +15,19 @@ internal static class GrannyModelSourceRead
     internal const int MaximumExpandedBytes = 512 * 1024 * 1024;
     private const int MaximumFullBytes = 128 * 1024 * 1024;
 
-    /// <summary>Checks borrowed identity and read purpose before parsing or companion decoding can begin.</summary>
-    internal static SceneUnits Validate(ModelSourceItem item, ModelReadContext context, CancellationToken token) =>
-        Validate(item, context, false, token);
-
-    /// <summary>Checks borrowed identity and permits inspection only for a reader with an implemented encoded-material path.</summary>
+    /// <summary>Checks borrowed identity and unit options before either Granny generation reads its input.</summary>
     /// <param name="item">The exact original source occurrence.</param>
     /// <param name="context">The borrowed input and requested read purpose.</param>
-    /// <param name="supportsInspection">Whether this generation implements complete geometry and encoded images without pixel decoding.</param>
     /// <param name="token">Cancels before any input or companion work.</param>
     /// <returns>The caller's explicit or unknown physical source units.</returns>
-    /// <exception cref="NotSupportedException">The generation does not implement the requested inspection purpose.</exception>
-    internal static SceneUnits Validate(ModelSourceItem item, ModelReadContext context, bool supportsInspection,
-        CancellationToken token)
+    /// <exception cref="NotSupportedException">Conversion has no verified or explicitly supplied physical source units.</exception>
+    internal static SceneUnits Validate(ModelSourceItem item, ModelReadContext context, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(context);
         token.ThrowIfCancellationRequested();
         if (item.Reference != context.Item.Reference || !ReferenceEquals(item.Source, context.Item.Source))
             throw new ArgumentException("The Granny reader must borrow the context's exact source occurrence.", nameof(item));
-        if (context.Purpose == ModelReadPurpose.Inspection && !supportsInspection)
-            throw new NotSupportedException("Granny source inspection without pixel decoding is not implemented; conversion uses the existing complete appearance producer.");
         if (context.AppOptions.ContainsKey(OmtModelSelection.OptionName))
             throw new ArgumentException("omt-shape-ordinal applies only to OMT inputs.", nameof(context));
         return AseModelUnits.Resolve(context);

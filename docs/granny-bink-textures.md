@@ -39,8 +39,22 @@ opaque/alpha hashes and SpongeBob's skinned production preparation also pass.
 The first test run exposed terminal arithmetic lookahead and was retained; the
 bounded correction is in `93aeec0`.
 
-Scaled RGB, raw bypass variants, complete export integration and the Windows GUI
-build are checked separately. Rendered actor parity, additional codec revisions,
+At `a877395` / `f01a27d`, portable Release and 37 additional focused cases pass
+without skips. Raw 3×2 bypasses for every subformat 0–7 and scaled-RGB variants
+2/7 of the pinned streams match the native runtime. All 1,480 supported textures
+decode and export through the production path; companion precedence and the
+Biologist embedded texture pass. These checks complement the earlier complete
+Bink byte comparison rather than rerunning it.
+
+Thumbnail recipe v12 uses the selected Granny animation's first clip at zero,
+matching the native Models default. Its tooltip distinguishes that selection
+from a verified idle registration. Same-read animation/texture identities and
+the updated appearance profile invalidate earlier cached artwork. Granny 2
+face anchors remain unimplemented; its fallback framing is explicitly full-model.
+
+The exact-source Windows GUI build timed out at the default 4 GiB admission gate
+before compilation. Its build and textured native captures remain pending.
+Rendered actor parity, additional codec revisions,
 broader platform acceptance and the remaining modernization milestones are not
 established by matching texture bytes. Private fixtures remain external to Git.
 Current receipts and subsequent results are tracked in canonical Shared's

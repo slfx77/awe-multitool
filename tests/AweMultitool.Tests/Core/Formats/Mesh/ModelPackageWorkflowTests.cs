@@ -136,10 +136,10 @@ public sealed class ModelPackageWorkflowTests
         Assert.Null(result.UnretiredCache);
         Assert.Null(result.CleanupFailure);
         Assert.Equal(output, Assert.Single(Directory.GetFiles(directory.Root, "*", SearchOption.AllDirectories)));
-        using var archive = ZipFile.OpenRead(output);
+        await using var archive = await ZipFile.OpenReadAsync(output, token);
         var manifestEntry = archive.GetEntry("manifest.json");
         Assert.NotNull(manifestEntry);
-        using var manifestStream = manifestEntry.Open();
+        await using var manifestStream = await manifestEntry.OpenAsync(token);
         using var manifest = await JsonDocument.ParseAsync(manifestStream, cancellationToken: token);
         var root = manifest.RootElement;
         Assert.Equal("awt.ase", root.GetProperty("sourceFormat").GetString());

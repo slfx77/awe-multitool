@@ -253,14 +253,6 @@ public static class ModelWorkflow
         return result;
     }
 
-    /// <summary>Converts existing retained inputs through one shared registry and serial executable operation.</summary>
-    public static Task<ModelConvertResult> ConvertAsync(ModelConvertRequest request, CancellationToken cancellationToken = default)
-    {
-        var writers = CreateWriters();
-        return new ModelConvertOperation(new ModelOutputPlanner(CreateReaders(), writers), writers,
-            ModelProcessMemoryObserver.CreateGate()).ExecuteAsync(request, cancellationToken);
-    }
-
     /// <summary>Captures package preparation with the same readers, source units, companion allowance and cache as conversion.</summary>
     /// <param name="input">The exact occurrence whose source remains owned by the caller through cleanup.</param>
     /// <param name="output">An exact ZIP destination, interpreted independently of the source root.</param>
@@ -316,13 +308,12 @@ public static class ModelWorkflow
         return result;
     }
 
-    /// <summary>Retries failed package-input cleanup before a caller releases its retained source.</summary>
-    /// <param name="result">The original result; its cleanup failure remains visible after a successful retry.</param>
-    /// <returns>Completion after the returned input and cache have received another retirement attempt.</returns>
-    public static ValueTask RetireReturnedResourcesAsync(ModelPackageResult result)
+    /// <summary>Converts existing retained inputs through one shared registry and serial executable operation.</summary>
+    public static Task<ModelConvertResult> ConvertAsync(ModelConvertRequest request, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(result);
-        return RetireAsync(result.UnretiredInput, result.UnretiredCache);
+        var writers = CreateWriters();
+        return new ModelConvertOperation(new ModelOutputPlanner(CreateReaders(), writers), writers,
+            ModelProcessMemoryObserver.CreateGate()).ExecuteAsync(request, cancellationToken);
     }
 
     /// <summary>Converts one loose file with Shared skip, overwrite, exact destination and failure semantics.</summary>
@@ -402,6 +393,15 @@ public static class ModelWorkflow
         var result = await ConvertAsync(request, cancellationToken).ConfigureAwait(false);
         await RetireReturnedResourcesAsync(result).ConfigureAwait(false);
         return result;
+    }
+
+    /// <summary>Retries failed package-input cleanup before a caller releases its retained source.</summary>
+    /// <param name="result">The original result; its cleanup failure remains visible after a successful retry.</param>
+    /// <returns>Completion after the returned input and cache have received another retirement attempt.</returns>
+    public static ValueTask RetireReturnedResourcesAsync(ModelPackageResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return RetireAsync(result.UnretiredInput, result.UnretiredCache);
     }
 
     /// <summary>Drains explicit failed-cleanup handles before a GUI or convenience caller releases its source lease.</summary>

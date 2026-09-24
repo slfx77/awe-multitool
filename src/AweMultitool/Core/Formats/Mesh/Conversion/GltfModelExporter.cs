@@ -25,7 +25,7 @@ using SkinnedGltfVertex = VertexBuilder<VertexPositionNormal, VertexColor1Textur
 using SkinnedGltfMesh = MeshBuilder<VertexPositionNormal, VertexColor1Texture1, VertexJoints4>;
 
 /// <summary>
-///     Builds a glTF 2.0 binary (GLB) from a <see cref="ModelDocument" />.
+///     Builds a glTF 2.0 binary (GLB) from a <see cref="LegacyModelDocument" />.
 /// </summary>
 public static class GltfModelExporter
 {
@@ -46,7 +46,7 @@ public static class GltfModelExporter
     ///     viewer reproduces the engine's blending exactly. CLI interchange export bakes instead — see
     ///     <see cref="Save" />.
     /// </remarks>
-    public static (byte[]? GlbBytes, int Triangles) BuildGlbBytes(ModelDocument document) =>
+    public static (byte[]? GlbBytes, int Triangles) BuildGlbBytes(LegacyModelDocument document) =>
         EncodePresentation(document, retainBrowserProjection: true, CancellationToken.None);
 
     /// <summary>Encodes generated GUI exports with complete skin bindings, exact native rest matrices and original presentation materials.</summary>
@@ -56,7 +56,7 @@ public static class GltfModelExporter
     /// <exception cref="NotSupportedException">A remaining compatibility path would discard skin influences.</exception>
     /// <remarks>Nonportable rest transforms use the shared native matrix protocol. Their exact presentation
     /// requires a matrix-aware consumer; this method does not claim an ordinary glTF rest-pose fallback.</remarks>
-    internal static (byte[]? GlbBytes, int Triangles) BuildExportGlbBytes(ModelDocument document,
+    internal static (byte[]? GlbBytes, int Triangles) BuildExportGlbBytes(LegacyModelDocument document,
         CancellationToken cancellationToken) =>
         EncodePresentation(document, retainBrowserProjection: false, cancellationToken);
 
@@ -65,7 +65,7 @@ public static class GltfModelExporter
     /// <param name="retainBrowserProjection">Whether the browser's established four-slot skin representation is permitted.</param>
     /// <param name="cancellationToken">Cancellation observed during graph construction and encoding.</param>
     /// <returns>The owned GLB bytes and exact triangle count, or no bytes for absent geometry.</returns>
-    private static (byte[]? GlbBytes, int Triangles) EncodePresentation(ModelDocument document,
+    private static (byte[]? GlbBytes, int Triangles) EncodePresentation(LegacyModelDocument document,
         bool retainBrowserProjection, CancellationToken cancellationToken)
     {
         var (model, triangles) = BuildModel(document, GltfExportIntent.Viewer, retainBrowserProjection, cancellationToken);
@@ -93,7 +93,7 @@ public static class GltfModelExporter
     ///     receive valid bind geometry and supported standard channels. Complete matrix playback requires
     ///     a consumer of that metadata, while sky, billboard and flipbook effects retain their existing tags.
     /// </remarks>
-    public static (string? OutputPath, int Triangles) Save(ModelDocument document, string outputDirectory, string stem,
+    public static (string? OutputPath, int Triangles) Save(LegacyModelDocument document, string outputDirectory, string stem,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -114,7 +114,7 @@ public static class GltfModelExporter
     /// <param name="document">The prepared model, retained without mutation during planning and export.</param>
     /// <returns>Strict interchange for ordinary channels, or the explicit matrix-sidecar policy when matrix keys exist.</returns>
     /// <exception cref="ArgumentNullException">The prepared model is null.</exception>
-    internal static GltfExportIntent GetInterchangeIntent(ModelDocument document)
+    internal static GltfExportIntent GetInterchangeIntent(LegacyModelDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
         return document.SkeletalAnimations.Any(static clip => clip.MatrixTracks.Count > 0)
@@ -125,7 +125,7 @@ public static class GltfModelExporter
     /// <param name="document">The complete model captured for preview and export.</param>
     /// <param name="cancellationToken">Cancellation observed while scanning prepared vertex bindings.</param>
     /// <returns>Whether any vertex has more than four authored influences.</returns>
-    internal static bool HasExtendedSkinInfluences(ModelDocument document, CancellationToken cancellationToken)
+    internal static bool HasExtendedSkinInfluences(LegacyModelDocument document, CancellationToken cancellationToken)
     {
         foreach (var mesh in document.Meshes)
         {
@@ -147,7 +147,7 @@ public static class GltfModelExporter
     /// <param name="document">The complete prepared model, borrowed without mutation.</param>
     /// <param name="cancellationToken">Cancellation observed while inspecting bindings and node transforms.</param>
     /// <returns>Whether complete influences, repaired attributes, exact transforms or independent clip identities require separate file output.</returns>
-    internal static bool RequiresSeparateFileExport(ModelDocument document, CancellationToken cancellationToken)
+    internal static bool RequiresSeparateFileExport(LegacyModelDocument document, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return HasCollidingClipNames(document) ||
@@ -160,7 +160,7 @@ public static class GltfModelExporter
     /// <summary>Identifies name collisions for which generated native files must retain independent source clips.</summary>
     /// <param name="document">The source animation labels and possible morph clock.</param>
     /// <returns>Whether compatibility export merges or rejects labels that native clip indices distinguish.</returns>
-    private static bool HasCollidingClipNames(ModelDocument document)
+    private static bool HasCollidingClipNames(LegacyModelDocument document)
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
         if (document.Animation is { } morph) names.Add(morph.Name);
@@ -173,7 +173,7 @@ public static class GltfModelExporter
     /// <param name="document">The source whose explicit TRS nodes retain their existing standard representation.</param>
     /// <param name="cancellationToken">Cancellation observed for every source node.</param>
     /// <returns>Whether at least one raw matrix cannot be written as a standard local glTF matrix.</returns>
-    private static bool HasNonportableRestTransforms(ModelDocument document, CancellationToken cancellationToken)
+    private static bool HasNonportableRestTransforms(LegacyModelDocument document, CancellationToken cancellationToken)
     {
         foreach (var node in document.Nodes)
         {
@@ -191,7 +191,7 @@ public static class GltfModelExporter
     /// <param name="cancellationToken">Cancellation observed during shared adaptation and graph construction.</param>
     /// <returns>The owned graph and exact instance triangle count, or no graph for absent geometry.</returns>
     private static (ModelRoot? Model, int Triangles) BuildModel(
-        ModelDocument document, GltfExportIntent intent, bool retainBrowserProjection, CancellationToken cancellationToken)
+        LegacyModelDocument document, GltfExportIntent intent, bool retainBrowserProjection, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
@@ -275,7 +275,7 @@ public static class GltfModelExporter
     /// <param name="document">The model carrying optional object-shaped source metadata.</param>
     /// <param name="cancellationToken">Cancellation checked before parsing and for each copied property.</param>
     /// <exception cref="InvalidDataException">Metadata is not object-shaped or collides with generated metadata.</exception>
-    private static void PreserveSourceExtras(ModelRoot? model, ModelDocument document, CancellationToken cancellationToken)
+    private static void PreserveSourceExtras(ModelRoot? model, LegacyModelDocument document, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (model is null || document.ExtrasJson is not { } json) return;
@@ -303,8 +303,8 @@ public static class GltfModelExporter
     /// <param name="presentationSource">The projected source-indexed hierarchy whose compatibility tags match the exported placements.</param>
     /// <param name="cancellationToken">Cancellation checked before admission and while copying the source.</param>
     /// <returns>Whether the requested consumer can read the shared representation without changing existing behavior.</returns>
-    private static bool TryAdaptForSharedExport(ModelDocument document, GltfExportIntent intent, bool retainBrowserProjection,
-        [NotNullWhen(true)] out SceneDocument? scene, out bool legacyProjection, out ModelDocument presentationSource,
+    private static bool TryAdaptForSharedExport(LegacyModelDocument document, GltfExportIntent intent, bool retainBrowserProjection,
+        [NotNullWhen(true)] out ModelDocument? scene, out bool legacyProjection, out LegacyModelDocument presentationSource,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -367,7 +367,7 @@ public static class GltfModelExporter
     ///     survives, meshes bind to their skin's joints, and each bone track becomes a node animation.
     /// </summary>
     private static (ModelRoot? Model, int Triangles) BuildSkinnedModel(
-        ModelDocument document, SceneBuilder scene, IReadOnlyList<MaterialBuilder> materials)
+        LegacyModelDocument document, SceneBuilder scene, IReadOnlyList<MaterialBuilder> materials)
     {
         var builders = new NodeBuilder?[document.Nodes.Count];
         var effectiveSky = new bool[document.Nodes.Count];
@@ -432,7 +432,7 @@ public static class GltfModelExporter
     }
 
     /// <summary>The topological roots: scene roots when given, otherwise nodes no node parents.</summary>
-    private static IEnumerable<int> SkinnedRoots(ModelDocument document)
+    private static IEnumerable<int> SkinnedRoots(LegacyModelDocument document)
     {
         if (document.Scenes.Count > 0)
         {
@@ -453,7 +453,7 @@ public static class GltfModelExporter
 
     /// <summary>Reproduces one node and its descendants as a <see cref="NodeBuilder" /> subtree.</summary>
     private static void BuildNodeTree(
-        ModelDocument document, int index, NodeBuilder? parent, NodeBuilder?[] builders,
+        LegacyModelDocument document, int index, NodeBuilder? parent, NodeBuilder?[] builders,
         bool[] effectiveSky, HashSet<int> visited, bool inheritedSky)
     {
         if ((uint)index >= (uint)document.Nodes.Count || !visited.Add(index))
@@ -488,7 +488,7 @@ public static class GltfModelExporter
 
     /// <summary>Builds a skinned mesh and binds it to its skin's joints, with the IR's bind matrices.</summary>
     private static int AddSkinnedMesh(
-        ModelDocument document, SceneBuilder scene, IReadOnlyList<MaterialBuilder> materials,
+        LegacyModelDocument document, SceneBuilder scene, IReadOnlyList<MaterialBuilder> materials,
         int meshIndex, ModelSkin skin, NodeBuilder?[] builders,
         Dictionary<(int MeshIndex, int JointCount), (SkinnedGltfMesh Mesh, int Triangles)> meshCache,
         ModelNode node, bool sky)
@@ -596,7 +596,7 @@ public static class GltfModelExporter
         return new VertexJoints4(pairs);
     }
 
-    private static void WireSkeletalAnimations(ModelDocument document, NodeBuilder?[] builders)
+    private static void WireSkeletalAnimations(LegacyModelDocument document, NodeBuilder?[] builders)
     {
         foreach (var clip in document.SkeletalAnimations)
         {
@@ -647,7 +647,7 @@ public static class GltfModelExporter
     ///     viewer from having two different transform representations fight over the same node.
     /// </remarks>
     private static HashSet<int> ValidateMatrixAnimations(
-        ModelDocument document, NodeBuilder?[] builders)
+        LegacyModelDocument document, NodeBuilder?[] builders)
     {
         var targets = new HashSet<int>();
         AweExportAnimationClips.ValidateMatrixNames(document, CancellationToken.None);
@@ -835,7 +835,7 @@ public static class GltfModelExporter
     ///     channels and generic consumers retain the valid bind pose and parent TR animation.
     /// </summary>
     private static void AddMatrixAnimations(
-        ModelRoot model, ModelDocument document, Dictionary<int, int> targetNodes)
+        ModelRoot model, LegacyModelDocument document, Dictionary<int, int> targetNodes)
     {
         if (model.Extras is not null && model.Extras is not JsonObject)
         {
@@ -996,7 +996,7 @@ public static class GltfModelExporter
     ///     reproduced as a glTF node tree.
     /// </summary>
     private static int AddNodeRecursive(
-        SceneBuilder scene, ModelDocument document, IReadOnlyList<MaterialBuilder> materials,
+        SceneBuilder scene, LegacyModelDocument document, IReadOnlyList<MaterialBuilder> materials,
         int nodeIndex, Matrix4x4 parentTransform, HashSet<int> visited,
         Dictionary<int, GltfMesh?> meshCache, bool sky = false)
     {
@@ -1085,7 +1085,7 @@ public static class GltfModelExporter
     ///     which matters as soon as a level places hundreds of copies of the same sprite quad.
     /// </remarks>
     private static (GltfMesh? Mesh, int Triangles) GetOrBuildMesh(
-        ModelDocument document, IReadOnlyList<MaterialBuilder> materials,
+        LegacyModelDocument document, IReadOnlyList<MaterialBuilder> materials,
         int meshIndex, Dictionary<int, GltfMesh?> cache)
     {
         if (cache.TryGetValue(meshIndex, out var cached))
@@ -1153,7 +1153,7 @@ public static class GltfModelExporter
     ///     exported target count knowable — the weight track has to be exactly as wide as the mesh's
     ///     morph targets, and a builder-side count can disagree with what conversion produced.
     /// </remarks>
-    private static void AddMorphAnimation(ModelRoot model, ModelDocument document)
+    private static void AddMorphAnimation(ModelRoot model, LegacyModelDocument document)
     {
         // A level carries no document-wide clip — each merged prop brings its own times — so the
         // track is created whenever anything in the scene has morph targets to drive.

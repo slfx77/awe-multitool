@@ -116,7 +116,7 @@ public sealed class AseNativeAnimationTests
     /// <summary>Builds the production parser and game conversion output from complete ASE objects.</summary>
     /// <param name="objects">Geometry objects with explicit source tick times.</param>
     /// <returns>The same normalized document consumed by GUI previews and portable exports.</returns>
-    private static ModelDocument Build(params string[] objects) =>
+    private static LegacyModelDocument Build(params string[] objects) =>
         AseSceneBuilder.Build(AseParser.Parse(Header + string.Concat(objects), "pose-fixture"));
 
     /// <summary>Compares indexed geometry in the sampled world pose.</summary>

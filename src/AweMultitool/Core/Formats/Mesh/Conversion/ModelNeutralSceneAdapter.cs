@@ -16,7 +16,7 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="unsupportedReason">An explicit unsupported producer or rendering behavior.</param>
     /// <param name="cancellationToken">Cancellation checked during copying and final shared validation.</param>
     /// <returns>Whether all declared source capabilities can be represented by the shared scene.</returns>
-    internal static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
+    internal static bool TryAdapt(LegacyModelDocument document, [NotNullWhen(true)] out ModelDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
         TryAdapt(document, out scene, out unsupportedReason, includePresentation: false,
             requireNativePresentation: false, prepareForExport: false, preserveAnimationIdentity: false, cancellationToken);
@@ -27,7 +27,7 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="unsupportedReason">An explicit unsupported source or camera-dependent transform behavior.</param>
     /// <param name="cancellationToken">Cancellation checked during normalization and shared admission.</param>
     /// <returns>Whether the source can retain every declared effect in the native scene.</returns>
-    internal static bool TryAdaptForNative(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
+    internal static bool TryAdaptForNative(LegacyModelDocument document, [NotNullWhen(true)] out ModelDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
         TryAdaptForNative(document, 0, out scene, out unsupportedReason, cancellationToken);
 
@@ -39,7 +39,7 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="cancellationToken">Cancellation checked before conversion and throughout shared admission.</param>
     /// <returns>Whether all source behavior is represented and the requested scene has supported preview geometry.</returns>
     /// <exception cref="OperationCanceledException">Conversion or admission is canceled.</exception>
-    internal static bool TryAdaptForNative(ModelDocument document, int sceneIndex, [NotNullWhen(true)] out SceneDocument? scene,
+    internal static bool TryAdaptForNative(LegacyModelDocument document, int sceneIndex, [NotNullWhen(true)] out ModelDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
         TryAdapt(document, out scene, out unsupportedReason, includePresentation: true,
             requireNativePresentation: true, prepareForExport: false, preserveAnimationIdentity: false,
@@ -58,7 +58,7 @@ internal static class ModelNeutralSceneAdapter
     /// historical merge policy. Native source adaptation retains authored geometry, scenes and independent
     /// clip identities; full-matrix key semantics are unchanged.</remarks>
     /// <exception cref="NotSupportedException">The scene union omits a required skin joint or matrix target.</exception>
-    internal static bool TryAdaptForExport(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
+    internal static bool TryAdaptForExport(LegacyModelDocument document, [NotNullWhen(true)] out ModelDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
         TryAdaptForExport(document, false, out scene, out unsupportedReason, cancellationToken);
 
@@ -70,8 +70,8 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="cancellationToken">Cancellation during export normalization.</param>
     /// <param name="retainLegacyClipOrder">Whether projected browser skins retain toolkit clip ordering and standard durations.</param>
     /// <returns>Whether every export behavior can be represented.</returns>
-    internal static bool TryAdaptForExport(ModelDocument document, bool preserveAnimationIdentity,
-        [NotNullWhen(true)] out SceneDocument? scene, out string? unsupportedReason, CancellationToken cancellationToken,
+    internal static bool TryAdaptForExport(LegacyModelDocument document, bool preserveAnimationIdentity,
+        [NotNullWhen(true)] out ModelDocument? scene, out string? unsupportedReason, CancellationToken cancellationToken,
         bool retainLegacyClipOrder = false) =>
         TryAdapt(document, out scene, out unsupportedReason, includePresentation: true,
             requireNativePresentation: false, prepareForExport: true, preserveAnimationIdentity, cancellationToken, retainLegacyClipOrder);
@@ -88,7 +88,7 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="retainLegacyClipOrder">Whether browser projection retains the legacy toolkit's clip emission policy.</param>
     /// <param name="nativeSceneIndex">The scene whose roots must satisfy native presentation when required.</param>
     /// <returns>Whether every admitted source behavior was represented.</returns>
-    private static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
+    private static bool TryAdapt(LegacyModelDocument document, [NotNullWhen(true)] out ModelDocument? scene,
         out string? unsupportedReason, bool includePresentation, bool requireNativePresentation, bool prepareForExport,
         bool preserveAnimationIdentity, CancellationToken cancellationToken, bool retainLegacyClipOrder = false,
         int nativeSceneIndex = 0)
@@ -108,7 +108,7 @@ internal static class ModelNeutralSceneAdapter
             if (!ReferenceEquals(recovered, document) && recovered.Meshes.Count == 0)
             {
                 // The tolerant writer returns no output before processing animation when no triangles survive.
-                scene = new SceneDocument(SourceFormat(document.SourceKind), document.Name,
+                scene = new ModelDocument(SourceFormat(document.SourceKind), document.Name,
                     [new SceneDefinition(document.Name, [])], [], [], sourceIdentity: document.SourceIdentity,
                     extrasJson: recovered.ExtrasJson);
                 SceneValidation.Validate(scene, cancellationToken);
@@ -179,7 +179,7 @@ internal static class ModelNeutralSceneAdapter
             unsupportedReason = PrepareFlipbookPlayback(document, animations, tracks.Count > 0, cancellationToken);
             if (unsupportedReason is not null) return false;
         }
-        var candidate = new SceneDocument(SourceFormat(document.SourceKind), document.Name, scenes, nodes, meshes,
+        var candidate = new ModelDocument(SourceFormat(document.SourceKind), document.Name, scenes, nodes, meshes,
             materials, images, samplers, animations, sourceIdentity: document.SourceIdentity, skins: skins,
             extrasJson: DocumentExtras(document), diagnostics: document.Diagnostics);
         if (prepareForExport) candidate = AweExportSceneUnion.Prepare(candidate, document.Scenes.Count == 0, cancellationToken);
@@ -209,7 +209,7 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="document">The model whose object-shaped metadata is copied.</param>
     /// <returns>Owned JSON metadata, or null when the model declares none.</returns>
     /// <exception cref="InvalidDataException">Source metadata is not an object or collides with the animation identity.</exception>
-    private static string? DocumentExtras(ModelDocument document)
+    private static string? DocumentExtras(LegacyModelDocument document)
     {
         if (document.ExtrasJson is null && document.AnimationSourceIdentity is null) return null;
         var extras = document.ExtrasJson is { } json
@@ -225,7 +225,7 @@ internal static class ModelNeutralSceneAdapter
     }
 
     /// <summary>Identifies unsupported semantics before any source arrays are copied or discarded.</summary>
-    private static string? UnsupportedReason(ModelDocument document, bool includePresentation, CancellationToken cancellationToken)
+    private static string? UnsupportedReason(LegacyModelDocument document, bool includePresentation, CancellationToken cancellationToken)
     {
         if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Granny1 or ModelSourceKind.Granny2 or ModelSourceKind.Omt))
             return "The document has no supported explicit model producer.";
@@ -298,7 +298,7 @@ internal static class ModelNeutralSceneAdapter
     /// <remarks>A flipbook-only document uses its maximum period as a compact seek-bar interval, not a common
     /// cycle. Automatic transport wrapping changes clip-local time only; absolute presentation time keeps
     /// every group's independently authored phase advancing.</remarks>
-    private static string? PrepareFlipbookPlayback(ModelDocument document, List<SceneAnimation> animations,
+    private static string? PrepareFlipbookPlayback(LegacyModelDocument document, List<SceneAnimation> animations,
         bool hasMorphTracks, CancellationToken cancellationToken)
     {
         var maximumPeriodMs = 0f;
@@ -318,7 +318,7 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="prepareForExport">Whether a rigid document without scenes uses the legacy source-node-order walk.</param>
     /// <param name="cancellationToken">Cancellation observed while deriving implicit roots.</param>
     /// <returns>Explicit scenes, or a synthetic scene whose export fallback policy is recorded separately.</returns>
-    private static SceneDefinition[] Scenes(ModelDocument document, bool prepareForExport, CancellationToken cancellationToken)
+    private static SceneDefinition[] Scenes(LegacyModelDocument document, bool prepareForExport, CancellationToken cancellationToken)
     {
         if (document.Scenes.Count > 0)
             return document.Scenes.Select(static scene => new SceneDefinition(scene.Name, scene.RootNodeIndices)).ToArray();
@@ -351,7 +351,7 @@ internal static class ModelNeutralSceneAdapter
     }
 
     /// <summary>Copies each encoded image under cancellation without retaining native decoder buffers.</summary>
-    private static SceneImage[] Images(ModelDocument document, CancellationToken cancellationToken)
+    private static SceneImage[] Images(LegacyModelDocument document, CancellationToken cancellationToken)
     {
         var images = new SceneImage[document.Textures.Count];
         for (var index = 0; index < images.Length; index++)
@@ -420,7 +420,7 @@ internal static class ModelNeutralSceneAdapter
     /// <remarks>The ASE writer starts playback at zero and ends at its last emitted pose key. Mesh-local times
     /// take precedence over the document fallback; neither the first key nor the scene's frame range shifts
     /// this interval. Channels hold their endpoint pose outside their own key domain.</remarks>
-    private static List<SceneMorphTrack> MorphTracks(ModelDocument document, List<SceneMesh> meshes, out float durationSeconds,
+    private static List<SceneMorphTrack> MorphTracks(LegacyModelDocument document, List<SceneMesh> meshes, out float durationSeconds,
         CancellationToken cancellationToken)
     {
         var tracks = new List<SceneMorphTrack>();
@@ -608,7 +608,7 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="prepareForExport">Whether standard channels use the legacy sorted, last-coincident-value export policy.</param>
     /// <param name="cancellationToken">Cancellation checked during channel and key traversal.</param>
     /// <returns>Independent clips preserving duplicate display names and exact target node indices.</returns>
-    private static List<SceneAnimation> SkeletalAnimations(ModelDocument document, bool prepareForExport,
+    private static List<SceneAnimation> SkeletalAnimations(LegacyModelDocument document, bool prepareForExport,
         CancellationToken cancellationToken)
     {
         var animations = new List<SceneAnimation>(document.SkeletalAnimations.Count);

@@ -153,9 +153,9 @@ public sealed class ModelNativePresentationTests
     }
 
     /// <summary>Builds one shared triangle with distinct world, inherited sky and camera-facing placements bearing identical labels.</summary>
-    private static ModelDocument Fixture()
+    private static LegacyModelDocument Fixture()
     {
-        var document = new ModelDocument { Name = "world", SourceKind = ModelSourceKind.Omt, SourceIdentity = "fixture:world" };
+        var document = new LegacyModelDocument { Name = "world", SourceKind = ModelSourceKind.Omt, SourceIdentity = "fixture:world" };
         document.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         var mesh = new ModelMesh { Name = "triangle" };
         mesh.Primitives.Add(new ModelPrimitive

@@ -208,7 +208,7 @@ public static class GrannyCommand
                         $"Model '{Path.GetFileName(file)}' is not a Granny 2 file.");
                 }
 
-                ModelDocument? document;
+                LegacyModelDocument? document;
                 if (Gr2Container.IsGranny2(data))
                 {
                     if (animate)
@@ -389,7 +389,7 @@ public static class GrannyCommand
         return new TextureExportCounts(exported, proprietaryBinkSkipped, unsupportedSkipped);
     }
 
-    private static bool HasAnimationChannels(ModelDocument document)
+    private static bool HasAnimationChannels(LegacyModelDocument document)
     {
         return document.SkeletalAnimations.Any(clip =>
             clip.Tracks.Any(track =>

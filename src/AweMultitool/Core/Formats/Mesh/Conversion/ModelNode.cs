@@ -15,7 +15,7 @@ public sealed class ModelNode
     public Matrix4x4? LegacyExportTransform { get; init; }
 
     /// <summary>
-    ///     The skin in <see cref="ModelDocument.Skins" /> that deforms this node's mesh, or
+    ///     The skin in <see cref="LegacyModelDocument.Skins" /> that deforms this node's mesh, or
     ///     <see langword="null" /> for rigid geometry.
     /// </summary>
     public int? SkinIndex { get; init; }

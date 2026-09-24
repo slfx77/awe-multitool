@@ -119,24 +119,24 @@ public sealed class SharedGltfClipExportTests
     /// <summary>Copies standard clips through the production export key policy without applying name coalescing.</summary>
     /// <param name="source">The test document retaining independent source clips.</param>
     /// <returns>Separate immutable normalized clips in source order.</returns>
-    private static List<SceneAnimation> Converted(ModelDocument source) => source.SkeletalAnimations.Select(clip =>
+    private static List<SceneAnimation> Converted(LegacyModelDocument source) => source.SkeletalAnimations.Select(clip =>
         new SceneAnimation(clip.Name, [], transformTracks: AweExportTransformTracks.Create(clip, TestContext.Current.CancellationToken),
             durationSeconds: clip.Duration)).ToList();
 
     /// <summary>Exports real binary glTF through the selected source's production route.</summary>
     /// <param name="source">A generic legacy or explicit Granny shared-export fixture.</param>
     /// <returns>The parsed emitted graph, including animation order and channel keys.</returns>
-    private static ModelRoot Export(ModelDocument source) =>
+    private static ModelRoot Export(LegacyModelDocument source) =>
         ModelRoot.ParseGLB(Assert.IsType<byte[]>(GltfModelExporter.BuildGlbBytes(source).GlbBytes));
 
     /// <summary>Creates overlapping names on different nodes/components and deliberately differs source order from toolkit order.</summary>
     /// <param name="kind">Generic forces the retained writer; Granny2 uses shared production admission.</param>
     /// <param name="morph">Whether to append a colliding document-wide morph clip.</param>
     /// <returns>A one-skin triangle with exact timestamps and optional independent morph animation.</returns>
-    private static ModelDocument Fixture(ModelSourceKind kind, bool morph = false)
+    private static LegacyModelDocument Fixture(ModelSourceKind kind, bool morph = false)
     {
         var original = NativeLegacyGlbFixture.MatrixAnimation();
-        var source = new ModelDocument { Name = "Duplicate clips", SourceKind = kind, SourceIdentity = "fixture:duplicate-clips",
+        var source = new LegacyModelDocument { Name = "Duplicate clips", SourceKind = kind, SourceIdentity = "fixture:duplicate-clips",
             Animation = morph ? new ModelMorphAnimation("move", [0, 1]) : null };
         source.Materials.AddRange(original.Materials);
         source.Meshes.AddRange(original.Meshes);

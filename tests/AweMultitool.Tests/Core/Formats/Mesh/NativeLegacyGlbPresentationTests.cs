@@ -33,7 +33,7 @@ public sealed class NativeLegacyGlbPresentationTests
             }
             else preparation = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity, token);
             Assert.Null(preparation.NativeUnsupportedReason);
-            var actual = Assert.IsType<SceneDocument>(preparation.SharedScene);
+            var actual = Assert.IsType<ModelDocument>(preparation.SharedScene);
             Assert.Equal(bytes, preparation.GetGlb(token).Glb);
             if (!throughFileBuilder) Assert.Same(bytes, preparation.GetGlb(token).Glb);
             Assert.Equal(throughFileBuilder ? path : source.SourceIdentity, actual.SourceIdentity);
@@ -66,7 +66,7 @@ public sealed class NativeLegacyGlbPresentationTests
         var token = TestContext.Current.CancellationToken;
         var preparation = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity, token);
         Assert.Null(preparation.NativeUnsupportedReason);
-        var actual = Assert.IsType<SceneDocument>(preparation.SharedScene);
+        var actual = Assert.IsType<ModelDocument>(preparation.SharedScene);
         Assert.Same(bytes, preparation.GetGlb(token).Glb);
         Assert.Equal(2, actual.Animations.Count);
         Assert.Single(actual.Skins);
@@ -153,7 +153,7 @@ public sealed class NativeLegacyGlbPresentationTests
     }
 
     /// <summary>Compares visibility and corrected geometry against direct native adaptation at forward, wrapped and backward times.</summary>
-    private static void ComparePresentationSamples(SceneDocument expected, SceneDocument actual, int[] nodes)
+    private static void ComparePresentationSamples(ModelDocument expected, ModelDocument actual, int[] nodes)
     {
         var token = TestContext.Current.CancellationToken;
         var expectedEvaluator = new ScenePoseEvaluator(expected, token);
@@ -188,7 +188,7 @@ public sealed class NativeLegacyGlbPresentationTests
     }
 
     /// <summary>Matches authored placement geometry and effect membership without using repeated display names as identities.</summary>
-    private static int[] MatchPlacements(SceneDocument expected, SceneDocument actual) => expected.Nodes.Select(reference =>
+    private static int[] MatchPlacements(ModelDocument expected, ModelDocument actual) => expected.Nodes.Select(reference =>
         Enumerable.Range(0, actual.Nodes.Count).Single(index =>
         {
             var candidate = actual.Nodes[index];
@@ -200,7 +200,7 @@ public sealed class NativeLegacyGlbPresentationTests
         })).ToArray();
 
     /// <summary>Resolves a material through its exact node placement, mesh and primitive indices.</summary>
-    private static SceneMaterial MaterialAt(SceneDocument scene, int node) =>
+    private static SceneMaterial MaterialAt(ModelDocument scene, int node) =>
         scene.Materials[scene.Meshes[scene.Nodes[node].MeshIndex!.Value].Primitives[0].MaterialIndex!.Value];
 
     /// <summary>Checks equivalent triangle geometry without assuming the writer retains vertex-buffer order.</summary>
@@ -217,17 +217,17 @@ public sealed class NativeLegacyGlbPresentationTests
     }
 
     /// <summary>Uses the existing source adapter as the behavior reference rather than reconstructing expected scene metadata.</summary>
-    private static SceneDocument Adapt(ModelDocument document)
+    private static ModelDocument Adapt(LegacyModelDocument document)
     {
         Assert.True(ModelNeutralSceneAdapter.TryAdaptForNative(document, out var scene, out var reason,
             TestContext.Current.CancellationToken), reason);
-        return Assert.IsType<SceneDocument>(scene);
+        return Assert.IsType<ModelDocument>(scene);
     }
 
     /// <summary>Exports real geometry and removes optional shared presentation and matrix metadata to retain coverage of older AWE files.</summary>
     /// <param name="document">The game model passed through the current production exporter.</param>
     /// <returns>A legacy-only presentation fixture with unchanged binary geometry and matrix accessors.</returns>
-    private static byte[] Export(ModelDocument document)
+    private static byte[] Export(LegacyModelDocument document)
     {
         var result = GltfModelExporter.BuildGlbBytes(document);
         Assert.NotNull(result.GlbBytes);

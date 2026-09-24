@@ -14,7 +14,7 @@ internal sealed class CaptureSceneBounds
     /// <param name="document">The admitted capture document.</param>
     /// <param name="sceneIndex">The selected scene whose pose will be measured.</param>
     /// <param name="cancellationToken">Cancellation checked during hierarchy traversal.</param>
-    internal CaptureSceneBounds(SceneDocument document, int sceneIndex, CancellationToken cancellationToken)
+    internal CaptureSceneBounds(ModelDocument document, int sceneIndex, CancellationToken cancellationToken)
     {
         _presentation = new ScenePresentationWorkspace(document, sceneIndex, cancellationToken);
         _rigidBounds = new Bounds3[document.Meshes.Count][];

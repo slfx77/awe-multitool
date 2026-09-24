@@ -14,7 +14,7 @@ internal static class AweExportGeometry
     /// <exception cref="InvalidDataException">A reachable primitive has incomplete triples or retained attributes are incomplete.</exception>
     /// <remarks>Native source admission does not apply this policy. Time is O(nodes + edges + indices + copied attributes),
     /// with proportional auxiliary storage. Unreachable meshes retain provenance rather than causing export failures.</remarks>
-    internal static ModelDocument Prepare(ModelDocument source, CancellationToken token)
+    internal static LegacyModelDocument Prepare(LegacyModelDocument source, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (!RequiresRecovery(source, token)) return source;
@@ -50,7 +50,7 @@ internal static class AweExportGeometry
         if (extras.ContainsKey("aweGeometryRecovery"))
             throw new InvalidDataException("Source metadata already declares AWE geometry recovery.");
         extras.Add("aweGeometryRecovery", new JsonObject { ["version"] = 1, ["meshes"] = metadata });
-        var result = new ModelDocument { Name = source.Name, SourceKind = source.SourceKind,
+        var result = new LegacyModelDocument { Name = source.Name, SourceKind = source.SourceKind,
             SourceIdentity = source.SourceIdentity, AnimationSourceIdentity = source.AnimationSourceIdentity,
             ExtrasJson = SceneJson.Serialize(extras), Animation = source.Animation, TriangleCount = source.TriangleCount,
             RequiresLegacyBindExport = source.RequiresLegacyBindExport };
@@ -82,7 +82,7 @@ internal static class AweExportGeometry
     /// <param name="source">The original mesh collection.</param>
     /// <param name="token">Cancellation during index scans.</param>
     /// <returns>Whether empty primitives or stale triangle references need normalization.</returns>
-    private static bool RequiresRecovery(ModelDocument source, CancellationToken token)
+    private static bool RequiresRecovery(LegacyModelDocument source, CancellationToken token)
     {
         foreach (var primitives in source.Meshes.Select(static mesh => mesh.Primitives))
         {
@@ -106,7 +106,7 @@ internal static class AweExportGeometry
     /// <param name="source">The original indexed hierarchy.</param>
     /// <param name="token">Cancellation during roots, nodes and edges.</param>
     /// <returns>One reachability flag per original mesh; repeated placements share geometry.</returns>
-    private static bool[] ReachableMeshes(ModelDocument source, CancellationToken token)
+    private static bool[] ReachableMeshes(LegacyModelDocument source, CancellationToken token)
     {
         var meshes = new bool[source.Meshes.Count];
         var visited = new bool[source.Nodes.Count];

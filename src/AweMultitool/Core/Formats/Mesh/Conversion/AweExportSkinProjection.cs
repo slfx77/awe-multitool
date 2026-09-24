@@ -19,7 +19,7 @@ internal static class AweExportSkinProjection
     /// targets; skinned variants omit morph targets as the historical skinned builder did. Complete source bindings,
     /// original skin metadata and native/file admission remain unchanged. The caller retains its existing attribute
     /// completeness and specialized-source admission checks before requesting this snapshot.</remarks>
-    internal static ModelDocument Prepare(ModelDocument source, CancellationToken cancellationToken, bool force = false,
+    internal static LegacyModelDocument Prepare(LegacyModelDocument source, CancellationToken cancellationToken, bool force = false,
         bool browserOutput = true)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -86,9 +86,9 @@ internal static class AweExportSkinProjection
     /// <summary>Copies document collections while borrowing source content that this projection never changes.</summary>
     /// <param name="source">The original document with complete hierarchy, animation and skin metadata.</param>
     /// <returns>A document retaining every source field except the separately populated meshes, nodes and extras.</returns>
-    private static ModelDocument Snapshot(ModelDocument source)
+    private static LegacyModelDocument Snapshot(LegacyModelDocument source)
     {
-        var result = new ModelDocument
+        var result = new LegacyModelDocument
         {
             Name = source.Name,
             SourceKind = source.SourceKind,
@@ -226,7 +226,7 @@ internal static class AweExportSkinProjection
     /// <param name="metadataName">The reserved projection identity for the requested output policy.</param>
     /// <returns>An owned JSON object containing every existing source property.</returns>
     /// <exception cref="InvalidDataException">The source metadata is not an object or already uses the reserved key.</exception>
-    private static JsonObject SourceExtras(ModelDocument source, string metadataName)
+    private static JsonObject SourceExtras(LegacyModelDocument source, string metadataName)
     {
         var extras = source.ExtrasJson is { } json
             ? JsonNode.Parse(json) as JsonObject ?? throw new InvalidDataException("Model source metadata must be an object.")

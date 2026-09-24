@@ -106,7 +106,7 @@ public sealed class AseNeutralSceneAdapterTests
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         Assert.Throws<OperationCanceledException>(() => AseNeutralSceneAdapter.TryAdapt(
-            new ModelDocument { Name = "generic" }, out _, out _, cancellation.Token));
+            new LegacyModelDocument { Name = "generic" }, out _, out _, cancellation.Token));
     }
 
     /// <summary>A class-table basename is retained as native metadata but cannot masquerade as an exact file identity.</summary>
@@ -120,9 +120,9 @@ public sealed class AseNeutralSceneAdapterTests
     }
 
     /// <summary>Builds explicit normalized ASE geometry with repeated names and mesh-local timing.</summary>
-    private static ModelDocument Fixture()
+    private static LegacyModelDocument Fixture()
     {
-        var document = new ModelDocument { Name = "same", SourceKind = ModelSourceKind.Ase, SourceIdentity = "fixture:ase" };
+        var document = new LegacyModelDocument { Name = "same", SourceKind = ModelSourceKind.Ase, SourceIdentity = "fixture:ase" };
         document.Materials.Add(new RenderMaterial { Name = "plain" });
         for (var mesh = 0; mesh < 2; mesh++)
         {

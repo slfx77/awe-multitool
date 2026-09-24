@@ -98,7 +98,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private bool _disposed;
     private SharedFolderBinding? _folder;
     private GrannyTextureLibrary? _grannyTextures;
-    private ModelDocument? _lastDocument;
+    private LegacyModelDocument? _lastDocument;
     private ModelPreviewPreparation? _lastPreparation;
     private ModelPreviewRequest? _lastDetailsRequest;
     private string _lastStem = "model";
@@ -114,7 +114,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private bool _selectingModelSource;
     private Task? _disposeTask;
     private bool _presentationActive = true;
-    private Func<ModelDocument, BrowserSnapshot?, long, Exception, Task>? _nativeFailureFallback;
+    private Func<LegacyModelDocument, BrowserSnapshot?, long, Exception, Task>? _nativeFailureFallback;
     private Func<Task>? _resumeBrowserPreview;
     private long _browserFallbackSerial;
     private bool _browserFallbackLoading;
@@ -1281,7 +1281,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <summary>Transfers one exact presenter failure to the current selection's tracked fallback callback.</summary>
     /// <param name="document">Original prepared model.</param><param name="snapshot">Original retained source.</param>
     /// <param name="request">Exact shared native request.</param><param name="failure">Observed presentation failure.</param>
-    private void OnNativePresentationFailed(ModelDocument document, BrowserSnapshot? snapshot, long request, Exception failure)
+    private void OnNativePresentationFailed(LegacyModelDocument document, BrowserSnapshot? snapshot, long request, Exception failure)
     {
         if (_disposed || _nativeFailureFallback is not { } fallback) return;
         var owner = Volatile.Read(ref _previewCts);
@@ -1526,7 +1526,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="snapshot">Its original optional browser source.</param>
     /// <param name="request">The adopted native request identity.</param>
     /// <param name="failure">The actual native render failure.</param>
-    private void OnSharedNativePresentationFailed(Slfx77.Multitool.Core.Models.SceneDocument scene,
+    private void OnSharedNativePresentationFailed(Slfx77.Multitool.Core.Models.ModelDocument scene,
         BrowserSnapshot? snapshot, long request, Exception failure)
     {
         if (_disposed || !ReferenceEquals(_lastPreparation?.SharedScene, scene) ||
@@ -1557,7 +1557,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="status">The original preview status authority retained through native fallback and inactive deferral.</param>
     private async Task HandleNativeFailureAsync(ModelPreviewPreparation result, ModelEntry entry, string path,
         CancellationTokenSource cts, BrowserSnapshot? snapshot, Task initialCompletion,
-        ModelDocument failedDocument, BrowserSnapshot? failedSource, long request, Exception failure,
+        LegacyModelDocument failedDocument, BrowserSnapshot? failedSource, long request, Exception failure,
         IWindowWorkflowServices status, CancellationToken token)
     {
         if (!IsCurrentPreparation(result, entry, cts, token, snapshot) ||

@@ -146,9 +146,9 @@ public sealed class GrnScaleShearAnimationTests
 
     /// <summary>Creates a TRS parent, raw child skin joint and a separately rooted skinned triangle.</summary>
     /// <returns>A complete unlit Granny model with identity bind transforms.</returns>
-    private static ModelDocument Document()
+    private static LegacyModelDocument Document()
     {
-        var document = new ModelDocument { Name = "scale", SourceKind = ModelSourceKind.Granny1 };
+        var document = new LegacyModelDocument { Name = "scale", SourceKind = ModelSourceKind.Granny1 };
         document.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         var parent = new ModelNode { Name = "bone0", LocalTrs = Rest[0] };
         parent.ChildNodeIndices.Add(1);

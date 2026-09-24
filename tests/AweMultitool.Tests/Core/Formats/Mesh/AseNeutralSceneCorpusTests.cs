@@ -88,9 +88,9 @@ public sealed class AseNeutralSceneCorpusTests(TestPaths paths)
     }
 
     /// <summary>Creates a native-path comparison document sharing stable source objects without modifying them.</summary>
-    private static ModelDocument NativeCopy(ModelDocument source)
+    private static LegacyModelDocument NativeCopy(LegacyModelDocument source)
     {
-        var copy = new ModelDocument { Name = source.Name, Animation = source.Animation, TriangleCount = source.TriangleCount };
+        var copy = new LegacyModelDocument { Name = source.Name, Animation = source.Animation, TriangleCount = source.TriangleCount };
         copy.Scenes.AddRange(source.Scenes);
         copy.Nodes.AddRange(source.Nodes);
         copy.Meshes.AddRange(source.Meshes);

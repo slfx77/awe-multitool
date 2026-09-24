@@ -175,9 +175,9 @@ public sealed class Gr2TextureMipTests
     }
 
     /// <summary>Creates one admitted unlit textured triangle with no application or GPU dependencies.</summary>
-    private static ModelDocument Model(ModelTexture texture, bool repeat)
+    private static LegacyModelDocument Model(ModelTexture texture, bool repeat)
     {
-        var model = new ModelDocument { Name = "mip fixture", SourceKind = ModelSourceKind.Granny2 };
+        var model = new LegacyModelDocument { Name = "mip fixture", SourceKind = ModelSourceKind.Granny2 };
         model.Textures.Add(texture);
         model.Materials.Add(new RenderMaterial { Name = "authored", Unlit = true, TextureIndex = 0, RepeatTexture = repeat });
         var mesh = new ModelMesh { Name = "triangle" };

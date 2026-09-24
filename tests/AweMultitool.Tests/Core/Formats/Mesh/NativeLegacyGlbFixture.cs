@@ -8,9 +8,9 @@ internal static class NativeLegacyGlbFixture
 {
     /// <summary>Creates a gray world triangle and overlapping red/green sprite frames with a one-second authored period.</summary>
     /// <returns>A source document usable by portable tests and the existing reflected consumer fixture helper.</returns>
-    internal static ModelDocument Effects()
+    internal static LegacyModelDocument Effects()
     {
-        var document = new ModelDocument { Name = "Legacy effects", SourceKind = ModelSourceKind.Omt,
+        var document = new LegacyModelDocument { Name = "Legacy effects", SourceKind = ModelSourceKind.Omt,
             SourceIdentity = "fixture:legacy-effects" };
         document.Materials.Add(new RenderMaterial { Name = "world", BaseColor = new Vector4(.15f, .15f, .15f, 1),
             Unlit = true, DoubleSided = true });
@@ -42,9 +42,9 @@ internal static class NativeLegacyGlbFixture
     /// <summary>Creates one child-weighted triangle with both a combined TRS/matrix clip and a matrix-only next-key clip.</summary>
     /// <param name="sourceKind">The explicit export routing policy; the geometry and authored controls stay identical.</param>
     /// <returns>Full shear controls and authored endpoint policies that ordinary TRS import cannot reconstruct.</returns>
-    internal static ModelDocument MatrixAnimation(ModelSourceKind sourceKind = ModelSourceKind.Granny2)
+    internal static LegacyModelDocument MatrixAnimation(ModelSourceKind sourceKind = ModelSourceKind.Granny2)
     {
-        var document = new ModelDocument { Name = "Legacy matrix", SourceKind = sourceKind,
+        var document = new LegacyModelDocument { Name = "Legacy matrix", SourceKind = sourceKind,
             SourceIdentity = "fixture:legacy-matrix" };
         document.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true, DoubleSided = true });
         document.Meshes.Add(Triangle(0, skinned: true));

@@ -67,7 +67,7 @@ public sealed class SharedGltfEffectExportTests
         var prepared = ModelPreviewPreparation.FromGlb(bytes, document.Name, document.SourceIdentity,
             TestContext.Current.CancellationToken);
         Assert.Null(prepared.NativeUnsupportedReason);
-        var scene = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var scene = Assert.IsType<ModelDocument>(prepared.SharedScene);
         var ordinaryImage = scene.Images[scene.Materials[0].Texture!.Value.ImageIndex];
         AssertPixels(ordinaryImage.CopyContent(), 2, new Rgba32(0x11, 0x33, 0x22, 7));
         AssertPixels(Assert.Single(ordinaryImage.MipLevels).CopyContent(), 1, new Rgba32(0xa1, 0x22, 0x44, 251));
@@ -177,7 +177,7 @@ public sealed class SharedGltfEffectExportTests
         var partial = Rewrite(bytes, root => root["nodes"]![3]!["extras"]!.AsObject().Remove("billboard"));
         var prepared = ModelPreviewPreparation.FromGlb(partial, "partial", null, TestContext.Current.CancellationToken);
         Assert.Null(prepared.NativeUnsupportedReason);
-        var scene = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var scene = Assert.IsType<ModelDocument>(prepared.SharedScene);
         var presentation = scene.Nodes[3].Presentation!;
         Assert.Equal(SceneBillboardMode.CameraPlane, presentation.Billboard);
         Assert.Equal("7", presentation.Flipbook!.GroupIdentity);
@@ -189,7 +189,7 @@ public sealed class SharedGltfEffectExportTests
     }
 
     /// <summary>Checks both protocols against the exact source slots, including fractional source-millisecond periods.</summary>
-    private static void AssertMetadata(ModelDocument document, ModelRoot graph, bool disk)
+    private static void AssertMetadata(LegacyModelDocument document, ModelRoot graph, bool disk)
     {
         var marker = graph.Extras!["multitoolSceneSource"]!;
         Assert.Equal(document.SourceIdentity, marker["identity"]!.GetValue<string>());
@@ -249,14 +249,14 @@ public sealed class SharedGltfEffectExportTests
     }
 
     /// <summary>Samples rest, forward, wrapped and backward clocks and compares posed geometry before and after camera presentation.</summary>
-    private static void AssertReopenedPresentation(ModelDocument document, byte[] bytes, bool disk)
+    private static void AssertReopenedPresentation(LegacyModelDocument document, byte[] bytes, bool disk)
     {
         var token = TestContext.Current.CancellationToken;
         Assert.True(ModelNeutralSceneAdapter.TryAdaptForNative(document, out var expected, out var reason, token), reason);
         var prepared = ModelPreviewPreparation.FromGlb(bytes, document.Name, document.SourceIdentity, token);
         Assert.Null(prepared.NativeUnsupportedReason);
         Assert.Same(bytes, prepared.GetGlb(token).Glb);
-        var actual = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var actual = Assert.IsType<ModelDocument>(prepared.SharedScene);
         Assert.Equal(expected!.Nodes.Count, actual.Nodes.Count);
         Assert.Equal(expected.Skins.Count, actual.Skins.Count);
         var clip = Assert.Single(actual.Animations);
@@ -325,7 +325,7 @@ public sealed class SharedGltfEffectExportTests
     }
 
     /// <summary>Uses the actual application entry points and reads committed disk bytes before fixture cleanup.</summary>
-    private static byte[] Export(ModelDocument document, bool disk, int triangles)
+    private static byte[] Export(LegacyModelDocument document, bool disk, int triangles)
     {
         if (!disk)
         {
@@ -340,10 +340,10 @@ public sealed class SharedGltfEffectExportTests
     }
 
     /// <summary>Reuses the real consumer fixture with an explicit producer and exact fractional source period.</summary>
-    private static ModelDocument Effects(ModelSourceKind kind, float periodMs = 1000)
+    private static LegacyModelDocument Effects(ModelSourceKind kind, float periodMs = 1000)
     {
         var fixture = NativeLegacyGlbFixture.Effects();
-        var document = new ModelDocument
+        var document = new LegacyModelDocument
         {
             Name = fixture.Name, SourceKind = kind, SourceIdentity = fixture.SourceIdentity,
             AnimationSourceIdentity = "fixture:effect-animation"

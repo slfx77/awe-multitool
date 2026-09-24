@@ -39,7 +39,7 @@ public sealed class NativeGlbPreparationTests
         Assert.Equal(1, prepared.Triangles);
         Assert.Equal(bytes, prepared.GetGlb(token).Glb);
         Assert.Equal(SHA256.HashData(bytes), prepared.SourceGlbSha256.ToArray());
-        var scene = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var scene = Assert.IsType<ModelDocument>(prepared.SharedScene);
         Assert.Equal(path, scene.SourceIdentity);
         var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
         Assert.Equal(SceneNormalMode.Flat, primitive.NormalMode);
@@ -86,7 +86,7 @@ public sealed class NativeGlbPreparationTests
         const string identity = "fixture:standalone-atoms.glb";
         var prepared = ModelPreviewPreparation.FromGlb(bytes, source.Name, identity, token);
         Assert.Null(prepared.NativeUnsupportedReason);
-        var scene = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var scene = Assert.IsType<ModelDocument>(prepared.SharedScene);
         Assert.Equal(identity, scene.SourceIdentity);
         Assert.Same(bytes, prepared.GetGlb(token).Glb);
         Assert.True(NativeGlbAdmission.TryAdmit(scene, null, true, out var reason, token), reason);
@@ -235,7 +235,7 @@ public sealed class NativeGlbPreparationTests
     /// <returns>Self-contained original GLB bytes with no external resources.</returns>
     private static byte[] Fixture()
     {
-        var document = new ModelDocument { Name = "GLB fixture", SourceKind = ModelSourceKind.Granny2 };
+        var document = new LegacyModelDocument { Name = "GLB fixture", SourceKind = ModelSourceKind.Granny2 };
         document.Materials.Add(new RenderMaterial { Name = "unlit", Unlit = true });
         var mesh = new ModelMesh { Name = "triangle" };
         mesh.Primitives.Add(new ModelPrimitive

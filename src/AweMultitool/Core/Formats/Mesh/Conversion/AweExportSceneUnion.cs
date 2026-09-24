@@ -14,7 +14,7 @@ internal static class AweExportSceneUnion
     /// <exception cref="NotSupportedException">A visible skin or matrix animation depends on nodes absent from the union.</exception>
     /// <remarks>Native source adaptation does not call this method. Traversal costs O(V + E + R) time and
     /// O(V + E + R) auxiliary space for nodes, edges, roots and preserved metadata; encoded content is reused.</remarks>
-    internal static SceneDocument Prepare(SceneDocument source, bool normalizeImplicitScene, CancellationToken cancellationToken)
+    internal static ModelDocument Prepare(ModelDocument source, bool normalizeImplicitScene, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (source.Scenes.Count <= 1 && !normalizeImplicitScene) return source;
@@ -88,7 +88,7 @@ internal static class AweExportSceneUnion
         {
             ["version"] = 1, ["sourceScenes"] = sourceScenes, ["sourceChildren"] = changedEdges
         } };
-        return new SceneDocument(source.SourceFormat, source.Name,
+        return new ModelDocument(source.SourceFormat, source.Name,
             [new SceneDefinition(source.Name, roots, SceneJson.Serialize(unionMetadata))], nodes, source.Meshes,
             source.Materials, source.Images, source.Samplers, source.Animations, sourceIdentity: source.SourceIdentity,
             extrasJson: source.ExtrasJson, skins: source.Skins, diagnostics: source.Diagnostics);
@@ -100,7 +100,7 @@ internal static class AweExportSceneUnion
     /// <param name="visited">Global first-visit state shared by all roots.</param>
     /// <param name="children">Accepted edges, excluding repeated, cyclic and invalid references as in the legacy walk.</param>
     /// <param name="cancellationToken">Cancellation observed at each edge.</param>
-    private static void Visit(SceneDocument source, int root, bool[] visited, List<int>[] children,
+    private static void Visit(ModelDocument source, int root, bool[] visited, List<int>[] children,
         CancellationToken cancellationToken)
     {
         var pending = new Stack<(int Node, int NextChild)>();
@@ -124,7 +124,7 @@ internal static class AweExportSceneUnion
     /// <param name="source">The source palettes and animation targets.</param>
     /// <param name="visible">Nodes reached by the ordered union, before visiting unused islands.</param>
     /// <param name="cancellationToken">Cancellation observed during dependency scans.</param>
-    private static void RequireVisibleDependencies(SceneDocument source, bool[] visible, CancellationToken cancellationToken)
+    private static void RequireVisibleDependencies(ModelDocument source, bool[] visible, CancellationToken cancellationToken)
     {
         var hasGeometry = false;
         for (var index = 0; index < source.Nodes.Count; index++)

@@ -5,7 +5,7 @@ namespace AweMultitool.Core.Formats.Level;
 /// <summary>Outcome of assembling one level, including what could not be resolved.</summary>
 public sealed class LevelAssemblyResult
 {
-    public required ModelDocument Document { get; init; }
+    public required LegacyModelDocument Document { get; init; }
 
     /// <summary>The explicit scenario that supplied the entity population, when any.</summary>
     public LevelScenario? Scenario { get; init; }

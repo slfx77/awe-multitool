@@ -147,7 +147,7 @@ public sealed class SharedGltfClipIdentityExportTests
     /// <summary>Creates two clips sharing their name and target but supplying independently observable motion.</summary>
     /// <param name="extended">Whether the moving joint is the fifth influence or an ordinary four-slot target.</param>
     /// <returns>A source with two independently indexed, identically named standard clips.</returns>
-    private static ModelDocument DuplicateStandardClips(bool extended)
+    private static LegacyModelDocument DuplicateStandardClips(bool extended)
     {
         var source = SharedGltfExportTests.FullInfluenceSkin(ModelSourceKind.Granny1, 5, false);
         var first = source.SkeletalAnimations[0];
@@ -168,7 +168,7 @@ public sealed class SharedGltfClipIdentityExportTests
 
     /// <summary>Retains the fixture's authored four-slot projection as its complete source binding.</summary>
     /// <param name="source">The owned fixture whose complete influence extension is removed.</param>
-    private static void UseFourInfluences(ModelDocument source)
+    private static void UseFourInfluences(LegacyModelDocument source)
     {
         var original = source.Meshes[0].Primitives[0];
         source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = original.Name,
@@ -180,7 +180,7 @@ public sealed class SharedGltfClipIdentityExportTests
     /// <param name="source">Original vertex positions, never normalized by the expected-value calculation.</param>
     /// <param name="scene">The direct or reopened native scene.</param>
     /// <param name="extended">Whether the fifth or ordinary second joint supplies motion.</param>
-    private static void AssertStandardPoses(ModelDocument source, SceneDocument scene, bool extended)
+    private static void AssertStandardPoses(LegacyModelDocument source, ModelDocument scene, bool extended)
     {
         var token = TestContext.Current.CancellationToken;
         Assert.Equal(2, scene.Animations.Count);
@@ -202,7 +202,7 @@ public sealed class SharedGltfClipIdentityExportTests
     /// <param name="source">The source model with a single skinned primitive.</param>
     /// <param name="pose">The evaluated native workspace.</param>
     /// <param name="expectedY">The independently computed vertical skin displacement.</param>
-    private static void AssertPoints(ModelDocument source, ScenePoseWorkspace pose, float expectedY)
+    private static void AssertPoints(LegacyModelDocument source, ScenePoseWorkspace pose, float expectedY)
     {
         var positions = pose.GetWorldPositions(0).Span;
         var vertices = source.Meshes[0].Primitives[0].Vertices;
@@ -219,10 +219,10 @@ public sealed class SharedGltfClipIdentityExportTests
     /// <param name="source">The source identity and display name.</param>
     /// <param name="bytes">The actual native file bytes.</param>
     /// <returns>The admitted native scene with retained indexed animation identities.</returns>
-    private static SceneDocument Reopen(ModelDocument source, byte[] bytes)
+    private static ModelDocument Reopen(LegacyModelDocument source, byte[] bytes)
     {
         var prepared = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity, TestContext.Current.CancellationToken);
         Assert.Null(prepared.NativeUnsupportedReason);
-        return Assert.IsType<SceneDocument>(prepared.SharedScene);
+        return Assert.IsType<ModelDocument>(prepared.SharedScene);
     }
 }

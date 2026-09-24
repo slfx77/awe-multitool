@@ -16,14 +16,14 @@ internal sealed class GrnPortraitBinding
         "Bip01 L Clavicle", "Bip01 R Clavicle", "Bip01 L UpperArm", "Bip01 R UpperArm"
     ];
 
-    private readonly SceneDocument _scene;
+    private readonly ModelDocument _scene;
     private readonly Dictionary<string, int> _joints;
 
     /// <summary>Retains privately resolved semantic indices and their exact immutable scene.</summary>
     /// <param name="scene">The normalized document whose indices are used by this binding.</param>
     /// <param name="joints">Privately owned authored-name to joint-node mapping.</param>
     /// <param name="regionNodes">Privately owned facial/head and selected shoulder joint indices used for framing.</param>
-    private GrnPortraitBinding(SceneDocument scene, Dictionary<string, int> joints, int[] regionNodes)
+    private GrnPortraitBinding(ModelDocument scene, Dictionary<string, int> joints, int[] regionNodes)
     {
         _scene = scene;
         _joints = joints;
@@ -40,7 +40,7 @@ internal sealed class GrnPortraitBinding
     /// <returns>A binding for the complete supported anatomy, or null when the source has no such semantic metadata.</returns>
     /// <exception cref="InvalidDataException">Present names are malformed or ambiguous, the hierarchy contradicts them,
     /// or the normalized scene does not retain the model's indexed hierarchy and skin.</exception>
-    internal static GrnPortraitBinding? TryCreate(ModelDocument model, SceneDocument scene)
+    internal static GrnPortraitBinding? TryCreate(LegacyModelDocument model, ModelDocument scene)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(scene);
@@ -120,7 +120,7 @@ internal sealed class GrnPortraitBinding
     /// <summary>Verifies that the shared adapter preserved every index and hierarchy edge required by the source skin.</summary>
     /// <param name="model">The source model.</param><param name="scene">The candidate normalized scene.</param>
     /// <exception cref="InvalidDataException">The scene's hierarchy or skin does not correspond to the model.</exception>
-    private static void ValidateCorrespondence(ModelDocument model, SceneDocument scene)
+    private static void ValidateCorrespondence(LegacyModelDocument model, ModelDocument scene)
     {
         var skin = model.Skins[0];
         if (scene.Skins.Count != 1 || scene.Nodes.Count != model.Nodes.Count ||
@@ -138,7 +138,7 @@ internal sealed class GrnPortraitBinding
     /// <param name="scene">The normalized scene.</param>
     /// <returns>One parent index per node, with minus one for roots.</returns>
     /// <exception cref="InvalidDataException">The hierarchy is not a valid forest.</exception>
-    private static int[] Parents(SceneDocument scene)
+    private static int[] Parents(ModelDocument scene)
     {
         var parents = new int[scene.Nodes.Count];
         Array.Fill(parents, -1);

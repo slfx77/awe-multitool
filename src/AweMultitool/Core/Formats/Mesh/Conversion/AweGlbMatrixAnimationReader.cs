@@ -16,7 +16,7 @@ internal static class AweGlbMatrixAnimationReader
     /// <exception cref="NotSupportedException">The protocol revision or sidecar buffer representation is unsupported.</exception>
     /// <remarks>The caller converts matrix-target nodes to exact raw-matrix nodes and runs SceneValidation after assembling
     /// its node/material adapters. Keys are absolute authored local matrices; no bind or first-key rebasing occurs.</remarks>
-    internal static IReadOnlyList<SceneAnimation> Read(SceneDocument imported, JsonElement root,
+    internal static IReadOnlyList<SceneAnimation> Read(ModelDocument imported, JsonElement root,
         ReadOnlyMemory<byte> completeGlb, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(imported);

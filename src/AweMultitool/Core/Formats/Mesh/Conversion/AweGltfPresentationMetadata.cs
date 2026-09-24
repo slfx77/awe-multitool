@@ -15,7 +15,7 @@ internal static class AweGltfPresentationMetadata
     /// <param name="retainAdditive">Whether preview materials retain native additive blending rather than a baked disk fallback.</param>
     /// <param name="cancellationToken">Cancellation observed for each source node and material.</param>
     /// <exception cref="InvalidDataException">Source identities do not match the graph, an effect is unknown, or a reserved tag collides.</exception>
-    internal static void Apply(ModelRoot graph, ModelDocument source, bool retainAdditive,
+    internal static void Apply(ModelRoot graph, LegacyModelDocument source, bool retainAdditive,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(graph);

@@ -85,7 +85,7 @@ public sealed class ModelExportOperationTests
     {
         using var fixture = new ModelExportTestDirectory();
         var interchange = await AweOperations.ExportModelAsync(
-            new ModelExportRequest(new ModelDocument { Name = "empty" }, fixture.Root, "empty"), TestContext.Current.CancellationToken);
+            new ModelExportRequest(new LegacyModelDocument { Name = "empty" }, fixture.Root, "empty"), TestContext.Current.CancellationToken);
         var viewer = await AweOperations.ExportModelAsync(
             new ModelExportRequest(new ModelPreviewPreparation(null, 1), fixture.Root, "empty"), TestContext.Current.CancellationToken);
         Assert.Equal(new ModelExportResult(null, 0), interchange);
@@ -159,7 +159,7 @@ public sealed class ModelExportOperationTests
     }
 
     /// <summary>Builds the committed synthetic ASE through the production parser.</summary>
-    private static ModelDocument Model() => AseSceneBuilder.Build(AseParser.ParseFile(SourcePath()));
+    private static LegacyModelDocument Model() => AseSceneBuilder.Build(AseParser.ParseFile(SourcePath()));
 
     /// <summary>Locates the committed synthetic source without relying on private corpora.</summary>
     private static string SourcePath() => Path.Combine(AppContext.BaseDirectory, "Fixtures", "native-unlit-placements.ase");

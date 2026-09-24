@@ -120,7 +120,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     /// <param name="reason">The existing import, pose or material limitation, without translating or replacing its text.</param>
     /// <param name="token">Cancellation during normalized conversion and material/pose admission.</param>
     /// <returns>The original imported scene or faithfully adapted application scene; null means unsupported content.</returns>
-    private static SceneDocument? Admit(ModelPreviewPreparation prepared, out int sceneIndex, out string? reason,
+    private static ModelDocument? Admit(ModelPreviewPreparation prepared, out int sceneIndex, out string? reason,
         CancellationToken token)
     {
         if (!NativeModelThumbnailAdmission.TryAdmit(prepared, out var scene, out sceneIndex, out reason, token)) return null;
@@ -143,7 +143,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     /// <param name="sceneIndex">The exact default ordinal selected by thumbnail admission.</param>
     /// <param name="token">The linked source/capture cancellation token.</param>
     /// <returns>An input transferring its lease to the native owner after successful construction.</returns>
-    private async Task<NativeSceneInput> AcquireAsync(SceneDocument scene, int sceneIndex, CancellationToken token)
+    private async Task<NativeSceneInput> AcquireAsync(ModelDocument scene, int sceneIndex, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         BrowserLease? lease = null;
@@ -171,7 +171,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     /// <param name="idle">Whether the single prepared clip has a verified idle registration.</param>
     /// <param name="portrait">An optional source-resolved facial and shoulder binding for that exact scene.</param>
     /// <returns>The complete versioned pixel recipe, with explicit native payload limits.</returns>
-    private static NativeSceneCaptureRequest CreateCaptureRequest(int pixels, SceneDocument scene, bool idle,
+    private static NativeSceneCaptureRequest CreateCaptureRequest(int pixels, ModelDocument scene, bool idle,
         GrnPortraitBinding? portrait)
     {
         if (idle && scene.Animations.Count != 1)

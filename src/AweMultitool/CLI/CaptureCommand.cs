@@ -301,7 +301,7 @@ public static class CaptureCommand
 
         if (renderer != WebRenderer)
         {
-            SceneDocument? scene;
+            ModelDocument? scene;
             string? reason;
             bool admitted;
             if (source.Document is { } document)
@@ -546,8 +546,8 @@ public static class CaptureCommand
     /// <param name="SharedScene">The directly imported GLB scene, without an application model round trip.</param>
     /// <param name="NativeUnsupportedReason">An explicit importer capability requiring the original-byte viewer.</param>
     private sealed record CaptureSource(
-        ModelDocument? Document, byte[]? Glb, bool IsLevel, string Detail, string? Error = null,
-        SceneDocument? SharedScene = null, string? NativeUnsupportedReason = null);
+        LegacyModelDocument? Document, byte[]? Glb, bool IsLevel, string Detail, string? Error = null,
+        ModelDocument? SharedScene = null, string? NativeUnsupportedReason = null);
 
     private static CaptureSource Failure(string error, bool isLevel = false) => new(null, null, isLevel, "", error);
 
@@ -659,7 +659,7 @@ public static class CaptureCommand
             $"{assembly.SpriteCount} sprite(s), {assembly.MeshCount} entity mesh(es){sky}");
     }
 
-    private static CaptureSource Model(string input, ModelDocument document)
+    private static CaptureSource Model(string input, LegacyModelDocument document)
     {
         var triangles = TriangleCount(document);
         return triangles == 0
@@ -667,7 +667,7 @@ public static class CaptureCommand
             : new CaptureSource(document, null, false, $"{Path.GetFileName(input)}: {triangles:N0} triangles");
     }
 
-    private static int TriangleCount(ModelDocument document) =>
+    private static int TriangleCount(LegacyModelDocument document) =>
         document.Meshes.Sum(static mesh => mesh.Primitives.Sum(static primitive => primitive.TriangleCount));
 #endif
 

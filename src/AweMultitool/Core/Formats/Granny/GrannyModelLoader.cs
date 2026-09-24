@@ -28,7 +28,7 @@ public static class GrannyModelLoader
     /// <param name="modelPath">The exact model to parse.</param>
     /// <param name="content">Optional fingerprint of the exact model, animation and companion reads.</param>
     /// <param name="cancellationToken">Cancellation supplied to Granny 2 model and authored texture preparation.</param>
-    public static ModelDocument? Load(
+    public static LegacyModelDocument? Load(
         string modelPath,
         bool animateOwnAnimation = false,
         string? animationPath = null, SourceReadFingerprint? content = null, CancellationToken cancellationToken = default)
@@ -48,7 +48,7 @@ public static class GrannyModelLoader
     /// <param name="animationPath">Explicit same-generation Granny animation path, or null for the base pose.</param>
     /// <param name="content">Optional exact-read fingerprint shared with the texture resolver.</param>
     /// <param name="cancellationToken">Cancellation supplied to Granny 2 model and authored texture preparation.</param>
-    public static ModelDocument? Load(
+    public static LegacyModelDocument? Load(
         string modelPath,
         GrannyTextureLibrary textureLibrary,
         bool animateOwnAnimation = false,
@@ -176,7 +176,7 @@ public static class GrannyModelLoader
     /// <param name="content">Optional same-read fingerprint.</param>
     /// <param name="cancellationToken">Cancellation supplied to Granny 2 model and authored texture preparation.</param>
     /// <returns>The existing composed model, or null when no renderable model is available.</returns>
-    private static ModelDocument? BuildAnimatedGranny2(
+    private static LegacyModelDocument? BuildAnimatedGranny2(
         Gr2TypeTree modelTree,
         string modelPath,
         string modelName,
@@ -234,7 +234,7 @@ public static class GrannyModelLoader
         }
     }
 
-    private static bool HasAnimationChannels(ModelDocument document)
+    private static bool HasAnimationChannels(LegacyModelDocument document)
     {
         return document.SkeletalAnimations.Any(clip =>
             clip.Tracks.Any(track =>

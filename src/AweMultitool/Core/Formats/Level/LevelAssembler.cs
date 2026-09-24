@@ -270,7 +270,7 @@ public static class LevelAssembler
     ///     runtime; <see cref="GamClassTable" /> carries the daytime default.
     /// </remarks>
     private static string? AddSky(
-        string omtPath, string levelStem, ModelDocument document, List<string> warnings, CancellationToken cancellationToken)
+        string omtPath, string levelStem, LegacyModelDocument document, List<string> warnings, CancellationToken cancellationToken)
     {
         var skyName = GamClassTable.ForFile(omtPath).SkyFor(levelStem);
         if (skyName is null)
@@ -285,7 +285,7 @@ public static class LevelAssembler
             return null;
         }
 
-        ModelDocument skyDocument;
+        LegacyModelDocument skyDocument;
         try
         {
             using var source = OmSceneSource.Open(skyPath, cancellationToken: cancellationToken);
@@ -324,7 +324,7 @@ public static class LevelAssembler
     ///     Every index is rebased. Materials and mesh records are cloned so the source remains a stable
     ///     template that can be instantiated repeatedly without mutation.
     /// </remarks>
-    private static MeshTemplate MergeDocument(ModelDocument target, ModelDocument source)
+    private static MeshTemplate MergeDocument(LegacyModelDocument target, LegacyModelDocument source)
     {
         if (source.Skins.Count > 0)
         {
@@ -405,7 +405,7 @@ public static class LevelAssembler
     }
 
     /// <summary>Preflights graph/index invariants before a target document is mutated.</summary>
-    private static void ValidateSkinnedSource(ModelDocument source)
+    private static void ValidateSkinnedSource(LegacyModelDocument source)
     {
         for (var nodeIndex = 0; nodeIndex < source.Nodes.Count; nodeIndex++)
         {
@@ -461,7 +461,7 @@ public static class LevelAssembler
         }
     }
 
-    private static List<int> SourceRoots(ModelDocument source)
+    private static List<int> SourceRoots(LegacyModelDocument source)
     {
         if (source.Scenes.Count > 0)
         {
@@ -482,7 +482,7 @@ public static class LevelAssembler
     ///     retain their complete graph.
     /// </remarks>
     private static void Flatten(
-        ModelDocument source, int nodeIndex, Matrix4x4 inherited, int meshOffset, List<TemplateNode> template)
+        LegacyModelDocument source, int nodeIndex, Matrix4x4 inherited, int meshOffset, List<TemplateNode> template)
     {
         var node = source.Nodes[nodeIndex];
         var transform = node.Transform * inherited;
@@ -549,12 +549,12 @@ public static class LevelAssembler
     /// </summary>
     private sealed class MeshTemplate(
         IReadOnlyList<TemplateNode> rigidNodes,
-        ModelDocument? skinnedSource,
+        LegacyModelDocument? skinnedSource,
         int meshOffset)
     {
         public IReadOnlyList<TemplateNode> RigidNodes { get; } = rigidNodes;
 
-        public ModelDocument? SkinnedSource { get; } = skinnedSource;
+        public LegacyModelDocument? SkinnedSource { get; } = skinnedSource;
 
         public int MeshOffset { get; } = meshOffset;
 
@@ -573,7 +573,7 @@ public static class LevelAssembler
     ///     Places an entity's visible body: a sprite billboard when the object declares one, and a 3D
     ///     mesh otherwise — resolved through properties first and the class table second.
     /// </summary>
-    private sealed class EntityPlacer(string omtPath, ModelDocument document, LevelAssemblyOptions options,
+    private sealed class EntityPlacer(string omtPath, LegacyModelDocument document, LevelAssemblyOptions options,
         OmSceneSource primarySource, CancellationToken cancellationToken) : IDisposable
     {
         /// <summary>
@@ -1272,7 +1272,7 @@ public static class LevelAssembler
             return bottom;
         }
 
-        private static Matrix4x4[] SourceWorldTransforms(ModelDocument source)
+        private static Matrix4x4[] SourceWorldTransforms(LegacyModelDocument source)
         {
             var world = new Matrix4x4[source.Nodes.Count];
             var state = new byte[source.Nodes.Count];
@@ -1561,7 +1561,7 @@ public static class LevelAssembler
             {
                 var container = LoadDatabase(database);
                 if (container is null) return null;
-                ModelDocument shapeDocument;
+                LegacyModelDocument shapeDocument;
                 if (chunkId < 0)
                 {
                     // No compiled-in id means the class shows the whole container (the camel, the

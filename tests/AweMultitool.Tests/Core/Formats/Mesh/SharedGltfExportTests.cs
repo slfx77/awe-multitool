@@ -248,7 +248,7 @@ public sealed class SharedGltfExportTests
 
         var prepared = ModelPreviewPreparation.FromGlb(bytes, document.Name, document.SourceIdentity, token);
         Assert.Null(prepared.NativeUnsupportedReason);
-        var reopened = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var reopened = Assert.IsType<ModelDocument>(prepared.SharedScene);
         Assert.Equal(sets * 4, reopened.Meshes[0].Primitives[0].SkinInfluences!.InfluencesPerVertex);
         Assert.Equal(matrixAnimation ? 1 : 0, Assert.Single(reopened.Animations).MatrixTracks.Count);
         var evaluator = new ScenePoseEvaluator(reopened, token);
@@ -281,13 +281,13 @@ public sealed class SharedGltfExportTests
     /// <param name="document">The source model whose data must remain intact.</param>
     /// <param name="bytes">The actual viewer or disk-export bytes.</param>
     /// <param name="animated">Whether the source contains a standard skeletal clip.</param>
-    private static void AssertPoses(ModelDocument document, byte[] bytes, bool animated)
+    private static void AssertPoses(LegacyModelDocument document, byte[] bytes, bool animated)
     {
         var token = TestContext.Current.CancellationToken;
         Assert.True(ModelNeutralSceneAdapter.TryAdapt(document, out var expected, out var reason, token), reason);
         var prepared = ModelPreviewPreparation.FromGlb(bytes, document.Name, document.SourceIdentity, token);
         Assert.Null(prepared.NativeUnsupportedReason);
-        var actual = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var actual = Assert.IsType<ModelDocument>(prepared.SharedScene);
         var expectedEvaluator = new ScenePoseEvaluator(expected!, token);
         var actualEvaluator = new ScenePoseEvaluator(actual, token);
         var expectedPose = expectedEvaluator.CreateWorkspace(0, token);
@@ -319,9 +319,9 @@ public sealed class SharedGltfExportTests
     /// <summary>Creates one indexed triangle reused by two identically named nodes under a translated parent.</summary>
     /// <param name="kind">The explicit reader family.</param>
     /// <returns>An owned single-scene model with stable source provenance.</returns>
-    private static ModelDocument Rigid(ModelSourceKind kind)
+    private static LegacyModelDocument Rigid(ModelSourceKind kind)
     {
-        var document = new ModelDocument { Name = "instances", SourceKind = kind, SourceIdentity = "fixture:instances" };
+        var document = new LegacyModelDocument { Name = "instances", SourceKind = kind, SourceIdentity = "fixture:instances" };
         document.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         var mesh = new ModelMesh { Name = "triangle" };
         mesh.Primitives.Add(new ModelPrimitive
@@ -348,7 +348,7 @@ public sealed class SharedGltfExportTests
     /// <summary>Creates two joints, a two-influence mesh and a standard translation clip with authored inverse binds.</summary>
     /// <param name="kind">The explicit Granny producer.</param>
     /// <returns>An owned skeletal model for production export.</returns>
-    private static ModelDocument Skinned(ModelSourceKind kind)
+    private static LegacyModelDocument Skinned(ModelSourceKind kind)
     {
         var document = Rigid(kind);
         document.Nodes.Clear();
@@ -374,7 +374,7 @@ public sealed class SharedGltfExportTests
     /// <param name="influenceCount">Five or ten positive normalized influences.</param>
     /// <param name="matrixAnimation">Whether the final joint retains a raw-matrix channel instead of standard translation.</param>
     /// <returns>A single skinned triangle with a deliberately distinct legacy four-slot projection.</returns>
-    internal static ModelDocument FullInfluenceSkin(ModelSourceKind kind, int influenceCount, bool matrixAnimation)
+    internal static LegacyModelDocument FullInfluenceSkin(ModelSourceKind kind, int influenceCount, bool matrixAnimation)
     {
         var document = Skinned(kind);
         var lastNode = influenceCount;

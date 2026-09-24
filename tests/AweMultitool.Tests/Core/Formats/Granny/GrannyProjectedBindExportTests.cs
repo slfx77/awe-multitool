@@ -45,7 +45,7 @@ public sealed class GrannyProjectedBindExportTests
                 graph.Extras?["aweGrannyUnresolvedBind"]));
             var reopened = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity, token);
             Assert.Null(reopened.NativeUnsupportedReason);
-            Assert.IsType<SceneDocument>(reopened.SharedScene);
+            Assert.IsType<ModelDocument>(reopened.SharedScene);
         }
         Assert.Equal(1, browser.Triangles);
         Assert.Equal(1, saved.Triangles);
@@ -162,17 +162,17 @@ public sealed class GrannyProjectedBindExportTests
 
     /// <summary>Builds actual reflected reader output with a singular parent bind and the existing child-animation fixture.</summary>
     /// <returns>The unmodified source model, including recorded unresolved binds and explicit historical overrides.</returns>
-    private static ModelDocument Source()
+    private static LegacyModelDocument Source()
     {
         var model = Gr2BindShearFixture.Create(skinned: true, Matrix4x4.Identity, singularBind: true);
         var animation = Gr2TypeTree.Parse(Gr2Container.Parse(Gr2MultiClipFixture.Create(), "projected-bind-animation.gr2"));
-        return Assert.IsType<ModelDocument>(Gr2ModelBuilder.Build(model, animation, "projected-bind",
+        return Assert.IsType<LegacyModelDocument>(Gr2ModelBuilder.Build(model, animation, "projected-bind",
             cancellationToken: TestContext.Current.CancellationToken));
     }
 
     /// <summary>Extends the parsed fixture with five positive influences while retaining the original unresolved parent and child binds.</summary>
     /// <param name="source">The privately owned fixture being extended before preview preparation.</param>
-    private static void AddCompleteInfluences(ModelDocument source)
+    private static void AddCompleteInfluences(LegacyModelDocument source)
     {
         var skin = Assert.Single(source.Skins);
         var joints = skin.JointNodeIndices.ToList();

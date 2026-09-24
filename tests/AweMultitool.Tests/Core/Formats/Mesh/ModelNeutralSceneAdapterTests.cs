@@ -20,7 +20,7 @@ public sealed class ModelNeutralSceneAdapterTests
     public void SelectedNativeSceneDoesNotChangeExportUnion()
     {
         var token = TestContext.Current.CancellationToken;
-        var document = new ModelDocument { Name = "scenes", SourceKind = ModelSourceKind.Granny2 };
+        var document = new LegacyModelDocument { Name = "scenes", SourceKind = ModelSourceKind.Granny2 };
         document.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         document.Meshes.Add(Mesh());
         document.Nodes.Add(new ModelNode { Name = "same", MeshIndex = 0, Transform = Matrix4x4.CreateTranslation(-4, 0, 0) });
@@ -161,7 +161,7 @@ public sealed class ModelNeutralSceneAdapterTests
     public void GrannyMatrixTimingAndTrsHierarchyArePreserved(ModelKeyframeInterpolation sourcePolicy,
         SceneMatrixInterpolation expectedPolicy, float shearAtZero)
     {
-        var document = new ModelDocument { Name = "matrix", SourceKind = ModelSourceKind.Granny2 };
+        var document = new LegacyModelDocument { Name = "matrix", SourceKind = ModelSourceKind.Granny2 };
         document.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         document.Meshes.Add(Mesh());
         var trs = new ModelTrs(new Vector3(2, 0, 0), Quaternion.Identity, Vector3.One);
@@ -218,9 +218,9 @@ public sealed class ModelNeutralSceneAdapterTests
     /// <summary>Creates five exact joint placements, a shared translated parent and an independently placed skinned mesh.</summary>
     /// <param name="binding">The binding repeated for each triangle vertex.</param>
     /// <returns>A complete unlit Granny model whose first vertex has an analytically known deformation.</returns>
-    private static ModelDocument Skinned(ModelVertexSkin binding)
+    private static LegacyModelDocument Skinned(ModelVertexSkin binding)
     {
-        var document = new ModelDocument
+        var document = new LegacyModelDocument
         {
             Name = "skin", SourceKind = ModelSourceKind.Granny1,
             SourceIdentity = "fixture:model", AnimationSourceIdentity = "fixture:animation"

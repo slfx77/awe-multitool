@@ -24,7 +24,7 @@ public static class Gr2ModelBuilder
     /// <param name="sourceIdentity">Optional exact identity supplied by the source owner.</param>
     /// <param name="cancellationToken">Cancellation between models and throughout embedded texture decoding.</param>
     /// <returns>The converted model, or null when no renderable meshes exist.</returns>
-    public static ModelDocument? Build(
+    public static LegacyModelDocument? Build(
         Gr2TypeTree tree,
         string name,
         Func<string, ModelTexture?>? resolveTexture = null,
@@ -48,7 +48,7 @@ public static class Gr2ModelBuilder
     /// <param name="animationSourceIdentity">Optional exact identity of the selected animation source.</param>
     /// <param name="cancellationToken">Cancellation between models and throughout embedded texture decoding.</param>
     /// <returns>The converted model and matched channels, or null when no renderable meshes exist.</returns>
-    public static ModelDocument? Build(
+    public static LegacyModelDocument? Build(
         Gr2TypeTree modelTree,
         Gr2TypeTree animationTree,
         string name,
@@ -68,7 +68,7 @@ public static class Gr2ModelBuilder
     }
 
     /// <summary>Test seam for already validated semantic animation records.</summary>
-    internal static ModelDocument? Build(
+    internal static LegacyModelDocument? Build(
         Gr2TypeTree modelTree,
         IReadOnlyList<Gr2AnimationClip> sourceAnimations,
         string name)
@@ -86,7 +86,7 @@ public static class Gr2ModelBuilder
     /// <param name="animationSourceIdentity">Exact selected animation identity, when available.</param>
     /// <param name="cancellationToken">Cancellation between models and throughout embedded texture decoding.</param>
     /// <returns>The normalized model or null without renderable geometry.</returns>
-    private static ModelDocument? BuildCore(
+    private static LegacyModelDocument? BuildCore(
         Gr2TypeTree tree,
         string name,
         Func<string, ModelTexture?>? resolveTexture,
@@ -111,7 +111,7 @@ public static class Gr2ModelBuilder
             return null;
         }
 
-        var document = new ModelDocument
+        var document = new LegacyModelDocument
         {
             Name = name, SourceKind = ModelSourceKind.Granny2, SourceIdentity = sourceIdentity,
             AnimationSourceIdentity = animationSourceIdentity
@@ -1463,7 +1463,7 @@ public static class Gr2ModelBuilder
 
     private sealed class BuildContext(
         Gr2TypeTree tree,
-        ModelDocument document,
+        LegacyModelDocument document,
         Func<string, ModelTexture?>? externalTexture,
         Func<Gr2Object, string, ModelTexture?>? proprietaryTexture,
         IReadOnlyList<Gr2AnimationClip>? sourceAnimations, CancellationToken cancellationToken)
@@ -1480,7 +1480,7 @@ public static class Gr2ModelBuilder
 
         public Gr2TypeTree Tree { get; } = tree;
 
-        public ModelDocument Document { get; } = document;
+        public LegacyModelDocument Document { get; } = document;
 
         public IReadOnlyList<Gr2AnimationClip> SourceAnimations { get; } =
             sourceAnimations ?? [];

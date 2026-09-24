@@ -3,7 +3,7 @@ using AweMultitool.Core.Formats.Mesh.Conversion;
 
 namespace AweMultitool.Core.Formats.Mesh.Ase;
 
-/// <summary>Turns a parsed <c>.ASE</c> scene into a <see cref="ModelDocument" />.</summary>
+/// <summary>Turns a parsed <c>.ASE</c> scene into a <see cref="LegacyModelDocument" />.</summary>
 /// <remarks>
 ///     Each geometry object becomes one mesh built from its first frame. Later frames share the
 ///     topology and differ only in vertex positions, so they are carried as morph targets rather than
@@ -16,12 +16,12 @@ public static class AseSceneBuilder
     ///     A textured file of the same topology to borrow texture coordinates and materials from. The
     ///     game's animation files carry neither; see <see cref="AseCompanionIndex" />.
     /// </param>
-    public static ModelDocument Build(
+    public static LegacyModelDocument Build(
         AseScene scene, GameTextureLibrary? textures = null, AseScene? donor = null)
     {
         ArgumentNullException.ThrowIfNull(scene);
 
-        var document = new ModelDocument
+        var document = new LegacyModelDocument
         {
             Name = scene.Name,
             SourceKind = ModelSourceKind.Ase,
@@ -332,7 +332,7 @@ public static class AseSceneBuilder
         AseScene scene,
         AseGeometryObject obj,
         (AseScene Scene, AseGeometryObject Object)? surface,
-        ModelDocument document,
+        LegacyModelDocument document,
         GameTextureLibrary? textures,
         Dictionary<string, int> materialCache)
     {
@@ -610,7 +610,7 @@ public static class AseSceneBuilder
         AseMaterial? material,
         bool hasTexCoords,
         bool doubleSided,
-        ModelDocument document,
+        LegacyModelDocument document,
         GameTextureLibrary? textures,
         Dictionary<string, int> cache)
     {

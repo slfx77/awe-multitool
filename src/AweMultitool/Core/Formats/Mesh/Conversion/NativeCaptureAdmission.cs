@@ -14,8 +14,8 @@ internal static class NativeCaptureAdmission
     /// <param name="reason">An explicit unsupported capability or stale source identity.</param>
     /// <param name="cancellationToken">Cancellation checked during source adaptation.</param>
     /// <returns>Whether the selected native viewport can be replayed with its original scene and animation indices.</returns>
-    internal static bool TryAdapt(ModelDocument document, SceneCaptureState state,
-        [NotNullWhen(true)] out SceneDocument? scene, out string? reason, CancellationToken cancellationToken)
+    internal static bool TryAdapt(LegacyModelDocument document, SceneCaptureState state,
+        [NotNullWhen(true)] out ModelDocument? scene, out string? reason, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (!NativeModelPreviewAdmission.TryAdapt(document, state.SceneIndex, out scene, out reason, cancellationToken)) return false;
@@ -31,7 +31,7 @@ internal static class NativeCaptureAdmission
     /// <param name="reason">The capability requiring the retained web capture, or null on success.</param>
     /// <param name="cancellationToken">Cancellation checked during admission and adaptation.</param>
     /// <returns>Whether native capture can preserve every supported source clip.</returns>
-    internal static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
+    internal static bool TryAdapt(LegacyModelDocument document, [NotNullWhen(true)] out ModelDocument? scene,
         out string? reason, CancellationToken cancellationToken)
     {
         if (!NativeModelPreviewAdmission.TryAdapt(document, out scene, out reason, cancellationToken)) return false;
@@ -53,7 +53,7 @@ internal static class NativeCaptureAdmission
     /// <param name="scene">The complete adopted source document.</param>
     /// <param name="state">The validated portable viewport state.</param>
     /// <returns>A diagnostic for an invalid identity, otherwise null.</returns>
-    internal static string? ValidateState(SceneDocument scene, SceneCaptureState state)
+    internal static string? ValidateState(ModelDocument scene, SceneCaptureState state)
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(state);

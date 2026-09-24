@@ -136,7 +136,7 @@ public sealed class ModelDetailsPresentationTests
     [Fact]
     public void DirectGlbPreservesImportedFactsAndNativeFailureReason()
     {
-        var model = new ModelDocument { Name = "triangle", SourceKind = ModelSourceKind.Ase };
+        var model = new LegacyModelDocument { Name = "triangle", SourceKind = ModelSourceKind.Ase };
         model.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         var mesh = new ModelMesh { Name = "triangle" };
         mesh.Primitives.Add(new ModelPrimitive
@@ -178,7 +178,7 @@ public sealed class ModelDetailsPresentationTests
     /// <returns>A source-independent preparation containing only the facts under test.</returns>
     private static ModelPreviewPreparation Preparation(string? animationSource = null, bool textured = false, int frames = 7)
     {
-        var document = new ModelDocument { Name = "body", SourceKind = ModelSourceKind.Granny1,
+        var document = new LegacyModelDocument { Name = "body", SourceKind = ModelSourceKind.Granny1,
             AnimationSourceIdentity = animationSource, TriangleCount = 1234 };
         document.Skins.Add(new ModelSkin { Name = "skin", JointNodeIndices = [0, 1, 2],
             InverseBindMatrices = [Matrix4x4.Identity, Matrix4x4.Identity, Matrix4x4.Identity] });

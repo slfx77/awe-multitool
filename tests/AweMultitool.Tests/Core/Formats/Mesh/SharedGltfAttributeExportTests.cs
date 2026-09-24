@@ -226,7 +226,7 @@ public sealed class SharedGltfAttributeExportTests
     }
 
     /// <summary>Encodes the actual generated file path and requires explicit shared/defaulting provenance.</summary>
-    private static byte[] Export(ModelDocument source)
+    private static byte[] Export(LegacyModelDocument source)
     {
         var result = GltfModelExporter.BuildExportGlbBytes(source, TestContext.Current.CancellationToken);
         Assert.Equal(1, result.Triangles);
@@ -246,9 +246,9 @@ public sealed class SharedGltfAttributeExportTests
     }
 
     /// <summary>Forces the unchanged toolkit route through an otherwise identical model with a generic producer.</summary>
-    private static byte[] ExportLegacy(ModelDocument source)
+    private static byte[] ExportLegacy(LegacyModelDocument source)
     {
-        var legacy = new ModelDocument { Name = source.Name, SourceKind = ModelSourceKind.Generic,
+        var legacy = new LegacyModelDocument { Name = source.Name, SourceKind = ModelSourceKind.Generic,
             SourceIdentity = source.SourceIdentity, Animation = source.Animation, ExtrasJson = source.ExtrasJson };
         legacy.Meshes.AddRange(source.Meshes);
         legacy.Nodes.AddRange(source.Nodes);
@@ -264,10 +264,10 @@ public sealed class SharedGltfAttributeExportTests
     }
 
     /// <summary>Checks source admission before and after export without prescribing whether strict validation throws or reports rejection.</summary>
-    private static void AssertNativeRejects(ModelDocument source)
+    private static void AssertNativeRejects(LegacyModelDocument source)
     {
         var admitted = false;
-        SceneDocument? scene = null;
+        ModelDocument? scene = null;
         string? reason = null;
         var failure = Record.Exception(() => admitted = ModelNeutralSceneAdapter.TryAdaptForNative(source,
             out scene, out reason, TestContext.Current.CancellationToken));
@@ -323,7 +323,7 @@ public sealed class SharedGltfAttributeExportTests
         var token = TestContext.Current.CancellationToken;
         var reopened = ModelPreviewPreparation.FromGlb(bytes, "attributes", "fixture:attributes", token);
         Assert.Null(reopened.NativeUnsupportedReason);
-        var scene = Assert.IsType<SceneDocument>(reopened.SharedScene);
+        var scene = Assert.IsType<ModelDocument>(reopened.SharedScene);
         var animation = Assert.Single(scene.Animations.Select(static (animation, index) => (animation, index)),
             item => item.animation.Name == clip).index;
         var evaluator = new ScenePoseEvaluator(scene, token);
@@ -343,9 +343,9 @@ public sealed class SharedGltfAttributeExportTests
     private static MeshPrimitive Primitive(ModelRoot graph) => Assert.Single(Assert.Single(graph.LogicalMeshes).Primitives);
 
     /// <summary>Creates one translated triangle with explicit pose timing and an intentionally irregular delta domain.</summary>
-    private static ModelDocument Morph(Vector3[] deltas)
+    private static LegacyModelDocument Morph(Vector3[] deltas)
     {
-        var source = new ModelDocument { Name = "attributes", SourceKind = ModelSourceKind.Omt,
+        var source = new LegacyModelDocument { Name = "attributes", SourceKind = ModelSourceKind.Omt,
             SourceIdentity = "fixture:attributes", ExtrasJson = "{\"fixtureMarker\":\"attributes\"}" };
         source.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         var mesh = new ModelMesh { Name = "triangle", FrameTimes = MorphTimes };
@@ -361,7 +361,7 @@ public sealed class SharedGltfAttributeExportTests
     }
 
     /// <summary>Creates two translated joints whose retained row moves independently of palette-zero defaults.</summary>
-    private static ModelDocument Skin(bool nullBindings)
+    private static LegacyModelDocument Skin(bool nullBindings)
     {
         var source = Morph([]);
         var primitive = source.Meshes[0].Primitives[0];
@@ -388,7 +388,7 @@ public sealed class SharedGltfAttributeExportTests
     private static ModelVertex Vertex(Vector3 position) => new(position, Vector3.UnitZ, Vector4.One, Vector2.Zero);
 
     /// <summary>Replaces only a fixture's skin domain while preserving its original vertex and index arrays.</summary>
-    private static void Replace(ModelDocument source, IReadOnlyList<ModelVertexSkin> skin)
+    private static void Replace(LegacyModelDocument source, IReadOnlyList<ModelVertexSkin> skin)
     {
         var primitive = source.Meshes[0].Primitives[0];
         source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = primitive.Name, MaterialIndex = primitive.MaterialIndex,
@@ -396,7 +396,7 @@ public sealed class SharedGltfAttributeExportTests
     }
 
     /// <summary>Captures source references and values so export cannot silently normalize the retained native document.</summary>
-    private static Action Snapshot(ModelDocument source)
+    private static Action Snapshot(LegacyModelDocument source)
     {
         var mesh = source.Meshes[0];
         var primitive = mesh.Primitives[0];

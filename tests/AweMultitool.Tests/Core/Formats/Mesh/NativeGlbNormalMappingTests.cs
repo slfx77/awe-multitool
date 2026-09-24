@@ -44,7 +44,7 @@ public sealed class NativeGlbNormalMappingTests
         Assert.Equal(bytes, prepared.GetGlb(token).Glb);
         Assert.Equal(bytes, prepared.GetExportGlb(token).Glb);
         Assert.Equal(SHA256.HashData(bytes), prepared.SourceGlbSha256.ToArray());
-        var scene = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var scene = Assert.IsType<ModelDocument>(prepared.SharedScene);
         Assert.Equal(path, scene.SourceIdentity);
         Assert.True(NativeGlbAdmission.TryAdmit(scene, null, true, out var reason, token), reason);
         AssertNormalMapping(scene);
@@ -71,7 +71,7 @@ public sealed class NativeGlbNormalMappingTests
         else
         {
             var prepared = ModelPreviewBuilder.Prepare(source, cancellationToken: token);
-            AssertNormalMapping(Assert.IsType<SceneDocument>(prepared.SharedScene));
+            AssertNormalMapping(Assert.IsType<ModelDocument>(prepared.SharedScene));
             request = new ModelExportRequest(prepared, destination, "selected");
             await File.WriteAllBytesAsync(path, new byte[] { 1, 2, 3 }, token);
         }
@@ -84,7 +84,7 @@ public sealed class NativeGlbNormalMappingTests
         Assert.Equal(bytes, exported);
         var inspected = ModelPreviewPreparation.FromGlb(exported, "exported selection", result.OutputPath, token);
         Assert.Null(inspected.NativeUnsupportedReason);
-        var scene = Assert.IsType<SceneDocument>(inspected.SharedScene);
+        var scene = Assert.IsType<ModelDocument>(inspected.SharedScene);
         AssertNormalMapping(scene);
         AssertAnimation(scene, token);
         Assert.Single(Directory.GetFiles(destination));
@@ -92,7 +92,7 @@ public sealed class NativeGlbNormalMappingTests
 
     /// <summary>Checks the actual imported normal channel and geometry rather than display labels or export syntax.</summary>
     /// <param name="scene">The application's imported shared scene.</param>
-    private static void AssertNormalMapping(SceneDocument scene)
+    private static void AssertNormalMapping(ModelDocument scene)
     {
         var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
         Assert.Null(primitive.Tangents);
@@ -116,7 +116,7 @@ public sealed class NativeGlbNormalMappingTests
     /// <summary>Samples the retained clip to prove the imported normal-mapped geometry remains animated.</summary>
     /// <param name="scene">The exact prepared document.</param>
     /// <param name="cancellationToken">The current test lifetime.</param>
-    private static void AssertAnimation(SceneDocument scene, CancellationToken cancellationToken)
+    private static void AssertAnimation(ModelDocument scene, CancellationToken cancellationToken)
     {
         var animation = Assert.Single(scene.Animations);
         Assert.Equal(2f, animation.DurationSeconds);

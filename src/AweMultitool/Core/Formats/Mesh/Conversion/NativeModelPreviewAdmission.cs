@@ -29,7 +29,7 @@ internal static class NativeModelPreviewAdmission
     /// <param name="reason">An explicit fallback reason, or null when admitted.</param>
     /// <param name="cancellationToken">Cancellation checked before admission and during the existing adapter.</param>
     /// <returns>Whether this document can be submitted to native preparation; device and resource admission remain separate.</returns>
-    internal static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
+    internal static bool TryAdapt(LegacyModelDocument document, [NotNullWhen(true)] out ModelDocument? scene,
         out string? reason, CancellationToken cancellationToken) =>
         TryAdaptCore(document, null, out scene, out reason, cancellationToken);
 
@@ -43,7 +43,7 @@ internal static class NativeModelPreviewAdmission
     /// <remarks>This opt-in does not change legacy automatic capture or export scene-union policy.
     /// Later selections can admit and measure the retained shared document without converting again.</remarks>
     /// <exception cref="OperationCanceledException">Admission or conversion is canceled.</exception>
-    internal static bool TryAdapt(ModelDocument document, int sceneIndex, [NotNullWhen(true)] out SceneDocument? scene,
+    internal static bool TryAdapt(LegacyModelDocument document, int sceneIndex, [NotNullWhen(true)] out ModelDocument? scene,
         out string? reason, CancellationToken cancellationToken) =>
         TryAdaptCore(document, sceneIndex, out scene, out reason, cancellationToken);
 
@@ -54,7 +54,7 @@ internal static class NativeModelPreviewAdmission
     /// <param name="reason">The unsupported behavior or selection on failure.</param>
     /// <param name="cancellationToken">Cancellation checked before policy evaluation and throughout conversion.</param>
     /// <returns>Whether the source and requested presentation are supported.</returns>
-    private static bool TryAdaptCore(ModelDocument document, int? sceneIndex, [NotNullWhen(true)] out SceneDocument? scene,
+    private static bool TryAdaptCore(LegacyModelDocument document, int? sceneIndex, [NotNullWhen(true)] out ModelDocument? scene,
         out string? reason, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -98,7 +98,7 @@ internal static class NativeModelPreviewAdmission
     /// <remarks>Ordinary geometry retains priority. Standalone effect bounds cover every authored flipbook frame
     /// and billboard rotation; sky geometry and unrelated scenes never supply a framing target.</remarks>
     /// <exception cref="InvalidDataException">The selected scene contains no drawable indexed geometry.</exception>
-    internal static Bounds3 Measure(SceneDocument scene, CancellationToken cancellationToken)
+    internal static Bounds3 Measure(ModelDocument scene, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scene);
         return Measure(scene, scene.DefaultSceneIndex, cancellationToken);
@@ -113,7 +113,7 @@ internal static class NativeModelPreviewAdmission
     /// <exception cref="ArgumentOutOfRangeException">The requested scene index does not exist.</exception>
     /// <exception cref="InvalidDataException">The source is malformed or the selected scene has no frameable indexed geometry.</exception>
     /// <exception cref="OperationCanceledException">Measurement is canceled.</exception>
-    internal static Bounds3 Measure(SceneDocument scene, int sceneIndex, CancellationToken cancellationToken)
+    internal static Bounds3 Measure(ModelDocument scene, int sceneIndex, CancellationToken cancellationToken)
     {
         var evaluator = new ScenePoseEvaluator(scene, cancellationToken);
         if ((uint)sceneIndex >= (uint)scene.Scenes.Count)

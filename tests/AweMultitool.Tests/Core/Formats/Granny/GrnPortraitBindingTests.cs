@@ -128,20 +128,20 @@ public sealed class GrnPortraitBindingTests(TestPaths paths)
     /// <summary>Loads only the explicitly named known pair from the existing external corpus.</summary>
     /// <param name="actor">The verified actor prefix.</param>
     /// <returns>The prepared original model with its separately authored idle animation.</returns>
-    private ModelDocument Load(string actor)
+    private LegacyModelDocument Load(string actor)
     {
         var build = paths.Build(AweGame.JimmyVsNegatron);
         Assert.SkipUnless(build is not null, "Jimmy versus Negatron is not staged.");
         var model = build!.File($"grn/{actor}base.grn");
         var idle = build.File($"grn/{actor}idle.grn");
         Assert.SkipUnless(model is not null && idle is not null, $"The {actor} portrait fixtures are unavailable.");
-        return Assert.IsType<ModelDocument>(GrannyModelLoader.Load(model!, animationPath: idle));
+        return Assert.IsType<LegacyModelDocument>(GrannyModelLoader.Load(model!, animationPath: idle));
     }
 
     /// <summary>Adopts the prepared document through production portable native admission.</summary>
     /// <param name="model">The original prepared model.</param>
     /// <returns>A new immutable normalized scene.</returns>
-    private static SceneDocument Normalize(ModelDocument model)
+    private static ModelDocument Normalize(LegacyModelDocument model)
     {
         Assert.True(NativeModelPreviewAdmission.TryAdapt(model, out var scene, out var reason,
             TestContext.Current.CancellationToken), reason);
@@ -150,7 +150,7 @@ public sealed class GrnPortraitBindingTests(TestPaths paths)
 
     /// <summary>Changes only optional semantic metadata to test absent and ambiguous bindings against unchanged geometry.</summary>
     /// <param name="model">The private test model.</param><param name="names">The replacement metadata.</param>
-    private static void ReplaceNames(ModelDocument model, IReadOnlyList<string>? names)
+    private static void ReplaceNames(LegacyModelDocument model, IReadOnlyList<string>? names)
     {
         var old = model.Skins[0];
         model.Skins[0] = new ModelSkin

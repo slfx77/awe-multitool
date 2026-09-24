@@ -277,7 +277,7 @@ public sealed class OmSceneSourceTests
     /// <summary>Compares complete rigid OMT scene data and rejects unexpected animation or skin channels on either path.</summary>
     /// <param name="expected">The existing span conversion result.</param>
     /// <param name="actual">The source-retaining stream conversion result.</param>
-    private static void AssertDocumentsEqual(ModelDocument expected, ModelDocument actual)
+    private static void AssertDocumentsEqual(LegacyModelDocument expected, LegacyModelDocument actual)
     {
         Assert.Equal(expected.Name, actual.Name);
         Assert.Equal(expected.SourceKind, actual.SourceKind);

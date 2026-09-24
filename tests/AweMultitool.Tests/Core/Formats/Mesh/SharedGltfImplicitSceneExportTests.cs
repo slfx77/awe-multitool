@@ -173,7 +173,7 @@ public sealed class SharedGltfImplicitSceneExportTests
     /// <param name="fallback">The expected implicit-root policy recorded in source-scene metadata.</param>
     /// <param name="transforms">The original local matrices captured before export.</param>
     /// <returns>The parsed graph for additional topology assertions.</returns>
-    private static ModelRoot AssertGraph(ModelDocument source, byte[] bytes, string fallback, IReadOnlyList<Matrix4x4> transforms)
+    private static ModelRoot AssertGraph(LegacyModelDocument source, byte[] bytes, string fallback, IReadOnlyList<Matrix4x4> transforms)
     {
         var graph = ModelRoot.ParseGLB(bytes);
         Assert.NotNull(graph.Extras?["multitoolSceneSource"]);
@@ -188,11 +188,11 @@ public sealed class SharedGltfImplicitSceneExportTests
     /// <summary>Adapts the original source through the strict native path without export traversal normalization.</summary>
     /// <param name="source">The unchanged source with no explicit scenes.</param>
     /// <returns>The admitted native scene retaining its topological hierarchy.</returns>
-    private static SceneDocument Native(ModelDocument source)
+    private static ModelDocument Native(LegacyModelDocument source)
     {
         Assert.True(ModelNeutralSceneAdapter.TryAdaptForNative(source, out var scene, out var reason,
             TestContext.Current.CancellationToken), reason);
-        var native = Assert.IsType<SceneDocument>(scene);
+        var native = Assert.IsType<ModelDocument>(scene);
         Assert.Null(Assert.Single(native.Scenes).ExtrasJson);
         return native;
     }
@@ -201,11 +201,11 @@ public sealed class SharedGltfImplicitSceneExportTests
     /// <param name="source">The identity of the exported source.</param>
     /// <param name="bytes">Actual encoded output bytes.</param>
     /// <returns>The native shared scene admitted without a compatibility fallback.</returns>
-    private static SceneDocument Reopen(ModelDocument source, byte[] bytes)
+    private static ModelDocument Reopen(LegacyModelDocument source, byte[] bytes)
     {
         var prepared = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity, TestContext.Current.CancellationToken);
         Assert.Null(prepared.NativeUnsupportedReason);
-        return Assert.IsType<SceneDocument>(prepared.SharedScene);
+        return Assert.IsType<ModelDocument>(prepared.SharedScene);
     }
 
     /// <summary>Checks every triangle vertex against an independent translation at rest or at an absolute animation time.</summary>
@@ -213,7 +213,7 @@ public sealed class SharedGltfImplicitSceneExportTests
     /// <param name="nodeIndex">The original mesh placement index.</param>
     /// <param name="translation">The independently expected world-space shift.</param>
     /// <param name="time">An optional absolute clip time; null selects rest pose.</param>
-    private static void AssertVertices(SceneDocument scene, int nodeIndex, Vector3 translation, float? time = null)
+    private static void AssertVertices(ModelDocument scene, int nodeIndex, Vector3 translation, float? time = null)
     {
         var token = TestContext.Current.CancellationToken;
         var evaluator = new ScenePoseEvaluator(scene, token);
@@ -230,7 +230,7 @@ public sealed class SharedGltfImplicitSceneExportTests
     /// <summary>Requires implicit scenes, original local transforms and triangle buffers to remain untouched.</summary>
     /// <param name="source">The application model after export and native adaptation.</param>
     /// <param name="transforms">Original local matrices captured before either operation.</param>
-    private static void AssertSourceUnchanged(ModelDocument source, IReadOnlyList<Matrix4x4> transforms)
+    private static void AssertSourceUnchanged(LegacyModelDocument source, IReadOnlyList<Matrix4x4> transforms)
     {
         Assert.Empty(source.Scenes);
         Assert.Equal(transforms, source.Nodes.Select(static node => node.Transform));
@@ -242,9 +242,9 @@ public sealed class SharedGltfImplicitSceneExportTests
     /// <summary>Creates one shared triangle with caller-specified source node order and no explicit scene.</summary>
     /// <param name="nodes">The original indexed node array.</param>
     /// <returns>An owned rigid OMT fixture.</returns>
-    private static ModelDocument Rigid(params ModelNode[] nodes)
+    private static LegacyModelDocument Rigid(params ModelNode[] nodes)
     {
-        var source = new ModelDocument { Name = "implicit scene", SourceKind = ModelSourceKind.Omt,
+        var source = new LegacyModelDocument { Name = "implicit scene", SourceKind = ModelSourceKind.Omt,
             SourceIdentity = "fixture:implicit-scene" };
         source.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         var mesh = new ModelMesh { Name = "triangle" };

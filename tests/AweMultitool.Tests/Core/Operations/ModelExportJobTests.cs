@@ -124,7 +124,7 @@ public sealed class ModelExportJobTests
 
     /// <summary>Builds the existing committed synthetic source through the production ASE parser.</summary>
     /// <returns>The same small model used by the export operation parity tests.</returns>
-    private static ModelDocument Model() => AseSceneBuilder.Build(AseParser.ParseFile(
+    private static LegacyModelDocument Model() => AseSceneBuilder.Build(AseParser.ParseFile(
         Path.Combine(AppContext.BaseDirectory, "Fixtures", "native-unlit-placements.ase")));
 
     /// <summary>Creates valid GLB bytes using the maintained writer rather than a header-only imitation.</summary>

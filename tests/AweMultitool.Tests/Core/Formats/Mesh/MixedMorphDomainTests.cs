@@ -120,7 +120,7 @@ public sealed class MixedMorphDomainTests
         var prepared = ModelPreviewPreparation.FromGlb(bytes, document.Name, document.SourceIdentity,
             TestContext.Current.CancellationToken);
         Assert.Null(prepared.NativeUnsupportedReason);
-        var restored = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var restored = Assert.IsType<ModelDocument>(prepared.SharedScene);
         foreach (var primitive in Assert.Single(restored.Meshes).Primitives)
         {
             var materialIndex = Assert.IsType<int>(primitive.MaterialIndex);
@@ -228,7 +228,7 @@ public sealed class MixedMorphDomainTests
     }
 
     /// <summary>Checks analytically specified key, intermediate and backwards-seek poses for every original vertex and placement.</summary>
-    private static void AssertAnalyticalPoses(SceneDocument scene)
+    private static void AssertAnalyticalPoses(ModelDocument scene)
     {
         var token = TestContext.Current.CancellationToken;
         var evaluator = new ScenePoseEvaluator(scene, token);
@@ -292,7 +292,7 @@ public sealed class MixedMorphDomainTests
     }
 
     /// <summary>Uses actual application entry points, including committed interchange output.</summary>
-    private static byte[] Export(ModelDocument document, string route)
+    private static byte[] Export(LegacyModelDocument document, string route)
     {
         var token = TestContext.Current.CancellationToken;
         if (route == "saved")
@@ -310,7 +310,7 @@ public sealed class MixedMorphDomainTests
     }
 
     /// <summary>Retains source array values, target counts, material settings and provenance across each operation.</summary>
-    private static Action Snapshot(ModelDocument document)
+    private static Action Snapshot(LegacyModelDocument document)
     {
         var mesh = document.Meshes[0];
         var times = mesh.FrameTimes?.ToArray();
@@ -341,9 +341,9 @@ public sealed class MixedMorphDomainTests
     }
 
     /// <summary>Creates distinct source identities even for vertices whose complete rest attributes coincide.</summary>
-    private static ModelDocument Fixture()
+    private static LegacyModelDocument Fixture()
     {
-        var document = new ModelDocument
+        var document = new LegacyModelDocument
         {
             Name = "same", SourceKind = ModelSourceKind.Ase, SourceIdentity = "fixture:mixed-ase",
             AnimationSourceIdentity = "fixture:mixed-poses", ExtrasJson = "{\"fixtureProvenance\":\"mixed-domain-source\"}"

@@ -40,7 +40,7 @@ public sealed class NativeGlbTextureTransformTests
         Assert.Equal(SHA256.HashData(bytes), prepared.SourceGlbSha256.ToArray());
         Assert.Equal(bytes, prepared.GetGlb(token).Glb);
         Assert.Same(prepared.GetGlb(token).Glb, prepared.GetExportGlb(token).Glb);
-        var scene = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var scene = Assert.IsType<ModelDocument>(prepared.SharedScene);
         Assert.Equal(path, scene.SourceIdentity);
         AssertTransformsAndGeometry(scene, token);
         Assert.True(NativeGlbAdmission.TryAdmit(scene, null, true, out var reason, token), reason);
@@ -74,7 +74,7 @@ public sealed class NativeGlbTextureTransformTests
         else
         {
             var prepared = ModelPreviewBuilder.Prepare(source, cancellationToken: token);
-            AssertTransformsAndGeometry(Assert.IsType<SceneDocument>(prepared.SharedScene), token);
+            AssertTransformsAndGeometry(Assert.IsType<ModelDocument>(prepared.SharedScene), token);
             request = new ModelExportRequest(prepared, destination, "selected");
             await File.WriteAllTextAsync(path, "source replaced after preview preparation", token);
         }
@@ -86,7 +86,7 @@ public sealed class NativeGlbTextureTransformTests
         Assert.Equal(bytes, exported);
         var reopened = ModelPreviewPreparation.FromGlb(exported, "reopened", result.OutputPath, token);
         Assert.Null(reopened.NativeUnsupportedReason);
-        AssertTransformsAndGeometry(Assert.IsType<SceneDocument>(reopened.SharedScene), token);
+        AssertTransformsAndGeometry(Assert.IsType<ModelDocument>(reopened.SharedScene), token);
         Assert.Single(Directory.GetFiles(destination));
     }
 
@@ -99,7 +99,7 @@ public sealed class NativeGlbTextureTransformTests
         var token = TestContext.Current.CancellationToken;
         var prepared = ModelPreviewPreparation.FromGlb(bytes, "override", "override.glb", token);
         Assert.Null(prepared.NativeUnsupportedReason);
-        var scene = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var scene = Assert.IsType<ModelDocument>(prepared.SharedScene);
         var materialIndex = Assert.IsType<int>(Assert.Single(Assert.Single(scene.Meshes).Primitives).MaterialIndex);
         var binding = Assert.IsType<SceneTextureBinding>(scene.Materials[materialIndex].Texture);
         Assert.Equal(7, binding.TextureCoordinateSet);
@@ -149,7 +149,7 @@ public sealed class NativeGlbTextureTransformTests
     /// <summary>Checks all seven map occurrences, unchanged UV arrays and a real sampled translation.</summary>
     /// <param name="scene">The document returned by the actual application preparation path.</param>
     /// <param name="cancellationToken">The current test lifetime used by pose evaluation.</param>
-    private static void AssertTransformsAndGeometry(SceneDocument scene, CancellationToken cancellationToken)
+    private static void AssertTransformsAndGeometry(ModelDocument scene, CancellationToken cancellationToken)
     {
         var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
         Assert.Equal(0, primitive.MaterialIndex);

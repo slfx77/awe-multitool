@@ -298,9 +298,9 @@ public sealed class NativeFlipbookAdmissionTests
 
     /// <summary>Creates ordinary frameable geometry and two complete atom sequences with identical labels but independent source groups.</summary>
     /// <param name="secondPeriodMs">Optional independent period for the second source group.</param>
-    private static ModelDocument Fixture(float secondPeriodMs = AtomPeriodMs)
+    private static LegacyModelDocument Fixture(float secondPeriodMs = AtomPeriodMs)
     {
-        var document = new ModelDocument { Name = "atom scene", SourceKind = ModelSourceKind.Omt, SourceIdentity = "fixture:atoms" };
+        var document = new LegacyModelDocument { Name = "atom scene", SourceKind = ModelSourceKind.Omt, SourceIdentity = "fixture:atoms" };
         document.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         var mesh = new ModelMesh { Name = "triangle" };
         mesh.Primitives.Add(new ModelPrimitive

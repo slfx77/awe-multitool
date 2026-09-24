@@ -458,7 +458,7 @@ public sealed class LevelAssemblyTests(TestPaths paths)
             exportedSkinnedNodes.Select(static node => node.GetProperty("skin").GetInt32()).Distinct().Count());
     }
 
-    private static IEnumerable<int> Descendants(ModelDocument document, int parent)
+    private static IEnumerable<int> Descendants(LegacyModelDocument document, int parent)
     {
         var pending = new Stack<int>(document.Nodes[parent].ChildNodeIndices);
         while (pending.TryPop(out var index))
@@ -471,7 +471,7 @@ public sealed class LevelAssemblyTests(TestPaths paths)
         }
     }
 
-    private static Matrix4x4[] WorldTransforms(ModelDocument document)
+    private static Matrix4x4[] WorldTransforms(LegacyModelDocument document)
     {
         var world = new Matrix4x4[document.Nodes.Count];
         var visited = new HashSet<int>();
@@ -499,7 +499,7 @@ public sealed class LevelAssemblyTests(TestPaths paths)
     }
 
     private static IEnumerable<Vector3> BindPositions(
-        ModelDocument document, int meshNodeIndex, Matrix4x4[] world)
+        LegacyModelDocument document, int meshNodeIndex, Matrix4x4[] world)
     {
         var node = document.Nodes[meshNodeIndex];
         var skin = document.Skins[node.SkinIndex!.Value];

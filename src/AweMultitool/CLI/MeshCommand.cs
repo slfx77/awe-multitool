@@ -230,7 +230,7 @@ public static class MeshCommand
     }
 
     private static int Write(
-        ModelDocument document, string outputDirectory, string stem, bool verbose, ref int exported,
+        LegacyModelDocument document, string outputDirectory, string stem, bool verbose, ref int exported,
         CancellationToken cancellationToken)
     {
         var (path, triangles) = AweOperations.ExportModelAsync(

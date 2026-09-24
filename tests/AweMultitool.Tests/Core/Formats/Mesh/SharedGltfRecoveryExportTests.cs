@@ -273,9 +273,9 @@ public sealed class SharedGltfRecoveryExportTests
     /// <summary>Creates two rigid instances with ordered retained triangles, both stale-index variants and one unused vertex.</summary>
     /// <param name="kind">The producer admitted by the source adapter.</param>
     /// <returns>A source document deliberately invalid for direct native presentation.</returns>
-    private static ModelDocument Rigid(ModelSourceKind kind)
+    private static LegacyModelDocument Rigid(ModelSourceKind kind)
     {
-        var source = new ModelDocument { Name = "recovery", SourceKind = kind, SourceIdentity = "fixture:recovery",
+        var source = new LegacyModelDocument { Name = "recovery", SourceKind = kind, SourceIdentity = "fixture:recovery",
             ExtrasJson = "{\"author\":\"fixture\"}" };
         source.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         var mesh = new ModelMesh { Name = "retained" };
@@ -302,11 +302,11 @@ public sealed class SharedGltfRecoveryExportTests
     /// <param name="source">The original source identity supplied to import.</param>
     /// <param name="bytes">The actual browser or file representation.</param>
     /// <returns>The fully supported native scene.</returns>
-    private static SceneDocument Reopen(ModelDocument source, byte[] bytes)
+    private static ModelDocument Reopen(LegacyModelDocument source, byte[] bytes)
     {
         var reopened = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity, TestContext.Current.CancellationToken);
         Assert.Null(reopened.NativeUnsupportedReason);
-        return Assert.IsType<SceneDocument>(reopened.SharedScene);
+        return Assert.IsType<ModelDocument>(reopened.SharedScene);
     }
 
     /// <summary>Compares a deformed point against an independently computed position.</summary>

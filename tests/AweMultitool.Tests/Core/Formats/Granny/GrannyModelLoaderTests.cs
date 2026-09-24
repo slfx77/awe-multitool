@@ -121,7 +121,7 @@ public sealed class GrannyModelLoaderTests(TestPaths paths)
                 scanTime += watch.Elapsed;
                 inspected++;
 
-                ModelDocument? document;
+                LegacyModelDocument? document;
                 try
                 {
                     var data = File.ReadAllBytes(path);

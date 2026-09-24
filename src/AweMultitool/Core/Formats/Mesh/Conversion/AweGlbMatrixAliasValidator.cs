@@ -17,7 +17,7 @@ internal static class AweGlbMatrixAliasValidator
     /// the restored source collection. Comparing the declarations preserves that distinction even when a matrix-only
     /// or presentation-only clip precedes a standard animation. Auxiliary storage is proportional to clip and track
     /// counts; no matrix or time buffers are copied.</remarks>
-    internal static void Validate(SceneDocument imported, JsonElement canonical, JsonElement aliases,
+    internal static void Validate(ModelDocument imported, JsonElement canonical, JsonElement aliases,
         CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
@@ -82,7 +82,7 @@ internal static class AweGlbMatrixAliasValidator
     }
 
     /// <summary>Matches each alias by exact node and accessor identities without conflating duplicate display names.</summary>
-    private static void ValidateTracks(SceneDocument imported, JsonElement canonical, JsonElement alias,
+    private static void ValidateTracks(ModelDocument imported, JsonElement canonical, JsonElement alias,
         string name, CancellationToken token)
     {
         var tracks = Array(canonical, "tracks");

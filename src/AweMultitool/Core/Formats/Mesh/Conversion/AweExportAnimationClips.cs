@@ -16,7 +16,7 @@ internal static class AweExportAnimationClips
     /// <remarks>Unique names retain the already adopted shared ordering. Previously ambiguous exports follow the
     /// toolkit's armature preorder and scale/rotation/translation ordering; equal-time standard keys keep the last
     /// source value. Morph clips remain independent even when their label matches a skeletal clip.</remarks>
-    internal static List<SceneAnimation> Create(ModelDocument source, IReadOnlyList<SceneAnimation> skeletal,
+    internal static List<SceneAnimation> Create(LegacyModelDocument source, IReadOnlyList<SceneAnimation> skeletal,
         SceneAnimation? morph, CancellationToken cancellationToken, bool retainLegacyOrder = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -69,7 +69,7 @@ internal static class AweExportAnimationClips
     /// <param name="source">The unprojected source whose geometry has already produced nonempty export output.</param>
     /// <param name="cancellationToken">Cancellation checked while counting clips and inspecting morph domains.</param>
     /// <exception cref="InvalidDataException">A matrix name is empty or collides with another skeletal or authored morph clip.</exception>
-    internal static void ValidateMatrixNames(ModelDocument source, CancellationToken cancellationToken)
+    internal static void ValidateMatrixNames(LegacyModelDocument source, CancellationToken cancellationToken)
     {
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var name in source.SkeletalAnimations.Select(static clip => clip.Name))
@@ -172,7 +172,7 @@ internal static class AweExportAnimationClips
     /// <param name="clips">Source-ordered normalized component channels.</param>
     /// <param name="cancellationToken">Cancellation observed during hierarchy, instance and component enumeration.</param>
     /// <returns>Every distinct name once, with sidecar-only clips following the standard channels.</returns>
-    private static List<string> LegacyOrder(ModelDocument source, IReadOnlyList<SceneAnimation> clips,
+    private static List<string> LegacyOrder(LegacyModelDocument source, IReadOnlyList<SceneAnimation> clips,
         CancellationToken cancellationToken)
     {
         var children = new List<int>[source.Nodes.Count];

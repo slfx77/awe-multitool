@@ -7,7 +7,7 @@ namespace AweMultitool.Core.Formats.Granny;
 public static class GrannyTextureExporter
 {
     /// <summary>Every already-decoded texture in a Granny 1 document, in compact document order.</summary>
-    public static IReadOnlyList<GrannyTextureExportItem> FromDocument(ModelDocument document)
+    public static IReadOnlyList<GrannyTextureExportItem> FromDocument(LegacyModelDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
         return

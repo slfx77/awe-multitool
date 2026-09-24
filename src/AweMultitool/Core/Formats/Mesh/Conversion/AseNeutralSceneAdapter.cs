@@ -12,7 +12,7 @@ internal static class AseNeutralSceneAdapter
     /// <param name="unsupportedReason">The exact producer or capability requiring the existing writer.</param>
     /// <param name="cancellationToken">Cancellation checked even for an unsupported producer.</param>
     /// <returns>Whether the existing ASE shared-export route admits this document.</returns>
-    internal static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
+    internal static bool TryAdapt(LegacyModelDocument document, [NotNullWhen(true)] out ModelDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);

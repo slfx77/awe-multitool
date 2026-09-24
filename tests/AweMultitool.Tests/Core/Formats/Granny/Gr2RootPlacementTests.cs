@@ -194,27 +194,27 @@ public sealed class Gr2RootPlacementTests
     /// <param name="model">The owned reflected model tree.</param>
     /// <param name="animationBytes">Fixture-owned serialized GR2 animation bytes.</param>
     /// <returns>The completed application model.</returns>
-    private static ModelDocument Build(Gr2TypeTree model, byte[] animationBytes)
+    private static LegacyModelDocument Build(Gr2TypeTree model, byte[] animationBytes)
     {
         var animation = Gr2TypeTree.Parse(Gr2Container.Parse(animationBytes, "root-placement.gr2"));
-        return Assert.IsType<ModelDocument>(Gr2ModelBuilder.Build(model, animation, "root-placement",
+        return Assert.IsType<LegacyModelDocument>(Gr2ModelBuilder.Build(model, animation, "root-placement",
             cancellationToken: TestContext.Current.CancellationToken));
     }
 
     /// <summary>Requires native admission without invoking a browser export.</summary>
     /// <param name="source">The actual builder output.</param>
     /// <returns>The owned canonical native scene.</returns>
-    private static SceneDocument Native(ModelDocument source)
+    private static ModelDocument Native(LegacyModelDocument source)
     {
         Assert.True(ModelNeutralSceneAdapter.TryAdaptForNative(source, out var scene, out var reason,
             TestContext.Current.CancellationToken), reason);
-        return Assert.IsType<SceneDocument>(scene);
+        return Assert.IsType<ModelDocument>(scene);
     }
 
     /// <summary>Exercises the prepared generated-file route and its actual GLB importer.</summary>
     /// <param name="source">The original prepared model.</param>
     /// <returns>The admitted scene reconstructed from exact generated file bytes.</returns>
-    private static SceneDocument Generated(ModelDocument source)
+    private static ModelDocument Generated(LegacyModelDocument source)
     {
         var result = new ModelPreviewPreparation(source, 2).GetExportGlb(TestContext.Current.CancellationToken);
         Assert.Equal(1, result.Triangles);
@@ -228,11 +228,11 @@ public sealed class Gr2RootPlacementTests
     /// <param name="source">The original identity used for import diagnostics.</param>
     /// <param name="bytes">Actual generated or historical output bytes.</param>
     /// <returns>The complete admitted scene.</returns>
-    private static SceneDocument Reopen(ModelDocument source, byte[] bytes)
+    private static ModelDocument Reopen(LegacyModelDocument source, byte[] bytes)
     {
         var prepared = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity, TestContext.Current.CancellationToken);
         Assert.Null(prepared.NativeUnsupportedReason);
-        return Assert.IsType<SceneDocument>(prepared.SharedScene);
+        return Assert.IsType<ModelDocument>(prepared.SharedScene);
     }
 
     /// <summary>Calculates triangle coordinates from a 22.5-degree root rotation, one-unit translation and explicit shear equations.</summary>
@@ -252,7 +252,7 @@ public sealed class Gr2RootPlacementTests
     /// <param name="scene">A canonical or reopened scene.</param>
     /// <param name="seconds">The first clip's absolute sample time, or null for authored rest.</param>
     /// <param name="expected">Complete expected triangle coordinates.</param>
-    private static void AssertPose(SceneDocument scene, float? seconds, Vector3[] expected)
+    private static void AssertPose(ModelDocument scene, float? seconds, Vector3[] expected)
     {
         var token = TestContext.Current.CancellationToken;
         var evaluator = new ScenePoseEvaluator(scene, token);
@@ -271,7 +271,7 @@ public sealed class Gr2RootPlacementTests
     /// <param name="source">The natively supported model with an unsupported historical correction.</param>
     /// <param name="outputDirectory">The test-owned output directory.</param>
     /// <param name="message">The stable diagnostic identifying the original failure boundary.</param>
-    private static void AssertHistoricalError(ModelDocument source, string outputDirectory, string message)
+    private static void AssertHistoricalError(LegacyModelDocument source, string outputDirectory, string message)
     {
         var browser = Assert.Throws<InvalidDataException>(() => GltfModelExporter.BuildGlbBytes(source));
         var saved = Assert.Throws<InvalidDataException>(() => GltfModelExporter.Save(source, outputDirectory,

@@ -29,7 +29,7 @@ internal static class GrannyBindCompatibility
     /// <remarks>Geometry, textures and animation channels are reused. Original and projected matrices remain
     /// in output metadata. Exact native adaptation and file output retain original binds; an unresolved bind
     /// explicitly requires this compatibility projection.</remarks>
-    internal static ModelDocument Prepare(ModelDocument source, CancellationToken cancellationToken)
+    internal static LegacyModelDocument Prepare(LegacyModelDocument source, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!HasOverrides(source, cancellationToken)) return source;
@@ -80,7 +80,7 @@ internal static class GrannyBindCompatibility
             throw new InvalidDataException("Source metadata already declares Granny bind compatibility.");
         extras.Add("aweGrannyBindCompatibility", new JsonObject { ["version"] = 1,
             ["policy"] = "diagonal-scale-bind", ["nodes"] = nodeMetadata, ["skins"] = skinMetadata });
-        var result = new ModelDocument { Name = source.Name, SourceKind = source.SourceKind,
+        var result = new LegacyModelDocument { Name = source.Name, SourceKind = source.SourceKind,
             SourceIdentity = source.SourceIdentity, AnimationSourceIdentity = source.AnimationSourceIdentity,
             ExtrasJson = SceneJson.Serialize(extras), Animation = source.Animation, TriangleCount = source.TriangleCount,
             RequiresLegacyBindExport = source.RequiresLegacyBindExport };
@@ -124,7 +124,7 @@ internal static class GrannyBindCompatibility
     /// <param name="extras">Source provenance retained in the snapshot without modification.</param>
     /// <param name="cancellationToken">Cancellation checked throughout hierarchy and joint validation.</param>
     /// <returns>Whether the specific unresolved-bind limitation was resolved for export; unknown or incomplete evidence retains it.</returns>
-    private static bool ResolvesRecordedBinds(ModelDocument source, ModelDocument projected, JsonObject extras,
+    private static bool ResolvesRecordedBinds(LegacyModelDocument source, LegacyModelDocument projected, JsonObject extras,
         CancellationToken cancellationToken)
     {
         if (!source.RequiresLegacyBindExport || !source.NativePreviewLimitations.Contains(UnresolvedBindLimitation) ||
@@ -184,7 +184,7 @@ internal static class GrannyBindCompatibility
     /// <remarks>Model placement and Y-up conversion sit outside the skeleton-relative inverse-bind domain.
     /// The production GR2 layout pairs each raw scale/shear joint with an animated TRS parent; limiting traversal
     /// to those pairs also handles multiple skeleton roots without treating placement as part of a bone bind.</remarks>
-    private static bool HasProjectedJointPath(ModelDocument source, ModelDocument projected, int[] parents, ModelSkin skin,
+    private static bool HasProjectedJointPath(LegacyModelDocument source, LegacyModelDocument projected, int[] parents, ModelSkin skin,
         int node, Matrix4x4 inverse, CancellationToken cancellationToken)
     {
         var skeleton = new HashSet<int>();
@@ -233,7 +233,7 @@ internal static class GrannyBindCompatibility
     /// <param name="nodeIndex">The just-appended placement node's stable source index.</param>
     /// <param name="source">The original full placement matrix.</param>
     /// <param name="projected">The existing placement used only by compatibility export.</param>
-    internal static void RecordPlacement(ModelDocument document, int nodeIndex, Matrix4x4 source, Matrix4x4 projected)
+    internal static void RecordPlacement(LegacyModelDocument document, int nodeIndex, Matrix4x4 source, Matrix4x4 projected)
     {
         if (source == projected) return;
         var extras = SourceExtras(document);
@@ -259,7 +259,7 @@ internal static class GrannyBindCompatibility
     /// <param name="projectedWorld">The historical projected bind world.</param>
     /// <param name="projectedInverse">The valid historical inverse retained only for compatibility export.</param>
     /// <exception cref="InvalidDataException">Existing unresolved-bind provenance has an invalid shape.</exception>
-    internal static void RecordUnresolvedBind(ModelDocument document, int nodeIndex, int boneIndex, string boneName,
+    internal static void RecordUnresolvedBind(LegacyModelDocument document, int nodeIndex, int boneIndex, string boneName,
         Matrix4x4 sourceWorld, Matrix4x4 projectedWorld, Matrix4x4 projectedInverse)
     {
         var extras = SourceExtras(document);
@@ -285,7 +285,7 @@ internal static class GrannyBindCompatibility
     /// <param name="source">The stable prepared model.</param>
     /// <param name="cancellationToken">Cancellation checked for every node and palette.</param>
     /// <returns>Whether at least one transform or inverse-bind palette differs in historical output.</returns>
-    private static bool HasOverrides(ModelDocument source, CancellationToken cancellationToken)
+    private static bool HasOverrides(LegacyModelDocument source, CancellationToken cancellationToken)
     {
         foreach (var animation in source.SkeletalAnimations)
         {
@@ -308,7 +308,7 @@ internal static class GrannyBindCompatibility
     /// <summary>Copies object-shaped source metadata without replacing named provenance fields.</summary>
     /// <param name="source">The source with optional JSON metadata.</param>
     /// <returns>An owned object retaining existing fields.</returns>
-    private static JsonObject SourceExtras(ModelDocument source) => source.ExtrasJson is { } json
+    private static JsonObject SourceExtras(LegacyModelDocument source) => source.ExtrasJson is { } json
         ? JsonNode.Parse(json) as JsonObject ?? throw new InvalidDataException("Model source metadata must be an object.")
         : new JsonObject();
 

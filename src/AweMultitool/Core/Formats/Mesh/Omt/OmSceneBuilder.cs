@@ -7,7 +7,7 @@ using AweMultitool.Core.Formats.Omt;
 namespace AweMultitool.Core.Formats.Mesh.Omt;
 
 /// <summary>
-///     Turns the geometry inside an OMT container into a <see cref="ModelDocument" />.
+///     Turns the geometry inside an OMT container into a <see cref="LegacyModelDocument" />.
 /// </summary>
 /// <remarks>
 ///     A level is just every <c>3DSh</c> chunk in its container: the shapes are already stored in level
@@ -26,7 +26,7 @@ public static class OmSceneBuilder
     /// </param>
     /// <param name="sourceIdentity">The caller's exact container identity, independent of the display name.</param>
     /// <returns>The converted scene with its explicit OMT producer and source identity.</returns>
-    public static ModelDocument BuildScene(ReadOnlySpan<byte> omt, string name, bool includeCollision = false,
+    public static LegacyModelDocument BuildScene(ReadOnlySpan<byte> omt, string name, bool includeCollision = false,
         string? sourceIdentity = null)
     {
         using var input = new OmSceneInput(omt);
@@ -42,7 +42,7 @@ public static class OmSceneBuilder
     /// <param name="cancellationToken">Cancels leaf parsing and conversion together with the source lifetime.</param>
     /// <returns>Owned geometry and textures, using the same material and coordinate rules as the span path.</returns>
     /// <exception cref="OperationCanceledException">The source or conversion is canceled.</exception>
-    public static ModelDocument BuildScene(OmSceneSource source, string name, bool includeCollision = false,
+    public static LegacyModelDocument BuildScene(OmSceneSource source, string name, bool includeCollision = false,
         string? sourceIdentity = null, CancellationToken cancellationToken = default)
     {
         using var input = new OmSceneInput(source, cancellationToken);
@@ -57,7 +57,7 @@ public static class OmSceneBuilder
     /// <param name="includeCollision">Whether unresolved-material polygons are included explicitly.</param>
     /// <param name="sourceIdentity">The caller's container and shape-occurrence identity.</param>
     /// <returns>The selected shape with the same material and coordinate policy as whole-scene conversion.</returns>
-    public static ModelDocument BuildShape(
+    public static LegacyModelDocument BuildShape(
         ReadOnlySpan<byte> omt, ArchiveEntry shapeEntry, string name, bool includeCollision = false,
         string? sourceIdentity = null)
     {
@@ -76,7 +76,7 @@ public static class OmSceneBuilder
     /// <returns>Owned selected geometry and textures independent of the retained source.</returns>
     /// <exception cref="ArgumentException">The selected occurrence belongs to another directory snapshot.</exception>
     /// <exception cref="OperationCanceledException">The source or conversion is canceled.</exception>
-    public static ModelDocument BuildShape(OmSceneSource source, ArchiveEntry shapeEntry, string name,
+    public static LegacyModelDocument BuildShape(OmSceneSource source, ArchiveEntry shapeEntry, string name,
         bool includeCollision = false, string? sourceIdentity = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(shapeEntry);
@@ -91,7 +91,7 @@ public static class OmSceneBuilder
     /// <param name="includeCollision">Whether missing-material polygons are included.</param>
     /// <param name="sourceIdentity">The caller's stable source identity.</param>
     /// <returns>Owned normalized content with container-local material and texture reuse.</returns>
-    private static ModelDocument Build(
+    private static LegacyModelDocument Build(
         OmSceneInput input,
         IEnumerable<ArchiveEntry> shapeEntries,
         string name,
@@ -99,7 +99,7 @@ public static class OmSceneBuilder
         string? sourceIdentity)
     {
         input.CheckCancellation();
-        var document = new ModelDocument { Name = name, SourceKind = ModelSourceKind.Omt, SourceIdentity = sourceIdentity };
+        var document = new LegacyModelDocument { Name = name, SourceKind = ModelSourceKind.Omt, SourceIdentity = sourceIdentity };
         var scene = new ModelScene { Name = name };
         document.Scenes.Add(scene);
 
@@ -151,7 +151,7 @@ public static class OmSceneBuilder
     private static ModelMesh BuildMesh(
         OmSceneInput input,
         OmShape shape,
-        ModelDocument document,
+        LegacyModelDocument document,
         Dictionary<int, ArchiveEntry> materialEntries,
         Dictionary<int, ArchiveEntry> canvasEntries,
         Dictionary<int, int> materialCache,
@@ -327,7 +327,7 @@ public static class OmSceneBuilder
     private static int ResolveMaterial(
         OmSceneInput input,
         int materialChunkId,
-        ModelDocument document,
+        LegacyModelDocument document,
         Dictionary<int, ArchiveEntry> materialEntries,
         Dictionary<int, ArchiveEntry> canvasEntries,
         Dictionary<int, int> materialCache,
@@ -406,7 +406,7 @@ public static class OmSceneBuilder
     private static int ResolveTexture(
         OmSceneInput input,
         int canvasChunkId,
-        ModelDocument document,
+        LegacyModelDocument document,
         Dictionary<int, ArchiveEntry> canvasEntries,
         Dictionary<int, int> textureCache)
     {

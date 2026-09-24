@@ -26,7 +26,7 @@ public sealed class NativeGlbTopologyPreparationTests
 
         Assert.Null(prepared.Document);
         Assert.Null(prepared.NativeUnsupportedReason);
-        var scene = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var scene = Assert.IsType<ModelDocument>(prepared.SharedScene);
         Assert.Equal(identity, scene.SourceIdentity);
         Assert.Equal(2, prepared.Triangles);
         Assert.True(NativeGlbAdmission.TryAdmit(scene, null, false, out var reason, token), reason);

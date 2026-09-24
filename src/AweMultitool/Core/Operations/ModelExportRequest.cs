@@ -12,7 +12,7 @@ internal sealed class ModelExportRequest
     /// <param name="document">The completed application model, borrowed without mutation.</param>
     /// <param name="outputDirectory">The captured destination directory; empty geometry creates no output directory.</param>
     /// <param name="stem">The caller's existing output stem, validated by the shared exporter at publication.</param>
-    public ModelExportRequest(ModelDocument document, string outputDirectory, string stem)
+    public ModelExportRequest(LegacyModelDocument document, string outputDirectory, string stem)
     {
         ArgumentNullException.ThrowIfNull(document);
         Document = document;
@@ -55,7 +55,7 @@ internal sealed class ModelExportRequest
     }
 
     /// <summary>Gets the interchange model, or null for a prepared GUI export.</summary>
-    public ModelDocument? Document { get; }
+    public LegacyModelDocument? Document { get; }
     /// <summary>Gets the retained GUI preparation, or null for an interchange model.</summary>
     public ModelPreviewPreparation? Prepared { get; }
     /// <summary>Gets the deferred batch input, or null when the request already has a prepared model.</summary>

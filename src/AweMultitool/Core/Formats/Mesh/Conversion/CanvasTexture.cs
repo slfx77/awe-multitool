@@ -8,7 +8,7 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>Turns an image from any store into a texture the model pipeline can carry.</summary>
 /// <remarks>
 ///     This is the seam between <see cref="ITextureSource" />, which knows how to get pixels, and
-///     <see cref="ModelDocument" />, which carries them. It lives on the mesh side so that
+///     <see cref="LegacyModelDocument" />, which carries them. It lives on the mesh side so that
 ///     <c>Core.Formats.Canvas</c> keeps no dependency on <c>Core.Formats.Mesh</c> — today that edge runs
 ///     one way only, and it is worth keeping that way.
 /// </remarks>

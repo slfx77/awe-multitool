@@ -200,7 +200,7 @@ public sealed class SharedGltfRestExportTests
     /// <summary>Reuses the existing skin fixture's triangle and material for a two-node rigid hierarchy.</summary>
     /// <param name="singular">Whether the raw parent additionally collapses the X axis.</param>
     /// <returns>An owned model with no bindings or animations that could independently select the file writer.</returns>
-    private static ModelDocument Rigid(bool singular)
+    private static LegacyModelDocument Rigid(bool singular)
     {
         var source = SharedGltfExportTests.FullInfluenceSkin(ModelSourceKind.Granny1, 5, matrixAnimation: false);
         source.Skins.Clear();
@@ -228,7 +228,7 @@ public sealed class SharedGltfRestExportTests
 
     /// <summary>Builds the existing successful rigid fallback case without introducing a different geometry fixture.</summary>
     /// <returns>Two nonportable local matrices whose emitted mesh world transform is identity.</returns>
-    private static ModelDocument CancelingShears()
+    private static LegacyModelDocument CancelingShears()
     {
         var source = Rigid(singular: false);
         Assert.True(Matrix4x4.Invert(source.Nodes[0].Transform, out var inverse));
@@ -249,12 +249,12 @@ public sealed class SharedGltfRestExportTests
     /// <param name="source">The source labels and identity accompanying the file.</param>
     /// <param name="bytes">The actual encoded or committed output.</param>
     /// <returns>The restored scene, requiring native admission to succeed.</returns>
-    private static SceneDocument Reopen(ModelDocument source, byte[] bytes)
+    private static ModelDocument Reopen(LegacyModelDocument source, byte[] bytes)
     {
         var prepared = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity,
             TestContext.Current.CancellationToken);
         Assert.Null(prepared.NativeUnsupportedReason);
-        return Assert.IsType<SceneDocument>(prepared.SharedScene);
+        return Assert.IsType<ModelDocument>(prepared.SharedScene);
     }
 
     /// <summary>Characterizes the pinned writer's distinct matrix-construction and final-schema failure boundaries.</summary>

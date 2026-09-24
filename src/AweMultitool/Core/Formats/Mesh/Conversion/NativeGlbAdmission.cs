@@ -14,7 +14,7 @@ internal static class NativeGlbAdmission
     /// <param name="reason">An explicit capability reason, or null on admission.</param>
     /// <param name="cancellationToken">Source preparation cancellation.</param>
     /// <returns>Whether portable pose and presentation semantics are representable before GPU resource admission.</returns>
-    internal static bool TryAdmit(SceneDocument scene, SceneCaptureState? state, bool captureAllClips,
+    internal static bool TryAdmit(ModelDocument scene, SceneCaptureState? state, bool captureAllClips,
         out string? reason, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scene);
@@ -36,7 +36,7 @@ internal static class NativeGlbAdmission
     /// <exception cref="ArgumentNullException">The document is null.</exception>
     /// <exception cref="InvalidDataException">The document contains malformed graph, geometry or animation data.</exception>
     /// <exception cref="OperationCanceledException">Admission is canceled.</exception>
-    internal static bool TryAdmit(SceneDocument scene, int sceneIndex, bool captureAllClips,
+    internal static bool TryAdmit(ModelDocument scene, int sceneIndex, bool captureAllClips,
         out string? reason, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scene);
@@ -57,7 +57,7 @@ internal static class NativeGlbAdmission
     /// <param name="reason">The unsupported presentation reason, or null on admission.</param>
     /// <param name="cancellationToken">Cancellation during workspace construction and bounds measurement.</param>
     /// <returns>Whether the selected scene can be presented before GPU material admission.</returns>
-    private static bool TryAdmitSelectedScene(SceneDocument scene, int sceneIndex, bool captureAllClips,
+    private static bool TryAdmitSelectedScene(ModelDocument scene, int sceneIndex, bool captureAllClips,
         out string? reason, CancellationToken cancellationToken)
     {
         reason = null;

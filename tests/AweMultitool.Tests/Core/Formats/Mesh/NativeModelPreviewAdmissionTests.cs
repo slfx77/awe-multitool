@@ -34,7 +34,7 @@ public sealed class NativeModelPreviewAdmissionTests
     {
         var token = TestContext.Current.CancellationToken;
         Assert.True(NativeModelPreviewAdmission.TryAdapt(Fixture(), out var source, out var reason, token), reason);
-        var scene = new SceneDocument(source.SourceFormat, source.Name,
+        var scene = new ModelDocument(source.SourceFormat, source.Name,
             [new SceneDefinition("duplicate", [0]), new SceneDefinition("duplicate", [1]), new SceneDefinition("empty", [])],
             source.Nodes, source.Meshes, source.Materials, source.Images, source.Samplers, source.Animations,
             defaultSceneIndex: 1, sourceIdentity: source.SourceIdentity, skins: source.Skins);
@@ -213,7 +213,7 @@ public sealed class NativeModelPreviewAdmissionTests
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         Assert.Throws<OperationCanceledException>(() => NativeModelPreviewAdmission.TryAdapt(
-            new ModelDocument { Name = "other-format" }, out _, out _, cancellation.Token));
+            new LegacyModelDocument { Name = "other-format" }, out _, out _, cancellation.Token));
     }
 
     /// <summary>The native input owns its position arrays after the game-side result changes.</summary>
@@ -254,7 +254,7 @@ public sealed class NativeModelPreviewAdmissionTests
 
     /// <summary>Separates the real fixture's disjoint placements behind duplicate scene labels and an empty default.</summary>
     /// <returns>An unchanged geometry source with three original scene ordinals.</returns>
-    private static ModelDocument MultipleSceneFixture()
+    private static LegacyModelDocument MultipleSceneFixture()
     {
         var document = Fixture();
         document.Scenes.Clear();
@@ -269,6 +269,6 @@ public sealed class NativeModelPreviewAdmissionTests
     }
 
     /// <summary>Reads the same committed file accepted by the interactive --viewer-parity route.</summary>
-    private static ModelDocument Fixture() => AseSceneBuilder.Build(AseParser.ParseFile(
+    private static LegacyModelDocument Fixture() => AseSceneBuilder.Build(AseParser.ParseFile(
         Path.Combine(AppContext.BaseDirectory, "Fixtures", "native-unlit-placements.ase")));
 }

@@ -223,7 +223,7 @@ public sealed class SharedGltfTransformExportTests
     /// <param name="count">Five or ten source palette entries.</param>
     /// <param name="browserCompatible">Whether to use one influence so ordinary browser export reaches Shared.</param>
     /// <returns>The source fixture with one animated final joint.</returns>
-    private static ModelDocument Skin(int count, bool browserCompatible = false)
+    private static LegacyModelDocument Skin(int count, bool browserCompatible = false)
     {
         var source = SharedGltfExportTests.FullInfluenceSkin(count == 5 ? ModelSourceKind.Granny1 : ModelSourceKind.Granny2,
             count, matrixAnimation: false);
@@ -249,18 +249,18 @@ public sealed class SharedGltfTransformExportTests
     /// <param name="source">The source identity used when reopening.</param>
     /// <param name="bytes">The actual browser or file output.</param>
     /// <returns>The complete native shared scene.</returns>
-    private static SceneDocument Reopen(ModelDocument source, byte[] bytes)
+    private static ModelDocument Reopen(LegacyModelDocument source, byte[] bytes)
     {
         var prepared = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity, TestContext.Current.CancellationToken);
         Assert.Null(prepared.NativeUnsupportedReason);
-        return Assert.IsType<SceneDocument>(prepared.SharedScene);
+        return Assert.IsType<ModelDocument>(prepared.SharedScene);
     }
 
     /// <summary>Compares every source vertex with an independent weighted point calculation.</summary>
     /// <param name="scene">The reopened native scene.</param>
     /// <param name="time">The absolute clip time to sample.</param>
     /// <param name="expected">Independent expected world point for each original mesh-space vertex.</param>
-    private static void AssertPose(SceneDocument scene, float time, Func<Vector3, Vector3> expected)
+    private static void AssertPose(ModelDocument scene, float time, Func<Vector3, Vector3> expected)
     {
         var token = TestContext.Current.CancellationToken;
         var evaluator = new ScenePoseEvaluator(scene, token);

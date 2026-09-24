@@ -296,7 +296,7 @@ public sealed class SkinnedExportTests
                 null));
         }, "also targeted by an ordinary TRS track");
 
-        static void AssertInvalid(Action<ModelDocument> mutate, string expected)
+        static void AssertInvalid(Action<LegacyModelDocument> mutate, string expected)
         {
             var document = BuildTwoBoneDocument(true);
             mutate(document);
@@ -306,9 +306,9 @@ public sealed class SkinnedExportTests
         }
     }
 
-    private static ModelDocument BuildTwoBoneDocument(bool includeMatrixAnimations = false)
+    private static LegacyModelDocument BuildTwoBoneDocument(bool includeMatrixAnimations = false)
     {
-        var document = new ModelDocument { Name = "two-bone" };
+        var document = new LegacyModelDocument { Name = "two-bone" };
 
         // Two joints — a root, and a bone one unit up — and a mesh node bound to them.
         document.Nodes.Add(new ModelNode

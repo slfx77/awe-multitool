@@ -180,9 +180,9 @@ public sealed class NativeCaptureAdmissionTests
     /// <summary>Creates frameable OMT geometry with complete independent matrix clips.</summary>
     /// <param name="clipCount">The number of clips to construct.</param>
     /// <returns>A model accepted by the ordinary native preview adapter.</returns>
-    private static ModelDocument Fixture(int clipCount)
+    private static LegacyModelDocument Fixture(int clipCount)
     {
-        var document = new ModelDocument { Name = "capture fixture", SourceKind = ModelSourceKind.Omt };
+        var document = new LegacyModelDocument { Name = "capture fixture", SourceKind = ModelSourceKind.Omt };
         document.Materials.Add(new RenderMaterial { Name = "unlit", Unlit = true });
         var mesh = new ModelMesh { Name = "triangle" };
         mesh.Primitives.Add(new ModelPrimitive

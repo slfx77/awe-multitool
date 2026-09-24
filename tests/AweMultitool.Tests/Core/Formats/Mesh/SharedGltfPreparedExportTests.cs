@@ -196,7 +196,7 @@ public sealed class SharedGltfPreparedExportTests
     /// <summary>Adds pixels whose alpha deliberately differs from their brightest color channel.</summary>
     /// <param name="source">The owned test model receiving the additive material and original PNG.</param>
     /// <returns>A separate copy of the authored PNG for exact file and source comparisons.</returns>
-    private static byte[] AddAdditiveArt(ModelDocument source)
+    private static byte[] AddAdditiveArt(LegacyModelDocument source)
     {
         using var image = new Image<Rgba32>(2, 1);
         image[0, 0] = new Rgba32(17, 51, 34, 7);
@@ -217,7 +217,7 @@ public sealed class SharedGltfPreparedExportTests
     /// <param name="bytes">The actual file bytes from the registered operation.</param>
     /// <param name="art">The original encoded texture that GUI export must retain exactly.</param>
     /// <param name="matrixAnimation">Whether the model needs both matrix protocol declarations.</param>
-    private static void AssertFullSkinAndMaterials(ModelDocument source, byte[] bytes, byte[] art, bool matrixAnimation)
+    private static void AssertFullSkinAndMaterials(LegacyModelDocument source, byte[] bytes, byte[] art, bool matrixAnimation)
     {
         var token = TestContext.Current.CancellationToken;
         var graph = ModelRoot.ParseGLB(bytes);
@@ -244,7 +244,7 @@ public sealed class SharedGltfPreparedExportTests
         }
         var reopened = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity, token);
         Assert.Null(reopened.NativeUnsupportedReason);
-        var scene = Assert.IsType<SceneDocument>(reopened.SharedScene);
+        var scene = Assert.IsType<ModelDocument>(reopened.SharedScene);
         var nativeMaterial = scene.Materials[scene.Meshes[0].Primitives[0].MaterialIndex!.Value];
         Assert.Equal(SceneAlphaMode.Additive, nativeMaterial.AlphaMode);
         Assert.Equal(art, scene.Images[nativeMaterial.Texture!.Value.ImageIndex].CopyContent());

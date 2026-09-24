@@ -10,7 +10,7 @@ internal static class Gr2QuadraticMatrixFixture
     /// <summary>Creates one skinned model whose matrix track is bound by the production Granny 2 builder.</summary>
     /// <param name="sourceKind">Optional explicit routing to exercise the retained compatibility writer with the same controls.</param>
     /// <returns>A model with repeated and negative source knots, complete shear controls and a three-second curve interval.</returns>
-    internal static ModelDocument Create(ModelSourceKind sourceKind = ModelSourceKind.Granny2)
+    internal static LegacyModelDocument Create(ModelSourceKind sourceKind = ModelSourceKind.Granny2)
     {
         var document = NativeLegacyGlbFixture.MatrixAnimation(sourceKind);
         document.SkeletalAnimations.Clear();

@@ -9,7 +9,7 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 ///     Flat and index-referenced, mirroring glTF: nodes point at meshes by index, primitives at materials,
 ///     materials at textures. Level assembly adds geometry once and then one node per placement.
 /// </remarks>
-public sealed class ModelDocument
+public sealed class LegacyModelDocument
 {
     public required string Name { get; init; }
 

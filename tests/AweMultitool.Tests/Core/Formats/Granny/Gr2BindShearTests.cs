@@ -74,7 +74,7 @@ public sealed class Gr2BindShearTests
         stored.M41 = .0001f;
         var tree = Gr2BindShearFixture.Create(skinned: true, stored);
 
-        var source = Assert.IsType<ModelDocument>(Gr2ModelBuilder.Build(tree, "stored-bind",
+        var source = Assert.IsType<LegacyModelDocument>(Gr2ModelBuilder.Build(tree, "stored-bind",
             cancellationToken: TestContext.Current.CancellationToken));
 
         var skin = Assert.Single(source.Skins);
@@ -91,7 +91,7 @@ public sealed class Gr2BindShearTests
         using var output = new ModelExportTestDirectory();
         var token = TestContext.Current.CancellationToken;
         var tree = Gr2BindShearFixture.Create(skinned: true, BindInverse, shearedPlacement: true);
-        var source = Assert.IsType<ModelDocument>(Gr2ModelBuilder.Build(tree, "placement-shear",
+        var source = Assert.IsType<LegacyModelDocument>(Gr2ModelBuilder.Build(tree, "placement-shear",
             cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Empty(source.NativePreviewLimitations);
@@ -180,21 +180,21 @@ public sealed class Gr2BindShearTests
     /// <summary>Runs both production reflected readers using the existing two-clip animation fixture.</summary>
     /// <param name="modelTree">The independently constructed GR2 model objects.</param>
     /// <returns>The builder's exact source model with child animation tracks.</returns>
-    private static ModelDocument Build(Gr2TypeTree modelTree)
+    private static LegacyModelDocument Build(Gr2TypeTree modelTree)
     {
         var animationTree = Gr2TypeTree.Parse(Gr2Container.Parse(Gr2MultiClipFixture.Create(), "bind-animation.gr2"));
-        return Assert.IsType<ModelDocument>(Gr2ModelBuilder.Build(modelTree, animationTree, "bind-shear",
+        return Assert.IsType<LegacyModelDocument>(Gr2ModelBuilder.Build(modelTree, animationTree, "bind-shear",
             cancellationToken: TestContext.Current.CancellationToken));
     }
 
     /// <summary>Requires native admission of the full original bind matrices.</summary>
     /// <param name="source">The actual GR2 builder output.</param>
     /// <returns>The owned canonical native scene.</returns>
-    private static SceneDocument Native(ModelDocument source)
+    private static ModelDocument Native(LegacyModelDocument source)
     {
         Assert.True(ModelNeutralSceneAdapter.TryAdaptForNative(source, out var scene, out var reason,
             TestContext.Current.CancellationToken), reason);
-        return Assert.IsType<SceneDocument>(scene);
+        return Assert.IsType<ModelDocument>(scene);
     }
 
     /// <summary>Checks the old projected matrix graph and its independently different child motion.</summary>
@@ -202,7 +202,7 @@ public sealed class Gr2BindShearTests
     /// <param name="bytes">Actual browser or CLI export bytes.</param>
     /// <param name="parentMatrixIndex">The original parent scale/shear node.</param>
     /// <param name="skinned">Whether an encoded skin is attached to the mesh.</param>
-    private static void AssertLegacy(ModelDocument source, byte[] bytes, int parentMatrixIndex, bool skinned)
+    private static void AssertLegacy(LegacyModelDocument source, byte[] bytes, int parentMatrixIndex, bool skinned)
     {
         var graph = ModelRoot.ParseGLB(bytes);
         var matrixNode = Assert.Single(graph.LogicalNodes, node => node.Name == source.Nodes[parentMatrixIndex].Name);
@@ -223,18 +223,18 @@ public sealed class Gr2BindShearTests
     /// <param name="source">The identity of the original model.</param>
     /// <param name="bytes">The exported bytes.</param>
     /// <returns>The admitted native scene, including exact metadata when present.</returns>
-    private static SceneDocument Reopen(ModelDocument source, byte[] bytes)
+    private static ModelDocument Reopen(LegacyModelDocument source, byte[] bytes)
     {
         var prepared = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity, TestContext.Current.CancellationToken);
         Assert.Null(prepared.NativeUnsupportedReason);
-        return Assert.IsType<SceneDocument>(prepared.SharedScene);
+        return Assert.IsType<ModelDocument>(prepared.SharedScene);
     }
 
     /// <summary>Checks all triangle vertices after the known Y-up conversion and an independent child translation.</summary>
     /// <param name="scene">The canonical source, generated exact file or projected legacy file.</param>
     /// <param name="time">The first clip's absolute time, or null for rest pose.</param>
     /// <param name="projected">Whether the historical bind projection intentionally removes parent shear.</param>
-    private static void AssertPose(SceneDocument scene, float? time, bool projected)
+    private static void AssertPose(ModelDocument scene, float? time, bool projected)
     {
         var token = TestContext.Current.CancellationToken;
         var evaluator = new ScenePoseEvaluator(scene, token);

@@ -50,11 +50,11 @@ internal sealed class AweGlbMatrixFixture
     }
 
     /// <summary>Creates an already-normalized standard import with a distinct TRS parent and raw-matrix child.</summary>
-    internal static SceneDocument Imported()
+    internal static ModelDocument Imported()
     {
         var clip = new SceneAnimation("move", [], transformTracks:
             [new SceneTransformTrack(0, SceneTransformProperty.Translation, [0, 1], [0, 0, 0, 1, 0, 0])], durationSeconds: 1);
-        return new SceneDocument("glb", "fixture", [new SceneDefinition("scene", [0])],
+        return new ModelDocument("glb", "fixture", [new SceneDefinition("scene", [0])],
             [new SceneNode("parent", new SceneTrs(Vector3.Zero, Quaternion.Identity, Vector3.One), [1]),
              new SceneNode("matrix", Matrix4x4.Identity)], [], animations: [clip]);
     }

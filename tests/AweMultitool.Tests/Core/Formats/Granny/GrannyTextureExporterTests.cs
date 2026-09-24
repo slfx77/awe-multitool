@@ -10,7 +10,7 @@ public sealed class GrannyTextureExporterTests
     public void DocumentTexturesKeepTheirOrdinalsAndWriteToSafePngPaths()
     {
         var png = ImageWriter.WritePngToMemory(1, 1, [255, 0, 0, 255]);
-        var document = new ModelDocument { Name = "person" };
+        var document = new LegacyModelDocument { Name = "person" };
         document.Textures.Add(new ModelTexture
         {
             Name = @"D:\artist\surface.bmp",

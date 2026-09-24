@@ -20,9 +20,9 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
 
     /// <summary>Reports the exact adopted application model, browser snapshot and native request that failed.</summary>
     /// <remarks>Observers track their fallback work; no source lease transfers through this notification.</remarks>
-    internal event Action<ModelDocument, BrowserSnapshot?, long, Exception>? PresentationFailed;
+    internal event Action<LegacyModelDocument, BrowserSnapshot?, long, Exception>? PresentationFailed;
     /// <summary>Reports a failed imported GLB without substituting an application model identity.</summary>
-    internal event Action<SceneDocument, BrowserSnapshot?, long, Exception>? SharedPresentationFailed;
+    internal event Action<ModelDocument, BrowserSnapshot?, long, Exception>? SharedPresentationFailed;
     /// <summary>Gets the explicit capability reason when the most recent imported GLB was not admitted.</summary>
     internal string? ImportedUnsupportedReason { get; private set; }
 
@@ -45,7 +45,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <param name="snapshot">The existing browser source, or null for an independent file.</param>
     /// <param name="cancellationToken">The caller's source and selection lifetime.</param>
     /// <returns>The shared admission and binding task.</returns>
-    internal Task<bool> TryShowAsync(ModelDocument document, BrowserSnapshot? snapshot, CancellationToken cancellationToken) =>
+    internal Task<bool> TryShowAsync(LegacyModelDocument document, BrowserSnapshot? snapshot, CancellationToken cancellationToken) =>
         TryShowAsync(document, snapshot, false, null, cancellationToken);
 
     /// <summary>Retains this preparation's source recipe through native adoption and command copying.</summary>
@@ -53,7 +53,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <param name="captureCommand">The immutable source options matching this preparation.</param>
     /// <param name="cancellationToken">The source and selection lifetime.</param>
     /// <returns>The shared adoption task.</returns>
-    internal Task<bool> TryShowAsync(ModelDocument document, BrowserSnapshot? snapshot,
+    internal Task<bool> TryShowAsync(LegacyModelDocument document, BrowserSnapshot? snapshot,
         NativeCaptureCommand captureCommand, CancellationToken cancellationToken) =>
         TryShowAsync(document, snapshot, false, null, null, captureCommand, cancellationToken);
 
@@ -63,7 +63,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <param name="captureCommand">The exact original GLB input for copied native state replay.</param>
     /// <param name="cancellationToken">Source and selected-row lifetime.</param>
     /// <returns>Whether native binding succeeded; ImportedUnsupportedReason distinguishes capability rejection from resource failure.</returns>
-    internal Task<bool> TryShowAsync(SceneDocument scene, BrowserSnapshot? snapshot,
+    internal Task<bool> TryShowAsync(ModelDocument scene, BrowserSnapshot? snapshot,
         NativeCaptureCommand captureCommand, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scene);
@@ -92,7 +92,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <param name="preserveCamera">Retains the current camera when recomposing the same world.</param>
     /// <param name="eyeHeight">Optional explicit world-space walk eye height; null retains model defaults.</param>
     /// <returns>Whether native admission and binding succeeded; real frame acknowledgement remains separate.</returns>
-    internal Task<bool> TryShowAsync(ModelDocument document, BrowserSnapshot? snapshot,
+    internal Task<bool> TryShowAsync(LegacyModelDocument document, BrowserSnapshot? snapshot,
         bool preserveCamera, float? eyeHeight, CancellationToken cancellationToken) =>
         TryShowAsync(document, snapshot, preserveCamera, eyeHeight, null, cancellationToken);
 
@@ -104,7 +104,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <param name="retainedCamera">The immutable camera captured before cancellation; ignored when preservation is false.</param>
     /// <param name="cancellationToken">The replacement selection and source lifetime.</param>
     /// <returns>The existing shared admission, binding and source-retention operation.</returns>
-    internal Task<bool> TryShowAsync(ModelDocument document, BrowserSnapshot? snapshot,
+    internal Task<bool> TryShowAsync(LegacyModelDocument document, BrowserSnapshot? snapshot,
         bool preserveCamera, float? eyeHeight, NativeSceneCameraState? retainedCamera, CancellationToken cancellationToken)
         => TryShowAsync(document, snapshot, preserveCamera, eyeHeight, retainedCamera, null, cancellationToken);
 
@@ -115,7 +115,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <param name="captureCommand">Immutable source options, or null when command replay is unavailable.</param>
     /// <param name="cancellationToken">The replacement selection and source lifetime.</param>
     /// <returns>The existing shared adoption operation.</returns>
-    internal Task<bool> TryShowAsync(ModelDocument document, BrowserSnapshot? snapshot,
+    internal Task<bool> TryShowAsync(LegacyModelDocument document, BrowserSnapshot? snapshot,
         bool preserveCamera, float? eyeHeight, NativeSceneCameraState? retainedCamera,
         NativeCaptureCommand? captureCommand, CancellationToken cancellationToken)
         => TryShowAsync(document, snapshot, preserveCamera, eyeHeight, retainedCamera, captureCommand, null, cancellationToken);
@@ -128,7 +128,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <param name="mapCoordinates">The selected level scenario's normalized coordinates, or null to omit the overview.</param>
     /// <param name="cancellationToken">The replacement selection and source lifetime.</param>
     /// <returns>The existing shared adoption operation, including the optional shared map presentation.</returns>
-    internal Task<bool> TryShowAsync(ModelDocument document, BrowserSnapshot? snapshot,
+    internal Task<bool> TryShowAsync(LegacyModelDocument document, BrowserSnapshot? snapshot,
         bool preserveCamera, float? eyeHeight, NativeSceneCameraState? retainedCamera,
         NativeCaptureCommand? captureCommand, MapCoordinateSpace? mapCoordinates, CancellationToken cancellationToken)
     {
@@ -149,7 +149,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
                 additiveMaterials = document.Materials.Count(static material => material.AlphaMode == ModelAlphaMode.Add),
                 nativeAdditiveMaterials = admitted.Scene?.Materials.Count(static material =>
                     material.AlphaMode == Slfx77.Multitool.Core.Models.SceneAlphaMode.Additive),
-                documentFlow = "ModelDocument -> ModelNeutralSceneAdapter -> NativeSceneInput",
+                documentFlow = "LegacyModelDocument -> ModelNeutralSceneAdapter -> NativeSceneInput",
                 producer = document.SourceKind.ToString(), visualParity = "not-assessed"
             });
             if (!admitted.Accepted) return null;
@@ -167,7 +167,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <param name="captureCommand">The unchanged source recipe used with the selected native capture state.</param>
     /// <param name="mapCoordinates">Optional world coordinates shared by the source's scene variants.</param>
     /// <returns>A presentation whose selection callback borrows the same normalized arrays and source identity.</returns>
-    private NativeScenePresentation CreateModelPresentation(ModelDocument document, SceneDocument scene, Bounds3 bounds,
+    private NativeScenePresentation CreateModelPresentation(LegacyModelDocument document, ModelDocument scene, Bounds3 bounds,
         int sceneIndex, BrowserSnapshot? snapshot, NativeCaptureCommand? captureCommand, MapCoordinateSpace? mapCoordinates) =>
         new(scene, bounds, document, NativeModelPreviewAdmission.Frame, sceneIndex)
         {
@@ -180,7 +180,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
                 _trace?.Record("scene-admission", new
                 {
                     profile = NativeModelPreviewAdmission.Profile, sceneIndex = index, document.SourceIdentity,
-                    sourceGeneration = snapshot?.Generation, documentFlow = "Retained SceneDocument -> NativeSceneInput",
+                    sourceGeneration = snapshot?.Generation, documentFlow = "Retained ModelDocument -> NativeSceneInput",
                     visualParity = "not-assessed"
                 });
                 return CreateModelPresentation(document, scene, selectedBounds, index, snapshot, captureCommand, mapCoordinates);
@@ -195,7 +195,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <param name="cancellationToken">Shared preparation and source lifetime.</param>
     /// <returns>The selected scene's bounds, source identity, capture recipe and repeatable admission callback.</returns>
     /// <exception cref="NotSupportedException">The requested roots or materials cannot be rendered faithfully.</exception>
-    private async Task<NativeScenePresentation> PrepareImportedSceneAsync(SceneDocument scene, int sceneIndex,
+    private async Task<NativeScenePresentation> PrepareImportedSceneAsync(ModelDocument scene, int sceneIndex,
         BrowserSnapshot? snapshot, NativeCaptureCommand captureCommand, CancellationToken cancellationToken)
     {
         var bounds = await Task.Run(() =>
@@ -210,7 +210,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         {
             profile = "awt-imported-glb", Accepted = true, Reason = (string?)null,
             scene.SourceIdentity, sourceGeneration = snapshot?.Generation,
-            documentFlow = "GLB -> SceneGlbImporter -> SceneDocument -> NativeSceneInput",
+            documentFlow = "GLB -> SceneGlbImporter -> ModelDocument -> NativeSceneInput",
             scene.DefaultSceneIndex, sceneIndex, clips = scene.Animations.Count, visualParity = "not-assessed"
         });
         return new NativeScenePresentation(scene, bounds, scene, NativeModelPreviewAdmission.Frame, sceneIndex)
@@ -229,7 +229,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <param name="snapshot">The original borrowed browser snapshot.</param>
     /// <param name="requestIdentity">The captured native request identity.</param>
     /// <returns>Whether this uncanceled model still owns the shared presentation.</returns>
-    internal bool IsCurrent(ModelDocument document, BrowserSnapshot? snapshot, long requestIdentity) =>
+    internal bool IsCurrent(LegacyModelDocument document, BrowserSnapshot? snapshot, long requestIdentity) =>
         _presenter.IsCurrent(document, snapshot, requestIdentity);
 
     /// <summary>Checks exact imported-document identity against the existing shared request and source owner.</summary>
@@ -237,7 +237,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <param name="snapshot">Its original source snapshot.</param>
     /// <param name="requestIdentity">The failed native request identity.</param>
     /// <returns>Whether this imported scene still owns the live presentation.</returns>
-    internal bool IsCurrent(SceneDocument scene, BrowserSnapshot? snapshot, long requestIdentity) =>
+    internal bool IsCurrent(ModelDocument scene, BrowserSnapshot? snapshot, long requestIdentity) =>
         _presenter.IsCurrent(scene, snapshot, requestIdentity);
 
     /// <summary>Stops playback on departure while retaining the prepared scene and camera.</summary>
@@ -259,8 +259,8 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <param name="failure">The original rendering failure.</param>
     private void OnPresentationFailed(object identity, BrowserSnapshot? snapshot, long requestIdentity, Exception failure)
     {
-        if (identity is ModelDocument model) PresentationFailed?.Invoke(model, snapshot, requestIdentity, failure);
-        else if (identity is SceneDocument scene) SharedPresentationFailed?.Invoke(scene, snapshot, requestIdentity, failure);
+        if (identity is LegacyModelDocument model) PresentationFailed?.Invoke(model, snapshot, requestIdentity, failure);
+        else if (identity is ModelDocument scene) SharedPresentationFailed?.Invoke(scene, snapshot, requestIdentity, failure);
     }
 
     /// <summary>Detaches the application event bridge and drains the existing shared native owner.</summary>

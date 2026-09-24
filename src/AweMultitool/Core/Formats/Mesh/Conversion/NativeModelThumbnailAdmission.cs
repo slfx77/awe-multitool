@@ -19,7 +19,7 @@ internal static class NativeModelThumbnailAdmission
     /// <exception cref="ArgumentNullException">The preparation is null.</exception>
     /// <exception cref="InvalidDataException">Source data is malformed.</exception>
     /// <exception cref="OperationCanceledException">The source or thumbnail worker was retired.</exception>
-    internal static bool TryAdmit(ModelPreviewPreparation prepared, [NotNullWhen(true)] out SceneDocument? scene,
+    internal static bool TryAdmit(ModelPreviewPreparation prepared, [NotNullWhen(true)] out ModelDocument? scene,
         out int sceneIndex, out string? reason, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(prepared);

@@ -76,7 +76,7 @@ public sealed class AweGlbMatrixAnimationReaderTests
         Assert.Equal(expected, track.Interpolation);
         Assert.Equal(AweGlbMatrixFixture.Times, track.Times);
         Assert.Equal(AweGlbMatrixFixture.Matrices, track.Matrices);
-        SceneValidation.Validate(new SceneDocument(imported.SourceFormat, imported.Name, imported.Scenes,
+        SceneValidation.Validate(new ModelDocument(imported.SourceFormat, imported.Name, imported.Scenes,
             imported.Nodes, imported.Meshes, animations: clips), TestContext.Current.CancellationToken);
     }
 
@@ -197,7 +197,7 @@ public sealed class AweGlbMatrixAnimationReaderTests
     }
 
     /// <summary>Invokes the adapter against matching borrowed JSON and binary input.</summary>
-    private static IReadOnlyList<SceneAnimation> Read(AweGlbMatrixFixture fixture, SceneDocument? imported = null)
+    private static IReadOnlyList<SceneAnimation> Read(AweGlbMatrixFixture fixture, ModelDocument? imported = null)
     {
         using var json = JsonDocument.Parse(fixture.Root.ToJsonString());
         return AweGlbMatrixAnimationReader.Read(imported ?? AweGlbMatrixFixture.Imported(), json.RootElement,

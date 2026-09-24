@@ -19,8 +19,8 @@ public sealed class GrnExternalAnimationTests(TestPaths paths)
     public void ExternalIdleRetainsModelGeometrySkinAndSourceIdentities(string actor)
     {
         var (modelPath, animationPath) = Pair(actor);
-        var rest = Assert.IsType<ModelDocument>(GrannyModelLoader.Load(modelPath));
-        var animated = Assert.IsType<ModelDocument>(GrannyModelLoader.Load(modelPath, animationPath: animationPath));
+        var rest = Assert.IsType<LegacyModelDocument>(GrannyModelLoader.Load(modelPath));
+        var animated = Assert.IsType<LegacyModelDocument>(GrannyModelLoader.Load(modelPath, animationPath: animationPath));
         Assert.Empty(rest.SkeletalAnimations);
         Assert.Equal(Path.GetFullPath(modelPath), animated.SourceIdentity);
         Assert.Equal(Path.GetFullPath(animationPath), animated.AnimationSourceIdentity);
@@ -72,7 +72,7 @@ public sealed class GrnExternalAnimationTests(TestPaths paths)
         var model = GrannyFile.Parse(File.ReadAllBytes(modelPath), Path.GetFileName(modelPath));
         var animation = GrannyFile.Parse(File.ReadAllBytes(animationPath), Path.GetFileName(animationPath));
         var sourceClip = Assert.IsType<GrnClip>(GrnAnimation.Decode(animation, actor + "idle"));
-        var document = Assert.IsType<ModelDocument>(GrnModelBuilder.Build(model, animation, actor + "base"));
+        var document = Assert.IsType<LegacyModelDocument>(GrnModelBuilder.Build(model, animation, actor + "base"));
         var clip = Assert.Single(document.SkeletalAnimations);
         Assert.Equal(sourceClip.Duration, clip.Duration);
         var targetIdentity = Assert.IsType<GrnSkeletonIdentityMap>(
@@ -122,7 +122,7 @@ public sealed class GrnExternalAnimationTests(TestPaths paths)
     public void SharedPlaybackIsFiniteRepeatableAndDoesNotTearBroadly(string actor)
     {
         var (modelPath, animationPath) = Pair(actor);
-        var document = Assert.IsType<ModelDocument>(GrannyModelLoader.Load(modelPath, animationPath: animationPath));
+        var document = Assert.IsType<LegacyModelDocument>(GrannyModelLoader.Load(modelPath, animationPath: animationPath));
         var scene = Normalize(document);
         var cancellationToken = TestContext.Current.CancellationToken;
         var evaluator = new ScenePoseEvaluator(scene, cancellationToken);
@@ -183,7 +183,7 @@ public sealed class GrnExternalAnimationTests(TestPaths paths)
     /// <summary>Adopts the actual prepared document through the same portable native admission used by the application.</summary>
     /// <param name="document">The prepared actor and selected external animation.</param>
     /// <returns>The normalized shared scene, including its original provenance.</returns>
-    private static SceneDocument Normalize(ModelDocument document)
+    private static ModelDocument Normalize(LegacyModelDocument document)
     {
         Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
             TestContext.Current.CancellationToken), reason);

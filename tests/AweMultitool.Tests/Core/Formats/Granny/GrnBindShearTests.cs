@@ -24,7 +24,7 @@ public sealed class GrnBindShearTests
         var parent = ShearedBone(parent: 1, .5f);
         var original = (byte[])parent.Clone();
         var source = GrnModelBuilderTests.BoneModel([child, parent]);
-        var document = Assert.IsType<ModelDocument>(GrnModelBuilder.Build(source, "parent shear"));
+        var document = Assert.IsType<LegacyModelDocument>(GrnModelBuilder.Build(source, "parent shear"));
         var skin = Assert.Single(document.Skins);
         var expectedParent = Matrix4x4.Identity;
         expectedParent.M21 = .5f;
@@ -58,7 +58,7 @@ public sealed class GrnBindShearTests
         var animation = GrnScaleShearAnimationTests.Source(1, first, last);
         var source = GrnModelBuilderTests.BoneModel([bone], animation);
         var originalBone = (byte[])bone.Clone();
-        var document = Assert.IsType<ModelDocument>(GrnModelBuilder.Build(source, "animated shear", animate: true));
+        var document = Assert.IsType<LegacyModelDocument>(GrnModelBuilder.Build(source, "animated shear", animate: true));
         var skin = Assert.Single(document.Skins);
         var joint = Assert.Single(skin.JointNodeIndices);
         var inverse = Assert.Single(skin.InverseBindMatrices);
@@ -111,7 +111,7 @@ public sealed class GrnBindShearTests
     {
         var bone = GrnModelBuilderTests.BonePayload(0);
         BinaryPrimitives.WriteSingleLittleEndian(bone.AsSpan(32), 0);
-        var document = Assert.IsType<ModelDocument>(GrnModelBuilder.Build(GrnModelBuilderTests.BoneModel([bone]), "singular"));
+        var document = Assert.IsType<LegacyModelDocument>(GrnModelBuilder.Build(GrnModelBuilderTests.BoneModel([bone]), "singular"));
         var skin = Assert.Single(document.Skins);
         var joint = document.Nodes[Assert.Single(skin.JointNodeIndices)];
         Assert.Equal(Matrix4x4.CreateScale(0, 1, 1), joint.Transform);
@@ -134,28 +134,28 @@ public sealed class GrnBindShearTests
     /// <summary>Requires direct source admission without invoking either export projection.</summary>
     /// <param name="document">The exact production-reader document.</param>
     /// <returns>The native scene retaining authored raw transforms and inverse binds.</returns>
-    private static SceneDocument Native(ModelDocument document)
+    private static ModelDocument Native(LegacyModelDocument document)
     {
         Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
             TestContext.Current.CancellationToken), reason);
-        return Assert.IsType<SceneDocument>(scene);
+        return Assert.IsType<ModelDocument>(scene);
     }
 
     /// <summary>Imports actual browser, CLI or generated-file output through the native production reader.</summary>
     /// <param name="bytes">The encoded output to inspect.</param>
     /// <returns>The successfully admitted native scene.</returns>
-    private static SceneDocument Reopen(byte[] bytes)
+    private static ModelDocument Reopen(byte[] bytes)
     {
         var prepared = ModelPreviewPreparation.FromGlb(bytes, "bind shear", null, TestContext.Current.CancellationToken);
         Assert.Null(prepared.NativeUnsupportedReason);
-        return Assert.IsType<SceneDocument>(prepared.SharedScene);
+        return Assert.IsType<ModelDocument>(prepared.SharedScene);
     }
 
     /// <summary>Checks independently calculated skin points including Granny's Z-up to Y-up rotation.</summary>
     /// <param name="scene">The source-adapted or reopened scene.</param>
     /// <param name="time">An animation sample or null for the authored rest pose.</param>
     /// <param name="additionalShear">The net shear after applying the selected representation's inverse bind.</param>
-    private static void AssertPose(SceneDocument scene, float? time, float additionalShear)
+    private static void AssertPose(ModelDocument scene, float? time, float additionalShear)
     {
         var token = TestContext.Current.CancellationToken;
         var evaluator = new ScenePoseEvaluator(scene, token);

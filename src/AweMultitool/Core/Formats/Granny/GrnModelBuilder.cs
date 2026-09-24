@@ -7,7 +7,7 @@ using Slfx77.Multitool.Core.Models;
 namespace AweMultitool.Core.Formats.Granny;
 
 /// <summary>
-///     Turns a Granny 1 file into a skinned <see cref="ModelDocument" />: the skeleton becomes a node tree
+///     Turns a Granny 1 file into a skinned <see cref="LegacyModelDocument" />: the skeleton becomes a node tree
 ///     and a shared skin, while every model-mesh binding becomes deformable geometry.
 /// </summary>
 /// <remarks>
@@ -79,7 +79,7 @@ public static class GrnModelBuilder
     ///     sibling files stays at its bind pose unless the explicit two-file overload is used.
     /// </param>
     /// <param name="sourceIdentity">Optional exact source identity supplied by a file/session owner.</param>
-    public static ModelDocument? Build(
+    public static LegacyModelDocument? Build(
         GrannyFile grn,
         string name,
         Func<string, ModelTexture?>? resolveTexture = null,
@@ -96,7 +96,7 @@ public static class GrnModelBuilder
     /// <param name="animationSourceIdentity">The exact separate animation identity retained for inspection and export.</param>
     /// <returns>The skinned animated model, or null when the model has no drawable geometry.</returns>
     /// <exception cref="InvalidDataException">The clip or its name/hierarchy binding is malformed or incompatible.</exception>
-    public static ModelDocument? Build(GrannyFile grn, GrannyFile animation, string name,
+    public static LegacyModelDocument? Build(GrannyFile grn, GrannyFile animation, string name,
         Func<string, ModelTexture?>? resolveTexture = null, string? sourceIdentity = null,
         string? animationSourceIdentity = null)
     {
@@ -110,7 +110,7 @@ public static class GrnModelBuilder
     /// <param name="sourceIdentity">The model provenance.</param><param name="animation">An explicit external clip, or null.</param>
     /// <param name="animationSourceIdentity">The separate clip provenance.</param>
     /// <returns>A fully prepared document, or null when geometry is absent.</returns>
-    private static ModelDocument? BuildCore(GrannyFile grn, string name, Func<string, ModelTexture?>? resolveTexture,
+    private static LegacyModelDocument? BuildCore(GrannyFile grn, string name, Func<string, ModelTexture?>? resolveTexture,
         bool animate, string? sourceIdentity, GrannyFile? animation, string? animationSourceIdentity)
     {
         ArgumentNullException.ThrowIfNull(grn);
@@ -126,7 +126,7 @@ public static class GrnModelBuilder
             return null;
         }
 
-        var document = new ModelDocument
+        var document = new LegacyModelDocument
         {
             Name = name, SourceKind = ModelSourceKind.Granny1, SourceIdentity = sourceIdentity,
             AnimationSourceIdentity = animationSourceIdentity
@@ -412,7 +412,7 @@ public static class GrnModelBuilder
     }
 
     private static void BuildMaterials(
-        ModelDocument document,
+        LegacyModelDocument document,
         IReadOnlyList<MaterialSource> sources,
         IReadOnlyList<TextureSource> textures,
         Func<string, ModelTexture?>? resolveTexture)
@@ -738,7 +738,7 @@ public static class GrnModelBuilder
     /// <param name="jointNames">Optional authored names parallel to the source bone palette; copied independently.</param>
     /// <returns>The skin palette, selected root and authored transform components used by animation binding.</returns>
     private static (ModelSkin Skin, int RootBone, ModelTrs[] Trs) BuildSkeleton(
-        ModelDocument document, GrannyRecord[] bones, IReadOnlyList<string>? jointNames)
+        LegacyModelDocument document, GrannyRecord[] bones, IReadOnlyList<string>? jointNames)
     {
         var (scaleShear, world, parent, trs, legacyScaleShear, legacyWorld) = ReadBones(bones);
 
@@ -910,7 +910,7 @@ public static class GrnModelBuilder
     /// <param name="rest">The bind TRS values indexed by source bone.</param>
     /// <param name="grn">The self-contained source supplying one track per bone.</param>
     /// <param name="name">The clip name retained for native playback and export.</param>
-    internal static void AttachSelfAnimation(ModelDocument document, ModelTrs[] rest, GrannyFile grn, string name)
+    internal static void AttachSelfAnimation(LegacyModelDocument document, ModelTrs[] rest, GrannyFile grn, string name)
         => AttachSelfAnimation(document, rest, grn, name,
             grn.Body is { } body ? GrnSkeletonIdentityMap.Read(body, rest.Length) : null);
 
@@ -920,7 +920,7 @@ public static class GrnModelBuilder
     /// <param name="grn">The same file supplying animation channels.</param>
     /// <param name="name">The retained clip label.</param>
     /// <param name="identities">The decoded map, or null only when the file contains no C02 table.</param>
-    private static void AttachSelfAnimation(ModelDocument document, ModelTrs[] rest, GrannyFile grn, string name,
+    private static void AttachSelfAnimation(LegacyModelDocument document, ModelTrs[] rest, GrannyFile grn, string name,
         GrnSkeletonIdentityMap? identities)
     {
         var clip = GrnAnimation.Decode(grn, name);
@@ -939,7 +939,7 @@ public static class GrnModelBuilder
     /// <param name="trackOfBone">Validated track indices, with -1 retaining an unmatched model bone's rest channels.</param>
     /// <param name="bindRelative">The historical self-contained policy; external clips instead retain absolute authored controls.</param>
     /// <remarks>External first keys define the selected pose and are never subtracted or replaced with the model bind pose.</remarks>
-    private static void AttachAnimation(ModelDocument document, ModelTrs[] rest, GrnClip clip,
+    private static void AttachAnimation(LegacyModelDocument document, ModelTrs[] rest, GrnClip clip,
         int[] trackOfBone, bool bindRelative)
     {
         var animation = new ModelSkeletalAnimation { Name = clip.Name, Duration = clip.Duration };
@@ -1000,7 +1000,7 @@ public static class GrnModelBuilder
     ///     Matrices are authored absolute scale/shear, unlike the bind-relative RT channels above.
     /// </remarks>
     private static void AddScaleShearTrack(
-        ModelDocument document, ModelSkeletalAnimation animation, GrnBoneCurves curves, int matrixNode)
+        LegacyModelDocument document, ModelSkeletalAnimation animation, GrnBoneCurves curves, int matrixNode)
     {
         var matrices = curves.ScaleShearMatrices;
         if (matrices.Count == 0)

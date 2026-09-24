@@ -19,7 +19,7 @@ public sealed class NativeSharedGlbPresentationTests
         var prepared = ModelPreviewPreparation.FromGlb(bytes, "shared effects", "fixture:shared-effects", token);
         Assert.Null(prepared.NativeUnsupportedReason);
         Assert.Same(bytes, prepared.GetGlb(token).Glb);
-        var scene = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var scene = Assert.IsType<ModelDocument>(prepared.SharedScene);
         Assert.Equal(original.Nodes.Count, scene.Nodes.Count);
         Assert.Equal("fixture:shared-effects", scene.SourceIdentity);
         Assert.Equal(1f, Assert.Single(scene.Animations).DurationSeconds);
@@ -53,14 +53,14 @@ public sealed class NativeSharedGlbPresentationTests
         };
         clips.AddRange(original.Animations.Select(static clip => new SceneAnimation("same", clip.MorphTracks,
             clip.ExtrasJson, clip.TransformTracks, clip.MatrixTracks, clip.DurationSeconds)));
-        var source = new SceneDocument(original.SourceFormat, original.Name, original.Scenes, original.Nodes,
+        var source = new ModelDocument(original.SourceFormat, original.Name, original.Scenes, original.Nodes,
             original.Meshes, original.Materials, original.Images, original.Samplers, clips, original.DefaultSceneIndex,
             original.SourceIdentity, original.ExtrasJson, original.Skins, original.Diagnostics);
         var bytes = Encode(source, token);
         var prepared = ModelPreviewPreparation.FromGlb(bytes, "shared matrices", "fixture:shared-matrices", token);
         Assert.Null(prepared.NativeUnsupportedReason);
         Assert.Same(bytes, prepared.GetGlb(token).Glb);
-        var actual = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var actual = Assert.IsType<ModelDocument>(prepared.SharedScene);
         Assert.Equal(3, actual.Animations.Count);
         Assert.All(actual.Animations, static clip => Assert.Equal("same", clip.Name));
         Assert.Empty(actual.Animations[0].MatrixTracks);
@@ -93,13 +93,13 @@ public sealed class NativeSharedGlbPresentationTests
         Encode(Adapt(NativeLegacyGlbFixture.Effects(), cancellationToken), cancellationToken);
 
     /// <summary>Reuses AWE's existing normalized source adapter as the independent expected presentation.</summary>
-    private static SceneDocument Adapt(ModelDocument source, CancellationToken token)
+    private static ModelDocument Adapt(LegacyModelDocument source, CancellationToken token)
     {
         Assert.True(ModelNeutralSceneAdapter.TryAdaptForNative(source, out var scene, out var reason, token), reason);
         return scene!;
     }
 
     /// <summary>Uses the shared exporter directly instead of AWE's separate historical writer.</summary>
-    private static byte[] Encode(SceneDocument source, CancellationToken token) =>
+    private static byte[] Encode(ModelDocument source, CancellationToken token) =>
         GltfExporter.Encode(SceneGltfBuilder.Build(source, GltfExportIntent.Viewer, token), token);
 }

@@ -11,7 +11,7 @@ internal static class CaptureAnimationPolicy
     /// <param name="cancellationToken">Cancellation checked between clips.</param>
     /// <returns>Owned layers in source order; empty means rest geometry with an independent effect clock.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The time cannot be represented by the scene sampler.</exception>
-    internal static SceneAnimationLayer[] CreateLayers(SceneDocument scene, double seconds,
+    internal static SceneAnimationLayer[] CreateLayers(ModelDocument scene, double seconds,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scene);

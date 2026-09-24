@@ -184,9 +184,9 @@ public sealed class SharedGltfRigidProjectionTests
     }
 
     /// <summary>Creates two instances under a sheared parent, with inverse local shears and complete per-vertex morph deltas.</summary>
-    private static ModelDocument Rigid(ModelSourceKind kind)
+    private static LegacyModelDocument Rigid(ModelSourceKind kind)
     {
-        var source = new ModelDocument { Name = "rigid projection", SourceKind = kind,
+        var source = new LegacyModelDocument { Name = "rigid projection", SourceKind = kind,
             SourceIdentity = "fixture:rigid-projection", ExtrasJson = "{\"fixture\":\"rigid\"}",
             Animation = new ModelMorphAnimation("idle", [0, 1]) };
         source.Materials.Add(new RenderMaterial { Name = "plain", BaseColor = new Vector4(.2f, .4f, .6f, 1) });
@@ -212,7 +212,7 @@ public sealed class SharedGltfRigidProjectionTests
     private static ModelVertex Vertex(Vector3 position) => new(position, Vector3.UnitZ, Vector4.One, Vector2.Zero);
 
     /// <summary>Adds explicit roots in their authored traversal order.</summary>
-    private static void AddScene(ModelDocument source, string name, params int[] roots)
+    private static void AddScene(LegacyModelDocument source, string name, params int[] roots)
     {
         var scene = new ModelScene { Name = name };
         scene.RootNodeIndices.AddRange(roots);
@@ -220,7 +220,7 @@ public sealed class SharedGltfRigidProjectionTests
     }
 
     /// <summary>Checks shared encoding, stable node indices, flattened roots and provenance against the untouched source graph.</summary>
-    private static ModelRoot AssertProjection(ModelDocument source, byte[] bytes, int[] expectedRoots)
+    private static ModelRoot AssertProjection(LegacyModelDocument source, byte[] bytes, int[] expectedRoots)
     {
         var graph = ModelRoot.ParseGLB(bytes);
         Assert.NotNull(graph.Extras?["multitoolSceneSource"]);
@@ -256,16 +256,16 @@ public sealed class SharedGltfRigidProjectionTests
     }
 
     /// <summary>Reopens exact output through the production importer and requires usable native scene admission.</summary>
-    private static SceneDocument Reopen(ModelDocument source, byte[] bytes)
+    private static ModelDocument Reopen(LegacyModelDocument source, byte[] bytes)
     {
         var reopened = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity,
             TestContext.Current.CancellationToken);
         Assert.Null(reopened.NativeUnsupportedReason);
-        return Assert.IsType<SceneDocument>(reopened.SharedScene);
+        return Assert.IsType<ModelDocument>(reopened.SharedScene);
     }
 
     /// <summary>Checks every instance and morph sample against simple expected triangle arithmetic, including a rewind.</summary>
-    private static void AssertMorphPositions(SceneDocument scene, Func<int, Vector3> shift)
+    private static void AssertMorphPositions(ModelDocument scene, Func<int, Vector3> shift)
     {
         var token = TestContext.Current.CancellationToken;
         var evaluator = new ScenePoseEvaluator(scene, token);
@@ -288,7 +288,7 @@ public sealed class SharedGltfRigidProjectionTests
     }
 
     /// <summary>Captures source graph and mesh values so preparation cannot silently flatten or repair the retained native document.</summary>
-    private static Action Snapshot(ModelDocument source)
+    private static Action Snapshot(LegacyModelDocument source)
     {
         var nodes = source.Nodes.ToArray();
         var transforms = nodes.Select(static node => node.Transform).ToArray();

@@ -16,7 +16,7 @@ internal static class AweExportAttributeDefaults
     /// <returns>Whether any export attribute domain needs the legacy row defaults or truncation.</returns>
     /// <remarks>Null skin rows on rigid-only meshes require no preparation. Existing skin rows are inspected only for
     /// their count; complete influence lists and authored joint and weight values are not projected or validated here.</remarks>
-    internal static bool RequiresPreparation(ModelDocument source, CancellationToken token)
+    internal static bool RequiresPreparation(LegacyModelDocument source, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(source);
         token.ThrowIfCancellationRequested();
@@ -51,7 +51,7 @@ internal static class AweExportAttributeDefaults
     /// uses original mesh, primitive and target indices because triangle recovery runs after this preparation.
     /// Time is linear in nodes, primitives, targets, copied rows and document collections; storage is proportional to
     /// mesh flags, repaired attributes and the snapshot collections. Unchanged source content remains shared.</remarks>
-    internal static ModelDocument Prepare(ModelDocument source, CancellationToken token)
+    internal static LegacyModelDocument Prepare(LegacyModelDocument source, CancellationToken token)
     {
         if (!RequiresPreparation(source, token)) return source;
         var extras = SourceExtras(source);
@@ -83,7 +83,7 @@ internal static class AweExportAttributeDefaults
     /// <param name="token">Cancellation checked for every attachment.</param>
     /// <returns>One flag per source mesh; rigid attachments do not clear an existing skinned flag.</returns>
     /// <remarks>Palette contents and hierarchy validity remain the strict scene validator's responsibility.</remarks>
-    private static bool[] FindSkinnedMeshes(ModelDocument source, CancellationToken token)
+    private static bool[] FindSkinnedMeshes(LegacyModelDocument source, CancellationToken token)
     {
         var result = new bool[source.Meshes.Count];
         foreach (var node in source.Nodes)
@@ -228,9 +228,9 @@ internal static class AweExportAttributeDefaults
     /// <param name="source">The original document with unchanged hierarchy, skins, animations and diagnostics.</param>
     /// <param name="token">Cancellation while copying collection references.</param>
     /// <returns>A snapshot sharing source content that attribute preparation never modifies.</returns>
-    private static ModelDocument Snapshot(ModelDocument source, CancellationToken token)
+    private static LegacyModelDocument Snapshot(LegacyModelDocument source, CancellationToken token)
     {
-        var result = new ModelDocument
+        var result = new LegacyModelDocument
         {
             Name = source.Name,
             SourceKind = source.SourceKind,
@@ -271,7 +271,7 @@ internal static class AweExportAttributeDefaults
     /// <param name="source">The unchanged document with optional object-shaped extras.</param>
     /// <returns>An owned JSON object preserving every existing source property.</returns>
     /// <exception cref="InvalidDataException">The source metadata is not an object or already declares this policy.</exception>
-    private static JsonObject SourceExtras(ModelDocument source)
+    private static JsonObject SourceExtras(LegacyModelDocument source)
     {
         var extras = source.ExtrasJson is { } json
             ? JsonNode.Parse(json) as JsonObject ?? throw new InvalidDataException("Model source metadata must be an object.")

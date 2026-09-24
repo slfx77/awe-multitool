@@ -164,7 +164,7 @@ public sealed class Gr2ModelCorpusTests(TestPaths paths)
                 files++;
                 var tree = Gr2TypeTree.Parse(Gr2Container.Parse(
                     File.ReadAllBytes(path), Path.GetFileName(path)));
-                ModelDocument? document;
+                LegacyModelDocument? document;
                 try
                 {
                     document = Gr2ModelBuilder.Build(
@@ -216,7 +216,7 @@ public sealed class Gr2ModelCorpusTests(TestPaths paths)
         Assert.Equal(695_051, triangles);
     }
 
-    private ModelDocument Build(AweGame game, string relativePath)
+    private LegacyModelDocument Build(AweGame game, string relativePath)
     {
         var build = paths.Build(game);
         Assert.SkipUnless(build is not null, $"{game} is not staged.");
@@ -227,13 +227,13 @@ public sealed class Gr2ModelCorpusTests(TestPaths paths)
         return Gr2ModelBuilder.Build(tree, Path.GetFileNameWithoutExtension(path))!;
     }
 
-    private static int VertexCount(ModelDocument document)
+    private static int VertexCount(LegacyModelDocument document)
     {
         return document.Meshes.Sum(mesh =>
             mesh.Primitives.Count == 0 ? 0 : mesh.Primitives[0].Vertices.Length);
     }
 
-    private static void AssertValidGlb(ModelDocument document, int expectedTriangles)
+    private static void AssertValidGlb(LegacyModelDocument document, int expectedTriangles)
     {
         AssertValidArmatures(document);
         var (glb, triangles) = GltfModelExporter.BuildGlbBytes(document);
@@ -246,7 +246,7 @@ public sealed class Gr2ModelCorpusTests(TestPaths paths)
         Assert.NotEmpty(parsed.LogicalScenes);
     }
 
-    private static void AssertValidArmatures(ModelDocument document)
+    private static void AssertValidArmatures(LegacyModelDocument document)
     {
         var builders = new NodeBuilder?[document.Nodes.Count];
         var visited = new HashSet<int>();
@@ -280,7 +280,7 @@ public sealed class Gr2ModelCorpusTests(TestPaths paths)
         }
     }
 
-    private static void AssertBounds(ModelDocument document, Vector3 low, Vector3 high)
+    private static void AssertBounds(LegacyModelDocument document, Vector3 low, Vector3 high)
     {
         var positions = document.Meshes
             .Where(mesh => mesh.Primitives.Count > 0)

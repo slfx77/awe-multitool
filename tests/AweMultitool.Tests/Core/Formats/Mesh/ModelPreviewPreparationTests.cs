@@ -138,7 +138,7 @@ public sealed class ModelPreviewPreparationTests
     public void NoGeometryResultIsRetained()
     {
         var calls = 0;
-        var preparation = new ModelPreviewPreparation(new ModelDocument { Name = "empty" }, 1, export: _ =>
+        var preparation = new ModelPreviewPreparation(new LegacyModelDocument { Name = "empty" }, 1, export: _ =>
         {
             calls++;
             return (null, 0);
@@ -160,6 +160,6 @@ public sealed class ModelPreviewPreparationTests
 
     /// <summary>Reads the committed synthetic ASE used by the existing native admission and interactive parity route.</summary>
     /// <returns>Completed geometry and material data without GLB serialization.</returns>
-    private static ModelDocument Fixture() => AseSceneBuilder.Build(AseParser.ParseFile(
+    private static LegacyModelDocument Fixture() => AseSceneBuilder.Build(AseParser.ParseFile(
         Path.Combine(AppContext.BaseDirectory, "Fixtures", "native-unlit-placements.ase")));
 }

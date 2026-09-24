@@ -66,7 +66,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     private NativeSceneCameraState? _recompositionCamera;
     private bool _selectingLevel;
     private bool _presentationActive = true;
-    private Func<ModelDocument, BrowserSnapshot?, long, Exception, Task>? _nativeFailureFallback;
+    private Func<LegacyModelDocument, BrowserSnapshot?, long, Exception, Task>? _nativeFailureFallback;
     private Func<Task>? _resumeBrowserPreview;
     private long _browserLoadSerial;
     private bool _browserLoading;
@@ -734,7 +734,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <summary>Forwards one current native failure into tracked application-specific fallback.</summary>
     /// <param name="document">The adopted model identity.</param><param name="snapshot">Its source.</param>
     /// <param name="request">The failed native request.</param><param name="failure">The renderer failure.</param>
-    private void OnNativePresentationFailed(ModelDocument document, BrowserSnapshot? snapshot, long request, Exception failure)
+    private void OnNativePresentationFailed(LegacyModelDocument document, BrowserSnapshot? snapshot, long request, Exception failure)
     {
         if (_disposed || _nativeFailureFallback is not { } fallback) return;
         var status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
@@ -749,7 +749,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <param name="owner">The original selection owner.</param><param name="snapshot">The original source.</param>
     /// <param name="status">The captured publisher.</param><param name="initialCompletion">The initial tracked adoption.</param>
     /// <param name="token">The selection lifetime.</param><returns>The observed fallback and source cleanup.</returns>
-    private async Task HandleNativeFailureAsync(ModelDocument document, BrowserSnapshot? failedSource, long request,
+    private async Task HandleNativeFailureAsync(LegacyModelDocument document, BrowserSnapshot? failedSource, long request,
         Exception failure, ModelPreviewPreparation preparation, LevelAssemblyResult result, LevelEntry entry,
         CancellationTokenSource owner, BrowserSnapshot snapshot, IWindowWorkflowServices status,
         Task initialCompletion, CancellationToken token)

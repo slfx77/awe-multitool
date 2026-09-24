@@ -18,7 +18,7 @@ internal static class AweGlbMetadataAdapter
     /// <exception cref="InvalidDataException">Legacy metadata, references, or animation domains are malformed or contradictory.</exception>
     /// <exception cref="NotSupportedException">A declared legacy revision or behavior has no faithful native representation.</exception>
     /// <exception cref="OperationCanceledException">The source or selected preparation was canceled.</exception>
-    internal static SceneDocument Apply(SceneDocument imported, ReadOnlyMemory<byte> completeGlb,
+    internal static ModelDocument Apply(ModelDocument imported, ReadOnlyMemory<byte> completeGlb,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(imported);
@@ -43,7 +43,7 @@ internal static class AweGlbMetadataAdapter
     /// <param name="completeGlb">The same original bytes used for bounded matrix accessors.</param>
     /// <param name="token">Cancellation checked throughout metadata conversion.</param>
     /// <returns>The standard scene unchanged when no legacy behavior exists, otherwise a validated owned graph.</returns>
-    private static SceneDocument ApplyCore(SceneDocument imported, JsonElement root, ReadOnlyMemory<byte> completeGlb,
+    private static ModelDocument ApplyCore(ModelDocument imported, JsonElement root, ReadOnlyMemory<byte> completeGlb,
         CancellationToken token)
     {
         var animations = AweGlbMatrixAnimationReader.Read(imported, root, completeGlb, token);
@@ -103,7 +103,7 @@ internal static class AweGlbMetadataAdapter
                 throw new NotSupportedException(reason);
             animations = clips;
         }
-        var result = new SceneDocument(imported.SourceFormat, imported.Name, imported.Scenes, nodes, imported.Meshes,
+        var result = new ModelDocument(imported.SourceFormat, imported.Name, imported.Scenes, nodes, imported.Meshes,
             materials, imported.Images, imported.Samplers, animations, imported.DefaultSceneIndex,
             imported.SourceIdentity, imported.ExtrasJson, imported.Skins, imported.Diagnostics);
         SceneValidation.Validate(result, token);

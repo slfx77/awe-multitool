@@ -30,7 +30,7 @@ public sealed class NativeGlbSpecularColorTests
 
         Assert.Null(prepared.NativeUnsupportedReason);
         Assert.Null(prepared.Document);
-        var scene = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var scene = Assert.IsType<ModelDocument>(prepared.SharedScene);
         Assert.Equal(path, scene.SourceIdentity);
         Assert.Equal(SHA256.HashData(bytes), prepared.SourceGlbSha256.ToArray());
         Assert.Equal(1, prepared.Triangles);
@@ -61,7 +61,7 @@ public sealed class NativeGlbSpecularColorTests
         else
         {
             var prepared = ModelPreviewBuilder.Prepare(source, cancellationToken: token);
-            AssertSpecular(Assert.IsType<SceneDocument>(prepared.SharedScene));
+            AssertSpecular(Assert.IsType<ModelDocument>(prepared.SharedScene));
             request = new ModelExportRequest(prepared, destination, "selected");
             // A selected preview already owns the authored bytes; later disk changes cannot alter that export.
             await File.WriteAllBytesAsync(path, new byte[] { 1, 2, 3 }, token);
@@ -74,13 +74,13 @@ public sealed class NativeGlbSpecularColorTests
         Assert.Equal(bytes, exported);
         var inspected = ModelPreviewPreparation.FromGlb(exported, "exported selection", result.OutputPath, token);
         Assert.Null(inspected.NativeUnsupportedReason);
-        AssertSpecular(Assert.IsType<SceneDocument>(inspected.SharedScene));
+        AssertSpecular(Assert.IsType<ModelDocument>(inspected.SharedScene));
         Assert.Single(Directory.GetFiles(destination));
     }
 
     /// <summary>Checks authored color, alpha-strength and per-slot sampling without relying on texture display names.</summary>
     /// <param name="scene">The application's imported shared scene.</param>
-    private static void AssertSpecular(SceneDocument scene)
+    private static void AssertSpecular(ModelDocument scene)
     {
         var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
         Assert.Equal(0, primitive.MaterialIndex);

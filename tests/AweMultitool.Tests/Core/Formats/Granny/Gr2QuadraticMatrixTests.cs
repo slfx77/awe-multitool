@@ -55,7 +55,7 @@ public sealed class Gr2QuadraticMatrixTests
         model.SkeletalAnimations.Add(sourceClip);
         var token = TestContext.Current.CancellationToken;
         Assert.True(ModelNeutralSceneAdapter.TryAdaptForNative(model, out var normalized, out var reason, token), reason);
-        var scene = Assert.IsType<SceneDocument>(normalized);
+        var scene = Assert.IsType<ModelDocument>(normalized);
         var clip = Assert.Single(scene.Animations);
         var track = Assert.Single(clip.MatrixTracks);
         Assert.Equal(SceneMatrixInterpolation.QuadraticGranny2, track.Interpolation);

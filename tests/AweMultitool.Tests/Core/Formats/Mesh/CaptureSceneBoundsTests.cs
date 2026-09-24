@@ -109,7 +109,7 @@ public sealed class CaptureSceneBoundsTests
     /// <summary>Creates the exact adapter and pose used by native capture.</summary>
     /// <param name="document">A minimal source document retaining its exporter family.</param>
     /// <returns>The capture policy, sampled rest pose and its evaluator for subsequent animation.</returns>
-    private static (CaptureSceneBounds Bounds, ScenePoseWorkspace Pose, ScenePoseEvaluator Evaluator) Prepare(ModelDocument document)
+    private static (CaptureSceneBounds Bounds, ScenePoseWorkspace Pose, ScenePoseEvaluator Evaluator) Prepare(LegacyModelDocument document)
     {
         Assert.True(NativeCaptureAdmission.TryAdapt(document, out var scene, out var reason, Token), reason);
         var evaluator = new ScenePoseEvaluator(scene, Token);
@@ -123,9 +123,9 @@ public sealed class CaptureSceneBoundsTests
     /// <param name="primitive">The source vertex and target domain.</param>
     /// <param name="transform">The optional node transform; identity by default.</param>
     /// <returns>A document eligible for native capture.</returns>
-    private static ModelDocument Fixture(ModelSourceKind sourceKind, ModelPrimitive primitive, Matrix4x4? transform = null)
+    private static LegacyModelDocument Fixture(ModelSourceKind sourceKind, ModelPrimitive primitive, Matrix4x4? transform = null)
     {
-        var document = new ModelDocument { Name = "capture bounds", SourceKind = sourceKind };
+        var document = new LegacyModelDocument { Name = "capture bounds", SourceKind = sourceKind };
         document.Materials.Add(new RenderMaterial { Name = "surface", Unlit = true });
         var mesh = new ModelMesh { Name = "mesh" };
         mesh.Primitives.Add(primitive);

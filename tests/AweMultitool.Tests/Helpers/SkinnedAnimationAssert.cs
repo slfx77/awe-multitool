@@ -12,7 +12,7 @@ internal static class SkinnedAnimationAssert
     ///     the worst values in any one frame. Measuring those per frame avoids combining a left seam at
     ///     one time with a right seam at another into a broad tear that never actually appears.
     /// </summary>
-    public static EdgeStretchMetrics Measure(ModelDocument document)
+    public static EdgeStretchMetrics Measure(LegacyModelDocument document)
     {
         if (document.SkeletalAnimations.Count != 1 || document.Skins.Count != 1)
         {
@@ -85,7 +85,7 @@ internal static class SkinnedAnimationAssert
     ///     A broad score of one means the worst frame's 99th-percentile length change equals the bind
     ///     mesh's 99th-percentile edge length; the maximum score uses the longest bind edge.
     /// </summary>
-    public static ScaleAwareEdgeChangeMetrics MeasureScaleAware(ModelDocument document)
+    public static ScaleAwareEdgeChangeMetrics MeasureScaleAware(LegacyModelDocument document)
     {
         if (document.SkeletalAnimations.Count != 1 || document.Skins.Count != 1)
         {
@@ -163,7 +163,7 @@ internal static class SkinnedAnimationAssert
             bindLengths.Length);
     }
 
-    private static int[] ParentIndices(ModelDocument document)
+    private static int[] ParentIndices(LegacyModelDocument document)
     {
         var parent = Enumerable.Repeat(-1, document.Nodes.Count).ToArray();
         for (var node = 0; node < document.Nodes.Count; node++)
@@ -199,7 +199,7 @@ internal static class SkinnedAnimationAssert
     }
 
     private static Matrix4x4[] WorldTransforms(
-        ModelDocument document, ModelSkeletalAnimation clip, int[] parent, float time)
+        LegacyModelDocument document, ModelSkeletalAnimation clip, int[] parent, float time)
     {
         var local = document.Nodes.Select(NodeLocal).ToArray();
         var animated = document.Nodes.Select(static node => node.LocalTrs).ToArray();

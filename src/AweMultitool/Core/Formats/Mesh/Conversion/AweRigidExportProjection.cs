@@ -17,7 +17,7 @@ internal static class AweRigidExportProjection
     /// Native source/file preparation does not apply this policy. Time and auxiliary space are O(nodes + edges + roots);
     /// geometry, materials and animation buffers are borrowed without mutation.</remarks>
     /// <exception cref="InvalidDataException">Source metadata is malformed or already declares this projection.</exception>
-    internal static bool TryPrepare(ModelDocument source, out ModelDocument prepared, CancellationToken token)
+    internal static bool TryPrepare(LegacyModelDocument source, out LegacyModelDocument prepared, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         prepared = source;
@@ -96,7 +96,7 @@ internal static class AweRigidExportProjection
         if (extras.ContainsKey(key)) throw new InvalidDataException("Source metadata already declares rigid export projection.");
         extras.Add(key, new JsonObject { ["version"] = 1, ["policy"] = "composed-rigid-world",
             ["nodes"] = metadata, ["sourceScenes"] = scenes });
-        var result = new ModelDocument { Name = source.Name, SourceKind = source.SourceKind,
+        var result = new LegacyModelDocument { Name = source.Name, SourceKind = source.SourceKind,
             SourceIdentity = source.SourceIdentity, AnimationSourceIdentity = source.AnimationSourceIdentity,
             ExtrasJson = SceneJson.Serialize(extras), Animation = source.Animation, TriangleCount = source.TriangleCount,
             RequiresLegacyBindExport = source.RequiresLegacyBindExport };

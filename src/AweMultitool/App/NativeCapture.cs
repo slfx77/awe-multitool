@@ -31,7 +31,7 @@ internal static class NativeCapture
     /// <param name="overwrite">Whether an existing file may be replaced.</param>
     /// <param name="cancellationToken">Command cancellation.</param>
     /// <returns>Completion after the PNG is written.</returns>
-    internal static Task RunAsync(SceneDocument scene, bool isLevel, CapturePose? pose, int width, int height,
+    internal static Task RunAsync(ModelDocument scene, bool isLevel, CapturePose? pose, int width, int height,
         string outputPath, double animationTime, bool overwrite, CancellationToken cancellationToken)
     {
         var aspect = width / (float)height;
@@ -62,7 +62,7 @@ internal static class NativeCapture
     /// <param name="cancellationToken">Command cancellation.</param>
     /// <returns>Completion after native retirement and successful PNG commit.</returns>
     /// <exception cref="ArgumentException">A copied scene or clip identity is absent from the source.</exception>
-    internal static Task RunAsync(SceneDocument scene, SceneCaptureState state, string outputPath, bool overwrite,
+    internal static Task RunAsync(ModelDocument scene, SceneCaptureState state, string outputPath, bool overwrite,
         CancellationToken cancellationToken)
     {
         if (NativeCaptureAdmission.ValidateState(scene, state) is { } failure)
@@ -76,7 +76,7 @@ internal static class NativeCapture
     /// <param name="state">An optional copied scene selection.</param>
     /// <param name="cancellationToken">The command or source preparation lifetime.</param>
     /// <exception cref="NotSupportedException">An authored material capability requires the existing viewer.</exception>
-    internal static void ValidateImportedMaterials(SceneDocument scene, SceneCaptureState? state, CancellationToken cancellationToken)
+    internal static void ValidateImportedMaterials(ModelDocument scene, SceneCaptureState? state, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scene);
         ValidateImportedMaterials(scene, state?.SceneIndex ?? scene.DefaultSceneIndex, cancellationToken);
@@ -91,7 +91,7 @@ internal static class NativeCapture
     /// <exception cref="InvalidDataException">The document contains malformed source data.</exception>
     /// <exception cref="NotSupportedException">A material used by the selected scene requires the existing viewer.</exception>
     /// <exception cref="OperationCanceledException">Validation is canceled.</exception>
-    internal static void ValidateImportedMaterials(SceneDocument scene, int sceneIndex, CancellationToken cancellationToken)
+    internal static void ValidateImportedMaterials(ModelDocument scene, int sceneIndex, CancellationToken cancellationToken)
     {
         var evaluator = new ScenePoseEvaluator(scene, cancellationToken);
         if ((uint)sceneIndex >= (uint)scene.Scenes.Count)
@@ -109,7 +109,7 @@ internal static class NativeCapture
     /// <param name="overwrite">Whether successful output may replace an existing file.</param>
     /// <param name="cancellationToken">Cancellation observed through native rendering and output.</param>
     /// <returns>Completion after every native owner retires and the PNG commits.</returns>
-    private static async Task CaptureAsync(SceneDocument scene, int sceneIndex, NativeSceneCaptureRequest request,
+    private static async Task CaptureAsync(ModelDocument scene, int sceneIndex, NativeSceneCaptureRequest request,
         string outputPath, bool overwrite, CancellationToken cancellationToken)
     {
         var capture = new NativeSceneCapture();

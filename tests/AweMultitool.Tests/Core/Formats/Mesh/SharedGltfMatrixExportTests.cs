@@ -41,7 +41,7 @@ public sealed class SharedGltfMatrixExportTests
         var prepared = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity,
             TestContext.Current.CancellationToken);
         Assert.Null(prepared.NativeUnsupportedReason);
-        var reopened = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var reopened = Assert.IsType<ModelDocument>(prepared.SharedScene);
         Assert.Equal(3, Assert.Single(Assert.Single(reopened.Animations).MatrixTracks).CurveDurationSeconds);
         AssertPoses(source, reopened);
     }
@@ -86,7 +86,7 @@ public sealed class SharedGltfMatrixExportTests
             TestContext.Current.CancellationToken);
         Assert.Null(prepared.NativeUnsupportedReason);
         Assert.Same(bytes, prepared.GetGlb(TestContext.Current.CancellationToken).Glb);
-        var actual = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var actual = Assert.IsType<ModelDocument>(prepared.SharedScene);
         Assert.Equal(source.SkeletalAnimations.Select(static clip => clip.Name), actual.Animations.Select(static clip => clip.Name));
         Assert.All(actual.Animations, static clip => Assert.Single(clip.MatrixTracks));
         Assert.Empty(actual.Animations[0].TransformTracks);
@@ -114,7 +114,7 @@ public sealed class SharedGltfMatrixExportTests
         var prepared = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity,
             TestContext.Current.CancellationToken);
         Assert.Null(prepared.NativeUnsupportedReason);
-        AssertPoses(source, Assert.IsType<SceneDocument>(prepared.SharedScene));
+        AssertPoses(source, Assert.IsType<ModelDocument>(prepared.SharedScene));
         AssertStandardBindPose(source, bytes);
         var written = File.GetLastWriteTimeUtc(path);
         Assert.Throws<OperationCanceledException>(() => GltfModelExporter.Save(source, output.Root, "matrix",
@@ -168,7 +168,7 @@ public sealed class SharedGltfMatrixExportTests
         var prepared = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity,
             TestContext.Current.CancellationToken);
         Assert.Null(prepared.NativeUnsupportedReason);
-        var scene = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var scene = Assert.IsType<ModelDocument>(prepared.SharedScene);
         var restoredMaterial = scene.Materials[scene.Meshes[0].Primitives[0].MaterialIndex!.Value];
         Assert.Equal(SceneAlphaMode.Blend, restoredMaterial.AlphaMode);
         Assert.Equal(factor, restoredMaterial.BaseColor);
@@ -202,7 +202,7 @@ public sealed class SharedGltfMatrixExportTests
         var prepared = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity,
             TestContext.Current.CancellationToken);
         Assert.Null(prepared.NativeUnsupportedReason);
-        AssertPoses(source, Assert.IsType<SceneDocument>(prepared.SharedScene));
+        AssertPoses(source, Assert.IsType<ModelDocument>(prepared.SharedScene));
     }
 
     /// <summary>A canonical matrix-only clip cannot also claim a standard clip's name in its legacy alias.</summary>
@@ -324,10 +324,10 @@ public sealed class SharedGltfMatrixExportTests
     /// <param name="kind">The explicit application source family, independent of fixture filenames.</param>
     /// <param name="nonIdentityRest">Whether the root translation and raw child scale/translation also exercise ordinary bind geometry.</param>
     /// <returns>A one-skin source with next-key and extrapolating shear animation.</returns>
-    private static ModelDocument Fixture(ModelSourceKind kind, bool nonIdentityRest = false)
+    private static LegacyModelDocument Fixture(ModelSourceKind kind, bool nonIdentityRest = false)
     {
         var original = NativeLegacyGlbFixture.MatrixAnimation();
-        var source = new ModelDocument { Name = original.Name, SourceKind = kind, SourceIdentity = original.SourceIdentity };
+        var source = new LegacyModelDocument { Name = original.Name, SourceKind = kind, SourceIdentity = original.SourceIdentity };
         source.Materials.AddRange(original.Materials);
         source.Meshes.AddRange(original.Meshes);
         source.Nodes.AddRange(original.Nodes);
@@ -350,7 +350,7 @@ public sealed class SharedGltfMatrixExportTests
     /// <summary>Exercises the production viewer writer and requires actual geometry before inspecting metadata.</summary>
     /// <param name="source">The owned source fixture.</param>
     /// <returns>The original exported GLB payload.</returns>
-    private static byte[] Export(ModelDocument source)
+    private static byte[] Export(LegacyModelDocument source)
     {
         var result = GltfModelExporter.BuildGlbBytes(source);
         Assert.Equal(1, result.Triangles);
@@ -360,7 +360,7 @@ public sealed class SharedGltfMatrixExportTests
     /// <summary>Checks the shared source marker and exact alias references without treating a source clip index as a standard animation index.</summary>
     /// <param name="source">The authored model with its matrix-only clip preceding its mixed clip.</param>
     /// <param name="graph">The actual viewer or disk graph.</param>
-    private static void AssertMatrixAliases(ModelDocument source, ModelRoot graph)
+    private static void AssertMatrixAliases(LegacyModelDocument source, ModelRoot graph)
     {
         Assert.NotNull(graph.Extras?["multitoolSceneSource"]);
         Assert.Equal(source.SourceIdentity, graph.Extras!["multitoolSceneSource"]!["identity"]!.GetValue<string>());
@@ -393,7 +393,7 @@ public sealed class SharedGltfMatrixExportTests
     /// <summary>Reopens standard bind data with both matrix protocols removed and compares actual skinned world positions.</summary>
     /// <param name="source">The original source whose authored rest geometry must remain available to ordinary glTF consumers.</param>
     /// <param name="bytes">The committed GLB containing the standard hierarchy, skin and optional sidecars.</param>
-    private static void AssertStandardBindPose(ModelDocument source, byte[] bytes)
+    private static void AssertStandardBindPose(LegacyModelDocument source, byte[] bytes)
     {
         var token = TestContext.Current.CancellationToken;
         var ordinary = Rewrite(bytes, static root =>
@@ -404,10 +404,10 @@ public sealed class SharedGltfMatrixExportTests
             extras.Remove("multitoolNodeMatrices");
         });
         Assert.True(ModelNeutralSceneAdapter.TryAdaptForNative(source, out var adapted, out var reason, token), reason);
-        var expected = Assert.IsType<SceneDocument>(adapted);
+        var expected = Assert.IsType<ModelDocument>(adapted);
         var preparation = ModelPreviewPreparation.FromGlb(ordinary, source.Name, source.SourceIdentity, token);
         Assert.Null(preparation.NativeUnsupportedReason);
-        var actual = Assert.IsType<SceneDocument>(preparation.SharedScene);
+        var actual = Assert.IsType<ModelDocument>(preparation.SharedScene);
         Assert.Single(actual.Skins);
         Assert.All(actual.Animations, static clip => Assert.Empty(clip.MatrixTracks));
         var expectedEvaluator = new ScenePoseEvaluator(expected, token);
@@ -424,11 +424,11 @@ public sealed class SharedGltfMatrixExportTests
     /// <summary>Compares skinned world positions and joint transforms against direct source adaptation while seeking both ways.</summary>
     /// <param name="source">The original unsimplified game model.</param>
     /// <param name="actual">The scene reopened from the exact exported bytes.</param>
-    private static void AssertPoses(ModelDocument source, SceneDocument actual)
+    private static void AssertPoses(LegacyModelDocument source, ModelDocument actual)
     {
         var token = TestContext.Current.CancellationToken;
         Assert.True(ModelNeutralSceneAdapter.TryAdaptForNative(source, out var adapted, out var reason, token), reason);
-        var expected = Assert.IsType<SceneDocument>(adapted);
+        var expected = Assert.IsType<ModelDocument>(adapted);
         Assert.Single(actual.Skins);
         Assert.Equal(expected.Animations.Count, actual.Animations.Count);
         var expectedEvaluator = new ScenePoseEvaluator(expected, token);

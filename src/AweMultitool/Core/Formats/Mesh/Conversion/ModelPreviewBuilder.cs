@@ -96,7 +96,7 @@ internal static class ModelPreviewBuilder
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
-        ModelDocument? document;
+        LegacyModelDocument? document;
         var frames = 1;
         var path = request.Path;
         switch (request.Source)
@@ -149,7 +149,7 @@ internal static class ModelPreviewBuilder
     /// <summary>Preserves the longest existing skeletal TRS or matrix track count, with one frame when no tracks exist.</summary>
     /// <param name="document">The model returned by the existing Granny reader.</param>
     /// <returns>The original animation frame-count convention used by preview details.</returns>
-    private static int AnimationFrameCount(ModelDocument document) =>
+    private static int AnimationFrameCount(LegacyModelDocument document) =>
         document.SkeletalAnimations
             .SelectMany(clip => clip.Tracks.Select(track => track.Times.Count)
                 .Concat(clip.MatrixTracks.Select(track => track.Times.Count)))

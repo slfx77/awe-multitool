@@ -257,7 +257,7 @@ public sealed class SharedGltfSceneUnionExportTests
     /// <param name="source">The original model defining index identity.</param>
     /// <param name="bytes">Actual encoded output.</param>
     /// <returns>The parsed output graph for further topology assertions.</returns>
-    private static ModelRoot AssertUnion(ModelDocument source, byte[] bytes)
+    private static ModelRoot AssertUnion(LegacyModelDocument source, byte[] bytes)
     {
         var graph = ModelRoot.ParseGLB(bytes);
         Assert.NotNull(graph.Extras?["multitoolSceneSource"]);
@@ -284,11 +284,11 @@ public sealed class SharedGltfSceneUnionExportTests
     /// <param name="source">The source identity used when reopening.</param>
     /// <param name="bytes">Actual encoded output.</param>
     /// <returns>The native shared scene without an unsupported fallback.</returns>
-    private static SceneDocument Reopen(ModelDocument source, byte[] bytes)
+    private static ModelDocument Reopen(LegacyModelDocument source, byte[] bytes)
     {
         var prepared = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity, TestContext.Current.CancellationToken);
         Assert.Null(prepared.NativeUnsupportedReason);
-        return Assert.IsType<SceneDocument>(prepared.SharedScene);
+        return Assert.IsType<ModelDocument>(prepared.SharedScene);
     }
 
     /// <summary>Checks a node's first source vertex against an independently specified world position.</summary>
@@ -296,7 +296,7 @@ public sealed class SharedGltfSceneUnionExportTests
     /// <param name="nodeIndex">Exact placement identity to inspect.</param>
     /// <param name="expected">The expected transformed origin.</param>
     /// <param name="sceneIndex">The selected authored scene or exported union.</param>
-    private static void AssertRestPoint(SceneDocument scene, int nodeIndex, Vector3 expected, int sceneIndex = 0)
+    private static void AssertRestPoint(ModelDocument scene, int nodeIndex, Vector3 expected, int sceneIndex = 0)
     {
         var token = TestContext.Current.CancellationToken;
         var evaluator = new ScenePoseEvaluator(scene, token);
@@ -309,9 +309,9 @@ public sealed class SharedGltfSceneUnionExportTests
     /// <summary>Creates one shared triangle and caller-specified indexed nodes without implicit scenes.</summary>
     /// <param name="nodes">The source node order that export must retain.</param>
     /// <returns>A rigid OMT model ready for explicit scene definitions.</returns>
-    private static ModelDocument Rigid(params ModelNode[] nodes)
+    private static LegacyModelDocument Rigid(params ModelNode[] nodes)
     {
-        var source = new ModelDocument { Name = "scene union", SourceKind = ModelSourceKind.Omt, SourceIdentity = "fixture:scene-union" };
+        var source = new LegacyModelDocument { Name = "scene union", SourceKind = ModelSourceKind.Omt, SourceIdentity = "fixture:scene-union" };
         source.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         var mesh = new ModelMesh { Name = "triangle" };
         mesh.Primitives.Add(new ModelPrimitive { Name = "triangle", MaterialIndex = 0, Indices = [0, 1, 2], Vertices =
@@ -340,7 +340,7 @@ public sealed class SharedGltfSceneUnionExportTests
     /// <summary>Appends one scene while retaining supplied duplicate roots and order for normalization tests.</summary>
     /// <param name="source">The fixture receiving another authored scene.</param>
     /// <param name="roots">Exact ordered root references.</param>
-    private static void AddScene(ModelDocument source, params int[] roots)
+    private static void AddScene(LegacyModelDocument source, params int[] roots)
     {
         var scene = new ModelScene { Name = "scene " + source.Scenes.Count };
         scene.RootNodeIndices.AddRange(roots);

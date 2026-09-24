@@ -297,7 +297,7 @@ public sealed class Gr2AnimationIntegrationTests(TestPaths paths)
             File.ReadAllBytes(path), Path.GetFileName(path)));
     }
 
-    private static int GltfAnimationChannelCount(ModelDocument document)
+    private static int GltfAnimationChannelCount(LegacyModelDocument document)
     {
         var (glb, _) = GltfModelExporter.BuildGlbBytes(document);
         Assert.NotNull(glb);

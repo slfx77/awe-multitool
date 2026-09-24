@@ -130,7 +130,7 @@ public sealed class SharedGltfBrowserSkinTests
         var bytes = Assert.IsType<byte[]>(GltfModelExporter.BuildExportGlbBytes(source, token).GlbBytes);
         var reopened = ModelPreviewPreparation.FromGlb(bytes, source.Name, source.SourceIdentity, token);
         Assert.Null(reopened.NativeUnsupportedReason);
-        var native = Assert.IsType<SceneDocument>(reopened.SharedScene);
+        var native = Assert.IsType<ModelDocument>(reopened.SharedScene);
         Assert.Equal(2, native.Animations.Count);
         Assert.All(native.Animations, static clip => Assert.Equal("move", clip.Name));
         Assert.Single(native.Animations, static clip => clip.MatrixTracks.Count == 1);
@@ -230,7 +230,7 @@ public sealed class SharedGltfBrowserSkinTests
     /// <summary>Creates valid complete bindings with deliberately different unordered, repeated and out-of-range legacy slots.</summary>
     /// <param name="kind">Generic selects the retained writer; explicit game kinds select shared export.</param>
     /// <returns>One triangle whose complete binding remains valid for native adaptation.</returns>
-    private static ModelDocument AuthoredSlots(ModelSourceKind kind)
+    private static LegacyModelDocument AuthoredSlots(ModelSourceKind kind)
     {
         var source = SharedGltfExportTests.FullInfluenceSkin(kind, 5, false);
         var primitive = source.Meshes[0].Primitives[0];
@@ -252,7 +252,7 @@ public sealed class SharedGltfBrowserSkinTests
     /// <summary>Uses one complete five-influence mesh with a legacy sixth-joint slot and two differently sized palettes.</summary>
     /// <param name="kind">The export route used by the fixture.</param>
     /// <returns>Two mesh instances with valid complete bindings and different browser clamping requirements.</returns>
-    private static ModelDocument InstancedSkin(ModelSourceKind kind)
+    private static LegacyModelDocument InstancedSkin(ModelSourceKind kind)
     {
         var source = SharedGltfExportTests.FullInfluenceSkin(kind, 5, false);
         var primitive = source.Meshes[0].Primitives[0];
@@ -274,7 +274,7 @@ public sealed class SharedGltfBrowserSkinTests
     /// <summary>Attaches one complete skinned and morphed mesh both to a skin and to an ordinary rigid node.</summary>
     /// <param name="kind">The production export route.</param>
     /// <returns>A mesh whose browser representation differs for its two attachments.</returns>
-    private static ModelDocument MixedMorphSkin(ModelSourceKind kind)
+    private static LegacyModelDocument MixedMorphSkin(ModelSourceKind kind)
     {
         var source = SharedGltfExportTests.FullInfluenceSkin(kind, 5, false);
         var primitive = source.Meshes[0].Primitives[0];
@@ -291,7 +291,7 @@ public sealed class SharedGltfBrowserSkinTests
     /// <summary>Creates a matrix clip whose name collides with morph data present only on a skinned attachment.</summary>
     /// <param name="kind">The legacy or shared production route.</param>
     /// <returns>A complete source accepted by indexed native export and rejected by the legacy name policy.</returns>
-    private static ModelDocument MatrixMorphCollision(ModelSourceKind kind)
+    private static LegacyModelDocument MatrixMorphCollision(ModelSourceKind kind)
     {
         var source = SharedGltfExportTests.FullInfluenceSkin(kind, 5, true);
         var primitive = source.Meshes[0].Primitives[0];
@@ -305,7 +305,7 @@ public sealed class SharedGltfBrowserSkinTests
     /// <summary>Encodes and parses the real browser GLB for its selected production route.</summary>
     /// <param name="source">The completed test model.</param>
     /// <returns>The emitted graph.</returns>
-    private static ModelRoot Export(ModelDocument source) =>
+    private static ModelRoot Export(LegacyModelDocument source) =>
         ModelRoot.ParseGLB(Assert.IsType<byte[]>(GltfModelExporter.BuildGlbBytes(source).GlbBytes));
 
     /// <summary>Checks and retrieves the fixture's only mesh primitive.</summary>
@@ -342,7 +342,7 @@ public sealed class SharedGltfBrowserSkinTests
     /// <summary>Checks that direct native admission still receives every positive source influence.</summary>
     /// <param name="source">The retained source model after browser projection.</param>
     /// <param name="count">The expected complete stride.</param>
-    private static void AssertCompleteNativeBindings(ModelDocument source, int count)
+    private static void AssertCompleteNativeBindings(LegacyModelDocument source, int count)
     {
         Assert.True(ModelNeutralSceneAdapter.TryAdaptForNative(source, out var native, out var reason,
             TestContext.Current.CancellationToken), reason);

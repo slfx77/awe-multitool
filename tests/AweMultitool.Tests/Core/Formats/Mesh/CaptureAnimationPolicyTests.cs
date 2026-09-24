@@ -35,7 +35,7 @@ public sealed class CaptureAnimationPolicyTests
     /// <param name="firstDuration">The first authored duration, or null for key-derived timing.</param>
     /// <param name="secondDuration">The second authored duration.</param>
     /// <returns>A validated sampling domain without image or native dependencies.</returns>
-    private static SceneDocument Fixture(float? firstDuration, float secondDuration) => new("fixture", "capture",
+    private static ModelDocument Fixture(float? firstDuration, float secondDuration) => new("fixture", "capture",
         [new SceneDefinition("scene", [0])], [new SceneNode("node", Matrix4x4.Identity)], [], animations:
         [new SceneAnimation("same", [], matrixTracks:
             [new SceneMatrixTrack(0, [0, 1], [Matrix4x4.Identity, Matrix4x4.CreateTranslation(1, 0, 0)], SceneMatrixInterpolation.LinearClamped)], durationSeconds: firstDuration),

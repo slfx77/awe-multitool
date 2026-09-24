@@ -194,12 +194,12 @@ public sealed class NativeModelThumbnailAdmissionTests
     /// <summary>Wraps parser output with a writer that proves thumbnail admission needs no interchange round trip.</summary>
     /// <param name="document">The source model or absent-geometry result.</param>
     /// <returns>A production preparation whose exporter must never be invoked by admission.</returns>
-    private static ModelPreviewPreparation Prepare(ModelDocument? document) => new(document, 1,
+    private static ModelPreviewPreparation Prepare(LegacyModelDocument? document) => new(document, 1,
         export: _ => throw new InvalidOperationException("Thumbnail admission must not invoke export."));
 
     /// <summary>Separates the committed ASE's two placements behind duplicate labels and an empty trailing scene.</summary>
     /// <returns>The original geometry with explicit authored scene order.</returns>
-    private static ModelDocument MultipleSceneFixture()
+    private static LegacyModelDocument MultipleSceneFixture()
     {
         var document = Fixture();
         document.Scenes.Clear();
@@ -211,7 +211,7 @@ public sealed class NativeModelThumbnailAdmissionTests
 
     /// <summary>Reads the committed geometry fixture also used by live native preview admission tests.</summary>
     /// <returns>Two disjoint authored triangle placements.</returns>
-    private static ModelDocument Fixture() => AseSceneBuilder.Build(AseParser.ParseFile(
+    private static LegacyModelDocument Fixture() => AseSceneBuilder.Build(AseParser.ParseFile(
         Path.Combine(AppContext.BaseDirectory, "Fixtures", "native-unlit-placements.ase")));
 
     /// <summary>Builds actual application GLB output and declares independent scenes without editing binary geometry.</summary>

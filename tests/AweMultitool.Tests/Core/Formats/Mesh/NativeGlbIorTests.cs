@@ -42,7 +42,7 @@ public sealed class NativeGlbIorTests
         Assert.Equal(SHA256.HashData(bytes), prepared.SourceGlbSha256.ToArray());
         Assert.Equal(bytes, prepared.GetGlb(token).Glb);
         Assert.Same(prepared.GetGlb(token).Glb, prepared.GetExportGlb(token).Glb);
-        var scene = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var scene = Assert.IsType<ModelDocument>(prepared.SharedScene);
         Assert.Equal(path, scene.SourceIdentity);
         AssertIorAndScene(scene, ior, token);
         Assert.True(NativeGlbAdmission.TryAdmit(scene, null, true, out var reason, token), reason);
@@ -62,7 +62,7 @@ public sealed class NativeGlbIorTests
         var token = TestContext.Current.CancellationToken;
         var prepared = ModelPreviewPreparation.FromGlb(bytes, "default IOR", "fixture:default-ior", token);
         Assert.Null(prepared.NativeUnsupportedReason);
-        var scene = Assert.IsType<SceneDocument>(prepared.SharedScene);
+        var scene = Assert.IsType<ModelDocument>(prepared.SharedScene);
         Assert.Equal("fixture:default-ior", scene.SourceIdentity);
         AssertIorAndScene(scene, 1.5f, token);
         Assert.Same(bytes, prepared.GetExportGlb(token).Glb);
@@ -89,7 +89,7 @@ public sealed class NativeGlbIorTests
         else
         {
             var prepared = ModelPreviewBuilder.Prepare(source, cancellationToken: token);
-            AssertIorAndScene(Assert.IsType<SceneDocument>(prepared.SharedScene), ior, token);
+            AssertIorAndScene(Assert.IsType<ModelDocument>(prepared.SharedScene), ior, token);
             request = new ModelExportRequest(prepared, destination, "selected");
             await File.WriteAllTextAsync(path, "source replaced after preview preparation", token);
         }
@@ -101,7 +101,7 @@ public sealed class NativeGlbIorTests
         Assert.Equal(bytes, exported);
         var reopened = ModelPreviewPreparation.FromGlb(exported, "reopened", result.OutputPath, token);
         Assert.Null(reopened.NativeUnsupportedReason);
-        var scene = Assert.IsType<SceneDocument>(reopened.SharedScene);
+        var scene = Assert.IsType<ModelDocument>(reopened.SharedScene);
         Assert.Equal(result.OutputPath, scene.SourceIdentity);
         AssertIorAndScene(scene, ior, token);
         Assert.Single(Directory.GetFiles(destination));
@@ -177,7 +177,7 @@ public sealed class NativeGlbIorTests
     /// <param name="scene">The exact scene produced by AWE's delegated GLB import.</param>
     /// <param name="ior">The expected authored or default value, without normalizing special zero.</param>
     /// <param name="cancellationToken">The current test lifetime used for pose evaluation.</param>
-    private static void AssertIorAndScene(SceneDocument scene, float ior, CancellationToken cancellationToken)
+    private static void AssertIorAndScene(ModelDocument scene, float ior, CancellationToken cancellationToken)
     {
         var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
         var material = scene.Materials[Assert.IsType<int>(primitive.MaterialIndex)];

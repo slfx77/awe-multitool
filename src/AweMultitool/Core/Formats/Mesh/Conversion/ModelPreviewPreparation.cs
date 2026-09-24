@@ -11,8 +11,8 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 internal sealed class ModelPreviewPreparation
 {
     private readonly object _gate = new();
-    private readonly Func<ModelDocument, (byte[]? GlbBytes, int Triangles)> _export;
-    private readonly Func<ModelDocument, CancellationToken, (byte[]? GlbBytes, int Triangles)> _exportForFile;
+    private readonly Func<LegacyModelDocument, (byte[]? GlbBytes, int Triangles)> _export;
+    private readonly Func<LegacyModelDocument, CancellationToken, (byte[]? GlbBytes, int Triangles)> _exportForFile;
     private byte[]? _glb;
     private byte[]? _fileGlb;
     private int _triangles;
@@ -28,9 +28,9 @@ internal sealed class ModelPreviewPreparation
     /// <param name="export">Optional writer seam for focused invocation and failure tests; production uses the existing viewer writer.</param>
     /// <param name="exportForFile">Optional native file writer seam; used only when complete bindings or rest transforms require different output.</param>
     /// <exception cref="ArgumentException">Both a document and direct GLB are supplied.</exception>
-    internal ModelPreviewPreparation(ModelDocument? document, int frames, byte[]? sourceGlb = null,
-        Func<ModelDocument, (byte[]? GlbBytes, int Triangles)>? export = null,
-        Func<ModelDocument, CancellationToken, (byte[]? GlbBytes, int Triangles)>? exportForFile = null)
+    internal ModelPreviewPreparation(LegacyModelDocument? document, int frames, byte[]? sourceGlb = null,
+        Func<LegacyModelDocument, (byte[]? GlbBytes, int Triangles)>? export = null,
+        Func<LegacyModelDocument, CancellationToken, (byte[]? GlbBytes, int Triangles)>? exportForFile = null)
     {
         if (document is not null && sourceGlb is not null)
         {
@@ -46,9 +46,9 @@ internal sealed class ModelPreviewPreparation
     }
 
     /// <summary>Gets the complete prepared document for native admission and texture export.</summary>
-    internal ModelDocument? Document { get; }
+    internal LegacyModelDocument? Document { get; }
     /// <summary>Gets an imported GLB's retained shared scene without constructing an application model or re-exporting.</summary>
-    internal SceneDocument? SharedScene { get; private init; }
+    internal ModelDocument? SharedScene { get; private init; }
     /// <summary>Gets the SHA-256 of the exact retained GLB bytes passed to import; other preparations expose no content fingerprint.</summary>
     internal ReadOnlyMemory<byte> SourceGlbSha256 { get; private init; }
     /// <summary>Gets the explicit import capability requiring the original-byte browser fallback, if any.</summary>

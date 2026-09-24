@@ -82,6 +82,70 @@ public sealed class CaptureCommandTests
         Assert.NotEmpty(command.Parse(["props.omt", "--shape-id"]).Errors);
     }
 
+    /// <summary>Exact occurrence selection is additive, keeps an omitted ordinal null, and preserves capture defaults.</summary>
+    [Fact]
+    public void OmtShapeOrdinalIsExplicitWithoutChangingDefaults()
+    {
+        var command = CaptureCommand.Create();
+        var ordinal = Option<int?>(command, "--shape-ordinal");
+        var shapeId = Option<int?>(command, "--shape-id");
+        var parsed = command.Parse(["props.omt", "--shape-ordinal", "7"]);
+
+        Assert.Empty(parsed.Errors);
+        Assert.Equal(7, parsed.GetValue(ordinal));
+        Assert.Null(parsed.GetValue(shapeId));
+        Assert.Equal("capture.png", parsed.GetValue(Option<string>(command, "--output")));
+        Assert.Equal("auto", parsed.GetValue(Option<string>(command, "--renderer")));
+        Assert.Null(command.Parse(["props.omt", "--shape-id", "417"]).GetValue(ordinal));
+        Assert.Null(default(CaptureCommand.CaptureLayers).ShapeOrdinal);
+        Assert.NotEmpty(command.Parse(["props.omt", "--shape-ordinal"]).Errors);
+        Assert.NotEmpty(command.Parse(["props.omt", "--shape-ordinal", "entry"]).Errors);
+    }
+
+    /// <summary>Ordinal validation rejects incompatible selection without reading a source and still allows collision geometry.</summary>
+    [Fact]
+    public void OmtShapeOrdinalRequiresOneNonnegativeOmtSelection()
+    {
+        var layers = new CaptureCommand.CaptureLayers(false, false, null, null, ShapeOrdinal: 0);
+        Assert.Null(Validate("props.OMT", layers: layers));
+        Assert.Null(Validate("props.omt", layers: layers with { IncludeCollision = true }));
+        Assert.Equal("--shape-ordinal must be non-negative.",
+            Validate("props.omt", layers: layers with { ShapeOrdinal = -1 }));
+        Assert.Equal("--shape-id and --shape-ordinal are mutually exclusive.",
+            Validate("props.omt", layers: layers with { ShapeId = 417 }));
+        Assert.Equal("--shape-ordinal can only be used with an OMT container.",
+            Validate("model.ase", layers: layers));
+        Assert.Equal("--shape-id must be non-negative.",
+            Validate("props.omt", layers: layers with { ShapeOrdinal = null, ShapeId = -1 }));
+    }
+
+    /// <summary>Every assembly-only switch is rejected for an exact shape occurrence, just as it is for an ID selection.</summary>
+    /// <param name="option">The level-only workflow option whose accidental omission would change the requested capture.</param>
+    [Theory]
+    [InlineData("--no-entities")]
+    [InlineData("--no-sky")]
+    [InlineData("--icons")]
+    [InlineData("--story")]
+    [InlineData("--scenario")]
+    public void OmtShapeOrdinalRejectsLevelOnlyOptions(string option)
+    {
+        var layers = new CaptureCommand.CaptureLayers(false, false, null, null, ShapeOrdinal: 2);
+        layers = option switch
+        {
+            "--no-entities" => layers with { NoEntities = true },
+            "--no-sky" => layers with { NoSky = true },
+            "--icons" => layers with { IncludeEditorIcons = true },
+            "--story" => layers with { StoryProgress = 0 },
+            "--scenario" => layers with { Scenario = "Level5d" },
+            _ => throw new ArgumentException("Unexpected capture option.", nameof(option))
+        };
+
+        Assert.Equal("--no-entities, --no-sky, --icons, --story, and --scenario apply to assembled levels, not an OMT --shape-ordinal.",
+            Validate("props.omt", layers: layers));
+        Assert.Equal("--no-entities, --no-sky, --icons, --story, and --scenario apply to assembled levels, not an OMT --shape-id.",
+            Validate("props.omt", layers: layers with { ShapeOrdinal = null, ShapeId = 417 }));
+    }
+
     [Fact]
     public void OmtScenarioAndEditorLayersAreExplicit()
     {

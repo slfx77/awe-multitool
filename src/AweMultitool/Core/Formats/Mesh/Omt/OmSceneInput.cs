@@ -46,6 +46,9 @@ internal readonly ref struct OmSceneInput
     /// <summary>Gets the same ordered entries used by material lookup and selected-shape conversion.</summary>
     internal IReadOnlyList<ArchiveEntry> Entries { get; }
 
+    /// <summary>Gets the linked source/request lifetime for shared geometry preparation loops.</summary>
+    internal CancellationToken CancellationToken => _cancellationToken;
+
     /// <summary>Checks cancellation between conversion stages as well as during leaf parsing.</summary>
     internal void CheckCancellation() => _cancellationToken.ThrowIfCancellationRequested();
 

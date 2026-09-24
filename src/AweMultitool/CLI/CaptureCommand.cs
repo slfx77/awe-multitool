@@ -1,11 +1,13 @@
 using System.Buffers.Binary;
 using System.CommandLine;
 using System.CommandLine.Parsing;
+using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
+using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Formats.Omt;
 using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.Core.Models;
@@ -35,6 +37,8 @@ public static class CaptureCommand
     /// <summary>Requires the bundled three.js viewer.</summary>
     internal const string WebRenderer = "web";
 
+    /// <summary>Creates capture options and the action that validates input before preparing or rendering a scene.</summary>
+    /// <returns>A new command retaining existing defaults and explicit source-occurrence selection.</returns>
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
@@ -87,6 +91,10 @@ public static class CaptureCommand
         {
             Description = "Render only this 3DSh chunk from an OMT container"
         };
+        var shapeOrdinalOption = new Option<int?>("--shape-ordinal")
+        {
+            Description = "Render the 3DSh occurrence at this zero-based OMT directory ordinal, counting all entries; excludes --shape-id"
+        };
         var animateOption = new Option<bool>("-a", "--animate")
         {
             Description = "Apply a self-contained Granny 1 model's own animation"
@@ -138,6 +146,7 @@ public static class CaptureCommand
         command.Options.Add(iconsOption);
         command.Options.Add(scenarioOption);
         command.Options.Add(shapeIdOption);
+        command.Options.Add(shapeOrdinalOption);
         command.Options.Add(animateOption);
         command.Options.Add(animationOption);
         command.Options.Add(animationTimeOption);
@@ -176,7 +185,8 @@ public static class CaptureCommand
                     parseResult.GetValue(shapeIdOption),
                     parseResult.GetValue(iconsOption),
                     parseResult.GetValue(scenarioOption),
-                    parseResult.GetValue(noSkyOption)),
+                    parseResult.GetValue(noSkyOption),
+                    parseResult.GetValue(shapeOrdinalOption)),
                 new CaptureAnimation(
                     parseResult.GetValue(animateOption),
                     parseResult.GetValue(animationOption),
@@ -205,6 +215,14 @@ public static class CaptureCommand
     }
 
     /// <summary>Which layers of a level the capture includes.</summary>
+    /// <param name="IncludeCollision">Whether normally invisible collision polygons are included.</param>
+    /// <param name="NoEntities">Whether assembled level entities are omitted.</param>
+    /// <param name="StoryProgress">The optional level story counter.</param>
+    /// <param name="ShapeId">An optional shape ID, selecting the first matching shape in directory order.</param>
+    /// <param name="IncludeEditorIcons">Whether assembled levels include editor-only icons.</param>
+    /// <param name="Scenario">The optional assembled level scenario stem.</param>
+    /// <param name="NoSky">Whether the assembled level sky is omitted.</param>
+    /// <param name="ShapeOrdinal">An optional exact shape occurrence in the original all-entry directory.</param>
     internal readonly record struct CaptureLayers(
         bool IncludeCollision,
         bool NoEntities,
@@ -212,7 +230,8 @@ public static class CaptureCommand
         int? ShapeId,
         bool IncludeEditorIcons = false,
         string? Scenario = null,
-        bool NoSky = false)
+        bool NoSky = false,
+        int? ShapeOrdinal = null)
     {
         /// <summary>Applies capture switches to the ordinary level defaults without changing unspecified layers.</summary>
         /// <returns>The exact layer and story selection used by the level assembler.</returns>
@@ -443,6 +462,16 @@ public static class CaptureCommand
             return "--shape-id must be non-negative.";
         }
 
+        if (layers.ShapeOrdinal is < 0)
+        {
+            return "--shape-ordinal must be non-negative.";
+        }
+
+        if (layers.ShapeOrdinal is not null && layers.ShapeId is not null)
+        {
+            return "--shape-id and --shape-ordinal are mutually exclusive.";
+        }
+
         if (!double.IsFinite(animation.TimeSeconds) || animation.TimeSeconds < 0)
         {
             return "--animation-time must be a finite, non-negative number.";
@@ -463,6 +492,10 @@ public static class CaptureCommand
         var isOmt = extension.Equals(".omt", StringComparison.OrdinalIgnoreCase);
         var isGrn = extension.Equals(".grn", StringComparison.OrdinalIgnoreCase);
         var isGr2 = extension.Equals(".gr2", StringComparison.OrdinalIgnoreCase);
+        if (!isOmt && layers.ShapeOrdinal is not null)
+        {
+            return "--shape-ordinal can only be used with an OMT container.";
+        }
         var hasLevelOptions = layers.IncludeCollision || layers.NoEntities || layers.NoSky || layers.IncludeEditorIcons ||
                               layers.StoryProgress is not null || layers.ShapeId is not null ||
                               layers.Scenario is not null;
@@ -472,11 +505,12 @@ public static class CaptureCommand
                 "--collision, --no-entities, --no-sky, --icons, --story, --shape-id, and --scenario can only be used with an OMT container.";
         }
 
-        if (isOmt && layers.ShapeId is not null &&
+        if (isOmt && (layers.ShapeId is not null || layers.ShapeOrdinal is not null) &&
             (layers.NoEntities || layers.NoSky || layers.IncludeEditorIcons || layers.StoryProgress is not null ||
              layers.Scenario is not null))
         {
-            return "--no-entities, --no-sky, --icons, --story, and --scenario apply to assembled levels, not an OMT --shape-id.";
+            var shapeOption = layers.ShapeOrdinal is not null ? "--shape-ordinal" : "--shape-id";
+            return $"--no-entities, --no-sky, --icons, --story, and --scenario apply to assembled levels, not an OMT {shapeOption}.";
         }
 
         if (layers.Scenario is not null && string.IsNullOrWhiteSpace(layers.Scenario))
@@ -555,6 +589,14 @@ public static class CaptureCommand
 
     private static CaptureSource Failure(string error, bool isLevel = false) => new(null, null, isLevel, "", error);
 
+    /// <summary>Prepares a selected source while retaining the established format, assembly and animation routes.</summary>
+    /// <param name="input">The original source path, read without modifying its contents.</param>
+    /// <param name="layers">Validated level or exact OMT shape selection.</param>
+    /// <param name="animation">Validated source-animation choices.</param>
+    /// <param name="prepareNativeGlb">Whether a direct GLB also needs native import.</param>
+    /// <param name="cancellationToken">Cancels source reads and prepared scene construction.</param>
+    /// <returns>Owned capture content, or the existing command error representation.</returns>
+    /// <exception cref="OperationCanceledException">Preparation is canceled.</exception>
     private static CaptureSource BuildSource(string input, CaptureLayers layers, CaptureAnimation animation,
         bool prepareNativeGlb, CancellationToken cancellationToken)
     {
@@ -563,6 +605,11 @@ public static class CaptureCommand
             !extension.Equals(".omt", StringComparison.OrdinalIgnoreCase))
         {
             return Failure("--shape-id can only be used with an OMT container.");
+        }
+        if (layers.ShapeOrdinal is not null &&
+            !extension.Equals(".omt", StringComparison.OrdinalIgnoreCase))
+        {
+            return Failure("--shape-ordinal can only be used with an OMT container.");
         }
 
         if (extension.Equals(".glb", StringComparison.OrdinalIgnoreCase))
@@ -616,7 +663,7 @@ public static class CaptureCommand
             return Failure("Unsupported input. Expected .omt, .ASE, .grn, .gr2, or .glb.");
         }
 
-        if (layers.ShapeId is { } shapeId)
+        if (layers.ShapeId is not null || layers.ShapeOrdinal is not null)
         {
             if (!OmtFile.IsOmt(input))
             {
@@ -624,15 +671,34 @@ public static class CaptureCommand
             }
 
             using var source = OmSceneSource.Open(input, cancellationToken: cancellationToken);
-            var shape = source.Entries.FirstOrDefault(entry =>
-                entry.Directory == OmtFile.ShapeType && entry.Id == shapeId);
-            if (shape is null)
+            ArchiveEntry? shape = null;
+            if (layers.ShapeOrdinal is { } ordinal)
             {
-                return Failure($"{Path.GetFileName(input)} has no 3DSh chunk with id {shapeId}.");
+                if ((uint)ordinal < (uint)source.Entries.Count) shape = source.Entries[ordinal];
+                if (shape is null || shape.Directory != OmtFile.ShapeType)
+                {
+                    return Failure($"{Path.GetFileName(input)} has no 3DSh chunk at directory ordinal {ordinal}.");
+                }
+            }
+            else
+            {
+                shape = source.Entries.FirstOrDefault(entry =>
+                    entry.Directory == OmtFile.ShapeType && entry.Id == layers.ShapeId);
+                if (shape is null)
+                {
+                    return Failure($"{Path.GetFileName(input)} has no 3DSh chunk with id {layers.ShapeId}.");
+                }
             }
 
-            return Model(input, OmSceneBuilder.BuildShape(source, shape, shape.Name, layers.IncludeCollision,
-                cancellationToken: cancellationToken));
+            var identity = FormattableString.Invariant($"{Path.GetFullPath(input)}/omt-shape:{source.GetOrdinal(shape)}");
+            var scene = OmtModelAppearanceBuilder.BuildShape(source, shape, shape.Name, layers.IncludeCollision,
+                identity, cancellationToken);
+            var prepared = ModelPreviewPreparation.FromScene(scene, 1, cancellationToken);
+
+            return prepared.Triangles == 0
+                ? Failure("The model has no drawable geometry.")
+                : new CaptureSource(null, null, false, $"{Path.GetFileName(input)}: {prepared.Triangles:N0} triangles",
+                    SharedScene: prepared.SharedScene, Prepared: prepared);
         }
 
         LevelScenario? scenario = null;

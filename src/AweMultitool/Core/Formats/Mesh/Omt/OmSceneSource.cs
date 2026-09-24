@@ -51,6 +51,13 @@ public sealed class OmSceneSource : IDisposable, IAsyncDisposable
     /// <summary>Gets the source lifetime used to reject obsolete parse work after replacement.</summary>
     internal CancellationToken SourceCancellationToken => _cancellationToken;
 
+    /// <summary>Returns the original directory position of this exact retained occurrence, rejecting foreign snapshots.</summary>
+    /// <param name="entry">An original instance from this source's directory.</param>
+    /// <returns>The all-entry ordinal before type filtering or display sorting.</returns>
+    /// <exception cref="ArgumentException">The occurrence belongs to another directory snapshot.</exception>
+    internal int GetOrdinal(ArchiveEntry entry) => _ordinals.TryGetValue(entry, out var ordinal)
+        ? ordinal : throw new ArgumentException("The OMT occurrence belongs to another directory snapshot.", nameof(entry));
+
     /// <summary>Opens and validates one OMT directory without loading the complete container.</summary>
     /// <param name="path">The container to open once.</param>
     /// <param name="fingerprint">Optional shared transcript; decoding must finish before it is completed.</param>

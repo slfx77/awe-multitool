@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: 0BSD
-using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Models;
-using Slfx77.Multitool.Media.Models;
 
 namespace AweMultitool.Core.Formats.Mesh.Sources;
 
@@ -22,12 +20,9 @@ public sealed class AseAppearanceMaterials
     private readonly GameTextureLibrary? _textures;
     private readonly CancellationToken _cancellationToken;
     private readonly List<SceneMaterial> _materials = [];
-    private readonly List<SceneImage> _images = [];
+    private readonly ModelAppearanceImages _images = new();
     private readonly List<SceneSampler> _samplers = [];
-    private readonly List<(bool HasTransparency, bool HasSoftAlpha)> _imageAlpha = [];
     private readonly Dictionary<string, int> _materialIndices = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, int> _imageIndices = new(StringComparer.Ordinal);
-    private long _encodedImageBytes;
     private long _identityCharacters;
     private bool _complete;
 
@@ -42,7 +37,7 @@ public sealed class AseAppearanceMaterials
         _textures = textures;
         _cancellationToken = cancellationToken;
         Materials = _materials.AsReadOnly();
-        Images = _images.AsReadOnly();
+        Images = _images.Images;
         Samplers = _samplers.AsReadOnly();
     }
 
@@ -79,10 +74,10 @@ public sealed class AseAppearanceMaterials
         if (prepared.Texture is { } texture)
         {
             var image = RegisterImage(texture);
-            (transparency, softAlpha) = _imageAlpha[image];
+            (transparency, softAlpha) = _images.GetAlpha(image);
             binding = new SceneTextureBinding(image, _samplers.Count);
             sampler = new SceneSampler(SceneTextureWrap.Repeat, SceneTextureWrap.Repeat,
-                _images[image].MipLevels.Count > 0 ? SceneTextureFilter.LinearMipmapLinear : SceneTextureFilter.Automatic);
+                _images.Images[image].MipLevels.Count > 0 ? SceneTextureFilter.LinearMipmapLinear : SceneTextureFilter.Automatic);
         }
         _cancellationToken.ThrowIfCancellationRequested();
         if (key.Length > MaximumIdentityCharacters - _identityCharacters)
@@ -106,18 +101,8 @@ public sealed class AseAppearanceMaterials
         ArgumentNullException.ThrowIfNull(meshes);
         _cancellationToken.ThrowIfCancellationRequested();
         if (_complete) throw new InvalidOperationException("ASE appearance material wrapping has already completed.");
-        var repeats = ModelTextureWrapPolicy.Evaluate(_materials.Count,
-            meshes.SelectMany(static mesh => mesh.Primitives).Select(static primitive =>
-                (primitive.MaterialIndex ?? -1, primitive.Vertices.Select(static vertex => vertex.TexCoord))),
-            _cancellationToken);
         var samplers = _samplers.ToArray();
-        for (var index = 0; index < _materials.Count; index++)
-        {
-            _cancellationToken.ThrowIfCancellationRequested();
-            if (_materials[index].Texture is not { } binding) continue;
-            var wrap = repeats[index] ? SceneTextureWrap.Repeat : SceneTextureWrap.ClampToEdge;
-            samplers[binding.SamplerIndex] = samplers[binding.SamplerIndex] with { WrapU = wrap, WrapV = wrap };
-        }
+        ModelTextureWrapPolicy.Apply(_materials, samplers, meshes, _cancellationToken);
         _cancellationToken.ThrowIfCancellationRequested();
         _samplers.Clear();
         _samplers.AddRange(samplers);
@@ -130,34 +115,10 @@ public sealed class AseAppearanceMaterials
     private int RegisterImage(ModelTexture texture)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        if (_imageIndices.TryGetValue(texture.Name, out var previous)) return previous;
-        if (_images.Count == MaximumEntries || texture.Name.Length > MaximumIdentityCharacters - _identityCharacters)
-            throw new InvalidDataException("ASE appearance image count or identity text exceeds its preparation budget.");
-        if (texture.PngBytes.Length == 0 || texture.MipLevels.Count > 30)
-            throw new InvalidDataException("ASE appearance images require an encoded base PNG and at most thirty authored lower mips.");
-        long bytes = texture.PngBytes.LongLength;
-        foreach (var mip in texture.MipLevels)
-        {
-            _cancellationToken.ThrowIfCancellationRequested();
-            if (mip is null) throw new InvalidDataException("ASE appearance mip levels cannot contain null entries.");
-            bytes = checked(bytes + mip.ByteLength);
-        }
-        if (bytes > MaximumEncodedImageBytes - _encodedImageBytes)
-            throw new InvalidDataException("ASE appearance encoded images exceed the 512 MiB preparation budget.");
-        var image = new SceneImage(texture.Name, texture.PngBytes, SceneJson.Serialize(new JsonObject
-        {
-            ["aweSourceImage"] = new JsonObject
-            {
-                ["chunkId"] = texture.SourceChunkId, ["width"] = texture.Width, ["height"] = texture.Height,
-                ["hasTransparency"] = texture.HasTransparency, ["hasSoftAlpha"] = texture.HasSoftAlpha
-            }
-        }), texture.MipLevels);
-        _cancellationToken.ThrowIfCancellationRequested();
-        var index = _images.Count;
-        _images.Add(image);
-        _imageAlpha.Add((texture.HasTransparency, texture.HasSoftAlpha));
-        _imageIndices.Add(texture.Name, index);
-        _encodedImageBytes += bytes;
+        if (_images.TryGet(texture.Name, out var previous)) return previous;
+        if (texture.Name.Length > MaximumIdentityCharacters - _identityCharacters)
+            throw new InvalidDataException("ASE appearance image identity text exceeds its preparation budget.");
+        var index = _images.Register(texture.Name, texture, _cancellationToken);
         _identityCharacters += texture.Name.Length;
         return index;
     }

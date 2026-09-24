@@ -1,11 +1,32 @@
 // SPDX-License-Identifier: 0BSD
 using System.Numerics;
+using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>Shares the existing geometry-derived texture-wrap decision between legacy and Shared presentation documents.</summary>
 internal static class ModelTextureWrapPolicy
 {
+    /// <summary>Applies geometry-derived wrapping to prepared per-material samplers without changing image bindings or mip filters.</summary>
+    /// <param name="materials">Ordinary materials with independently registered sampler indices.</param>
+    /// <param name="samplers">The preparation's mutable sampler storage, not yet published in a document.</param>
+    /// <param name="meshes">Final prepared geometry whose entire UV domain participates.</param>
+    /// <param name="cancellationToken">Cancels coordinate traversal and sampler replacement.</param>
+    internal static void Apply(IReadOnlyList<SceneMaterial> materials, IList<SceneSampler> samplers,
+        IEnumerable<SceneMesh> meshes, CancellationToken cancellationToken)
+    {
+        var repeats = Evaluate(materials.Count,
+            meshes.SelectMany(static mesh => mesh.Primitives).Select(static primitive =>
+                (primitive.MaterialIndex ?? -1, primitive.Vertices.Select(static vertex => vertex.TexCoord))), cancellationToken);
+        for (var index = 0; index < materials.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (materials[index].Texture is not { } binding) continue;
+            var wrap = repeats[index] ? SceneTextureWrap.Repeat : SceneTextureWrap.ClampToEdge;
+            samplers[binding.SamplerIndex] = samplers[binding.SamplerIndex] with { WrapU = wrap, WrapV = wrap };
+        }
+    }
+
     /// <summary>Marks materials that use any UV outside the sheet plus the original one-over-512 tolerance.</summary>
     /// <param name="materialCount">The material-domain size; invalid primitive indices retain their existing ignored behavior.</param>
     /// <param name="primitives">Borrowed material indices and the complete final vertex UV sequences.</param>

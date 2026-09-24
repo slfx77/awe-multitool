@@ -239,7 +239,12 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
             Path.GetFullPath(request.Path), request.AnimationPath is { } clip ? Path.GetFullPath(clip) : "",
             prepared.IdleBinding?.Registration.File ?? "", prepared.IdleBinding?.Code ?? "",
             prepared.IdleBinding?.ExecutableSha256 ?? "", "companions:same-read-v1",
-            request.Source == ModelSource.Ase ? AweMultitool.Core.Formats.Mesh.Sources.AseModelAppearanceBuilder.Profile : "",
+            request.Source switch
+            {
+                ModelSource.Ase => AweMultitool.Core.Formats.Mesh.Sources.AseModelAppearanceBuilder.Profile,
+                ModelSource.Shape => AweMultitool.Core.Formats.Mesh.Sources.OmtModelAppearanceBuilder.Profile,
+                _ => ""
+            },
             "time:0;transparent;light:+Y,1;ambient:1;registered-idle:facial-axes-and-region;fallback:rest,front:-Z,up:+Y,full-model"];
         try
         {
@@ -252,6 +257,8 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 foreach (var field in fields) writer.Write(field);
                 writer.Write((int)request.Source);
                 writer.Write(request.ChunkId);
+                writer.Write(request.OmtDirectoryOrdinal.HasValue);
+                if (request.OmtDirectoryOrdinal is { } ordinal) writer.Write(ordinal);
                 writer.Write(request.IncludeCollision);
                 writer.Write(request.AnimateOwnAnimation);
                 writer.Write(sceneIndex);

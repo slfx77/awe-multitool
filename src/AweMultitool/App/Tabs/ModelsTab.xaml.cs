@@ -845,7 +845,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         if (_tiles.TryGetValue(row, out var tile)) return tile;
         var request = row is ModelEntry model
-            ? new ModelPreviewRequest(model.Source, model.Path, model.DisplayName, model.ChunkId)
+            ? new ModelPreviewRequest(model.Source, model.Path, model.DisplayName, model.ChunkId, OmtDirectoryOrdinal: model.OmtDirectoryOrdinal)
             : new ModelPreviewRequest(ModelSource.Shape, ((ContainerEntry)row).Path, row.DisplayName);
         tile = new ModelThumbnailTile(row, request, ThumbnailText);
         tile.RefreshMetadata(ThumbnailStrings);
@@ -1354,12 +1354,14 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             : null;
 
         var presentationRequest = new ModelPreviewRequest(entry.Source, path, entry.DisplayName,
-            entry.ChunkId, includeCollision, animateOwnAnimation, animationPath);
+            entry.ChunkId, includeCollision, animateOwnAnimation, animationPath, OmtDirectoryOrdinal: entry.OmtDirectoryOrdinal);
         RefreshModelThumbnail(entry, presentationRequest);
 
         _lastStem = entry.Source == ModelSource.Ase
             ? Path.GetFileNameWithoutExtension(path)
-            : entry.DisplayName;
+            : entry.Source == ModelSource.Shape && entry.OmtDirectoryOrdinal is { } shapeOrdinal
+                ? $"{Path.GetFileNameWithoutExtension(path)}.shape-{shapeOrdinal.ToString(CultureInfo.InvariantCulture)}"
+                : entry.DisplayName;
         var textureSourcePath = entry.Source == ModelSource.Ase ? path : entry.Path;
         _lastTextureRelativeSource = GrannyExportLayout.RelativeSourcePath(
             textureSourcePath, _modelRoot);
@@ -1368,7 +1370,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             var parent = Path.GetDirectoryName(_lastTextureRelativeSource);
             var fileName =
                 $"{Path.GetFileNameWithoutExtension(_lastTextureRelativeSource)}-shape-" +
-                $"{entry.ChunkId.ToString(CultureInfo.InvariantCulture)}" +
+                (entry.OmtDirectoryOrdinal is { } textureOrdinal
+                    ? $"ordinal-{textureOrdinal.ToString(CultureInfo.InvariantCulture)}"
+                    : entry.ChunkId.ToString(CultureInfo.InvariantCulture)) +
                 Path.GetExtension(_lastTextureRelativeSource);
             _lastTextureRelativeSource = string.IsNullOrEmpty(parent)
                 ? fileName
@@ -1409,7 +1413,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             string? captureOptions;
             if (entry.Source == ModelSource.Shape)
             {
-                captureOptions = $"--shape-id {entry.ChunkId.ToString(CultureInfo.InvariantCulture)}";
+                captureOptions = entry.OmtDirectoryOrdinal is { } captureOrdinal
+                    ? $"--shape-ordinal {captureOrdinal.ToString(CultureInfo.InvariantCulture)}"
+                    : $"--shape-id {entry.ChunkId.ToString(CultureInfo.InvariantCulture)}";
                 if (includeCollision)
                 {
                     captureOptions += " --collision";
@@ -1654,7 +1660,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="result">Prepared data and available triangle metadata, independent of GLB availability.</param>
     private void UpdateDetails(ModelEntry entry, string path, ModelPreviewPreparation result)
     {
-        var request = _lastDetailsRequest ?? new ModelPreviewRequest(entry.Source, path, entry.DisplayName, entry.ChunkId);
+        var request = _lastDetailsRequest ?? new ModelPreviewRequest(entry.Source, path, entry.DisplayName, entry.ChunkId, OmtDirectoryOrdinal: entry.OmtDirectoryOrdinal);
         var unsupported = result.NativeUnsupportedReason ??
             (ReferenceEquals(_lastPreparation, result) ? _nativePresenter?.ImportedUnsupportedReason : null);
         DetailsPane.SetDocument(ModelDetailsPresentation.Create(DetailsDomain(entry), request, result,
@@ -1709,7 +1715,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         bool animateOwnAnimation,
         string? animationPath, bool prepareNativeGlb = true, CancellationToken cancellationToken = default)
         => ModelPreviewBuilder.Prepare(new ModelPreviewRequest(entry.Source, path, entry.DisplayName,
-            entry.ChunkId, includeCollision, animateOwnAnimation, animationPath, prepareNativeGlb),
+            entry.ChunkId, includeCollision, animateOwnAnimation, animationPath, prepareNativeGlb, entry.OmtDirectoryOrdinal),
             textures, grannyTextures, companions, cancellationToken);
 
     /// <summary>Registers an independent export before its picker or writer starts, retaining it through window shutdown.</summary>
@@ -1904,9 +1910,11 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             var requests = models.Select(model =>
             {
                 var relative = relativeSources[model.Path];
+                if (model.Source == ModelSource.Shape && model.OmtDirectoryOrdinal is { } ordinal)
+                    relative = Path.ChangeExtension(relative, $"shape-{ordinal.ToString(CultureInfo.InvariantCulture)}.omt");
                 var target = GrannyExportLayout.ModelPath(folder, relative);
                 var source = new ModelPreviewRequest(model.Source, model.Path, model.DisplayName,
-                    model.ChunkId, PrepareNativeGlb: false);
+                    model.ChunkId, PrepareNativeGlb: false, OmtDirectoryOrdinal: model.OmtDirectoryOrdinal);
                 var request = new ModelExportRequest(source, modelRoot, Path.GetDirectoryName(target)!,
                     Path.GetFileNameWithoutExtension(target), sourceContext);
                 return new ModelExportJobRequest(request, failure => failures.Add(

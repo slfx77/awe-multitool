@@ -112,17 +112,20 @@ internal static class ModelPreviewBuilder
             case ModelSource.Shape:
                 using (var source = OmSceneSource.Open(path, content, cancellationToken))
                 {
-                    var shape = source.Entries
-                        .FirstOrDefault(entry => entry.Directory == OmtFile.ShapeType && entry.Id == request.ChunkId);
+                    var shape = request.OmtDirectoryOrdinal is { } ordinal
+                        ? SelectOmtOccurrence(source, ordinal, request.ChunkId)
+                        : source.Entries.FirstOrDefault(entry => entry.Directory == OmtFile.ShapeType && entry.Id == request.ChunkId);
                     if (shape is null)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         return new ModelPreviewPreparation(null, 1);
                     }
-                    document = OmSceneBuilder.BuildShape(source, shape, request.DisplayName, request.IncludeCollision,
-                        sourceIdentity: path, cancellationToken);
+                    var identity = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                        $"{Path.GetFullPath(path)}/omt-shape:{source.GetOrdinal(shape)}");
+                    var prepared = OmtModelAppearanceBuilder.BuildShape(source, shape, request.DisplayName,
+                        request.IncludeCollision, identity, cancellationToken);
+                    return ModelPreviewPreparation.FromScene(prepared, 1, cancellationToken);
                 }
-                break;
             case ModelSource.Granny1:
             case ModelSource.Granny2:
                 document = grannyTextures is null
@@ -147,6 +150,20 @@ internal static class ModelPreviewBuilder
         }
         cancellationToken.ThrowIfCancellationRequested();
         return new ModelPreviewPreparation(document, frames);
+    }
+
+    /// <summary>Rejects stale occurrence selections before reading a different shape with an equal database identifier.</summary>
+    /// <param name="source">The newly retained original directory for this preparation.</param>
+    /// <param name="ordinal">The all-entry ordinal captured before sorting or filtering.</param>
+    /// <param name="chunkId">The browser's corresponding ID, when nonnegative, used as an additional stale-selection guard.</param>
+    /// <returns>The exact original occurrence belonging to this source snapshot.</returns>
+    /// <exception cref="InvalidDataException">The original position no longer identifies the captured shape.</exception>
+    private static AweMultitool.Core.Formats.Archives.ArchiveEntry SelectOmtOccurrence(OmSceneSource source, int ordinal, int chunkId)
+    {
+        if ((uint)ordinal >= (uint)source.Entries.Count || source.Entries[ordinal].Directory != OmtFile.ShapeType ||
+            chunkId >= 0 && source.Entries[ordinal].Id != chunkId)
+            throw new InvalidDataException("The captured OMT shape occurrence no longer matches its original directory position.");
+        return source.Entries[ordinal];
     }
 
     /// <summary>Preserves the longest existing skeletal TRS or matrix track count, with one frame when no tracks exist.</summary>

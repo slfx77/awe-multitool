@@ -6,6 +6,7 @@ using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Omt;
 using AweMultitool.Tests.Core.Formats.Canvas;
 using AweMultitool.Tests.Core.Operations;
+using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
@@ -203,7 +204,7 @@ public sealed class OmSceneSourceTests
         File.SetLastWriteTimeUtc(path, timestamp);
         var unused = PrepareThumbnail(path);
         Assert.Equal(original.ContentHash, unused.ContentHash);
-        AssertDocumentsEqual(original.Model.Document!, unused.Model.Document!);
+        AssertSharedDocumentsEqual(original.Model.SharedScene!, unused.Model.SharedScene!);
 
         var entries = OmtFile.GetFileList(bytes);
         var selected = entries.Single(static entry => entry.Directory == OmtFile.ShapeType && entry.Id == 1);
@@ -211,21 +212,21 @@ public sealed class OmSceneSourceTests
         File.SetLastWriteTimeUtc(path, timestamp);
         var geometry = PrepareThumbnail(path);
         Assert.NotEqual(unused.ContentHash, geometry.ContentHash);
-        Assert.Equal(9, geometry.Model.Document!.Meshes[0].Primitives[0].Vertices[0].Position.X);
+        Assert.Equal(9, geometry.Model.SharedScene!.Meshes[0].Primitives[0].Vertices[0].Position.X);
 
         var material = entries.Single(static entry => entry.Directory == OmtFile.MaterialType);
         WriteFloatAt(path, material.Offset + 4, 0.5f);
         File.SetLastWriteTimeUtc(path, timestamp);
         var alpha = PrepareThumbnail(path);
         Assert.NotEqual(geometry.ContentHash, alpha.ContentHash);
-        Assert.Equal(0.5f, Assert.Single(alpha.Model.Document!.Materials).BaseColor.W);
+        Assert.Equal(0.5f, Assert.Single(alpha.Model.SharedScene!.Materials).BaseColor.W);
 
         var canvas = entries.Single(static entry => entry.Directory == OmtFile.CanvasType);
         WriteAt(path, canvas.Offset + 42, [0xaa]);
         File.SetLastWriteTimeUtc(path, timestamp);
         var pixels = PrepareThumbnail(path);
         Assert.NotEqual(alpha.ContentHash, pixels.ContentHash);
-        Assert.NotEqual(alpha.Model.Document.Textures[0].PngBytes, pixels.Model.Document!.Textures[0].PngBytes);
+        Assert.NotEqual(alpha.Model.SharedScene.Images[0].CopyContent(), pixels.Model.SharedScene!.Images[0].CopyContent());
         Assert.Equal(pixels.ContentHash, PrepareThumbnail(path).ContentHash);
         Assert.Equal(length, new FileInfo(path).Length);
         using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
@@ -395,15 +396,68 @@ public sealed class OmSceneSourceTests
         }
     }
 
+    /// <summary>Compares direct rigid presentation, its metadata, and exact PNG bytes after a change to unread storage.</summary>
+    /// <param name="expected">The original directly prepared Shared scene.</param>
+    /// <param name="actual">The scene prepared after changing an unconsumed container gap.</param>
+    private static void AssertSharedDocumentsEqual(ModelDocument expected, ModelDocument actual)
+    {
+        Assert.Equal(expected.Name, actual.Name);
+        Assert.Equal(expected.SourceFormat, actual.SourceFormat);
+        Assert.Equal(expected.SourceIdentity, actual.SourceIdentity);
+        Assert.Equal(expected.DefaultSceneIndex, actual.DefaultSceneIndex);
+        Assert.Equal(expected.ExtrasJson, actual.ExtrasJson);
+        Assert.Equivalent(expected.Units, actual.Units, strict: true);
+        Assert.Equivalent(expected.SourceBasis, actual.SourceBasis, strict: true);
+        Assert.Equivalent(expected.Scenes, actual.Scenes, strict: true);
+        Assert.Equivalent(expected.Nodes, actual.Nodes, strict: true);
+        Assert.Equivalent(expected.Meshes, actual.Meshes, strict: true);
+        Assert.Equivalent(expected.Materials, actual.Materials, strict: true);
+        Assert.Equal(expected.Samplers, actual.Samplers);
+        Assert.Equivalent(expected.Diagnostics, actual.Diagnostics, strict: true);
+        Assert.Empty(expected.Animations);
+        Assert.Empty(actual.Animations);
+        Assert.Empty(expected.Skins);
+        Assert.Empty(actual.Skins);
+        foreach (var primitive in expected.Meshes.Concat(actual.Meshes).SelectMany(static mesh => mesh.Primitives))
+        {
+            Assert.Null(primitive.SkinInfluences);
+            Assert.Empty(primitive.MorphTargets);
+        }
+
+        Assert.Equal(expected.Images.Count, actual.Images.Count);
+        for (var index = 0; index < expected.Images.Count; index++)
+        {
+            var left = expected.Images[index];
+            var right = actual.Images[index];
+            Assert.Equal(left.Name, right.Name);
+            Assert.Equal(left.ExtrasJson, right.ExtrasJson);
+            Assert.Null(left.Source);
+            Assert.Null(right.Source);
+            Assert.Equal(left.ByteLength, right.ByteLength);
+            Assert.Equal(left.CopyContent(), right.CopyContent());
+            Assert.Equal(left.MipLevels.Count, right.MipLevels.Count);
+            for (var mip = 0; mip < left.MipLevels.Count; mip++)
+            {
+                Assert.Equal(left.MipLevels[mip].Width, right.MipLevels[mip].Width);
+                Assert.Equal(left.MipLevels[mip].Height, right.MipLevels[mip].Height);
+                Assert.Equal(left.MipLevels[mip].ByteLength, right.MipLevels[mip].ByteLength);
+                Assert.Equal(left.MipLevels[mip].CopyContent(), right.MipLevels[mip].CopyContent());
+            }
+        }
+    }
+
     /// <summary>Runs the Models gallery's exact selected-shape preparation, including same-read identity completion.</summary>
     /// <param name="path">The test-owned container path.</param>
-    /// <returns>The one-triangle document with its complete fingerprint.</returns>
+    /// <returns>The direct one-triangle Shared scene with its complete fingerprint and no legacy document.</returns>
     private static ModelThumbnailPreparation PrepareThumbnail(string path)
     {
         var result = ModelPreviewBuilder.PrepareThumbnail(new(ModelSource.Shape, path, "selected", ChunkId: 1),
             Path.GetDirectoryName(path), TestContext.Current.CancellationToken);
         Assert.Equal(32, result.ContentHash?.Length);
-        Assert.Equal(1, result.Model.Document!.TriangleCount);
+        Assert.Null(result.Model.Document);
+        var scene = Assert.IsType<ModelDocument>(result.Model.SharedScene);
+        Assert.Equal(1, result.Model.Triangles);
+        Assert.Equal(1, SceneValidation.CountSceneTriangles(scene, TestContext.Current.CancellationToken));
         return result;
     }
 

@@ -103,7 +103,7 @@ internal static class Gr2PortraitBinding
     /// <param name="reachable">Nodes instantiated by the scene rather than merely retained in its document.</param>
     /// <param name="cancellationToken">Cancels instance and indexed influence traversal.</param>
     /// <returns>Whether mesh identities, instances and indexed accessory weights agree with the measured source.</returns>
-    private static bool MatchesMeshes(ModelDocument scene, IReadOnlyDictionary<string, int> joints, HashSet<int> reachable,
+    private static bool MatchesMeshes(ModelDocument scene, Dictionary<string, int> joints, HashSet<int> reachable,
         CancellationToken cancellationToken)
     {
         var meshIndices = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -124,8 +124,8 @@ internal static class Gr2PortraitBinding
             if (!meshIndices.TryGetValue(name, out var index) || instances[index] != 1) return false;
             var mesh = scene.Meshes[index];
             if (mesh.Primitives.Count == 0) return false;
-            foreach (var primitive in mesh.Primitives)
-                if (!MatchesInfluences(primitive, scene.Skins[0], joint is null ? null : joints[joint], cancellationToken)) return false;
+            if (mesh.Primitives.Any(primitive =>
+                    !MatchesInfluences(primitive, scene.Skins[0], joint is null ? null : joints[joint], cancellationToken))) return false;
         }
         return true;
     }

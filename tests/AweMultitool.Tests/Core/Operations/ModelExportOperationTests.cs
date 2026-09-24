@@ -2,6 +2,8 @@ using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Media.Models;
+using Slfx77.Multitool.Media.Models.Import;
+using SharpGLTF.Schema2;
 
 namespace AweMultitool.Tests.Core.Operations;
 
@@ -63,7 +65,7 @@ public sealed class ModelExportOperationTests
         Assert.Equal(prepared.Triangles, result.Triangles);
     }
 
-    /// <summary>Deferred GUI sources prepare the captured occurrence on the operation worker with the existing viewer policy.</summary>
+    /// <summary>Deferred ASE exports preserve existing geometry and materials while adding explicit appearance-derivation metadata.</summary>
     [Fact]
     public async Task DeferredSourceUsesCapturedAseAndPrivatePreparation()
     {
@@ -76,7 +78,24 @@ public sealed class ModelExportOperationTests
         var result = await AweOperations.ExportModelAsync(request, TestContext.Current.CancellationToken);
         var expected = GltfModelExporter.BuildGlbBytes(Model());
         Assert.Equal(expected.Triangles, result.Triangles);
-        Assert.Equal(expected.GlbBytes, await File.ReadAllBytesAsync(result.OutputPath!, TestContext.Current.CancellationToken));
+        Assert.Equal(Path.Combine(fixture.Root, "deferred.glb"), result.OutputPath);
+        var bytes = await File.ReadAllBytesAsync(result.OutputPath!, TestContext.Current.CancellationToken);
+        Assert.Equal("awt-ase-appearance-v1", ModelRoot.ParseGLB(bytes).Extras!["aweAseAppearanceProfile"]!.GetValue<string>());
+        var prior = SceneGlbImporter.Read(expected.GlbBytes!, "previous", cancellationToken: TestContext.Current.CancellationToken);
+        var actual = SceneGlbImporter.Read(bytes, "current", cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(prior.Nodes.Select(node => (node.Name, node.LocalTransform, node.MeshIndex)),
+            actual.Nodes.Select(node => (node.Name, node.LocalTransform, node.MeshIndex)));
+        Assert.Equal(prior.Materials.Select(material => (material.Name, material.BaseColor, material.Unlit, material.AlphaMode, material.DoubleSided)),
+            actual.Materials.Select(material => (material.Name, material.BaseColor, material.Unlit, material.AlphaMode, material.DoubleSided)));
+        Assert.Equal(prior.Meshes.Count, actual.Meshes.Count);
+        for (var meshIndex = 0; meshIndex < prior.Meshes.Count; meshIndex++)
+        {
+            var before = Assert.Single(prior.Meshes[meshIndex].Primitives);
+            var after = Assert.Single(actual.Meshes[meshIndex].Primitives);
+            Assert.Equal(before.MaterialIndex, after.MaterialIndex);
+            Assert.Equal(before.Vertices, after.Vertices);
+            Assert.Equal(before.Indices, after.Indices);
+        }
     }
 
     /// <summary>Both input policies preserve no-geometry results without creating an empty destination directory.</summary>

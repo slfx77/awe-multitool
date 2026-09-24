@@ -21,6 +21,33 @@ public static class ModelWorkflow
     /// <summary>Registers the actual Shared GLB and Blender implementations, with portable external-tool discovery.</summary>
     public static ModelWriterRegistry CreateWriters() => new([new ModelGlbWriter(), new ModelBlendWriter()]);
 
+    /// <summary>Maps a loose model beneath an already-retained source root without acquiring another source owner.</summary>
+    /// <param name="source">The caller's folder source, retained through processing and returned cleanup handles.</param>
+    /// <param name="physicalRoot">The original folder opened by that source, not an inferred installed-game subdirectory.</param>
+    /// <param name="path">The selected physical model file beneath the root.</param>
+    /// <returns>Exact source-relative identity and separately retained physical output-collision identity.</returns>
+    /// <exception cref="ArgumentException">The file traverses outside the declared source root.</exception>
+    public static ModelInputItem CreateFileInput(IAssetSource source, string physicalRoot, string path)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var full = GetInputPath(path);
+        var relative = AssetPath.Normalize(Path.GetRelativePath(Path.GetFullPath(physicalRoot), full));
+        return ModelInputItem.File(new ModelSourceItem(source, new AssetEntry(new AssetReference(source.Id, relative),
+            new FileInfo(full).Length, Provenance: full)), full);
+    }
+
+    /// <summary>Captures the common GUI/CLI conversion request under the caller's existing input ownership.</summary>
+    /// <param name="inputs">The exact input occurrences retained by the caller.</param>
+    /// <param name="output">The captured destination file or directory.</param>
+    /// <param name="options">The shared writer and output options.</param>
+    /// <param name="sourceMetersPerUnit">The explicit application source-unit assumption.</param>
+    /// <param name="cancellationToken">Cancels metadata capture; the executable receives its independent job token.</param>
+    /// <returns>The same cache, memory and source-unit policy for native controls and CLI.</returns>
+    public static ModelConvertRequest CreateConversionRequest(IEnumerable<ModelInputItem> inputs, string output,
+        ModelConvertOptions options, double? sourceMetersPerUnit, CancellationToken cancellationToken = default) =>
+        new(new ModelOutputRequest(inputs, output, options, cancellationToken: cancellationToken),
+            _ => new AseModelReadCache(), EstimateMemory, appOptions: Options(sourceMetersPerUnit));
+
     /// <summary>Inspects an existing retained source without taking source or companion ownership.</summary>
     public static Task<ModelInfoResult> InfoAsync(ModelInfoRequest request, CancellationToken cancellationToken = default) =>
         new ModelInfoOperation(CreateReaders(), CreateWriters(), ModelProcessMemoryObserver.CreateGate())
@@ -64,13 +91,26 @@ public static class ModelWorkflow
     {
         var path = GetInputPath(input);
         await using var source = new FolderAssetSource(Path.GetDirectoryName(path)!);
-        var request = new ModelConvertRequest(new ModelOutputRequest([FileItem(source, path)], output,
-            new ModelConvertOptions(format, scale, overwrite), cancellationToken: cancellationToken),
-            _ => new AseModelReadCache(), EstimateMemory, appOptions: Options(sourceMetersPerUnit));
+        var request = CreateConversionRequest([FileItem(source, path)], output,
+            new ModelConvertOptions(format, scale, overwrite), sourceMetersPerUnit, cancellationToken);
         var result = await ConvertAsync(request, cancellationToken).ConfigureAwait(false);
-        foreach (var item in result.Items)
-            await RetireAsync(item.UnretiredInput, item.UnretiredCache).ConfigureAwait(false);
+        await RetireReturnedResourcesAsync(result).ConfigureAwait(false);
         return result;
+    }
+
+    /// <summary>Drains explicit failed-cleanup handles before a GUI or convenience caller releases its source lease.</summary>
+    /// <param name="result">The original operation result; any initial cleanup failure remains reportable.</param>
+    /// <returns>Completion after every returned input and cache has received another retirement attempt.</returns>
+    public static async ValueTask RetireReturnedResourcesAsync(ModelConvertResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        List<Exception>? failures = null;
+        foreach (var item in result.Items)
+        {
+            try { await RetireAsync(item.UnretiredInput, item.UnretiredCache).ConfigureAwait(false); }
+            catch (Exception failure) { (failures ??= []).Add(failure); }
+        }
+        if (failures is not null) throw new AggregateException("Model input retirement failed.", failures);
     }
 
     /// <summary>Preserves explicit input identity without enumerating unrelated files before the content probe.</summary>

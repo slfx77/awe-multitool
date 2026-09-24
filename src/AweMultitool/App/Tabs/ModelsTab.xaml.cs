@@ -11,12 +11,15 @@ using Slfx77.Multitool.Core.Inspection;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
+using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Formats.Omt;
 using AweMultitool.Core.Operations;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Models.Export;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.Core.Caching;
@@ -79,7 +82,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private NativeSceneAnimationControls NativeAnimationControls => NativeModelHost.AnimationControls;
 
     private WindowWorkflowContext? _workflowContext;
-    private ExportJobPresenter<ModelExportJobRequest>? _export;
+    private ExportJobPresenter<ModelExportJobRequest, bool>? _export;
+    private long _exportRequestRevision;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
     /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
@@ -158,8 +162,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ThumbnailCacheActions.Failed += OnThumbnailCacheFailed;
         if (_thumbnailCache is { } cache)
             ThumbnailCacheActions.Initialize(cache, context.Window.Localization, "Models.ThumbnailCache.Clear");
-        _export = new ExportJobPresenter<ModelExportJobRequest>(new ModelExportJobOperation(),
-            ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
+        _export = new ExportJobPresenter<ModelExportJobRequest, bool>(new ModelExportJobOperation(),
+            ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization, static written => written);
+        SourceConversionOptions.Initialize(ModelWorkflow.CreateWriters(), context.Window.Localization, "Models.SourceConversion");
         _thumbnailLanguage = context.Window.Localization.Language;
         _thumbnailLanguage.Changed += ModelThumbnailLanguageChanged;
         Workspace.Initialize(context.Window.Localization,
@@ -1672,6 +1677,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         ExportGlbButton.IsEnabled = enabled;
         ExportTexturesButton.IsEnabled = enabled && _lastDocument is { Textures.Count: > 0 };
+        SourceConversionSection.Visibility = _lastDetailsRequest?.Source == ModelSource.Ase
+            ? Visibility.Visible : Visibility.Collapsed;
+        ConvertSourceButton.IsEnabled = _lastDetailsRequest?.Source == ModelSource.Ase;
     }
 
     /// <summary>Runs the existing parser, companion and animation preparation without requiring a GLB writer.</summary>
@@ -1701,6 +1709,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private void BeginExport(Func<IWindowWorkflowServices, Task> export)
     {
         if (_disposed) return;
+        ++_exportRequestRevision;
         var status = Workflow.CaptureStatus(() => !_disposed);
         ObserveDeferredPreview(TrackPreview(_ => export(status)), Volatile.Read(ref _previewCts), status);
     }
@@ -1708,6 +1717,63 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <summary>Starts a retained GLB export of the current prepared selection.</summary>
     /// <param name="sender">Export button.</param><param name="e">Click event.</param>
     private void ExportGlb_Click(object sender, RoutedEventArgs e) => BeginExport(ExportGlbAsync);
+
+    /// <summary>Captures the original selected ASE file and common writer choices before the destination picker.</summary>
+    private void ConvertSource_Click(object sender, RoutedEventArgs e) => BeginExport(ConvertSourceAsync);
+
+    /// <summary>Runs direct conversion through the existing pane job while retaining the original source across navigation.</summary>
+    /// <param name="status">The independent export authority captured before the picker.</param>
+    /// <returns>Completion after source reads, writing and returned cleanup handles have retired.</returns>
+    private async Task ConvertSourceAsync(IWindowWorkflowServices status)
+    {
+        var revision = _exportRequestRevision;
+        try
+        {
+            if (_lastDetailsRequest is not { Source: ModelSource.Ase } selected) return;
+            var options = SourceConversionOptions.CaptureOptions();
+            var units = SourceMetersPerUnit.Value;
+            if (!double.IsFinite(units) || units <= 0)
+            {
+                status.SetStatusResource("Models.SourceConversion.InvalidUnits");
+                SourceMetersPerUnit.Focus(FocusState.Programmatic);
+                return;
+            }
+            var root = Workflow.Workspace.Folder;
+            await using var lease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
+            if (_modelRoot is not null && (lease is null || root is null ||
+                lease.Snapshot.CancellationToken != _modelSourceCancellation)) return;
+            await using var independent = lease is null ? new FolderAssetSource(Path.GetDirectoryName(selected.Path)!) : null;
+            var source = lease?.Snapshot.Source ?? independent!;
+            var input = ModelWorkflow.CreateFileInput(source,
+                lease is null ? Path.GetDirectoryName(selected.Path)! : root!, selected.Path);
+            var folder = await PickFolderAsync();
+            if (folder is null) return;
+            var request = ModelWorkflow.CreateConversionRequest([input], folder, options, units);
+            ModelConvertResult? completed = null;
+            var captions = new ExportStatusText<ModelExportJobRequest, bool>(
+                _ => DocumentText.Resource("Models.SourceConversion.Preparing"),
+                _ => DocumentText.Resource("Models.SourceConversion.Preparing"),
+                (job, _) => SourceConversionCaption(completed, job.CancellationRequested));
+            await RunModelExportAsync([new ModelExportJobRequest(request, result => completed = result)], captions);
+            if (_disposed || revision != _exportRequestRevision || completed is null) return;
+            using var report = new StringWriter(CultureInfo.InvariantCulture);
+            ModelConvertTextFormatter.Write(report, completed);
+            SourceConversionReport.Text = report.ToString();
+        }
+        catch (Exception error) { Report(error, status); }
+    }
+
+    /// <summary>Reports actual shared outcomes rather than treating failed source conversion as an existing-output skip.</summary>
+    private static DocumentText SourceConversionCaption(ModelConvertResult? result, bool canceled)
+    {
+        if (result is null) return DocumentText.Resource(canceled
+            ? "Models.SourceConversion.Canceled" : "Models.SourceConversion.Failed");
+        return DocumentText.Resource(result.Canceled ? "Models.SourceConversion.CanceledCounts" : "Models.SourceConversion.Completed",
+            result.Items.Count(item => item.Outcome == ModelItemOutcome.Converted),
+            result.Items.Count(item => item.Outcome == ModelItemOutcome.Skipped),
+            result.Items.Count(item => item.Outcome is not (ModelItemOutcome.Converted or ModelItemOutcome.Skipped or ModelItemOutcome.Canceled)),
+            result.ExitCode);
+    }
 
     /// <summary>Starts retained export of the current prepared texture bytes.</summary>
     /// <param name="sender">Texture export button.</param><param name="e">Click event.</param>
@@ -1846,10 +1912,11 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <summary>Admits captured model exports to the existing shared progress, cancellation and retirement owner.</summary>
     /// <param name="requests">The ordered input snapshot, whose caller retains any source lease through this await.</param>
     /// <returns>Completion after all admitted work retires and unexpected processing or presentation failures are observed.</returns>
-    private async Task RunModelExportAsync(IEnumerable<ModelExportJobRequest> requests)
+    private async Task RunModelExportAsync(IEnumerable<ModelExportJobRequest> requests,
+        ExportStatusText<ModelExportJobRequest, bool>? statusText = null)
     {
         var export = _export ?? throw new InvalidOperationException("The model export presenter is not bound to a window.");
-        var presentation = await export.RunAsync(new SequentialOperationRequest<ModelExportJobRequest, bool>(requests),
+        var presentation = await export.RunAsync(new SequentialOperationRequest<ModelExportJobRequest, bool>(requests), statusText,
             cancellationToken: CancellationToken.None);
         presentation.ThrowIfUnreportedFailure();
     }

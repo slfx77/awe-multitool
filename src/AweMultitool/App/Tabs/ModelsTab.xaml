@@ -9,6 +9,7 @@
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
+    xmlns:operations="using:Slfx77.Multitool.WinUI.Operations"
     xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes">
 
     <Grid Padding="16">
@@ -139,6 +140,26 @@
                                     AutomationProperties.AutomationId="Models.ExportAll"
                                     HorizontalAlignment="Stretch"
                                     Click="ExportAll_Click" loc:UiText.Resources="Content=Gui.ModelsTab.ExportAllButton.Content" />
+                            <StackPanel x:Name="SourceConversionSection" Spacing="8" Visibility="Collapsed"
+                                        AutomationProperties.AutomationId="Models.SourceConversion">
+                                <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}"
+                                           loc:UiText.Resources="Text=Models.SourceConversion.Title" />
+                                <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           loc:UiText.Resources="Text=Models.SourceConversion.Help" />
+                                <operations:ModelConversionOptionsControl x:Name="SourceConversionOptions">
+                                    <operations:ModelConversionOptionsControl.WorkflowOptions>
+                                        <NumberBox x:Name="SourceMetersPerUnit" MinWidth="0"
+                                                   AutomationProperties.AutomationId="Models.SourceConversion.Units"
+                                                   loc:UiText.Resources="Header=Models.SourceConversion.Units;ToolTip=Models.SourceConversion.UnitsHelp" />
+                                    </operations:ModelConversionOptionsControl.WorkflowOptions>
+                                </operations:ModelConversionOptionsControl>
+                                <Button x:Name="ConvertSourceButton" HorizontalAlignment="Stretch"
+                                        AutomationProperties.AutomationId="Models.SourceConversion.Convert"
+                                        Click="ConvertSource_Click"
+                                        loc:UiText.Resources="Content=Models.SourceConversion.Convert" />
+                                <TextBlock x:Name="SourceConversionReport" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                           AutomationProperties.AutomationId="Models.SourceConversion.Report" />
+                            </StackPanel>
                             <Button x:Name="CancelExportButton" Visibility="Collapsed"
                                     AutomationProperties.AutomationId="Models.CancelExport"
                                     HorizontalAlignment="Stretch" Click="CancelExport_Click"

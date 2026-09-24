@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Models;
@@ -59,6 +60,10 @@ public sealed class AseModelSourceReader : IModelSourceReader
         var census = AseSourceCensus.Scan(text, cancellationToken);
         var scene = AseParser.ParseStrict(text, Path.GetFileNameWithoutExtension(item.Reference.Path),
             item.Reference.Path, cancellationToken);
+        AseModelDonorResolution? donor = null;
+        if (AseClassTable.Default.ClassFor(item.Reference.Path) is not null &&
+            !scene.Objects.Any(obj => obj.Frames.Count > 0 && obj.Frames[0].TexCoords.Length > 0))
+            donor = AseModelDonorResolver.ResolveAsync(scene, context, cancellationToken).AsTask().GetAwaiter().GetResult();
         var textures = new AseModelTextures(context, cache, cancellationToken);
         // Resolve before the builder snapshots image collections, including materials on empty source objects.
         ResolveMaterials(scene.Materials, textures, cancellationToken);
@@ -66,14 +71,14 @@ public sealed class AseModelSourceReader : IModelSourceReader
             [new SceneSampler(SceneTextureWrap.Repeat, SceneTextureWrap.Repeat)], cancellationToken);
         var original = result.Document;
         var native = original.NativeStates.Concat(AseSourceCensus.RetainMetadata(census, cancellationToken)).ToList();
+        if (donor is not null) native.Add(DonorMetadata(donor));
         if (context.NativeDetail == ModelNativeDetail.Full)
             native.Add(new SceneNativeState(new(SceneElementKind.Document), "awt.ase.raw", 1, "{}",
                 new SceneSourceLocation(item.Reference.SourceId, assetReference: item.Reference), bytes));
         var document = new ModelDocument(FormatId, original.Name, original.Scenes, original.Nodes, original.Meshes,
             original.Materials, original.Images, original.Samplers, original.Animations, original.DefaultSceneIndex,
             sourceIdentity: item.Reference.ToString(), extrasJson: original.ExtrasJson, skins: original.Skins,
-            diagnostics: original.Diagnostics.Append(new SceneDiagnostic("awt.ase.interpretation-limits", DocumentText.Raw(
-                "Original ASE geometry and declarations are retained. Unlit diffuse, repeat sampling and linear frame interpolation are preview assumptions. Uninterpreted declarations do not imply rendered support; donor reconstruction is not performed."))),
+            diagnostics: Diagnostics(original, donor),
             units: units, sourceBasis: original.SourceBasis, nativeStates: native, layerSets: original.LayerSets)
         { SourceProvenance = new SceneSourceProvenance(item.Reference.Path, Convert.ToHexStringLower(SHA256.HashData(bytes))) };
         var coverage = new ModelSourceCoverage(item.Reference,
@@ -84,6 +89,29 @@ public sealed class AseModelSourceReader : IModelSourceReader
                 field.Typed ? null : "Immediate source values, block parent and ordinal retained in awt.ase.field native metadata.")),
             cancellationToken);
         return new ModelReadResult(document, coverage);
+    }
+
+    /// <summary>Retains the independently resolved donor identity while keeping original typed geometry authoritative.</summary>
+    private static SceneNativeState DonorMetadata(AseModelDonorResolution donor) =>
+        new(new(SceneElementKind.Document), "awt.ase.donor-surface", 1, new JsonObject
+        {
+            ["status"] = donor.Status.ToString(), ["reason"] = donor.Reason,
+            ["sourceId"] = donor.DonorReference?.SourceId, ["path"] = donor.DonorReference?.Path,
+            ["occurrence"] = donor.DonorReference?.OccurrenceId, ["sha256"] = donor.DonorProvenance?.Sha256,
+            ["geometryReconstructed"] = false,
+            ["policy"] = "Original typed geometry is retained; the donor is a separately identified derived-surface suggestion."
+        }.ToJsonString());
+
+    /// <summary>Exposes original-source interpretation limits and actual companion resolution without claiming reconstruction.</summary>
+    private static IEnumerable<SceneDiagnostic> Diagnostics(Slfx77.Multitool.Core.Models.ModelDocument original,
+        AseModelDonorResolution? donor)
+    {
+        foreach (var diagnostic in original.Diagnostics) yield return diagnostic;
+        yield return new SceneDiagnostic("awt.ase.interpretation-limits", DocumentText.Raw(
+            "Original ASE geometry and declarations are retained. Unlit diffuse, repeat sampling and linear frame interpolation are preview assumptions. Uninterpreted declarations do not imply rendered support; donor reconstruction is not performed."));
+        if (donor is not null)
+            yield return new SceneDiagnostic("awt.ase.donor-surface", DocumentText.Raw(
+                $"Donor surface: {donor.Status}. {donor.Reason} Donor: {donor.DonorReference?.Path ?? "none"}. Original source geometry has not been repaired."));
     }
 
     /// <summary>Resolves each ordered material tree through the shared retained-source resolver, without decoding image pixels.</summary>

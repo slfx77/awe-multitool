@@ -1,4 +1,6 @@
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Models.Export;
+using AweMultitool.Core.Formats.Mesh.Sources;
 
 namespace AweMultitool.Core.Operations;
 
@@ -15,6 +17,13 @@ internal sealed class ModelExportJobOperation : IExecutableOperation<ModelExport
         ArgumentNullException.ThrowIfNull(request);
         try
         {
+            if (request.Conversion is { } conversion)
+            {
+                var converted = await ModelWorkflow.ConvertAsync(conversion, cancellationToken).ConfigureAwait(false);
+                try { request.ConversionCompleted!(converted); }
+                finally { await ModelWorkflow.RetireReturnedResourcesAsync(converted).ConfigureAwait(false); }
+                return converted.Items.Any(item => item.Outcome == ModelItemOutcome.Converted);
+            }
             if (request.Texture is { } texture)
             {
                 await AweOperations.ExportModelTextureAsync(texture, cancellationToken).ConfigureAwait(false);

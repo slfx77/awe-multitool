@@ -1,8 +1,26 @@
+using Slfx77.Multitool.Core.Models.Export;
+
 namespace AweMultitool.Core.Operations;
 
 /// <summary>Retains one model or texture export and an optional failure observer for the same shared job presenter.</summary>
 internal sealed class ModelExportJobRequest
 {
+    /// <summary>Captures a direct source conversion under the caller's retained source lease.</summary>
+    /// <param name="conversion">The same immutable request accepted by the Shared-backed CLI workflow.</param>
+    /// <param name="completed">Worker-thread result observer; it must not update native controls.</param>
+    internal ModelExportJobRequest(ModelConvertRequest conversion, Action<ModelConvertResult> completed)
+    {
+        ArgumentNullException.ThrowIfNull(conversion);
+        ArgumentNullException.ThrowIfNull(completed);
+        Conversion = conversion;
+        ConversionCompleted = completed;
+    }
+
+    /// <summary>The direct source conversion request, or null for a legacy prepared export.</summary>
+    internal ModelConvertRequest? Conversion { get; }
+    /// <summary>The result observer for direct conversion, retaining failures and skips beyond the presenter's count.</summary>
+    internal Action<ModelConvertResult>? ConversionCompleted { get; }
+
     /// <summary>Captures a model export without starting its preparation or writing.</summary>
     /// <param name="export">The prepared model or captured source recipe.</param>
     /// <param name="reportFailure">Optional synchronous worker-thread observer that records an individual failure and allows later items to run.</param>

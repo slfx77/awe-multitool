@@ -43,16 +43,25 @@ drive paths are names, never authority to open external files. Missing and
 ambiguous candidates remain explicit. Encoded companions are retained once per
 read without pixel decoding during inspection.
 
-Known engine-class files without UVs also resolve a donor suggestion under the
-same retained source. The existing ordered topology, engine-class, basename-prefix
+Files without UVs, including clips absent from the engine class table, resolve a
+donor suggestion under the same retained source. The existing ordered topology, engine-class, basename-prefix
 and area rules are preserved. Searches admit at most 256 sibling ASE entries and
 128 MiB of source bytes, retaining only the current best parsed donor and the
 candidate being examined. Duplicate occurrences, absence, malformed candidates
 and unsupported zero-face reconstruction are explicit. The original typed geometry
 is never replaced: `awt.ase.donor-surface` records status, path, occurrence and hash,
 with `geometryReconstructed: false`. Applying the donor to a derived appearance
-remains separate work. Known-class admission includes an additional 1 GiB estimate
-for donor text and parsed geometry.
+remains separate work. Admission includes an additional 1 GiB estimate for donor
+text and parsed geometry for every input. The estimate cannot rely on names or
+extensions because the reader is selected by content.
+
+`AseSurfacePreparation` contains the existing preview's boundary welding, donor
+object pairing, topology admission, face-visibility and rest-normal rules.
+`AseSceneBuilder` delegates to it. The original-source document builder still
+preserves authored geometry; the derived appearance builder must copy mutable
+positions before using these rules. Donor metadata's area comparison uses original
+points and is advisory: preview admission follows welding and retains its existing
+rig-object ordinal policy.
 
 GLB intentionally excludes native payloads, source-attribute copies and original
 polygon/point domains under the approved design. Those seven dropped rows in the

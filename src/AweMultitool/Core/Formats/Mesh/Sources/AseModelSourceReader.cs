@@ -63,8 +63,7 @@ public sealed class AseModelSourceReader : IModelSourceReader
         var scene = AseParser.ParseStrict(text, Path.GetFileNameWithoutExtension(item.Reference.Path),
             item.Reference.Path, cancellationToken);
         AseModelDonorResolution? donor = null;
-        if (AseClassTable.Default.ClassFor(item.Reference.Path) is not null &&
-            !scene.Objects.Any(obj => obj.Frames.Count > 0 && obj.Frames[0].TexCoords.Length > 0))
+        if (!scene.Objects.Any(obj => obj.Frames.Count > 0 && obj.Frames[0].TexCoords.Length > 0))
             donor = AseModelDonorResolver.ResolveAsync(scene, context, cancellationToken).AsTask().GetAwaiter().GetResult();
         var textures = new AseModelTextures(context, cache, cancellationToken);
         // Resolve before the builder snapshots image collections, including materials on empty source objects.

@@ -36,13 +36,13 @@ public static class AseSceneBuilder
         foreach (var obj in scene.Objects)
         {
             // Max's Biped rig exports helper nodes that carry no mesh; two files contain them.
-            if (obj.Frames.Count == 0 || IsRigNode(obj.Name))
+            if (obj.Frames.Count == 0 || AseSurfacePreparation.IsRigNode(obj.Name))
             {
                 continue;
             }
 
-            WeldOpenBoundaries(obj);
-            var surface = FindSurface(donor, obj, index++);
+            AseSurfacePreparation.WeldOpenBoundaries(obj);
+            var surface = AseSurfacePreparation.FindSurface(donor, obj, index++);
             var mesh = BuildMesh(scene, obj, surface, document, textures, materialCache);
             if (mesh.Primitives.Count == 0)
             {
@@ -61,146 +61,6 @@ public static class AseSceneBuilder
         document.ApplyTextureWrapFromUvBounds();
         document.RecomputeTriangleCount();
         return document;
-    }
-
-    /// <summary>
-    ///     Pulls together boundary vertices that nearly touch, closing the hairline gaps between a
-    ///     model's parts.
-    /// </summary>
-    /// <remarks>
-    ///     <para>
-    ///         The characters were not stitched watertight: Fowl's single mesh has 39 boundary edges whose
-    ///         rings sit 0.2–2.8 units apart — under two centimetres at this game's scale, and no two of
-    ///         her 222 vertices share a position. On the game's unantialiased 640×480 output a gap that
-    ///         thin never lands on a pixel centre and simply does not exist; a multisampled renderer
-    ///         integrates the sliver of background instead and draws a dark seam that grows with distance.
-    ///         Closing the gap reproduces what the game showed rather than what the data says.
-    ///     </para>
-    ///     <para>
-    ///         Only vertices on an open edge participate, the tolerance is 1.5% of the object's radius,
-    ///         and each cluster moves to its own average — a nudge of at most half the tolerance. The same
-    ///         clusters are applied to every animation frame, so the parts stay joined mid-gesture.
-    ///     </para>
-    /// </remarks>
-    private static void WeldOpenBoundaries(AseGeometryObject obj)
-    {
-        var rest = obj.Frames[0];
-        var open = OpenBoundaryVertices(rest);
-        if (open.Count < 2)
-        {
-            return;
-        }
-
-        var tolerance = 0.015f * ObjectRadius(rest);
-        foreach (var cluster in ClusterByDistance(open, rest.Vertices, tolerance))
-        {
-            foreach (var vertices in obj.Frames.Select(static frame => frame.Vertices))
-            {
-                var centre = Vector3.Zero;
-                foreach (var vertex in cluster)
-                {
-                    centre += vertices[vertex];
-                }
-
-                centre /= cluster.Count;
-                foreach (var vertex in cluster)
-                {
-                    vertices[vertex] = centre;
-                }
-            }
-        }
-    }
-
-    /// <summary>Vertices lying on an edge only one face uses.</summary>
-    private static List<int> OpenBoundaryVertices(AseMeshFrame frame)
-    {
-        var uses = new Dictionary<(int, int), int>();
-        foreach (var face in frame.Faces)
-        {
-            foreach (var (a, b) in (ReadOnlySpan<(int, int)>)
-                     [(face.A, face.B), (face.B, face.C), (face.C, face.A)])
-            {
-                var key = a < b ? (a, b) : (b, a);
-                uses[key] = uses.GetValueOrDefault(key) + 1;
-            }
-        }
-
-        var open = new HashSet<int>();
-        foreach (var ((a, b), count) in uses)
-        {
-            if (count == 1)
-            {
-                open.Add(a);
-                open.Add(b);
-            }
-        }
-
-        return [.. open];
-    }
-
-    private static float ObjectRadius(AseMeshFrame frame)
-    {
-        var centre = Vector3.Zero;
-        foreach (var vertex in frame.Vertices)
-        {
-            centre += vertex;
-        }
-
-        centre /= Math.Max(frame.Vertices.Length, 1);
-
-        var radius = 0f;
-        foreach (var vertex in frame.Vertices)
-        {
-            radius = MathF.Max(radius, Vector3.Distance(vertex, centre));
-        }
-
-        return radius;
-    }
-
-    /// <summary>Greedy clusters of vertices within <paramref name="tolerance" /> of a seed.</summary>
-    private static List<List<int>> ClusterByDistance(
-        List<int> candidates, Vector3[] positions, float tolerance)
-    {
-        var clusters = new List<List<int>>();
-        var used = new HashSet<int>();
-        foreach (var seed in candidates)
-        {
-            if (!used.Add(seed))
-            {
-                continue;
-            }
-
-            var cluster = new List<int> { seed };
-            foreach (var other in candidates.Where(o =>
-                         !used.Contains(o) &&
-                         Vector3.Distance(positions[seed], positions[o]) <= tolerance))
-            {
-                used.Add(other);
-                cluster.Add(other);
-            }
-
-            if (cluster.Count > 1)
-            {
-                clusters.Add(cluster);
-            }
-        }
-
-        return clusters;
-    }
-
-    /// <summary>
-    ///     Whether an object is part of 3ds Max's Biped rig rather than the model.
-    /// </summary>
-    /// <remarks>
-    ///     Two files — <c>jimpickup</c> and <c>darwinshrink</c> — export the skeleton as solid geometry
-    ///     alongside the character, 27 and 23 bone meshes standing in the same space as the body. Drawn
-    ///     untextured they read as a second, cruder figure sharing the model. No file in the corpus
-    ///     uses these prefixes for real geometry.
-    /// </remarks>
-    private static bool IsRigNode(string name)
-    {
-        return name.StartsWith("Bip01", StringComparison.OrdinalIgnoreCase) ||
-               name.StartsWith("biphair", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -244,90 +104,6 @@ public static class AseSceneBuilder
         return new Vector3(value.X, value.Z, -value.Y);
     }
 
-    /// <summary>
-    ///     The object in the donor scene that supplies this object's texture coordinates and material.
-    /// </summary>
-    /// <remarks>
-    ///     Objects are paired by position among the mesh-bearing nodes, and only accepted when the
-    ///     topology agrees exactly — the coordinates are indexed per face, so a mismatch would map
-    ///     texture to the wrong geometry rather than merely looking off.
-    /// </remarks>
-    private static (AseScene Scene, AseGeometryObject Object)? FindSurface(
-        AseScene? donor, AseGeometryObject obj, int index)
-    {
-        if (donor is null || obj.Frames[0].TexCoords.Length > 0)
-        {
-            return null;
-        }
-
-        var candidates = donor.Objects.Where(static o => o.Frames.Count > 0).ToArray();
-        if ((uint)index >= (uint)candidates.Length)
-        {
-            return null;
-        }
-
-        var candidate = candidates[index];
-        var theirs = candidate.Frames[0];
-        var ours = obj.Frames[0];
-
-        return theirs.Vertices.Length == ours.Vertices.Length && theirs.Faces.Length == ours.Faces.Length
-            ? (donor, candidate)
-            : null;
-    }
-
-    /// <summary>
-    ///     Whether a clip may be drawn with its donor's triangles rather than its own.
-    /// </summary>
-    /// <remarks>
-    ///     Adopting is right when the clip is a pure vertex-position stream over the donor's mesh, which
-    ///     is what the engine assumes of every animation. It is wrong when the clip numbers its vertices
-    ///     differently: <c>commandershrink</c> matches its donor's vertex count but not its ordering, and
-    ///     the donor's triangles laid over those vertices span three times the surface area, stretched
-    ///     right across the model. Comparing the two areas separates the cases by a wide margin — the
-    ///     clips that should adopt land within a fraction of a percent of their own area, the one that
-    ///     should not lands past three times it.
-    /// </remarks>
-    private static bool CanAdoptTopology(AseMeshFrame clip, AseMeshFrame donor)
-    {
-        if (donor.Faces.Length == 0 || clip.Faces.Length == 0)
-        {
-            return false;
-        }
-
-        var own = TriangleArea(clip, clip.Faces);
-        var borrowed = TriangleArea(clip, donor.Faces);
-        if (own <= 0f || borrowed <= 0f)
-        {
-            return false;
-        }
-
-        var ratio = borrowed / own;
-        return ratio is > 0.98f and < 1.02f;
-    }
-
-    /// <summary>
-    ///     Total area of <paramref name="faces" /> measured over <paramref name="frame" />'s vertices, or
-    ///     zero if any face indexes past them.
-    /// </summary>
-    private static float TriangleArea(AseMeshFrame frame, AseFace[] faces)
-    {
-        var total = 0f;
-        foreach (var face in faces)
-        {
-            if ((uint)face.A >= (uint)frame.Vertices.Length ||
-                (uint)face.B >= (uint)frame.Vertices.Length ||
-                (uint)face.C >= (uint)frame.Vertices.Length)
-            {
-                return 0f;
-            }
-
-            var a = frame.Vertices[face.A];
-            total += Vector3.Cross(frame.Vertices[face.B] - a, frame.Vertices[face.C] - a).Length();
-        }
-
-        return total * 0.5f;
-    }
-
     private static ModelMesh BuildMesh(
         AseScene scene,
         AseGeometryObject obj,
@@ -355,7 +131,7 @@ public static class AseSceneBuilder
             : null;
 
         // An object built two-sided by hand must be drawn one-sided, or its two halves fight.
-        var doubleSided = !HasReversedDuplicateFaces(surfaceFrame);
+        var doubleSided = !AseSurfacePreparation.HasReversedDuplicateFaces(surfaceFrame);
 
         // A borrowed surface brings its triangles with it. An animation clip is a stream of vertex
         // positions played against the base mesh, and the engine ignores the clip's own face list
@@ -363,7 +139,7 @@ public static class AseSceneBuilder
         // right while the two lists agree. Eighteen of Jimmy's clips re-triangulate his brow, and
         // there the mismatch hands twenty-three triangles somebody else's texture coordinates,
         // shredding his forehead.
-        var adopted = surface is not null && CanAdoptTopology(rest, surfaceFrame);
+        var adopted = surface is not null && AseSurfacePreparation.CanAdoptTopology(rest, surfaceFrame);
         var topology = adopted ? surfaceFrame.Faces : rest.Faces;
 
         // One primitive per sub-material, matching how the faces select them.
@@ -423,121 +199,6 @@ public static class AseSceneBuilder
     }
 
     /// <summary>
-    ///     Whether the object is made two-sided by duplicating faces with reversed winding.
-    /// </summary>
-    /// <remarks>
-    ///     82 of the 254 meshes do this, and the two halves usually carry different texture coordinates
-    ///     — <c>smallcagedoor</c>'s twelve pairs all do, which is how its label ends up on one face and
-    ///     plain metal on the other. Drawn double-sided both halves land on the same plane and fight for
-    ///     the depth test; drawn single-sided, each is culled from the side the other faces.
-    /// </remarks>
-    private static bool HasReversedDuplicateFaces(AseMeshFrame frame)
-    {
-        var seen = new HashSet<(int, int, int)>();
-        foreach (var face in frame.Faces)
-        {
-            Span<int> corners = [face.A, face.B, face.C];
-            corners.Sort();
-            if (!seen.Add((corners[0], corners[1], corners[2])))
-            {
-                return true;
-            }
-        }
-
-        return HasOpposedCoplanarNeighbours(frame);
-    }
-
-    /// <summary>
-    ///     Whether a substantial share of edges are walked in both directions by faces whose normals
-    ///     oppose.
-    /// </summary>
-    /// <remarks>
-    ///     <para>
-    ///         A surface doubled by hand is not always the same triangles twice. The FerChair's panels are
-    ///         each one rectangle built once wound each way but split along <em>different</em> diagonals,
-    ///         so no triangle repeats and the duplicate check above stays quiet — while both copies draw at
-    ///         identical depth and fight. What does repeat is the rectangle's outline: each boundary edge
-    ///         is walked once per winding, and the two owning faces face away from each other. A closed
-    ///         solid also walks its edges in both directions, but never like this — its coplanar
-    ///         neighbours are wound consistently, so their normals agree, and everything else meets at an
-    ///         angle.
-    ///     </para>
-    ///     <para>
-    ///         The share matters as much as the sign. The chair carries 7 opposed edges across 10 faces;
-    ///         the characters carry a scattered handful across hundreds — Fowl 3 in 399, Jimmy 5 in 814 —
-    ///         where a hair tuft or skirt pleat folds two faces flat against each other. Those meshes are
-    ///         genuinely open and must stay double-sided: culling them turns every gap between body parts
-    ///         into a hole. One face in ten opposed separates the two populations cleanly.
-    ///     </para>
-    /// </remarks>
-    private static bool HasOpposedCoplanarNeighbours(AseMeshFrame frame)
-    {
-        var edges = new Dictionary<(int, int), Vector3>();
-        var opposed = 0;
-        foreach (var face in frame.Faces)
-        {
-            if (FaceNormal(frame, face) is not { } normal)
-            {
-                continue;
-            }
-
-            foreach (var (a, b) in (ReadOnlySpan<(int, int)>)
-                     [(face.A, face.B), (face.B, face.C), (face.C, face.A)])
-            {
-                if (edges.TryGetValue((b, a), out var opposite) &&
-                    Vector3.Dot(opposite, normal) < -0.999f)
-                {
-                    opposed++;
-                }
-
-                edges[(a, b)] = normal;
-            }
-        }
-
-        return opposed >= 3 && opposed * 10 >= frame.Faces.Length;
-    }
-
-    /// <summary>
-    ///     The normal for one corner: the recomputed face normal when the donor's triangles are in use,
-    ///     otherwise the stored per-corner normal, which is indexed in the clip's own face order.
-    /// </summary>
-    private static Vector3 CornerNormal(
-        AseMeshFrame rest, Vector3? geometricNormal, int faceIndex, int corner)
-    {
-        if (geometricNormal is { } computed)
-        {
-            return ToGltf(computed);
-        }
-
-        var normalIndex = faceIndex * 3 + corner;
-        if ((uint)normalIndex >= (uint)rest.CornerNormals.Length)
-        {
-            return Vector3.UnitY;
-        }
-
-        var stored = ToGltf(rest.CornerNormals[normalIndex]);
-
-        return stored.LengthSquared() < 1e-12f ? Vector3.UnitY : stored;
-    }
-
-    private static Vector3? FaceNormal(AseMeshFrame frame, AseFace face)
-    {
-        if ((uint)face.A >= (uint)frame.Vertices.Length ||
-            (uint)face.B >= (uint)frame.Vertices.Length ||
-            (uint)face.C >= (uint)frame.Vertices.Length)
-        {
-            return null;
-        }
-
-        var cross = Vector3.Cross(
-            frame.Vertices[face.B] - frame.Vertices[face.A],
-            frame.Vertices[face.C] - frame.Vertices[face.A]);
-        var length = cross.Length();
-
-        return length > 1e-12f ? cross / length : null;
-    }
-
-    /// <summary>
     ///     Emits one triangle, duplicating its corners.
     /// </summary>
     /// <remarks>
@@ -559,7 +220,7 @@ public static class AseSceneBuilder
 
         // Stored corner normals are indexed by the clip's own face order, so once the donor's
         // triangles are in use they belong to different corners. Recompute from the positions.
-        var geometricNormal = adoptedTopology ? FaceNormal(rest, face) : null;
+        var geometricNormal = adoptedTopology ? AseSurfacePreparation.FaceNormal(rest, face) : null;
         var texFace = (uint)faceIndex < (uint)surface.TexFaces.Length
             ? surface.TexFaces[faceIndex]
             : default;
@@ -576,7 +237,7 @@ public static class AseSceneBuilder
 
             var position = ToGltf(rest.Vertices[vertexIndex]);
 
-            var normal = CornerNormal(rest, geometricNormal, faceIndex, i);
+            var normal = AseSurfacePreparation.CornerNormal(rest, geometricNormal, faceIndex, i, ToGltf, Vector3.UnitY);
 
             var texCoord = surface.TexFaces.Length > 0 && (uint)texCorners[i] < (uint)surface.TexCoords.Length
                 ? surface.TexCoords[texCorners[i]]

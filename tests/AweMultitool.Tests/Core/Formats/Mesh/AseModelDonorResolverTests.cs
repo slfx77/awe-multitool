@@ -14,16 +14,22 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Checks retained-source donor matching and provenance without converting or repairing original mesh data.</summary>
 public sealed class AseModelDonorResolverTests
 {
-    /// <summary>The production reader records an engine-class donor without replacing original topology, UVs or animation frames.</summary>
-    [Fact]
-    public async Task ProductionReaderRetainsOriginalGeometryAndExactDonorMetadata()
+    /// <summary>The production reader resolves both registered and unclaimed clips without replacing original topology, UVs or animation frames.</summary>
+    /// <param name="clipName">A source name inside or outside the recovered engine table.</param>
+    /// <param name="donorName">A compatible textured sibling selected by the existing ranking.</param>
+    [Theory]
+    [InlineData("bennywalk.ASE", "bennystop.ASE")]
+    [InlineData("abductwave.ASE", "abductstop.ASE")]
+    [InlineData("__unclaimed_clip.ASE", "__unclaimed_surface.ASE")]
+    [InlineData("__unclaimed_clip.bin", "__unclaimed_surface.ASE")]
+    public async Task ProductionReaderRetainsOriginalGeometryAndExactDonorMetadata(string clipName, string donorName)
     {
         await using var source = new MemorySource();
         var originalBytes = Encoding.UTF8.GetBytes(Text(false, animated: true));
-        var owner = source.Add("ase/bennywalk.ASE", originalBytes, "clip-entry-3");
+        var owner = source.Add("ase/" + clipName, originalBytes, "clip-entry-3");
         var donorText = Text(true).Replace("A: 0 B: 1 C: 2", "A: 0 B: 1 C: 3", StringComparison.Ordinal);
         var donorBytes = Encoding.UTF8.GetBytes("\uFEFF" + donorText);
-        var donor = source.Add("ase/bennystop.ASE", donorBytes, "surface-entry-9");
+        var donor = source.Add("ase/" + donorName, donorBytes, "surface-entry-9");
         var item = new ModelSourceItem(source, owner);
         await using var input = await item.OpenReadAsync(TestContext.Current.CancellationToken);
         await using var cache = new AseModelReadCache();

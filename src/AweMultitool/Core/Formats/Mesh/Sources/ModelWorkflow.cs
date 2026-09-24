@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: 0BSD
 using System.Globalization;
-using AweMultitool.Core.Formats.Mesh.Ase;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Models.Export;
 using Slfx77.Multitool.Core.Models.Inspection;
@@ -170,8 +169,8 @@ public static class ModelWorkflow
     public static ModelMemoryEstimate EstimateMemory(ModelInputItem item) => new(
         item.Source.Entry.Length ?? AseModelSourceReader.MaximumSourceBytes,
         AseModelDocumentBuilder.MaximumGeometryBytes + 2L * AseModelReadCache.MaximumCompanionBytes + 512L * 1024 * 1024 +
-            (AseClassTable.Default.ClassFor(item.Source.Reference.Path) is null ? 0 : 8L * AseModelDonorResolver.MaximumScannedBytes),
-        "8x source size (64 MiB if unknown), 512 MiB retained geometry, 2x 128 MiB encoded companions, and 512 MiB writer/image workspace, including OMT's bounded canvas decoder and derived PNGs. Known engine-class inputs additionally reserve 8x the 128 MiB donor scan budget for text and parsed candidate geometry; shared reserves apply.");
+            8L * AseModelDonorResolver.MaximumScannedBytes,
+        "8x source size (64 MiB if unknown), 512 MiB retained geometry, 2x 128 MiB encoded companions, and 512 MiB writer/image workspace, including OMT's bounded canvas decoder and derived PNGs. Every input conservatively reserves 8x the 128 MiB ASE donor scan budget: content recognition, not its filename or engine-class membership, determines whether that search runs; shared reserves apply.");
 
     /// <summary>Retries returned synchronous-reader resources before retiring the convenience method's folder source.</summary>
     /// <remarks>No background decoder work exists in these source readers. Shared results retain any original cleanup failure.</remarks>

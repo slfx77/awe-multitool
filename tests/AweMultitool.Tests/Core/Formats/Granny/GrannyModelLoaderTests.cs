@@ -7,6 +7,21 @@ namespace AweMultitool.Tests.Core.Formats.Granny;
 /// <summary>Acceptance gates for the shared Granny-to-render-document entry point.</summary>
 public sealed class GrannyModelLoaderTests(TestPaths paths)
 {
+    /// <summary>Source replacement cancels direct and compatibility loading and browser inspection before a missing input is opened.</summary>
+    [Fact]
+    public void CanceledSourceRejectsLoadingAndInspectionBeforeOpeningInput()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cancellation.Cancel();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "missing.grn");
+        Assert.Equal(cancellation.Token, Assert.Throws<OperationCanceledException>(() =>
+            GrannyModelLoader.Load(path, cancellationToken: cancellation.Token)).CancellationToken);
+        Assert.Equal(cancellation.Token, Assert.Throws<OperationCanceledException>(() =>
+            GrannyModelLoader.LoadPrepared(path, cancellationToken: cancellation.Token)).CancellationToken);
+        Assert.Equal(cancellation.Token, Assert.Throws<OperationCanceledException>(() =>
+            GrannyModelLoader.Inspect(path, cancellation.Token)).CancellationToken);
+    }
+
     [Fact]
     public void ConflictingAnimationSelectionsAreRejectedBeforeReadingTheModel()
     {

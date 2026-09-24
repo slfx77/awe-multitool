@@ -698,7 +698,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             {
                 try
                 {
-                    var info = GrannyModelLoader.Inspect(file);
+                    var info = GrannyModelLoader.Inspect(file, cancellationToken);
                     if (!info.HasModel)
                     {
                         continue;

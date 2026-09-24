@@ -9,6 +9,8 @@ namespace AweMultitool.Core.Formats.Granny;
 /// </summary>
 public static class GrannyModelLoader
 {
+    /// <summary>Maximum encoded bytes retained for each model or explicit animation input, separate from decoded allocations.</summary>
+    public const int MaximumSourceBytes = 512 * 1024 * 1024;
     private const int GrnBone = 0x0506;
     private const int GrnGeometry = 0x0601;
     private const int GrnBinding = 0x0c03;
@@ -114,7 +116,7 @@ public static class GrannyModelLoader
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ValidateAnimationSelection(animateOwnAnimation, animationPath);
-        var modelData = SourceFileRead.ReadAllBytes(modelPath, content);
+        var modelData = SourceFileRead.ReadAllBytes(modelPath, MaximumSourceBytes, content, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (Gr2Container.IsGranny2(modelData))
         {
@@ -122,7 +124,7 @@ public static class GrannyModelLoader
                 throw new ArgumentException("A Granny 2 animation must be selected explicitly with animationPath.",
                     nameof(animateOwnAnimation));
             var modelTree = ParseGranny2(modelData, modelPath);
-            var animationTree = animationPath is null ? null : ReadGranny2Animation(animationPath, content);
+            var animationTree = animationPath is null ? null : ReadGranny2Animation(animationPath, content, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             var prepared = prepareGranny2(modelTree, animationTree);
             if (animationPath is not null && (prepared is null || !hasAnimationChannels(prepared)))
@@ -134,7 +136,8 @@ public static class GrannyModelLoader
         if (!GrannyFile.IsGranny(modelData))
             throw new InvalidDataException($"{Path.GetFileName(modelPath)} is not a Granny 1 or Granny 2 file.");
         var modelFile = GrannyFile.Parse(modelData, Path.GetFileName(modelPath));
-        var animationFile = animationPath is null ? null : ReadGranny1Animation(animationPath, content);
+        cancellationToken.ThrowIfCancellationRequested();
+        var animationFile = animationPath is null ? null : ReadGranny1Animation(animationPath, content, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var result = prepareGranny1(modelFile, animationFile);
         if ((animateOwnAnimation || animationPath is not null) && (result is null || !hasAnimationChannels(result)))
@@ -172,31 +175,44 @@ public static class GrannyModelLoader
     /// <summary>Reads the explicitly selected Granny 1 animation through the existing source fingerprint owner.</summary>
     /// <param name="path">The selected source; no nearby file is substituted.</param>
     /// <param name="content">Optional shared fingerprint and cancellation for exact companion reads.</param>
+    /// <param name="cancellationToken">Cancels bounded input reads and parsing boundaries independently of fingerprint creation.</param>
     /// <returns>The parsed same-generation source; clip validation belongs to the model builder.</returns>
     /// <exception cref="InvalidDataException">The selected bytes are not a Granny 1 container.</exception>
-    private static GrannyFile ReadGranny1Animation(string path, SourceReadFingerprint? content)
+    private static GrannyFile ReadGranny1Animation(string path, SourceReadFingerprint? content, CancellationToken cancellationToken)
     {
-        var data = SourceFileRead.ReadAllBytes(path, content);
+        var data = SourceFileRead.ReadAllBytes(path, MaximumSourceBytes, content, cancellationToken);
         if (!GrannyFile.IsGranny(data))
             throw new InvalidDataException($"{Path.GetFileName(path)} is not a Granny 1 file.");
-        return GrannyFile.Parse(data, Path.GetFileName(path));
+        var file = GrannyFile.Parse(data, Path.GetFileName(path));
+        cancellationToken.ThrowIfCancellationRequested();
+        return file;
     }
 
     /// <summary>
     ///     Reads only enough structure to decide whether a source browser should offer the file as a
     ///     model. It does not decode geometry, textures, or animation curves.
     /// </summary>
-    public static GrannyModelInfo Inspect(string path)
+    public static GrannyModelInfo Inspect(string path) => Inspect(path, CancellationToken.None);
+
+    /// <summary>Inspects model structure under the current browser source's input budget and cancellation lifetime.</summary>
+    /// <param name="path">The exact model or animation file to inspect.</param>
+    /// <param name="cancellationToken">Cancels before opening, between bounded reads and around existing synchronous parsing.</param>
+    /// <returns>Existing generation, model-presence and self-contained-animation classification.</returns>
+    /// <exception cref="NotSupportedException">The encoded file exceeds MaximumSourceBytes.</exception>
+    /// <exception cref="OperationCanceledException">The source was replaced or the caller canceled.</exception>
+    public static GrannyModelInfo Inspect(string path, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var data = File.ReadAllBytes(path);
+        var data = SourceFileRead.ReadAllBytes(path, MaximumSourceBytes, cancellationToken: cancellationToken);
         if (Gr2Container.IsGranny2(data))
         {
             var tree = ParseGranny2(data, path);
-            return new GrannyModelInfo(
+            var info = new GrannyModelInfo(
                 true,
                 HasRenderableGranny2Binding(tree),
                 false);
+            cancellationToken.ThrowIfCancellationRequested();
+            return info;
         }
 
         if (!GrannyFile.IsGranny(data))
@@ -206,6 +222,7 @@ public static class GrannyModelLoader
         }
 
         var file = GrannyFile.Parse(data, Path.GetFileName(path));
+        cancellationToken.ThrowIfCancellationRequested();
         var records = file.Body?.Records ?? [];
         var bones = records.Count(static record => record.Code == GrnBone);
         var tracks = records.Count(static record => record.Code == GrnTrack);
@@ -213,6 +230,7 @@ public static class GrannyModelLoader
                        records.Any(static record => record.Code == GrnGeometry) &&
                        records.Any(static record => record.Code == GrnBinding) &&
                        records.Any(static record => record.Code == GrnSurface);
+        cancellationToken.ThrowIfCancellationRequested();
         return new GrannyModelInfo(
             false,
             hasModel,
@@ -222,19 +240,24 @@ public static class GrannyModelLoader
     /// <summary>Reads and validates an explicit Granny 2 animation without rebuilding the selected model.</summary>
     /// <param name="animationPath">The exact selected animation file.</param>
     /// <param name="content">Optional same-read fingerprint.</param>
+    /// <param name="cancellationToken">Cancels bounded input reads and checks existing parser boundaries.</param>
     /// <returns>The parsed same-generation source with at least one animation clip.</returns>
     /// <exception cref="FileNotFoundException">The selected animation file is absent.</exception>
     /// <exception cref="InvalidDataException">The selected source is not Granny 2 or contains no clips.</exception>
-    private static Gr2TypeTree ReadGranny2Animation(string animationPath, SourceReadFingerprint? content)
+    private static Gr2TypeTree ReadGranny2Animation(string animationPath, SourceReadFingerprint? content,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!File.Exists(animationPath))
             throw new FileNotFoundException("The selected Granny 2 animation file was not found.", animationPath);
-        var animationData = SourceFileRead.ReadAllBytes(animationPath, content);
+        var animationData = SourceFileRead.ReadAllBytes(animationPath, MaximumSourceBytes, content, cancellationToken);
         if (!Gr2Container.IsGranny2(animationData))
             throw new InvalidDataException($"{Path.GetFileName(animationPath)} is not a Granny 2 file.");
         var animationTree = ParseGranny2(animationData, animationPath);
+        cancellationToken.ThrowIfCancellationRequested();
         if (Gr2AnimationReader.Read(animationTree).Count == 0)
             throw new InvalidDataException($"{Path.GetFileName(animationPath)} does not contain any Granny 2 animation clips.");
+        cancellationToken.ThrowIfCancellationRequested();
         return animationTree;
     }
 

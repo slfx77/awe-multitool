@@ -1887,7 +1887,7 @@ public static class Gr2ModelBuilder
                 ReserveGeometry(2048);
                 var subformat = FindMember(textureObject, "SubFormat")?.ReadInt32();
                 UnresolvedMaterials.Add(result, Gr2MaterialInspection.UnresolvedMaterial(materialName,
-                    FormattableString.Invariant($"No texture candidate or decoder produced pixels for authored material section {material.Address.Section} offset {material.Address.Offset}, texture section {textureObject.Address.Section} offset {textureObject.Address.Offset} (encoding {textureObject["Encoding"].ReadInt32()}, subformat {subformat}). ") +
+                    string.Create(System.Globalization.CultureInfo.InvariantCulture, $"No texture candidate or decoder produced pixels for authored material section {material.Address.Section} offset {material.Address.Offset}, texture section {textureObject.Address.Section} offset {textureObject.Address.Offset} (encoding {textureObject["Encoding"].ReadInt32()}, subformat {subformat}). ") +
                     "Texture decoding and pixel-dependent alpha preparation remain unresolved."));
             }
             Materials.Add(render);

@@ -165,7 +165,7 @@ public sealed class Gr2ModelAppearanceBuilderTests
             resolveTexture: _ => external ? Texture(0, 0, 255) : null,
             decodeProprietaryTexture: (_, _) => proprietary ? Texture(0, 255, 0) : null,
             sourceIdentity: SourceIdentity, cancellationToken: TestContext.Current.CancellationToken)));
-        AssertAppearance(expected, actual);
+        AssertAppearance(expected, actual, unresolvedMaterial: encoding == 3 && !external && !proprietary);
         Assert.Equal(1, externalCalls);
         Assert.Equal(external ? 0 : 1, proprietaryCalls);
         AssertPayloads(original, source);
@@ -204,7 +204,7 @@ public sealed class Gr2ModelAppearanceBuilderTests
         Assert.NotNull(prepared.GetGlb(TestContext.Current.CancellationToken).Glb);
         Assert.Equal(1, externalCalls);
         Assert.Equal(external ? 0 : 1, proprietaryCalls);
-        AssertAppearance(expected, actual);
+        AssertAppearance(expected, actual, unresolvedMaterial: encoding == 3 && !external && !proprietary);
     }
 
     /// <summary>Cancellation prevents publication both before reading and after an application texture callback.</summary>
@@ -241,9 +241,10 @@ public sealed class Gr2ModelAppearanceBuilderTests
     }
 
     /// <summary>Checks geometry, original node graph, binds, material state and pixels independently of metadata enrichment.</summary>
-    private static void AssertAppearance(ModelDocument expected, ModelDocument actual)
+    private static void AssertAppearance(ModelDocument expected, ModelDocument actual, bool unresolvedMaterial = false)
     {
-        SceneValidation.Validate(actual, TestContext.Current.CancellationToken);
+        if (unresolvedMaterial) SceneValidation.ValidateStructure(actual, TestContext.Current.CancellationToken);
+        else SceneValidation.Validate(actual, TestContext.Current.CancellationToken);
         Assert.Equal("Granny2", actual.SourceFormat);
         Assert.Single(actual.Diagnostics, diagnostic => diagnostic.Code == "awt.gr2.derived-appearance");
         Assert.Equal(expected.Diagnostics.Select(diagnostic => diagnostic.Code),

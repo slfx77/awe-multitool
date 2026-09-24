@@ -125,10 +125,12 @@ internal static class Gr2ModelAppearanceBuilder
     /// <summary>Preserves explicitly recorded unsupported binds/curves and unresolved-image fallback behavior.</summary>
     /// <param name="parts">The completed format preparation with its existing admission limitations.</param>
     /// <returns>The existing limitation, or null when direct scene composition is admitted.</returns>
-    private static string? UnsupportedReason(Gr2PreparedModel parts) => parts.NativePreviewLimitations.Count > 0
-        ? string.Join("; ", parts.NativePreviewLimitations)
-        : parts.Textures.Any(static texture => texture.PngBytes.Length == 0)
+    private static string? UnsupportedReason(Gr2PreparedModel parts)
+    {
+        if (parts.NativePreviewLimitations.Count > 0) return string.Join("; ", parts.NativePreviewLimitations);
+        return parts.Textures.Any(static texture => texture.PngBytes.Length == 0)
             ? "An unresolved encoded image retains the native texture fallback." : null;
+    }
 
     /// <summary>Builds immutable Shared meshes, hierarchy and animation with the common presentation helpers.</summary>
     /// <param name="parts">Owned completed format preparation in original instance order.</param>

@@ -35,7 +35,9 @@ public sealed class Gr2ModelAppearanceCorpusTests(TestPaths paths)
         Assert.Equal(121, preview.Frames);
         Assert.Equal(legacy.TriangleCount, preview.Triangles);
         Assert.Equal(33, Assert.Single(scene.Skins).JointNodeIndices.Count);
-        Assert.Equal(28, Assert.Single(scene.Animations).TransformTracks.Count);
+        var clip = Assert.Single(scene.Animations);
+        Assert.Equal(54, clip.TransformTracks.Count);
+        Assert.Equal(28, clip.TransformTracks.Select(track => track.NodeIndex).Distinct().Count());
         var retainedRoles = scene.NativeStates.Where(state => state.Kind == "awt.gr2.appearance-container")
             .Select(state => JsonNode.Parse(state.PayloadJson)!["role"]!.GetValue<string>()).ToArray();
         Assert.Equal(["model", "animation"], retainedRoles);

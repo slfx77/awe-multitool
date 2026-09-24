@@ -729,9 +729,8 @@ public static class Gr2ModelBuilder
         return new SkeletonData(
             ReadString(skeleton, "Name") ?? "skeleton", bones, world, inverse, legacyWorld, legacyInverse, unresolvedInverse, unique);
 
-        /// <summary>Resolves exact and historical parent worlds with the original cycle rejection.</summary>
-        /// <param name="index">The source palette index.</param>
-        /// <returns>The existing exact world matrix.</returns>
+        // Resolves the source palette index to exact and historical parent worlds.
+        // Returns the existing exact world matrix, rejecting cycles in the source hierarchy.
         Matrix4x4 ComputeWorld(int index)
         {
             context.CancellationToken.ThrowIfCancellationRequested();
@@ -889,10 +888,10 @@ public static class Gr2ModelBuilder
         {
             context.CancellationToken.ThrowIfCancellationRequested();
             context.AdmitEntries(sourceClip.TrackGroups.Count, "animation track groups");
-            foreach (var sourceGroup in sourceClip.TrackGroups)
+            foreach (var tracks in sourceClip.TrackGroups.Select(static group => group.TransformTracks))
             {
-                context.AdmitEntries(sourceGroup.TransformTracks.Count, "animation tracks");
-                context.ReserveAnimation(256L * sourceGroup.TransformTracks.Count);
+                context.AdmitEntries(tracks.Count, "animation tracks");
+                context.ReserveAnimation(256L * tracks.Count);
             }
             var trackNames = new HashSet<string>(StringComparer.Ordinal);
             var splitNames = new HashSet<string>(StringComparer.Ordinal);
@@ -1614,7 +1613,7 @@ public static class Gr2ModelBuilder
         /// <summary>Gets deduplicated explicit native limitations.</summary>
         public List<string> NativePreviewLimitations { get; } = [];
         /// <summary>Gets the caller's preparation lifetime.</summary>
-        public CancellationToken CancellationToken { get; } = cancellationToken;
+        public CancellationToken CancellationToken => cancellationToken;
 
         /// <summary>Gets borrowed explicit clips, never retained by the returned prepared model.</summary>
         public IReadOnlyList<Gr2AnimationClip> SourceAnimations { get; } =

@@ -198,7 +198,6 @@ internal static class Gr2BinkPlane
                 if (zeroLength >= remaining)
                 {
                     zeroLength -= remaining;
-                    from += remaining;
                     while (remaining-- > 0) output[position++] = 0;
                     if (--rows == 0) return;
                     remaining = width;
@@ -259,14 +258,18 @@ internal static class Gr2BinkPlane
     private static int RunLength(IGr2BinkArithmeticModel model, IGr2BinkRangeDecoder arithmetic, Gr2BinkBits raw, int bits)
     {
         var value = model.Decompress(arithmetic);
-        if (!(value < 0)) return value;
+        if (value >= 0) return value;
         var length = raw.Get(bits);
         model.SetDecompressed(value, length);
         return length;
     }
 
     /// <summary>Computes the codec's capped magnitude-bit context, including the zero context.</summary>
-    private static int BitLevel(uint value) => value == 0 ? 0 : value >= 16384 ? 15 : 32 - System.Numerics.BitOperations.LeadingZeroCount(value);
+    private static int BitLevel(uint value)
+    {
+        if (value == 0) return 0;
+        return value >= 16384 ? 15 : 32 - System.Numerics.BitOperations.LeadingZeroCount(value);
+    }
 
     /// <summary>Fills a strided subband while preserving signed-sixteen-bit coefficient wrapping.</summary>
     private static void Fill(short[] output, int offset, int pitch, int width, int height, int value, CancellationToken token)

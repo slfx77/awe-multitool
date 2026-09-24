@@ -26,7 +26,8 @@ namespace AweMultitool.Core.Formats.Granny.Textures;
 
 /// <summary>Reads bounded little-endian arithmetic input using the original Granny Bink 31-bit interval.</summary>
 /// <remarks>The caller retains immutable input for the decoder lifetime. Instances are sequential and must be
-/// discarded after cancellation or malformed input. Every refill requires four stored bytes; no padding is synthesized.</remarks>
+/// discarded after cancellation or malformed input. Stored words must be complete. One zero word supplies terminal
+/// arithmetic lookahead without reading the following raw stream; additional lookahead is rejected.</remarks>
 internal sealed class Gr2BinkRangeDecoder : IGr2BinkRangeDecoder
 {
     private const uint Mask31 = 0x7fff_ffff;
@@ -37,6 +38,7 @@ internal sealed class Gr2BinkRangeDecoder : IGr2BinkRangeDecoder
     private uint _high = Mask31;
     private uint _low;
     private uint _target;
+    private bool _terminalLookaheadRead;
 
     /// <summary>The sixteen reversed four-bit values used for the stored least-significant-bit-first stream.</summary>
     private static ReadOnlySpan<byte> ReversedNibbles => [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15];
@@ -85,21 +87,21 @@ internal sealed class Gr2BinkRangeDecoder : IGr2BinkRangeDecoder
     }
 
     /// <summary>Narrows to one admitted cumulative interval and restores the 31-bit coding range.</summary>
-    /// <param name="lo">The nonnegative cumulative frequency below the selected symbol.</param>
+    /// <param name="low">The nonnegative cumulative frequency below the selected symbol.</param>
     /// <param name="count">The selected symbol's positive frequency.</param>
     /// <param name="scale">The positive original total frequency.</param>
     /// <exception cref="ArgumentOutOfRangeException">The requested interval lies outside the supplied frequency total.</exception>
     /// <exception cref="InvalidDataException">The target is outside the requested interval or input ends during normalization.</exception>
     /// <exception cref="OperationCanceledException">The source operation was canceled.</exception>
-    public void Remove(int lo, int count, int scale)
+    public void Remove(int low, int count, int scale)
     {
         CancellationToken.ThrowIfCancellationRequested();
-        if (scale <= 0 || lo < 0 || count <= 0 || (long)lo + count > scale)
+        if (scale <= 0 || low < 0 || count <= 0 || (long)low + count > scale)
             throw new ArgumentOutOfRangeException(nameof(count), "The arithmetic interval must be positive and within its scale.");
         ValidateInterval();
         var range = (ulong)_high - _low + 1;
-        var lowOffset = range * (uint)lo / (uint)scale;
-        var highOffset = range * ((ulong)(uint)lo + (uint)count) / (uint)scale;
+        var lowOffset = range * (uint)low / (uint)scale;
+        var highOffset = range * ((ulong)(uint)low + (uint)count) / (uint)scale;
         if (highOffset <= lowOffset)
             throw new InvalidDataException("The Granny Bink arithmetic interval has no representable values.");
         var nextLow = (ulong)_low + lowOffset;
@@ -133,24 +135,33 @@ internal sealed class Gr2BinkRangeDecoder : IGr2BinkRangeDecoder
             throw new InvalidDataException("The Granny Bink arithmetic state is inconsistent.");
     }
 
-    /// <summary>Reads one complete little-endian refill without accessing bytes beyond the caller's payload.</summary>
-    /// <returns>The next four stored bytes as an unsigned word.</returns>
-    /// <exception cref="InvalidDataException">A complete refill is unavailable.</exception>
+    /// <summary>Reads a complete stored word or the single zero word allowed for terminal arithmetic lookahead.</summary>
+    /// <returns>The next stored word, or zero for the sole terminal refill.</returns>
+    /// <exception cref="InvalidDataException">The initial word is missing, a stored word is partial, or terminal lookahead is exhausted.</exception>
     /// <exception cref="OperationCanceledException">The source operation was canceled.</exception>
     private uint ReadWord()
     {
         CancellationToken.ThrowIfCancellationRequested();
         if (_position > _encoded.Length - sizeof(uint))
-            throw new InvalidDataException("The Granny Bink arithmetic stream ended before a complete word refill.");
+        {
+            if (_position != 0 && _position == _encoded.Length && !_terminalLookaheadRead)
+            {
+                _terminalLookaheadRead = true;
+                return 0;
+            }
+            throw new InvalidDataException(
+                $"The Granny Bink arithmetic stream cannot refill at byte {_position} of {_encoded.Length}; " +
+                "stored words must be complete and terminal lookahead is limited to one word.");
+        }
         var value = BinaryPrimitives.ReadUInt32LittleEndian(_encoded.Span.Slice(_position, sizeof(uint)));
         _position += sizeof(uint);
         return value;
     }
 
-    /// <summary>Pulls one, four or eight reversed bits from the stored word buffer, refilling only within the payload.</summary>
+    /// <summary>Pulls one, four or eight reversed bits from complete stored words and the bounded terminal lookahead.</summary>
     /// <param name="count">One of the internal normalization widths: one, four or eight.</param>
     /// <returns>The requested bits in arithmetic target order.</returns>
-    /// <exception cref="InvalidDataException">A complete stored refill is unavailable.</exception>
+    /// <exception cref="InvalidDataException">A stored word is partial or the single terminal refill is exhausted.</exception>
     /// <exception cref="OperationCanceledException">The source operation was canceled.</exception>
     private uint PullBits(int count)
     {

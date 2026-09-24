@@ -147,7 +147,9 @@ internal static class Gr2BinkTextureDecoder
                 rgba[output] = Clamp(r);
                 rgba[output + 1] = Clamp(g);
                 rgba[output + 2] = Clamp(b);
-                rgba[output + 3] = alpha ? Clamp(scaledRgb ? planes[3][input] >> 2 : planes[3][input]) : byte.MaxValue;
+                int opacity = byte.MaxValue;
+                if (alpha) opacity = scaledRgb ? planes[3][input] >> 2 : planes[3][input];
+                rgba[output + 3] = Clamp(opacity);
             }
         }
         return rgba;

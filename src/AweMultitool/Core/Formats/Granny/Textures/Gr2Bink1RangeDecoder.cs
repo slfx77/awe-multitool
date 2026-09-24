@@ -45,20 +45,20 @@ internal sealed class Gr2Bink1RangeDecoder : IGr2BinkRangeDecoder
     }
 
     /// <summary>Consumes one cumulative interval, retaining division remainder only for the final bucket.</summary>
-    /// <param name="lo">The nonnegative cumulative frequency below the selected symbol.</param>
+    /// <param name="low">The nonnegative cumulative frequency below the selected symbol.</param>
     /// <param name="count">The selected symbol's positive frequency.</param>
     /// <param name="scale">The positive original total frequency.</param>
     /// <exception cref="ArgumentOutOfRangeException">The requested interval lies outside its frequency total.</exception>
     /// <exception cref="InvalidDataException">Input is truncated or the current code is outside the selected interval.</exception>
     /// <exception cref="OperationCanceledException">The source operation was canceled.</exception>
-    public void Remove(int lo, int count, int scale)
+    public void Remove(int low, int count, int scale)
     {
         ThrowIfCancellationRequested();
-        if (scale <= 0 || lo < 0 || count <= 0 || (long)lo + count > scale)
+        if (scale <= 0 || low < 0 || count <= 0 || (long)low + count > scale)
             throw new ArgumentOutOfRangeException(nameof(count), "The arithmetic interval must be positive and within its scale.");
         var unit = GetUnit(scale);
-        var lowOffset = unit * (uint)lo;
-        var nextRange = (long)lo + count < scale ? unit * (uint)count : _range - lowOffset;
+        var lowOffset = unit * (uint)low;
+        var nextRange = (long)low + count < scale ? unit * (uint)count : _range - lowOffset;
         if (_code < lowOffset || _code - lowOffset >= nextRange)
             throw new InvalidDataException("The Granny Bink1 code lies outside its selected arithmetic interval.");
         _code -= lowOffset;

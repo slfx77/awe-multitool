@@ -11,11 +11,17 @@ public sealed class Gr2BinkManagedCorpusTests(TestPaths paths, ITestOutputHelper
 {
     /// <summary>Both entropy revisions match previously pinned native output without loading a runtime DLL.</summary>
     [CorpusFact]
-    public void ManagedRevisionsMatchPinnedNativePixelsAndProductionPng()
+    public void ManagedOldRevisionMatchesPinnedNativePixelsAndProductionPng()
     {
         CheckPinned(AweGame.BattleForBikiniBottom, "Models/Items/Booty/booty01_model.GR2", 0,
             "1282771cf59961963a0add26d497253bc76ac8a918af5e95df6d256bd50d70ad",
             "0b7bafc9b72084288a8b8b77effa38b923974ddcfaf16f53a877a594b364236e");
+    }
+
+    /// <summary>The newer alpha codec matches its independent pinned reference through the production PNG path.</summary>
+    [CorpusFact]
+    public void ManagedNewRevisionMatchesPinnedNativePixelsAndProductionPng()
+    {
         CheckPinned(AweGame.LightsCameraPants, "Items/Inventory/jellyicecream_model.GR2", 5,
             "65fa14ba8b53d303e6002704afa73ba262b176064301449fe7f6a5b7ab880429",
             "ee9579b00905b51197033e46ad14f6ab45d736ec6ead233df84914ce55874c9a");

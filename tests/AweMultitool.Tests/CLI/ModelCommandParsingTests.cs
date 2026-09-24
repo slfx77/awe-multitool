@@ -7,6 +7,22 @@ namespace AweMultitool.Tests.CLI;
 /// <summary>Checks the new model routes without running readers, writers or external processes.</summary>
 public sealed class ModelCommandParsingTests
 {
+    /// <summary>Both model routes accept an exact OMT occurrence without changing their existing positional arguments.</summary>
+    [Fact]
+    public void OmtShapeSelectionIsOptionalAndNonnegative()
+    {
+        var command = MeshCommand.Create();
+        var info = command.Parse(["info", "container.omt", "--omt-shape-ordinal", "0"]);
+        var convert = command.Parse(["convert", "container.omt", "selected.glb", "--source-meters-per-unit", "1",
+            "--omt-shape-ordinal", "17"]);
+        Assert.Empty(info.Errors); Assert.Empty(convert.Errors);
+        Assert.Equal(0, Value<int?>(info, "--omt-shape-ordinal"));
+        Assert.Equal(17, Value<int?>(convert, "--omt-shape-ordinal"));
+        Assert.NotEmpty(command.Parse(["info", "container.omt", "--omt-shape-ordinal", "-1"]).Errors);
+        Assert.NotEmpty(command.Parse(["info", "container.omt", "--omt-shape-ordinal", "name"]).Errors);
+        Assert.Null(Value<int?>(command.Parse(["info", "container.omt"]), "--omt-shape-ordinal"));
+    }
+
     /// <summary>Inspection is routed below mesh, permits unknown units and accepts machine and detailed output.</summary>
     [Fact]
     public void InfoRoutesWithOptionalUnitsAndOutputFlags()

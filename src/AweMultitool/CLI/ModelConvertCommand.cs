@@ -12,7 +12,7 @@ public static class ModelConvertCommand
     /// <returns>The conversion subcommand; existing outputs are skipped unless overwrite is requested.</returns>
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "An ASE model file; directory and archive batches are not yet supported by this route" };
+        var input = new Argument<string>("input") { Description = "An ASE file or selected OMT shape; directory and archive batches are not yet supported by this route" };
         var output = new Argument<string>("output_path") { Description = "Output directory, or an exact matching-format filename for one input file" };
         var format = new Option<string>("--format")
         {
@@ -29,6 +29,7 @@ public static class ModelConvertCommand
         };
         var overwrite = new Option<bool>("--overwrite") { Description = "Replace existing model outputs; reports are never overwritten" };
         var units = ModelInfoCommand.CreateSourceUnitsOption(required: true);
+        var shape = ModelInfoCommand.CreateOmtShapeOption();
         var command = new Command("convert", "Convert models through the shared GLB or Blender writer");
         command.Arguments.Add(input);
         command.Arguments.Add(output);
@@ -36,9 +37,10 @@ public static class ModelConvertCommand
         command.Options.Add(scale);
         command.Options.Add(overwrite);
         command.Options.Add(units);
+        command.Options.Add(shape);
         command.SetAction((parse, token) => ExecuteAsync(parse.GetValue(input)!, parse.GetValue(output)!,
             parse.GetValue(format)!, parse.GetValue(scale), parse.GetValue(overwrite), parse.GetValue(units),
-            Console.Out, Console.Error, token));
+            Console.Out, Console.Error, parse.GetValue(shape), token));
         return command;
     }
 
@@ -53,13 +55,18 @@ public static class ModelConvertCommand
     /// <param name="error">The borrowed destination for failures outside a conversion result.</param>
     /// <param name="cancellationToken">Cancels work and normal output; a returned canceled batch remains reportable.</param>
     /// <returns>The shared exit code, one for an output or workflow failure, or 130 for requested cancellation.</returns>
+    internal static Task<int> ExecuteAsync(string input, string output, string format, double scale, bool overwrite,
+        double? sourceMetersPerUnit, TextWriter standardOutput, TextWriter error, CancellationToken cancellationToken) =>
+        ExecuteAsync(input, output, format, scale, overwrite, sourceMetersPerUnit, standardOutput, error, null, cancellationToken);
+
+    /// <summary>Converts a selected original OMT shape through the existing shared job and reporting implementation.</summary>
     internal static async Task<int> ExecuteAsync(string input, string output, string format, double scale, bool overwrite,
-        double? sourceMetersPerUnit, TextWriter standardOutput, TextWriter error, CancellationToken cancellationToken)
+        double? sourceMetersPerUnit, TextWriter standardOutput, TextWriter error, int? omtShapeOrdinal, CancellationToken cancellationToken)
     {
         try
         {
             var result = await ModelWorkflow.ConvertAsync(input, output, format, scale, overwrite,
-                sourceMetersPerUnit, cancellationToken).ConfigureAwait(false);
+                sourceMetersPerUnit, omtShapeOrdinal, cancellationToken).ConfigureAwait(false);
             ModelConvertTextFormatter.Write(standardOutput, result,
                 result.ExitCode == 130 ? CancellationToken.None : cancellationToken);
             return result.ExitCode;

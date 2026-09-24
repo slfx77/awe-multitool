@@ -16,6 +16,9 @@ public sealed class ModelEntry : ListRow
     /// <summary>Chunk id of the shape, for <see cref="ModelSource.Shape" /> entries.</summary>
     public int ChunkId { get; init; } = -1;
 
+    /// <summary>The original all-entry directory ordinal retained before sorting OMT child labels.</summary>
+    public int? OmtDirectoryOrdinal { get; init; }
+
     /// <summary>
     ///     The character's animations, base mesh first. Each is a separate file that borrows this one's
     ///     surface, so they are listed under the character rather than beside it.

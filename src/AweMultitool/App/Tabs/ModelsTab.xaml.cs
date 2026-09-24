@@ -797,15 +797,16 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         try
         {
             using var source = File.OpenRead(container.Path);
-            children.AddRange(OmtFile.Read(source).Entries
-                .Where(e => e.Directory == OmtFile.ShapeType)
-                .OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(shape => new ModelEntry
+            children.AddRange(OmtFile.Read(source).Entries.Select((entry, ordinal) => (Entry: entry, Ordinal: ordinal))
+                .Where(item => item.Entry.Directory == OmtFile.ShapeType)
+                .OrderBy(item => item.Entry.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(item => new ModelEntry
                 {
                     Path = container.Path,
-                    DisplayName = shape.Name,
+                    DisplayName = item.Entry.Name,
                     Source = ModelSource.Shape,
-                    ChunkId = shape.Id,
+                    ChunkId = item.Entry.Id,
+                    OmtDirectoryOrdinal = item.Ordinal,
                     IsChild = true,
                     Summary = ""
                 }));
@@ -1673,10 +1674,14 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         ExportGlbButton.IsEnabled = enabled;
         ExportTexturesButton.IsEnabled = enabled && _lastDocument is { Textures.Count: > 0 };
-        SourceConversionSection.Visibility = SelectedRow is ModelEntry { Source: ModelSource.Ase }
+        SourceConversionSection.Visibility = SupportsSourceConversion(SelectedRow as ModelEntry)
             ? Visibility.Visible : Visibility.Collapsed;
-        ConvertSourceButton.IsEnabled = SelectedRow is ModelEntry { Source: ModelSource.Ase };
+        ConvertSourceButton.IsEnabled = SupportsSourceConversion(SelectedRow as ModelEntry);
     }
+
+    /// <summary>Admits direct source conversion only when the selected reader has an exact model identity.</summary>
+    private static bool SupportsSourceConversion(ModelEntry? entry) => entry is { Source: ModelSource.Ase } or
+        { Source: ModelSource.Shape, OmtDirectoryOrdinal: not null };
 
     /// <summary>Captures the selected original model or ASE animation file without depending on preview preparation.</summary>
     /// <param name="entry">The current catalog occurrence, retained independently from checked export selection.</param>
@@ -1732,8 +1737,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         var revision = _exportRequestRevision;
         try
         {
-            if (SelectedRow is not ModelEntry { Source: ModelSource.Ase } selected) return;
+            if (SelectedRow is not ModelEntry selected || !SupportsSourceConversion(selected)) return;
             var selectedPath = SelectedModelPath(selected);
+            var shapeOrdinal = selected.OmtDirectoryOrdinal;
             var options = SourceConversionOptions.CaptureOptions();
             var units = SourceMetersPerUnit.Value;
             if (!double.IsFinite(units) || units <= 0)
@@ -1753,7 +1759,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             var folder = await PickFolderAsync();
             if (folder is null) return;
             // The pane job supplies execution cancellation; preview replacement must not cancel this export.
-            var request = ModelWorkflow.CreateConversionRequest([input], folder, options, units, CancellationToken.None);
+            var request = ModelWorkflow.CreateConversionRequest([input], folder, options, units, shapeOrdinal, CancellationToken.None);
             ModelConvertResult? completed = null;
             var captions = new ExportStatusText<ModelExportJobRequest, bool>(
                 _ => DocumentText.Resource("Models.SourceConversion.Preparing"),

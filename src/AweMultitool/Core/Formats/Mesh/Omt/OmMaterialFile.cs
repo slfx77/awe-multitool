@@ -86,7 +86,7 @@ public static class OmMaterialFile
     /// <param name="name">The source material label.</param>
     /// <param name="cancellationToken">The independent source parsing lifetime.</param>
     /// <returns>One fully retained supported material.</returns>
-    private static OmMaterial ParseSource(BorrowedBinaryReader payload, string name, CancellationToken cancellationToken)
+    internal static OmMaterial ParseSource(BorrowedBinaryReader payload, string name, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (payload.Length > MaximumSourcePayloadBytes)

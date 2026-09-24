@@ -101,7 +101,7 @@ public static class OmShapeFile
     }
 
     /// <summary>Turns strict extent arithmetic and truncated reads into explicit malformed-input failures.</summary>
-    private static OmShape ParseSourceCore(BorrowedBinaryReader payload, string name, CancellationToken cancellationToken)
+    internal static OmShape ParseSourceCore(BorrowedBinaryReader payload, string name, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (payload.Length < 8)

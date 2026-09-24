@@ -1,8 +1,20 @@
 # OMT shared model workflow
 
 Direct OMT integration remains part of the existing model migration. The source
-parsers now retain fields needed by Shared `ModelDocument`; OMT is not yet
-registered in `ModelWorkflow`, and the current native/legacy preview paths remain.
+parsers retain fields needed by Shared `ModelDocument`. `ModelWorkflow` registers
+the direct OMT reader alongside ASE. The current native/legacy preview paths remain
+until rendered parity passes; their intermediate export models are not reader input.
+
+```text
+AweMultitool mesh info props.omt --omt-shape-ordinal 0 --json
+AweMultitool mesh convert props.omt prop.glb --omt-shape-ordinal 0 --source-meters-per-unit 0.01
+```
+
+The ordinal addresses the original all-entry directory before name sorting, not a
+FormID, chunk ID or shape-list index. A sole shape is selected automatically;
+multiple shapes require a selection. `0.01` is an explicit example assumption,
+not a verified game scale. The native Models pane captures its selected directory
+ordinal and uses the same shared conversion operation as the CLI.
 
 The opt-in source APIs reuse the existing binary layout readers:
 
@@ -20,17 +32,37 @@ data with explicit metadata; they are not claims of supported rendered behavior.
 Legacy `Read`/`Parse` calls keep their existing interpretation and fallback policy.
 
 Directory identity uses original occurrence ordinals, independent of extraction
-names. Duplicate IDs remain distinct; the future adapter must diagnose ambiguous
+names. Duplicate IDs remain distinct; the model adapter diagnoses ambiguous
 links. Shape source geometry is not welded, mirrored or triangulated by these
 parsers. Material `BytesConsumed` retains its legacy known-fields-plus-two meaning;
 `Source.PayloadLength` includes the complete retained trailer.
 
-Next integration is the application-owned source reader: select exact shape
-occurrences, construct Shared polygon/point/corner documents, map source material
-state, retain original canvas payloads with explicit decoded derivations, and
-register the same operation in GUI and CLI. Source coordinates and unresolved
-physical units need explicit declarations. Missing-material polygons retain their
+The application-owned source reader selects exact shape occurrences and resolves
+material/canvas links by both type and signed ID. Ambiguous links fail explicitly.
+It constructs Shared polygon/point/corner documents in original Y-up left-handed
+coordinates, including empty shapes and unused points. Verified convex planar
+polygons use a checked fan; unsupported polygon geometry fails before output.
+Original normal bits remain available; unusable corner directions have an explicit
+derived-flat policy. Missing-material polygons retain their
 NoDraw semantics; they are not automatically relabeled collision geometry.
-Unrecognized animation chunks require explicit accounting. Source/companion
-ownership, rendered fidelity and consumer checks must pass before removing the
-existing implementation.
+
+Inspection keeps original encoded canvases without pixel decoding. Conversion uses
+the existing OMT decoder and shared PNG encoder, with original bytes retained and
+palette precision, color-key and pixel interpretation losses documented as a
+derivation. Material source words and flags remain exact; Lambert lighting and
+legacy texture combining are explicitly limited projections. Sorting, fog and
+lighting interpolation are not claimed as reproduced behavior. Nonfinite opacity
+and unknown render flags fail closed. Other shapes and unrecognized chunks,
+including animation, remain visible in complete source coverage.
+
+Readers use one borrowed seekable container and bounded slices; no second path
+owner or whole-container staging is introduced. Geometry admits at most 512 MiB
+estimated working data and 32,768 polygons, with a 64-million-comparison convexity
+limit. Material variants cap at 4096; original/derived image totals cap at
+128/256 MiB. Per-image processing and shared native/census budgets remain enforced.
+Full native detail retains original container bytes in bounded chunks only when
+they fit the remaining shared native-payload allowance.
+
+Actual GUI conversion, private-corpus source/rendered fidelity, broader lighting,
+animation and Blender round trips remain acceptance work. Existing implementations
+are retained pending those checks. WORKING-STATE records the exact built checkpoint.

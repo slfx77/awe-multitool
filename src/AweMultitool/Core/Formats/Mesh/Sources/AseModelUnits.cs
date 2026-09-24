@@ -5,7 +5,7 @@ using Slfx77.Multitool.Core.Models.Sources;
 
 namespace AweMultitool.Core.Formats.Mesh.Sources;
 
-/// <summary>Separates explicit source-unit assumptions from the writer's output scale multiplier.</summary>
+/// <summary>Retains the existing ASE unit-option API, shared by AWE's direct ASE and OMT readers.</summary>
 public static class AseModelUnits
 {
     /// <summary>The application reader option; shared writers do not interpret it.</summary>
@@ -22,7 +22,7 @@ public static class AseModelUnits
         if (!context.AppOptions.TryGetValue(OptionName, out var value))
         {
             if (context.Purpose == ModelReadPurpose.Inspection) return SceneUnits.Unknown;
-            throw new NotSupportedException("AWE ASE physical units are unresolved. Supply --source-meters-per-unit explicitly; --scale is an additional output multiplier.");
+            throw new NotSupportedException("AWE model physical units are unresolved. Supply --source-meters-per-unit explicitly; --scale is an additional output multiplier.");
         }
         if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var factor) ||
             !double.IsFinite(factor) || factor <= 0)

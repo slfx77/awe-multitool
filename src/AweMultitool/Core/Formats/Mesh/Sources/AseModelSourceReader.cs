@@ -50,6 +50,8 @@ public sealed class AseModelSourceReader : IModelSourceReader
             throw new ArgumentException("The reader and context must borrow the same source occurrence.", nameof(item));
         if (context.CacheScope is not AseModelReadCache cache)
             throw new ArgumentException("ASE reading requires a fresh AseModelReadCache.", nameof(context));
+        if (context.AppOptions.ContainsKey(OmtModelSelection.OptionName))
+            throw new ArgumentException("--omt-shape-ordinal applies only to OMT container inputs.", nameof(context));
         var units = AseModelUnits.Resolve(context);
         var bytes = ReadBytes(context.Input, MaximumSourceBytes, cancellationToken);
         string text;

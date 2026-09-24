@@ -16,8 +16,8 @@ namespace AweMultitool.Core.Formats.Mesh.Sources;
 /// source for their invocation. Neither route passes through AWE's legacy export model or invokes a CLI command.</remarks>
 public static class ModelWorkflow
 {
-    /// <summary>Registers the direct ASE 200 adapter; OMT and donor reconstruction are not advertised by this route.</summary>
-    public static ModelSourceRegistry CreateReaders() => new([new AseModelSourceReader()]);
+    /// <summary>Registers direct ASE 200 and selected 0MF2 shape adapters without using prepared preview models.</summary>
+    public static ModelSourceRegistry CreateReaders() => new([new AseModelSourceReader(), new OmtModelSourceReader()]);
 
     /// <summary>Registers the actual Shared GLB and Blender implementations, with portable external-tool discovery.</summary>
     public static ModelWriterRegistry CreateWriters() => new([new ModelGlbWriter(), new ModelBlendWriter()]);
@@ -46,8 +46,19 @@ public static class ModelWorkflow
     /// <returns>The same cache, memory and source-unit policy for native controls and CLI.</returns>
     public static ModelConvertRequest CreateConversionRequest(IEnumerable<ModelInputItem> inputs, string output,
         ModelConvertOptions options, double? sourceMetersPerUnit, CancellationToken cancellationToken = default) =>
+        CreateConversionRequest(inputs, output, options, sourceMetersPerUnit, null, cancellationToken);
+
+    /// <summary>Captures an optional original OMT shape ordinal alongside the existing source units and writer options.</summary>
+    /// <param name="inputs">The caller's retained exact source occurrences.</param>
+    /// <param name="output">The captured destination.</param>
+    /// <param name="options">Shared writer, scale and replacement options.</param>
+    /// <param name="sourceMetersPerUnit">An explicit physical unit assumption.</param>
+    /// <param name="omtShapeOrdinal">An original directory entry ordinal, or null to select the sole shape.</param>
+    /// <param name="cancellationToken">Cancels request capture; execution receives its independent job token.</param>
+    public static ModelConvertRequest CreateConversionRequest(IEnumerable<ModelInputItem> inputs, string output,
+        ModelConvertOptions options, double? sourceMetersPerUnit, int? omtShapeOrdinal, CancellationToken cancellationToken = default) =>
         new(new ModelOutputRequest(inputs, output, options, cancellationToken: cancellationToken),
-            _ => new AseModelReadCache(), EstimateMemory, appOptions: Options(sourceMetersPerUnit));
+            _ => new AseModelReadCache(), EstimateMemory, appOptions: Options(sourceMetersPerUnit, omtShapeOrdinal));
 
     /// <summary>Inspects an existing retained source without taking source or companion ownership.</summary>
     public static Task<ModelInfoResult> InfoAsync(ModelInfoRequest request, CancellationToken cancellationToken = default) =>
@@ -59,13 +70,17 @@ public static class ModelWorkflow
     /// <param name="sourceMetersPerUnit">Optional explicit physical-scale assumption; absent inspection units remain unknown.</param>
     /// <param name="cancellationToken">Cancels probing, admission, reading and writer planning.</param>
     /// <returns>The Shared metadata and per-writer plan result, with original failures retained.</returns>
-    public static async Task<ModelInfoResult> InfoAsync(string input, double? sourceMetersPerUnit,
+    public static Task<ModelInfoResult> InfoAsync(string input, double? sourceMetersPerUnit,
+        CancellationToken cancellationToken = default) => InfoAsync(input, sourceMetersPerUnit, null, cancellationToken);
+
+    /// <summary>Inspects an exact selected OMT shape or a sole model while preserving the original loose-file ownership policy.</summary>
+    public static async Task<ModelInfoResult> InfoAsync(string input, double? sourceMetersPerUnit, int? omtShapeOrdinal,
         CancellationToken cancellationToken = default)
     {
         var path = GetInputPath(input);
         await using var source = new FolderAssetSource(Path.GetDirectoryName(path)!);
         var result = await InfoAsync(new ModelInfoRequest(FileItem(source, path), _ => new AseModelReadCache(),
-            EstimateMemory, appOptions: Options(sourceMetersPerUnit)), cancellationToken).ConfigureAwait(false);
+            EstimateMemory, appOptions: Options(sourceMetersPerUnit, omtShapeOrdinal)), cancellationToken).ConfigureAwait(false);
         await RetireAsync(result.UnretiredInput, result.UnretiredCache).ConfigureAwait(false);
         return result;
     }
@@ -87,13 +102,18 @@ public static class ModelWorkflow
     /// <param name="sourceMetersPerUnit">The required explicit source-scale assumption for current ASE conversion.</param>
     /// <param name="cancellationToken">Cancels planning, reading, writing and bounded external execution.</param>
     /// <returns>Shared per-item results; successful outputs survive other item failures.</returns>
+    public static Task<ModelConvertResult> ConvertAsync(string input, string output, string format, double scale,
+        bool overwrite, double? sourceMetersPerUnit, CancellationToken cancellationToken = default) =>
+        ConvertAsync(input, output, format, scale, overwrite, sourceMetersPerUnit, null, cancellationToken);
+
+    /// <summary>Converts an exact selected OMT shape using the same executable job and output policy as ASE.</summary>
     public static async Task<ModelConvertResult> ConvertAsync(string input, string output, string format, double scale,
-        bool overwrite, double? sourceMetersPerUnit, CancellationToken cancellationToken = default)
+        bool overwrite, double? sourceMetersPerUnit, int? omtShapeOrdinal, CancellationToken cancellationToken = default)
     {
         var path = GetInputPath(input);
         await using var source = new FolderAssetSource(Path.GetDirectoryName(path)!);
         var request = CreateConversionRequest([FileItem(source, path)], output,
-            new ModelConvertOptions(format, scale, overwrite), sourceMetersPerUnit, cancellationToken);
+            new ModelConvertOptions(format, scale, overwrite), sourceMetersPerUnit, omtShapeOrdinal, cancellationToken);
         var result = await ConvertAsync(request, cancellationToken).ConfigureAwait(false);
         await RetireReturnedResourcesAsync(result).ConfigureAwait(false);
         return result;
@@ -129,12 +149,21 @@ public static class ModelWorkflow
     }
 
     /// <summary>Validates and serializes the explicit reader option independently of writer output scaling.</summary>
-    private static Dictionary<string, string> Options(double? factor)
+    private static Dictionary<string, string> Options(double? factor, int? omtShapeOrdinal)
     {
-        if (factor is null) return new Dictionary<string, string>();
-        if (!double.IsFinite(factor.Value) || factor.Value <= 0)
-            throw new ArgumentOutOfRangeException(nameof(factor), "Source meters per unit must be finite and positive.");
-        return new Dictionary<string, string> { [AseModelUnits.OptionName] = factor.Value.ToString("R", CultureInfo.InvariantCulture) };
+        var options = new Dictionary<string, string>();
+        if (factor is { } value)
+        {
+            if (!double.IsFinite(value) || value <= 0)
+                throw new ArgumentOutOfRangeException(nameof(factor), "Source meters per unit must be finite and positive.");
+            options.Add(AseModelUnits.OptionName, value.ToString("R", CultureInfo.InvariantCulture));
+        }
+        if (omtShapeOrdinal is { } ordinal)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(ordinal, nameof(omtShapeOrdinal));
+            options.Add(OmtModelSelection.OptionName, ordinal.ToString(CultureInfo.InvariantCulture));
+        }
+        return options;
     }
 
     /// <summary>Accounts for source text, expanded geometry, optional donor parsing, encoded companions and writer working space.</summary>
@@ -142,7 +171,7 @@ public static class ModelWorkflow
         item.Source.Entry.Length ?? AseModelSourceReader.MaximumSourceBytes,
         AseModelDocumentBuilder.MaximumGeometryBytes + 2L * AseModelReadCache.MaximumCompanionBytes + 512L * 1024 * 1024 +
             (AseClassTable.Default.ClassFor(item.Source.Reference.Path) is null ? 0 : 8L * AseModelDonorResolver.MaximumScannedBytes),
-        "8x source size (64 MiB if unknown), 512 MiB retained geometry, 2x 128 MiB encoded companions, and 512 MiB writer image workspace. Known engine-class inputs additionally reserve 8x the 128 MiB donor scan budget for text and parsed candidate geometry; shared reserves apply.");
+        "8x source size (64 MiB if unknown), 512 MiB retained geometry, 2x 128 MiB encoded companions, and 512 MiB writer/image workspace, including OMT's bounded canvas decoder and derived PNGs. Known engine-class inputs additionally reserve 8x the 128 MiB donor scan budget for text and parsed candidate geometry; shared reserves apply.");
 
     /// <summary>Retries returned synchronous-reader resources before retiring the convenience method's folder source.</summary>
     /// <remarks>No background decoder work exists in the ASE reader. Shared results retain any original cleanup failure.</remarks>

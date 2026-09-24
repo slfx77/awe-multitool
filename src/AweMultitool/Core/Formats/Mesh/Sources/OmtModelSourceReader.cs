@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: 0BSD
+using System.Numerics;
+using AweMultitool.Core.Formats.Mesh.Omt;
+using AweMultitool.Core.Formats.Omt;
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Models.Sources;
+
+namespace AweMultitool.Core.Formats.Mesh.Sources;
+
+/// <summary>Reads one exact OMT shape and its in-container materials and canvases directly into Shared source contracts.</summary>
+public sealed class OmtModelSourceReader : IModelSourceReader
+{
+    /// <inheritdoc />
+    public string FormatId => "awt.omt";
+    /// <inheritdoc />
+    public bool SupportsInspectionWithoutPixelDecoding => true;
+
+    /// <summary>Recognizes container signatures independently of names, leaving bounded directory admission to the full read.</summary>
+    public ModelProbeResult Probe(ModelSourceCandidate candidate)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+        var bytes = candidate.Content;
+        if (bytes.Length < 4 || !(bytes[..4].SequenceEqual("0MF2"u8) ||
+            bytes[..4].SequenceEqual("0MFS"u8) || bytes[..4].SequenceEqual("0MF3"u8)))
+            return ModelProbeResult.NotAModel;
+        var supported = bytes.Length >= 8 && bytes[..4].SequenceEqual("0MF2"u8);
+        return new(supported ? ModelProbeKind.Supported : ModelProbeKind.Unsupported,
+            ModelProbeConfidence.Confirmed, new ModelProbeEvidence(0, Math.Min(8, bytes.Length), "OMT formatted-stream signature and directory pointer"),
+            supported ? null : "The OMT model source reader requires a complete 0MF2 header; other container revisions are unsupported.");
+    }
+
+    /// <summary>Preserves original geometry, source identities and an independent complete container census under borrowed ownership.</summary>
+    /// <param name="item">The retained original container occurrence, including any outer archive identity.</param>
+    /// <param name="context">The borrowed input, immutable shape/unit options and read purpose.</param>
+    /// <param name="cancellationToken">Cancels bounded metadata, payload and geometry work.</param>
+    /// <returns>An owned document without retaining or reopening the input.</returns>
+    /// <exception cref="NotSupportedException">Selection, revision, source extent or interpretation exceeds supported bounds.</exception>
+    public ModelReadResult Read(ModelSourceItem item, ModelReadContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(context);
+        if (item.Reference != context.Item.Reference || !ReferenceEquals(item.Source, context.Item.Source))
+            throw new ArgumentException("The OMT reader must borrow the context's exact source occurrence.", nameof(item));
+        var position = context.Input.Position;
+        try
+        {
+            var input = new BorrowedBinaryReader(context.Input, cancellationToken);
+            var directory = OmtFile.ReadStrict(context.Input, cancellationToken);
+            var selected = OmtModelSelection.Select(directory, context.AppOptions);
+            var units = AseModelUnits.Resolve(context);
+            var shape = OmShapeFile.ParseSourceCore(input.Slice(selected.Offset, selected.Length), selected.Name, cancellationToken);
+            var state = new OmtModelSourceState(context, directory, cancellationToken);
+            var materialIndices = state.ReadMaterials(input, shape);
+            var geometry = OmtModelGeometryBuilder.Build(shape, materialIndices, cancellationToken);
+            state.NativeStates.AddRange(geometry.NativeStates, cancellationToken);
+            state.Diagnostics.AddRange(geometry.Diagnostics);
+            OmtModelNativeData.AddDirectory(state.NativeStates, directory, selected, item, cancellationToken);
+            var hash = OmtModelNativeData.HashSource(input, state.NativeStates, context, cancellationToken);
+            var document = new Slfx77.Multitool.Core.Models.ModelDocument(FormatId, selected.Name,
+                [new SceneDefinition(selected.Name, [0])],
+                [new SceneNode(selected.Name, Matrix4x4.Identity, meshIndex: geometry.Mesh is null ? null : 0)],
+                geometry.Mesh is null ? [] : [geometry.Mesh],
+                state.Materials, state.Images, [new SceneSampler(SceneTextureWrap.Repeat, SceneTextureWrap.Repeat)],
+                sourceIdentity: $"{item.Reference}/omt-shape:{selected.Ordinal}", units: units,
+                sourceBasis: new SceneSourceBasis(Vector3.UnitY, Vector3.UnitZ, SceneHandedness.LeftHanded,
+                    provenance: SceneValueProvenance.ReverseEngineered,
+                    evidence: "OMT source is Y-up, left-handed with clockwise-front polygons; source positions remain unchanged. See docs/formats/omt-shape.md."),
+                nativeStates: state.NativeStates.Rows, diagnostics: state.Diagnostics)
+            { SourceProvenance = new SceneSourceProvenance(item.Reference.Path, hash) };
+            SceneValidation.ValidateStructure(document, cancellationToken);
+            return new(document, OmtModelNativeData.Coverage(directory, selected, state.UsedEntries, context, cancellationToken));
+        }
+        finally { context.Input.Position = position; }
+    }
+}

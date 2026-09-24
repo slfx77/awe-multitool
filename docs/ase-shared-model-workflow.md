@@ -70,8 +70,12 @@ encoded companions and 512 MiB retained geometry, with Shared's 4 GiB admission
 floor and running reserve. Additional writer work is included in the estimate.
 
 Unlit diffuse, repeating samplers and linear frame interpolation are declared
-preview assumptions. Donor reconstruction, OMT registration, game-wide texture
+preview assumptions. Donor reconstruction, game-wide texture
 sources, advanced source materials, verified physical units, actual Blender
 round trips and GUI/rendered parity remain open. Existing commands continue to
 provide their existing coverage. This slice does not complete AWE migration or
 any release gate.
+
+OMT now has a separately registered source reader and exact directory selection;
+its supported profiles and remaining acceptance work are recorded in
+[the OMT workflow](omt-shared-model-workflow.md).

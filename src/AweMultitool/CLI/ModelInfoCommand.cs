@@ -15,17 +15,20 @@ public static class ModelInfoCommand
     /// <returns>The model info subcommand; source ownership remains with <see cref="ModelWorkflow"/>.</returns>
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Model file to inspect; ASE is currently supported" };
+        var input = new Argument<string>("input") { Description = "ASE file or an OMT container with one selected shape" };
         var units = CreateSourceUnitsOption(required: false);
+        var shape = CreateOmtShapeOption();
         var json = new Option<bool>("--json") { Description = "Write the invariant model information JSON schema" };
         var verbose = new Option<bool>("-v", "--verbose") { Description = "Include source metadata and individual writer fidelity rows" };
         var command = new Command("info", "Inspect a model through the shared model workflow");
         command.Arguments.Add(input);
         command.Options.Add(units);
+        command.Options.Add(shape);
         command.Options.Add(json);
         command.Options.Add(verbose);
         command.SetAction((parse, token) => ExecuteAsync(parse.GetValue(input)!, parse.GetValue(units),
-            parse.GetValue(json), parse.GetValue(verbose), Console.Out, Console.OpenStandardOutput(), Console.Error, token));
+            parse.GetValue(json), parse.GetValue(verbose), Console.Out, Console.OpenStandardOutput(), Console.Error,
+            parse.GetValue(shape), token));
         return command;
     }
 
@@ -34,10 +37,24 @@ public static class ModelInfoCommand
     /// <returns>A nullable positive invariant number; omitted optional declarations stay unknown.</returns>
     internal static Option<double?> CreateSourceUnitsOption(bool required) => new("--source-meters-per-unit")
     {
-        Description = "Explicit meters per source unit; ASE does not establish a physical scale",
+        Description = "Explicit meters per source unit; current AWE model sources do not establish a physical scale",
         Required = required,
         Arity = ArgumentArity.ExactlyOne,
         CustomParser = result => ParsePositiveNumber(result, "--source-meters-per-unit")
+    };
+
+    /// <summary>Creates an exact original OMT occurrence selector shared by info and convert.</summary>
+    internal static Option<int?> CreateOmtShapeOption() => new("--omt-shape-ordinal")
+    {
+        Description = "Zero-based original OMT directory entry ordinal; required when a container has several shapes",
+        Arity = ArgumentArity.ExactlyOne,
+        CustomParser = result =>
+        {
+            if (result.Tokens.Count == 1 && int.TryParse(result.Tokens[0].Value, NumberStyles.None,
+                CultureInfo.InvariantCulture, out var ordinal)) return ordinal;
+            result.AddError("--omt-shape-ordinal requires a nonnegative directory entry ordinal.");
+            return null;
+        }
     };
 
     /// <summary>Parses a finite positive CLI number without depending on the current display language.</summary>
@@ -63,12 +80,17 @@ public static class ModelInfoCommand
     /// <param name="error">The borrowed destination for failures outside an inspection result.</param>
     /// <param name="cancellationToken">Cancels inspection and normal output; a returned cancellation result remains reportable.</param>
     /// <returns>The shared result exit code, one for an output or workflow failure, or 130 for cancellation.</returns>
+    internal static Task<int> ExecuteAsync(string input, double? sourceMetersPerUnit, bool json, bool verbose,
+        TextWriter textOutput, Stream jsonOutput, TextWriter error, CancellationToken cancellationToken) =>
+        ExecuteAsync(input, sourceMetersPerUnit, json, verbose, textOutput, jsonOutput, error, null, cancellationToken);
+
+    /// <summary>Inspects an optional exact OMT shape and prints the unchanged shared schema and exit codes.</summary>
     internal static async Task<int> ExecuteAsync(string input, double? sourceMetersPerUnit, bool json, bool verbose,
-        TextWriter textOutput, Stream jsonOutput, TextWriter error, CancellationToken cancellationToken)
+        TextWriter textOutput, Stream jsonOutput, TextWriter error, int? omtShapeOrdinal, CancellationToken cancellationToken)
     {
         try
         {
-            var result = await ModelWorkflow.InfoAsync(input, sourceMetersPerUnit, cancellationToken).ConfigureAwait(false);
+            var result = await ModelWorkflow.InfoAsync(input, sourceMetersPerUnit, omtShapeOrdinal, cancellationToken).ConfigureAwait(false);
             var outputToken = result.ExitCode == 130 ? CancellationToken.None : cancellationToken;
             if (json)
             {

@@ -157,6 +157,25 @@
                                         AutomationProperties.AutomationId="Models.SourceConversion.Convert"
                                         Click="ConvertSource_Click"
                                         loc:UiText.Resources="Content=Models.SourceConversion.Convert" />
+                                <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                          AutomationProperties.AutomationId="Models.SourceDump.Options"
+                                          loc:UiText.Resources="Header=Models.SourceDump.Title">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock TextWrapping="Wrap"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                   loc:UiText.Resources="Text=Models.SourceDump.Help" />
+                                        <CheckBox x:Name="SourceDumpNative" MinWidth="0"
+                                                  AutomationProperties.AutomationId="Models.SourceDump.Native"
+                                                  loc:UiText.Resources="Content=Models.SourceDump.Native" />
+                                        <CheckBox x:Name="SourceDumpOverwrite" MinWidth="0"
+                                                  AutomationProperties.AutomationId="Models.SourceDump.Overwrite"
+                                                  loc:UiText.Resources="Content=Models.SourceDump.Overwrite" />
+                                        <Button x:Name="DumpSourceButton" HorizontalAlignment="Stretch" IsEnabled="False"
+                                                AutomationProperties.AutomationId="Models.SourceDump.Save"
+                                                Click="DumpSource_Click"
+                                                loc:UiText.Resources="Content=Models.SourceDump.Save" />
+                                    </StackPanel>
+                                </Expander>
                                 <TextBlock x:Name="SourceConversionReport" TextWrapping="Wrap" IsTextSelectionEnabled="True"
                                            AutomationProperties.AutomationId="Models.SourceConversion.Report" />
                             </StackPanel>

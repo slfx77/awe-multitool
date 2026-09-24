@@ -7,6 +7,13 @@ namespace AweMultitool.Core.Operations;
 /// <summary>Adapts registered model and texture operations to one shared job's confirmed-write accounting.</summary>
 internal sealed class ModelExportJobOperation : IExecutableOperation<ModelExportJobRequest, bool>
 {
+    private readonly ModelSourceDumpOperation _sourceDump;
+
+    /// <summary>Uses the ordinary operations and an optional real source dump operation with its own admission observer.</summary>
+    /// <param name="sourceDump">The registered-reader dump operation, or null for the portable default workflow.</param>
+    internal ModelExportJobOperation(ModelSourceDumpOperation? sourceDump = null) =>
+        _sourceDump = sourceDump ?? new ModelSourceDumpOperation();
+
     /// <summary>Executes the same GUI/CLI handler and optionally records a batch failure without discarding earlier outputs.</summary>
     /// <param name="request">The immutable export and optional synchronous failure observer.</param>
     /// <param name="cancellationToken">The independent export token; cooperative cancellation always stops the job.</param>
@@ -17,6 +24,8 @@ internal sealed class ModelExportJobOperation : IExecutableOperation<ModelExport
         ArgumentNullException.ThrowIfNull(request);
         try
         {
+            if (request.SourceDump is { } sourceDump)
+                return await _sourceDump.ExecuteAsync(sourceDump, cancellationToken).ConfigureAwait(false);
             if (request.Conversion is { } conversion)
             {
                 var converted = await ModelWorkflow.ConvertAsync(conversion, cancellationToken).ConfigureAwait(false);

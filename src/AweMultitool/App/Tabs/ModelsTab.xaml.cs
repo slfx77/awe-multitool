@@ -1687,6 +1687,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         SourceConversionSection.Visibility = SupportsSourceConversion(SelectedRow as ModelEntry)
             ? Visibility.Visible : Visibility.Collapsed;
         ConvertSourceButton.IsEnabled = SupportsSourceConversion(SelectedRow as ModelEntry);
+        DumpSourceButton.IsEnabled = SupportsSourceConversion(SelectedRow as ModelEntry);
     }
 
     /// <summary>Admits direct source conversion only when the selected reader has an exact model identity.</summary>
@@ -1738,12 +1739,17 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private void ExportGlb_Click(object sender, RoutedEventArgs e) => BeginExport(ExportGlbAsync);
 
     /// <summary>Captures the original selected model and common writer choices before the destination picker.</summary>
-    private void ConvertSource_Click(object sender, RoutedEventArgs e) => BeginExport(ConvertSourceAsync);
+    private void ConvertSource_Click(object sender, RoutedEventArgs e) => BeginExport(status => ExportSourceAsync(status, dump: false));
 
-    /// <summary>Runs direct conversion through the existing pane job while retaining the original source across navigation.</summary>
+    /// <summary>Saves source JSON through the retained source job, independently of preview or writer admission.</summary>
+    /// <param name="sender">The source JSON action.</param><param name="e">The native click event.</param>
+    private void DumpSource_Click(object sender, RoutedEventArgs e) => BeginExport(status => ExportSourceAsync(status, dump: true));
+
+    /// <summary>Runs direct conversion or JSON serialization while retaining the captured source across navigation.</summary>
     /// <param name="status">The independent export authority captured before the picker.</param>
+    /// <param name="dump">Whether to serialize JSON instead of invoking the selected model writer.</param>
     /// <returns>Completion after source reads, writing and returned cleanup handles have retired.</returns>
-    private async Task ConvertSourceAsync(IWindowWorkflowServices status)
+    private async Task ExportSourceAsync(IWindowWorkflowServices status, bool dump)
     {
         var revision = _exportRequestRevision;
         try
@@ -1755,11 +1761,13 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             var ownAnimation = selected.Source == ModelSource.Granny1 && animationChoice == "Models.Animation.Own";
             var animationPath = selected.Source is ModelSource.Granny1 or ModelSource.Granny2 &&
                                 animationChoice == "Models.Animation.Clip" ? selected.ExplicitAnimationPath : null;
-            var options = SourceConversionOptions.CaptureOptions();
-            var units = SourceMetersPerUnit.Value;
-            if (!double.IsFinite(units) || units <= 0)
+            var options = dump ? null : SourceConversionOptions.CaptureOptions();
+            var includeNative = SourceDumpNative.IsChecked == true;
+            var overwriteJson = SourceDumpOverwrite.IsChecked == true;
+            double? units = dump && double.IsNaN(SourceMetersPerUnit.Value) ? null : SourceMetersPerUnit.Value;
+            if ((!dump && units is null) || units is { } declared && (!double.IsFinite(declared) || declared <= 0))
             {
-                status.SetStatusResource("Models.SourceConversion.InvalidUnits");
+                status.SetStatusResource(dump ? "Models.SourceDump.InvalidUnits" : "Models.SourceConversion.InvalidUnits");
                 SourceMetersPerUnit.Focus(FocusState.Programmatic);
                 return;
             }
@@ -1783,12 +1791,33 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             }
             var folder = await PickFolderAsync();
             if (folder is null) return;
+            if (dump)
+            {
+                var jsonName = shapeOrdinal is { } shape
+                    ? string.Create(CultureInfo.InvariantCulture, $"{Path.GetFileName(selectedPath)}.shape-{shape}.json")
+                    : Path.GetFileName(selectedPath) + ".json";
+                var outputPath = Path.Combine(folder, jsonName);
+                var dumpRequest = new ModelSourceDumpRequest(input, outputPath, includeNative, overwriteJson,
+                    units, shapeOrdinal, readerOptions);
+                var dumpCaptions = new ExportStatusText<ModelExportJobRequest, bool>(
+                    _ => DocumentText.Resource("Models.SourceDump.Preparing"),
+                    _ => DocumentText.Resource("Models.SourceDump.Preparing"),
+                    (job, _) =>
+                    {
+                        if (job.Results.Any(item => item.Result == true))
+                            return DocumentText.Resource("Models.SourceDump.Completed", outputPath);
+                        return DocumentText.Resource(job.CancellationRequested ? "Models.SourceDump.Canceled" : "Models.SourceDump.Failed");
+                    });
+                await RunModelExportAsync([new ModelExportJobRequest(dumpRequest)], dumpCaptions);
+                if (!_disposed && revision == _exportRequestRevision) SourceConversionReport.Text = string.Empty;
+                return;
+            }
             var destination = shapeOrdinal is { } ordinal
                 ? Path.Combine(folder, string.Create(CultureInfo.InvariantCulture,
-                    $"{Path.GetFileNameWithoutExtension(selectedPath)}.shape-{ordinal}.{options.Format}"))
+                    $"{Path.GetFileNameWithoutExtension(selectedPath)}.shape-{ordinal}.{options!.Format}"))
                 : folder;
             // The pane job supplies execution cancellation; preview replacement must not cancel this export.
-            var request = ModelWorkflow.CreateConversionRequest([input], destination, options, units, shapeOrdinal,
+            var request = ModelWorkflow.CreateConversionRequest([input], destination, options!, units!.Value, shapeOrdinal,
                 readerOptions, CancellationToken.None);
             ModelConvertResult? completed = null;
             var captions = new ExportStatusText<ModelExportJobRequest, bool>(

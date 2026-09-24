@@ -2,9 +2,19 @@ using Slfx77.Multitool.Core.Models.Export;
 
 namespace AweMultitool.Core.Operations;
 
-/// <summary>Retains one model or texture export and an optional failure observer for the same shared job presenter.</summary>
+/// <summary>Retains one model, source JSON or texture export and an optional failure observer for the same shared job presenter.</summary>
 internal sealed class ModelExportJobRequest
 {
+    /// <summary>Captures original source JSON export under the caller's retained source lease.</summary>
+    /// <param name="sourceDump">The immutable source choices and independent JSON destination.</param>
+    /// <param name="reportFailure">Optional synchronous worker-thread failure observer; null preserves exception propagation.</param>
+    internal ModelExportJobRequest(ModelSourceDumpRequest sourceDump, Action<Exception>? reportFailure = null)
+    {
+        ArgumentNullException.ThrowIfNull(sourceDump);
+        SourceDump = sourceDump;
+        ReportFailure = reportFailure;
+    }
+
     /// <summary>Captures a direct source conversion under the caller's retained source lease.</summary>
     /// <param name="conversion">The same immutable request accepted by the Shared-backed CLI workflow.</param>
     /// <param name="completed">Worker-thread result observer; it must not update native controls.</param>
@@ -40,6 +50,9 @@ internal sealed class ModelExportJobRequest
     internal ModelConvertRequest? Conversion { get; }
     /// <summary>The result observer for direct conversion, retaining failures and skips beyond the presenter's count.</summary>
     internal Action<ModelConvertResult>? ConversionCompleted { get; }
+
+    /// <summary>The original source JSON request, or null for another export kind.</summary>
+    internal ModelSourceDumpRequest? SourceDump { get; }
 
     /// <summary>Gets the model input, or null for a texture item.</summary>
     internal ModelExportRequest? Export { get; }

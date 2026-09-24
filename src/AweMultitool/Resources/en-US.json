@@ -486,7 +486,7 @@
   "AudioBrowser.ExportChecked": "Export checked",
   "AudioBrowser.NoChecked": "No sounds checked. Checking a bank includes its sounds, including later recovery results.",
   "AudioBrowser.CheckedCount": "{0:N0} sounds checked, including hidden sounds.",
-  "Models.SourceConversion.Title": "Convert original model source",
+  "Models.SourceConversion.Title": "Original model source",
   "Models.SourceConversion.Help": "Convert the selected source file directly, retaining the selected Granny animation. ASE preview repairs remain separate; unsupported source features are reported.",
   "Models.SourceConversion.Units": "Meters per source unit",
   "Models.SourceConversion.UnitsHelp": "Enter an explicit physical-scale assumption. This game's physical units have not been established; output scale is an additional multiplier.",
@@ -497,5 +497,15 @@
   "Models.SourceConversion.Completed": "Converted {0:N0}; skipped {1:N0}; not converted {2:N0}. Exit code: {3}.",
   "Models.SourceConversion.CanceledCounts": "Canceled. Converted {0:N0}; skipped {1:N0}; not converted {2:N0}. Exit code: {3}.",
   "Models.SourceConversion.Canceled": "Source conversion canceled.",
-  "Models.SourceConversion.Failed": "Source conversion failed."
+  "Models.SourceConversion.Failed": "Source conversion failed.",
+  "Models.SourceDump.Title": "Source JSON",
+  "Models.SourceDump.Help": "Save the selected model and animation as structured JSON. Leave source units blank to preserve unknown units. Conversion format and output scale do not apply. Existing files in the open source folder are protected; choose an external output folder to replace a previous export.",
+  "Models.SourceDump.Native": "Include native data",
+  "Models.SourceDump.Overwrite": "Replace existing JSON",
+  "Models.SourceDump.Save": "Save source JSON…",
+  "Models.SourceDump.InvalidUnits": "Leave source units blank, or enter a finite positive meters-per-source-unit factor.",
+  "Models.SourceDump.Preparing": "Saving the captured model source as JSON…",
+  "Models.SourceDump.Completed": "Saved source JSON to {0}.",
+  "Models.SourceDump.Canceled": "Source JSON export canceled.",
+  "Models.SourceDump.Failed": "Source JSON export failed."
 }

@@ -5,6 +5,7 @@ using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Models.Catalog;
 using Slfx77.Multitool.Core.Models.Export;
 using Slfx77.Multitool.Core.Models.Inspection;
+using Slfx77.Multitool.Core.Models.Inspection.Dump;
 using Slfx77.Multitool.Core.Models.Sources;
 using Slfx77.Multitool.Media.Blender;
 using Slfx77.Multitool.Media.Blender.Operations;
@@ -119,6 +120,28 @@ public static class ModelWorkflow
             appOptions: appOptions);
     }
 
+    /// <summary>Captures pixel-free document serialization while borrowing the caller's output and retained source.</summary>
+    /// <param name="input">The exact source occurrence, retained through execution and returned cleanup handles.</param>
+    /// <param name="output">The borrowed UTF-8 destination, never closed by the operation.</param>
+    /// <param name="includeNative">Whether to retain full source-native payloads instead of metadata only.</param>
+    /// <param name="sourceMetersPerUnit">Optional physical source units; omission remains unknown.</param>
+    /// <param name="omtShapeOrdinal">Optional original OMT shape ordinal.</param>
+    /// <param name="readerOptions">Explicit Granny animation choices copied before execution.</param>
+    /// <param name="cancellationToken">Cancels capture before opening input or writing output.</param>
+    /// <returns>The Shared dump request using the same cache and companion allowance as inspection.</returns>
+    public static ModelDumpRequest CreateDumpRequest(ModelInputItem input, Stream output, bool includeNative = false,
+        double? sourceMetersPerUnit = null, int? omtShapeOrdinal = null,
+        IReadOnlyDictionary<string, string>? readerOptions = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(output);
+        cancellationToken.ThrowIfCancellationRequested();
+        var appOptions = Options(sourceMetersPerUnit, omtShapeOrdinal, readerOptions);
+        var externalAnimation = appOptions.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption);
+        return new(input, output, _ => new AseModelReadCache(), item => EstimateMemory(item, externalAnimation),
+            includeNative, appOptions: appOptions);
+    }
+
     /// <summary>Captures pixel-free reading and normalized-document structural validation without requesting writer work.</summary>
     /// <param name="input">The exact source occurrence, borrowed through validation and returned cleanup handles.</param>
     /// <param name="sourceMetersPerUnit">Optional physical source-unit assumption; omission remains unknown.</param>
@@ -206,6 +229,36 @@ public static class ModelWorkflow
         var request = CreateInspectionRequest(source.Input, sourceMetersPerUnit, omtShapeOrdinal, readerOptions, cancellationToken);
         var result = await InfoAsync(request, cancellationToken).ConfigureAwait(false);
         await RetireAsync(result.UnretiredInput, result.UnretiredCache).ConfigureAwait(false);
+        return result;
+    }
+
+    /// <summary>Streams a retained normalized document through Shared without taking source or output ownership.</summary>
+    /// <param name="request">Captured source selection and borrowed UTF-8 destination.</param>
+    /// <param name="cancellationToken">Cancels inspection and serialization.</param>
+    /// <returns>The Shared terminal result, including any resources requiring another cleanup attempt.</returns>
+    public static Task<ModelDumpResult> DumpAsync(ModelDumpRequest request, CancellationToken cancellationToken = default) =>
+        new ModelDumpOperation(CreateReaders(), ModelProcessMemoryObserver.CreateGate()).ExecuteAsync(request, cancellationToken);
+
+    /// <summary>Dumps one original model while retaining its companion folder through serialization and cleanup.</summary>
+    /// <param name="input">The loose model beneath the selected companion root.</param>
+    /// <param name="output">The borrowed UTF-8 destination; no writer or output-file planner runs.</param>
+    /// <param name="includeNative">Whether to retain full source-native payloads instead of metadata only.</param>
+    /// <param name="sourceMetersPerUnit">Optional physical units; omission remains unknown.</param>
+    /// <param name="omtShapeOrdinal">Optional original OMT shape ordinal.</param>
+    /// <param name="readerOptions">Explicit Granny animation choices within the retained root.</param>
+    /// <param name="sourceRoot">Optional companion folder, or null for the input-folder default.</param>
+    /// <param name="cancellationToken">Cancels source mapping, inspection and serialization.</param>
+    /// <returns>The unchanged terminal dump result after returned input/cache retirement is retried.</returns>
+    public static async Task<ModelDumpResult> DumpAsync(string input, Stream output, bool includeNative = false,
+        double? sourceMetersPerUnit = null, int? omtShapeOrdinal = null,
+        IReadOnlyDictionary<string, string>? readerOptions = null, string? sourceRoot = null,
+        CancellationToken cancellationToken = default)
+    {
+        await using var source = await ModelFileSource.OpenAsync(input, sourceRoot, cancellationToken).ConfigureAwait(false);
+        var request = CreateDumpRequest(source.Input, output, includeNative, sourceMetersPerUnit, omtShapeOrdinal,
+            readerOptions, cancellationToken);
+        var result = await DumpAsync(request, cancellationToken).ConfigureAwait(false);
+        await RetireReturnedResourcesAsync(result).ConfigureAwait(false);
         return result;
     }
 
@@ -393,6 +446,15 @@ public static class ModelWorkflow
         var result = await ConvertAsync(request, cancellationToken).ConfigureAwait(false);
         await RetireReturnedResourcesAsync(result).ConfigureAwait(false);
         return result;
+    }
+
+    /// <summary>Retries dump-input cleanup before a caller releases its retained source or borrowed output.</summary>
+    /// <param name="result">The original dump result; its cleanup failure remains visible after a successful retry.</param>
+    /// <returns>Completion after the returned input and cache have received another retirement attempt.</returns>
+    public static ValueTask RetireReturnedResourcesAsync(ModelDumpResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return RetireAsync(result.UnretiredInput, result.UnretiredCache);
     }
 
     /// <summary>Retries failed package-input cleanup before a caller releases its retained source.</summary>

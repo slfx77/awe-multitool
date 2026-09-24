@@ -135,6 +135,19 @@ Package creation retains the writer's planned fidelity rows. It does not establi
 a completed `.blend` conversion or rendered parity. See the [shared package
 workflow](docs/model-package-workflow.md) for source selection and output behavior.
 
+`mesh dump` streams the normalized document as JSON without decoding texture
+pixels or running exporters. Source units remain unknown unless explicitly
+provided. Add `--native` to request full reader-retained native payloads:
+
+```text
+AweMultitool mesh dump character.ASE > character.json
+AweMultitool mesh dump game/models/body.gr2 --source-root game --native > body.json
+```
+
+The JSON output uses Shared's versioned document schema; failures go to stderr.
+See [model dump behavior](docs/model-dump-workflow.md) for source selection,
+ownership and interrupted-output handling.
+
 Recursive Granny export preserves each source's relative directory. Decoded textures carry a stable
 one-based export ordinal. Granny 2 raw, S3TC and both Bink texture revisions decode through managed
 code, including authored mips; unsupported encodings retain their reflected slots and explicit

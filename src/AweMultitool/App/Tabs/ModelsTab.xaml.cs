@@ -1750,7 +1750,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 lease is null ? Path.GetDirectoryName(selected.Path)! : root!, selected.Path);
             var folder = await PickFolderAsync();
             if (folder is null) return;
-            var request = ModelWorkflow.CreateConversionRequest([input], folder, options, units);
+            // The pane job supplies execution cancellation; preview replacement must not cancel this export.
+            var request = ModelWorkflow.CreateConversionRequest([input], folder, options, units, CancellationToken.None);
             ModelConvertResult? completed = null;
             var captions = new ExportStatusText<ModelExportJobRequest, bool>(
                 _ => DocumentText.Resource("Models.SourceConversion.Preparing"),
@@ -1759,7 +1760,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             await RunModelExportAsync([new ModelExportJobRequest(request, result => completed = result)], captions);
             if (_disposed || revision != _exportRequestRevision || completed is null) return;
             using var report = new StringWriter(CultureInfo.InvariantCulture);
-            ModelConvertTextFormatter.Write(report, completed);
+            ModelConvertTextFormatter.Write(report, completed, CancellationToken.None);
             SourceConversionReport.Text = report.ToString();
         }
         catch (Exception error) { Report(error, status); }

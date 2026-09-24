@@ -67,6 +67,61 @@ public sealed class ModelCommandParsingTests
         Assert.True(Value<bool>(parsed, "--overwrite"));
     }
 
+    /// <summary>Granny conversion defaults to bind pose without inserting reader options into existing calls.</summary>
+    [Fact]
+    public void GrannyConversionOptionsAreAbsentByDefault()
+    {
+        var parsed = MeshCommand.Create().Parse(["convert", "model.grn", "exports", "--source-meters-per-unit", "1"]);
+        Assert.Empty(parsed.Errors);
+        Assert.Null(Value<bool?>(parsed, "--granny-own-animation"));
+        Assert.Null(Value<string>(parsed, "--granny-animation-source"));
+        Assert.Null(Value<string>(parsed, "--granny-animation-occurrence"));
+        Assert.Equal("glb", Value<string>(parsed, "--format"));
+    }
+
+    /// <summary>Explicit own-clip choices retain both true and false rather than silently omitting a false value.</summary>
+    /// <param name="text">The stable Boolean option spelling.</param><param name="expected">The explicit selection.</param>
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    public void GrannyOwnAnimationIsExplicit(string text, bool expected)
+    {
+        var parsed = MeshCommand.Create().Parse(["convert", "model.grn", "exports", "--source-meters-per-unit", "1",
+            "--granny-own-animation", text]);
+        Assert.Empty(parsed.Errors);
+        Assert.Equal(expected, Value<bool?>(parsed, "--granny-own-animation"));
+    }
+
+    /// <summary>The command retains source-relative animation paths and exact occurrence tokens without rewriting them.</summary>
+    [Fact]
+    public void GrannyClipAndOccurrenceRemainExact()
+    {
+        var parsed = MeshCommand.Create().Parse(["convert", "model.gr2", "chosen.glb", "--source-meters-per-unit", "1",
+            "--granny-own-animation", "false", "--granny-animation-source", "./motions/Idle.gr2",
+            "--granny-animation-occurrence", "archive-entry-17"]);
+        Assert.Empty(parsed.Errors);
+        Assert.Equal("./motions/Idle.gr2", Value<string>(parsed, "--granny-animation-source"));
+        Assert.Equal("archive-entry-17", Value<string>(parsed, "--granny-animation-occurrence"));
+        Assert.False(Value<bool?>(parsed, "--granny-own-animation"));
+    }
+
+    /// <summary>Conflicting selections and incomplete animation choices cannot execute a conversion.</summary>
+    [Fact]
+    public void InvalidGrannySelectionsAreUsageErrors()
+    {
+        var command = MeshCommand.Create();
+        Assert.NotEmpty(command.Parse(["convert", "model.grn", "exports", "--source-meters-per-unit", "1",
+            "--granny-own-animation"]).Errors);
+        Assert.NotEmpty(command.Parse(["convert", "model.grn", "exports", "--source-meters-per-unit", "1",
+            "--granny-own-animation", "sometimes"]).Errors);
+        Assert.NotEmpty(command.Parse(["convert", "model.grn", "exports", "--source-meters-per-unit", "1",
+            "--granny-own-animation", "true", "--granny-animation-source", "idle.grn"]).Errors);
+        Assert.NotEmpty(command.Parse(["convert", "model.grn", "exports", "--source-meters-per-unit", "1",
+            "--granny-animation-occurrence", "entry-7"]).Errors);
+        Assert.NotEmpty(command.Parse(["convert", "model.grn", "exports", "--source-meters-per-unit", "1",
+            "--granny-animation-source"]).Errors);
+    }
+
     /// <summary>Missing required declarations, inputs, output paths and unsupported writer names cannot execute.</summary>
     [Fact]
     public void IncompleteOrUnsupportedInvocationsAreUsageErrors()

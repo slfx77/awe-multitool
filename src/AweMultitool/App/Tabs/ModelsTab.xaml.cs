@@ -1676,7 +1676,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private static InspectionDomain DetailsDomain(ModelEntry entry) =>
         new(entry, 0, new object(), typeof(ModelDetailsPresentation), typeof(ModelEntry), 0);
 
-    /// <summary>Enables prepared exports independently of the original ASE source conversion controls.</summary>
+    /// <summary>Enables prepared exports independently of the original source conversion controls.</summary>
     /// <param name="enabled">Whether the current prepared preview supports the existing export path.</param>
     private void SetExportEnabled(bool enabled)
     {
@@ -1689,7 +1689,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Admits direct source conversion only when the selected reader has an exact model identity.</summary>
-    private static bool SupportsSourceConversion(ModelEntry? entry) => entry is { Source: ModelSource.Ase } or
+    private static bool SupportsSourceConversion(ModelEntry? entry) => entry is
+        { Source: ModelSource.Ase or ModelSource.Granny1 or ModelSource.Granny2 } or
         { Source: ModelSource.Shape, OmtDirectoryOrdinal: not null };
 
     /// <summary>Captures the selected original model or ASE animation file without depending on preview preparation.</summary>
@@ -1749,6 +1750,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             if (SelectedRow is not ModelEntry selected || !SupportsSourceConversion(selected)) return;
             var selectedPath = SelectedModelPath(selected);
             var shapeOrdinal = selected.OmtDirectoryOrdinal;
+            var animationChoice = (AnimationCombo.SelectedItem as ComboBoxItem)?.Tag as string;
+            var ownAnimation = selected.Source == ModelSource.Granny1 && animationChoice == "Models.Animation.Own";
+            var animationPath = selected.Source is ModelSource.Granny1 or ModelSource.Granny2 &&
+                                animationChoice == "Models.Animation.Clip" ? selected.ExplicitAnimationPath : null;
             var options = SourceConversionOptions.CaptureOptions();
             var units = SourceMetersPerUnit.Value;
             if (!double.IsFinite(units) || units <= 0)
@@ -1763,8 +1768,18 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 lease.Snapshot.CancellationToken != _modelSourceCancellation)) return;
             await using var independent = lease is null ? new FolderAssetSource(Path.GetDirectoryName(selectedPath)!) : null;
             var source = lease?.Snapshot.Source ?? independent!;
-            var input = ModelWorkflow.CreateFileInput(source,
-                lease is null ? Path.GetDirectoryName(selectedPath)! : root!, selectedPath);
+            var physicalRoot = lease is null ? Path.GetDirectoryName(selectedPath)! : root!;
+            var input = ModelWorkflow.CreateFileInput(source, physicalRoot, selectedPath);
+            IReadOnlyDictionary<string, string>? readerOptions = null;
+            if (selected.Source is ModelSource.Granny1 or ModelSource.Granny2)
+            {
+                try { readerOptions = GrannyConversionSelection.CapturePhysicalSelection(physicalRoot, ownAnimation, animationPath); }
+                catch (ArgumentException)
+                {
+                    status.SetStatusResource("Models.SourceConversion.AnimationOutsideSource", animationPath, physicalRoot);
+                    return;
+                }
+            }
             var folder = await PickFolderAsync();
             if (folder is null) return;
             var destination = shapeOrdinal is { } ordinal
@@ -1772,7 +1787,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                     $"{Path.GetFileNameWithoutExtension(selectedPath)}.shape-{ordinal}.{options.Format}"))
                 : folder;
             // The pane job supplies execution cancellation; preview replacement must not cancel this export.
-            var request = ModelWorkflow.CreateConversionRequest([input], destination, options, units, shapeOrdinal, CancellationToken.None);
+            var request = ModelWorkflow.CreateConversionRequest([input], destination, options, units, shapeOrdinal,
+                readerOptions, CancellationToken.None);
             ModelConvertResult? completed = null;
             var captions = new ExportStatusText<ModelExportJobRequest, bool>(
                 _ => DocumentText.Resource("Models.SourceConversion.Preparing"),

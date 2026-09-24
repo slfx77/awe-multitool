@@ -40,6 +40,7 @@ public sealed class OmtModelSourceReader : IModelSourceReader
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(context);
+        GrannyModelSourceOptions.RejectForOtherFormat(context);
         if (item.Reference != context.Item.Reference || !ReferenceEquals(item.Source, context.Item.Source))
             throw new ArgumentException("The OMT reader must borrow the context's exact source occurrence.", nameof(item));
         var position = context.Input.Position;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using System.Globalization;
+using AweMultitool.Core.Formats.Granny;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Models.Export;
 using Slfx77.Multitool.Core.Models.Inspection;
@@ -15,8 +16,9 @@ namespace AweMultitool.Core.Formats.Mesh.Sources;
 /// source for their invocation. Neither route passes through AWE's legacy export model or invokes a CLI command.</remarks>
 public static class ModelWorkflow
 {
-    /// <summary>Registers direct ASE 200 and selected 0MF2 shape adapters without using prepared preview models.</summary>
-    public static ModelSourceRegistry CreateReaders() => new([new AseModelSourceReader(), new OmtModelSourceReader()]);
+    /// <summary>Registers original ASE, selected OMT shape and Granny model inputs with explicit reader fidelity and inspection limits.</summary>
+    public static ModelSourceRegistry CreateReaders() => new([new AseModelSourceReader(), new OmtModelSourceReader(),
+        new GrnModelSourceReader(), new Gr2ModelSourceReader()]);
 
     /// <summary>Registers the actual Shared GLB and Blender implementations, with portable external-tool discovery.</summary>
     public static ModelWriterRegistry CreateWriters() => new([new ModelGlbWriter(), new ModelBlendWriter()]);
@@ -56,8 +58,25 @@ public static class ModelWorkflow
     /// <param name="cancellationToken">Cancels request capture; execution receives its independent job token.</param>
     public static ModelConvertRequest CreateConversionRequest(IEnumerable<ModelInputItem> inputs, string output,
         ModelConvertOptions options, double? sourceMetersPerUnit, int? omtShapeOrdinal, CancellationToken cancellationToken = default) =>
-        new(new ModelOutputRequest(inputs, output, options, cancellationToken: cancellationToken),
-            _ => new AseModelReadCache(), EstimateMemory, appOptions: Options(sourceMetersPerUnit, omtShapeOrdinal));
+        CreateConversionRequest(inputs, output, options, sourceMetersPerUnit, omtShapeOrdinal, null, cancellationToken);
+
+    /// <summary>Captures explicit Granny animation selection with existing source-unit, shape and writer options.</summary>
+    /// <param name="inputs">Exact retained source occurrences; callers retain ownership until conversion retires.</param>
+    /// <param name="output">The captured destination.</param>
+    /// <param name="options">Shared writer, scale and replacement options.</param>
+    /// <param name="sourceMetersPerUnit">An explicit physical unit assumption.</param>
+    /// <param name="omtShapeOrdinal">The original OMT shape ordinal; invalid for Granny inputs.</param>
+    /// <param name="readerOptions">Only declared Granny selection keys; units and shape cannot be overridden.</param>
+    /// <param name="cancellationToken">Cancels request capture; execution receives its independent job token.</param>
+    public static ModelConvertRequest CreateConversionRequest(IEnumerable<ModelInputItem> inputs, string output,
+        ModelConvertOptions options, double? sourceMetersPerUnit, int? omtShapeOrdinal,
+        IReadOnlyDictionary<string, string>? readerOptions, CancellationToken cancellationToken = default)
+    {
+        var appOptions = Options(sourceMetersPerUnit, omtShapeOrdinal, readerOptions);
+        var externalAnimation = appOptions.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption);
+        return new(new ModelOutputRequest(inputs, output, options, cancellationToken: cancellationToken),
+            _ => new AseModelReadCache(), item => EstimateMemory(item, externalAnimation), appOptions: appOptions);
+    }
 
     /// <summary>Inspects an existing retained source without taking source or companion ownership.</summary>
     public static Task<ModelInfoResult> InfoAsync(ModelInfoRequest request, CancellationToken cancellationToken = default) =>
@@ -108,11 +127,25 @@ public static class ModelWorkflow
     /// <summary>Converts an exact selected OMT shape using the same executable job and output policy as ASE.</summary>
     public static async Task<ModelConvertResult> ConvertAsync(string input, string output, string format, double scale,
         bool overwrite, double? sourceMetersPerUnit, int? omtShapeOrdinal, CancellationToken cancellationToken = default)
+        => await ConvertAsync(input, output, format, scale, overwrite, sourceMetersPerUnit, omtShapeOrdinal,
+            null, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>Converts one loose original model with explicit retained-source Granny animation selection.</summary>
+    /// <param name="input">Existing loose model file.</param><param name="output">Destination file or directory.</param>
+    /// <param name="format">Shared writer identifier.</param><param name="scale">Positive output multiplier.</param>
+    /// <param name="overwrite">Whether existing output may be replaced.</param>
+    /// <param name="sourceMetersPerUnit">The explicit source scale assumption.</param>
+    /// <param name="omtShapeOrdinal">Optional OMT shape selection, invalid for Granny inputs.</param>
+    /// <param name="readerOptions">Declared Granny options relative to the model's retained containing folder.</param>
+    /// <param name="cancellationToken">Cancels planning, source preparation, writing and cleanup boundaries.</param>
+    public static async Task<ModelConvertResult> ConvertAsync(string input, string output, string format, double scale,
+        bool overwrite, double? sourceMetersPerUnit, int? omtShapeOrdinal,
+        IReadOnlyDictionary<string, string>? readerOptions, CancellationToken cancellationToken = default)
     {
         var path = GetInputPath(input);
         await using var source = new FolderAssetSource(Path.GetDirectoryName(path)!);
         var request = CreateConversionRequest([FileItem(source, path)], output,
-            new ModelConvertOptions(format, scale, overwrite), sourceMetersPerUnit, omtShapeOrdinal, cancellationToken);
+            new ModelConvertOptions(format, scale, overwrite), sourceMetersPerUnit, omtShapeOrdinal, readerOptions, cancellationToken);
         var result = await ConvertAsync(request, cancellationToken).ConfigureAwait(false);
         await RetireReturnedResourcesAsync(result).ConfigureAwait(false);
         return result;
@@ -148,7 +181,8 @@ public static class ModelWorkflow
     }
 
     /// <summary>Validates and serializes the explicit reader option independently of writer output scaling.</summary>
-    private static Dictionary<string, string> Options(double? factor, int? omtShapeOrdinal)
+    private static Dictionary<string, string> Options(double? factor, int? omtShapeOrdinal,
+        IReadOnlyDictionary<string, string>? readerOptions = null)
     {
         var options = new Dictionary<string, string>();
         if (factor is { } value)
@@ -162,15 +196,32 @@ public static class ModelWorkflow
             if (ordinal < 0) throw new ArgumentOutOfRangeException(nameof(omtShapeOrdinal), "The original OMT directory ordinal must be nonnegative.");
             options.Add(OmtModelSelection.OptionName, ordinal.ToString(CultureInfo.InvariantCulture));
         }
+        if (readerOptions is not null)
+            foreach (var (key, value) in readerOptions)
+            {
+                if (!GrannyModelSourceOptions.IsOption(key))
+                    throw new ArgumentException($"Unknown or separately owned model reader option '{key}'.", nameof(readerOptions));
+                options.Add(key, value);
+            }
         return options;
     }
 
-    /// <summary>Accounts for source text, expanded geometry, optional donor parsing, encoded companions and writer working space.</summary>
-    public static ModelMemoryEstimate EstimateMemory(ModelInputItem item) => new(
-        item.Source.Entry.Length ?? AseModelSourceReader.MaximumSourceBytes,
+    /// <summary>Conservatively estimates every registered reader under the default rest-pose, no-external-animation selection.</summary>
+    /// <remarks>Conversion requests add the separate companion allowance only when an external animation was captured.</remarks>
+    public static ModelMemoryEstimate EstimateMemory(ModelInputItem item) => EstimateMemory(item, externalAnimation: false);
+
+    /// <summary>Accounts for every content-recognized format independently of the input extension and captured animation choice.</summary>
+    private static ModelMemoryEstimate EstimateMemory(ModelInputItem item, bool externalAnimation) => new(
+        item.Source.Entry.Length ?? GrannyModelLoader.MaximumSourceBytes,
         AseModelDocumentBuilder.MaximumGeometryBytes + 2L * AseModelReadCache.MaximumCompanionBytes + 512L * 1024 * 1024 +
-            8L * AseModelDonorResolver.MaximumScannedBytes,
-        "8x source size (64 MiB if unknown), 512 MiB retained geometry, 2x 128 MiB encoded companions, and 512 MiB writer/image workspace, including OMT's bounded canvas decoder and derived PNGs. Every input conservatively reserves 8x the 128 MiB ASE donor scan budget: content recognition, not its filename or engine-class membership, determines whether that search runs; shared reserves apply.");
+            Math.Max(8L * AseModelDonorResolver.MaximumScannedBytes,
+                GrannyModelSourceRead.MaximumExpandedBytes + 512L * 1024 * 1024) +
+            (externalAnimation ? 8L * GrannyModelLoader.MaximumSourceBytes : 0),
+        "8x original source size (512 MiB if unknown), 512 MiB retained geometry, 2x 128 MiB encoded companions, " +
+        "512 MiB writer/image workspace, plus the larger of ASE's 8x128 MiB donor scan or Granny's 512 MiB expanded sections and 512 MiB external decoded pixels. " +
+        "The formats are mutually exclusive and content recognition, not the extension, selects the reader. " +
+        (externalAnimation ? "Explicit external animation reserves another 8x512 MiB for its encoded, expanded and retained state. " : "No external animation was selected. ") +
+        "These are admission estimates, not hard process-memory limits; Shared physical reserves still apply.");
 
     /// <summary>Retries returned synchronous-reader resources before retiring the convenience method's folder source.</summary>
     /// <remarks>No background decoder work exists in these source readers. Shared results retain any original cleanup failure.</remarks>

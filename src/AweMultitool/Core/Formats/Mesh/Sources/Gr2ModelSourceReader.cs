@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: 0BSD
+using System.Buffers.Binary;
+using AweMultitool.Core.Formats.Granny;
+using Slfx77.Multitool.Core.Models.Sources;
+
+namespace AweMultitool.Core.Formats.Mesh.Sources;
+
+/// <summary>Reads original little-endian Granny 2 revision 6 inputs using the existing full model/rig/animation producer.</summary>
+/// <remarks>Conversion retains every model placement. Metadata-only inspection requires a future non-decoding material path.</remarks>
+public sealed class Gr2ModelSourceReader : IModelSourceReader
+{
+    private static ReadOnlySpan<byte> Magic => [0xb8, 0x67, 0xb0, 0xca, 0xf8, 0x6d, 0xb1, 0x0f,
+        0x84, 0x72, 0x8c, 0x7e, 0x5e, 0x19, 0x00, 0x1e];
+
+    /// <inheritdoc />
+    public string FormatId => "awt.gr2";
+
+    /// <summary>Recognizes the original signature and supported header format/revision from bounded content.</summary>
+    public ModelProbeResult Probe(ModelSourceCandidate candidate)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+        var bytes = candidate.Content;
+        if (!bytes.StartsWith(Magic)) return ModelProbeResult.NotAModel;
+        var supported = bytes.Length >= 0x58 && BinaryPrimitives.ReadUInt32LittleEndian(bytes[0x14..]) == 0 &&
+            BinaryPrimitives.ReadUInt32LittleEndian(bytes[0x20..]) == 6;
+        return new(supported ? ModelProbeKind.Supported : ModelProbeKind.Unsupported, ModelProbeConfidence.Confirmed,
+            new ModelProbeEvidence(0, Math.Min(bytes.Length, 0x58), "Granny 2 little-endian magic, header format and revision"),
+            supported ? null : "Only complete little-endian Granny 2 header format 0, revision 6 is implemented.");
+    }
+
+    /// <summary>Consumes the original retained input and optional explicit same-generation animation exactly once.</summary>
+    /// <returns>An owned scene retaining complete model placements, supported clip channels and independent native source tables.</returns>
+    /// <exception cref="NotSupportedException">The purpose, expanded/source budget or existing native representation is unsupported.</exception>
+    public ModelReadResult Read(ModelSourceItem item, ModelReadContext context, CancellationToken cancellationToken)
+    {
+        var units = GrannyModelSourceRead.Validate(item, context, cancellationToken);
+        var own = GrannyModelSourceOptions.OwnAnimation(context);
+        var bytes = GrannyModelSourceRead.ReadBytes(context.Input, cancellationToken);
+        var source = GrannyModelSourceRead.ParseGr2(bytes, item.Reference.Path, cancellationToken);
+        var census = GrannyModelSourceRead.CensusGr2(source, cancellationToken);
+        var animationItem = GrannyModelSourceOptions.ResolveAnimation(context, cancellationToken);
+        byte[]? animationBytes = null;
+        Gr2TypeTree? animation = null;
+        if (animationItem is not null)
+        {
+            animationBytes = GrannyModelSourceRead.ReadCompanion(animationItem, cancellationToken);
+            animation = GrannyModelSourceRead.ParseGr2(animationBytes, animationItem.Reference.Path, cancellationToken);
+        }
+        var clips = own || animation is not null ? Gr2AnimationReader.Read(animation ?? source) : null;
+        if (clips is { Count: 0 }) throw new InvalidDataException("The selected Granny 2 source contains no supported animation clips.");
+        cancellationToken.ThrowIfCancellationRequested();
+        var textures = new GrannyModelSourceTextures(context, allowSiblingFallback: false, cancellationToken);
+        var document = Gr2ModelAppearanceBuilder.Build(source, Path.GetFileNameWithoutExtension(item.Reference.Path),
+            textures.Resolve, animations: clips, sourceIdentity: item.Reference.ToString(),
+            animationSourceIdentity: animationItem?.Reference.ToString(), cancellationToken: cancellationToken);
+        if (document is null)
+            throw new InvalidDataException("The Granny 2 source has no supported model geometry; animation-only inputs require an explicit model.");
+        if (clips is not null && document.Animations.Count != clips.Count)
+            throw new InvalidDataException("Not every selected Granny 2 animation bound supported model channels; conversion cannot silently omit a clip.");
+        var animationStates = animation is null ? null : Gr2AppearanceMetadata.Capture(source, animation,
+            item.Reference.ToString(), animationItem!.Reference.ToString(), cancellationToken)
+            .Skip(1 + source.File.Container.Sections.Count);
+        return GrannyModelSourceRead.Complete(FormatId, document, bytes, census, context, units, textures,
+            animationItem, animationBytes, animationStates, cancellationToken);
+    }
+}

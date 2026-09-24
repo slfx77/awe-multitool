@@ -46,6 +46,7 @@ public sealed class AseModelSourceReader : IModelSourceReader
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(context);
+        GrannyModelSourceOptions.RejectForOtherFormat(context);
         if (item.Reference != context.Item.Reference || !ReferenceEquals(item.Source, context.Item.Source))
             throw new ArgumentException("The reader and context must borrow the same source occurrence.", nameof(item));
         if (context.CacheScope is not AseModelReadCache cache)

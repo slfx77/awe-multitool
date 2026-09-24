@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.CommandLine;
 using AweMultitool.Core.Formats.Mesh.Sources;
+using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Models.Export;
 
 namespace AweMultitool.CLI;
@@ -12,7 +13,7 @@ public static class ModelConvertCommand
     /// <returns>The conversion subcommand; existing outputs are skipped unless overwrite is requested.</returns>
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "An ASE file or selected OMT shape; directory and archive batches are not yet supported by this route" };
+        var input = new Argument<string>("input") { Description = "An ASE, Granny 1/2 file or selected OMT shape; directory and archive batches are not yet supported by this route" };
         var output = new Argument<string>("output_path") { Description = "Output directory, or an exact matching-format filename for one input file" };
         var format = new Option<string>("--format")
         {
@@ -30,6 +31,21 @@ public static class ModelConvertCommand
         var overwrite = new Option<bool>("--overwrite") { Description = "Replace existing model outputs; reports are never overwritten" };
         var units = ModelInfoCommand.CreateSourceUnitsOption(required: true);
         var shape = ModelInfoCommand.CreateOmtShapeOption();
+        var ownAnimation = new Option<bool?>("--granny-own-animation")
+        {
+            Description = "Explicit true or false to select a Granny model's own animation; omitted means bind pose",
+            Arity = ArgumentArity.ExactlyOne
+        };
+        var animationSource = new Option<string>("--granny-animation-source")
+        {
+            Description = "Retained source-relative Granny clip path or companion name; use ./ for an exact root file",
+            Arity = ArgumentArity.ExactlyOne
+        };
+        var animationOccurrence = new Option<string>("--granny-animation-occurrence")
+        {
+            Description = "Exact occurrence token for the selected retained Granny animation source",
+            Arity = ArgumentArity.ExactlyOne
+        };
         var command = new Command("convert", "Convert models through the shared GLB or Blender writer");
         command.Arguments.Add(input);
         command.Arguments.Add(output);
@@ -38,9 +54,21 @@ public static class ModelConvertCommand
         command.Options.Add(overwrite);
         command.Options.Add(units);
         command.Options.Add(shape);
+        command.Options.Add(ownAnimation);
+        command.Options.Add(animationSource);
+        command.Options.Add(animationOccurrence);
+        command.Validators.Add(result =>
+        {
+            if (result.GetValue(ownAnimation) == true && result.GetValue(animationSource) is not null)
+                result.AddError("--granny-own-animation true cannot be combined with --granny-animation-source.");
+            if (result.GetValue(animationOccurrence) is not null && result.GetValue(animationSource) is null)
+                result.AddError("--granny-animation-occurrence requires --granny-animation-source.");
+        });
         command.SetAction((parse, token) => ExecuteAsync(parse.GetValue(input)!, parse.GetValue(output)!,
             parse.GetValue(format)!, parse.GetValue(scale), parse.GetValue(overwrite), parse.GetValue(units),
-            Console.Out, Console.Error, parse.GetValue(shape), token));
+            Console.Out, Console.Error, parse.GetValue(shape),
+            GrannyConversionSelection.CaptureOptions(parse.GetValue(ownAnimation), parse.GetValue(animationSource),
+                parse.GetValue(animationOccurrence)), token));
         return command;
     }
 
@@ -60,13 +88,32 @@ public static class ModelConvertCommand
         ExecuteAsync(input, output, format, scale, overwrite, sourceMetersPerUnit, standardOutput, error, null, cancellationToken);
 
     /// <summary>Converts a selected original OMT shape through the existing shared job and reporting implementation.</summary>
+    internal static Task<int> ExecuteAsync(string input, string output, string format, double scale, bool overwrite,
+        double? sourceMetersPerUnit, TextWriter standardOutput, TextWriter error, int? omtShapeOrdinal, CancellationToken cancellationToken) =>
+        ExecuteAsync(input, output, format, scale, overwrite, sourceMetersPerUnit, standardOutput, error,
+            omtShapeOrdinal, null, cancellationToken);
+
+    /// <summary>Converts an original model with explicit reader choices through the common source-owned job.</summary>
+    /// <param name="input">The existing loose model input whose containing folder owns companion resolution.</param>
+    /// <param name="output">The exact output file or directory selected by the caller.</param>
+    /// <param name="format">The registered shared writer identifier.</param>
+    /// <param name="scale">A finite positive multiplier after source units are converted to meters.</param>
+    /// <param name="overwrite">Whether existing outputs may be replaced.</param>
+    /// <param name="sourceMetersPerUnit">The explicit physical source-unit assumption.</param>
+    /// <param name="standardOutput">The borrowed destination for unchanged shared conversion accounting.</param>
+    /// <param name="error">The borrowed destination for workflow failures.</param>
+    /// <param name="omtShapeOrdinal">An optional exact OMT directory occurrence.</param>
+    /// <param name="readerOptions">Captured reader choices; unrelated readers reject inapplicable options.</param>
+    /// <param name="cancellationToken">Cancels source reads, conversion and normal output.</param>
+    /// <returns>The shared exit code, one for workflow failure, or 130 for requested cancellation.</returns>
     internal static async Task<int> ExecuteAsync(string input, string output, string format, double scale, bool overwrite,
-        double? sourceMetersPerUnit, TextWriter standardOutput, TextWriter error, int? omtShapeOrdinal, CancellationToken cancellationToken)
+        double? sourceMetersPerUnit, TextWriter standardOutput, TextWriter error, int? omtShapeOrdinal,
+        IReadOnlyDictionary<string, string>? readerOptions, CancellationToken cancellationToken)
     {
         try
         {
             var result = await ModelWorkflow.ConvertAsync(input, output, format, scale, overwrite,
-                sourceMetersPerUnit, omtShapeOrdinal, cancellationToken).ConfigureAwait(false);
+                sourceMetersPerUnit, omtShapeOrdinal, readerOptions, cancellationToken).ConfigureAwait(false);
             ModelConvertTextFormatter.Write(standardOutput, result,
                 result.ExitCode == 130 ? CancellationToken.None : cancellationToken);
             return result.ExitCode;

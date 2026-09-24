@@ -15,6 +15,9 @@ FormID, chunk ID or shape-list index. A sole shape is selected automatically;
 multiple shapes require a selection. `0.01` is an explicit example assumption,
 not a verified game scale. The native Models pane captures its selected directory
 ordinal and uses the same shared conversion operation as the CLI.
+It names selected-shape exports `<container>.shape-<ordinal>.<format>` so two shapes
+from one container can coexist in the selected destination. The CLI preserves
+explicit destination filenames and the shared directory-output convention.
 
 The opt-in source APIs reuse the existing binary layout readers:
 

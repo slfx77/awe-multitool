@@ -1758,8 +1758,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 lease is null ? Path.GetDirectoryName(selectedPath)! : root!, selectedPath);
             var folder = await PickFolderAsync();
             if (folder is null) return;
+            var destination = shapeOrdinal is { } ordinal
+                ? Path.Combine(folder, string.Create(CultureInfo.InvariantCulture,
+                    $"{Path.GetFileNameWithoutExtension(selectedPath)}.shape-{ordinal}.{options.Format}"))
+                : folder;
             // The pane job supplies execution cancellation; preview replacement must not cancel this export.
-            var request = ModelWorkflow.CreateConversionRequest([input], folder, options, units, shapeOrdinal, CancellationToken.None);
+            var request = ModelWorkflow.CreateConversionRequest([input], destination, options, units, shapeOrdinal, CancellationToken.None);
             ModelConvertResult? completed = null;
             var captions = new ExportStatusText<ModelExportJobRequest, bool>(
                 _ => DocumentText.Resource("Models.SourceConversion.Preparing"),

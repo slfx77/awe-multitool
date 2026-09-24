@@ -85,9 +85,9 @@ internal static class AseModelAppearanceBuilder
             [new SceneDefinition(scene.Name, Enumerable.Range(0, nodes.Count))], nodes, meshes,
             materials.Materials, materials.Images, materials.Samplers, animations,
             sourceIdentity: scene.SourceIdentity, units: SceneUnits.Unknown,
-            sourceBasis: new SceneSourceBasis(Vector3.UnitZ, Vector3.UnitY, SceneHandedness.RightHanded,
+            sourceBasis: new SceneSourceBasis(Vector3.UnitY, Vector3.UnitZ, SceneHandedness.RightHanded,
                 normalizedByReader: true, provenance: SceneValueProvenance.ReverseEngineered,
-                evidence: "Prepared ASE preview applies (x,y,z) -> (x,z,-y), retaining the existing game-coordinate scale."),
+                evidence: "Derived presentation uses Shared's Y-up/Z-forward convention. Source Z-up positions were rotated (x,y,z) -> (x,z,-y), retaining the existing game-coordinate scale; physical units remain unknown."),
             nativeStates: metadata.States, diagnostics:
             [new SceneDiagnostic("awt.ase.derived-appearance", DocumentText.Raw(
                 "Prepared appearance uses boundary welding, optional donor surfaces, rest normals and linear pose interpolation. Parsed source frames are retained separately; this presentation is not the original-source conversion."))],

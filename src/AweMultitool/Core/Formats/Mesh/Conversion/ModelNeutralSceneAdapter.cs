@@ -127,16 +127,7 @@ internal static class ModelNeutralSceneAdapter
         foreach (var material in document.Materials)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            SceneTextureBinding? binding = null;
-            if (material.TextureIndex is { } image && (uint)image < (uint)images.Length)
-            {
-                var wrap = material.RepeatTexture ? SceneTextureWrap.Repeat : SceneTextureWrap.ClampToEdge;
-                binding = new SceneTextureBinding(image, samplers.Count);
-                samplers.Add(new SceneSampler(wrap, wrap, document.Textures[image].MipLevels.Count > 0
-                    ? SceneTextureFilter.LinearMipmapLinear : SceneTextureFilter.Automatic));
-            }
-            materials.Add(new SceneMaterial(material.Name, material.BaseColor, binding, Alpha(material.AlphaMode),
-                material.AlphaCutoff, material.DoubleSided, material.Unlit));
+            materials.Add(ModelAppearanceMaterials.Create(material, document.Textures, samplers));
         }
 
         var fallbackIndex = materials.Count;
@@ -151,7 +142,7 @@ internal static class ModelNeutralSceneAdapter
             foreach (var primitive in mesh.Primitives)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var vertices = Vertices(primitive, cancellationToken);
+                var vertices = ModelAppearanceGeometry.Vertices(primitive, cancellationToken);
                 var targets = Targets(primitive, cancellationToken);
                 var material = (uint)primitive.MaterialIndex < (uint)document.Materials.Count
                     ? primitive.MaterialIndex : fallbackIndex;
@@ -372,24 +363,6 @@ internal static class ModelNeutralSceneAdapter
         return images;
     }
 
-    /// <summary>Copies original vertex order and resolves missing normal directions through the shared geometry helper.</summary>
-    /// <param name="primitive">The source vertices and exact triangle indices; its arrays remain unchanged.</param>
-    /// <param name="cancellationToken">Cancellation during copying and incident-triangle reconstruction.</param>
-    /// <returns>Owned normalized vertices; existing unit normals and render-vertex seams are preserved.</returns>
-    /// <exception cref="InvalidDataException">Invalid geometry cannot supply a finite direction for a missing normal.</exception>
-    private static SceneVertex[] Vertices(ModelPrimitive primitive, CancellationToken cancellationToken)
-    {
-        var vertices = new SceneVertex[primitive.Vertices.Length];
-        for (var index = 0; index < primitive.Vertices.Length; index++)
-        {
-            if ((index & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
-            var vertex = primitive.Vertices[index];
-            vertices[index] = new SceneVertex(vertex.Position, vertex.Normal, vertex.Color, vertex.TexCoord);
-        }
-        SceneVertexNormals.NormalizeAndRepair(vertices, primitive.Indices, cancellationToken);
-        return vertices;
-    }
-
     /// <summary>Copies each complete pose delta domain without dropping or resampling targets.</summary>
     private static IEnumerable<SceneMorphTarget> Targets(ModelPrimitive primitive, CancellationToken cancellationToken)
     {
@@ -488,17 +461,6 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="mesh">The already admitted nonempty primitive collection.</param>
     /// <returns>The largest authored target count; every absent trailing slot has zero displacement.</returns>
     private static int MorphTargetCount(ModelMesh mesh) => mesh.Primitives.Max(static primitive => primitive.MorphTargets.Count);
-
-    /// <summary>Maps source blend semantics after admission; additive is available only to the native presentation route.</summary>
-    private static SceneAlphaMode Alpha(ModelAlphaMode mode) => mode switch
-    {
-        ModelAlphaMode.Opaque => SceneAlphaMode.Opaque,
-        ModelAlphaMode.Mask => SceneAlphaMode.Mask,
-        ModelAlphaMode.Blend => SceneAlphaMode.Blend,
-        ModelAlphaMode.Add => SceneAlphaMode.Additive,
-        _ => throw new InvalidDataException("Unsupported portable alpha mode.")
-    };
-
 
     /// <summary>Names only explicitly identified producer families.</summary>
     /// <param name="kind">The admitted game builder identity.</param>

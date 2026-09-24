@@ -235,8 +235,19 @@ internal static class GrannyBindCompatibility
     /// <param name="projected">The existing placement used only by compatibility export.</param>
     internal static void RecordPlacement(LegacyModelDocument document, int nodeIndex, Matrix4x4 source, Matrix4x4 projected)
     {
-        if (source == projected) return;
-        var extras = SourceExtras(document);
+        document.ExtrasJson = RecordPlacement(document.ExtrasJson, nodeIndex, source, projected);
+    }
+
+    /// <summary>Appends the existing placement provenance without requiring a model document.</summary>
+    /// <param name="extrasJson">Existing object-shaped source metadata, preserved when the matrices are equal.</param>
+    /// <param name="nodeIndex">The original placement node index.</param>
+    /// <param name="source">The complete authored placement.</param>
+    /// <param name="projected">The historical compatibility placement.</param>
+    /// <returns>The unchanged or extended metadata using the existing schema and validation.</returns>
+    internal static string? RecordPlacement(string? extrasJson, int nodeIndex, Matrix4x4 source, Matrix4x4 projected)
+    {
+        if (source == projected) return extrasJson;
+        var extras = SourceExtras(extrasJson);
         const string key = "aweGrannyPlacementCompatibility";
         if (extras[key] is not JsonObject protocol)
         {
@@ -247,7 +258,7 @@ internal static class GrannyBindCompatibility
         if (protocol["nodes"] is not JsonArray nodes)
             throw new InvalidDataException("Granny placement provenance requires a node array.");
         nodes.Add(new JsonObject { ["node"] = nodeIndex, ["source"] = Matrix(source), ["projected"] = Matrix(projected) });
-        document.ExtrasJson = SceneJson.Serialize(extras);
+        return SceneJson.Serialize(extras);
     }
 
     /// <summary>Records an original bind without a usable inverse while retaining its historical projected export.</summary>
@@ -262,7 +273,28 @@ internal static class GrannyBindCompatibility
     internal static void RecordUnresolvedBind(LegacyModelDocument document, int nodeIndex, int boneIndex, string boneName,
         Matrix4x4 sourceWorld, Matrix4x4 projectedWorld, Matrix4x4 projectedInverse)
     {
-        var extras = SourceExtras(document);
+        var prepared = RecordUnresolvedBind(document.ExtrasJson, document.NativePreviewLimitations, nodeIndex,
+            boneIndex, boneName, sourceWorld, projectedWorld, projectedInverse);
+        document.ExtrasJson = prepared.ExtrasJson;
+        document.RequiresLegacyBindExport |= prepared.RequiresLegacyBindExport;
+    }
+
+    /// <summary>Prepares the existing unresolved-bind provenance and admission limitation without a document.</summary>
+    /// <param name="extrasJson">Existing object-shaped source metadata.</param>
+    /// <param name="limitations">The destination for the existing deduplicated native limitation.</param>
+    /// <param name="nodeIndex">The original matrix-joint node index.</param>
+    /// <param name="boneIndex">The original skeleton palette index.</param>
+    /// <param name="boneName">The authored joint identity.</param>
+    /// <param name="sourceWorld">The original finite affine world transform without a usable inverse.</param>
+    /// <param name="projectedWorld">The historical usable world transform.</param>
+    /// <param name="projectedInverse">Its corresponding historical inverse.</param>
+    /// <returns>Existing-schema metadata and the required compatibility-only admission flag.</returns>
+    /// <exception cref="InvalidDataException">Existing provenance has an incompatible shape.</exception>
+    internal static (string ExtrasJson, bool RequiresLegacyBindExport) RecordUnresolvedBind(string? extrasJson,
+        List<string> limitations, int nodeIndex, int boneIndex, string boneName,
+        Matrix4x4 sourceWorld, Matrix4x4 projectedWorld, Matrix4x4 projectedInverse)
+    {
+        var extras = SourceExtras(extrasJson);
         const string key = "aweGrannyUnresolvedBind";
         if (extras[key] is not JsonObject protocol)
         {
@@ -275,10 +307,9 @@ internal static class GrannyBindCompatibility
         nodes.Add(new JsonObject { ["node"] = nodeIndex, ["bone"] = boneIndex, ["name"] = boneName,
             ["sourceWorld"] = Matrix(sourceWorld), ["projectedWorld"] = Matrix(projectedWorld),
             ["projectedInverse"] = Matrix(projectedInverse) });
-        document.ExtrasJson = SceneJson.Serialize(extras);
-        document.RequiresLegacyBindExport = true;
-        if (!document.NativePreviewLimitations.Contains(UnresolvedBindLimitation))
-            document.NativePreviewLimitations.Add(UnresolvedBindLimitation);
+        var serialized = SceneJson.Serialize(extras);
+        if (!limitations.Contains(UnresolvedBindLimitation)) limitations.Add(UnresolvedBindLimitation);
+        return (serialized, true);
     }
 
     /// <summary>Checks explicit source overrides without allocating a compatibility snapshot for ordinary models.</summary>
@@ -308,7 +339,12 @@ internal static class GrannyBindCompatibility
     /// <summary>Copies object-shaped source metadata without replacing named provenance fields.</summary>
     /// <param name="source">The source with optional JSON metadata.</param>
     /// <returns>An owned object retaining existing fields.</returns>
-    private static JsonObject SourceExtras(LegacyModelDocument source) => source.ExtrasJson is { } json
+    private static JsonObject SourceExtras(LegacyModelDocument source) => SourceExtras(source.ExtrasJson);
+
+    /// <summary>Reads the existing optional source object without changing its metadata validation rules.</summary>
+    /// <param name="extrasJson">Original immutable source metadata.</param>
+    /// <returns>An independent object ready for an additive provenance row.</returns>
+    private static JsonObject SourceExtras(string? extrasJson) => extrasJson is { } json
         ? JsonNode.Parse(json) as JsonObject ?? throw new InvalidDataException("Model source metadata must be an object.")
         : new JsonObject();
 

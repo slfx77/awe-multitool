@@ -246,6 +246,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 ModelSource.Ase => AweMultitool.Core.Formats.Mesh.Sources.AseModelAppearanceBuilder.Profile,
                 ModelSource.Shape => AweMultitool.Core.Formats.Mesh.Sources.OmtModelAppearanceBuilder.Profile,
                 ModelSource.Granny1 => AweMultitool.Core.Formats.Mesh.Sources.GrnModelAppearanceBuilder.Profile,
+                ModelSource.Granny2 => AweMultitool.Core.Formats.Mesh.Sources.Gr2ModelAppearanceBuilder.Profile,
                 _ => ""
             },
             "time:0;transparent;light:+Y,1;ambient:1;registered-idle:facial-axes-and-region;fallback:rest,front:-Z,up:+Y,full-model"];

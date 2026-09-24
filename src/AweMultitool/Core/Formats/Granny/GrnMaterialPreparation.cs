@@ -93,7 +93,7 @@ internal sealed class GrnMaterialPreparation
             if (retainedBytes > MaximumTextureBytes)
                 throw new NotSupportedException("Granny 1 retained images exceed the 512 MiB preparation limit.");
             textureIndices[slot] = preparedTextures.Count;
-            preparedTextures.Add(CopyTexture(texture));
+            preparedTextures.Add(GrannyPreparationCopy.Texture(texture));
         }
         for (var slot = 0; slot < sources.Count; slot++)
         {
@@ -139,16 +139,6 @@ internal sealed class GrnMaterialPreparation
         _repeatTextures = repeats;
         _completed = true;
     }
-
-    /// <summary>Snapshots mutable encoded bytes without retaining the external resolver or its cache.</summary>
-    /// <param name="texture">The borrowed prepared image, whose lower mip objects already own immutable bytes.</param>
-    /// <returns>An independent level-zero owner with identical metadata and authored lower levels.</returns>
-    internal static ModelTexture CopyTexture(ModelTexture texture) => new()
-    {
-        Name = texture.Name, PngBytes = (byte[])texture.PngBytes.Clone(), SourceChunkId = texture.SourceChunkId,
-        Width = texture.Width, Height = texture.Height, HasTransparency = texture.HasTransparency,
-        HasSoftAlpha = texture.HasSoftAlpha, MipLevels = texture.MipLevels.ToArray()
-    };
 
     /// <summary>Rejects excessive declared RGBA output before invoking supported embedded texture decoders.</summary>
     /// <param name="record">Borrowed original pixel bytes; unknown encodings retain the decoder's ordinary fallback.</param>

@@ -76,6 +76,19 @@ public static class Gr2ModelBuilder
         return BuildCore(modelTree, name, null, null, sourceAnimations);
     }
 
+    /// <summary>Preserves legacy entry points through the same source-independent preparation used by native composition.</summary>
+    /// <param name="tree">Borrowed parsed model objects.</param><param name="name">Document label.</param>
+    /// <param name="resolveTexture">Existing external resolver.</param><param name="decodeProprietaryTexture">Existing proprietary decoder.</param>
+    /// <param name="sourceAnimations">Optional selected semantic clips.</param><param name="sourceIdentity">Model identity.</param>
+    /// <param name="animationSourceIdentity">Selected animation identity.</param><param name="cancellationToken">Preparation and copy lifetime.</param>
+    /// <returns>The unchanged compatibility document, or null without drawable geometry.</returns>
+    private static LegacyModelDocument? BuildCore(Gr2TypeTree tree, string name,
+        Func<string, ModelTexture?>? resolveTexture, Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture,
+        IReadOnlyList<Gr2AnimationClip>? sourceAnimations, string? sourceIdentity = null,
+        string? animationSourceIdentity = null, CancellationToken cancellationToken = default) =>
+        PrepareModel(tree, name, resolveTexture, decodeProprietaryTexture, sourceAnimations, sourceIdentity,
+            animationSourceIdentity, cancellationToken)?.ToLegacyDocument(cancellationToken);
+
     /// <summary>Builds canonical instances while retaining explicit producer and supplied source identities.</summary>
     /// <param name="tree">Parsed model objects.</param>
     /// <param name="name">Document label.</param>
@@ -85,13 +98,14 @@ public static class Gr2ModelBuilder
     /// <param name="sourceIdentity">Exact model identity, when supplied by the owner.</param>
     /// <param name="animationSourceIdentity">Exact selected animation identity, when available.</param>
     /// <param name="cancellationToken">Cancellation between models and throughout embedded texture decoding.</param>
-    /// <returns>The normalized model or null without renderable geometry.</returns>
-    private static LegacyModelDocument? BuildCore(
+    /// <returns>Owned prepared values without a document, or null without renderable geometry.</returns>
+    /// <remarks>No type tree, address cache or decoder delegate survives in the returned preparation.</remarks>
+    internal static Gr2PreparedModel? PrepareModel(
         Gr2TypeTree tree,
         string name,
-        Func<string, ModelTexture?>? resolveTexture,
-        Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture,
-        IReadOnlyList<Gr2AnimationClip>? sourceAnimations,
+        Func<string, ModelTexture?>? resolveTexture = null,
+        Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture = null,
+        IReadOnlyList<Gr2AnimationClip>? sourceAnimations = null,
         string? sourceIdentity = null,
         string? animationSourceIdentity = null, CancellationToken cancellationToken = default)
     {
@@ -111,13 +125,11 @@ public static class Gr2ModelBuilder
             return null;
         }
 
-        var document = new LegacyModelDocument
-        {
-            Name = name, SourceKind = ModelSourceKind.Granny2, SourceIdentity = sourceIdentity,
-            AnimationSourceIdentity = animationSourceIdentity
-        };
         var context = new BuildContext(
-            tree, document, resolveTexture, decodeProprietaryTexture, sourceAnimations, cancellationToken);
+            tree, resolveTexture, decodeProprietaryTexture, sourceAnimations, cancellationToken);
+        context.AdmitEntries(models.Count, "models");
+        context.AdmitEntries(context.SourceAnimations.Count, "animations");
+        context.ReserveGeometry(512L * models.Count);
         var placements = new List<int>();
         for (var modelIndex = 0; modelIndex < models.Count; modelIndex++)
         {
@@ -134,7 +146,7 @@ public static class Gr2ModelBuilder
             }
         }
 
-        if (document.Meshes.Count == 0)
+        if (context.Meshes.Count == 0)
         {
             return null;
         }
@@ -146,16 +158,22 @@ public static class Gr2ModelBuilder
             LocalTrs = YUpTrs
         };
         yup.ChildNodeIndices.AddRange(placements);
-        document.Nodes.Add(yup);
+        context.Nodes.Add(yup);
         var scene = new ModelScene { Name = name };
-        scene.RootNodeIndices.Add(document.Nodes.Count - 1);
-        document.Scenes.Add(scene);
-        document.ApplyTextureWrapFromUvBounds();
-        document.RecomputeTriangleCount();
+        scene.RootNodeIndices.Add(context.Nodes.Count - 1);
+        context.Scenes.Add(scene);
+        context.CompleteWrap();
         cancellationToken.ThrowIfCancellationRequested();
-        return document;
+        return new Gr2PreparedModel(name, sourceIdentity, animationSourceIdentity, context.Nodes, context.Skins,
+            context.Meshes, context.Materials, context.Textures, context.Scenes, context.SkeletalAnimations,
+            context.ExtrasJson, context.Diagnostics, context.RequiresLegacyBindExport, context.NativePreviewLimitations);
     }
 
+    /// <summary>Prepares one model's indexed placement, rigid attachments and optional skeleton through the existing rules.</summary>
+    /// <param name="context">Transient source interpretation and owned output collections.</param>
+    /// <param name="model">Borrowed reflected model instance.</param><param name="modelIndex">Original model ordinal.</param>
+    /// <param name="documentName">The fallback model label.</param>
+    /// <returns>The global placement node, or null without usable mesh bindings.</returns>
     private static int? BuildModel(
         BuildContext context, Gr2Object model, int modelIndex, string documentName)
     {
@@ -166,7 +184,7 @@ public static class Gr2ModelBuilder
         }
 
         var skeleton = ReadObject(model, "Skeleton") is { } skeletonObject
-            ? ReadSkeleton(skeletonObject)
+            ? ReadSkeleton(skeletonObject, context)
             : null;
         var bindingsMember = FindMember(model, "MeshBindings");
         if (bindingsMember is null)
@@ -175,9 +193,12 @@ public static class Gr2ModelBuilder
         }
 
         var bindings = bindingsMember.ReadObjects();
+        context.AdmitEntries(bindings.Count, "model mesh bindings");
+        context.ReserveGeometry(1024L * bindings.Count);
         var meshes = new List<BuiltMesh>();
         for (var bindingIndex = 0; bindingIndex < bindings.Count; bindingIndex++)
         {
+            context.CancellationToken.ThrowIfCancellationRequested();
             if (bindings[bindingIndex] is not { } binding ||
                 ReadObject(binding, "Mesh") is not { } mesh)
             {
@@ -217,9 +238,10 @@ public static class Gr2ModelBuilder
         var meshNodes = new List<int>(meshes.Count);
         foreach (var built in meshes)
         {
-            var meshIndex = context.Document.Meshes.Count;
-            context.Document.Meshes.Add(built.Mesh);
-            context.Document.Nodes.Add(new ModelNode
+            context.CancellationToken.ThrowIfCancellationRequested();
+            var meshIndex = context.Meshes.Count;
+            context.Meshes.Add(built.Mesh);
+            context.Nodes.Add(new ModelNode
             {
                 Name = context.NodeName(built.Mesh.Name),
                 MeshIndex = meshIndex,
@@ -233,7 +255,7 @@ public static class Gr2ModelBuilder
                     skeleton!.LegacyInverse[legacyBone] != skeleton.Inverse[legacyBone]
                     ? skeleton.LegacyInverse[legacyBone] : null
             });
-            var meshNode = context.Document.Nodes.Count - 1;
+            var meshNode = context.Nodes.Count - 1;
             if (built.RigidBone is { } bone)
             {
                 if (skeletonNodes is null ||
@@ -243,7 +265,7 @@ public static class Gr2ModelBuilder
                         $"mesh '{built.Mesh.Name}' has no node for rigid bone {bone}");
                 }
 
-                context.Document.Nodes[skeletonNodes.SkinJointNodeIndices[bone]]
+                context.Nodes[skeletonNodes.SkinJointNodeIndices[bone]]
                     .ChildNodeIndices.Add(meshNode);
             }
             else
@@ -264,15 +286,20 @@ public static class Gr2ModelBuilder
         }
 
         placement.ChildNodeIndices.AddRange(meshNodes);
-        context.Document.Nodes.Add(placement);
-        var placementIndex = context.Document.Nodes.Count - 1;
+        context.Nodes.Add(placement);
+        var placementIndex = context.Nodes.Count - 1;
         if (placementTransform != legacyPlacement)
         {
-            GrannyBindCompatibility.RecordPlacement(context.Document, placementIndex, placementTransform, legacyPlacement);
+            context.ExtrasJson = GrannyBindCompatibility.RecordPlacement(context.ExtrasJson, placementIndex,
+                placementTransform, legacyPlacement);
         }
         return placementIndex;
     }
 
+    /// <summary>Prepares original material groups over one shared vertex domain without changing topology or palette interpretation.</summary>
+    /// <param name="context">Source services and derived allocation allowance.</param><param name="mesh">Borrowed reflected mesh.</param>
+    /// <param name="skeleton">Optional resolved bone identities and binds.</param><param name="bindingIndex">Original model binding ordinal.</param>
+    /// <returns>Owned grouped geometry and attachment mode, or null under existing missing-data rules.</returns>
     private static BuiltMesh? BuildMesh(
         BuildContext context,
         Gr2Object mesh,
@@ -319,15 +346,18 @@ public static class Gr2ModelBuilder
                 out var vertices,
                 out var vertexSkin,
                 out var requiresSkin,
-                out var rigidBone))
+                out var rigidBone, context))
         {
             return null;
         }
 
-        var indices = ReadIndices(topology, vertices.Length, meshName);
+        var indices = ReadIndices(topology, vertices.Length, meshName, context);
+        context.AdmitEntries(groups.Count, "topology groups");
+        context.ReserveGeometry(256L * groups.Count);
         var result = new ModelMesh { Name = meshName };
         for (var groupIndex = 0; groupIndex < groups.Count; groupIndex++)
         {
+            context.CancellationToken.ThrowIfCancellationRequested();
             var group = groups[groupIndex] ??
                         throw Invalid(context.Tree, $"mesh '{meshName}' has a null topology group");
             var materialSlot = RequiredMember(group, "MaterialIndex").ReadInt32();
@@ -362,6 +392,9 @@ public static class Gr2ModelBuilder
             }
 
             var materialIndex = context.MaterialIndex(material);
+            // Native primitives own each material group's vertex and complete-influence buffers,
+            // even though the prepared source and lazy compatibility copy share their vertex arrays.
+            context.ReserveGeometry(checked(512L * vertices.Length + 8L * indexCount));
             var groupIndices = indices.AsSpan(firstIndex, indexCount).ToArray();
             result.Primitives.Add(new ModelPrimitive
             {
@@ -378,6 +411,13 @@ public static class Gr2ModelBuilder
             : new BuiltMesh(result, requiresSkin, rigidBone);
     }
 
+    /// <summary>Reads supported existing vertex layouts under an aggregate derived-buffer allowance.</summary>
+    /// <param name="meshName">The mesh label used in failures.</param><param name="source">Borrowed typed vertex rows.</param>
+    /// <param name="boneBindings">Optional mesh-local bone names.</param><param name="skeleton">Resolved model palette.</param>
+    /// <param name="vertices">Owned unchanged source vertices.</param><param name="vertexSkin">Owned normalized bindings or null for rigid geometry.</param>
+    /// <param name="requiresSkin">Whether the declared layout requires a skin.</param><param name="rigidBone">The resolved rigid attachment, when applicable.</param>
+    /// <param name="context">Cancellation and allocation admission.</param>
+    /// <returns>Whether the existing layout and palette can produce usable vertices.</returns>
     private static bool TryReadVertices(
         string meshName,
         Gr2ObjectList source,
@@ -386,7 +426,7 @@ public static class Gr2ModelBuilder
         out ModelVertex[] vertices,
         out IReadOnlyList<ModelVertexSkin>? vertexSkin,
         out bool requiresSkin,
-        out int? rigidBone)
+        out int? rigidBone, BuildContext context)
     {
         var type = source.ElementType!;
         var stride = type.Size;
@@ -408,6 +448,7 @@ public static class Gr2ModelBuilder
                 $"Mesh '{meshName}' has unsupported vertex stride {stride}.");
         }
 
+        context.ReserveGeometry(192L * source.Count);
         var bytes = source.ReadRaw().Span;
         vertices = new ModelVertex[source.Count];
         ModelVertexSkin[]? skin = null;
@@ -438,6 +479,7 @@ public static class Gr2ModelBuilder
 
         for (var vertex = 0; vertex < vertices.Length; vertex++)
         {
+            if ((vertex & 1023) == 0) context.CancellationToken.ThrowIfCancellationRequested();
             var row = bytes.Slice(vertex * stride, stride);
             var p = ReadVector3(row, position);
             var n = ReadVector3(row, normal);
@@ -567,7 +609,11 @@ public static class Gr2ModelBuilder
         return true;
     }
 
-    private static int[] ReadIndices(Gr2Object topology, int vertexCount, string meshName)
+    /// <summary>Reads the existing preferred index buffer with bounds checks and preallocation admission.</summary>
+    /// <param name="topology">Borrowed reflected topology.</param><param name="vertexCount">The exact output vertex domain.</param>
+    /// <param name="meshName">The failure label.</param><param name="context">Allocation and cancellation services.</param>
+    /// <returns>Owned original-order indices.</returns>
+    private static int[] ReadIndices(Gr2Object topology, int vertexCount, string meshName, BuildContext context)
     {
         var shortIndices = RequiredMember(topology, "Indices16").ReadObjects();
         var source = shortIndices.Count > 0
@@ -578,11 +624,13 @@ public static class Gr2ModelBuilder
             throw new InvalidDataException($"Mesh '{meshName}' has an untyped index buffer.");
         }
 
+        context.ReserveGeometry(8L * source.Count);
         var member = AssertSingleScalar(source.ElementType, meshName, "index");
         var bytes = source.ReadRaw().Span;
         var result = new int[source.Count];
         for (var index = 0; index < result.Length; index++)
         {
+            if ((index & 1023) == 0) context.CancellationToken.ThrowIfCancellationRequested();
             var row = bytes.Slice(index * source.ElementType.Size, source.ElementType.Size);
             result[index] = member.Type switch
             {
@@ -604,14 +652,20 @@ public static class Gr2ModelBuilder
         return result;
     }
 
-    private static SkeletonData ReadSkeleton(Gr2Object skeleton)
+    /// <summary>Prepares exact and historical bind matrices with the existing authored-inverse acceptance rules.</summary>
+    /// <param name="skeleton">Borrowed reflected skeleton.</param><param name="context">Cancellation and derived allocation admission.</param>
+    /// <returns>Owned bind data and exact-name lookup tables used only during preparation.</returns>
+    private static SkeletonData ReadSkeleton(Gr2Object skeleton, BuildContext context)
     {
         var bonesSource = RequiredMember(skeleton, "Bones").ReadObjects();
+        context.AdmitEntries(bonesSource.Count, "skeleton bones");
+        context.ReserveGeometry(2048L * bonesSource.Count);
         var bones = new BoneData[bonesSource.Count];
         var unique = new Dictionary<string, int>(StringComparer.Ordinal);
         var ambiguous = new HashSet<string>(StringComparer.Ordinal);
         for (var index = 0; index < bones.Length; index++)
         {
+            context.CancellationToken.ThrowIfCancellationRequested();
             var bone = bonesSource[index] ??
                        throw Invalid(skeleton.Tree, "skeleton has a null bone");
             var boneName = ReadString(bone, "Name") ?? $"bone{index}";
@@ -647,6 +701,7 @@ public static class Gr2ModelBuilder
         var state = new byte[bones.Length];
         for (var index = 0; index < bones.Length; index++)
         {
+            context.CancellationToken.ThrowIfCancellationRequested();
             ComputeWorld(index);
         }
 
@@ -655,6 +710,7 @@ public static class Gr2ModelBuilder
         var unresolvedInverse = new bool[bones.Length];
         for (var index = 0; index < bones.Length; index++)
         {
+            context.CancellationToken.ThrowIfCancellationRequested();
             if (!TryResolveInverseBind(legacyWorld[index], bones[index].StoredInverse, out legacyInverse[index]))
             {
                 throw Invalid(skeleton.Tree, $"bone '{bones[index].Name}' has a singular or non-affine legacy export bind matrix");
@@ -673,8 +729,12 @@ public static class Gr2ModelBuilder
         return new SkeletonData(
             ReadString(skeleton, "Name") ?? "skeleton", bones, world, inverse, legacyWorld, legacyInverse, unresolvedInverse, unique);
 
+        /// <summary>Resolves exact and historical parent worlds with the original cycle rejection.</summary>
+        /// <param name="index">The source palette index.</param>
+        /// <returns>The existing exact world matrix.</returns>
         Matrix4x4 ComputeWorld(int index)
         {
+            context.CancellationToken.ThrowIfCancellationRequested();
             if (state[index] == 2)
             {
                 return world[index];
@@ -724,14 +784,19 @@ public static class Gr2ModelBuilder
         return SceneAffineTransform.TryInvert(world, out inverse);
     }
 
+    /// <summary>Appends indexed RT and scale/shear nodes while retaining unresolved-bind provenance.</summary>
+    /// <param name="context">The transient global output owner.</param><param name="skeleton">Prepared exact and historical binds.</param>
+    /// <param name="modelName">The fallback skin label.</param>
+    /// <returns>Global node and skin indices for the existing bone-name animation binding.</returns>
     private static SkeletonNodes AppendSkeleton(
         BuildContext context, SkeletonData skeleton, string modelName)
     {
-        var document = context.Document;
+        var document = context;
         var animated = new int[skeleton.Bones.Length];
         var joints = new int[skeleton.Bones.Length];
         for (var index = 0; index < skeleton.Bones.Length; index++)
         {
+            context.CancellationToken.ThrowIfCancellationRequested();
             var bone = skeleton.Bones[index];
             animated[index] = document.Nodes.Count;
             var animatedMatrix = Matrix4x4.CreateFromQuaternion(bone.Transform.Rotation) *
@@ -747,6 +812,7 @@ public static class Gr2ModelBuilder
 
         for (var index = 0; index < skeleton.Bones.Length; index++)
         {
+            context.CancellationToken.ThrowIfCancellationRequested();
             joints[index] = document.Nodes.Count;
             var scaleShear = skeleton.Bones[index].Transform.ScaleShear;
             var legacyScaleShear = GrannyBindCompatibility.ScaleShear(scaleShear);
@@ -758,13 +824,19 @@ public static class Gr2ModelBuilder
             });
             document.Nodes[animated[index]].ChildNodeIndices.Add(joints[index]);
             if (skeleton.UnresolvedInverse[index])
-                GrannyBindCompatibility.RecordUnresolvedBind(document, joints[index], index, skeleton.Bones[index].Name,
+            {
+                var provenance = GrannyBindCompatibility.RecordUnresolvedBind(document.ExtrasJson,
+                    document.NativePreviewLimitations, joints[index], index, skeleton.Bones[index].Name,
                     skeleton.World[index], skeleton.LegacyWorld[index], skeleton.LegacyInverse[index]);
+                document.ExtrasJson = provenance.ExtrasJson;
+                document.RequiresLegacyBindExport |= provenance.RequiresLegacyBindExport;
+            }
         }
 
         var roots = new List<int>();
         for (var index = 0; index < skeleton.Bones.Length; index++)
         {
+            context.CancellationToken.ThrowIfCancellationRequested();
             var parent = skeleton.Bones[index].Parent;
             if (parent >= 0)
             {
@@ -815,6 +887,13 @@ public static class Gr2ModelBuilder
     {
         foreach (var sourceClip in context.SourceAnimations)
         {
+            context.CancellationToken.ThrowIfCancellationRequested();
+            context.AdmitEntries(sourceClip.TrackGroups.Count, "animation track groups");
+            foreach (var sourceGroup in sourceClip.TrackGroups)
+            {
+                context.AdmitEntries(sourceGroup.TransformTracks.Count, "animation tracks");
+                context.ReserveAnimation(256L * sourceGroup.TransformTracks.Count);
+            }
             var trackNames = new HashSet<string>(StringComparer.Ordinal);
             var splitNames = new HashSet<string>(StringComparer.Ordinal);
             foreach (var matchingGroup in sourceClip.TrackGroups.Where(group =>
@@ -830,6 +909,7 @@ public static class Gr2ModelBuilder
 
                 foreach (var sourceTrack in group.TransformTracks)
                 {
+                    context.CancellationToken.ThrowIfCancellationRequested();
                     if (sourceTrack.Name is not { } boneName ||
                         !skeletonNodes.BoneIndicesByExactName.TryGetValue(boneName, out var bone) ||
                         (uint)bone >= (uint)skeletonNodes.AnimatedBoneNodeIndices.Length)
@@ -851,13 +931,15 @@ public static class Gr2ModelBuilder
                     var times = hasTranslation || hasRotation || isRoot
                         ? context.SampleTimes(sourceClip)
                         : null;
+                    if (times is not null) context.ReserveAnimation(512L + 256L * times.Length);
+                    if (hasScaleShear) context.ReserveAnimation(512L + 272L * sourceTrack.ScaleShearCurve.Knots.Length);
                     var translations = hasTranslation
                         ? SampleTranslations(
-                            sourceTrack.PositionCurve, times!, sourceClip.Duration)
+                            sourceTrack.PositionCurve, times!, sourceClip.Duration, context.CancellationToken)
                         : null;
                     var rotations = hasRotation
                         ? SampleRotations(
-                            sourceTrack.OrientationCurve, times!, sourceClip.Duration)
+                            sourceTrack.OrientationCurve, times!, sourceClip.Duration, context.CancellationToken)
                         : null;
 
                     ModelBoneTrack? legacyTrack = null;
@@ -901,10 +983,10 @@ public static class Gr2ModelBuilder
                             if (!hasCorrection)
                             {
                                 if (legacyError is not null) throw Invalid(sourceClip, legacyError);
-                                context.Document.RequiresLegacyBindExport = true;
+                                context.RequiresLegacyBindExport = true;
                                 const string limitation = "A Granny root placement has no usable affine correction; only its historical projected animation can be exported.";
-                                if (!context.Document.NativePreviewLimitations.Contains(limitation))
-                                    context.Document.NativePreviewLimitations.Add(limitation);
+                                if (!context.NativePreviewLimitations.Contains(limitation))
+                                    context.NativePreviewLimitations.Add(limitation);
                                 correction = Matrix4x4.Identity;
                                 translations = legacyTrack?.Translations?.ToArray();
                                 rotations = legacyTrack?.Rotations?.ToArray();
@@ -966,7 +1048,7 @@ public static class Gr2ModelBuilder
                         animation.MatrixTracks.Add(BuildMatrixTrack(
                             sourceClip,
                             sourceTrack.ScaleShearCurve,
-                            matrixNode));
+                            matrixNode, context.CancellationToken));
                     }
                 }
             }
@@ -1022,13 +1104,18 @@ public static class Gr2ModelBuilder
         tracks.Add(legacy);
     }
 
+    /// <summary>Samples the existing source translation curve on its established shared capture times.</summary>
+    /// <param name="curve">The supported source curve.</param><param name="times">Unchanged prepared sample times.</param>
+    /// <param name="duration">The original clip duration.</param><param name="cancellationToken">Cancels per sample.</param>
+    /// <returns>Owned translation keys without new interpolation or rebasing.</returns>
     private static Vector3[] SampleTranslations(
-        Gr2AnimationCurve curve, float[] times, float duration)
+        Gr2AnimationCurve curve, float[] times, float duration, CancellationToken cancellationToken)
     {
         var values = new Vector3[times.Length];
         Span<float> sample = stackalloc float[3];
         for (var index = 0; index < values.Length; index++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!curve.TryEvaluate(times[index], sample, duration: duration))
             {
                 throw Invalid(curve, "non-empty position curve did not evaluate");
@@ -1040,13 +1127,18 @@ public static class Gr2ModelBuilder
         return values;
     }
 
+    /// <summary>Samples source rotations with the existing normalization and sign-continuity policy.</summary>
+    /// <param name="curve">The supported source curve.</param><param name="times">Unchanged prepared sample times.</param>
+    /// <param name="duration">The source clip duration.</param><param name="cancellationToken">Cancels per sample.</param>
+    /// <returns>Owned normalized rotation keys.</returns>
     private static Quaternion[] SampleRotations(
-        Gr2AnimationCurve curve, float[] times, float duration)
+        Gr2AnimationCurve curve, float[] times, float duration, CancellationToken cancellationToken)
     {
         var values = new Quaternion[times.Length];
         Span<float> sample = stackalloc float[4];
         for (var index = 0; index < values.Length; index++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!curve.TryEvaluate(times[index], sample, duration: duration))
             {
                 throw Invalid(curve, "non-empty orientation curve did not evaluate");
@@ -1081,8 +1173,18 @@ public static class Gr2ModelBuilder
     internal static ModelMatrixTrack BuildMatrixTrack(
         Gr2AnimationClip clip,
         Gr2AnimationCurve curve,
-        int node)
+        int node) => BuildMatrixTrack(clip, curve, node, CancellationToken.None);
+
+    /// <summary>Copies original scale/shear controls under cancellation without changing degree or endpoint interpretation.</summary>
+    /// <param name="clip">The original clip supplying the quadratic terminal interval.</param>
+    /// <param name="curve">The parsed nine-component matrix curve.</param>
+    /// <param name="node">The original matrix-child target.</param>
+    /// <param name="cancellationToken">Cancels control copying before publication.</param>
+    /// <returns>The same matrix track used by the existing compatibility path.</returns>
+    private static ModelMatrixTrack BuildMatrixTrack(Gr2AnimationClip clip, Gr2AnimationCurve curve,
+        int node, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var interpolation = curve.Degree switch
         {
             0 => ModelKeyframeInterpolation.StepNext,
@@ -1106,6 +1208,7 @@ public static class Gr2ModelBuilder
         var matrices = new Matrix4x4[times.Length];
         for (var index = 0; index < matrices.Length; index++)
         {
+            if ((index & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
             var control = controls.Slice(index * 9, 9);
             matrices[index] = new Matrix4x4(
                 control[0], control[1], control[2], 0,
@@ -1461,14 +1564,21 @@ public static class Gr2ModelBuilder
         return new InvalidDataException($"{source.Source}: {detail}.");
     }
 
+    /// <summary>Owns transient source caches and output lists only until their completed buffers are frozen.</summary>
+    /// <param name="tree">Borrowed model type tree.</param><param name="externalTexture">Original external-first art resolver.</param>
+    /// <param name="proprietaryTexture">Original game-specific fallback decoder.</param>
+    /// <param name="sourceAnimations">Borrowed explicit semantic clips.</param><param name="cancellationToken">Preparation lifetime.</param>
     private sealed class BuildContext(
         Gr2TypeTree tree,
-        LegacyModelDocument document,
         Func<string, ModelTexture?>? externalTexture,
         Func<Gr2Object, string, ModelTexture?>? proprietaryTexture,
         IReadOnlyList<Gr2AnimationClip>? sourceAnimations, CancellationToken cancellationToken)
     {
         private const int MaximumAnimationIntervals = 1_000_000;
+        private const long MaximumPreparedBytes = 512L * 1024 * 1024;
+        private long geometryBytes;
+        private long animationBytes;
+        private long imageBytes;
         private readonly HashSet<string> animationNames = new(StringComparer.Ordinal);
 
         private readonly Dictionary<Gr2AnimationClip, ModelSkeletalAnimation> animations = [];
@@ -1478,13 +1588,93 @@ public static class Gr2ModelBuilder
         private readonly HashSet<string> nodeNames = new(StringComparer.Ordinal);
         private readonly Dictionary<Gr2Address, int?> textures = [];
 
+        /// <summary>Gets the borrowed source tree retained only by this transient context.</summary>
         public Gr2TypeTree Tree { get; } = tree;
 
-        public LegacyModelDocument Document { get; } = document;
+        /// <summary>Gets exclusively owned nodes in global construction order.</summary>
+        public List<ModelNode> Nodes { get; } = [];
+        /// <summary>Gets owned global skin palettes.</summary>
+        public List<ModelSkin> Skins { get; } = [];
+        /// <summary>Gets owned material-group geometry.</summary>
+        public List<ModelMesh> Meshes { get; } = [];
+        /// <summary>Gets existing interpreted surface values.</summary>
+        public List<RenderMaterial> Materials { get; } = [];
+        /// <summary>Gets source-independent encoded image snapshots.</summary>
+        public List<ModelTexture> Textures { get; } = [];
+        /// <summary>Gets completed scene root definitions.</summary>
+        public List<ModelScene> Scenes { get; } = [];
+        /// <summary>Gets prepared native and compatibility channels.</summary>
+        public List<ModelSkeletalAnimation> SkeletalAnimations { get; } = [];
+        /// <summary>Gets existing immutable source diagnostic rows.</summary>
+        public List<SceneDiagnostic> Diagnostics { get; } = [];
+        /// <summary>Gets or sets existing source compatibility metadata.</summary>
+        public string? ExtrasJson { get; set; }
+        /// <summary>Gets or sets whether unresolved binds require historical export.</summary>
+        public bool RequiresLegacyBindExport { get; set; }
+        /// <summary>Gets deduplicated explicit native limitations.</summary>
+        public List<string> NativePreviewLimitations { get; } = [];
+        /// <summary>Gets the caller's preparation lifetime.</summary>
+        public CancellationToken CancellationToken { get; } = cancellationToken;
 
+        /// <summary>Gets borrowed explicit clips, never retained by the returned prepared model.</summary>
         public IReadOnlyList<Gr2AnimationClip> SourceAnimations { get; } =
             sourceAnimations ?? [];
 
+        /// <summary>Rejects excessive derived entry counts without changing source layout interpretation.</summary>
+        /// <param name="count">The proposed entry count.</param><param name="kind">The bounded preparation category.</param>
+        public void AdmitEntries(int count, string kind)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (count < 0 || count > 65_536)
+                throw new NotSupportedException($"Granny 2 {kind} exceed the 65,536-entry preparation limit.");
+        }
+
+        /// <summary>Reserves conservative aggregate geometry, hierarchy and compatibility-copy work before allocation.</summary>
+        /// <param name="bytes">Additional derived bytes, including the owned and future copied buffers.</param>
+        public void ReserveGeometry(long bytes) => Reserve(ref geometryBytes, bytes, "geometry");
+
+        /// <summary>Reserves aggregate sample, matrix and channel-copy work before allocating derived animation arrays.</summary>
+        /// <param name="bytes">Additional derived animation bytes.</param>
+        public void ReserveAnimation(long bytes) => Reserve(ref animationBytes, bytes, "animation");
+
+        /// <summary>Reserves independent encoded-image copies before copying decoder or resolver output.</summary>
+        /// <param name="bytes">Additional encoded image ownership and copy allowance.</param>
+        private void ReserveImages(long bytes) => Reserve(ref imageBytes, bytes, "images");
+
+        /// <summary>Applies one monotonic preparation estimate without silently truncating derived output.</summary>
+        /// <param name="total">The current category estimate.</param><param name="bytes">The proposed addition.</param>
+        /// <param name="kind">The category reported if its budget is exceeded.</param>
+        private void Reserve(ref long total, long bytes, string kind)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (bytes < 0 || bytes > MaximumPreparedBytes - total)
+                throw new NotSupportedException($"Granny 2 prepared {kind} exceed the 512 MiB working estimate.");
+            total += bytes;
+        }
+
+        /// <summary>Bounds built-in decoded pixel preparation against existing image ownership and the decoder's own limit.</summary>
+        /// <returns>The remaining positive decoded-pixel allowance.</returns>
+        /// <remarks>Caller-supplied decoder and resolver allocations remain their own responsibility.</remarks>
+        private long AvailableDecodedImageBytes()
+        {
+            var remaining = MaximumPreparedBytes - imageBytes;
+            if (remaining <= 0) throw new NotSupportedException("Granny 2 prepared images have exhausted their working estimate.");
+            return Math.Min(remaining, Gr2TextureDecoder.DefaultMaximumDecodedBytes);
+        }
+
+        /// <summary>Applies the existing material-index and UV-bound wrap policy after every model binding is complete.</summary>
+        public void CompleteWrap()
+        {
+            var repeat = ModelTextureWrapPolicy.Evaluate(Materials.Count,
+                Meshes.SelectMany(static mesh => mesh.Primitives).Select(static primitive =>
+                    (primitive.MaterialIndex, primitive.Vertices.Select(static vertex => vertex.TexCoord))),
+                cancellationToken);
+            for (var index = 0; index < Materials.Count; index++) Materials[index].RepeatTexture = repeat[index];
+        }
+
+        /// <summary>Reuses one prepared clip per original semantic source object and preserves naming order.</summary>
+        /// <param name="source">The borrowed original semantic clip.</param>
+        /// <returns>The owned output channel container.</returns>
         public ModelSkeletalAnimation GetAnimation(Gr2AnimationClip source)
         {
             if (animations.TryGetValue(source, out var cached))
@@ -1492,16 +1682,21 @@ public static class Gr2ModelBuilder
                 return cached;
             }
 
+            AdmitEntries(animations.Count + 1, "prepared animations");
+            ReserveAnimation(1024);
             var animation = new ModelSkeletalAnimation
             {
                 Name = AnimationName(source.Name),
                 Duration = source.Duration
             };
             animations.Add(source, animation);
-            Document.SkeletalAnimations.Add(animation);
+            SkeletalAnimations.Add(animation);
             return animation;
         }
 
+        /// <summary>Prepares and caches the existing strictly increasing clip sample schedule.</summary>
+        /// <param name="source">Original duration and time-step values.</param>
+        /// <returns>Owned sample times shared read-only by prepared channels.</returns>
         public float[] SampleTimes(Gr2AnimationClip source)
         {
             if (animationTimes.TryGetValue(source, out var cached))
@@ -1511,6 +1706,7 @@ public static class Gr2ModelBuilder
 
             if (source.Duration == 0)
             {
+                ReserveAnimation(16);
                 cached = [0f];
             }
             else
@@ -1524,9 +1720,11 @@ public static class Gr2ModelBuilder
                 }
 
                 var intervals = checked((int)intervalsDouble);
+                ReserveAnimation(16L * (intervals + 1));
                 var times = new List<float>(intervals + 1) { 0f };
                 for (var index = 1; index < intervals; index++)
                 {
+                    if ((index & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
                     var time = (float)(index * (double)source.TimeStep);
                     if (time > times[^1] && time < source.Duration)
                     {
@@ -1546,6 +1744,9 @@ public static class Gr2ModelBuilder
             return cached;
         }
 
+        /// <summary>Preserves existing sanitized clip labels and deterministic numeric suffixes.</summary>
+        /// <param name="requested">The original clip label.</param>
+        /// <returns>The unchanged unique naming policy result.</returns>
         private string AnimationName(string? requested)
         {
             var stem = string.IsNullOrWhiteSpace(requested)
@@ -1574,8 +1775,12 @@ public static class Gr2ModelBuilder
                 $"Could not allocate a unique animation name for {stem}.");
         }
 
+        /// <summary>Preserves unique node labels in global construction order.</summary>
+        /// <param name="requested">The original requested label.</param>
+        /// <returns>The original label or its existing numeric suffix.</returns>
         public string NodeName(string requested)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var stem = string.IsNullOrWhiteSpace(requested) ? "node" : requested;
             if (nodeNames.Add(stem))
             {
@@ -1594,6 +1799,9 @@ public static class Gr2ModelBuilder
             throw new InvalidOperationException($"Could not allocate a unique node name for {stem}.");
         }
 
+        /// <summary>Resolves one original material address using unchanged map traversal and texture-alpha rules.</summary>
+        /// <param name="material">Borrowed reflected source material.</param>
+        /// <returns>The stable global interpreted material index.</returns>
         public int MaterialIndex(Gr2Object material)
         {
             if (materials.TryGetValue(material.Address, out var cached))
@@ -1601,6 +1809,9 @@ public static class Gr2ModelBuilder
                 return cached;
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
+            AdmitEntries(materials.Count + 1, "materials");
+            ReserveGeometry(512);
             var textureObject = ResolveTextureObject(material, []);
             var textureIndex = textureObject is null ? null : TextureIndex(textureObject);
             var materialName = ReadString(material, "Name");
@@ -1618,7 +1829,7 @@ public static class Gr2ModelBuilder
             };
             if (textureIndex is { } index)
             {
-                var texture = Document.Textures[index];
+                var texture = Textures[index];
                 if (texture.HasSoftAlpha)
                 {
                     render.AlphaMode = ModelAlphaMode.Blend;
@@ -1633,8 +1844,8 @@ public static class Gr2ModelBuilder
                 }
             }
 
-            var result = Document.Materials.Count;
-            Document.Materials.Add(render);
+            var result = Materials.Count;
+            Materials.Add(render);
             materials.Add(material.Address, result);
             return result;
         }
@@ -1651,6 +1862,7 @@ public static class Gr2ModelBuilder
                 return cached;
             }
 
+            AdmitEntries(textures.Count + 1, "texture slots");
             var ordinal = textures.Count;
             var fallback = $"texture{ordinal}";
             var sourceName = ReadString(textureObject, "FromFileName");
@@ -1658,19 +1870,28 @@ public static class Gr2ModelBuilder
                 ? externalTexture?.Invoke(sourceName)
                 : null;
             decoded ??= proprietaryTexture?.Invoke(textureObject, fallback);
-            decoded ??= Gr2TextureDecoder.Decode(textureObject, fallback, cancellationToken: cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            decoded ??= Gr2TextureDecoder.Decode(textureObject, fallback,
+                maximumDecodedBytes: AvailableDecodedImageBytes(), cancellationToken: cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             int? result = null;
             if (decoded is not null)
             {
-                result = Document.Textures.Count;
-                Document.Textures.Add(decoded);
+                result = Textures.Count;
+                long encodedBytes = decoded.PngBytes.LongLength;
+                foreach (var mip in decoded.MipLevels)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    encodedBytes = checked(encodedBytes + mip.ByteLength);
+                }
+                ReserveImages(checked(3L * encodedBytes + 64L * decoded.MipLevels.Count));
+                Textures.Add(GrannyPreparationCopy.Texture(decoded));
             }
             else
             {
                 object subformat = DocumentText.Resource("SceneDiagnostics.Unknown");
                 if (FindMember(textureObject, "SubFormat") is { } member) subformat = member.ReadInt32();
-                Document.Diagnostics.Add(new SceneDiagnostic("granny.texture.unsupported-encoding",
+                Diagnostics.Add(new SceneDiagnostic("granny.texture.unsupported-encoding",
                     DocumentText.Resource("SceneDiagnostics.TextureUnavailable",
                         DocumentText.Raw(string.IsNullOrWhiteSpace(sourceName) ? fallback : sourceName),
                         DocumentText.Resource("SceneDiagnostics.Encoding", DocumentText.Raw("Granny 2"),
@@ -1681,14 +1902,19 @@ public static class Gr2ModelBuilder
             return result;
         }
 
+        /// <summary>Traverses existing diffuse map bindings with exact-address reuse and cycle suppression.</summary>
+        /// <param name="material">Borrowed original material node.</param><param name="active">Current traversal addresses.</param>
+        /// <returns>The borrowed selected texture object, or null under existing absent/cyclic-map rules.</returns>
         private Gr2Object? ResolveTextureObject(
             Gr2Object material, HashSet<Gr2Address> active)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (materialTextures.TryGetValue(material.Address, out var cached))
             {
                 return cached;
             }
 
+            AdmitEntries(active.Count + 1, "nested material maps");
             if (!active.Add(material.Address))
             {
                 return null;
@@ -1712,6 +1938,7 @@ public static class Gr2ModelBuilder
                 var maps = mapsMember.ReadObjects();
                 for (var index = 0; index < maps.Count; index++)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var mapBinding = maps[index];
                     var usage = mapBinding is null ? null : ReadString(mapBinding, "Usage");
                     var baseColor = string.Equals(

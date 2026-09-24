@@ -62,7 +62,7 @@ public static class GrannyModelLoader
                 animationPath, cancellationToken), HasAnimationChannels, cancellationToken);
     }
 
-    /// <summary>Prepares Granny 1 directly for Shared while retaining the existing Granny 2 adapter.</summary>
+    /// <summary>Prepares both Granny generations directly for Shared through their existing source interpretation.</summary>
     /// <param name="modelPath">The exact model source; format detection still follows its bytes.</param>
     /// <param name="textureLibrary">Borrowed source art resolver, or null to create the existing install-root resolver.</param>
     /// <param name="animateOwnAnimation">Whether Granny 1 uses its self-contained clip.</param>
@@ -86,8 +86,11 @@ public static class GrannyModelLoader
                 textureName => textureLibrary.Resolve(modelPath, textureName), animateOwnAnimation,
                 Path.GetFullPath(modelPath), animationPath is null ? null : Path.GetFullPath(animationPath),
                 cancellationToken),
-            (model, animation) => PrepareLegacy(BuildGranny2(model, animation, modelPath,
-                textureLibrary, animationPath, cancellationToken)),
+            (model, animation) => AweMultitool.Core.Formats.Mesh.Sources.Gr2ModelAppearanceBuilder.Prepare(model, animation,
+                Path.GetFileNameWithoutExtension(modelPath),
+                textureName => textureLibrary.Resolve(modelPath, textureName, false),
+                Path.GetFullPath(modelPath), animationPath is null ? null : Path.GetFullPath(animationPath),
+                cancellationToken),
             HasPreparedAnimationChannels, cancellationToken);
     }
 
@@ -160,12 +163,6 @@ public static class GrannyModelLoader
         : Gr2ModelBuilder.Build(model, animation, Path.GetFileNameWithoutExtension(path),
             name => textures.Resolve(path, name, false), sourceIdentity: Path.GetFullPath(path),
             animationSourceIdentity: Path.GetFullPath(animationPath!), cancellationToken: cancellationToken);
-
-    /// <summary>Retains the longest existing skeletal TRS or matrix track count for legacy preview details.</summary>
-    private static ModelPreviewPreparation? PrepareLegacy(LegacyModelDocument? document) => document is null ? null
-        : new ModelPreviewPreparation(document, document.SkeletalAnimations.SelectMany(clip =>
-            clip.Tracks.Select(track => track.Times.Count).Concat(clip.MatrixTracks.Select(track => track.Times.Count)))
-            .DefaultIfEmpty(1).Max());
 
     /// <summary>Reports selected animation channels from either direct Shared or retained legacy preparation.</summary>
     private static bool HasPreparedAnimationChannels(ModelPreviewPreparation prepared) => prepared.SharedScene is { } scene

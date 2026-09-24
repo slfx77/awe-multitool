@@ -70,29 +70,13 @@ internal sealed class GrnPreparedModel
         foreach (var node in Skeleton.Nodes)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var copy = new ModelNode
-            {
-                Name = node.Name, Transform = node.Transform, LocalTrs = node.LocalTrs,
-                LegacyExportTransform = node.LegacyExportTransform, MeshIndex = node.MeshIndex, SkinIndex = node.SkinIndex,
-                Billboard = node.Billboard, Sky = node.Sky, Flipbook = node.Flipbook
-            };
-            copy.ChildNodeIndices.AddRange(node.ChildNodeIndices);
-            document.Nodes.Add(copy);
+            document.Nodes.Add(GrannyPreparationCopy.Node(node));
         }
-        var skin = Skeleton.Skin;
-        document.Skins.Add(new ModelSkin
-        {
-            Name = skin.Name, JointNodeIndices = (int[])skin.JointNodeIndices.Clone(),
-            InverseBindMatrices = (System.Numerics.Matrix4x4[])skin.InverseBindMatrices.Clone(),
-            LegacyExportInverseBindMatrices = skin.LegacyExportInverseBindMatrices is { } legacy
-                ? (System.Numerics.Matrix4x4[])legacy.Clone() : null,
-            JointNames = skin.JointNames is null ? null : Array.AsReadOnly(skin.JointNames.ToArray()),
-            SkeletonRootNodeIndex = skin.SkeletonRootNodeIndex
-        });
+        document.Skins.Add(GrannyPreparationCopy.Skin(Skeleton.Skin));
         foreach (var texture in Materials.Textures)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            document.Textures.Add(GrnMaterialPreparation.CopyTexture(texture));
+            document.Textures.Add(GrannyPreparationCopy.Texture(texture));
         }
         for (var index = 0; index < Materials.Materials.Count; index++)
         {
@@ -141,48 +125,11 @@ internal sealed class GrnPreparedModel
         scene.RootNodeIndices.Add(document.Nodes.Count - 1);
         scene.RootNodeIndices.AddRange(meshNodes);
         document.Scenes.Add(scene);
-        if (Animation.Animation is { } animation) document.SkeletalAnimations.Add(CopyAnimation(animation, cancellationToken));
+        if (Animation.Animation is { } animation) document.SkeletalAnimations.Add(GrannyPreparationCopy.Animation(animation, cancellationToken));
         document.NativePreviewLimitations.AddRange(Animation.Limitations);
         document.RecomputeTriangleCount();
         cancellationToken.ThrowIfCancellationRequested();
         return document;
     }
 
-    /// <summary>Copies mutable clip containers and keys while preserving independent TRS and full-matrix channels.</summary>
-    /// <param name="source">Prepared channels that must remain unchanged for native composition.</param>
-    /// <param name="cancellationToken">Cancels between channel copies.</param>
-    /// <returns>An independent legacy clip with identical interpolation and compatibility metadata.</returns>
-    private static ModelSkeletalAnimation CopyAnimation(ModelSkeletalAnimation source, CancellationToken cancellationToken)
-    {
-        var result = new ModelSkeletalAnimation { Name = source.Name, Duration = source.Duration,
-            LegacyExportError = source.LegacyExportError };
-        foreach (var track in source.Tracks)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            result.Tracks.Add(CopyTrack(track));
-        }
-        result.TransformBases.AddRange(source.TransformBases);
-        if (source.LegacyExportTracks is { } legacy)
-        {
-            result.LegacyExportTracks = [];
-            foreach (var track in legacy)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                result.LegacyExportTracks.Add(CopyTrack(track));
-            }
-        }
-        foreach (var track in source.MatrixTracks)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            result.MatrixTracks.Add(new ModelMatrixTrack(track.NodeIndex, track.Times.ToArray(), track.Matrices.ToArray(),
-                track.Interpolation, track.CurveDurationSeconds));
-        }
-        return result;
-    }
-
-    /// <summary>Copies independent transform key arrays without resampling or changing their source times.</summary>
-    /// <param name="track">The borrowed prepared channel.</param>
-    /// <returns>An independent channel preserving absent components.</returns>
-    private static ModelBoneTrack CopyTrack(ModelBoneTrack track) => new(track.NodeIndex, track.Times.ToArray(),
-        track.Translations?.ToArray(), track.Rotations?.ToArray(), track.Scales?.ToArray());
 }

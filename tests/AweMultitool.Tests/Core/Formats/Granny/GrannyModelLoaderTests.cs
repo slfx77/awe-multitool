@@ -44,7 +44,7 @@ public sealed class GrannyModelLoaderTests(TestPaths paths)
             "The Jimmy base and scratch files are not staged.");
         var textures = new GrannyTextureLibrary(build.InstalledDir);
 
-        var info = GrannyModelLoader.Inspect(path);
+        var info = GrannyModelLoader.Inspect(path, TestContext.Current.CancellationToken);
         Assert.False(info.IsGranny2);
         Assert.True(info.HasModel);
         Assert.True(info.HasOwnAnimation);
@@ -71,8 +71,8 @@ public sealed class GrannyModelLoaderTests(TestPaths paths)
             "The biologist model and animation are not staged.");
         var textures = new GrannyTextureLibrary(build.InstalledDir);
 
-        var modelInfo = GrannyModelLoader.Inspect(modelPath);
-        var animationInfo = GrannyModelLoader.Inspect(animationPath);
+        var modelInfo = GrannyModelLoader.Inspect(modelPath, TestContext.Current.CancellationToken);
+        var animationInfo = GrannyModelLoader.Inspect(animationPath, TestContext.Current.CancellationToken);
         Assert.True(modelInfo.IsGranny2);
         Assert.True(modelInfo.HasModel);
         Assert.True(animationInfo.IsGranny2);
@@ -110,7 +110,7 @@ public sealed class GrannyModelLoaderTests(TestPaths paths)
             foreach (var path in build.Grn1Files)
             {
                 var watch = Stopwatch.StartNew();
-                var info = GrannyModelLoader.Inspect(path);
+                var info = GrannyModelLoader.Inspect(path, TestContext.Current.CancellationToken);
                 watch.Stop();
                 scanTime += watch.Elapsed;
                 inspected++;
@@ -131,7 +131,7 @@ public sealed class GrannyModelLoaderTests(TestPaths paths)
             foreach (var path in build.Gr2Files)
             {
                 var watch = Stopwatch.StartNew();
-                var info = GrannyModelLoader.Inspect(path);
+                var info = GrannyModelLoader.Inspect(path, TestContext.Current.CancellationToken);
                 watch.Stop();
                 scanTime += watch.Elapsed;
                 inspected++;

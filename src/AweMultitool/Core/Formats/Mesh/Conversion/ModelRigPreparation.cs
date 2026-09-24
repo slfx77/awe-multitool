@@ -18,12 +18,19 @@ internal static class ModelRigPreparation
     /// <param name="source">Prepared skin values, including optional source names distinct from presentation node names.</param>
     /// <param name="cancellationToken">Cancellation checked before and after owned palette construction.</param>
     /// <returns>An independently owned skin retaining exact joint-node and bind identities.</returns>
-    internal static SceneSkin Skin(ModelSkin source, CancellationToken cancellationToken)
+    internal static SceneSkin Skin(ModelSkin source, CancellationToken cancellationToken) => Skin(source, true, cancellationToken);
+
+    /// <summary>Copies source skin values with an explicit metadata policy for historical export compatibility.</summary>
+    /// <param name="source">Prepared complete palette, inverse binds and optional exact authored names.</param>
+    /// <param name="includeJointNames">Whether to carry source names into this representation.</param>
+    /// <param name="cancellationToken">Cancellation before and after owned palette construction.</param>
+    /// <returns>An independently owned skin retaining exact joint-node and bind identities.</returns>
+    internal static SceneSkin Skin(ModelSkin source, bool includeJointNames, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
         var result = new SceneSkin(source.Name, source.JointNodeIndices, source.InverseBindMatrices,
-            source.SkeletonRootNodeIndex, JointNames(source.JointNames, cancellationToken));
+            source.SkeletonRootNodeIndex, includeJointNames ? JointNames(source.JointNames, cancellationToken) : null);
         cancellationToken.ThrowIfCancellationRequested();
         return result;
     }

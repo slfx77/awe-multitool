@@ -1,12 +1,9 @@
-using System.Numerics;
 using System.Text;
-using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Models;
-using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.WinUI.Images;
 
@@ -20,10 +17,9 @@ namespace AweMultitool;
 /// preparations exceeding the bounded identity profile retain session-only caching.</remarks>
 internal sealed class ModelThumbnailSource : IAsyncDisposable
 {
-    private const long Mebibyte = 1024L * 1024;
     private const int MaximumPixels = 2048;
     /// <summary>Versions application import, default-scene selection, framing and fixed appearance; shared capture versions renderer pixels.</summary>
-    private const string Recipe = "awt-native-model-thumbnail-explicit-first-clip-idle-face-native-metadata-omt-reads-default-scene-v12";
+    private const string Recipe = "awt-native-model-thumbnail-shared-face-gr2-profile-default-scene-v13";
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
     private readonly string _root;
     private readonly BrowserSnapshot? _snapshot;
@@ -103,11 +99,11 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 return new ThumbnailContent(null, messages);
             }
             var key = CreateKey(request, prepared, sceneIndex, pixels);
-            GrnPortraitBinding? portrait = null;
-            if (prepared.IdleBinding is not null)
-                portrait = prepared.Model.Document is { } model
-                    ? GrnPortraitBinding.TryCreate(model, scene) : GrnPortraitBinding.TryCreate(scene);
-            var capture = CreateCaptureRequest(pixels, scene, prepared.Animation, portrait);
+            var portrait = ModelPortraitBinding.TryCreate(scene, token);
+            if (prepared.Animation is { } animation && (animation.ClipCount != scene.Animations.Count ||
+                (uint)animation.ClipIndex >= (uint)scene.Animations.Count || scene.Animations[animation.ClipIndex].Name != animation.Name))
+                throw new InvalidDataException("The thumbnail animation selection does not match its prepared scene.");
+            var capture = ModelPortraitCapture.CreateRequest(pixels, pixels, scene, prepared.Animation?.ClipIndex, portrait);
             var image = await _producer.GetAsync(key, captureToken => AcquireAsync(scene, sceneIndex, captureToken), capture, token)
                 .ConfigureAwait(false);
             return new ThumbnailContent(image, PoseMessages(prepared, portrait is not null)
@@ -167,52 +163,6 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         }
     }
 
-    /// <summary>Creates transparent artwork at the selected first clip or rest, with a verified face region when available.</summary>
-    /// <param name="pixels">The admitted square output edge.</param>
-    /// <param name="scene">The exact normalized document used by the capture and optional anatomical binding.</param>
-    /// <param name="animation">The exact first clip selected by the prepared source, independently of verified idle provenance.</param>
-    /// <param name="portrait">An optional source-resolved facial and shoulder binding for that exact scene.</param>
-    /// <returns>The complete versioned pixel recipe, with explicit native payload limits.</returns>
-    private static NativeSceneCaptureRequest CreateCaptureRequest(int pixels, ModelDocument scene, ModelThumbnailAnimation? animation,
-        GrnPortraitBinding? portrait)
-    {
-        if (animation is not null && (animation.ClipCount != scene.Animations.Count ||
-            (uint)animation.ClipIndex >= (uint)scene.Animations.Count || scene.Animations[animation.ClipIndex].Name != animation.Name))
-            throw new InvalidDataException("The thumbnail animation selection does not match its prepared scene.");
-        (PortraitRegion Region, Vector3 Facing, Vector3 Up)? measured = null;
-        var appearance = new NativeSceneAppearance(new CameraPose(new(0, 0, -5), Vector3.UnitZ, Vector3.UnitY),
-            CameraLens.Orthographic(2, .01f, 100), new Vector3(.04f), Vector3.UnitY, 1, Vector3.One);
-        return new NativeSceneCaptureRequest(pixels, pixels, appearance)
-        {
-            BackgroundAlpha = 0,
-            ClipIndex = animation?.ClipIndex,
-            TimeSeconds = 0,
-            LoopClip = false,
-            MeasureBounds = portrait is null ? null : (pose, token) =>
-            {
-                measured = portrait.MeasureFrame(pose, token);
-                return new ScenePresentationWorkspace(scene, pose.SceneIndex, token).MeasurePreviewBounds(pose, token);
-            },
-            FrameCamera = (bounds, aspect) => measured is { } region
-                ? PortraitFraming.Create(bounds ?? throw new InvalidDataException("The actor has no frameable geometry."),
-                    region.Facing, region.Up, aspect, .01, region.Region)
-                : FrameFullModel(bounds, aspect),
-            Preparation = new NativeScenePreparationOptions(256 * Mebibyte, 16 * (int)Mebibyte, 256 * Mebibyte),
-            Limits = new NativeSceneLimits(256 * (ulong)Mebibyte, 512 * (ulong)Mebibyte, 32 * (ulong)Mebibyte),
-            MaximumTargetBytes = 32 * Mebibyte,
-            MaximumReadbackBytes = 64 * Mebibyte
-        };
-    }
-
-    /// <summary>Uses the shared portrait camera's full-model fallback over the sampled pose without inventing a face anchor.</summary>
-    /// <param name="bounds">The actual selected-pose framing bounds produced by native capture.</param>
-    /// <param name="aspect">The physical output aspect ratio.</param>
-    /// <returns>A Y-up orthographic isometric camera facing the model's explicit -Z front.</returns>
-    /// <exception cref="InvalidDataException">No frameable indexed geometry remains.</exception>
-    private static CameraFrame FrameFullModel(Bounds3? bounds, float aspect) =>
-        PortraitFraming.Create(bounds ?? throw new InvalidDataException("The native model has no frameable indexed geometry."),
-            -Vector3.UnitZ, Vector3.UnitY, aspect, .01, region: null);
-
     /// <summary>Publishes the actual sampled pose and crop with the pixels, including bounded live-localizable registration evidence.</summary>
     /// <param name="prepared">The source reads and idle outcome represented by the cache identity.</param>
     /// <param name="portrait">Whether the native capture uses the resolved facial region.</param>
@@ -244,7 +194,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 ModelSource.Granny2 => AweMultitool.Core.Formats.Mesh.Sources.Gr2ModelAppearanceBuilder.Profile,
                 _ => ""
             },
-            "time:0;transparent;light:+Y,1;ambient:1;selected:first-source-clip;registered-idle:facial-axes-and-region;fallback:front:-Z,up:+Y,full-model"];
+            "time:0;transparent;light:+Y,1;ambient:1;selected:first-source-clip;anatomy:gr1-authored-or-gr2-winthorp-v1;fallback:front:-Z,up:+Y,full-model"];
         try
         {
             long length = 128;

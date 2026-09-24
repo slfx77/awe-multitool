@@ -17,8 +17,6 @@ internal sealed class GrnPortraitBinding
         "Bip01 L Clavicle", "Bip01 R Clavicle", "Bip01 L UpperArm", "Bip01 R UpperArm"
     ];
 
-    private readonly ModelDocument _scene;
-    private readonly Dictionary<string, int> _joints;
 
     /// <summary>Retains privately resolved semantic indices and their exact immutable scene.</summary>
     /// <param name="scene">The normalized document whose indices are used by this binding.</param>
@@ -26,14 +24,16 @@ internal sealed class GrnPortraitBinding
     /// <param name="regionNodes">Privately owned facial/head and selected shoulder joint indices used for framing.</param>
     private GrnPortraitBinding(ModelDocument scene, Dictionary<string, int> joints, int[] regionNodes)
     {
-        _scene = scene;
-        _joints = joints;
-        RegionNodeIndices = Array.AsReadOnly(regionNodes);
+        Anatomy = new PortraitAnatomyBinding(scene, joints["Bip01 Head"], joints["left-eyelid01"],
+            joints["right-eyelid"], joints["upper-lip"], joints["lower-lip"], regionNodes);
     }
 
     /// <summary>Gets exact facial/head and shoulder identities used to size the crop, excluding extended hair branches.</summary>
     /// <remarks>Hair remains in the rendered scene and full-depth bounds; long tips may extend beyond the face-centered crop.</remarks>
-    internal IReadOnlyCollection<int> RegionNodeIndices { get; }
+    internal IReadOnlyCollection<int> RegionNodeIndices => Anatomy.RegionNodeIndices;
+
+    /// <summary>Gets the shared posed measurement implementation after source-specific anatomy admission.</summary>
+    internal PortraitAnatomyBinding Anatomy { get; }
 
     /// <summary>Resolves available anatomical metadata after verifying model-to-scene joint and hierarchy correspondence.</summary>
     /// <param name="model">The original Granny model retaining authored names parallel to its skin palette.</param>
@@ -145,27 +145,7 @@ internal sealed class GrnPortraitBinding
     /// <exception cref="InvalidOperationException">The pose has not been evaluated.</exception>
     /// <exception cref="InvalidDataException">Anatomical axes are degenerate or point inward relative to the head anchor.</exception>
     internal (PortraitRegion Region, Vector3 Facing, Vector3 Up) MeasureFrame(ScenePoseWorkspace pose,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(pose);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!ReferenceEquals(pose.Document, _scene))
-            throw new ArgumentException("The portrait binding belongs to another source document.", nameof(pose));
-        if (!pose.HasPose) throw new InvalidOperationException("Portrait measurement requires a published pose.");
-        var world = pose.WorldMatrices.Span;
-        var left = world[_joints["left-eyelid01"]].Translation;
-        var right = world[_joints["right-eyelid"]].Translation;
-        var eyes = left * 0.5f + right * 0.5f;
-        var lips = world[_joints["upper-lip"]].Translation * 0.5f +
-                   world[_joints["lower-lip"]].Translation * 0.5f;
-        var anchor = eyes * 0.5f + lips * 0.5f;
-        var up = Unit(eyes - lips);
-        var facing = Unit(Vector3.Cross(Unit(left - right), up));
-        var headToFace = Unit(anchor - world[_joints["Bip01 Head"]].Translation);
-        if (Vector3.Dot(facing, headToFace) <= 0)
-            throw new InvalidDataException("The authored portrait face axes point inward from the head.");
-        return (PortraitRegion.FromPose(pose, anchor, RegionNodeIndices, facing, up, cancellationToken), facing, up);
-    }
+        CancellationToken cancellationToken = default) => Anatomy.MeasureFrame(pose, cancellationToken);
 
     /// <summary>Verifies that the shared adapter preserved every index and hierarchy edge required by the source skin.</summary>
     /// <param name="model">The source model.</param><param name="scene">The candidate normalized scene.</param>
@@ -224,15 +204,4 @@ internal sealed class GrnPortraitBinding
         throw new InvalidDataException("The authored portrait joints have incompatible ancestry.");
     }
 
-    /// <summary>Normalizes finite nonzero semantic directions without overflowing intermediate float lengths.</summary>
-    /// <param name="value">A direction derived from posed authored anchors.</param>
-    /// <returns>A finite unit vector.</returns>
-    /// <exception cref="InvalidDataException">The direction is nonfinite or degenerate.</exception>
-    private static Vector3 Unit(Vector3 value)
-    {
-        var length = Math.Sqrt((double)value.X * value.X + (double)value.Y * value.Y + (double)value.Z * value.Z);
-        if (!double.IsFinite(length) || length <= 1e-8)
-            throw new InvalidDataException("The authored portrait anchors do not define a finite anatomical direction.");
-        return new Vector3((float)(value.X / length), (float)(value.Y / length), (float)(value.Z / length));
-    }
 }

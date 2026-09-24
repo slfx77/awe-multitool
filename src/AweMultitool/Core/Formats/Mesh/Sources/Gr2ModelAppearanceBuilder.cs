@@ -15,7 +15,7 @@ namespace AweMultitool.Core.Formats.Mesh.Sources;
 internal static class Gr2ModelAppearanceBuilder
 {
     /// <summary>Invalidates cached appearance when embedded texture decoding or material preparation changes.</summary>
-    internal const string Profile = "awt-gr2-appearance-bink-textures-v2";
+    internal const string Profile = "awt-gr2-appearance-bink-textures-v2-authored-palette-v1";
 
     /// <summary>Builds a native appearance from one borrowed model tree and optional semantic animation clips.</summary>
     /// <param name="model">The original parsed model, borrowed until preparation returns.</param>

@@ -155,7 +155,9 @@ internal static class ModelNeutralSceneAdapter
         }
 
         var nodes = document.Nodes.Select(node => ModelRigPreparation.Node(node, includePresentation)).ToArray();
-        var skins = document.Skins.Select(skin => ModelRigPreparation.Skin(skin, cancellationToken)).ToArray();
+        // GR2 authored names support native semantic binding without changing its historical GLB metadata.
+        var includeJointNames = !prepareForExport || document.SourceKind != ModelSourceKind.Granny2;
+        var skins = document.Skins.Select(skin => ModelRigPreparation.Skin(skin, includeJointNames, cancellationToken)).ToArray();
         var scenes = Scenes(document, prepareForExport, cancellationToken);
         var tracks = MorphTracks(document, meshes, out var durationSeconds, cancellationToken);
         var animations = ModelRigPreparation.SkeletalAnimations(document.SkeletalAnimations, prepareForExport, cancellationToken);

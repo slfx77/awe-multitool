@@ -14,6 +14,7 @@ namespace AweMultitool;
 ///     <see cref="NativeCaptureAdmission"/> preserves capture-specific capability requirements, and
 ///     <see cref="CaptureCameraPolicy"/> reproduces the viewer's cameras. All admitted clips are
 ///     blended through Shared at their independently looping times, like the existing capture viewer.
+///     Explicit portrait capture instead shares the gallery policy and samples only the first prepared clip or rest.
 /// </remarks>
 internal static class NativeCapture
 {
@@ -51,6 +52,33 @@ internal static class NativeCapture
                     pose.X, pose.Y, pose.Z, pose.Yaw, pose.Pitch, pose.Fov, bounds, frameAspect)
         };
 
+        return CaptureAsync(scene, scene.DefaultSceneIndex, request, outputPath, overwrite, cancellationToken);
+    }
+
+    /// <summary>Captures supported authored anatomy through the same native face-framing request as the model gallery.</summary>
+    /// <param name="scene">The exact admitted prepared document retaining its authored anatomy and selected source clips.</param>
+    /// <param name="width">Validated output width.</param>
+    /// <param name="height">Validated output height.</param>
+    /// <param name="outputPath">Validated PNG destination.</param>
+    /// <param name="animationTime">The nonnegative source-clip sample and presentation time.</param>
+    /// <param name="overwrite">Whether a successful PNG may replace an existing file.</param>
+    /// <param name="cancellationToken">Command cancellation through binding, rendering and output.</param>
+    /// <returns>Completion after native retirement and the PNG commit.</returns>
+    /// <exception cref="ArgumentNullException">The scene is null.</exception>
+    /// <exception cref="NotSupportedException">The source has no supported authored portrait anatomy.</exception>
+    /// <exception cref="InvalidDataException">Present authored anatomy is malformed or cannot define a posed face frame.</exception>
+    /// <exception cref="OperationCanceledException">The command is canceled.</exception>
+    /// <remarks>Only clip zero is sampled when the prepared source has clips; no other clip is blended and no idle
+    /// animation is inferred. Sources without selected clips use their rest pose.</remarks>
+    internal static Task RunPortraitAsync(ModelDocument scene, int width, int height, string outputPath,
+        double animationTime, bool overwrite, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        cancellationToken.ThrowIfCancellationRequested();
+        var portrait = ModelPortraitBinding.TryCreate(scene, cancellationToken) ??
+            throw new NotSupportedException("--portrait requires supported Granny 1/2 authored portrait anatomy; this source has no supported binding.");
+        int? clipIndex = scene.Animations.Count > 0 ? 0 : null;
+        var request = ModelPortraitCapture.CreateRequest(width, height, scene, clipIndex, portrait, animationTime);
         return CaptureAsync(scene, scene.DefaultSceneIndex, request, outputPath, overwrite, cancellationToken);
     }
 

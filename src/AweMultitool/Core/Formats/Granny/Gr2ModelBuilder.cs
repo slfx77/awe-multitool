@@ -700,7 +700,8 @@ public static class Gr2ModelBuilder
             context.CancellationToken.ThrowIfCancellationRequested();
             var bone = bonesSource[index] ??
                        throw Invalid(skeleton.Tree, "skeleton has a null bone");
-            var boneName = ReadString(bone, "Name") ?? $"bone{index}";
+            var authoredName = ReadString(bone, "Name");
+            var boneName = authoredName ?? $"bone{index}";
             if (!unique.TryAdd(boneName, index))
             {
                 ambiguous.Add(boneName);
@@ -720,7 +721,7 @@ public static class Gr2ModelBuilder
 
             var transform = ReadTransform(RequiredMember(bone, "Transform"));
             var storedInverse = ReadMatrix(RequiredMember(bone, "InverseWorldTransform"));
-            bones[index] = new BoneData(boneName, parent, transform, storedInverse);
+            bones[index] = new BoneData(boneName, authoredName, parent, transform, storedInverse);
         }
 
         foreach (var name in ambiguous)
@@ -884,6 +885,10 @@ public static class Gr2ModelBuilder
         {
             Name = string.IsNullOrWhiteSpace(skeleton.Name) ? $"{modelName}_skeleton" : skeleton.Name,
             JointNodeIndices = joints,
+            // Generated labels keep their historical fallback and uniqueness policy. Only a complete
+            // authored palette supplies semantic metadata, retaining exact spelling and ambiguity.
+            JointNames = skeleton.Bones.All(static bone => !string.IsNullOrWhiteSpace(bone.AuthoredName))
+                ? Array.AsReadOnly(skeleton.Bones.Select(static bone => bone.AuthoredName!).ToArray()) : null,
             InverseBindMatrices = skeleton.Inverse,
             LegacyExportInverseBindMatrices = skeleton.LegacyInverse.SequenceEqual(skeleton.Inverse)
                 ? null : skeleton.LegacyInverse,
@@ -2033,6 +2038,7 @@ public static class Gr2ModelBuilder
 
     private sealed record BoneData(
         string Name,
+        string? AuthoredName,
         int Parent,
         TransformData Transform,
         Matrix4x4 StoredInverse);

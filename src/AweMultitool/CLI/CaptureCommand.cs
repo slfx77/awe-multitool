@@ -28,6 +28,8 @@ namespace AweMultitool.CLI;
 ///     <c>--view-state</c> instead replays the native viewport's complete JSON state and requires the
 ///     native renderer. Camera, output-size and animation-time overrides cannot be combined with it;
 ///     source-selection options such as scenario, layers and explicit animation input remain applicable.
+///     <c>--portrait</c> uses the native gallery's face crop for supported authored model anatomy,
+///     with the first prepared source clip or rest pose. It excludes camera overrides and copied view state.
 /// </remarks>
 public static class CaptureCommand
 {
@@ -116,6 +118,12 @@ public static class CaptureCommand
             Arity = ArgumentArity.ExactlyOne,
             CustomParser = ParseViewState
         };
+        var portraitOption = new Option<bool>("--portrait")
+        {
+            Description = "Native gallery face crop for supported Granny 1/2 authored anatomy; " +
+                          "uses the first source clip, or rest when none is selected. Excludes camera options and --view-state; " +
+                          "auto requires native rendering without web fallback"
+        };
         var forceOption = new Option<bool>("--force")
         {
             Description = "Replace an existing PNG output"
@@ -152,6 +160,7 @@ public static class CaptureCommand
         command.Options.Add(animationOption);
         command.Options.Add(animationTimeOption);
         command.Options.Add(viewStateOption);
+        command.Options.Add(portraitOption);
         command.Options.Add(forceOption);
         command.Options.Add(rendererOption);
         Option[] viewOverrides = [cameraX, cameraY, cameraZ, yawOption, pitchOption, fovOption,
@@ -163,6 +172,15 @@ public static class CaptureCommand
                 result.AddError($"--view-state cannot be combined with {option.Name}.");
             if (result.GetValue(rendererOption) == WebRenderer)
                 result.AddError("--view-state requires native rendering and cannot be combined with --renderer web.");
+        });
+        Option[] portraitOverrides = [cameraX, cameraY, cameraZ, yawOption, pitchOption, fovOption, viewStateOption];
+        command.Validators.Add(result =>
+        {
+            if (!result.GetValue(portraitOption)) return;
+            foreach (var option in portraitOverrides.Where(option => result.GetResult(option) is { Implicit: false }))
+                result.AddError($"--portrait cannot be combined with {option.Name}.");
+            if (result.GetValue(rendererOption) == WebRenderer)
+                result.AddError("--portrait requires native rendering and cannot be combined with --renderer web.");
         });
 
         command.SetAction((parseResult, cancellationToken) =>
@@ -195,6 +213,7 @@ public static class CaptureCommand
                 parseResult.GetValue(forceOption),
                 parseResult.GetValue(rendererOption)!,
                 parseResult.GetValue(viewStateOption),
+                parseResult.GetValue(portraitOption),
                 cancellationToken));
         });
 
@@ -258,16 +277,16 @@ public static class CaptureCommand
         double? cameraX, double? cameraY, double? cameraZ,
         double yaw, double pitch, double fov,
         int width, int height, CaptureLayers layers, CaptureAnimation animation,
-        bool force, string renderer, SceneCaptureState? viewState, CancellationToken cancellationToken)
+        bool force, string renderer, SceneCaptureState? viewState, bool portrait, CancellationToken cancellationToken)
     {
         if (ValidateRequest(
                 input, output, cameraX, cameraY, cameraZ, yaw, pitch, fov,
-                width, height, layers, animation, force, renderer, viewState) is { } requestError)
+                width, height, layers, animation, force, renderer, viewState, portrait) is { } requestError)
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(requestError)}");
             return 1;
         }
-        if (viewState is not null) renderer = NativeRenderer;
+        renderer = ResolveRenderer(renderer, viewState, portrait);
 
 #if !WINDOWS_GUI
         _ = input;
@@ -312,6 +331,11 @@ public static class CaptureCommand
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(sourceError)}");
             return 1;
         }
+        if (portrait && source.IsLevel)
+        {
+            AnsiConsole.MarkupLine("[red]Error:[/] --portrait requires supported model anatomy and cannot capture a level.");
+            return 1;
+        }
 
         AnsiConsole.MarkupLine($"[grey]{Markup.Escape(source.Detail)}[/]");
         WriteDiagnostics(source.SharedScene?.Diagnostics ?? source.Document?.Diagnostics ?? [],
@@ -327,14 +351,16 @@ public static class CaptureCommand
             string? reason;
             bool admitted;
             if (source.Document is { } document)
-                admitted = viewState is null
+                admitted = portrait
+                    ? NativeModelPreviewAdmission.TryAdapt(document, out scene, out reason, cancellationToken)
+                    : viewState is null
                     ? NativeCaptureAdmission.TryAdapt(document, out scene, out reason, cancellationToken)
                     : NativeCaptureAdmission.TryAdapt(document, viewState, out scene, out reason, cancellationToken);
             else
             {
                 scene = source.SharedScene;
                 reason = source.NativeUnsupportedReason;
-                admitted = scene is not null && NativeGlbAdmission.TryAdmit(scene, viewState, true, out reason, cancellationToken);
+                admitted = scene is not null && NativeGlbAdmission.TryAdmit(scene, viewState, !portrait, out reason, cancellationToken);
                 if (admitted)
                 {
                     try { NativeCapture.ValidateImportedMaterials(scene!, viewState, cancellationToken); }
@@ -355,7 +381,9 @@ public static class CaptureCommand
             {
                 // Admission fallback happens before acquiring native owners or opening output. Once
                 // native execution starts, a render, output or retirement failure ends this command.
-                return ExecuteNativeCapture(() => (viewState is null
+                return ExecuteNativeCapture(() => (portrait
+                    ? NativeCapture.RunPortraitAsync(scene!, width, height, output, animation.TimeSeconds, force, cancellationToken)
+                    : viewState is null
                     ? NativeCapture.RunAsync(scene!, source.IsLevel, pose, width, height,
                         output, animation.TimeSeconds, force, cancellationToken)
                     : NativeCapture.RunAsync(scene!, viewState, output, force, cancellationToken)).GetAwaiter().GetResult(),
@@ -405,6 +433,14 @@ public static class CaptureCommand
         }
     }
 
+    /// <summary>Commits native-only presentation modes before admission can choose a fallback renderer.</summary>
+    /// <param name="renderer">The validated requested backend.</param>
+    /// <param name="viewState">An optional complete copied native state.</param>
+    /// <param name="portrait">Whether the native gallery portrait policy is required.</param>
+    /// <returns>The required native backend for either native presentation mode, otherwise the unchanged selection.</returns>
+    internal static string ResolveRenderer(string renderer, SceneCaptureState? viewState, bool portrait) =>
+        portrait || viewState is not null ? NativeRenderer : renderer;
+
     /// <summary>Reports retained source limitations before either capture backend renders its available content.</summary>
     /// <param name="diagnostics">Warnings from the prepared source, in their original order.</param>
     /// <param name="destination">Borrowed diagnostic output; ordinary capture output and exit codes are unchanged.</param>
@@ -434,7 +470,7 @@ public static class CaptureCommand
         double? cameraX, double? cameraY, double? cameraZ,
         double yaw, double pitch, double fov,
         int width, int height, CaptureLayers layers, CaptureAnimation animation,
-        bool force, string renderer = AutoRenderer, SceneCaptureState? viewState = null)
+        bool force, string renderer = AutoRenderer, SceneCaptureState? viewState = null, bool portrait = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(input);
         ArgumentException.ThrowIfNullOrWhiteSpace(output);
@@ -445,6 +481,13 @@ public static class CaptureCommand
         }
         if (viewState is not null && renderer == WebRenderer)
             return "--view-state requires native rendering; --renderer web cannot replay it.";
+        if (portrait && renderer == WebRenderer)
+            return "--portrait requires native rendering; --renderer web cannot capture it.";
+        if (portrait && viewState is not null)
+            return "--portrait cannot be combined with --view-state.";
+        if (portrait && (cameraX is not null || cameraY is not null || cameraZ is not null ||
+                         yaw != 0 || pitch != 0 || fov != 50))
+            return "--portrait cannot be combined with camera position, --yaw, --pitch, or --fov overrides.";
 
         var cameraComponents = (cameraX is null ? 0 : 1) +
                                (cameraY is null ? 0 : 1) +
@@ -518,6 +561,8 @@ public static class CaptureCommand
         var isOmt = extension.Equals(".omt", StringComparison.OrdinalIgnoreCase);
         var isGrn = extension.Equals(".grn", StringComparison.OrdinalIgnoreCase);
         var isGr2 = extension.Equals(".gr2", StringComparison.OrdinalIgnoreCase);
+        if (portrait && isOmt && layers.ShapeId is null && layers.ShapeOrdinal is null)
+            return "--portrait requires supported model anatomy and cannot capture a level.";
         if (!isOmt && layers.ShapeOrdinal is not null)
         {
             return "--shape-ordinal can only be used with an OMT container.";

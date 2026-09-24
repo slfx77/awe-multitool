@@ -10,6 +10,21 @@ namespace AweMultitool.Core.Formats.Level;
 /// <summary>Prepares an explicit level scenario or individual OMT prop without creating viewer/export bytes.</summary>
 internal static class LevelPreviewBuilder
 {
+    /// <summary>Opts into Shared level composition while reusing existing exact-prop selection and preparation.</summary>
+    /// <param name="path">The selected retained-source container.</param>
+    /// <param name="scenario">The explicit entity population, forbidden for individual props.</param>
+    /// <param name="shapeId">One original prop ID, or null for a whole level or ordinal-only selection.</param>
+    /// <param name="options">Existing layer, collision and story choices.</param>
+    /// <param name="shapeOrdinal">The exact original directory position when selecting a prop.</param>
+    /// <param name="cancellationToken">Cancels preparation before owned result publication.</param>
+    /// <returns>Owned prepared content; whole levels include their composition mappings and simultaneous timeline.</returns>
+    /// <remarks>The existing Prepare entry point remains unchanged until its native presenter consumes the returned timeline.</remarks>
+    internal static LevelPreviewResult PrepareComposed(string path, LevelScenario? scenario, int? shapeId,
+        LevelAssemblyOptions options, int? shapeOrdinal = null, CancellationToken cancellationToken = default) =>
+        shapeId is not null || shapeOrdinal is not null
+            ? Prepare(path, scenario, shapeId, options, cancellationToken, shapeOrdinal)
+            : LevelAssembler.Prepare(path, scenario, options, cancellationToken);
+
     /// <summary>Prepares exact props directly for native presentation while retaining the existing whole-level assembly path.</summary>
     /// <param name="path">The selected OMT container, opened only during preparation.</param>
     /// <param name="scenario">The explicit entity population; it cannot accompany a prop selection.</param>

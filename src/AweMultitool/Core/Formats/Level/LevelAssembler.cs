@@ -5,7 +5,9 @@ using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
+using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Formats.Omt;
+using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Core.Formats.Level;
 
@@ -168,7 +170,7 @@ public static class LevelAssembler
         cancellationToken.ThrowIfCancellationRequested();
         var scenario = FindScenario(omtPath);
         using var source = OmSceneSource.Open(omtPath, cancellationToken: cancellationToken);
-        return BuildCore(source, scenario, options, cancellationToken);
+        return BuildCore(source, scenario, options, null, cancellationToken);
     }
 
     /// <summary>Assembles one explicitly selected container/entity scenario through bounded source reads.</summary>
@@ -183,7 +185,7 @@ public static class LevelAssembler
         cancellationToken.ThrowIfCancellationRequested();
         scenario = ValidateScenario(scenario);
         using var source = OmSceneSource.Open(scenario.ContainerPath, cancellationToken: cancellationToken);
-        return BuildCore(source, scenario, options, cancellationToken);
+        return BuildCore(source, scenario, options, null, cancellationToken);
     }
 
     /// <summary>Reuses a caller's retained container across scenario exports without reopening or copying it.</summary>
@@ -202,7 +204,33 @@ public static class LevelAssembler
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         if (scenario is not null && !string.Equals(source.Path, Path.GetFullPath(scenario.ContainerPath), comparison))
             throw new ArgumentException("The scenario belongs to a different OMT container.", nameof(scenario));
-        return BuildCore(source, scenario, options, cancellationToken);
+        return BuildCore(source, scenario, options, null, cancellationToken);
+    }
+
+    /// <summary>Prepares a complete Shared level through the same entity rules as the public legacy assembly route.</summary>
+    /// <param name="omtPath">The retained primary container to open for this preparation.</param>
+    /// <param name="scenario">An explicit registered entity population, or null for the sole matching scenario.</param>
+    /// <param name="options">The exact layer, collision and story choices already used by level assembly.</param>
+    /// <param name="cancellationToken">Cancels source reads, placement and owned result publication.</param>
+    /// <returns>Complete composition, source mappings and simultaneous animation timeline with no retained input handles.</returns>
+    /// <remarks>This opt-in seam does not change public Build or the live preview default. Its consumer must adopt
+    /// the returned timeline as one playback owner; selecting only its first clip would omit other placed animation.</remarks>
+    /// <exception cref="ArgumentException">The scenario belongs to another container.</exception>
+    /// <exception cref="NotSupportedException">A source template or bounded composition cannot preserve its behavior.</exception>
+    internal static LevelPreviewResult Prepare(string omtPath, LevelScenario? scenario, LevelAssemblyOptions options,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(omtPath);
+        ArgumentNullException.ThrowIfNull(options);
+        cancellationToken.ThrowIfCancellationRequested();
+        scenario = scenario is null ? FindScenario(omtPath) : ValidateScenario(scenario);
+        using var source = OmSceneSource.Open(omtPath, cancellationToken: cancellationToken);
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (scenario is not null && !string.Equals(source.Path, Path.GetFullPath(scenario.ContainerPath), comparison))
+            throw new ArgumentException("The scenario belongs to a different OMT container.", nameof(scenario));
+        var composition = new LevelSceneComposition(source.Path, scenario?.EntityFilePath, cancellationToken);
+        var assembled = BuildCore(source, scenario, options, composition, cancellationToken);
+        return composition.Complete(assembled);
     }
 
     private static LevelScenario ValidateScenario(LevelScenario scenario)
@@ -226,7 +254,8 @@ public static class LevelAssembler
 
     /// <summary>Converts the retained primary geometry and resolves each companion without retaining whole archives.</summary>
     private static LevelAssemblyResult BuildCore(
-        OmSceneSource source, LevelScenario? scenario, LevelAssemblyOptions? options, CancellationToken cancellationToken)
+        OmSceneSource source, LevelScenario? scenario, LevelAssemblyOptions? options, LevelSceneComposition? composition,
+        CancellationToken cancellationToken)
     {
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken, source.SourceCancellationToken);
@@ -235,14 +264,26 @@ public static class LevelAssembler
         options ??= new LevelAssemblyOptions();
         var omtPath = source.Path;
         var name = Path.GetFileNameWithoutExtension(omtPath);
-        var document = OmSceneBuilder.BuildScene(source, name, options.IncludeCollision,
-            sourceIdentity: omtPath, cancellationToken: cancellationToken);
+        LegacyModelDocument document;
+        if (composition is null)
+            document = OmSceneBuilder.BuildScene(source, name, options.IncludeCollision,
+                sourceIdentity: omtPath, cancellationToken: cancellationToken);
+        else
+        {
+            composition.Add("terrain", OmtModelAppearanceBuilder.BuildScene(source, name, options.IncludeCollision,
+                omtPath, cancellationToken), Matrix4x4.Identity);
+            // The unchanged sprite recipes use this private scratch document only. Mesh templates and
+            // terrain never enter it; completion snapshots its entire flipbook domain as one placement.
+            document = new LegacyModelDocument { Name = name + " sprites", SourceKind = ModelSourceKind.Omt,
+                SourceIdentity = omtPath };
+            document.Scenes.Add(new ModelScene { Name = document.Name });
+        }
         var warnings = new List<string>();
 
         string? sky = null;
         if (options.IncludeSky)
         {
-            sky = AddSky(omtPath, scenario?.EntityStem ?? name, document, warnings, cancellationToken);
+            sky = AddSky(omtPath, scenario?.EntityStem ?? name, document, warnings, composition, cancellationToken);
         }
 
         var entityPath = scenario?.EntityFilePath;
@@ -264,7 +305,7 @@ public static class LevelAssembler
         cancellationToken.ThrowIfCancellationRequested();
         var level = GamFile.ParseFile(entityPath, cancellationToken: cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        using var placer = new EntityPlacer(omtPath, document, options, source, cancellationToken);
+        using var placer = new EntityPlacer(omtPath, document, options, source, composition, cancellationToken);
         foreach (var entity in level.Objects)
         {
             placer.Place(entity);
@@ -297,7 +338,8 @@ public static class LevelAssembler
     ///     runtime; <see cref="GamClassTable" /> carries the daytime default.
     /// </remarks>
     private static string? AddSky(
-        string omtPath, string levelStem, LegacyModelDocument document, List<string> warnings, CancellationToken cancellationToken)
+        string omtPath, string levelStem, LegacyModelDocument document, List<string> warnings, LevelSceneComposition? composition,
+        CancellationToken cancellationToken)
     {
         var skyName = GamClassTable.ForFile(omtPath).SkyFor(levelStem);
         if (skyName is null)
@@ -316,6 +358,12 @@ public static class LevelAssembler
         try
         {
             using var source = OmSceneSource.Open(skyPath, cancellationToken: cancellationToken);
+            if (composition is not null)
+            {
+                composition.Add("sky", OmtModelAppearanceBuilder.BuildScene(source, "sky", sourceIdentity: skyPath,
+                    cancellationToken: cancellationToken), Matrix4x4.Identity, new SceneNodePresentation(isSky: true));
+                return skyName;
+            }
             skyDocument = OmSceneBuilder.BuildScene(source, "sky", cancellationToken: cancellationToken);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException)
@@ -571,13 +619,13 @@ public static class LevelAssembler
     private readonly record struct TemplateNode(string Name, int MeshIndex, Matrix4x4 Transform);
 
     /// <summary>
-    ///     Geometry resources merged once, plus either flattened rigid nodes or the complete skinned
-    ///     source graph that must be cloned for each placement.
+    ///     One cached complete Shared template for native composition, or the existing merged rigid/skinned
+    ///     resources for public legacy assembly.
     /// </summary>
     private sealed class MeshTemplate(
         IReadOnlyList<TemplateNode> rigidNodes,
         LegacyModelDocument? skinnedSource,
-        int meshOffset)
+        int meshOffset, ModelDocument? sharedSource = null)
     {
         public IReadOnlyList<TemplateNode> RigidNodes { get; } = rigidNodes;
 
@@ -585,7 +633,11 @@ public static class LevelAssembler
 
         public int MeshOffset { get; } = meshOffset;
 
-        public int Count => SkinnedSource is { } source
+        /// <summary>The complete immutable template for the opt-in composition path; no graph is flattened.</summary>
+        public ModelDocument? SharedSource { get; } = sharedSource;
+
+        public int Count => SharedSource is { } shared ? shared.Nodes.Count(static node => node.MeshIndex is not null)
+            : SkinnedSource is { } source
             ? source.Nodes.Count(static node => node.MeshIndex is not null)
             : RigidNodes.Count;
 
@@ -601,7 +653,7 @@ public static class LevelAssembler
     ///     mesh otherwise — resolved through properties first and the class table second.
     /// </summary>
     private sealed class EntityPlacer(string omtPath, LegacyModelDocument document, LevelAssemblyOptions options,
-        OmSceneSource primarySource, CancellationToken cancellationToken) : IDisposable
+        OmSceneSource primarySource, LevelSceneComposition? composition, CancellationToken cancellationToken) : IDisposable
     {
         /// <summary>
         ///     Frames in the atom pickup's idle spin: <c>sprites.omt</c> canvases 0–7, the
@@ -627,6 +679,8 @@ public static class LevelAssembler
 
         private readonly List<string> _warnings = [];
         private int _atomGroups;
+        private int _entityOrdinal;
+        private string _placementIdentity = string.Empty;
         private AseCompanionIndex? _companions;
         private readonly LevelFloorQuery _floor = new(primarySource, cancellationToken);
         private GrannyTextureLibrary? _grannyTextures;
@@ -643,6 +697,9 @@ public static class LevelAssembler
         public void Place(GamObject entity)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (composition is not null)
+                _placementIdentity = string.Create(CultureInfo.InvariantCulture,
+                    $"entity:{_entityOrdinal++}:{entity.Tag} [{entity.ClassCode}]");
             if (!LevelEntityVisibility.PassesStoryGate(entity, options.StoryProgress))
             {
                 return;
@@ -896,6 +953,14 @@ public static class LevelAssembler
                 Matrix4x4.CreateRotationZ(-rotation.Z) *
                 Matrix4x4.CreateTranslation(position.X, position.Y + GroundLift(template, position), -position.Z);
 
+            if (composition is not null)
+            {
+                composition.Add(_placementIdentity, template.SharedSource ??
+                    throw new InvalidOperationException("Shared placement requires a complete prepared template."), transform);
+                PlacedMeshes++;
+                return;
+            }
+
             var parentIndex = document.Nodes.Count;
             document.Nodes.Add(new ModelNode
             {
@@ -1016,6 +1081,13 @@ public static class LevelAssembler
             if (_templateBottoms.TryGetValue(template, out var cached))
             {
                 return cached;
+            }
+
+            if (template.SharedSource is { } shared)
+            {
+                var preparedBottom = LevelSceneComposition.MeasureRestBottom(shared, cancellationToken);
+                _templateBottoms[template] = preparedBottom;
+                return preparedBottom;
             }
 
             var bottom = 0f;
@@ -1209,13 +1281,21 @@ public static class LevelAssembler
                 _grannyTextures ??= new GrannyTextureLibrary(GameTextureLibrary.FindInstalledRoot(
                     Path.GetDirectoryName(Path.GetDirectoryName(Path.GetFullPath(path))) ?? "."));
 
+                if (composition is not null)
+                {
+                    var prepared = GrnModelAppearanceBuilder.Build(grn, Path.GetFileNameWithoutExtension(fileName),
+                        name => _grannyTextures.Resolve(path, name), sourceIdentity: Path.GetFullPath(path),
+                        cancellationToken: cancellationToken);
+                    return prepared is null ? null : new MeshTemplate([], null, 0, prepared);
+                }
+
                 var built = GrnModelBuilder.Build(
                     grn,
                     Path.GetFileNameWithoutExtension(fileName),
                     name => _grannyTextures.Resolve(path, name));
 
                 // Animation-only files carry no mesh; a class bound to one has no body to place.
-                return built is null ? null : MergeDocument(document, built);
+                return built is null ? null : CreateTemplate(built);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException)
             {
@@ -1266,8 +1346,11 @@ public static class LevelAssembler
                     }
 
                     _textures ??= GameTextureLibrary.ForFile(omtPath);
-                    var merged = MergeDocument(document, AseSceneBuilder.Build(scene, _textures));
-                    ApplyAdditiveBlend(entry, merged);
+                    var source = AseSceneBuilder.Build(scene, _textures);
+                    if (composition is not null && AdditiveEffects.StrengthFor(entry.Class) is { } alpha)
+                        AdditiveEffects.Apply(source.Materials, alpha);
+                    var merged = CreateTemplate(source);
+                    if (composition is null) ApplyAdditiveBlend(entry, merged);
                     return merged;
                 }
                 catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException)
@@ -1358,8 +1441,30 @@ public static class LevelAssembler
             {
                 var container = LoadDatabase(database);
                 if (container is null) return null;
+                var entry = chunkId < 0 ? null : container.Entries
+                    .FirstOrDefault(e => e.Directory == OmtFile.ShapeType && e.Id == chunkId);
+                if (chunkId >= 0 && entry is null)
+                {
+                    Warn($"Container '{database}' has no shape with chunk id {chunkId}.");
+                    return null;
+                }
+                if (composition is not null)
+                {
+                    ModelDocument prepared;
+                    if (entry is null)
+                        prepared = OmtModelAppearanceBuilder.BuildScene(container, database, sourceIdentity: container.Path,
+                            cancellationToken: cancellationToken);
+                    else
+                    {
+                        var identity = string.Create(CultureInfo.InvariantCulture,
+                            $"{container.Path}/omt-shape:{container.GetOrdinal(entry)}");
+                        prepared = OmtModelAppearanceBuilder.BuildShape(container, entry, entry.Name,
+                            sourceIdentity: identity, cancellationToken: cancellationToken);
+                    }
+                    return new MeshTemplate([], null, 0, prepared);
+                }
                 LegacyModelDocument shapeDocument;
-                if (chunkId < 0)
+                if (entry is null)
                 {
                     // No compiled-in id means the class shows the whole container (the camel, the
                     // Yokian ship) — they hold exactly the shapes the object needs.
@@ -1367,14 +1472,6 @@ public static class LevelAssembler
                 }
                 else
                 {
-                    var entry = container.Entries
-                        .FirstOrDefault(e => e.Directory == OmtFile.ShapeType && e.Id == chunkId);
-                    if (entry is null)
-                    {
-                        Warn($"Container '{database}' has no shape with chunk id {chunkId}.");
-                        return null;
-                    }
-
                     shapeDocument = OmSceneBuilder.BuildShape(container, entry, entry.Name, cancellationToken: cancellationToken);
                 }
 
@@ -1440,13 +1537,24 @@ public static class LevelAssembler
                     }
                 }
 
-                return MergeDocument(document, aseDocument);
+                return CreateTemplate(aseDocument);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException)
             {
                 Warn($"Mesh '{fileName}' could not be read: {ex.Message}");
                 return null;
             }
+        }
+
+        /// <summary>Snapshots one resolved template for composition or preserves the existing public legacy merge.</summary>
+        /// <param name="source">Owned parser/builder output after the existing texture and class overrides.</param>
+        /// <returns>One cached template retaining the complete node, skin, material and animation domains.</returns>
+        private MeshTemplate CreateTemplate(LegacyModelDocument source)
+        {
+            if (composition is null) return MergeDocument(document, source);
+            // Preserve the existing no-body result before native admission, which requires drawable geometry.
+            if (source.Meshes.Count == 0) return new MeshTemplate([], null, 0);
+            return new MeshTemplate([], null, 0, LevelSceneComposition.AdaptTemplate(source, cancellationToken));
         }
 
         /// <summary>

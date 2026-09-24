@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Models.Composition;
 
 namespace AweMultitool.Core.Formats.Level;
 
@@ -15,17 +17,25 @@ internal sealed class LevelPreviewResult
     /// <param name="meshCount">Placed entity bodies, or one for a selected prop even when collision filtering hides it.</param>
     /// <param name="textureCount">Owned textures in the prepared presentation.</param>
     /// <param name="warnings">Existing assembly warnings in stable display order; empty for independently selected props.</param>
+    /// <param name="composition">Optional exact source-placement mappings for a directly composed complete level.</param>
+    /// <param name="timeline">Optional simultaneous independent clip selections for that same composed document.</param>
     internal LevelPreviewResult(ModelPreviewPreparation preparation, int entityCount, int spriteCount,
-        int meshCount, int textureCount, IReadOnlyList<string> warnings)
+        int meshCount, int textureCount, IReadOnlyList<string> warnings,
+        ModelCompositionResult? composition = null, SceneAnimationTimeline? timeline = null)
     {
         ArgumentNullException.ThrowIfNull(preparation);
         ArgumentNullException.ThrowIfNull(warnings);
+        if ((composition is null) != (timeline is null) || composition is not null &&
+            (!ReferenceEquals(composition.Document, preparation.SharedScene) || !ReferenceEquals(timeline!.Document, composition.Document)))
+            throw new ArgumentException("Composition and timeline must refer to the exact prepared Shared document.", nameof(composition));
         Preparation = preparation;
         EntityCount = entityCount;
         SpriteCount = spriteCount;
         MeshCount = meshCount;
         TextureCount = textureCount;
         Warnings = Array.AsReadOnly(warnings.ToArray());
+        Composition = composition;
+        Timeline = timeline;
     }
 
     /// <summary>Gets the owned presentation and its lazy browser/export encoding.</summary>
@@ -40,4 +50,8 @@ internal sealed class LevelPreviewResult
     internal int TextureCount { get; }
     /// <summary>Gets the immutable assembly warnings; direct prop diagnostics remain on their shared scene.</summary>
     internal IReadOnlyList<string> Warnings { get; }
+    /// <summary>The exact source-placement mappings for opt-in direct level composition, or null for the existing route.</summary>
+    internal ModelCompositionResult? Composition { get; }
+    /// <summary>The immutable simultaneous animation policy; adoption must use one playback owner for all these independent clocks.</summary>
+    internal SceneAnimationTimeline? Timeline { get; }
 }

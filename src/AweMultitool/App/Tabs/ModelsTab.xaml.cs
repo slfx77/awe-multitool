@@ -70,7 +70,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private string ThumbnailText(string key) => ThumbnailStrings.GetString(key);
 
     /// <summary>Combines the existing application snapshot and shared thumbnail labels for the window's current language.</summary>
-    private IStringCatalog ThumbnailStrings => new ModelThumbnailStringCatalog(Workflow.Window.Localization.Language.Catalog,
+    private ModelThumbnailStringCatalog ThumbnailStrings => new(Workflow.Window.Localization.Language.Catalog,
         SharedStrings.Create(Workflow.Window.Localization.Language.Culture, Workflow.Window.Localization.Language.IsPseudoLocalized));
 
     /// <summary>The shared composition's retained viewport, retired by the existing presenter.</summary>

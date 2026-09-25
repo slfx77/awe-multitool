@@ -23,8 +23,8 @@ public sealed partial class ModelsTab
     {
         SourceCheckResultView.Initialize(Workflow.Window.Localization, "Models.SourceChecks.Result");
         SourceCheckResultView.Failed += SourceCheckPresentationFailed;
-        foreach (var writer in ModelWorkflow.CreateWriters().Writers)
-            SourceCheckWriter.Items.Add(new ComboBoxItem { Content = writer.Format.ToUpperInvariant(), Tag = writer.Format });
+        foreach (var format in ModelWorkflow.CreateWriters().Writers.Select(writer => writer.Format))
+            SourceCheckWriter.Items.Add(new ComboBoxItem { Content = format.ToUpperInvariant(), Tag = format });
         if (SourceCheckWriter.Items.Count > 0) SourceCheckWriter.SelectedIndex = 0;
         RefreshSourceCheckControls();
     }
@@ -204,10 +204,12 @@ public sealed partial class ModelsTab
                         failure = failure is null ? error : new AggregateException(failure, error);
                     }
                 }
-                UiText.Bind(SourceCheckStatus, TextBlock.TextProperty, failure is not null
-                    ? "Models.SourceChecks.Failed" : cancellation.IsCancellationRequested || result?.Status == ModelInfoStatus.Canceled
-                        ? "Models.SourceChecks.Canceled" : result?.ExitCode != 0
-                            ? "Models.SourceChecks.CompletedWithIssues" : "Models.SourceChecks.Completed");
+                var statusKey = "Models.SourceChecks.Completed";
+                if (failure is not null) statusKey = "Models.SourceChecks.Failed";
+                else if (cancellation.IsCancellationRequested || result?.Status == ModelInfoStatus.Canceled)
+                    statusKey = "Models.SourceChecks.Canceled";
+                else if (result?.ExitCode != 0) statusKey = "Models.SourceChecks.CompletedWithIssues";
+                UiText.Bind(SourceCheckStatus, TextBlock.TextProperty, statusKey);
             }
             RefreshSourceCheckControls();
         }

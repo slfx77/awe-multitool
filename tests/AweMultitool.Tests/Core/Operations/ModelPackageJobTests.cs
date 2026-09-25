@@ -43,7 +43,7 @@ public sealed class ModelPackageJobTests
         Assert.False(source.Disposed);
         Assert.Equal(2, source.Inputs.Count);
         Assert.All(source.Inputs, stream => Assert.False(stream.CanRead));
-        using var archive = ZipFile.OpenRead(package.OutputPath);
+        await using var archive = await ZipFile.OpenReadAsync(package.OutputPath, token);
         Assert.NotNull(archive.GetEntry("manifest.json"));
         Assert.Equal(package.OutputPath, Assert.Single(Directory.GetFiles(fixture.Root, "*", SearchOption.AllDirectories)));
     }
@@ -174,7 +174,7 @@ public sealed class ModelPackageJobTests
         Assert.All(source.Inputs, stream => Assert.False(stream.CanRead));
         Assert.False(source.Disposed);
         Assert.Equal(new FileInfo(package.OutputPath).Length, result.BytesWritten);
-        using var archive = ZipFile.OpenRead(package.OutputPath);
+        await using var archive = await ZipFile.OpenReadAsync(package.OutputPath, token);
         Assert.NotNull(archive.GetEntry("manifest.json"));
     }
 

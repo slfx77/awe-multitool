@@ -31,7 +31,7 @@ public static class CanvasThumbnailer
         // Shared's fitted result owns one complete array. Retain it rather than allocating a second pixel buffer.
         var pixels = MemoryMarshal.TryGetArray(fitted.Pixels, out var buffer) &&
                      buffer.Offset == 0 && buffer.Count == buffer.Array!.Length
-            ? buffer.Array! : fitted.Pixels.ToArray();
+            ? buffer.Array : fitted.Pixels.ToArray();
         return new CanvasImage(fitted.Width, fitted.Height, image.Depth, pixels);
     }
 

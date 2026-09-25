@@ -44,7 +44,7 @@ public sealed class CanvasThumbnailerTests
         var image = Solid(2, 1, 10, 20, 30, 255);
         var result = CanvasThumbnailer.FitDecoded(image, 3, TestContext.Current.CancellationToken);
         Assert.True(result.Pixels.Equals(image.Rgba.AsMemory()));
-        Assert.Same(image, CanvasThumbnailer.Fit(image, 3));
+        Assert.Same(image, CanvasThumbnailer.Fit(image, 3, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -59,7 +59,7 @@ public sealed class CanvasThumbnailerTests
     public void SmallSquaresScaleByAWholeNumber(int size, int cell, int expected)
     {
         var image = Solid(size, size, 10, 20, 30, 255);
-        var fitted = CanvasThumbnailer.Fit(image, cell);
+        var fitted = CanvasThumbnailer.Fit(image, cell, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, fitted.Width);
         Assert.Equal(expected, fitted.Height);
@@ -70,7 +70,7 @@ public sealed class CanvasThumbnailerTests
     public void DownscalingKeepsAspectRatio()
     {
         // 256x29 is the game's HUD strip, the shape most likely to be squashed by a naive fit.
-        var fitted = CanvasThumbnailer.Fit(Solid(256, 29, 200, 100, 50, 255), 96);
+        var fitted = CanvasThumbnailer.Fit(Solid(256, 29, 200, 100, 50, 255), 96, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(96, fitted.Width);
         Assert.Equal(11, fitted.Height);
@@ -81,7 +81,7 @@ public sealed class CanvasThumbnailerTests
     public void ExactFitIsReturnedUnchanged()
     {
         var image = Solid(96, 96, 1, 2, 3, 255);
-        Assert.Same(image, CanvasThumbnailer.Fit(image, 96));
+        Assert.Same(image, CanvasThumbnailer.Fit(image, 96, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -109,7 +109,7 @@ public sealed class CanvasThumbnailerTests
             }
         }
 
-        var fitted = CanvasThumbnailer.Fit(new CanvasImage(size, size, 16, rgba), 16);
+        var fitted = CanvasThumbnailer.Fit(new CanvasImage(size, size, 16, rgba), 16, cancellationToken: TestContext.Current.CancellationToken);
 
         for (var i = 0; i < fitted.Rgba.Length; i += 4)
         {
@@ -126,7 +126,7 @@ public sealed class CanvasThumbnailerTests
     [Fact]
     public void FullyTransparentInputStaysTransparent()
     {
-        var fitted = CanvasThumbnailer.Fit(Solid(64, 64, 0xFF, 0x00, 0xFF, 0), 16);
+        var fitted = CanvasThumbnailer.Fit(Solid(64, 64, 0xFF, 0x00, 0xFF, 0), 16, cancellationToken: TestContext.Current.CancellationToken);
 
         for (var i = 3; i < fitted.Rgba.Length; i += 4)
         {

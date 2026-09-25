@@ -17,7 +17,7 @@ public sealed class OmtThumbnailProducerTests
     public void ReopenedHitSkipsDecodeAndPreservesCanvasThumbnailerPixels(int cellPixels, bool fileBacked)
     {
         using var fixture = new OmtThumbnailFixture(fileBacked);
-        var expected = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken), cellPixels);
+        var expected = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken), cellPixels, cancellationToken: TestContext.Current.CancellationToken);
         var producer = new OmtThumbnailProducer(fixture.Source, new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory));
         var first = producer.Produce(fixture.Reference, cellPixels, TestContext.Current.CancellationToken);
         var reopened = new OmtThumbnailProducer(fixture.Source, new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory),
@@ -72,7 +72,7 @@ public sealed class OmtThumbnailProducerTests
     {
         using var fixture = new OmtThumbnailFixture(fileBacked: true);
         var cache = new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory);
-        var expected = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken), 3);
+        var expected = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken), 3, cancellationToken: TestContext.Current.CancellationToken);
         var replacement = fixture.Container.ToArray();
         replacement[fixture.Reference.Offset + fixture.Payload.Length - 1] ^= 255;
         byte[]? observed = null;
@@ -90,7 +90,7 @@ public sealed class OmtThumbnailProducerTests
         Assert.Equal(fixture.Payload, observed);
         Assert.Equal(expected.Rgba, original.Pixels.ToArray());
         Assert.Equal(fixture.Payload, fixture.Source.ReadPayload(fixture.Reference, TestContext.Current.CancellationToken));
-        var retained = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken), 3);
+        var retained = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken), 3, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(expected.Rgba, retained.Rgba);
         using var reopened = OmtTextureSource.Open(fixture.Source.Path);
         var decodes = 0;
@@ -140,7 +140,7 @@ public sealed class OmtThumbnailProducerTests
             output.Position = reference.Offset;
             output.Write(fixture.Payload);
         }
-        var expected = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken), 3);
+        var expected = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken), 3, cancellationToken: TestContext.Current.CancellationToken);
         var cache = cacheEnabled ? new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory) : null;
         var before = GC.GetAllocatedBytesForCurrentThread();
         using var source = OmtTextureSource.Open(fixture.Source.Path);
@@ -295,7 +295,7 @@ public sealed class OmtThumbnailProducerTests
             new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory), OmtThumbnailProducer.RecipeVersion,
             (_, _) => throw new InvalidOperationException("A persisted retry decoded its source."));
         var hit = reopened.Produce(fixture.Reference, 96, TestContext.Current.CancellationToken);
-        var expected = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken), 96);
+        var expected = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken), 96, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(expected.Rgba, retried.Pixels.ToArray());
         Assert.Equal(retried.Pixels.ToArray(), hit.Pixels.ToArray());
     }
@@ -310,7 +310,7 @@ public sealed class OmtThumbnailProducerTests
         var cache = new ApplicationThumbnailCache("AweMultitool", Path.Combine(blocked, "cache"));
         var actual = new OmtThumbnailProducer(fixture.Source, cache)
             .Produce(fixture.Reference, 96, TestContext.Current.CancellationToken);
-        var expected = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken), 96);
+        var expected = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken), 96, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(expected.Rgba, actual.Pixels.ToArray());
         Assert.NotNull(cache.LastError);
         Assert.Equal("not a directory", File.ReadAllText(blocked));
@@ -326,7 +326,7 @@ public sealed class OmtThumbnailProducerTests
             (_, _) => throw new InvalidOperationException("Ineligible artwork entered cached decoding."));
         var cell = OmtThumbnailProducer.MaximumCachedCellPixels + 1;
         var actual = producer.Produce(fixture.Reference, cell, TestContext.Current.CancellationToken);
-        var expected = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken), cell);
+        var expected = CanvasThumbnailer.Fit(fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken), cell, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal((expected.Width, expected.Height), (actual.Width, actual.Height));
         Assert.Equal(expected.Rgba, actual.Pixels.ToArray());
         Assert.False(Directory.Exists(fixture.CacheDirectory));
@@ -343,7 +343,7 @@ public sealed class OmtThumbnailProducerTests
         var reference = fixture.Reference with { Length = OmtThumbnailProducer.MaximumCachedPayloadBytes + 1 };
         var cache = new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory);
         var actual = new OmtThumbnailProducer(source, cache).Produce(reference, 96, TestContext.Current.CancellationToken);
-        var expected = CanvasThumbnailer.Fit(source.Decode(reference, TestContext.Current.CancellationToken), 96);
+        var expected = CanvasThumbnailer.Fit(source.Decode(reference, TestContext.Current.CancellationToken), 96, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(expected.Rgba, actual.Pixels.ToArray());
         Assert.False(Directory.Exists(fixture.CacheDirectory));
     }

@@ -75,6 +75,21 @@ internal sealed class ModelPreviewPreparation
     internal static ModelPreviewPreparation FromScene(ModelDocument scene, int frames, CancellationToken cancellationToken)
         => FromScene(scene, frames, null, cancellationToken);
 
+    /// <summary>Retains a full Shared scene and an optional deferred compatibility encoding for the old browser.</summary>
+    /// <param name="scene">Owned native geometry, complete bindings and exact animation.</param>
+    /// <param name="frames">The selected animation frame count.</param>
+    /// <param name="browserExport">Optional source-independent compatibility producer; file export never uses it.</param>
+    /// <param name="cancellationToken">Cancels validation and publication.</param>
+    /// <returns>Independent lazy browser and complete file output caches over the same prepared source.</returns>
+    /// <remarks>The compatibility producer must retain owned prepared parts only, never reopen paths or borrow a source lease.</remarks>
+    internal static ModelPreviewPreparation FromScene(ModelDocument scene, int frames,
+        Func<CancellationToken, (byte[]? GlbBytes, int Triangles)>? browserExport, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        SceneValidation.Validate(scene, cancellationToken);
+        return RetainScene(scene, frames, browserExport, cancellationToken);
+    }
+
     /// <summary>Retains a composed level and its exact simultaneous clip policy for native presentation and deferred output.</summary>
     /// <param name="timeline">The source-independent, bounded selections over the exact prepared scene.</param>
     /// <param name="frames">The existing selected animation's frame count.</param>
@@ -89,21 +104,6 @@ internal sealed class ModelPreviewPreparation
         var preparation = FromScene(timeline.Document, frames, cancellationToken);
         preparation._timeline = timeline;
         return preparation;
-    }
-
-    /// <summary>Retains a full Shared scene and an optional deferred compatibility encoding for the old browser.</summary>
-    /// <param name="scene">Owned native geometry, complete bindings and exact animation.</param>
-    /// <param name="frames">The selected animation frame count.</param>
-    /// <param name="browserExport">Optional source-independent compatibility producer; file export never uses it.</param>
-    /// <param name="cancellationToken">Cancels validation and publication.</param>
-    /// <returns>Independent lazy browser and complete file output caches over the same prepared source.</returns>
-    /// <remarks>The compatibility producer must retain owned prepared parts only, never reopen paths or borrow a source lease.</remarks>
-    internal static ModelPreviewPreparation FromScene(ModelDocument scene, int frames,
-        Func<CancellationToken, (byte[]? GlbBytes, int Triangles)>? browserExport, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(scene);
-        SceneValidation.Validate(scene, cancellationToken);
-        return RetainScene(scene, frames, browserExport, cancellationToken);
     }
 
     /// <summary>Retains a structurally valid source scene whose unresolved material requirements still need native and writer admission.</summary>

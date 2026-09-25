@@ -127,9 +127,9 @@ public sealed class AweGltfTimelineMetadataTests
     private static SceneAnimationTimeline Timeline()
     {
         var primitive = new ScenePrimitive("triangle",
-            [new SceneVertex(Vector3.Zero, Vector3.UnitZ, Vector2.Zero, Vector4.One),
-             new SceneVertex(Vector3.UnitX, Vector3.UnitZ, Vector2.Zero, Vector4.One),
-             new SceneVertex(Vector3.UnitY, Vector3.UnitZ, Vector2.Zero, Vector4.One)], [0, 1, 2],
+            [new SceneVertex(Vector3.Zero, Vector3.UnitZ, Vector4.One, Vector2.Zero),
+             new SceneVertex(Vector3.UnitX, Vector3.UnitZ, Vector4.One, Vector2.Zero),
+             new SceneVertex(Vector3.UnitY, Vector3.UnitZ, Vector4.One, Vector2.Zero)], [0, 1, 2],
             morphTargets: [new SceneMorphTarget("move", [Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ])]);
         SceneAnimation[] animations =
         [

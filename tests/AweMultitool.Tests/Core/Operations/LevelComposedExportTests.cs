@@ -255,7 +255,7 @@ public sealed class LevelComposedExportTests(TestPaths paths)
         {
             Assert.Equal(expected.Nodes[node].MeshIndex, actual.Nodes[node].MeshIndex);
             Assert.Equal(expected.Nodes[node].SkinIndex, actual.Nodes[node].SkinIndex);
-            Assert.Equal(expected.Nodes[node].ChildNodeIndices, actual.Nodes[node].ChildNodeIndices);
+            Assert.Equal(expected.Nodes[node].Children, actual.Nodes[node].Children);
         }
         for (var clip = 0; clip < expected.Animations.Count; clip++) AssertClip(expected.Animations[clip], actual.Animations[clip]);
         for (var skin = 0; skin < expected.Skins.Count; skin++)

@@ -190,8 +190,10 @@ public sealed class LevelSpriteCompositionTests
             Assert.Equal(oldPrimitive.Vertices, newPrimitive.Vertices);
             Assert.Equal(oldPrimitive.Indices, newPrimitive.Indices);
             Assert.Equal(oldPrimitive.ColorEncoding, newPrimitive.ColorEncoding);
-            var oldMaterial = adapted.Materials[oldPrimitive.MaterialIndex];
-            var newMaterial = direct.Materials[newPrimitive.MaterialIndex];
+            Assert.NotNull(oldPrimitive.MaterialIndex);
+            Assert.NotNull(newPrimitive.MaterialIndex);
+            var oldMaterial = adapted.Materials[oldPrimitive.MaterialIndex.Value];
+            var newMaterial = direct.Materials[newPrimitive.MaterialIndex.Value];
             Assert.Equal(oldMaterial.BaseColor, newMaterial.BaseColor);
             Assert.Equal(oldMaterial.AlphaMode, newMaterial.AlphaMode);
             Assert.Equal(oldMaterial.AlphaCutoff, newMaterial.AlphaCutoff);

@@ -140,13 +140,13 @@ public sealed class SceneBrowserFilterTests
     public void ChapterCatalogKeepsItsExistingContract()
     {
         using var directory = new ModelExportTestDirectory();
-        Assert.Empty(SceneCatalog.ScanChapters(directory.Root));
+        Assert.Empty(SceneCatalog.ScanChapters(directory.Root, TestContext.Current.CancellationToken));
         var second = Write(directory.Root, Path.Combine("z", "chapter.loc"));
         var first = Write(directory.Root, Path.Combine("a", "chapter.LOC"));
         Write(directory.Root, "chapter.loc.old");
         Write(directory.Root, "scene.scn");
         string[] expected = [first, second];
-        Assert.Equal(expected, SceneCatalog.ScanChapters(directory.Root));
+        Assert.Equal(expected, SceneCatalog.ScanChapters(directory.Root, TestContext.Current.CancellationToken));
     }
 
     /// <summary>Creates a path with an intentionally invalid payload so catalog tests prove they inspect filenames only.</summary>

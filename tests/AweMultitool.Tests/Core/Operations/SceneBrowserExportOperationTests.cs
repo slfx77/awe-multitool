@@ -150,7 +150,7 @@ public sealed class SceneBrowserExportOperationTests
 
         Assert.Equal(OperationJobOutcome.Completed, result.Outcome);
         Assert.Null(result.ExecutionFailure);
-        Assert.Equal(new[] { false, true, true }, result.Results.Select(item => item.Result.IsSuccess));
+        Assert.Equal([false, true, true], result.Results.Select(item => item.Result.IsSuccess));
         Assert.True(result.Results[0].Result.Failure is IOException or UnauthorizedAccessException);
         Assert.True(result.Results[1].Result.Value);
         Assert.True(result.Results[2].Result.Value);

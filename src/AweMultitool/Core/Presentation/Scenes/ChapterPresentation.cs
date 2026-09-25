@@ -49,7 +49,11 @@ internal sealed class ChapterPresentation
             cancellationToken.ThrowIfCancellationRequested();
             if (scene is null) throw new ArgumentException("The scene catalog cannot contain null occurrences.", nameof(scenes));
             if (RelativeCatalogPath(normalizedRoot, scene.Path) is not { Length: > 0 } relative) continue;
-            if (!indexed.TryGetValue(relative, out var candidates)) indexed.Add(relative, candidates = []);
+            if (!indexed.TryGetValue(relative, out var candidates))
+            {
+                candidates = [];
+                indexed.Add(relative, candidates);
+            }
             candidates.Add(scene);
         }
         var occurrences = new List<SceneEntry?>();
@@ -134,7 +138,7 @@ internal sealed class ChapterPresentation
     /// <param name="token">Cancels ancestor and fallback scans.</param>
     /// <returns>An explicit unique, missing, ambiguous or invalid-path result.</returns>
     private static ChapterSceneResolution Resolve(ChapterScene entry, string? directory,
-        IReadOnlyDictionary<string, List<SceneEntry>> scenes, CancellationToken token)
+        Dictionary<string, List<SceneEntry>> scenes, CancellationToken token)
     {
         if (NormalizeAuthoredPath(entry.Path) is not { } authored) return new(entry, null, "InvalidPath", 0);
         if (directory is null) return new(entry, null, "OutsideRoot", 0);

@@ -788,10 +788,10 @@ public static class CaptureCommand
         LevelScenario? scenario = null;
         if (layers.Scenario is { } requestedScenario)
         {
-            scenario = LevelAssembler.FindScenario(input, requestedScenario);
+            scenario = LevelAssembler.FindScenario(input, requestedScenario, cancellationToken);
             if (scenario is null)
             {
-                var available = LevelAssembler.Scenarios(input);
+                var available = LevelAssembler.Scenarios(input, cancellationToken);
                 var suffix = available.Count == 0
                     ? "this container has no entity scenarios"
                     : $"available: {string.Join(", ", available.Select(static item => item.EntityStem))}";

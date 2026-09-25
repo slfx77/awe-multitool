@@ -162,11 +162,11 @@ public static class MeshCommand
                         IncludeEditorIcons = includeEditorIcons
                     };
 
-                    var available = LevelAssembler.Scenarios(file);
+                    var available = LevelAssembler.Scenarios(file, cancellationToken);
                     IReadOnlyList<LevelScenario?> selections;
                     if (scenarioName is not null)
                     {
-                        if (LevelAssembler.FindScenario(file, scenarioName) is not { } selected)
+                        if (LevelAssembler.FindScenario(file, scenarioName, cancellationToken) is not { } selected)
                         {
                             var names = available.Count == 0
                                 ? "none"

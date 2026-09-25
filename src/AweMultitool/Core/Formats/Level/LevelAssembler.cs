@@ -97,7 +97,7 @@ public static class LevelAssembler
     /// <returns>The selected scenario, or null when no matching scenario exists.</returns>
     /// <exception cref="OperationCanceledException">Companion discovery is canceled.</exception>
     /// <exception cref="InvalidOperationException">Implicit selection would discard another registered scenario.</exception>
-    private static LevelScenario? FindScenario(string omtPath, string? entityStem, CancellationToken cancellationToken)
+    public static LevelScenario? FindScenario(string omtPath, string? entityStem, CancellationToken cancellationToken)
     {
         var scenarios = Scenarios(omtPath, cancellationToken);
         if (entityStem is not null)

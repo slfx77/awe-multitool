@@ -79,6 +79,21 @@ public sealed class LevelSiblingDiscoveryTests
         Assert.Equal(cancellationToken, failure.CancellationToken);
     }
 
+    /// <summary>Scenario selection preserves the supplied token when discovery is already canceled.</summary>
+    [Fact]
+    public void PreCanceledScenarioSelectionPreservesToken()
+    {
+        using var directory = new ModelExportTestDirectory();
+        var source = Write(Path.Combine(directory.Root, "omt", "level.omt"));
+        Write(Path.Combine(directory.Root, "omt", "level.gam"));
+        var cancellationToken = new CancellationToken(canceled: true);
+
+        var failure = Assert.Throws<OperationCanceledException>(() =>
+            LevelAssembler.FindScenario(source, "level", cancellationToken));
+
+        Assert.Equal(cancellationToken, failure.CancellationToken);
+    }
+
     /// <summary>Creates an empty fixture file whose contents discovery never needs to read.</summary>
     /// <param name="path">The exact path beneath the test's owned temporary directory.</param>
     /// <returns>The created fixture path.</returns>

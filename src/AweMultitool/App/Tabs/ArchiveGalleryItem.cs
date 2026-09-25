@@ -96,12 +96,19 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
     {
         get
         {
-            var text = Entry.OmtEntry is { } omt
-                ? _catalog.Format("Archive.OmtDetails", Entry.OriginalPath, Entry.Reference.Path,
-                    omt.Type, omt.Id, omt.TypeOrdinal, omt.IndexWithinType, Entry.Offset, Entry.Length, Entry.ExportPath)
-                : _catalog.Format("Archive.Details", Entry.OriginalPath, Entry.Reference.Path,
-                Entry.Volume, Entry.Offset, Entry.Length, Entry.StoredLength, Entry.ExportPath,
-                Entry.HasConflictingPath ? _catalog.GetString("Archive.Collision") : string.Empty);
+            var collision = Entry.HasConflictingPath ? _catalog.GetString("Archive.Collision") : string.Empty;
+            string text;
+            if (Entry.OmtEntry is { } omt)
+            {
+                text = _catalog.Format("Archive.OmtDetails", Entry.OriginalPath, Entry.Reference.Path,
+                    omt.Type, omt.Id, omt.TypeOrdinal, omt.IndexWithinType, Entry.Offset, Entry.Length, Entry.ExportPath);
+                if (collision.Length > 0) text += Environment.NewLine + collision;
+            }
+            else
+            {
+                text = _catalog.Format("Archive.Details", Entry.OriginalPath, Entry.Reference.Path,
+                    Entry.Volume, Entry.Offset, Entry.Length, Entry.StoredLength, Entry.ExportPath, collision);
+            }
             if (KnownMedia is not null || _timedMedia) text += Environment.NewLine + DurationCaption;
             if (KnownMedia is { } metadata)
             {

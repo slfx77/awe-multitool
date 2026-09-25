@@ -104,3 +104,33 @@ previous pin after an abbreviated local-fetch ref failed; it does not verify thi
 increment. Shared's scoped portable checks pass 79 Core and 129 Media cases at
 implementation `5f5bcb3`. Native runtime continuation is being checked separately;
 these results alone do not complete playback or application migration acceptance.
+
+### Native continuation and pending Shared candidate
+
+Canonical Shared `443fb32` is a pending candidate; AWE still pins `9adba9c`
+(runtime `137f737`). It adds a backend-aware native video-disable guard and
+asynchronous player retirement that retains inputs until native close succeeds.
+The unsupported native video None action is disabled before changing any track
+or retiring its waveform; alternate-video switching and decoded omission remain.
+The ineffective borrowed-surface workaround from `9f9d24c` was removed.
+
+Shared Core Release and **81/81** focused cases pass at `443fb32`
+(`TrackFallbackCoreBuild02`, `TrackFallbackCoreTests03`). The unqualified filter in
+`CoreTests02` selected zero tests and is not evidence. Gallery Release passes
+(`TrackFallbackGalleryBuild06`), with no changed-file diagnostics. This does not
+supersede the earlier AWE consumer build or verify the pending candidate in AWE.
+
+**Native acceptance remains failed.** `TrackFallbackNative01/02` stopped on
+Windows rejecting video deselection before fallback. The corrected probe retains
+selected French audio plus alternate video, verifies refusal without mutation,
+and keeps the same waveform/position expectations. Runs `03` through `06` reached
+the 65-second watchdog. Run `04` records the dispatcher blocked clearing native
+`MediaPlayer.Source`; worker cleanup in `05` keeps the dispatcher responsive but
+still does not finish. Run `06` stalls reading native playback Position after the
+second rapid video-track change, before fallback starts. Progress logs and managed
+stacks preserve those distinctions. None counts as successful recovery or GUI
+acceptance, and the codec failure injection remains explicitly synthetic.
+
+Resolve the native multitrack stall and rerun the existing assertions before
+adopting this Shared candidate. Broader A/V synchronization, game-corpus fidelity,
+interactive consumer checks and all remaining migration/release gates stay open.

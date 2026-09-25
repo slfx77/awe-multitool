@@ -126,6 +126,42 @@ public sealed class ModelValidationWorkflowTests
         Assert.False(Directory.Exists(directory.Root));
     }
 
+    /// <summary>Inspection retirement remains available after selection cancellation without disposing the borrowed source.</summary>
+    /// <returns>Completion after retrying an actual failed input disposal while preserving the original cleanup diagnostic.</returns>
+    [Fact]
+    public async Task ReturnedInspectionInputRetiresAfterSelectionCancellation()
+    {
+        using var directory = new ModelExportTestDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures",
+            "native-unlit-placements.ase"), token);
+        await using var source = new ModelPackageJobSource(bytes, failReadRetirement: true);
+        var input = ModelInputItem.File(new ModelSourceItem(source, source.Entry), Path.Combine(directory.Root, "actor.ase"));
+        var request = ModelWorkflow.CreateValidationRequest(input, cancellationToken: token);
+        var operation = new ModelInfoOperation(ModelWorkflow.CreateReaders(), ModelWorkflow.CreateWriters(),
+            new ModelMemoryGate(() => new ModelMemorySample(64L * 1024 * 1024 * 1024)));
+        using var selection = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var result = await operation.ExecuteAsync(request, selection.Token);
+
+        Assert.Equal(ModelInfoStatus.Completed, result.Status);
+        Assert.Equal(1, result.ExitCode);
+        Assert.Equal(source.Entry.Reference, result.Reference);
+        Assert.NotNull(result.Document);
+        Assert.True(result.UnretiredInput!.CanRead);
+        var diagnostic = result.CleanupFailure;
+        Assert.NotNull(diagnostic);
+        await selection.CancelAsync();
+
+        await ModelWorkflow.RetireReturnedResourcesAsync(result);
+
+        Assert.False(result.UnretiredInput.CanRead);
+        Assert.Equal(2, source.Inputs[1].RetirementAttempts);
+        Assert.Equal(diagnostic, result.CleanupFailure);
+        Assert.Equal(1, result.ExitCode);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(directory.Root));
+    }
+
     /// <summary>The production convenience route retains a distinct companion root and produces no output for non-model content.</summary>
     /// <returns>Completion after the exact loose-file source owner has retired.</returns>
     [Fact]

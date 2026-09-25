@@ -140,6 +140,12 @@ for the focused model or OMT shape. Set source meters per unit, output scale and
 replacement policy, then choose the destination folder. The action uses the
 selected Granny animation options and does not require Blender to be installed.
 
+**Models > Source checks** offers source inspection, structural validation and
+selected-writer fidelity assessment through the same operations as the CLI.
+Results include source coverage, texture metadata, layers and writer limitations;
+these read-only checks do not require a working preview. See
+[model source checks](docs/model-source-checks.md) for units and selection behavior.
+
 `mesh dump` streams the normalized document as JSON without decoding texture
 pixels or running exporters. Source units remain unknown unless explicitly
 provided. Add `--native` to request full reader-retained native payloads:

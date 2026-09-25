@@ -167,6 +167,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _export = new ExportJobPresenter<ModelExportJobRequest, bool>(new ModelExportJobOperation(),
             ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization, static written => written);
         SourceConversionOptions.Initialize(ModelWorkflow.CreateWriters(), context.Window.Localization, "Models.SourceConversion");
+        InitializeSourceChecks();
         _thumbnailLanguage = context.Window.Localization.Language;
         _thumbnailLanguage.Changed += ModelThumbnailLanguageChanged;
         Workspace.Initialize(context.Window.Localization,
@@ -317,6 +318,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _presentationActive = active;
         _nativePresenter?.SetPresentationActive(active);
         DetailsPane.SetPresentationActive(active);
+        SourceCheckResultView.SetPresentationActive(active);
         var presentationOwner = Volatile.Read(ref _previewCts);
         ObserveDeferredPreview(TrackPreview(_ => ModelViewer.SetPresentationActiveAsync(active)), presentationOwner);
         if (!active && _browserFallbackLoading)
@@ -346,6 +348,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private async Task DisposeCoreAsync()
     {
         _disposed = true;
+        RetireSourceChecks();
         ResetModelChecks();
         ++_thumbnailSerial;
         ModelList.SelectionChanged -= ModelList_SelectionChanged;
@@ -361,6 +364,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         Loaded -= OnLoaded;
         Workspace.Dispose();
         DetailsPane.Dispose();
+        SourceCheckResultView.Failed -= SourceCheckPresentationFailed;
+        SourceCheckResultView.Dispose();
         _folder?.Dispose();
         _scanJob.Dispose();
         CancelPreview();
@@ -595,6 +600,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
     private Task ResetCatalogue()
     {
+        RetireSourceChecks();
         ResetModelChecks();
         CancelPreview();
         ++_thumbnailSerial;
@@ -1058,14 +1064,15 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
     private void PanelSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        if (DetailsPane is null || ExportPane is null)
+        if (DetailsPane is null || ExportPane is null || SourceChecksPane is null)
         {
             return;
         }
 
         var details = ReferenceEquals(sender.SelectedItem, DetailsPanelItem);
         DetailsPane.Visibility = details ? Visibility.Visible : Visibility.Collapsed;
-        ExportPane.Visibility = details ? Visibility.Collapsed : Visibility.Visible;
+        ExportPane.Visibility = ReferenceEquals(sender.SelectedItem, ExportPanelItem) ? Visibility.Visible : Visibility.Collapsed;
+        SourceChecksPane.Visibility = ReferenceEquals(sender.SelectedItem, SourceChecksPanelItem) ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Fills the animation selector without inferring a Granny clip from nearby files.</summary>
@@ -1296,6 +1303,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private async Task ShowSelectedCoreAsync(bool propagateFailure, Task completion)
     {
         if (_disposed) return;
+        RetireSourceChecks();
         if (SelectedRow is not ModelEntry entry)
         {
             CancelPreview();
@@ -1696,6 +1704,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ConvertSourceButton.IsEnabled = SupportsSourceConversion(SelectedRow as ModelEntry);
         DumpSourceButton.IsEnabled = SupportsSourceConversion(SelectedRow as ModelEntry);
         PackageSourceButton.IsEnabled = SupportsSourceConversion(SelectedRow as ModelEntry);
+        RefreshSourceCheckControls();
     }
 
     /// <summary>Admits direct source conversion only when the selected reader has an exact model identity.</summary>

@@ -91,6 +91,8 @@
                              SelectionChanged="PanelSelector_SelectionChanged">
                     <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.ModelsTab.DetailsPanelItem.Text" />
                     <SelectorBarItem x:Name="ExportPanelItem" AutomationProperties.AutomationId="Models.ExportPanel" loc:UiText.Resources="Text=Gui.ModelsTab.ExportPanelItem.Text" />
+                    <SelectorBarItem x:Name="SourceChecksPanelItem" AutomationProperties.AutomationId="Models.SourceChecks.Panel"
+                                     loc:UiText.Resources="Text=Models.SourceChecks.Title" />
                 </layout:ResponsiveSelectorBar>
             </layout:BrowserWorkspace.InspectorHeader>
             <layout:BrowserWorkspace.InspectorContent>
@@ -134,6 +136,55 @@
                         </StackPanel>
                         </documents:StructuredDetailsView.WorkflowContent>
                     </documents:StructuredDetailsView>
+
+                    <Grid x:Name="SourceChecksPane" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Expander Margin="8" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                  loc:UiText.Resources="Header=Models.SourceChecks.Title">
+                            <StackPanel Spacing="8">
+                                <ComboBox x:Name="SourceCheckMode" SelectedIndex="0" MinWidth="0" HorizontalAlignment="Stretch"
+                                          SelectionChanged="SourceCheckMode_Changed" AutomationProperties.AutomationId="Models.SourceChecks.Mode"
+                                          loc:UiText.Resources="Header=Models.SourceChecks.Mode;AutomationName=Models.SourceChecks.Mode">
+                                    <ComboBoxItem Tag="inspect" loc:UiText.Resources="AutomationName=Models.SourceChecks.Inspect"><TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=Models.SourceChecks.Inspect" /></ComboBoxItem>
+                                    <ComboBoxItem Tag="validate" loc:UiText.Resources="AutomationName=Models.SourceChecks.Validate"><TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=Models.SourceChecks.Validate" /></ComboBoxItem>
+                                    <ComboBoxItem Tag="fidelity" loc:UiText.Resources="AutomationName=Models.SourceChecks.Fidelity"><TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=Models.SourceChecks.Fidelity" /></ComboBoxItem>
+                                </ComboBox>
+                                <TextBlock x:Name="SourceCheckHelp" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <NumberBox x:Name="SourceCheckUnits" MinWidth="0" HorizontalAlignment="Stretch"
+                                           AutomationProperties.AutomationId="Models.SourceChecks.Units"
+                                           loc:UiText.Resources="Header=Models.SourceChecks.Units;ToolTip=Models.SourceChecks.UnitsHelp;AutomationName=Models.SourceChecks.Units" />
+                                <StackPanel x:Name="SourceCheckWriterOptions" Spacing="8" Visibility="Collapsed">
+                                    <ComboBox x:Name="SourceCheckWriter" MinWidth="0" HorizontalAlignment="Stretch"
+                                              AutomationProperties.AutomationId="Models.SourceChecks.Writer"
+                                              loc:UiText.Resources="Header=Models.SourceChecks.Writer;AutomationName=Models.SourceChecks.Writer" />
+                                    <NumberBox x:Name="SourceCheckScale" Value="1" Minimum="0" MinWidth="0" HorizontalAlignment="Stretch"
+                                               SpinButtonPlacementMode="Compact" AutomationProperties.AutomationId="Models.SourceChecks.Scale"
+                                               loc:UiText.Resources="Header=Models.SourceChecks.Scale;AutomationName=Models.SourceChecks.Scale" />
+                                </StackPanel>
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <Button x:Name="RunSourceCheckButton" IsEnabled="False" HorizontalAlignment="Stretch" Click="RunSourceCheck_Click"
+                                            AutomationProperties.AutomationId="Models.SourceChecks.Run" loc:UiText.Resources="AutomationName=Models.SourceChecks.Run">
+                                        <TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=Models.SourceChecks.Run" />
+                                    </Button>
+                                    <Button x:Name="CancelSourceCheckButton" Grid.Column="1" IsEnabled="False" Click="CancelSourceCheck_Click"
+                                            AutomationProperties.AutomationId="Models.SourceChecks.Cancel" loc:UiText.Resources="Content=Models.SourceChecks.Cancel" />
+                                </Grid>
+                            </StackPanel>
+                        </Expander>
+                        <StackPanel Grid.Row="1" Margin="8,0,8,8" Spacing="4">
+                            <ProgressBar x:Name="SourceCheckProgress" IsIndeterminate="True" Visibility="Collapsed"
+                                         AutomationProperties.AutomationId="Models.SourceChecks.Progress" />
+                            <TextBlock x:Name="SourceCheckStatus" TextWrapping="Wrap" AutomationProperties.AutomationId="Models.SourceChecks.Status"
+                                       loc:UiText.Resources="Text=Models.SourceChecks.Ready" />
+                        </StackPanel>
+                        <documents:ModelInfoView x:Name="SourceCheckResultView" Grid.Row="2"
+                                                 AutomationProperties.AutomationId="Models.SourceChecks.Result" />
+                    </Grid>
 
                     <ScrollViewer x:Name="ExportPane" Visibility="Collapsed"
                                   VerticalScrollBarVisibility="Auto">

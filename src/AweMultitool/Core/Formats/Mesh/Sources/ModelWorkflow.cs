@@ -228,7 +228,7 @@ public static class ModelWorkflow
         await using var source = await ModelFileSource.OpenAsync(input, sourceRoot, cancellationToken).ConfigureAwait(false);
         var request = CreateInspectionRequest(source.Input, sourceMetersPerUnit, omtShapeOrdinal, readerOptions, cancellationToken);
         var result = await InfoAsync(request, cancellationToken).ConfigureAwait(false);
-        await RetireAsync(result.UnretiredInput, result.UnretiredCache).ConfigureAwait(false);
+        await RetireReturnedResourcesAsync(result).ConfigureAwait(false);
         return result;
     }
 
@@ -279,7 +279,7 @@ public static class ModelWorkflow
         var request = CreateValidationRequest(source.Input, sourceMetersPerUnit, omtShapeOrdinal, readerOptions,
             cancellationToken);
         var result = await InfoAsync(request, cancellationToken).ConfigureAwait(false);
-        await RetireAsync(result.UnretiredInput, result.UnretiredCache).ConfigureAwait(false);
+        await RetireReturnedResourcesAsync(result).ConfigureAwait(false);
         return result;
     }
 
@@ -302,7 +302,7 @@ public static class ModelWorkflow
         var request = CreateFidelityRequest(source.Input, new ModelConvertOptions(format, scale), sourceMetersPerUnit,
             omtShapeOrdinal, readerOptions, cancellationToken);
         var result = await InfoAsync(request, cancellationToken).ConfigureAwait(false);
-        await RetireAsync(result.UnretiredInput, result.UnretiredCache).ConfigureAwait(false);
+        await RetireReturnedResourcesAsync(result).ConfigureAwait(false);
         return result;
     }
 
@@ -446,6 +446,16 @@ public static class ModelWorkflow
         var result = await ConvertAsync(request, cancellationToken).ConfigureAwait(false);
         await RetireReturnedResourcesAsync(result).ConfigureAwait(false);
         return result;
+    }
+
+    /// <summary>Retries failed inspection cleanup before a caller releases the exact input's retained source.</summary>
+    /// <param name="result">The original inspection result; its cleanup diagnostic remains visible after a successful retry.</param>
+    /// <returns>Completion after the returned input and cache have each received a retirement attempt.</returns>
+    /// <remarks>Retirement is independent of selection cancellation and does not dispose the caller's source lease.</remarks>
+    public static ValueTask RetireReturnedResourcesAsync(ModelInfoResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return RetireAsync(result.UnretiredInput, result.UnretiredCache);
     }
 
     /// <summary>Retries dump-input cleanup before a caller releases its retained source or borrowed output.</summary>

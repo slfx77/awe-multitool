@@ -1,0 +1,216 @@
+using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Formats.Mesh.Sources;
+using AweMultitool.Core.Operations;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Inspection;
+using Slfx77.Multitool.Core.Models.Export;
+using Slfx77.Multitool.Core.Models.Inspection;
+using Slfx77.Multitool.WinUI.Workflows;
+
+namespace AweMultitool;
+
+/// <summary>Runs original-source inspection, validation and writer assessment independently of preview preparation and export jobs.</summary>
+public sealed partial class ModelsTab
+{
+    private CancellationTokenSource? _sourceCheckCancellation;
+    private long _sourceCheckRevision;
+    private bool _sourceCheckBusy;
+
+    /// <summary>Initializes one native result surface and lists the actual registered writer identifiers.</summary>
+    private void InitializeSourceChecks()
+    {
+        SourceCheckResultView.Initialize(Workflow.Window.Localization, "Models.SourceChecks.Result");
+        SourceCheckResultView.Failed += SourceCheckPresentationFailed;
+        foreach (var writer in ModelWorkflow.CreateWriters().Writers)
+            SourceCheckWriter.Items.Add(new ComboBoxItem { Content = writer.Format.ToUpperInvariant(), Tag = writer.Format });
+        if (SourceCheckWriter.Items.Count > 0) SourceCheckWriter.SelectedIndex = 0;
+        RefreshSourceCheckControls();
+    }
+
+    /// <summary>Reports a native metadata-page failure without replacing the current preview or invoking another read.</summary>
+    /// <param name="sender">The retained Shared result view.</param><param name="error">The presentation failure.</param>
+    private void SourceCheckPresentationFailed(object? sender, Exception error)
+    {
+        if (!_disposed) Report(error, CaptureSelectionStatus());
+    }
+
+    /// <summary>Updates context-only options without changing the current result, export settings or selected model.</summary>
+    /// <param name="sender">The assessment selector.</param><param name="args">The native selection notification.</param>
+    private void SourceCheckMode_Changed(object sender, SelectionChangedEventArgs args)
+    {
+        if (_constructed && !_disposed) RefreshSourceCheckControls();
+    }
+
+    /// <summary>Admits checks from the original model identity even when renderer or prepared-preview conversion failed.</summary>
+    private void RefreshSourceCheckControls()
+    {
+        if (_disposed) return;
+        var mode = (SourceCheckMode.SelectedItem as ComboBoxItem)?.Tag as string;
+        var fidelity = mode == "fidelity";
+        SourceCheckWriterOptions.Visibility = fidelity ? Visibility.Visible : Visibility.Collapsed;
+        SourceCheckMode.IsEnabled = !_sourceCheckBusy;
+        SourceCheckUnits.IsEnabled = !_sourceCheckBusy;
+        SourceCheckWriter.IsEnabled = !_sourceCheckBusy;
+        SourceCheckScale.IsEnabled = !_sourceCheckBusy;
+        RunSourceCheckButton.IsEnabled = !_disposed && !_sourceCheckBusy && SupportsSourceConversion(SelectedRow as ModelEntry);
+        CancelSourceCheckButton.IsEnabled = !_disposed && _sourceCheckBusy &&
+            _sourceCheckCancellation is { IsCancellationRequested: false };
+        SourceCheckProgress.Visibility = _sourceCheckBusy ? Visibility.Visible : Visibility.Collapsed;
+        if (!_disposed) UiText.Bind(SourceCheckHelp, TextBlock.TextProperty, mode switch
+        {
+            "validate" => "Models.SourceChecks.ValidateHelp",
+            "fidelity" => "Models.SourceChecks.FidelityHelp",
+            _ => "Models.SourceChecks.InspectHelp"
+        });
+    }
+
+    /// <summary>Cancels and invalidates the previous selection's read-only assessment without releasing its retained inputs early.</summary>
+    private void RetireSourceChecks()
+    {
+        ++_sourceCheckRevision;
+        _sourceCheckCancellation?.Cancel();
+        SourceCheckResultView.Clear();
+        if (!_disposed) UiText.Bind(SourceCheckStatus, TextBlock.TextProperty, "Models.SourceChecks.Ready");
+        RefreshSourceCheckControls();
+    }
+
+    /// <summary>Tracks the complete assessment and source cleanup in the pane's existing window-shutdown owner.</summary>
+    /// <param name="sender">The run action.</param><param name="args">The native activation event.</param>
+    private async void RunSourceCheck_Click(object sender, RoutedEventArgs args)
+    {
+        if (_disposed || _sourceCheckBusy) return;
+        var status = CaptureSelectionStatus();
+        _sourceCheckBusy = true;
+        RefreshSourceCheckControls();
+        try { await TrackPreview(_ => RunSourceCheckAsync(status)); }
+        catch (Exception error) { Report(error, status); }
+        finally
+        {
+            _sourceCheckBusy = false;
+            RefreshSourceCheckControls();
+        }
+    }
+
+    /// <summary>Requests cancellation while leaving input ownership with the tracked operation until cleanup completes.</summary>
+    /// <param name="sender">The cancel action.</param><param name="args">The native activation event.</param>
+    private void CancelSourceCheck_Click(object sender, RoutedEventArgs args)
+    {
+        if (_disposed) return;
+        _sourceCheckCancellation?.Cancel();
+        RefreshSourceCheckControls();
+    }
+
+    /// <summary>Captures original source interpretation once, executes Shared and publishes only the current selection's metadata.</summary>
+    /// <param name="status">The exact catalog and selection authority captured when the user admitted the check.</param>
+    /// <returns>Completion after inspection, presentation metadata preparation and all input/cache/source retirement.</returns>
+    private async Task RunSourceCheckAsync(IWindowWorkflowServices status)
+    {
+        if (SelectedRow is not ModelEntry selected || !SupportsSourceConversion(selected)) return;
+        var mode = (SourceCheckMode.SelectedItem as ComboBoxItem)?.Tag as string ?? "inspect";
+        var path = SelectedModelPath(selected);
+        var ordinal = selected.OmtDirectoryOrdinal;
+        var animationChoice = (AnimationCombo.SelectedItem as ComboBoxItem)?.Tag as string;
+        var ownAnimation = selected.Source == ModelSource.Granny1 && animationChoice == "Models.Animation.Own";
+        var animation = selected.Source is ModelSource.Granny1 or ModelSource.Granny2 &&
+            animationChoice == "Models.Animation.Clip" ? selected.ExplicitAnimationPath : null;
+        double? units = double.IsNaN(SourceCheckUnits.Value) ? null : SourceCheckUnits.Value;
+        if (units is { } value && (!double.IsFinite(value) || value <= 0) || mode == "fidelity" && units is null)
+        {
+            UiText.Bind(SourceCheckStatus, TextBlock.TextProperty, "Models.SourceChecks.InvalidUnits");
+            SourceCheckUnits.Focus(FocusState.Programmatic);
+            return;
+        }
+        ModelConvertOptions? writerOptions = null;
+        if (mode == "fidelity")
+        {
+            if (!double.IsFinite(SourceCheckScale.Value) || SourceCheckScale.Value <= 0 ||
+                SourceCheckWriter.SelectedItem is not ComboBoxItem { Tag: string format })
+            {
+                UiText.Bind(SourceCheckStatus, TextBlock.TextProperty, "Models.SourceChecks.InvalidWriterOptions");
+                return;
+            }
+            writerOptions = new ModelConvertOptions(format, SourceCheckScale.Value);
+        }
+
+        var root = Workflow.Workspace.Folder;
+        await using var lease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
+        if (_modelRoot is not null && (lease is null || root is null || lease.Snapshot.CancellationToken != _modelSourceCancellation)) return;
+        await using var independent = lease is null ? new FolderAssetSource(Path.GetDirectoryName(path)!) : null;
+        var source = lease?.Snapshot.Source ?? independent!;
+        var physicalRoot = lease is null ? Path.GetDirectoryName(path)! : root!;
+        var input = ModelWorkflow.CreateFileInput(source, physicalRoot, path);
+        IReadOnlyDictionary<string, string>? readerOptions = selected.Source is ModelSource.Granny1 or ModelSource.Granny2
+            ? GrannyConversionSelection.CapturePhysicalSelection(physicalRoot, ownAnimation, animation) : null;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            lease?.Snapshot.CancellationToken ?? CancellationToken.None);
+        _sourceCheckCancellation = cancellation;
+        var revision = ++_sourceCheckRevision;
+        SourceCheckResultView.Clear();
+        RefreshSourceCheckControls();
+        UiText.Bind(SourceCheckStatus, TextBlock.TextProperty, "Models.SourceChecks.Running", Path.GetFileName(path));
+        ModelInfoResult? result = null;
+        ModelInfoPresentation? presentation = null;
+        Exception? failure = null;
+        try
+        {
+            var token = cancellation.Token;
+            var request = mode switch
+            {
+                "validate" => ModelWorkflow.CreateValidationRequest(input, units, ordinal, readerOptions, token),
+                "fidelity" => ModelWorkflow.CreateFidelityRequest(input, writerOptions!, units, ordinal, readerOptions, token),
+                _ => ModelWorkflow.CreateInspectionRequest(input, units, ordinal, readerOptions, token)
+            };
+            var domain = new InspectionDomain(source, lease?.Snapshot.Generation ?? 0, selected,
+                typeof(ModelInfoResult), typeof(ModelEntry), 0);
+            await Task.Run(async () =>
+            {
+                result = await ModelWorkflow.InfoAsync(request, token).ConfigureAwait(false);
+                Exception? presentationFailure = null;
+                try { presentation = new ModelInfoPresentation(result, domain, token); }
+                catch (Exception error) { presentationFailure = error; }
+                try { await ModelWorkflow.RetireReturnedResourcesAsync(result).ConfigureAwait(false); }
+                catch (Exception error) when (presentationFailure is not null)
+                {
+                    throw new AggregateException(presentationFailure, error);
+                }
+                if (presentationFailure is not null)
+                    System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(presentationFailure).Throw();
+            }, token);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception error) { failure = error; }
+        finally
+        {
+            if (ReferenceEquals(_sourceCheckCancellation, cancellation))
+            {
+                _sourceCheckCancellation = null;
+            }
+            var current = !_disposed && revision == _sourceCheckRevision && ReferenceEquals(SelectedRow, selected) &&
+                (lease is null || _folder?.IsCurrent(lease.Snapshot) == true);
+            if (current)
+            {
+                if (!cancellation.IsCancellationRequested && presentation is not null)
+                {
+                    try
+                    {
+                        SourceCheckResultView.SetPresentation(presentation,
+                            lease?.Snapshot.CancellationToken ?? CancellationToken.None);
+                    }
+                    catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+                    catch (Exception error)
+                    {
+                        failure = failure is null ? error : new AggregateException(failure, error);
+                    }
+                }
+                UiText.Bind(SourceCheckStatus, TextBlock.TextProperty, failure is not null
+                    ? "Models.SourceChecks.Failed" : cancellation.IsCancellationRequested || result?.Status == ModelInfoStatus.Canceled
+                        ? "Models.SourceChecks.Canceled" : result?.ExitCode != 0
+                            ? "Models.SourceChecks.CompletedWithIssues" : "Models.SourceChecks.Completed");
+            }
+            RefreshSourceCheckControls();
+        }
+        if (failure is not null) Report(failure, status);
+    }
+}

@@ -10,6 +10,10 @@ internal sealed class LooseImageThumbnailFixture : IDisposable
     internal LooseImageThumbnailFixture(byte[] payload)
     {
         Root = Path.Combine(AppContext.BaseDirectory, "TestOutput", "loose-thumbnail-" + Guid.NewGuid().ToString("N"));
+        var parent = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "TestOutput")) + Path.DirectorySeparatorChar;
+        if (!Path.GetFullPath(Root).StartsWith(parent, StringComparison.Ordinal) ||
+            !Path.GetFileName(Root).StartsWith("loose-thumbnail-", StringComparison.Ordinal))
+            throw new InvalidOperationException("The loose thumbnail fixture escaped its test output directory.");
         Directory.CreateDirectory(Root);
         SourcePath = Path.Combine(Root, "renamed.sbg");
         File.WriteAllBytes(SourcePath, payload);
@@ -29,12 +33,5 @@ internal sealed class LooseImageThumbnailFixture : IDisposable
     internal CanvasRef Reference { get; }
 
     /// <summary>Deletes only this verified fixture-owned test-output descendant.</summary>
-    public void Dispose()
-    {
-        var parent = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "TestOutput")) + Path.DirectorySeparatorChar;
-        if (!Path.GetFullPath(Root).StartsWith(parent, StringComparison.Ordinal) ||
-            !Path.GetFileName(Root).StartsWith("loose-thumbnail-", StringComparison.Ordinal))
-            throw new InvalidOperationException("The loose thumbnail fixture escaped its test output directory.");
-        Directory.Delete(Root, recursive: true);
-    }
+    public void Dispose() => Directory.Delete(Root, recursive: true);
 }

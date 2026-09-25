@@ -6,6 +6,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:images="using:Slfx77.Multitool.WinUI.Images"
+    xmlns:controls="using:Slfx77.Multitool.WinUI.Controls"
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:loc="using:AweMultitool"
@@ -40,9 +41,23 @@
                           SelectionMode="Single"
                           SelectionChanged="SourceList_SelectionChanged">
                     <ListView.ItemTemplate>
-                        <DataTemplate x:DataType="local:ListRow">
-                            <browsing:BrowserRowView Title="{x:Bind DisplayName}" Summary="{x:Bind Summary}"
-                                AutomationProperties.Name="{x:Bind DisplayName}" />
+                        <DataTemplate x:DataType="local:CanvasSourceRow">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox controls:CheckBoxState.Value="{x:Bind IsChecked, Mode=OneWay}"
+                                          IsEnabled="{x:Bind CanCheck, Mode=OneWay}" IsThreeState="False"
+                                          Loaded="SourceCheck_Loaded" Click="SourceCheck_Click"
+                                          MinWidth="0" Width="32" Padding="0"
+                                          VerticalAlignment="Center"
+                                          AutomationProperties.AutomationId="Textures.SourceCheck"
+                                          AutomationProperties.Name="{x:Bind DisplayName}"
+                                          AutomationProperties.HelpText="{x:Bind Summary}" />
+                                <browsing:BrowserRowView Grid.Column="1" Title="{x:Bind DisplayName}" Summary="{x:Bind Summary}"
+                                    AutomationProperties.Name="{x:Bind DisplayName}" />
+                            </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
@@ -116,6 +131,27 @@
                                        Style="{StaticResource CaptionTextBlockStyle}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                        TextWrapping="Wrap" loc:UiText.Resources="Text=Gui.TexturesTab.WrittenasPNGonefolderpercontainer.Text" />
+                            <TextBlock x:Name="CheckedSummary" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="Textures.CheckedSummary"
+                                       loc:UiText.Resources="Text=CanvasBrowser.NoChecked" />
+                            <Button x:Name="ExportCheckedButton" IsEnabled="False"
+                                    HorizontalAlignment="Stretch" Click="ExportChecked_Click"
+                                    AutomationProperties.AutomationId="Textures.ExportChecked"
+                                    loc:UiText.Resources="Content=CanvasBrowser.ExportChecked" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="CheckVisibleButton" Click="CheckVisible_Click" IsEnabled="False"
+                                        HorizontalAlignment="Stretch" AutomationProperties.AutomationId="Textures.CheckVisible">
+                                    <TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=CanvasBrowser.CheckVisible" />
+                                </Button>
+                                <Button x:Name="ClearChecksButton" Grid.Column="1" Click="ClearChecks_Click" IsEnabled="False"
+                                        HorizontalAlignment="Stretch" AutomationProperties.AutomationId="Textures.ClearChecks">
+                                    <TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=CanvasBrowser.ClearChecks" />
+                                </Button>
+                            </Grid>
                             <Button x:Name="ExportSelectedButton"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportSelected_Click" Style="{StaticResource AccentButtonStyle}" loc:UiText.Resources="Content=Gui.TexturesTab.ExportSelectedButton.Content" />

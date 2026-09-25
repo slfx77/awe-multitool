@@ -138,6 +138,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         }
 
         _disposed = true;
+        ResetTextureChecks();
         // Start each independent drain even if the other owner fails synchronously.
         _exportDisposal = _export is null ? Task.CompletedTask : StartRetirement(_export.DisposeAsync);
         ThumbnailCacheActions.Failed -= OnThumbnailCacheFailed;
@@ -292,6 +293,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     {
         if (_disposed) return;
         cancellationToken.ThrowIfCancellationRequested();
+        ResetTextureChecks();
         _sourceCancellation = cancellationToken;
         _containerJob.Cancel();
         _previewJob.Cancel();
@@ -330,6 +332,10 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         var total = catalogue.Sum(source => source.Live.Count);
         var containers = catalogue.Count(source => !source.IsLooseFiles);
         status.SetStatusResource("Status.TexturesTabxaml.2", total, containers);
+
+        var snapshot = Workflow.Workspace.Session.Current;
+        if (snapshot is null || snapshot.CancellationToken != cancellationToken) return;
+        InitializeTextureChecks(snapshot);
 
         if (_sources.Count > 0)
         {
@@ -458,6 +464,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             Preview.Clear();
             DetailsPane.Clear();
             ExportSelectedButton.IsEnabled = false;
+            BindTextureChecks(source, result.Items, items);
             _items = items;
             _filter.ReplaceItems(_items);
             ApplyFilter();
@@ -525,6 +532,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             item => CanvasBrowserFilter.Matches(item.Reference, depth, size, transparentOnly));
         if (_previewItem is { } selected && _gallery.Contains(selected)) Gallery.SelectedItem = selected;
         ExportContainerButton.IsEnabled = _gallery.Count > 0;
+        RefreshTextureChecks();
     }
 
     /// <summary>Connects the shared gallery's completed tile bindings to the typed source decoder.</summary>

@@ -8,20 +8,15 @@ namespace AweMultitool.Core.Browsing;
 /// <summary>Adapts indexed and recovered sound occurrences to Shared's recursive export checks.</summary>
 /// <remarks>
 /// Use on the owning presentation thread. This adapter owns no source or playback resources. Discovery
-/// changes registered handles; bank rules and exact exclusions remain in <see cref="AssetSelection"/>.
-/// Mutations rebuild the immutable checked snapshot in O(N log N) time and O(N) temporary space for N
-/// registered occurrences. Repeated count and capture reads do not scan the catalog.
+/// changes registered handles; Shared owns bank rules, exact exclusions and immutable checked captures.
+/// This adapter supplies only audio provenance, grouping and occurrence identities.
 /// </remarks>
 internal sealed class AudioCheckSelection
 {
-    private readonly AssetSelection _selection;
-    private readonly AssetReferenceComparer _identityComparer;
+    private readonly AssetSelectionCatalog<AudioSource, AudioRef> _catalog;
     private readonly Dictionary<string, string> _sourcePaths;
     private readonly Dictionary<AudioSource, string> _paths = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<AudioSource, AudioRef[]> _live = new(ReferenceEqualityComparer.Instance);
-    private readonly Dictionary<AudioSource, Dictionary<AudioRef, AssetReference>> _references =
-        new(ReferenceEqualityComparer.Instance);
-    private IReadOnlyList<AudioRef> _selected = Array.Empty<AudioRef>();
 
     /// <summary>Captures one source generation's bank and live-leaf handles without reading sound payloads.</summary>
     /// <param name="snapshot">The existing window source; the caller retains its lifetime.</param>
@@ -34,8 +29,6 @@ internal sealed class AudioCheckSelection
         ArgumentNullException.ThrowIfNull(sources);
         Snapshot = snapshot;
         EnsureCurrent();
-        _selection = new AssetSelection(snapshot.Source.Id, snapshot.Source.PathComparer);
-        _identityComparer = new AssetReferenceComparer(snapshot.Source.PathComparer);
         _sourcePaths = new Dictionary<string, string>(snapshot.Source.PathComparer);
         var bankPaths = new Dictionary<string, string>(snapshot.Source.PathComparer);
         foreach (var source in sources)
@@ -51,8 +44,9 @@ internal sealed class AudioCheckSelection
                 throw new ArgumentException("An audio bank handle cannot be registered twice.", nameof(sources));
             var live = source.Live.ToArray();
             _live.Add(source, live);
-            _references.Add(source, Register(source, live, Array.Empty<AudioRef>()));
         }
+        _catalog = new AssetSelectionCatalog<AudioSource, AudioRef>(snapshot, sources, BankPath,
+            source => Register(source, _live[source], Array.Empty<AudioRef>()));
         EnsureCurrent();
     }
 
@@ -60,7 +54,7 @@ internal sealed class AudioCheckSelection
     internal BrowserSnapshot Snapshot { get; }
 
     /// <summary>The deduplicated checked count, including registered rows hidden by presentation filters.</summary>
-    internal int SelectedCount => _selected.Count;
+    internal int SelectedCount => _catalog.SelectedCount;
 
     /// <summary>Replaces recovered handles while retaining bank rules and exclusions for later rediscovery.</summary>
     /// <param name="source">An exact bank object supplied at construction.</param>
@@ -72,55 +66,34 @@ internal sealed class AudioCheckSelection
         EnsureCurrent();
         ArgumentNullException.ThrowIfNull(recovered);
         _ = BankPath(source);
-        var replacement = Register(source, _live[source], recovered);
-        EnsureCurrent();
-        _references[source] = replacement;
-        RefreshSelected();
+        _catalog.ReplaceItems(source, Register(source, _live[source], recovered));
     }
 
     /// <summary>Tests membership by object handle, rejecting old discovery results even when their fields match.</summary>
     /// <param name="source">The bank handle to test.</param>
     /// <param name="reference">The exact current leaf handle to test.</param>
     /// <returns>Whether both handles remain registered in an unretired source generation.</returns>
-    internal bool Contains(AudioSource source, AudioRef reference) =>
-        !Snapshot.CancellationToken.IsCancellationRequested && source is not null && reference is not null &&
-        _references.TryGetValue(source, out var references) && references.ContainsKey(reference);
+    internal bool Contains(AudioSource source, AudioRef reference) => _catalog.Contains(source, reference);
 
     /// <summary>Reads a current leaf's recursive rule or exact override without changing preview focus.</summary>
     /// <param name="source">The registered bank handle.</param>
     /// <param name="reference">The registered sound handle.</param>
     /// <returns>Whether this exact source occurrence is checked.</returns>
     /// <exception cref="ArgumentException">Either handle is foreign or the recovered leaf has retired.</exception>
-    internal bool IsChecked(AudioSource source, AudioRef reference) => _selection.IsSelected(Identity(source, reference));
+    internal bool IsChecked(AudioSource source, AudioRef reference) => _catalog.IsChecked(source, reference);
 
     /// <summary>Aggregates currently registered leaves; an empty bank exposes its rule for future discoveries.</summary>
     /// <param name="source">The registered bank handle.</param>
     /// <returns>True for all checked, false for all unchecked, or null for a mixed bank.</returns>
     /// <exception cref="ArgumentException">The bank is not an exact registered handle.</exception>
-    internal bool? GetState(AudioSource source)
-    {
-        var path = BankPath(source);
-        bool? state = null;
-        foreach (var identity in _references[source].Values)
-        {
-            var current = _selection.IsSelected(identity);
-            if (state is { } previous && previous != current) return null;
-            state = current;
-        }
-        return state ?? _selection.IsSelected(path);
-    }
+    internal bool? GetState(AudioSource source) => _catalog.GetState(source);
 
     /// <summary>Checks a whole bank, replacing descendant overrides and covering later recovered occurrences.</summary>
     /// <param name="source">The exact registered bank handle.</param>
     /// <param name="isChecked">The new recursive inclusion rule.</param>
     /// <exception cref="ArgumentException">The bank is not registered.</exception>
     /// <exception cref="OperationCanceledException">The source generation has retired.</exception>
-    internal void SetChecked(AudioSource source, bool isChecked)
-    {
-        EnsureCurrent();
-        _selection.SetSelected(BankPath(source), isChecked);
-        RefreshSelected();
-    }
+    internal void SetChecked(AudioSource source, bool isChecked) => _catalog.SetChecked(source, isChecked);
 
     /// <summary>Overrides one occurrence independently of its bank, name, visible row and preview focus.</summary>
     /// <param name="source">The exact registered bank handle.</param>
@@ -128,47 +101,25 @@ internal sealed class AudioCheckSelection
     /// <param name="isChecked">The new occurrence inclusion rule.</param>
     /// <exception cref="ArgumentException">A handle is foreign or retired.</exception>
     /// <exception cref="OperationCanceledException">The source generation has retired.</exception>
-    internal void SetChecked(AudioSource source, AudioRef reference, bool isChecked)
-    {
-        EnsureCurrent();
-        _selection.SetSelected(Identity(source, reference), isChecked);
-        RefreshSelected();
-    }
+    internal void SetChecked(AudioSource source, AudioRef reference, bool isChecked) =>
+        _catalog.SetChecked(source, reference, isChecked);
 
     /// <summary>Changes a captured group of leaves after validating every handle, rebuilding the checked snapshot once.</summary>
     /// <param name="items">Exact bank and leaf handles, such as the current visible projection.</param>
     /// <param name="isChecked">The inclusion rule applied only to those occurrences.</param>
     /// <exception cref="ArgumentException">Any bank or leaf is foreign or no longer registered; no checks change.</exception>
     /// <exception cref="OperationCanceledException">The source generation has retired; no checks change before validation ends.</exception>
-    internal void SetChecked(IEnumerable<(AudioSource Source, AudioRef Reference)> items, bool isChecked)
-    {
-        EnsureCurrent();
-        ArgumentNullException.ThrowIfNull(items);
-        var captured = items.ToArray();
-        var identities = captured.Select(item => Identity(item.Source, item.Reference))
-            .Distinct(_identityComparer).ToArray();
-        EnsureCurrent();
-        foreach (var identity in identities) _selection.SetSelected(identity, isChecked);
-        if (identities.Length > 0) RefreshSelected();
-    }
+    internal void SetChecked(IEnumerable<(AudioSource Source, AudioRef Reference)> items, bool isChecked) =>
+        _catalog.SetChecked(items, isChecked);
 
     /// <summary>Clears every bank rule and occurrence override, including temporarily undiscovered sounds.</summary>
     /// <exception cref="OperationCanceledException">The source generation has retired.</exception>
-    internal void Clear()
-    {
-        EnsureCurrent();
-        _selection.SetSelected(string.Empty, false);
-        _selected = Array.Empty<AudioRef>();
-    }
+    internal void Clear() => _catalog.Clear();
 
     /// <summary>Captures checked registered occurrences once each, independently of later filters or discovery.</summary>
     /// <returns>An immutable selection snapshot; the export owner must separately retain source ownership.</returns>
     /// <exception cref="OperationCanceledException">The source generation has retired.</exception>
-    internal IReadOnlyList<AudioRef> CaptureSelected()
-    {
-        EnsureCurrent();
-        return _selected;
-    }
+    internal IReadOnlyList<AudioRef> CaptureSelected() => _catalog.CaptureSelected();
 
     /// <summary>Builds replacement membership completely before publishing any discovery change.</summary>
     /// <param name="source">The bank whose immutable grouping path is already registered.</param>
@@ -192,6 +143,7 @@ internal sealed class AudioCheckSelection
     private void AddReference(AudioSource source, AudioRef reference, bool recovered,
         Dictionary<AudioRef, AssetReference> registered)
     {
+        EnsureCurrent();
         ArgumentNullException.ThrowIfNull(reference);
         if ((reference.Origin == AudioOrigin.Recovered) != recovered ||
             source.IsLooseFiles != (reference.Origin == AudioOrigin.LooseFile) ||
@@ -217,28 +169,6 @@ internal sealed class AudioCheckSelection
         ArgumentNullException.ThrowIfNull(source);
         return _paths.TryGetValue(source, out var path) ? path :
             throw new ArgumentException("The audio bank is not registered in this catalog.", nameof(source));
-    }
-
-    /// <summary>Resolves a registered leaf without accepting stale or merely record-equal handles.</summary>
-    /// <param name="source">The exact registered bank.</param>
-    /// <param name="reference">The exact live or current recovered sound.</param>
-    /// <returns>The stable source occurrence used by Shared rules.</returns>
-    private AssetReference Identity(AudioSource source, AudioRef reference)
-    {
-        _ = BankPath(source);
-        ArgumentNullException.ThrowIfNull(reference);
-        return _references[source].TryGetValue(reference, out var identity) ? identity :
-            throw new ArgumentException("The sound is not registered in the current audio catalog.", nameof(reference));
-    }
-
-    /// <summary>Uses Shared's deterministic resolution and deduplication to publish one immutable capture.</summary>
-    private void RefreshSelected()
-    {
-        var originals = new Dictionary<AssetReference, AudioRef>(_identityComparer);
-        foreach (var references in _references.Values)
-            foreach (var pair in references) originals.TryAdd(pair.Value, pair.Key);
-        var resolved = _selection.Resolve(originals.Keys.Select(identity => new AssetEntry(identity, null, "audio")));
-        _selected = Array.AsReadOnly(resolved.Select(entry => originals[entry.Reference]).ToArray());
     }
 
     /// <summary>Prevents retired source generations from admitting check changes or new exports.</summary>

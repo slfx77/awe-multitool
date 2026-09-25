@@ -40,10 +40,18 @@ zero errors) and **92/92** focused cases, including existing Audio/Canvas CLI te
 WAV bytes and PNG pixels, success/failure/success ordering, previous destinations,
 reader disposal, cancellation, reopened cache hits, content changes and unavailable
 storage. `b1ffa95` moves a test fixture's path guard before creation to repair the
-one new analyzer warning; recompilation and its 18 affected cases remain pending.
+one new analyzer warning.
 
-`MediaRecoveryLooseCacheWindowsBuild01` at `b1ffa95` timed out before compilation
-at the default 4 GiB admission gate (3.59 GiB free afterward). The last successful
-Windows build remains the earlier chapter checkpoint `f9e925c`. Current GUI build,
-interactive failure-status/cache checks and release acceptance remain open.
-Receipts: Shared `TestOutput/archive-waveform-20260914/MediaRecoveryLooseCache*`.
+At `d449bf8`, exact Shared `4dd6281`, cleanup verification now passes:
+`MediaRecoveryLooseCacheAwtBuild02` has 25 baseline warnings and zero errors;
+`MediaRecoveryLooseCacheAwtTests02` passes **18/18** affected cases with no skips.
+`MediaRecoveryLooseCacheWindowsBuild02` passes Windows GUI Release with 13 baseline
+warnings and zero errors. The earlier **92/92** result remains the broader
+historical test record; the later 18-case run verifies the cleanup's affected set.
+
+The initial `MediaRecoveryLooseCacheWindowsBuild01` at `b1ffa95` timed out before
+compilation at the default 4 GiB admission gate (3.59 GiB free afterward). Its
+receipt remains historical; WindowsBuild02 supplies current build evidence at
+`d449bf8 / 4dd6281`. Interactive failure-status/cache checks and release acceptance
+remain open. Receipts are in canonical Shared
+`TestOutput/archive-waveform-20260914/<RunName>/` using the run names above.

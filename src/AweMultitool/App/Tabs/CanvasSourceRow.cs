@@ -10,6 +10,32 @@ namespace AweMultitool;
 /// </remarks>
 public sealed partial class CanvasSourceRow : ListRow
 {
+    private bool? _isChecked;
+    private bool _canCheck;
+
+    /// <summary>The current source group's aggregate export check, independent of its selected preview.</summary>
+    public bool? IsChecked => _isChecked;
+
+    /// <summary>Whether this exact source group still belongs to the current source generation.</summary>
+    public bool CanCheck => _canCheck;
+
+    /// <summary>Refreshes native one-way checkbox bindings from the existing selection owner.</summary>
+    /// <param name="isChecked">True, false or mixed for the registered group.</param>
+    /// <param name="canCheck">Whether user commands may still address this source.</param>
+    internal void RefreshExportCheck(bool? isChecked, bool canCheck)
+    {
+        if (_isChecked != isChecked)
+        {
+            _isChecked = isChecked;
+            OnPropertyChanged(nameof(IsChecked));
+        }
+        if (_canCheck != canCheck)
+        {
+            _canCheck = canCheck;
+            OnPropertyChanged(nameof(CanCheck));
+        }
+    }
+
     /// <summary>Null on the synthetic "everything" row.</summary>
     public CanvasSource? Source { get; init; }
 

@@ -353,7 +353,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         if (!ModelInspectionSourceResolver.TryResolve(document, _inspectionComposition, domain,
                 current.SelectedTarget, current.SelectedNodeIndex, domain.SourceIdentity, state.RequestIdentity, out var source))
             throw new InvalidOperationException("The selected node has no original source record in this composition.");
-        var details = ModelInspectionSourcePresentation.Create(source!, domain, current.SelectedTarget!, _inspectionLifetime);
+        var details = ModelInspectionSourcePresentation.Create(source!, domain, current.SelectedTarget, _inspectionLifetime);
         _inspectionLifetime.ThrowIfCancellationRequested();
         _openSourceRecord(details, _inspectionLifetime);
     }

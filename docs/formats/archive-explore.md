@@ -168,6 +168,35 @@ source changes. These filesystem stamps cannot detect deliberately timestamp-pre
 mutations. Catalog hashes cover metadata only; the thumbnail's same-read payload hash serves a
 separate cache invalidation purpose.
 
+## Disc extraction through Shared
+
+The existing `archive` disc route now borrows an owning
+`Slfx77.Multitool.Media.Discs.Iso9660Image` and feeds its entry streams to the
+existing Shared sequential job and staged writer. One metadata scan and image
+handle cover the complete job. Directory scans use bounded sector buffers;
+payload reads honor cancellation and exclude final-sector padding. A failed
+item preserves both earlier committed files and any existing destination for
+that item. The reader is maintained in canonical Shared, not copied into AWE.
+
+AWE retains the original command, authored directory order, file counts,
+path cleanup, last-name-wins overwrite behavior and pre-extraction verbose
+disc listing. Its legacy public progress wrapper retains callback ordering.
+Registered operation cancellation follows the same shared boundaries as cabinet
+and OMT extraction. First-readable CUE FILE and same-stem track fallback remain
+AWE compatibility policy; this does not introduce full CUE track/index support.
+
+CorpusTool's descriptor reader and owned Python ISO/CUE implementations were
+inspected before extraction. Its managed CLI delegates filesystem extraction;
+its emulator-specific zero-fill/raw-sector behavior stays separate. See Shared
+`docs/disc-reading.md` for the source boundaries and outstanding consolidation.
+
+`DiscImageArchiveTests` adds 17 synthetic cases covering cooked/raw Mode 1/Mode 2,
+CUE compatibility, nested directories, malformed records, exact payload tails,
+cancellation, CLI output, overwrite/progress and staged failure behavior. These
+tests and the new Shared pin remain **unbuilt and unrun** at this checkpoint:
+available RAM dropped below the maintained 4 GiB admission threshold. Existing
+archive acceptance below applies only to its recorded earlier source.
+
 ## Native contents integration acceptance
 
 AWE source **872b0ee** pins canonical Shared **7685cab4d77f39df45669dc0216fe29a25015a69**.

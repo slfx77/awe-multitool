@@ -10,7 +10,7 @@ internal sealed class ArchiveExtractionEntryOperation : IExecutableOperation<Arc
     private readonly Func<ArchiveEntry, CancellationToken, Stream> _open;
 
     /// <summary>Retains only the output policy and an opener borrowed from the surrounding archive operation.</summary>
-    /// <param name="root">The original cabinet root or OMT root including its input stem.</param>
+    /// <param name="root">The original disc/cabinet root or OMT root including its input stem.</param>
     /// <param name="open">A caller-owned payload stream factory; its source owner outlives the entire sequential job.</param>
     internal ArchiveExtractionEntryOperation(string root, Func<ArchiveEntry, CancellationToken, Stream> open)
     {

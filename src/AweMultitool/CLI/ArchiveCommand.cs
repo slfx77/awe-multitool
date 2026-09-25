@@ -92,7 +92,7 @@ public static class ArchiveCommand
 
     /// <summary>Prints the original family-specific header and pre-extraction disc listing.</summary>
     /// <param name="catalog">Parsed metadata in source order, with the original format-specific counts.</param>
-    /// <param name="verbose">Whether to list disc entries before the unchanged incremental disc extractor runs.</param>
+    /// <param name="verbose">Whether to list disc entries before shared staged extraction starts.</param>
     private static void WriteCatalog(ArchiveExtractionCatalog catalog, bool verbose)
     {
         switch (catalog.Kind)

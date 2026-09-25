@@ -25,7 +25,7 @@ internal sealed class ArchiveExtractionOperation : IExecutableOperation<ArchiveE
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
         if (DiscImageArchive.IsDiscImage(request.Input))
-            return ExtractDisc(request, cancellationToken);
+            return await ExtractDiscAsync(request, cancellationToken).ConfigureAwait(false);
         if (InstallShieldCabinet.IsCabinet(request.Input))
             return await ExtractCabinetAsync(request, cancellationToken).ConfigureAwait(false);
         if (OmtFile.IsOmt(request.Input))
@@ -33,16 +33,20 @@ internal sealed class ArchiveExtractionOperation : IExecutableOperation<ArchiveE
         throw new NotSupportedException($"Not a recognised container: {request.Input}");
     }
 
-    /// <summary>Delegates disc payload handling to the existing incremental sector extractor.</summary>
+    /// <summary>Parses a disc once and borrows its sector streams through the shared ordered staged exporter.</summary>
     /// <param name="request">The captured source and presentation observers.</param>
     /// <param name="cancellationToken">The original per-file disc cancellation token.</param>
-    /// <returns>The unchanged disc extractor's committed file count.</returns>
-    private static int ExtractDisc(ArchiveExtractionRequest request, CancellationToken cancellationToken)
+    /// <returns>The committed file count, retaining the original pre-extraction catalog observation.</returns>
+    private static async Task<int> ExtractDiscAsync(ArchiveExtractionRequest request, CancellationToken cancellationToken)
     {
-        var entries = DiscImageArchive.GetFileList(request.Input);
-        request.CatalogOpened?.Invoke(new ArchiveExtractionCatalog(ArchiveExtractionKind.Disc, entries));
+        using var source = DiscImageArchive.Open(request.Input, cancellationToken);
+        request.CatalogOpened?.Invoke(new ArchiveExtractionCatalog(ArchiveExtractionKind.Disc, source.Entries));
         cancellationToken.ThrowIfCancellationRequested();
-        return DiscImageArchive.ExtractFiles(request.Input, request.Output, null, cancellationToken);
+        // Disc verbose output is emitted by CatalogOpened; do not emit it again per committed item.
+        var runner = new SequentialOperation<ArchiveEntry, long>(new ArchiveExtractionEntryOperation(request.Output, source.OpenEntry));
+        var result = await runner.ExecuteAsync(new SequentialOperationRequest<ArchiveEntry, long>(source.Entries),
+            cancellationToken).ConfigureAwait(false);
+        return result.Count;
     }
 
     /// <summary>Keeps cabinet volumes alive while independently owned bounded decoded streams execute in source order.</summary>

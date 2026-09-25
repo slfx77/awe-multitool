@@ -1,5 +1,5 @@
-using System.Buffers.Binary;
-using System.Text;
+using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Media.Discs;
 using AweMultitool.Core.Formats.Archives;
 
 namespace AweMultitool.Core.Formats.DiscImage;
@@ -15,14 +15,9 @@ namespace AweMultitool.Core.Formats.DiscImage;
 /// </remarks>
 public static class DiscImageArchive
 {
-    private const int RawSectorSize = 2352;
-    private const int UserDataSize = 2048;
-    private const int PvdLba = 16;
-    private const int MaxDirectoryDepth = 32;
-
-    private static ReadOnlySpan<byte> SyncPattern =>
-        [0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00];
-
+    /// <summary>Recognizes supported image extensions and sector layout without scanning directories.</summary>
+    /// <param name="path">The image or cue sheet to inspect.</param>
+    /// <returns>Whether a readable track or supported image layout is available.</returns>
     public static bool IsDiscImage(string path)
     {
         if (!File.Exists(path))
@@ -42,99 +37,90 @@ public static class DiscImageArchive
             return false;
         }
 
-        try
-        {
-            using var stream = File.OpenRead(path);
-            return DetectSectorSize(stream) > 0;
-        }
-        catch (IOException)
-        {
-            return false;
-        }
+        return Iso9660Image.IsSupportedImage(path);
     }
 
-    /// <summary>Enumerates every file in the ISO9660 tree.</summary>
-    public static IReadOnlyList<ArchiveEntry> GetFileList(string path)
+    /// <summary>Enumerates every file in authored ISO9660 directory order.</summary>
+    /// <param name="path">A cooked image, raw image or cue sheet.</param>
+    /// <returns>File metadata with sector addresses and exact payload lengths.</returns>
+    public static IReadOnlyList<ArchiveEntry> GetFileList(string path) => GetFileList(path, default);
+
+    /// <summary>Enumerates metadata through bounded sector buffers with cancellation between records.</summary>
+    /// <param name="path">A cooked image, raw image or cue sheet.</param>
+    /// <param name="cancellationToken">Cancels source resolution and directory scanning.</param>
+    /// <returns>File metadata that remains valid after the scan's source handle closes.</returns>
+    /// <exception cref="InvalidDataException">The descriptor, directory or sector range is malformed.</exception>
+    /// <exception cref="OperationCanceledException">The scan is canceled.</exception>
+    public static IReadOnlyList<ArchiveEntry> GetFileList(string path, CancellationToken cancellationToken)
     {
-        var imagePath = ResolveImagePath(path);
-        using var stream = File.OpenRead(imagePath);
-        var sectorSize = DetectSectorSize(stream);
-        if (sectorSize == 0)
-        {
-            throw new InvalidDataException($"'{path}' is not a recognised CD image.");
-        }
-
-        var reader = new SectorReader(stream, sectorSize);
-        var pvd = reader.Read(PvdLba);
-
-        if (Encoding.ASCII.GetString(pvd, 1, 5) != "CD001" || pvd[0] != 1)
-        {
-            throw new InvalidDataException(
-                $"'{path}' has no ISO9660 primary volume descriptor at sector {PvdLba}.");
-        }
-
-        var rootExtent = BinaryPrimitives.ReadUInt32LittleEndian(pvd.AsSpan(156 + 2));
-        var rootLength = BinaryPrimitives.ReadUInt32LittleEndian(pvd.AsSpan(156 + 10));
-
-        var entries = new List<ArchiveEntry>();
-        Walk(reader, (int)rootExtent, (int)rootLength, "", entries, 0);
-        return entries;
+        using var source = Open(path, cancellationToken);
+        return source.Entries;
     }
 
-    /// <summary>Extracts every file in the image, preserving the on-disc directory tree.</summary>
-    public static int ExtractFiles(
-        string path, string outputDirectory,
+    /// <summary>Owns one image and its catalog until the surrounding extraction has finished.</summary>
+    /// <param name="path">The original image or cue path.</param>
+    /// <param name="cancellationToken">Cancels before opening and throughout metadata parsing.</param>
+    /// <returns>An owner whose entry streams borrow the same file handle.</returns>
+    /// <exception cref="InvalidDataException">The image or a directory record is invalid.</exception>
+    internal static DiscImageSource Open(string path, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var image = Iso9660Image.Open(ResolveImagePath(path, cancellationToken), cancellationToken);
+        try { return new DiscImageSource(image); }
+        catch { image.Dispose(); throw; }
+    }
+
+    /// <summary>Extracts in directory order, publishing each complete file through the shared bounded writer.</summary>
+    /// <param name="path">The original image or cue path.</param>
+    /// <param name="outputDirectory">The destination root, using the existing archive name policy.</param>
+    /// <param name="onProgress">Called after each commit with one-based progress and the catalog count.</param>
+    /// <param name="cancellationToken">Cancels scanning, sector reads and staged publication.</param>
+    /// <returns>The committed file count, including repeated output names and empty files.</returns>
+    /// <exception cref="IOException">Input reading or output publication fails; earlier outputs remain.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation is observed before the current file commits.</exception>
+    public static int ExtractFiles(string path, string outputDirectory,
         Action<int, int>? onProgress = null, CancellationToken cancellationToken = default)
     {
-        var imagePath = ResolveImagePath(path);
-        var entries = GetFileList(path);
-
-        using var stream = File.OpenRead(imagePath);
-        var reader = new SectorReader(stream, DetectSectorSize(stream));
+        using var source = Open(path, cancellationToken);
         var written = 0;
-
-        foreach (var entry in entries)
+        foreach (var entry in source.Entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
-
+            using var input = source.OpenEntry(entry, cancellationToken);
             var destination = ArchiveExtractionPath.Resolve(outputDirectory, entry.FullName);
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-
-            using (var output = File.Create(destination))
-            {
-                var remaining = entry.Size;
-                var lba = (int)entry.Offset;
-                while (remaining > 0)
-                {
-                    var sector = reader.Read(lba++);
-                    var take = (int)Math.Min(UserDataSize, remaining);
-                    output.Write(sector, 0, take);
-                    remaining -= take;
-                }
-            }
-
+            StagedStreamExport.WriteAsync(input, destination, entry.Size, overwrite: true,
+                cancellationToken: cancellationToken).GetAwaiter().GetResult();
             written++;
-            onProgress?.Invoke(written, entries.Count);
+            onProgress?.Invoke(written, source.Entries.Count);
         }
-
         return written;
     }
 
     /// <summary>Resolves a <c>.cue</c> to the binary track it references; other paths pass through.</summary>
-    internal static string ResolveImagePath(string path)
+    /// <param name="path">The original image or cue path.</param>
+    /// <param name="cancellationToken">Cancellation while scanning cue lines.</param>
+    /// <returns>The readable track path or the unchanged image path.</returns>
+    /// <exception cref="FileNotFoundException">The cue has no readable named or same-stem track.</exception>
+    internal static string ResolveImagePath(string path, CancellationToken cancellationToken = default)
     {
         return string.Equals(Path.GetExtension(path), ".cue", StringComparison.OrdinalIgnoreCase)
-            ? ResolveTrackFile(path)
+            ? ResolveTrackFile(path, cancellationToken)
               ?? throw new FileNotFoundException($"Cue sheet '{path}' references no readable track file.")
             : path;
     }
 
-    private static string? ResolveTrackFile(string cuePath)
+    /// <summary>Finds the first readable FILE reference, retaining the same-stem binary fallback.</summary>
+    /// <param name="cuePath">The cue sheet read one line at a time.</param>
+    /// <param name="cancellationToken">Cancellation between cue records.</param>
+    /// <returns>A readable track path, or null if no supported reference resolves.</returns>
+    private static string? ResolveTrackFile(string cuePath, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var directory = Path.GetDirectoryName(cuePath) ?? ".";
 
         foreach (var line in File.ReadLines(cuePath))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var trimmed = line.Trim();
             if (!trimmed.StartsWith("FILE", StringComparison.OrdinalIgnoreCase))
             {
@@ -164,117 +150,4 @@ public static class DiscImageArchive
         return File.Exists(sibling) ? sibling : null;
     }
 
-    /// <summary>Returns 2048 for a cooked image, 2352 for a raw one, or 0 when neither fits.</summary>
-    private static int DetectSectorSize(FileStream stream)
-    {
-        Span<byte> probe = stackalloc byte[12];
-        stream.Position = 0;
-        if (stream.ReadAtLeast(probe, 12, false) == 12 &&
-            probe.SequenceEqual(SyncPattern) &&
-            stream.Length % RawSectorSize == 0)
-        {
-            return RawSectorSize;
-        }
-
-        return stream.Length % UserDataSize == 0 ? UserDataSize : 0;
-    }
-
-    private static void Walk(
-        SectorReader reader, int extent, int length, string path, List<ArchiveEntry> entries, int depth)
-    {
-        if (depth > MaxDirectoryDepth)
-        {
-            throw new InvalidDataException(
-                $"ISO9660 directory tree exceeds {MaxDirectoryDepth} levels at '{path}'; refusing to recurse further.");
-        }
-
-        var sectorCount = (length + UserDataSize - 1) / UserDataSize;
-        var data = new byte[sectorCount * UserDataSize];
-        for (var i = 0; i < sectorCount; i++)
-        {
-            reader.Read(extent + i).CopyTo(data, i * UserDataSize);
-        }
-
-        var position = 0;
-        while (position < data.Length)
-        {
-            int recordLength = data[position];
-            if (recordLength == 0)
-            {
-                // Directory records never straddle a sector boundary; a zero length means padding.
-                position = (position / UserDataSize + 1) * UserDataSize;
-                continue;
-            }
-
-            if (position + recordLength > data.Length)
-            {
-                break;
-            }
-
-            var childExtent = (int)BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(position + 2));
-            var childLength = (int)BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(position + 10));
-            var flags = data[position + 25];
-            int nameLength = data[position + 32];
-            var isDirectory = (flags & 0x02) != 0;
-
-            // Entries 0 and 1 are the "." and ".." self-references.
-            if (nameLength == 1 && data[position + 33] is 0 or 1)
-            {
-                position += recordLength;
-                continue;
-            }
-
-            var rawName = Encoding.ASCII.GetString(data, position + 33, nameLength);
-            var name = rawName.Split(';')[0].TrimEnd('.');
-            var full = string.IsNullOrEmpty(path) ? name : $"{path}/{name}";
-
-            if (isDirectory)
-            {
-                Walk(reader, childExtent, childLength, full, entries, depth + 1);
-            }
-            else
-            {
-                entries.Add(new ArchiveEntry
-                {
-                    Name = name,
-                    Directory = path,
-                    Size = childLength,
-                    Offset = childExtent // an LBA, not a byte offset
-                });
-            }
-
-            position += recordLength;
-        }
-    }
-
-    /// <summary>Presents either sector layout as a stream of 2048-byte user-data blocks.</summary>
-    private sealed class SectorReader(FileStream stream, int sectorSize)
-    {
-        private readonly byte[] _buffer = new byte[sectorSize];
-        private readonly byte[] _userData = new byte[UserDataSize];
-
-        public byte[] Read(int lba)
-        {
-            var position = (long)lba * sectorSize;
-            if (position < 0 || position + sectorSize > stream.Length)
-            {
-                throw new InvalidDataException(
-                    $"Sector {lba} lies outside the {stream.Length:N0}-byte image.");
-            }
-
-            stream.Position = position;
-            stream.ReadExactly(_buffer);
-
-            if (sectorSize == UserDataSize)
-            {
-                return _buffer;
-            }
-
-            // Mode 2 carries an 8-byte subheader after the 16-byte sync+header.
-            var mode = _buffer[15];
-            var payloadOffset = mode == 2 ? 24 : 16;
-            Array.Copy(_buffer, payloadOffset, _userData, 0, UserDataSize);
-            return _userData;
-        }
-    }
 }

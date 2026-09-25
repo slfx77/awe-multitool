@@ -5,6 +5,40 @@ Original-source conversion is documented in [ASE](ase-shared-model-workflow.md)
 and [OMT](omt-shared-model-workflow.md); this document covers the prepared-model
 compatibility path used by existing previews and exports.
 
+Runtime **dde84de** (implementation **3e42c73**) removes the application-owned
+skinned graph writer. Shared now constructs the skin attributes, skeletal channels
+and matrix accessors for these exports, including custom Generic skinned inputs.
+Existing adapter helpers retain the historical first-visit hierarchy, four-slot
+browser weights, missing-joint omission, invalid-skin rigid attachments, paired
+standard keys and emitted-key duration. Inherited sky follows accepted parent
+edges. Native/default source admission and generated-file full influences remain
+unchanged. Matrix validation preserves the established ArgumentException and
+SharpGLTF DataException boundaries without rebuilding a compatibility graph.
+
+`aweSkinnedHierarchyProjection` records original roots/scenes/children, omitted
+nodes, binding decisions, ignored skeleton roots and decomposed targets. Source
+objects and arrays remain unmodified. Empty drawable geometry retains its prior
+no-file ordering before animation validation. Matrix metadata aliases continue to
+serve existing readers through the Shared writer.
+
+Portable and Windows GUI Release builds and **333/333** focused cases pass at
+**dde84de** / Shared **2acb03a**, with 25 portable / 13 Windows existing warnings,
+zero errors/skips and no changed-file diagnostics. The first implementation run
+at **3e42c73** passed 330/333; the final correction restores inherited sky and two
+matrix-error cases without weakening their tests. Receipts are in canonical Shared
+`TestOutput/archive-waveform-20260914/SkinnedRetirementAwtBuild02`,
+`SkinnedRetirementAwtTests02` and `SkinnedRetirementWindowsBuild01`.
+
+The independent comparisons use **67 synthetic frozen GLBs totaling 183,332 bytes**,
+captured from **66e7c47** before removing the old writer (**261/261** capture cases
+passed). The [fixture manifest](../tests/AweMultitool.Tests/Fixtures/LegacyGltf/manifest.json)
+records the exact exporter blob and per-file hashes. Capture setup failures remain
+in the earlier receipts; the successful run is `SkinnedRetirementBaselineTests04`.
+The permanent helper only reads references: no capture mode or test exporter
+remains. Checks compare actual exported geometry, weights, material behavior,
+animation keys and sampled deformation. These are synthetic compatibility checks;
+GUI interaction, native rendering and engine/private-corpus parity remain open.
+
 Runtime **87f4778** (implementation **a45a05f**) routes irregular morph clocks,
 missing prepared material references and originally empty producer documents
 through Shared. `aweMorphTimingFallback` records the existing first-nonempty
@@ -52,13 +86,13 @@ check matrix channels/full influences, and preserve root-placement failures.
 Receipts: canonical Shared `TestOutput/archive-waveform-20260914/LimitedExport*`.
 No native interaction or engine/private-corpus parity is claimed.
 
-Remaining writer retirement includes Generic/custom prepared callers and
-compatibility validation failures currently routed through the old writer.
-Existing passing Shared routes must keep their indexed identities; recovering a
-legacy fallback must not restore mesh-name ambiguity to already migrated output.
-The next removal is the retained skinned graph writer: preserve existing empty
-geometry/validation ordering, paired-key handling and custom-document behavior
-through the current adapter before deleting its duplicate graph construction.
+Remaining retirement covers the rigid graph writer and Generic/custom rigid
+callers. Extend the existing `AweRigidExportProjection` and export-only adapter
+policy to retain first-visit/world placement, raw presentation tags, unused-data
+handling and no-output/error ordering. Already migrated Shared paths keep their
+indexed identities and strict native/source admission. Before removing that route,
+replace `AseNeutralSceneCorpusTests.NativeCopy` as a live Generic-writer oracle
+with direct independent source assertions; do not store private corpus assets.
 
 At runtime **776c741**,  `AweExportTextures` removes empty prepared PNG slots before
 ASE, OMT and Granny models enter the existing Shared GLB writer. Previously that
@@ -85,8 +119,8 @@ final builds retain **25 portable / 13 Windows warnings**, zero errors and no
 new changed-file diagnostics. Shared runtime pin remains **2acb03a**.
 Receipts: canonical Shared `TestOutput/archive-waveform-20260914/EmptyTexture*`.
 
-Generic and other unsupported compatibility paths still retain the application
-writer. Full retirement, actual native interaction, private-corpus/rendered
+Generic rigid and other remaining rigid compatibility paths still retain the
+application writer. Full retirement, actual native interaction, private-corpus/rendered
 fidelity, broader platforms and release acceptance remain outstanding.
 
 ## Historical ASE package checkpoint

@@ -37,6 +37,34 @@ unknown declarations; those remain native metadata and do not imply rendered
 support. Full native detail additionally retains original source bytes. Original
 source SHA-256 and exact asset occurrence are retained.
 
+The strict source reader now attaches `SceneAnimationTiming` only to existing
+clips whose independent census proves an authored `*SCENE/*SCENE_FRAMESPEED`
+declaration. It retains the numeric FPS, Authored provenance and original field
+identity/offset, while preserving the lexical native row. Missing declarations
+remain unknown even when the parser supplies a compatibility default; unrelated
+nested tags do not count. Static sources gain no invented animation. This metadata
+does not add a clip clock or change existing key times, and the legacy/native
+appearance paths retain their prior timing.
+
+The shared GLB writer retains this timing in source-indexed
+`extras.multitoolAnimationMetadata`; it reports Metadata fidelity rather than
+claiming that standard GLB playback uses FPS. The same Shared contract can retain
+ordered text events and explicit controller clocks. Clocked GLB export currently
+requires unimplemented lowering and is refused; Blender explicitly reports its
+animation declarations as dropped. Full source-curve/export parity remains open.
+
+Source **5f659ba** (implementation **1747cdd**) pins canonical Shared **8286114**.
+Portable Release and Windows GUI Release pass; 74 affected source/appearance/
+animation/export cases pass at **40b8cf8**, and the 31 ASE reader cases pass again
+after final analyzer/formatting corrections at **5f659ba**. This includes actual
+GLB metadata readback. Final builds have their prior 25 portable and 13 Windows
+warnings, zero errors and no new changed-file diagnostics. The initial test-only
+internal-plan reference and new diagnostics were corrected. Receipts are in
+canonical Shared `TestOutput/archive-waveform-20260914/AnimationTimingAwt*` and
+`AnimationTimingWindowsBuild02`, using default 4 GiB admission, committed source,
+locked restore and isolated compilation. Native interaction, private corpus,
+Blender conversion, Linux/macOS and publication checks remain separate gaps.
+
 Texture resolution uses the recovered class table first, then material references
 for unclaimed meshes. Safe relative paths stay inside the borrowed source; artist
 drive paths are names, never authority to open external files. Missing and

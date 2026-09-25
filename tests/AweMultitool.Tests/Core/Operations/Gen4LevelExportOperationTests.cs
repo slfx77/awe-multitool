@@ -147,8 +147,8 @@ public sealed class Gen4LevelExportOperationTests
 
         Assert.True(await new Gen4LevelExportOperation().ExecuteAsync(new Gen4LevelExportRequest(source, output, relative), token));
 
-        using var expected = Image.Load<Rgba32>(Path.Combine(expectedRoot, "area", "room.png"));
-        using var actual = Image.Load<Rgba32>(Path.Combine(output, "area", "room.png"));
+        using var expected = await Image.LoadAsync<Rgba32>(Path.Combine(expectedRoot, "area", "room.png"), token);
+        using var actual = await Image.LoadAsync<Rgba32>(Path.Combine(output, "area", "room.png"), token);
         Assert.Equal((512, 512), (actual.Width, actual.Height));
         var expectedPixels = new byte[512 * 512 * 4];
         var actualPixels = new byte[expectedPixels.Length];

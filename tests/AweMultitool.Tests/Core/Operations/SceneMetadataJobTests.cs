@@ -37,7 +37,7 @@ public sealed class SceneMetadataJobTests
         var request = new SceneExportRequest(entry, directory.Root, outputRoot, options, preview,
             requireDrawableArt: true, skipExpectedFailures: true, useRelativeLayout: true, format: format);
         Assert.Null(request.Prepared);
-        previewDocument.Dispose();
+        await previewDocument.DisposeAsync();
         Assert.False(File.Exists(entry.ArtContainer));
         await using var job = new OwnedSequentialJob<SceneExportRequest, bool>(new SceneExportOperation());
 

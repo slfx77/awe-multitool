@@ -106,11 +106,12 @@ public sealed partial class TexturesTab
         catch (Exception error) { status.ReportFailure(nameof(TexturesTab), error); }
     }
 
-    /// <summary>Applies the initial mixed state even when the attached value equals its null default.</summary>
+    /// <summary>Applies the initial mixed state while the pane is alive, including the attached null default.</summary>
     /// <param name="sender">The newly loaded or recycled native group checkbox.</param>
     /// <param name="args">The native loaded event.</param>
-    private static void SourceCheck_Loaded(object sender, RoutedEventArgs args)
+    private void SourceCheck_Loaded(object sender, RoutedEventArgs args)
     {
+        if (_disposed) return;
         if (sender is CheckBox box) box.IsChecked = (bool?)CheckBoxState.GetValue(box);
     }
 

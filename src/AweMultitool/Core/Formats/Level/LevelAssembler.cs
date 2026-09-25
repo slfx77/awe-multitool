@@ -249,10 +249,34 @@ public static class LevelAssembler
         ArgumentNullException.ThrowIfNull(omtPath);
         ArgumentNullException.ThrowIfNull(options);
         cancellationToken.ThrowIfCancellationRequested();
-        scenario = scenario is null
-            ? FindScenario(omtPath, null, cancellationToken)
-            : ValidateScenario(scenario, cancellationToken);
         using var source = OmSceneSource.Open(omtPath, cancellationToken: cancellationToken);
+        return Prepare(source, scenario, options, cancellationToken);
+    }
+
+    /// <summary>Composes a complete Shared level from a caller's retained OMT occurrence without reopening or retiring it.</summary>
+    /// <param name="source">The borrowed container whose original directory and bounded cursors remain authoritative.</param>
+    /// <param name="scenario">An explicit registered pairing for this source, or null to resolve its sole scenario.</param>
+    /// <param name="options">The exact layer, collision and story choices used by the existing placement rules.</param>
+    /// <param name="cancellationToken">The operation lifetime, linked with the source lifetime before companion discovery.</param>
+    /// <returns>Owned geometry, exact composition mappings and its complete simultaneous animation timeline.</returns>
+    /// <remarks>The caller retains source ownership on success, failure and cancellation. The linked lifetime
+    /// covers scenario resolution, bounded source reads, placement and final composition; the result retains no input handles.</remarks>
+    /// <exception cref="ArgumentException">The scenario is unregistered or belongs to another container.</exception>
+    /// <exception cref="InvalidOperationException">Implicit selection would discard another registered scenario.</exception>
+    /// <exception cref="NotSupportedException">A source template or composition cannot preserve its behavior within its bounds.</exception>
+    /// <exception cref="OperationCanceledException">The operation or source lifetime is canceled before publication.</exception>
+    internal static LevelPreviewResult Prepare(OmSceneSource source, LevelScenario? scenario, LevelAssemblyOptions options,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(options);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, source.SourceCancellationToken);
+        cancellationToken = lifetime.Token;
+        cancellationToken.ThrowIfCancellationRequested();
+        scenario = scenario is null
+            ? FindScenario(source.Path, null, cancellationToken)
+            : ValidateScenario(scenario, cancellationToken);
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         if (scenario is not null && !string.Equals(source.Path, Path.GetFullPath(scenario.ContainerPath), comparison))
             throw new ArgumentException("The scenario belongs to a different OMT container.", nameof(scenario));

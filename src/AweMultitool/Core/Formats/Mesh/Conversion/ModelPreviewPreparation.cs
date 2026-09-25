@@ -22,6 +22,7 @@ internal sealed class ModelPreviewPreparation
     private bool _fileExported;
     private bool? _requiresSeparateExport;
     private Func<CancellationToken, (byte[]? GlbBytes, int Triangles)>? _sceneBrowserExport;
+    private SceneAnimationTimeline? _timeline;
 
     /// <summary>Captures completed parser output or an already validated GLB without allocating converted output.</summary>
     /// <param name="document">Prepared source-independent model, or null for absent geometry/direct GLB input.</param>
@@ -73,6 +74,22 @@ internal sealed class ModelPreviewPreparation
     /// use FromGlb instead so their exact source bytes remain authoritative.</remarks>
     internal static ModelPreviewPreparation FromScene(ModelDocument scene, int frames, CancellationToken cancellationToken)
         => FromScene(scene, frames, null, cancellationToken);
+
+    /// <summary>Retains a composed level and its exact simultaneous clip policy for native presentation and deferred output.</summary>
+    /// <param name="timeline">The source-independent, bounded selections over the exact prepared scene.</param>
+    /// <param name="frames">The existing selected animation's frame count.</param>
+    /// <param name="cancellationToken">Cancels validation, triangle counting and publication.</param>
+    /// <returns>A preparation whose GLB retains the policy as AWE metadata beside the Shared animation channels.</returns>
+    /// <remarks>Ordinary glTF viewers need not apply simultaneous loops. This stores the existing policy without
+    /// baking a new animation clock or changing native playback; browser and file output reuse one encoding.</remarks>
+    internal static ModelPreviewPreparation FromTimeline(SceneAnimationTimeline timeline, int frames,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(timeline);
+        var preparation = FromScene(timeline.Document, frames, cancellationToken);
+        preparation._timeline = timeline;
+        return preparation;
+    }
 
     /// <summary>Retains a full Shared scene and an optional deferred compatibility encoding for the old browser.</summary>
     /// <param name="scene">Owned native geometry, complete bindings and exact animation.</param>
@@ -196,13 +213,14 @@ internal sealed class ModelPreviewPreparation
     /// <param name="scene">The retained immutable scene; no source or companion is opened.</param>
     /// <param name="cancellationToken">Cancels counting, graph construction and guarded encoding.</param>
     /// <returns>Owned GLB bytes and the exact scene triangle count, or null bytes for an empty presentation.</returns>
-    private static (byte[]? GlbBytes, int Triangles) EncodeScene(ModelDocument scene, CancellationToken cancellationToken)
+    private (byte[]? GlbBytes, int Triangles) EncodeScene(ModelDocument scene, CancellationToken cancellationToken)
     {
         SceneValidation.RequirePreparedMaterials(scene, cancellationToken);
         var triangles = SceneValidation.CountSceneTriangles(scene, cancellationToken);
         if (triangles == 0) return (null, 0);
         var graph = SceneGltfBuilder.Build(scene, GltfExportIntent.Viewer, cancellationToken);
         AweGltfMatrixMetadata.Apply(graph.Model, cancellationToken);
+        if (_timeline is not null) AweGltfTimelineMetadata.Apply(graph.Model, _timeline, cancellationToken);
         return (GltfExporter.Encode(graph, cancellationToken), triangles);
     }
 

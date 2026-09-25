@@ -1,3 +1,4 @@
+using System.CommandLine;
 using AweMultitool.CLI;
 using AweMultitool.Core.Formats.Omt;
 using AweMultitool.Tests.Core.Formats.Mesh;
@@ -13,6 +14,48 @@ public sealed class MeshCommandStreamTests
 {
     private static readonly string[] SplitOutputNames = ["repeated_1.glb", "repeated_2.glb"];
     private static readonly string[] MergedOutputNames = ["fixture.glb"];
+
+    /// <summary>The opt-in command flag reaches composed-scene export while default parsing remains static.</summary>
+    [Fact]
+    public void PreserveSceneFlagPublishesSourceCompositionThroughTheCommand()
+    {
+        using var directory = new ModelExportTestDirectory();
+        Directory.CreateDirectory(directory.Root);
+        var input = Path.Combine(directory.Root, "fixture.omt");
+        var output = Path.Combine(directory.Root, "export");
+        File.WriteAllBytes(input, OmtNativePreviewAdmissionTests.Container([]));
+        var command = MeshCommand.Create();
+        var option = command.Options.OfType<Option<bool>>().Single(item => item.Name == "--preserve-scene");
+        Assert.False(command.Parse([input]).GetValue(option));
+        Assert.True(command.Parse([input, "--preserve-scene"]).GetValue(option));
+
+        var result = Invoke([input, "--output", output, "--preserve-scene", "--no-entities"]);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("Exported 1 model(s), 2 triangles", result.Output);
+        var file = Assert.Single(Directory.GetFiles(output, "*.glb"));
+        Assert.Equal("fixture.glb", Path.GetFileName(file));
+        var graph = ModelRoot.Load(file);
+        Assert.Equal(2, graph.LogicalMeshes.SelectMany(static mesh => mesh.Primitives)
+            .Sum(static primitive => primitive.GetTriangleIndices().Count()));
+        var placements = graph.Extras!["multitoolComposition"]!["placements"]!.AsArray();
+        Assert.Equal("terrain", Assert.Single(placements)!["identity"]!.GetValue<string>());
+        using var exclusive = File.Open(input, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    /// <summary>Conflicting output modes fail before source lookup or creating any output directory.</summary>
+    [Fact]
+    public void PreserveSceneRejectsSplitBeforeOutputCreation()
+    {
+        using var directory = new ModelExportTestDirectory();
+        var result = Invoke([Path.Combine(directory.Root, "missing.omt"), "--output",
+            Path.Combine(directory.Root, "export"), "--preserve-scene", "--split"]);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("--preserve-scene cannot be combined with --split", result.Output);
+        Assert.DoesNotContain("Not found", result.Output);
+        Assert.False(Directory.Exists(directory.Root));
+    }
     /// <summary>Merged and split exports retain visible geometry, source names and suppression of collision-only shapes.</summary>
     /// <param name="split">Whether each shape receives its existing separate output file.</param>
     [Theory]
@@ -104,6 +147,26 @@ public sealed class MeshCommandStreamTests
         {
             var exitCode = MeshCommand.Execute(input, output, split, false, false, false, null, true, cancellationToken);
             return (exitCode, writer.ToString());
+        }
+        finally { AnsiConsole.Console = previous; }
+    }
+
+    /// <summary>Invokes the actual parser-bound action and captures its unchanged process-console reporting.</summary>
+    /// <param name="arguments">The complete mesh command arguments without its command name.</param>
+    /// <returns>The action's exit code and plain console output.</returns>
+    private static (int ExitCode, string Output) Invoke(string[] arguments)
+    {
+        var previous = AnsiConsole.Console;
+        using var writer = new StringWriter();
+        AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings
+        {
+            Out = new AnsiConsoleOutput(writer), Ansi = AnsiSupport.No, ColorSystem = ColorSystemSupport.NoColors
+        });
+        try
+        {
+            var parsed = MeshCommand.Create().Parse(arguments);
+            Assert.Empty(parsed.Errors);
+            return (parsed.Invoke(), writer.ToString());
         }
         finally { AnsiConsole.Console = previous; }
     }

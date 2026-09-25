@@ -19,4 +19,8 @@ internal sealed record LevelExportSummary(
     int SpriteCount,
     int MeshCount,
     string? SkyContainer,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings)
+{
+    /// <summary>The number of retained source animation clips, without claiming simultaneous playback in ordinary glTF viewers.</summary>
+    public int AnimationCount { get; init; }
+}

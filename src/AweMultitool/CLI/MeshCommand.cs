@@ -29,6 +29,10 @@ public static class MeshCommand
         {
             Description = "Write one .glb per shape instead of one merged scene per container"
         };
+        var preserveSceneOption = new Option<bool>("--preserve-scene")
+        {
+            Description = "Retain complete placed scenes, actor clips and viewer metadata; ordinary glTF viewers may not reproduce independent loops or effects. Incompatible with --split."
+        };
         var collisionOption = new Option<bool>("-c", "--collision")
         {
             Description = "Include invisible collision volumes (BLOCKING_* shapes the engine never draws)"
@@ -54,6 +58,7 @@ public static class MeshCommand
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(splitOption);
+        command.Options.Add(preserveSceneOption);
         command.Options.Add(collisionOption);
         command.Options.Add(noEntitiesOption);
         command.Options.Add(iconsOption);
@@ -76,6 +81,8 @@ public static class MeshCommand
             parseResult.GetValue(iconsOption),
             parseResult.GetValue(scenarioOption),
             parseResult.GetValue(verboseOption),
+            AnsiConsole.Console,
+            parseResult.GetValue(preserveSceneOption),
             cancellationToken)));
 
         return command;
@@ -115,10 +122,37 @@ public static class MeshCommand
     internal static int Execute(
         string input, string output, bool split, bool includeCollision,
         bool includeSprites, bool includeEditorIcons, string? scenarioName, bool verbose,
-        IAnsiConsole console, CancellationToken cancellationToken = default)
+        IAnsiConsole console, CancellationToken cancellationToken = default) =>
+        Execute(input, output, split, includeCollision, includeSprites, includeEditorIcons, scenarioName, verbose,
+            console, preserveScene: false, cancellationToken);
+
+    /// <summary>Runs level export with explicit complete-scene preservation while retaining existing terminal output and defaults.</summary>
+    /// <param name="input">One original container or a recursively searched directory.</param>
+    /// <param name="output">The caller's output root.</param>
+    /// <param name="split">Whether individual original shapes are exported; incompatible with complete scenes.</param>
+    /// <param name="includeCollision">Whether nonrendered collision shapes are retained.</param>
+    /// <param name="includeSprites">Whether sprites and entity meshes are assembled.</param>
+    /// <param name="includeEditorIcons">Whether editor-only objects are placed.</param>
+    /// <param name="scenarioName">An optional scenario for one merged container.</param>
+    /// <param name="verbose">Whether published paths and counts are reported individually.</param>
+    /// <param name="console">The borrowed terminal sink, never replaced or disposed.</param>
+    /// <param name="preserveScene">Whether complete placed scenes, actor clips and viewer metadata are retained.
+    /// Ordinary glTF viewers need not reproduce independent simultaneous loops or source rendering effects.</param>
+    /// <param name="cancellationToken">Cancellation propagated through discovery, assembly and publication.</param>
+    /// <returns>Zero on success, or one for invalid options or counted file failures.</returns>
+    /// <exception cref="OperationCanceledException">The requested export is canceled.</exception>
+    internal static int Execute(
+        string input, string output, bool split, bool includeCollision,
+        bool includeSprites, bool includeEditorIcons, string? scenarioName, bool verbose,
+        IAnsiConsole console, bool preserveScene, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(console);
         cancellationToken.ThrowIfCancellationRequested();
+        if (split && preserveScene)
+        {
+            console.MarkupLine("[red]Error:[/] --preserve-scene cannot be combined with --split; complete scenes require merged level export.");
+            return 1;
+        }
 
         string[] files;
         var directoryInput = Directory.Exists(input);
@@ -230,6 +264,7 @@ public static class MeshCommand
                         var request = new LevelExportRequest(file, selected, levelOptions, output,
                             SanitizeStem(outputStem), BorrowedSource: source)
                         {
+                            PreserveScene = preserveScene,
                             Assembled = summary => ReportAssembly(console, label, summary)
                         };
                         var result = AweOperations.ExportLevelAsync(request, cancellationToken).GetAwaiter().GetResult();

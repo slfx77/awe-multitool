@@ -26,6 +26,11 @@ internal sealed record LevelExportRequest(
     bool Overwrite = true,
     OmSceneSource? BorrowedSource = null)
 {
+    /// <summary>Exports complete placed scenes, actor clips and viewer metadata instead of the historical static interchange assembly.</summary>
+    /// <remarks>The default preserves existing CLI output. Full output retains independent clips and presentation tags;
+    /// ordinary glTF viewers are not guaranteed to reproduce simultaneous loops, billboards or additive effects.</remarks>
+    public bool PreserveScene { get; init; }
+
     /// <summary>Observes the immutable assembly summary before encoding and publication, on the operation worker.</summary>
     /// <remarks>Use this for existing pre-write CLI reporting. The observer must marshal native updates itself;
     /// its exceptions propagate without being reclassified or followed by publication.</remarks>

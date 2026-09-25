@@ -118,6 +118,12 @@
                             <TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=Levels.Export.Help" />
                             <TextBlock x:Name="ExportSelection" TextWrapping="Wrap"
                                        AutomationProperties.AutomationId="Levels.Export.Selection" />
+                            <CheckBox x:Name="PreserveSceneExportBox" IsChecked="True"
+                                      AutomationProperties.AutomationId="Levels.Export.PreserveScene"
+                                      loc:UiText.Resources="AutomationName=Levels.Export.PreserveScene;ToolTip=Levels.Export.PreserveSceneHelp">
+                                <TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=Levels.Export.PreserveScene" />
+                            </CheckBox>
+                            <TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=Levels.Export.PreserveSceneHelp" />
                             <CheckBox x:Name="OverwriteExportBox" IsChecked="False"
                                       AutomationProperties.AutomationId="Levels.Export.Overwrite"
                                       loc:UiText.Resources="Content=Levels.Export.Overwrite" />

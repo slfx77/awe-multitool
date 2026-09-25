@@ -63,7 +63,7 @@ internal sealed class LevelSceneComposition
         if (document.Animations.Count > SceneAnimationTimeline.MaximumClips)
             throw new NotSupportedException("The level exceeds the simultaneous animation timeline clip limit.");
         var timeline = CaptureAnimationPolicy.CreateTimeline(document, _cancellationToken);
-        var preparation = ModelPreviewPreparation.FromScene(document, 1, _cancellationToken);
+        var preparation = ModelPreviewPreparation.FromTimeline(timeline, 1, _cancellationToken);
         _cancellationToken.ThrowIfCancellationRequested();
         return new LevelPreviewResult(preparation, assembled.EntityCount, assembled.SpriteCount, assembled.MeshCount,
             document.Images.Count, assembled.Warnings, composition, timeline, assembled.Scenario, assembled.SkyContainer);

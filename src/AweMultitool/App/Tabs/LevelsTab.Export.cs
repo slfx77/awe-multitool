@@ -12,7 +12,7 @@ using Slfx77.Multitool.WinUI.Workflows;
 
 namespace AweMultitool;
 
-/// <summary>Exports the captured level, scenario, sky or exact prop through the existing interchange assembly operation.</summary>
+/// <summary>Exports captured levels or props through the shared job with explicit full-scene or static interchange assembly.</summary>
 public sealed partial class LevelsTab
 {
     private ExportJobPresenter<LevelExportRequest, LevelExportResult>? _levelExport;
@@ -84,6 +84,7 @@ public sealed partial class LevelsTab
                 StoryProgress = SelectedStoryProgress
             };
             var overwrite = OverwriteExportBox.IsChecked == true;
+            var preserveScene = PreserveSceneExportBox.IsChecked == true;
             var stem = LevelExportStem(selected);
             var path = selected.Path;
             var scenario = selected.Scenario;
@@ -94,7 +95,7 @@ public sealed partial class LevelsTab
             if (folder is null || !CanExportLevelSource(snapshot, revision)) return;
             LevelExportSummary? assembled = null;
             var request = new LevelExportRequest(path, scenario, options, folder, stem,
-                shapeId, shapeOrdinal, overwrite) { Assembled = summary => assembled = summary };
+                shapeId, shapeOrdinal, overwrite) { PreserveScene = preserveScene, Assembled = summary => assembled = summary };
             var captions = new ExportStatusText<LevelExportRequest, LevelExportResult>(
                 _ => DocumentText.Resource("Levels.Export.Running", name),
                 _ => DocumentText.Resource("Levels.Export.Running", name),
@@ -153,6 +154,7 @@ public sealed partial class LevelsTab
         ExportGlbButton.IsEnabled = !_levelExportBusy && _levelExport is not null && SelectedLevel is not null &&
             _catalogStatus is not null && !_catalogSourceCancellation.IsCancellationRequested;
         OverwriteExportBox.IsEnabled = !_levelExportBusy;
+        PreserveSceneExportBox.IsEnabled = !_levelExportBusy;
         if (SelectedLevel is { } selected)
             UiText.Bind(ExportSelection, TextBlock.TextProperty, "Levels.Export.Selection", selected.DisplayName);
         else UiText.Bind(ExportSelection, TextBlock.TextProperty, "Levels.Export.NoSelection");
@@ -227,6 +229,7 @@ public sealed partial class LevelsTab
             ExportFact("Levels.Export.Source", DocumentText.Raw(request.SourcePath)),
             ExportFact("Levels.Export.Destination", DocumentText.Raw(outputPath ?? request.OutputDirectory)),
             ExportFact("Levels.Export.Overwrite", ExportBoolean(request.Overwrite)),
+            ExportFact("Levels.Export.PreserveScene", ExportBoolean(request.PreserveScene)),
             ExportFact("Levels.Export.Entities", ExportBoolean(options.IncludeSprites || options.IncludeEntityMeshes)),
             ExportFact("Levels.Export.Icons", ExportBoolean(options.IncludeEditorIcons)),
             ExportFact("Levels.Export.Collision", ExportBoolean(options.IncludeCollision)),
@@ -251,6 +254,7 @@ public sealed partial class LevelsTab
             facts.Add(ExportFact("Levels.Export.EntityCount", DocumentText.Resource("Levels.Export.Count", summary.EntityCount)));
             facts.Add(ExportFact("Levels.Export.SpriteCount", DocumentText.Resource("Levels.Export.Count", summary.SpriteCount)));
             facts.Add(ExportFact("Levels.Export.MeshCount", DocumentText.Resource("Levels.Export.Count", summary.MeshCount)));
+            facts.Add(ExportFact("Levels.Export.AnimationCount", DocumentText.Resource("Levels.Export.Count", summary.AnimationCount)));
             if (summary.SkyContainer is { } sky)
                 facts.Add(ExportFact("Levels.Export.SkySource", DocumentText.Raw(sky)));
             if (summary.Warnings.Count > 0)
@@ -261,7 +265,8 @@ public sealed partial class LevelsTab
         return new StructuredDocument(new InspectionDomain(snapshot, snapshot.Generation, request,
                 typeof(LevelExportOperation), request, 0), DocumentText.Resource("Levels.Export.Result"),
             facts: facts, sections: sections,
-            note: canceled ? DocumentText.Resource("Levels.Export.Canceled") : DocumentText.Resource("Levels.Export.Interchange"));
+            note: DocumentText.Resource(canceled ? "Levels.Export.Canceled" :
+                request.PreserveScene ? "Levels.Export.PreserveSceneHelp" : "Levels.Export.Interchange"));
     }
 
     /// <summary>Creates one display-only localized field while retaining raw source values unchanged.</summary>

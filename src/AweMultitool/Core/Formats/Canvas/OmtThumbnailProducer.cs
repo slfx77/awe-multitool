@@ -87,7 +87,7 @@ public sealed class OmtThumbnailProducer
         }
         var decoded = _decode(payload, reference.Name);
         cancellationToken.ThrowIfCancellationRequested();
-        var fitted = Fit(decoded, cellPixels);
+        var fitted = CanvasThumbnailer.FitDecoded(decoded, cellPixels, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         cache?.TryStore(key, fitted, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
@@ -163,7 +163,7 @@ public sealed class OmtThumbnailProducer
         cancellationToken.ThrowIfCancellationRequested();
         var image = _source.Decode(reference, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        var fitted = Fit(image, cellPixels);
+        var fitted = CanvasThumbnailer.FitDecoded(image, cellPixels, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return fitted;
     }
@@ -173,14 +173,4 @@ public sealed class OmtThumbnailProducer
     /// <param name="name">The source label retained for existing decoder diagnostics.</param>
     /// <returns>The unchanged decoded canvas.</returns>
     private static CanvasImage DecodeOwned(ReadOnlyMemory<byte> payload, string name) => OmCvDecoder.Decode(payload.Span, name);
-
-    /// <summary>Preserves the existing integer upscale and alpha-weighted downscale implementation.</summary>
-    /// <param name="image">A fully decoded canvas.</param>
-    /// <param name="cellPixels">The requested thumbnail edge.</param>
-    /// <returns>The same fitted RGBA representation consumed by the shared thumbnail loader.</returns>
-    private static DecodedImage Fit(CanvasImage image, int cellPixels)
-    {
-        var fitted = CanvasThumbnailer.Fit(image, cellPixels);
-        return new DecodedImage(fitted.Width, fitted.Height, fitted.Rgba);
-    }
 }

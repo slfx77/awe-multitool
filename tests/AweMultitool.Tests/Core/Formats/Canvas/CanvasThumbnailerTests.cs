@@ -8,6 +8,45 @@ namespace AweMultitool.Tests.Core.Formats.Canvas;
 /// </summary>
 public sealed class CanvasThumbnailerTests
 {
+    /// <summary>Shared fitting changes pixel dimensions without replacing the canvas's source-format depth.</summary>
+    [Fact]
+    public void SharedFittingRetainsDepthAndOriginalPixels()
+    {
+        byte[] pixels = [10, 20, 30, 0, 40, 50, 60, 128];
+        var image = new CanvasImage(2, 1, 16, pixels);
+        var result = CanvasThumbnailer.Fit(image, 4, TestContext.Current.CancellationToken);
+        Assert.Equal((4, 2, 16), (result.Width, result.Height, result.Depth));
+        Assert.Equal(new byte[] { 10, 20, 30, 0, 40, 50, 60, 128 }, pixels);
+        Assert.NotSame(pixels, result.Rgba);
+        Assert.Equal(new byte[] { 10, 20, 30, 0, 10, 20, 30, 0,
+            40, 50, 60, 128, 40, 50, 60, 128 }, result.Rgba[..16]);
+        Assert.Equal(result.Rgba[..16], result.Rgba[16..]);
+    }
+
+    /// <summary>Both compatibility and normalized gallery adapters observe retirement before a no-op or a resize.</summary>
+    /// <param name="cell">The exact-fit, enlargement, or reduction request.</param>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    [InlineData(1)]
+    public void CanceledSharedFittingDoesNotReturnPixels(int cell)
+    {
+        var image = Solid(2, 1, 10, 20, 30, 255);
+        var token = new CancellationToken(true);
+        Assert.Throws<OperationCanceledException>(() => CanvasThumbnailer.Fit(image, cell, token));
+        Assert.Throws<OperationCanceledException>(() => CanvasThumbnailer.FitDecoded(image, cell, token));
+    }
+
+    /// <summary>No-op normalized fitting borrows the original canvas buffer without copying it.</summary>
+    [Fact]
+    public void GalleryNoOpKeepsOriginalBuffer()
+    {
+        var image = Solid(2, 1, 10, 20, 30, 255);
+        var result = CanvasThumbnailer.FitDecoded(image, 3, TestContext.Current.CancellationToken);
+        Assert.True(result.Pixels.Equals(image.Rgba.AsMemory()));
+        Assert.Same(image, CanvasThumbnailer.Fit(image, 3));
+    }
+
     /// <summary>
     ///     A tiny canvas must scale by a whole number. Every glyph of the bitmap font is 8, 16 or 32
     ///     pixels square, and a fractional scale is what turns them into mush.

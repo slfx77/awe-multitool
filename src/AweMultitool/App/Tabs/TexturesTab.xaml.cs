@@ -450,8 +450,8 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
                 {
                     if (omtThumbnails is not null) return omtThumbnails.Produce(reference, cellPixels, token);
                     if (looseThumbnails is not null) return looseThumbnails.Produce(reference, cellPixels, token);
-                    var image = CanvasThumbnailer.Fit(DecodeSource(thumbnailSource, reference, token), cellPixels);
-                    return new Slfx77.Multitool.Core.Media.DecodedImage(image.Width, image.Height, image.Rgba);
+                    return CanvasThumbnailer.FitDecoded(DecodeSource(thumbnailSource, reference, token),
+                        cellPixels, token);
                 }
                 catch (Exception error) when (LooseImageFile.IsDecodeFailure(error)) { return null; }
             }, _sourceCancellation);

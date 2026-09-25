@@ -138,9 +138,8 @@ public sealed class ArchiveImageThumbnailProducer
             }
             var decoded = _decode(payload, entry.OriginalPath, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            var fitted = CanvasThumbnailer.Fit(decoded, cellPixels);
+            var result = CanvasThumbnailer.FitDecoded(decoded, cellPixels, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            var result = new DecodedImage(fitted.Width, fitted.Height, fitted.Rgba);
             if (key is not null) cache?.TryStore(key, result, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             return result;

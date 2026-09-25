@@ -84,7 +84,7 @@ public sealed class LooseImageThumbnailProducer
         }
         var image = _decode(payload, Path.GetFileName(reference.SourcePath));
         cancellationToken.ThrowIfCancellationRequested();
-        var fitted = Fit(image, cellPixels);
+        var fitted = CanvasThumbnailer.FitDecoded(image, cellPixels, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (key is not null) cache?.TryStore(key, fitted, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
@@ -163,18 +163,8 @@ public sealed class LooseImageThumbnailProducer
         cancellationToken.ThrowIfCancellationRequested();
         var image = _source.Decode(reference);
         cancellationToken.ThrowIfCancellationRequested();
-        var result = Fit(image, cellPixels);
+        var result = CanvasThumbnailer.FitDecoded(image, cellPixels, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return result;
-    }
-
-    /// <summary>Preserves integer upscaling and alpha-weighted box downscaling for the shared gallery.</summary>
-    /// <param name="image">The complete decoded canvas.</param>
-    /// <param name="cellPixels">The requested device-pixel edge.</param>
-    /// <returns>The same independent RGBA representation consumed by the existing thumbnail loader.</returns>
-    private static DecodedImage Fit(CanvasImage image, int cellPixels)
-    {
-        var fitted = CanvasThumbnailer.Fit(image, cellPixels);
-        return new DecodedImage(fitted.Width, fitted.Height, fitted.Rgba);
     }
 }

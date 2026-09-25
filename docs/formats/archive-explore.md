@@ -156,12 +156,12 @@ scanline unpacking and pixel conversion. Thumbnail fitting delegates to Shared's
 `ImageThumbnailFitter`, which observes cancellation inside enlargement and alpha-weighted box
 reduction. Hashing remains a bounded synchronous stage with cancellation checks around it.
 
-AWE **698a9cd** pins Shared **2acb03a** for this extraction across Textures and the loose/archive/OMT
+AWE **0a78e71** (implementation **698a9cd**) pins Shared **2acb03a** for this extraction across Textures and the loose/archive/OMT
 thumbnail producers. The thin canvas adapter preserves source depth and no-resize identity, while
 existing cache recipes retain the same pixels. Portable and Windows GUI Release pass; **86/86**
 affected producer/adapter checks pass. Receipts are canonical Shared
-`TestOutput/archive-waveform-20260914/ThumbnailFitAwtBuild01`, `ThumbnailFitAwtTests01` and
-`ThumbnailFitWindowsBuild01`. This does not establish additional native interaction acceptance.
+`TestOutput/archive-waveform-20260914/ThumbnailFitAwtBuild02`, `ThumbnailFitAwtTests02` and
+`ThumbnailFitWindowsBuild02`. This does not establish additional native interaction acceptance.
 
 Header/volume or OMT container length and last-write-time checks require refresh after ordinary
 source changes. These filesystem stamps cannot detect deliberately timestamp-preserving, same-size

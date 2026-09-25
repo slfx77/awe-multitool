@@ -5,7 +5,7 @@ loose-image caching and its verification are recorded in
 [Media exports and loose-image thumbnail caching](media-jobs-and-loose-thumbnails.md).
 The uncached loose-image boundary described below is historical.
 
-The current fitter is shared: AWE **698a9cd** / Shared **2acb03a** delegates
+The current fitter is shared: AWE **0a78e71** / Shared **2acb03a** delegates
 integer enlargement and alpha-weighted reduction to `ImageThumbnailFitter`, with
 cancellation inside pixel loops. Pixels and recipe identity remain compatible;
 `CanvasThumbnailer` is now only a canvas adapter. Portable/Windows GUI Release

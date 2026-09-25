@@ -55,3 +55,26 @@ memory estimation, and a production ASE package using the checked-in two-triangl
 fixture. Its synthetic memory observer keeps that bounded integration fixture
 deterministic; the application retains the normal runtime memory gate. These
 tests do not claim a private-corpus or rendered-output acceptance result.
+
+## Native Models action
+
+Models > Export offers **Prepare Blender package** through the same
+operation. The focused original model is independent of checked batch exports and
+successful preview preparation. Its source lease, physical units, output scale,
+replacement policy, exact OMT shape ordinal and explicit animation choices are
+captured before the destination picker and retained through job retirement.
+The chosen folder receives `<original filename>.blender.zip`, or
+`<original filename>.shape-<ordinal>.blender.zip` for an OMT shape. The package
+always uses Blender options regardless of the conversion format selected above.
+
+The existing export job owns progress, cancellation and shutdown. The result
+separates publication, an existing output left intact, unsupported content,
+cancellation and failure. Published bytes remain reported even if cleanup fails.
+Action labels and status captions use the application catalog; the detailed
+report uses the existing invariant CLI fields.
+
+Implementation is complete; focused package/job cases and portable/Windows
+Release builds remain to be run at the committed source checkpoint. Native interaction remains
+open: source replacement during the picker, cancellation/retry, keyboard access,
+localization and result presentation. Blender import and rendered parity remain
+separate acceptance work.

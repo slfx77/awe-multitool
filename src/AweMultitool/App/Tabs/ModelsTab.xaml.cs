@@ -29,6 +29,7 @@ using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Images;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Media.Blender.Operations;
 using Slfx77.Multitool.WinUI.Operations;
 
 namespace AweMultitool;
@@ -1694,6 +1695,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             ? Visibility.Visible : Visibility.Collapsed;
         ConvertSourceButton.IsEnabled = SupportsSourceConversion(SelectedRow as ModelEntry);
         DumpSourceButton.IsEnabled = SupportsSourceConversion(SelectedRow as ModelEntry);
+        PackageSourceButton.IsEnabled = SupportsSourceConversion(SelectedRow as ModelEntry);
     }
 
     /// <summary>Admits direct source conversion only when the selected reader has an exact model identity.</summary>
@@ -1745,19 +1747,24 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private void ExportGlb_Click(object sender, RoutedEventArgs e) => BeginExport(ExportGlbAsync);
 
     /// <summary>Captures the original selected model and common writer choices before the destination picker.</summary>
-    private void ConvertSource_Click(object sender, RoutedEventArgs e) => BeginExport(status => ExportSourceAsync(status, dump: false));
+    private void ConvertSource_Click(object sender, RoutedEventArgs e) => BeginExport(status => ExportSourceAsync(status, SourceExportKind.Conversion));
 
     /// <summary>Saves source JSON through the retained source job, independently of preview or writer admission.</summary>
     /// <param name="sender">The source JSON action.</param><param name="e">The native click event.</param>
-    private void DumpSource_Click(object sender, RoutedEventArgs e) => BeginExport(status => ExportSourceAsync(status, dump: true));
+    private void DumpSource_Click(object sender, RoutedEventArgs e) => BeginExport(status => ExportSourceAsync(status, SourceExportKind.Json));
 
-    /// <summary>Runs direct conversion or JSON serialization while retaining the captured source across navigation.</summary>
+    /// <summary>Packages the focused source through Shared without depending on preview export or installed Blender.</summary>
+    /// <param name="sender">The source package action.</param><param name="e">The native activation event.</param>
+    private void PackageSource_Click(object sender, RoutedEventArgs e) => BeginExport(status => ExportSourceAsync(status, SourceExportKind.BlenderPackage));
+
+    /// <summary>Runs direct conversion, JSON serialization or Blender package preparation under one captured source lifetime.</summary>
     /// <param name="status">The independent export authority captured before the picker.</param>
-    /// <param name="dump">Whether to serialize JSON instead of invoking the selected model writer.</param>
+    /// <param name="kind">The explicit source action, independent of prepared previews and checked batch selection.</param>
     /// <returns>Completion after source reads, writing and returned cleanup handles have retired.</returns>
-    private async Task ExportSourceAsync(IWindowWorkflowServices status, bool dump)
+    private async Task ExportSourceAsync(IWindowWorkflowServices status, SourceExportKind kind)
     {
         var revision = _exportRequestRevision;
+        var dump = kind == SourceExportKind.Json;
         try
         {
             if (SelectedRow is not ModelEntry selected || !SupportsSourceConversion(selected)) return;
@@ -1768,6 +1775,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             var animationPath = selected.Source is ModelSource.Granny1 or ModelSource.Granny2 &&
                                 animationChoice == "Models.Animation.Clip" ? selected.ExplicitAnimationPath : null;
             var options = dump ? null : SourceConversionOptions.CaptureOptions();
+            if (kind == SourceExportKind.BlenderPackage)
+                options = new ModelConvertOptions("blend", options!.Scale, options.Overwrite, options.Layers);
             var includeNative = SourceDumpNative.IsChecked == true;
             var overwriteJson = SourceDumpOverwrite.IsChecked == true;
             double? units = dump && double.IsNaN(SourceMetersPerUnit.Value) ? null : SourceMetersPerUnit.Value;
@@ -1797,6 +1806,35 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             }
             var folder = await PickFolderAsync();
             if (folder is null) return;
+            if (kind == SourceExportKind.BlenderPackage)
+            {
+                var packageName = shapeOrdinal is { } shape
+                    ? string.Create(CultureInfo.InvariantCulture, $"{Path.GetFileName(selectedPath)}.shape-{shape}.blender.zip")
+                    : Path.GetFileName(selectedPath) + ".blender.zip";
+                var packagePath = ArchiveExtractionPath.Resolve(folder, packageName);
+                var packageRequest = ModelWorkflow.CreatePackageRequest(input, packagePath, options!, units,
+                    shapeOrdinal, readerOptions, CancellationToken.None);
+                ModelPackageResult? packaged = null;
+                var packageCaptions = new ExportStatusText<ModelExportJobRequest, bool>(
+                    _ => DocumentText.Resource("Models.SourcePackage.Preparing"),
+                    _ => DocumentText.Resource("Models.SourcePackage.Preparing"),
+                    (job, _) => SourcePackageCaption(packaged, job.CancellationRequested));
+                if (!_disposed && revision == _exportRequestRevision) SourceConversionReport.Text = string.Empty;
+                try
+                {
+                    await RunModelExportAsync([new ModelExportJobRequest(packageRequest, result => packaged = result)], packageCaptions);
+                }
+                finally
+                {
+                    if (!_disposed && revision == _exportRequestRevision && packaged is not null)
+                    {
+                        using var packageReport = new StringWriter(CultureInfo.InvariantCulture);
+                        ModelPackageTextFormatter.Write(packageReport, packaged, CancellationToken.None);
+                        SourceConversionReport.Text = packageReport.ToString();
+                    }
+                }
+                return;
+            }
             if (dump)
             {
                 var jsonName = shapeOrdinal is { } shape
@@ -1837,6 +1875,34 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             SourceConversionReport.Text = report.ToString();
         }
         catch (Exception error) { Report(error, status); }
+    }
+
+    /// <summary>Reports publication, skipped destinations and retirement failures as distinct package outcomes.</summary>
+    /// <param name="result">The actual shared package result, or null before terminal accounting arrives.</param>
+    /// <param name="canceled">Whether the pane job requested cancellation before receiving a result.</param>
+    /// <returns>The live-localized package status; the detailed invariant report retains original failure text.</returns>
+    private static DocumentText SourcePackageCaption(ModelPackageResult? result, bool canceled)
+    {
+        if (result is null) return DocumentText.Resource(canceled ? "Models.SourcePackage.Canceled" : "Models.SourcePackage.Failed");
+        return result.Outcome switch
+        {
+            ModelItemOutcome.Converted => DocumentText.Resource(result.CleanupFailure is null
+                ? "Models.SourcePackage.Completed" : "Models.SourcePackage.PublishedCleanupFailed", result.OutputPath),
+            ModelItemOutcome.Skipped when result.CleanupFailure is null => DocumentText.Resource("Models.SourcePackage.Skipped", result.OutputPath),
+            ModelItemOutcome.Canceled when result.CleanupFailure is null => DocumentText.Resource("Models.SourcePackage.Canceled"),
+            _ => DocumentText.Resource("Models.SourcePackage.Failed")
+        };
+    }
+
+    /// <summary>The focused source actions sharing the pane's input capture, job scheduling and retirement.</summary>
+    private enum SourceExportKind
+    {
+        /// <summary>Invokes the selected registered model writer.</summary>
+        Conversion,
+        /// <summary>Writes the normalized source document as JSON.</summary>
+        Json,
+        /// <summary>Prepares the portable Blender import ZIP without launching Blender.</summary>
+        BlenderPackage
     }
 
     /// <summary>Reports actual shared outcomes rather than treating failed source conversion as an existing-output skip.</summary>

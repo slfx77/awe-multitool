@@ -630,5 +630,13 @@
   "Models.Checks.Export": "Export checked GLB",
   "Models.Checks.Visible": "Check visible",
   "Models.Checks.Clear": "Clear checks",
-  "Models.Thumbnail.DirectoryOrdinal": "Directory ordinal"
+  "Models.Thumbnail.DirectoryOrdinal": "Directory ordinal",
+  "Models.SourcePackage.Prepare": "Prepare Blender package",
+  "Models.SourcePackage.Help": "Create an import ZIP for the focused model using the source units, scale and overwrite options above. Blender does not need to be installed.",
+  "Models.SourcePackage.Preparing": "Preparing Blender import package…",
+  "Models.SourcePackage.Completed": "Blender import package created: {0}",
+  "Models.SourcePackage.PublishedCleanupFailed": "Package created, but source cleanup reported a failure: {0}. See the report for details.",
+  "Models.SourcePackage.Skipped": "Package skipped: {0}. See the report for the reason.",
+  "Models.SourcePackage.Canceled": "Package preparation canceled.",
+  "Models.SourcePackage.Failed": "Package preparation failed. See the report for details."
 }

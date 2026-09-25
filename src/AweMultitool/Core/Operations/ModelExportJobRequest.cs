@@ -1,8 +1,9 @@
 using Slfx77.Multitool.Core.Models.Export;
+using Slfx77.Multitool.Media.Blender.Operations;
 
 namespace AweMultitool.Core.Operations;
 
-/// <summary>Retains one model, source JSON or texture export and an optional failure observer for the same shared job presenter.</summary>
+/// <summary>Retains one model, package, source JSON or texture export for the same shared job presenter.</summary>
 internal sealed class ModelExportJobRequest
 {
     /// <summary>Captures original source JSON export under the caller's retained source lease.</summary>
@@ -24,6 +25,17 @@ internal sealed class ModelExportJobRequest
         ArgumentNullException.ThrowIfNull(completed);
         Conversion = conversion;
         ConversionCompleted = completed;
+    }
+
+    /// <summary>Captures an inspection package under the caller's retained source lease without launching Blender.</summary>
+    /// <param name="package">The immutable request accepted by the Shared-backed CLI package workflow.</param>
+    /// <param name="completed">Worker-thread result observer; it must not update native controls or release input ownership.</param>
+    internal ModelExportJobRequest(ModelPackageRequest package, Action<ModelPackageResult> completed)
+    {
+        ArgumentNullException.ThrowIfNull(package);
+        ArgumentNullException.ThrowIfNull(completed);
+        Package = package;
+        PackageCompleted = completed;
     }
 
     /// <summary>Captures a model export without starting its preparation or writing.</summary>
@@ -50,6 +62,11 @@ internal sealed class ModelExportJobRequest
     internal ModelConvertRequest? Conversion { get; }
     /// <summary>The result observer for direct conversion, retaining failures and skips beyond the presenter's count.</summary>
     internal Action<ModelConvertResult>? ConversionCompleted { get; }
+
+    /// <summary>The Blender inspection package request, or null for another export kind.</summary>
+    internal ModelPackageRequest? Package { get; }
+    /// <summary>The package result observer, retaining skips and cleanup diagnostics independently of write counts.</summary>
+    internal Action<ModelPackageResult>? PackageCompleted { get; }
 
     /// <summary>The original source JSON request, or null for another export kind.</summary>
     internal ModelSourceDumpRequest? SourceDump { get; }

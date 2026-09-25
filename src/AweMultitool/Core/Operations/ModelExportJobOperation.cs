@@ -1,6 +1,7 @@
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Models.Export;
 using AweMultitool.Core.Formats.Mesh.Sources;
+using Slfx77.Multitool.Media.Blender.Operations;
 
 namespace AweMultitool.Core.Operations;
 
@@ -8,16 +9,21 @@ namespace AweMultitool.Core.Operations;
 internal sealed class ModelExportJobOperation : IExecutableOperation<ModelExportJobRequest, bool>
 {
     private readonly ModelSourceDumpOperation _sourceDump;
+    private readonly Func<ModelPackageRequest, CancellationToken, Task<ModelPackageResult>> _package;
 
-    /// <summary>Uses the ordinary operations and an optional real source dump operation with its own admission observer.</summary>
+    /// <summary>Uses ordinary workflows or real operations supplied with an explicit admission observer.</summary>
     /// <param name="sourceDump">The registered-reader dump operation, or null for the portable default workflow.</param>
-    internal ModelExportJobOperation(ModelSourceDumpOperation? sourceDump = null) =>
+    /// <param name="package">The registered-reader package operation, or null for the portable default workflow.</param>
+    internal ModelExportJobOperation(ModelSourceDumpOperation? sourceDump = null, ModelPackageOperation? package = null)
+    {
         _sourceDump = sourceDump ?? new ModelSourceDumpOperation();
+        _package = package is null ? ModelWorkflow.PackageAsync : package.ExecuteAsync;
+    }
 
     /// <summary>Executes the same GUI/CLI handler and optionally records a batch failure without discarding earlier outputs.</summary>
     /// <param name="request">The immutable export and optional synchronous failure observer.</param>
     /// <param name="cancellationToken">The independent export token; cooperative cancellation always stops the job.</param>
-    /// <returns>True for a committed output, false for no geometry or an observed individual failure.</returns>
+    /// <returns>True for a committed output, false for a skip, absent geometry or an observed individual failure.</returns>
     /// <remarks>The caller retains source ownership through completion. Observer failures propagate; native controls must not be updated from the observer.</remarks>
     public async Task<bool> ExecuteAsync(ModelExportJobRequest request, CancellationToken cancellationToken = default)
     {
@@ -32,6 +38,13 @@ internal sealed class ModelExportJobOperation : IExecutableOperation<ModelExport
                 try { request.ConversionCompleted!(converted); }
                 finally { await ModelWorkflow.RetireReturnedResourcesAsync(converted).ConfigureAwait(false); }
                 return converted.Items.Any(item => item.Outcome == ModelItemOutcome.Converted);
+            }
+            if (request.Package is { } package)
+            {
+                var packaged = await _package(package, cancellationToken).ConfigureAwait(false);
+                try { request.PackageCompleted!(packaged); }
+                finally { await ModelWorkflow.RetireReturnedResourcesAsync(packaged).ConfigureAwait(false); }
+                return packaged.Outcome == ModelItemOutcome.Converted;
             }
             if (request.Texture is { } texture)
             {

@@ -135,6 +135,11 @@ Package creation retains the writer's planned fidelity rows. It does not establi
 a completed `.blend` conversion or rendered parity. See the [shared package
 workflow](docs/model-package-workflow.md) for source selection and output behavior.
 
+In **Models > Export**, **Prepare Blender package** uses the same operation
+for the focused model or OMT shape. Set source meters per unit, output scale and
+replacement policy, then choose the destination folder. The action uses the
+selected Granny animation options and does not require Blender to be installed.
+
 `mesh dump` streams the normalized document as JSON without decoding texture
 pixels or running exporters. Source units remain unknown unless explicitly
 provided. Add `--native` to request full reader-retained native payloads:

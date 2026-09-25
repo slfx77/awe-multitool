@@ -192,6 +192,14 @@
                                         AutomationProperties.AutomationId="Models.SourceConversion.Convert"
                                         Click="ConvertSource_Click"
                                         loc:UiText.Resources="Content=Models.SourceConversion.Convert" />
+                                <Button x:Name="PackageSourceButton" HorizontalAlignment="Stretch" IsEnabled="False"
+                                        AutomationProperties.AutomationId="Models.SourcePackage.Prepare"
+                                        Click="PackageSource_Click" loc:UiText.Resources="ToolTip=Models.SourcePackage.Help;AutomationName=Models.SourcePackage.Prepare">
+                                    <TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=Models.SourcePackage.Prepare" />
+                                </Button>
+                                <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           AutomationProperties.AutomationId="Models.SourcePackage.Help"
+                                           loc:UiText.Resources="Text=Models.SourcePackage.Help" />
                                 <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                           AutomationProperties.AutomationId="Models.SourceDump.Options"
                                           loc:UiText.Resources="Header=Models.SourceDump.Title">

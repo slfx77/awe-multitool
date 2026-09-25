@@ -17,6 +17,7 @@ using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Media.Playback;
@@ -62,6 +63,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         IsAudioOnly = true, ShowAudioWaveform = true, Volume = 0.8, Visibility = Visibility.Collapsed
     };
     private readonly ImagePreviewControl _image = new() { Visibility = Visibility.Collapsed };
+    private readonly AssetContentView _contents = new() { Visibility = Visibility.Collapsed };
+    private readonly ComboBox _previewMode = new() { MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Grid _preview = new() { RowSpacing = 8 };
     private readonly RowDefinition _previewRow = new() { Height = new GridLength(3, GridUnitType.Star) };
     private AssetCheckSelection<ArchiveCatalogEntry>? _selection;
@@ -72,6 +75,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private ExploreWorkspace? _workspace;
     private IArchiveAssetSource? _source;
     private ArchiveCatalogEntry? _focused;
+    private ArchiveCatalogEntry? _contentEntry;
     private CancellationTokenSource? _previewWork;
     private ExportJobPresenter<ArchiveExportItemRequest, ArchiveExportItemResult>? _exportJobs;
     private ArchiveExportPickerState _exportPicker;
@@ -145,11 +149,26 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         right.Children.Add(_details);
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _preview.RowDefinitions.Add(new RowDefinition());
+        var mediaMode = new ComboBoxItem();
+        var contentsMode = new ComboBoxItem();
+        UiText.Bind(mediaMode, ContentControl.ContentProperty, "Archive.View.Preview");
+        UiText.Bind(contentsMode, ContentControl.ContentProperty, "Archive.View.Contents");
+        UiText.Bind(_previewMode, AutomationProperties.NameProperty, "Archive.View.Label");
+        AutomationProperties.SetAutomationId(_previewMode, "Archive.PreviewMode");
+        _previewMode.Items.Add(mediaMode);
+        _previewMode.Items.Add(contentsMode);
+        _previewMode.SelectedIndex = 0;
+        _previewMode.SelectionChanged += OnPreviewModeChanged;
+        _contents.Failed += OnContentFailed;
+        _preview.Children.Add(_previewMode);
+        Grid.SetRow(_previewStatus, 1);
         _preview.Children.Add(_previewStatus);
         AutomationProperties.SetAutomationId(_playback, "Archive.Playback");
-        Grid.SetRow(_playback, 1); _preview.Children.Add(_playback);
-        Grid.SetRow(_image, 2); _preview.Children.Add(_image);
+        Grid.SetRow(_playback, 2); _preview.Children.Add(_playback);
+        Grid.SetRow(_image, 3); _preview.Children.Add(_image);
+        Grid.SetRow(_contents, 3); _preview.Children.Add(_contents);
         Grid.SetRow(_preview, 1); right.Children.Add(_preview);
         right.Margin = new Thickness(12);
         _browserWorkspace.PreviewContent = right;
@@ -206,6 +225,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _thumbnailCache = thumbnailCache;
         _cacheActions.Initialize(thumbnailCache, localization, "Archive.ThumbnailCache.Clear");
         _typeFilters.Initialize(_assetTypes, localization, "Archive.Filter.Types");
+        _contents.Initialize(localization, "Archive.Contents");
         workspace.Changed += OnSourceChanged;
         localization.Language.Changed += OnDisplayLanguageChanged;
         Track(InitializeToolbarAsync(viewSettings));
@@ -243,6 +263,21 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         foreach (var tile in _tiles.Values) tile.SetDisplayCatalog(_localization.Language.Catalog);
     }
 
+    /// <summary>Switches only the focused preview implementation; checked exports and the source snapshot are retained.</summary>
+    /// <param name="sender">The native preview-mode selector.</param><param name="args">The committed selection change.</param>
+    private void OnPreviewModeChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (!_disposed && _preview.Visibility == Visibility.Visible && _focused is { } entry)
+            Track(PreviewAsync(entry));
+    }
+
+    /// <summary>Reports shared content-reader failures through the existing application diagnostics.</summary>
+    /// <param name="sender">The retained shared text/hex view.</param><param name="error">The observed read or retirement failure.</param>
+    private void OnContentFailed(object? sender, Exception error)
+    {
+        if (!_disposed) _workflowContext?.Window.ReportFailure(nameof(ArchiveTab), error);
+    }
+
     /// <summary>Switches metadata/preview presentation without changing the catalog or selected export identities.</summary>
     /// <param name="view">The existing Assets destination displays media beside the retained metadata; Data uses the full inspector height.</param>
     public void ShowView(string view)
@@ -252,8 +287,17 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _preview.Visibility = visibility;
         _previewRow.Height = visibility == Visibility.Visible
             ? new GridLength(3, GridUnitType.Star) : GridLength.Auto;
-        if (view != "assets") ClearPreview();
-        else if (_focused is { } entry) Track(PreviewAsync(entry));
+        if (view != "assets") ClearPreview(preserveContents: true);
+        else if (_focused is { } entry)
+        {
+            if (_previewMode.SelectedIndex == 1 && ReferenceEquals(_contentEntry, entry))
+            {
+                _contents.Visibility = Visibility.Visible;
+                _contents.SetPresentationActive(true);
+                UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.ContentsReady");
+            }
+            else Track(PreviewAsync(entry));
+        }
     }
 
     /// <summary>Applies centralized text and stable UI automation identity to an action.</summary>
@@ -485,10 +529,12 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _details.SetDocument(ArchiveDetailsPresentation.Create(entry, snapshot, snapshot.Generation),
             sourceCancellation: snapshot.CancellationToken);
         if (_preview.Visibility == Visibility.Visible) Track(PreviewAsync(entry));
+        else ClearPreview();
     }
 
     /// <summary>Cancels obsolete reads, hides contextual image controls and releases preview state without affecting export selection.</summary>
-    private void ClearPreview()
+    /// <param name="preserveContents">Retains the text/hex page while Data hides the same selected record; source or focus replacement retires it.</param>
+    private void ClearPreview(bool preserveContents = false)
     {
         _previewVersion++;
         _playbackFailed = false;
@@ -498,6 +544,13 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             try { ReleaseWavePreview(); }
             finally
             {
+                _contents.SetPresentationActive(false);
+                _contents.Visibility = Visibility.Collapsed;
+                if (!preserveContents)
+                {
+                    _contentEntry = null;
+                    Track(_contents.ClearAsync());
+                }
                 _image.Visibility = Visibility.Collapsed;
                 _image.Clear();
                 UiText.SetValue(_previewStatus, TextBlock.TextProperty, string.Empty);
@@ -539,6 +592,23 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         var token = work.Token;
         try
         {
+            if (_previewMode.SelectedIndex == 1)
+            {
+                if (!entry.CanRead)
+                { UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.ContentsLimit"); return; }
+                token.ThrowIfCancellationRequested();
+                var reader = new AssetContentReader(lease, entry.Reference, entry.Length);
+                lease = null;
+                // The shared view owns the reader immediately, including superseded or failed presentation.
+                var showing = _contents.SetReaderAsync(reader);
+                _contentEntry = entry;
+                _contents.Visibility = Visibility.Visible;
+                _contents.SetPresentationActive(true);
+                await showing;
+                if (!_disposed && version == _previewVersion)
+                    UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.ContentsReady");
+                return;
+            }
             if (!entry.CanRead || entry.Length > MaximumPreviewBytes)
             { UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.PreviewLimit"); return; }
             UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.Loading");
@@ -566,7 +636,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                     _playback.IsAudioOnly = metadata.VideoTrackCount == 0;
                     var playbackMetadata = preparedMedia!.MediaMetadata ?? metadata;
                     _playback.ShowAudioWaveform = _playback.IsAudioOnly && playbackMetadata.AudioTrackCount > 0;
-                    Grid.SetRow(_playback, _playback.IsAudioOnly ? 1 : 2);
+                    Grid.SetRow(_playback, _playback.IsAudioOnly ? 2 : 3);
                     _playback.Visibility = Visibility.Visible;
                     await _media.ReplaceAsync(prepareToken =>
                     {
@@ -600,7 +670,13 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         catch (LocalizedPreviewException ex)
         { if (!_disposed && version == _previewVersion) UiText.Bind(_previewStatus, TextBlock.TextProperty, ex.ResourceKey); }
         catch (Exception ex)
-        { if (!_disposed && version == _previewVersion) UiText.SetValue(_previewStatus, TextBlock.TextProperty, ex.Message); }
+        {
+            if (!_disposed && version == _previewVersion)
+            {
+                _contentEntry = null;
+                UiText.SetValue(_previewStatus, TextBlock.TextProperty, ex.Message);
+            }
+        }
         finally
         {
             if (ReferenceEquals(_previewWork, work)) _previewWork = null;
@@ -716,8 +792,21 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Retires owned work, awaits temporary-file cleanup, and releases the player.</summary>
-    /// <returns>The retained shutdown operation, including repeated calls while cleanup is pending.</returns>
-    public ValueTask DisposeAsync() => new(_disposeTask ??= DisposeCoreAsync());
+    /// <returns>The retained shutdown operation. After failure, retries retained content-reader release and preserves the original diagnostic.</returns>
+    public ValueTask DisposeAsync()
+    {
+        if (_disposeTask is { IsFaulted: true } failed) return new ValueTask(RetryContentRetirementAsync(failed));
+        return new ValueTask(_disposeTask ??= DisposeCoreAsync());
+    }
+
+    /// <summary>Retries the shared reader's retained owners after failed shutdown without repeating completed pane cleanup.</summary>
+    /// <param name="previous">The original failed shutdown, whose error remains observable after the retry.</param>
+    /// <returns>Completion after another reader retirement attempt; the original failure is preserved.</returns>
+    private async Task RetryContentRetirementAsync(Task previous)
+    {
+        try { await previous; }
+        finally { await _contents.DisposeAsync(); }
+    }
 
     /// <summary>Drains preview and export cleanup even when cancellation callbacks fail.</summary>
     private async Task DisposeCoreAsync()
@@ -736,6 +825,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _gallery.ItemsView.SelectionChanged -= OnSelectionChanged;
         _gallery.ItemsView.ContainerContentChanging -= OnContainerContentChanging;
         _gallery.ThumbnailRequested -= OnThumbnailRequested;
+        _previewMode.SelectionChanged -= OnPreviewModeChanged;
+        _contents.Failed -= OnContentFailed;
         if (_localization is not null) _localization.Language.Changed -= OnDisplayLanguageChanged;
         var toolbarDisposal = Task.WhenAll(_toolbar.DisposeAsync().AsTask(), _cacheActions.DisposeAsync().AsTask());
         RetireThumbnails();
@@ -746,6 +837,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         finally
         {
             var mediaDisposal = _media.DisposeAsync();
+            var contentDisposal = _contents.DisposeAsync();
             try
             {
                 if (_exportPicker == ArchiveExportPickerState.Choosing)
@@ -756,7 +848,11 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             }
             finally
             {
-                try { await mediaDisposal; }
+                try
+                {
+                    try { await mediaDisposal; }
+                    finally { await contentDisposal; }
+                }
                 finally
                 {
                     try { _playback.Dispose(); }

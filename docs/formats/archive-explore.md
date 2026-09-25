@@ -7,8 +7,9 @@ extracting a replacement folder. A bare archive path starts the Windows GUI with
 `archive` extraction and native folder workflows remain available.
 
 Data and Assets share one persistent catalog, filters and checked selection. Data shows original
-record metadata; Assets adds previews and image thumbnails. Preview focus is independent of export
-checks. Checked entries survive filtering and view changes. Refresh publishes a new source generation
+record metadata; Assets adds image thumbnails and an explicit **Preview / Contents** selector for the
+focused record. Preview focus is independent of export checks. Checked entries survive filtering and
+view changes. Refresh publishes a new source generation
 and clears the old selection. Returning to a folder restores its applicable native panes, including
 Maps. Source replacement or leaving media preview stops playback.
 
@@ -56,10 +57,48 @@ cabinet-only volume. `--output` requires explicit `--entry` identities. All iden
 before writing. Exit codes remain 0 for success, 1 for operation/export failures, 2 for invalid
 selection and 130 for cooperative cancellation. Help is available through `archive-browse --help`.
 
+## Native Contents inspection
+
+In Assets, **Preview** keeps the existing image and native media presentation. **Contents** instead
+opens the selected occurrence in the shared native text/hex inspector, including records without a
+supported game-specific preview. This is an explicit viewing choice; selecting Contents does not
+decode media, convert a record or change checked exports.
+
+Hex mode displays 4 KiB pages with original byte offsets, 16-byte rows and a printable ASCII column.
+Text mode offers UTF-8, UTF-16 little-endian, UTF-16 big-endian and Latin-1. It reads a nominal 4 KiB
+page plus four lookahead bytes, finishes the character crossing the boundary and advances by the
+exact consumed byte count. A matching BOM is skipped only at the source beginning. Malformed or
+partial characters are reported with replacement text; unsafe control characters are neutralized
+for display. The inspector does not infer a record's encoding or alter its original bytes.
+
+Previous and Next navigate bounded pages. Up to 256 previous offsets are retained; older backward
+navigation uses a bounded lookbehind to avoid splitting valid UTF-8 characters or UTF-16 surrogate
+pairs. Go accepts decimal or `0x`-prefixed hexadecimal byte offsets. Literal text search uses the
+selected encoding; hex search accepts complete byte pairs. Patterns are limited to 4096 encoded
+bytes. Find next searches original bytes from the current position, includes overlapping and
+cross-buffer matches, and reports the exact matching offset without wrapping. Invalid hex or
+unmappable text is rejected instead of silently changing the search. An explicit offset or byte
+match inside an encoded character can produce a partial-character warning in Text mode.
+
+The AWE adapter transfers an exact `AssetReference` and a lease on the existing source snapshot to
+Shared's `AssetContentReader`; `AssetContentView` owns that reader and its presentation lifetime.
+Contents opens a lazy original stream and reads only bounded windows. It creates no temporary
+whole-entry file or whole-entry string. Search uses a 64 KiB buffer and bounded pattern state. A
+seekable source can jump directly; moving backward in a forward-only compressed cabinet entry
+reopens and replays its stream using bounded buffers, which can take longer for distant offsets.
+
+Switching from Assets to Data hides Contents and cancels active reads or searches while retaining
+the same focused record's page, search and mode. Returning to Assets restores that presentation;
+an interrupted page may be read again. A new focused record, source replacement or switching back
+to Preview retires the old reader. Cancellation rejects obsolete results, and retirement drains
+admitted work before closing the stream and releasing its source lease. Language changes update
+captions without replacing the retained reader. None of these presentation changes modifies the
+independent checked export selection.
+
 ## Preview ownership and supported scope
 
-A preview acquires the current source lease and materializes only its selected original into an owned
-temporary file. Image and WAVE readers sniff those bytes; other audio/video goes through the existing
+A media/image Preview acquires the current source lease and materializes only its selected original
+into an owned temporary file. Image and WAVE readers sniff those bytes; other audio/video goes through the existing
 Windows-first media preparation path with verified track admission. No companion names are guessed
 and no whole container or installation is extracted. Decoded image pixels own their storage, allowing
 the temporary original to retire after decoding. Playback preparation retains the file and source
@@ -84,12 +123,17 @@ unsupported. Selecting a later cabinet volume without its same-stem header is un
 `data1.hdr` to catalog ordinary numbered volumes.
 
 Maps, native model companion resolution and dialogue/audio binding still require a game folder.
-Unsupported individual records retain metadata and original export within the read budget; having a
-catalog entry does not imply that its game-specific preview or conversion is implemented.
+Unsupported individual records retain metadata, Contents inspection and original export within the
+read budget; having a catalog entry does not imply that its game-specific preview or conversion is
+implemented.
 
 ## Bounds, source changes and cancellation
 
-The existing 256 MiB stored/decoded record limit and 64 MiB preview-original limit remain unchanged.
+The existing 256 MiB stored/decoded source-record limit remains unchanged and applies to Contents
+admission as well as original reads. Contents does not inherit the smaller 64 MiB media/image
+preview-original limit: an admitted larger record can be inspected without materializing it. Records
+beyond the source limit remain cataloged but are not opened by either mode. The media/image Preview
+limit remains 64 MiB.
 Image previews additionally admit at most 16,777,216 pixels. OMT canvas preview and artwork inspect
 headers before allocation and require edges at most 8192 pixels, at most 64 MiB combined raw scanline
 surface plus RGBA output, and at most 256 declared palette entries. These are bounded preview

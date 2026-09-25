@@ -152,8 +152,16 @@ bounded to 64 KiB, without whole-container or whole-record buffering by the sour
 retirement prevents new stream admission but does not close streams already owned by previews or
 jobs. Their retained tokens cancel reads and seeks; each read checks the original container stamp
 before and after I/O. The streamed OmCv decoder also observes cancellation during metadata reads,
-scanline unpacking and pixel conversion. Thumbnail hashing and fitting remain bounded synchronous
-stages with cancellation checks around them.
+scanline unpacking and pixel conversion. Thumbnail fitting delegates to Shared's
+`ImageThumbnailFitter`, which observes cancellation inside enlargement and alpha-weighted box
+reduction. Hashing remains a bounded synchronous stage with cancellation checks around it.
+
+AWE **698a9cd** pins Shared **2acb03a** for this extraction across Textures and the loose/archive/OMT
+thumbnail producers. The thin canvas adapter preserves source depth and no-resize identity, while
+existing cache recipes retain the same pixels. Portable and Windows GUI Release pass; **86/86**
+affected producer/adapter checks pass. Receipts are canonical Shared
+`TestOutput/archive-waveform-20260914/ThumbnailFitAwtBuild01`, `ThumbnailFitAwtTests01` and
+`ThumbnailFitWindowsBuild01`. This does not establish additional native interaction acceptance.
 
 Header/volume or OMT container length and last-write-time checks require refresh after ordinary
 source changes. These filesystem stamps cannot detect deliberately timestamp-preserving, same-size

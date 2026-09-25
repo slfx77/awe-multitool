@@ -49,9 +49,35 @@ an individual write fails. Source replacement rejects pending picker results,
 cancels admitted work and keeps its lease until retirement.
 
 These GUI actions cover scene records and generation-4 level objects/properties.
-Chapter indexes, generation-4 class definitions and decoded script exports remain
-CLI workflows pending their applicable GUI presentation. Interactive keyboard,
-language-change and source-replacement GUI acceptance remains outstanding.
+The native Scripts browser also includes generation-4 definitions and recognized,
+nonempty scripts beside existing GAM entities and decoded script/dialogue tables.
+Shared search, type filters and structured details retain original file/row
+identities. Definitions show every authored property and separately labeled
+case-insensitive last-assignment results. Scripts show raw text, labels and tokens;
+indices describe parsed nonblank rows, not physical source line numbers. Discovery
+read failures appear with their paths in an expandable native panel.
+
+Scripts selected/all exports capture parsed inputs and the original root before
+opening the destination picker. They reuse `EntityRecordExportOperation`, with
+`.def.txt` and `.script.txt` outputs preserving relative folders and distinguishing
+same-stem inputs. Definitions export resolved properties; scripts export parsed
+nonblank rows, matching the existing entity command. Shared recoverable jobs keep
+successful outputs and report individual failed paths while later items continue.
+Existing script/table CLI commands, bytes and exit conventions are unchanged.
+Unlike scene exports, these fully parsed inputs need no live source to finish an
+admitted write. Source retirement clears browser rows and disables new admissions;
+an independently captured export may finish without reopening its original file.
+
+Implementation checkpoint `311ab4e`, exact Shared `4dd6281`, passes portable
+Release (25 baseline warnings) and Windows GUI Release (13 baseline warnings),
+both with zero errors. The initial implementation `779d47b` passes 69 affected
+operation, CLI, discovery and presentation cases, including 269 definitions and
+250 recognized scripts in Nighty Nightmare. Six presentation cases pass again at
+`311ab4e` after diagnostic cleanup; the other change is the native presenter's
+success-count callback. Receipts are recorded in Shared `WORKING-STATE.md`.
+Chapter indexes remain a CLI workflow pending applicable GUI presentation.
+Interactive keyboard, language-change and source-replacement GUI acceptance
+remains outstanding.
 
 The entity command reads definitions and scripts incrementally from one file
 handle, which closes before reporting or export. Shared's `ByteLineReader`

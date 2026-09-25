@@ -67,24 +67,27 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
     /// <param name="sender">The native file selection command.</param><param name="e">The activation event.</param>
     private async void PickFile_Click(object sender, RoutedEventArgs e) => await RunExclusiveAsync(async () =>
     {
-        var path = await _context.Window.PickFileAsync([".omt"]);
-        if (!_disposed && !_context.IsClosing && path is not null) InputPath.Text = path;
+        if (_context is not { IsClosing: false } context) return;
+        var path = await context.Window.PickFileAsync([".omt"]);
+        if (!_disposed && !context.IsClosing && path is not null) InputPath.Text = path;
     });
 
     /// <summary>Chooses the independent recursive OMT input directory through the owning native window.</summary>
     /// <param name="sender">The directory selection command.</param><param name="e">The activation event.</param>
     private async void PickDirectory_Click(object sender, RoutedEventArgs e) => await RunExclusiveAsync(async () =>
     {
-        var path = await _context.Window.PickFolderAsync();
-        if (!_disposed && !_context.IsClosing && path is not null) InputPath.Text = path;
+        if (_context is not { IsClosing: false } context) return;
+        var path = await context.Window.PickFolderAsync();
+        if (!_disposed && !context.IsClosing && path is not null) InputPath.Text = path;
     });
 
     /// <summary>Chooses an output folder without creating it, scanning it or changing the selected input.</summary>
     /// <param name="sender">The native destination command.</param><param name="e">The activation event.</param>
     private async void PickOutput_Click(object sender, RoutedEventArgs e) => await RunExclusiveAsync(async () =>
     {
-        var path = await _context.Window.PickFolderAsync();
-        if (!_disposed && !_context.IsClosing && path is not null) OutputPath.Text = path;
+        if (_context is not { IsClosing: false } context) return;
+        var path = await context.Window.PickFolderAsync();
+        if (!_disposed && !context.IsClosing && path is not null) OutputPath.Text = path;
     });
 
     /// <summary>Captures the source and options before admitting a read-only portable scan.</summary>
@@ -186,6 +189,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
     private async Task ExportAsync(IReadOnlyList<RecoveryAssetRow> rows)
     {
         var result = _scanResult ?? throw new InvalidOperationException("Recovery has no retained scan.");
+        var export = _export ?? throw new InvalidOperationException("Recovery has no bound export presenter.");
         var output = OutputPath.Text.Trim();
         if (output.Length == 0)
         {
@@ -195,7 +199,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         var destinations = CarveExportDestinations.Plan(result, output);
         var items = rows.Select(row => new RecoveryExportItem(row, destinations[row.Source!])).ToArray();
         UiText.Bind(LocalStatus, TextBlock.TextProperty, "Recovery.Exporting", items.Length);
-        var presentation = await _export.RunAsync(
+        var presentation = await export.RunAsync(
             new SequentialOperationRequest<RecoveryExportItem, OperationAttempt<bool>>(items),
             RecoverableExportStatus.Create<RecoveryExportItem, bool>(static written => written,
                 static item => item.Row.SourcePath + " / " + item.Row.DisplayName));

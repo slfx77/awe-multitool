@@ -118,7 +118,7 @@ public sealed class DiscImageArchiveTests
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
         var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
-            await input.ReadAsync(new byte[1], cancellation.Token));
+            await input.ReadExactlyAsync(new byte[1], cancellation.Token));
         Assert.Equal(cancellation.Token, error.CancellationToken);
         await using var independent = source.OpenEntry(source.Entries[1], TestContext.Current.CancellationToken);
         var actual = new byte[fixture.FirstPayload.Length];

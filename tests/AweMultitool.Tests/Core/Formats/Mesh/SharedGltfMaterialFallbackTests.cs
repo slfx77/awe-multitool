@@ -117,8 +117,8 @@ public sealed class SharedGltfMaterialFallbackTests
         Assert.Equal(new Vector4(1, 0, 0, 1), UsedMaterial(bytes).BaseColor);
     }
 
-    /// <summary>Builds identical geometry and source materials for normalized and independent legacy export.</summary>
-    /// <param name="kind">The export routing identity.</param>
+    /// <summary>Builds identical geometry and source materials for current exports and the frozen legacy baseline.</summary>
+    /// <param name="kind">The source family, with Generic identifying the frozen legacy fixture.</param>
     /// <param name="materialIndex">The original primitive reference.</param>
     /// <returns>A privately owned one-triangle scene.</returns>
     private static LegacyModelDocument Triangle(ModelSourceKind kind, int materialIndex)
@@ -140,11 +140,19 @@ public sealed class SharedGltfMaterialFallbackTests
         return source;
     }
 
-    /// <summary>Runs actual encoding or staged publication and checks the existing triangle count.</summary>
+    /// <summary>Reads the frozen Generic baseline or exercises the current production output route.</summary>
+    /// <param name="source">The prepared source identifying the baseline or current export.</param>
+    /// <param name="disk">Whether to use the disk export entry point.</param>
+    /// <returns>Frozen legacy or current encoded GLB bytes.</returns>
+    private static byte[] Export(LegacyModelDocument source, bool disk) => source.SourceKind == ModelSourceKind.Generic
+        ? LegacyGltfBaseline.Read(source, disk, () => ExportActual(source, disk))
+        : ExportActual(source, disk);
+
+    /// <summary>Runs actual encoding or staged publication, including explicit baseline capture, and checks triangle counts.</summary>
     /// <param name="source">The prepared source model.</param>
     /// <param name="disk">Whether to use the disk export entry point.</param>
     /// <returns>The generated GLB bytes.</returns>
-    private static byte[] Export(LegacyModelDocument source, bool disk)
+    private static byte[] ExportActual(LegacyModelDocument source, bool disk)
     {
         var token = TestContext.Current.CancellationToken;
         if (!disk) return Assert.IsType<byte[]>(GltfModelExporter.BuildBrowserGlbBytes(source, token).GlbBytes);

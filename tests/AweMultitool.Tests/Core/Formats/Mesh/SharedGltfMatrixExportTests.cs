@@ -19,8 +19,8 @@ public sealed class SharedGltfMatrixExportTests
 {
     private static readonly float[] SampleTimes = [0, .25f, .75f, 1, 1.5f, 2, .25f];
 
-    /// <summary>Both maintained export paths retain the exact quadratic controls and independently authored endpoint interval.</summary>
-    /// <param name="legacy">Whether the fixture explicitly exercises the compatibility writer instead of the shared writer.</param>
+    /// <summary>Current output and the frozen legacy GLB retain exact quadratic controls and their authored endpoint interval.</summary>
+    /// <param name="legacy">Whether to reopen the frozen compatibility output instead of current shared output.</param>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -347,10 +347,18 @@ public sealed class SharedGltfMatrixExportTests
         return source;
     }
 
-    /// <summary>Exercises the production viewer writer and requires actual geometry before inspecting metadata.</summary>
+    /// <summary>Reads the frozen Generic oracle or exercises the production viewer writer.</summary>
     /// <param name="source">The owned source fixture.</param>
     /// <returns>The original exported GLB payload.</returns>
     private static byte[] Export(LegacyModelDocument source)
+        => source.SourceKind == ModelSourceKind.Generic
+            ? LegacyGltfBaseline.Read(source, false, () => ExportActual(source))
+            : ExportActual(source);
+
+    /// <summary>Requires actual geometry before inspecting the production writer's metadata.</summary>
+    /// <param name="source">The unchanged owned source fixture.</param>
+    /// <returns>The exported GLB payload.</returns>
+    private static byte[] ExportActual(LegacyModelDocument source)
     {
         var result = GltfModelExporter.BuildGlbBytes(source);
         Assert.Equal(1, result.Triangles);

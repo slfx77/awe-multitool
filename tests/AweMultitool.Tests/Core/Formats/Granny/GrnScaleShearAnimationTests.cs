@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text.Json;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Tests.Core.Formats.Mesh;
 using AweMultitool.Tests.Core.Operations;
 using SharpGLTF.Schema2;
 using Slfx77.Multitool.Core.Models;
@@ -129,7 +130,8 @@ public sealed class GrnScaleShearAnimationTests
 
         var legacyDocument = Document(ModelSourceKind.Generic);
         GrnModelBuilder.AttachSelfAnimation(legacyDocument, Rest, source, "unsupported");
-        var legacy = ModelRoot.ParseGLB(Assert.IsType<byte[]>(GltfModelExporter.BuildGlbBytes(legacyDocument).GlbBytes));
+        var legacy = ModelRoot.ParseGLB(LegacyGltfBaseline.Read(legacyDocument, false,
+            () => Assert.IsType<byte[]>(GltfModelExporter.BuildGlbBytes(legacyDocument).GlbBytes)));
         var expectedClip = Assert.Single(legacy.LogicalAnimations);
         Assert.Equal(.5f, expectedClip.Duration);
         var expectedNode = Assert.Single(legacy.LogicalNodes, static node => node.Name == "bone0");
@@ -250,7 +252,7 @@ public sealed class GrnScaleShearAnimationTests
     }
 
     /// <summary>Creates a TRS parent, raw child skin joint and a separately rooted skinned triangle.</summary>
-    /// <param name="kind">The production producer identity, or Generic to exercise the retained writer as an oracle.</param>
+    /// <param name="kind">The production producer identity, or Generic to identify the frozen independent oracle.</param>
     /// <returns>A complete unlit Granny model with identity bind transforms.</returns>
     private static LegacyModelDocument Document(ModelSourceKind kind = ModelSourceKind.Granny1)
     {

@@ -6,7 +6,7 @@ using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
-/// <summary>Checks shared browser skin projection against the retained writer without reducing native source bindings.</summary>
+/// <summary>Checks shared browser skin projection against frozen legacy output without reducing native source bindings.</summary>
 public sealed class SharedGltfBrowserSkinTests
 {
     private static readonly float[] MorphFrameTimes = [0, 1];
@@ -124,7 +124,7 @@ public sealed class SharedGltfBrowserSkinTests
     {
         var token = TestContext.Current.CancellationToken;
         var source = MatrixMorphCollision(ModelSourceKind.Granny2);
-        var expected = Assert.Throws<InvalidDataException>(() => Export(MatrixMorphCollision(ModelSourceKind.Generic)));
+        var expected = Assert.Throws<InvalidDataException>(() => ExportActual(MatrixMorphCollision(ModelSourceKind.Generic)));
         var actual = Assert.Throws<InvalidDataException>(() => Export(source));
         Assert.Equal(expected.Message, actual.Message);
         var bytes = Assert.IsType<byte[]>(GltfModelExporter.BuildExportGlbBytes(source, token).GlbBytes);
@@ -228,7 +228,7 @@ public sealed class SharedGltfBrowserSkinTests
     }
 
     /// <summary>Creates valid complete bindings with deliberately different unordered, repeated and out-of-range legacy slots.</summary>
-    /// <param name="kind">Generic selects the retained writer; explicit game kinds select shared export.</param>
+    /// <param name="kind">Generic identifies the frozen oracle; explicit game kinds select shared export.</param>
     /// <returns>One triangle whose complete binding remains valid for native adaptation.</returns>
     private static LegacyModelDocument AuthoredSlots(ModelSourceKind kind)
     {
@@ -302,11 +302,19 @@ public sealed class SharedGltfBrowserSkinTests
         return source;
     }
 
-    /// <summary>Encodes and parses the real browser GLB for its selected production route.</summary>
+    /// <summary>Reads the frozen Generic oracle or encodes the current browser GLB through production.</summary>
     /// <param name="source">The completed test model.</param>
     /// <returns>The emitted graph.</returns>
     private static ModelRoot Export(LegacyModelDocument source) =>
-        ModelRoot.ParseGLB(Assert.IsType<byte[]>(GltfModelExporter.BuildGlbBytes(source).GlbBytes));
+        ModelRoot.ParseGLB(source.SourceKind == ModelSourceKind.Generic
+            ? LegacyGltfBaseline.Read(source, false, () => ExportActual(source))
+            : ExportActual(source));
+
+    /// <summary>Calls production directly, including failure cases that must never be substituted with a baseline.</summary>
+    /// <param name="source">The unchanged prepared model.</param>
+    /// <returns>The emitted browser GLB bytes.</returns>
+    private static byte[] ExportActual(LegacyModelDocument source) =>
+        Assert.IsType<byte[]>(GltfModelExporter.BuildGlbBytes(source).GlbBytes);
 
     /// <summary>Checks and retrieves the fixture's only mesh primitive.</summary>
     /// <param name="graph">A single-triangle exported graph.</param>

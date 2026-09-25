@@ -245,7 +245,7 @@ public sealed class SharedGltfAttributeExportTests
         Assert.Equal("legacy-export-attribute-defaults", defaults["policy"]!.GetValue<string>());
     }
 
-    /// <summary>Forces the unchanged toolkit route through an otherwise identical model with a generic producer.</summary>
+    /// <summary>Reads independent frozen browser output for the otherwise identical Generic prepared model.</summary>
     private static byte[] ExportLegacy(LegacyModelDocument source)
     {
         var legacy = new LegacyModelDocument { Name = source.Name, SourceKind = ModelSourceKind.Generic,
@@ -256,9 +256,12 @@ public sealed class SharedGltfAttributeExportTests
         legacy.Materials.AddRange(source.Materials);
         legacy.Skins.AddRange(source.Skins);
         legacy.SkeletalAnimations.AddRange(source.SkeletalAnimations);
-        var result = GltfModelExporter.BuildGlbBytes(legacy);
-        Assert.Equal(1, result.Triangles);
-        var bytes = Assert.IsType<byte[]>(result.GlbBytes);
+        var bytes = LegacyGltfBaseline.Read(legacy, false, () =>
+        {
+            var result = GltfModelExporter.BuildGlbBytes(legacy);
+            Assert.Equal(1, result.Triangles);
+            return Assert.IsType<byte[]>(result.GlbBytes);
+        });
         Assert.Null(ModelRoot.ParseGLB(bytes).Extras?["multitoolSceneSource"]);
         return bytes;
     }

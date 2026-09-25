@@ -281,7 +281,7 @@ public sealed class SharedGltfMorphFallbackTests
     };
 
     /// <summary>Creates distinct triangle geometry with two retained target slots and deliberately repeated mesh names.</summary>
-    /// <param name="kind">The sole writer-selection difference between the shared and retained legacy fixtures.</param>
+    /// <param name="kind">The source family, with Generic identifying the frozen legacy fixture.</param>
     /// <param name="clocks">Borrowed source clocks, one per distinct mesh.</param>
     /// <returns>A complete prepared source with unique node names and stable source provenance.</returns>
     private static LegacyModelDocument Fixture(ModelSourceKind kind, params float[]?[] clocks)
@@ -306,11 +306,19 @@ public sealed class SharedGltfMorphFallbackTests
         return source;
     }
 
-    /// <summary>Runs actual browser or staged disk publication without constructing a test-side graph writer.</summary>
+    /// <summary>Reads the frozen Generic baseline or exercises the current production output route.</summary>
+    /// <param name="source">The unchanged fixture identifying the baseline or current export.</param>
+    /// <param name="disk">Whether to publish through Save.</param>
+    /// <returns>Frozen legacy or current encoded GLB bytes.</returns>
+    private static byte[] Export(LegacyModelDocument source, bool disk) => source.SourceKind == ModelSourceKind.Generic
+        ? LegacyGltfBaseline.Read(source, disk, () => ExportActual(source, disk))
+        : ExportActual(source, disk);
+
+    /// <summary>Runs actual browser or staged disk publication, including explicit baseline capture.</summary>
     /// <param name="source">The unchanged prepared fixture.</param>
     /// <param name="disk">Whether to publish through Save.</param>
     /// <returns>The actual encoded GLB after checking its triangle count.</returns>
-    private static byte[] Export(LegacyModelDocument source, bool disk)
+    private static byte[] ExportActual(LegacyModelDocument source, bool disk)
     {
         var token = TestContext.Current.CancellationToken;
         if (!disk)
@@ -334,9 +342,9 @@ public sealed class SharedGltfMorphFallbackTests
             Vertices = primitive.Vertices, Indices = primitive.Indices, MorphTargets = primitive.MorphTargets };
     }
 
-    /// <summary>Checks actual timestamps, complete weight vectors and native sampled poses against the independent old writer.</summary>
+    /// <summary>Checks actual timestamps, complete weight vectors and native sampled poses against frozen legacy output.</summary>
     /// <param name="source">The supported family sent through Shared.</param>
-    /// <param name="legacy">The otherwise identical Generic fixture sent through the retained legacy implementation.</param>
+    /// <param name="legacy">The otherwise identical Generic fixture identifying the frozen legacy baseline.</param>
     /// <param name="disk">The common production output route.</param>
     /// <returns>The actual shared graph for provenance assertions.</returns>
     private static ModelRoot AssertLegacyEquivalent(LegacyModelDocument source, LegacyModelDocument legacy, bool disk)
@@ -371,7 +379,7 @@ public sealed class SharedGltfMorphFallbackTests
     }
 
     /// <summary>Reopens real GLBs and compares every world-space vertex at authored keys and intervening samples.</summary>
-    /// <param name="expectedBytes">Output from the independent Generic writer.</param>
+    /// <param name="expectedBytes">The frozen legacy GLB baseline.</param>
     /// <param name="actualBytes">Output from Shared.</param>
     /// <param name="times">The union of exact and midpoint sample times.</param>
     private static void AssertSampledPoses(byte[] expectedBytes, byte[] actualBytes, IEnumerable<float> times)

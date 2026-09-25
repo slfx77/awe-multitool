@@ -123,14 +123,22 @@ public sealed class SharedGltfClipExportTests
         new SceneAnimation(clip.Name, [], transformTracks: AweExportTransformTracks.Create(clip, TestContext.Current.CancellationToken),
             durationSeconds: clip.Duration)).ToList();
 
-    /// <summary>Exports real binary glTF through the selected source's production route.</summary>
-    /// <param name="source">A generic legacy or explicit Granny shared-export fixture.</param>
-    /// <returns>The parsed emitted graph, including animation order and channel keys.</returns>
+    /// <summary>Reads the frozen Generic oracle or exports the current Granny fixture through production.</summary>
+    /// <param name="source">The exact frozen legacy or current shared-export fixture.</param>
+    /// <returns>The parsed graph, including animation order and channel keys.</returns>
     private static ModelRoot Export(LegacyModelDocument source) =>
-        ModelRoot.ParseGLB(Assert.IsType<byte[]>(GltfModelExporter.BuildGlbBytes(source).GlbBytes));
+        ModelRoot.ParseGLB(source.SourceKind == ModelSourceKind.Generic
+            ? LegacyGltfBaseline.Read(source, false, () => ExportActual(source))
+            : ExportActual(source));
+
+    /// <summary>Encodes current output, or captures the old writer only during the explicit migration operation.</summary>
+    /// <param name="source">The unchanged test fixture.</param>
+    /// <returns>The emitted GLB bytes.</returns>
+    private static byte[] ExportActual(LegacyModelDocument source) =>
+        Assert.IsType<byte[]>(GltfModelExporter.BuildGlbBytes(source).GlbBytes);
 
     /// <summary>Creates overlapping names on different nodes/components and deliberately differs source order from toolkit order.</summary>
-    /// <param name="kind">Generic forces the retained writer; Granny2 uses shared production admission.</param>
+    /// <param name="kind">Generic identifies the frozen oracle; Granny2 uses shared production admission.</param>
     /// <param name="morph">Whether to append a colliding document-wide morph clip.</param>
     /// <returns>A one-skin triangle with exact timestamps and optional independent morph animation.</returns>
     private static LegacyModelDocument Fixture(ModelSourceKind kind, bool morph = false)

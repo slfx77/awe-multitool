@@ -10,7 +10,7 @@ using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
-/// <summary>Checks the shared writer against retained legacy output for absent prepared texture bytes.</summary>
+/// <summary>Checks the shared writer against frozen legacy output for absent prepared texture bytes.</summary>
 public sealed class SharedGltfTextureFallbackTests
 {
     /// <summary>Missing prepared art no longer selects a separate writer, while valid later slots and material policy survive.</summary>
@@ -156,8 +156,8 @@ public sealed class SharedGltfTextureFallbackTests
         Assert.Equal(new byte[] { 1, 2, 3, 4 }, source.Textures[0].PngBytes);
     }
 
-    /// <summary>Builds identical real effect geometry for the old and shared writer policies.</summary>
-    /// <param name="kind">The sole difference selecting the independent legacy or shared writer.</param>
+    /// <summary>Builds identical real effect geometry for current exports and the frozen legacy baseline.</summary>
+    /// <param name="kind">The source family, with Generic identifying the frozen legacy fixture.</param>
     /// <returns>A source with two empty slots around valid art and three distinct material policies.</returns>
     private static LegacyModelDocument Effects(ModelSourceKind kind)
     {
@@ -185,11 +185,19 @@ public sealed class SharedGltfTextureFallbackTests
         return result;
     }
 
-    /// <summary>Runs actual browser or staged disk output without substituting a test graph writer.</summary>
+    /// <summary>Reads the frozen Generic baseline or exercises the current production output route.</summary>
+    /// <param name="source">The prepared input identifying the baseline or current export.</param>
+    /// <param name="disk">Whether to invoke the ordinary disk export entry point.</param>
+    /// <returns>Frozen legacy or current encoded GLB bytes.</returns>
+    private static byte[] Export(LegacyModelDocument source, bool disk) => source.SourceKind == ModelSourceKind.Generic
+        ? LegacyGltfBaseline.Read(source, disk, () => ExportActual(source, disk))
+        : ExportActual(source, disk);
+
+    /// <summary>Runs actual browser or staged disk output, including explicit baseline capture.</summary>
     /// <param name="source">The complete prepared input.</param>
     /// <param name="disk">Whether to invoke the ordinary disk export entry point.</param>
     /// <returns>The emitted GLB bytes after confirming the original instance triangle count.</returns>
-    private static byte[] Export(LegacyModelDocument source, bool disk)
+    private static byte[] ExportActual(LegacyModelDocument source, bool disk)
     {
         if (!disk)
         {
@@ -204,7 +212,7 @@ public sealed class SharedGltfTextureFallbackTests
     }
 
     /// <summary>Compares visible factors and aliases while allowing the shared writer's additional provenance and mip carriers.</summary>
-    /// <param name="expected">The JSON emitted by the independent retained legacy writer.</param>
+    /// <param name="expected">The JSON decoded from the frozen legacy baseline.</param>
     /// <param name="actual">The JSON emitted by the shared writer.</param>
     private static void AssertMaterialPolicy(JsonObject expected, JsonObject actual)
     {

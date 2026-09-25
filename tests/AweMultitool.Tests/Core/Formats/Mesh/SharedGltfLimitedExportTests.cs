@@ -118,8 +118,8 @@ public sealed class SharedGltfLimitedExportTests
         Assert.Equal(expected, disclosure["limitations"]!.AsArray().Select(static row => row!.GetValue<string>()));
     }
 
-    /// <summary>Creates the same prepared channels for real application routing and the retained legacy oracle.</summary>
-    /// <param name="kind">The only difference selecting an exporter implementation.</param>
+    /// <summary>Creates the same prepared channels for current exports and the frozen legacy baseline.</summary>
+    /// <param name="kind">The source family, with Generic identifying the frozen legacy fixture.</param>
     /// <returns>A privately owned model with exact limitation text and unrelated source metadata.</returns>
     private static LegacyModelDocument Limited(ModelSourceKind kind)
     {
@@ -129,11 +129,19 @@ public sealed class SharedGltfLimitedExportTests
         return source;
     }
 
-    /// <summary>Exercises the real staged disk publisher or browser encoder with no test-side graph substitution.</summary>
+    /// <summary>Reads the frozen Generic baseline or exercises the current production output route.</summary>
+    /// <param name="source">The prepared model identifying the baseline or current export.</param>
+    /// <param name="disk">Whether to use the CLI-compatible disk route.</param>
+    /// <returns>Frozen legacy or current encoded GLB bytes.</returns>
+    private static byte[] Export(LegacyModelDocument source, bool disk) => source.SourceKind == ModelSourceKind.Generic
+        ? LegacyGltfBaseline.Read(source, disk, () => ExportActual(source, disk))
+        : ExportActual(source, disk);
+
+    /// <summary>Exercises the real staged disk publisher or browser encoder, including explicit baseline capture.</summary>
     /// <param name="source">The prepared model.</param>
     /// <param name="disk">Whether to use the CLI-compatible disk route.</param>
     /// <returns>Actual encoded GLB bytes.</returns>
-    private static byte[] Export(LegacyModelDocument source, bool disk)
+    private static byte[] ExportActual(LegacyModelDocument source, bool disk)
     {
         var token = TestContext.Current.CancellationToken;
         if (!disk) return Assert.IsType<byte[]>(GltfModelExporter.BuildBrowserGlbBytes(source, token).GlbBytes);
@@ -155,7 +163,7 @@ public sealed class SharedGltfLimitedExportTests
     }
 
     /// <summary>Compares every vertex across all emitted clips and between-key sample positions.</summary>
-    /// <param name="expected">The independently encoded compatibility reference.</param>
+    /// <param name="expected">The decoded frozen legacy compatibility reference.</param>
     /// <param name="actual">The new shared-writer output.</param>
     private static void AssertSameDeformation(ModelDocument expected, ModelDocument actual)
     {

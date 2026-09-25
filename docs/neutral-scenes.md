@@ -5,6 +5,33 @@ Original-source conversion is documented in [ASE](ase-shared-model-workflow.md)
 and [OMT](omt-shared-model-workflow.md); this document covers the prepared-model
 compatibility path used by existing previews and exports.
 
+Runtime **87f4778** (implementation **a45a05f**) routes irregular morph clocks,
+missing prepared material references and originally empty producer documents
+through Shared. `aweMorphTimingFallback` records the existing first-nonempty
+ordinal-name clock lookup, document fallback and missing-pose 30 Hz policy.
+This policy applies only to newly migrated fallback routes; already admitted
+meshes retain their independent indexed clocks. Clock providers removed by
+geometry recovery remain available. Descending keys sort by time, coincident
+keys retain the last authored pose, and duration follows the last emitted key.
+Surplus timestamps remain in provenance, with nonfinite values stored as exact
+uppercase Float32 bit patterns rather than emitted playback keys.
+
+`aweMaterialFallback` records prepared mesh/primitive indices, original material
+references and the historical unlit white double-sided surface. Geometry recovery
+retains its separate original-index mapping. Source objects, morph buffers and
+source/native admission remain unchanged; originally empty models return the
+existing no-file result. No new shared writer or rendering backend is introduced.
+
+Portable Release and **144/144** focused cases pass at **a45a05f**. Its two new
+analyzer findings are corrected in **87f4778**; portable/Windows GUI Release and
+the affected **44/44** cases pass at that source, with 25/13 existing warnings,
+zero errors and no changed-file diagnostics. Counts overlap. Tests compare actual
+old/new GLB clocks, sampled deformation and material appearance, including removed
+clock providers, unknown references, ignored nonfinite timestamps, cancellation
+and immutable source input. Shared pin remains **2acb03a**. Receipts: canonical
+Shared `TestOutput/archive-waveform-20260914/MorphFallback*`. No GUI interaction,
+native-rendered or engine/private-corpus fidelity is claimed by these checks.
+
 Runtime **731276f** also sends prepared Granny models carrying native-preview
 limitations through the Shared writer. The opt-in export mode keeps every
 already-prepared channel; unsupported producer channels remain absent. It does
@@ -25,11 +52,13 @@ check matrix channels/full influences, and preserve root-placement failures.
 Receipts: canonical Shared `TestOutput/archive-waveform-20260914/LimitedExport*`.
 No native interaction or engine/private-corpus parity is claimed.
 
-Remaining writer retirement includes Generic/custom prepared callers, missing or
-irregular morph clocks, invalid material references, originally empty documents,
-and compatibility validation failures currently routed through the old writer.
+Remaining writer retirement includes Generic/custom prepared callers and
+compatibility validation failures currently routed through the old writer.
 Existing passing Shared routes must keep their indexed identities; recovering a
 legacy fallback must not restore mesh-name ambiguity to already migrated output.
+The next removal is the retained skinned graph writer: preserve existing empty
+geometry/validation ordering, paired-key handling and custom-document behavior
+through the current adapter before deleting its duplicate graph construction.
 
 At runtime **776c741**,  `AweExportTextures` removes empty prepared PNG slots before
 ASE, OMT and Granny models enter the existing Shared GLB writer. Previously that

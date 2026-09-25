@@ -134,3 +134,21 @@ acceptance, and the codec failure injection remains explicitly synthetic.
 Resolve the native multitrack stall and rerun the existing assertions before
 adopting this Shared candidate. Broader A/V synchronization, game-corpus fidelity,
 interactive consumer checks and all remaining migration/release gates stay open.
+
+### Pending native retirement continuation — September 25
+
+AWE runtime `137f737` still pins Shared `9adba9c`. Canonical Shared candidate
+`98a23ec` adds request draining before native closure (runtime `f22fb0e`), explicit
+Windows H.264 profile admission, and a later custom-source detachment step.
+Policy and probe-gate checks pass **68/68** and **5/5** at `6bf4ff5`; Gallery Release
+also passes there. Shared `TrackFallbackNative10` passed **56** actual native and
+fallback checks at `f22fb0e`, with source ownership and normal window shutdown.
+
+Those scoped successes do not complete adoption: a corrected fault-injection
+probe at `6bf4ff5` still times out retiring the audio-only bridge before its next
+track replacement. The `98a23ec` closure candidate has not compiled yet because
+`TrackFallbackGalleryBuild10` could not enter the unchanged 4 GiB memory gate.
+No AWE source, pin, or GUI build is claimed for that candidate. Resume native
+closure acceptance, then deliberately adopt and build the application and run
+its actual Audio/Archive media probes. Canonical `WORKING-STATE.md` retains exact
+receipts, the successful run, and the unresolved failures separately.

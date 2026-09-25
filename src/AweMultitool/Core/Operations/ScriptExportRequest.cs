@@ -1,3 +1,4 @@
+using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Script;
 
@@ -50,8 +51,25 @@ internal sealed class ScriptExportRequest
         OutputPath = outputPath;
     }
 
+    /// <summary>Captures a parsed generation-4 definition or script for the existing entity text writer.</summary>
+    /// <param name="source">The decoded occurrence, retained unchanged without reopening its source path.</param>
+    /// <param name="outputPath">An exact destination, or the selected GUI output directory when a source path is supplied.</param>
+    /// <param name="root">The captured GUI scan root; null retains only the source filename.</param>
+    /// <param name="sourcePath">Optional original GUI source path used to preserve relative directories and format-specific suffixes.</param>
+    public ScriptExportRequest(Gen4TextSource source, string outputPath, string? root = null, string? sourcePath = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(outputPath);
+        Gen4Text = source;
+        OutputPath = outputPath;
+        Root = root;
+        SourcePath = sourcePath;
+    }
+
     public GamLevel? Level { get; }
     public ScriptTable? Table { get; }
+    /// <summary>The captured generation-4 occurrence, or null for the existing GAM, table and merged-text requests.</summary>
+    public Gen4TextSource? Gen4Text { get; }
     public string? Text { get; }
     public string OutputPath { get; }
     public bool AsJson { get; }

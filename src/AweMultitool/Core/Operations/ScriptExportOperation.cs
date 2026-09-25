@@ -4,7 +4,7 @@ using Slfx77.Multitool.Core.Operations;
 
 namespace AweMultitool.Core.Operations;
 
-/// <summary>Writes captured script/table exports for native jobs and CLI commands without rereading the source.</summary>
+/// <summary>Writes captured script, table and definition exports for native jobs and CLI commands without rereading the source.</summary>
 internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportRequest, bool>
 {
     /// <summary>Serializes a captured input off the UI thread and publishes only its completed staged output.</summary>
@@ -21,7 +21,7 @@ internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportR
     public static bool Execute(ScriptExportRequest request, CancellationToken cancellationToken = default) =>
         WriteAsync(request, cancellationToken).GetAwaiter().GetResult();
 
-    /// <summary>Uses Shared's publication owner for all script representations without allocating a serialized document buffer.</summary>
+    /// <summary>Delegates generation-4 content to its existing entity writer and stages the other script representations without a document buffer.</summary>
     /// <param name="request">The borrowed parsed data and captured path plan.</param>
     /// <param name="cancellationToken">Cancellation through serialization and the final publication boundary.</param>
     /// <returns>True after publication; no cancellation check follows a successful replacement.</returns>
@@ -29,9 +29,21 @@ internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportR
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
-        var extension = request.Level is not null || request.AsJson ? ".json" : ".txt";
+        var extension = request.Gen4Text switch
+        {
+            { Definition: not null } => ".def.txt",
+            { Script: not null } => ".script.txt",
+            _ => request.Level is not null || request.AsJson ? ".json" : ".txt"
+        };
         var destination = request.SourcePath is null ? request.OutputPath :
             GuiDestination(request.Root, request.SourcePath, request.OutputPath, extension);
+        if (request.Gen4Text is { } source)
+        {
+            var entityRequest = source.Definition is { } definition
+                ? new EntityRecordExportRequest(definition, destination)
+                : new EntityRecordExportRequest(source.Script!, destination);
+            return EntityRecordExportOperation.Execute(entityRequest, cancellationToken);
+        }
         await StagedStreamExport.WriteGeneratedAsync(destination,
             (output, token) => SerializeAsync(request, output, token), overwrite: true,
             cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -78,9 +90,9 @@ internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportR
 
     /// <summary>Preserves relative GUI output paths and the filename fallback for sources outside the captured root.</summary>
     /// <param name="root">The original scan root, independent of the current browser source.</param>
-    /// <param name="sourcePath">The captured level or table path.</param>
+    /// <param name="sourcePath">The captured level, table, definition or script path.</param>
     /// <param name="folder">The chosen export directory.</param>
-    /// <param name="extension">The existing .json or .txt output suffix.</param>
+    /// <param name="extension">The representation's .json, .txt, .def.txt or .script.txt output suffix.</param>
     /// <returns>A destination inside the chosen output tree using the existing containment rule.</returns>
     public static string GuiDestination(string? root, string sourcePath, string folder, string extension)
     {

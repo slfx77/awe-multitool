@@ -2,6 +2,7 @@ using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Operations;
 using Microsoft.UI.Xaml;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.WinUI.Operations;
 
 namespace AweMultitool;
 
@@ -20,10 +21,13 @@ public sealed partial class ScriptsTab
             switch (_selectedFile)
             {
                 case ScriptFileRow file:
-                    await ExportAsync([file.Entry], []);
+                    await ExportAsync([file.Entry], [], []);
                     break;
                 case ScriptTableRow table:
-                    await ExportAsync([], [table]);
+                    await ExportAsync([], [table], []);
+                    break;
+                case Gen4TextFileRow text:
+                    await ExportAsync([], [], [text]);
                     break;
             }
         }
@@ -40,7 +44,8 @@ public sealed partial class ScriptsTab
     {
         if (_disposed || Workflow.IsClosing) return;
         var status = Workflow.CaptureCurrentSourceStatus();
-        try { await ExportAsync(_catalog?.Levels ?? [], _files.OfType<ScriptTableRow>().ToList()); }
+        try { await ExportAsync(_catalog?.Levels ?? [], _files.OfType<ScriptTableRow>().ToList(),
+            _files.OfType<Gen4TextFileRow>().ToList()); }
         catch (Exception exception)
         {
             if (!_disposed && !Workflow.IsClosing) status.ReportFailure(nameof(ScriptsTab), exception);
@@ -50,10 +55,12 @@ public sealed partial class ScriptsTab
     /// <summary>Queues parsed exports independently of source replacement and observes every completed write and failure.</summary>
     /// <param name="levels">The captured parsed levels in existing catalog order.</param>
     /// <param name="tables">The captured parsed tables in existing file-list order.</param>
+    /// <param name="texts">Captured Gen4 definitions and scripts in original path order, independent of filters.</param>
     /// <returns>Completion after output selection, processing and shared job retirement.</returns>
-    private async Task ExportAsync(IReadOnlyList<GamScriptLevel> levels, List<ScriptTableRow> tables)
+    private async Task ExportAsync(IReadOnlyList<GamScriptLevel> levels, List<ScriptTableRow> tables,
+        List<Gen4TextFileRow> texts)
     {
-        if (levels.Count == 0 && tables.Count == 0) return;
+        if (levels.Count == 0 && tables.Count == 0 && texts.Count == 0) return;
         var status = Workflow.CaptureCurrentSourceStatus();
         var root = _root;
         var folder = await Workflow.Window.PickFolderAsync();
@@ -61,16 +68,21 @@ public sealed partial class ScriptsTab
         var export = _export ?? throw new InvalidOperationException("The script export presenter is not bound to a window.");
         var requests = levels.Select(entry => new ScriptExportRequest(entry.Level, folder, root, entry.Path))
             .Concat(tables.Select(table => new ScriptExportRequest(table.Table, folder,
-                root: root, sourcePath: table.Path)));
-        var execution = export.RunAsync(new SequentialOperationRequest<ScriptExportRequest, bool>(requests),
+                root: root, sourcePath: table.Path)))
+            .Concat(texts.Select(text => new ScriptExportRequest(text.Source, folder,
+                root: root, sourcePath: text.Source.Path)));
+        var execution = export.RunAsync(new SequentialOperationRequest<ScriptExportRequest, OperationAttempt<bool>>(requests),
+            RecoverableExportStatus.Create<ScriptExportRequest, bool>(static written => written,
+                static request => request.SourcePath is null ? request.OutputPath : request.Root is null
+                    ? Path.GetFileName(request.SourcePath) : Path.GetRelativePath(request.Root, request.SourcePath)),
             cancellationToken: CancellationToken.None);
         TrackDialogue(execution);
         var presentation = await execution;
         if (_disposed || Workflow.IsClosing) return;
-        // The original selected/all writer stopped and reported every failure, without per-item skip rules.
         presentation.ThrowIfUnreportedFailure();
-        if (presentation.Operation.Outcome == OperationJobOutcome.Completed)
-            status.SetStatusResource("Scripts.ExportWritten", levels.Count, tables.Count, folder);
+        if (presentation.Operation.Outcome == OperationJobOutcome.Completed &&
+            presentation.Operation.Results.All(item => item.Result.IsSuccess && item.Result.Value))
+            status.SetStatusResource("Scripts.ExportCatalogWritten", levels.Count, tables.Count, texts.Count, folder);
     }
 
     /// <summary>Cancels pending items while retaining any admitted write until its original result is recorded.</summary>

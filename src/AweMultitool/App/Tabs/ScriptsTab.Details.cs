@@ -9,6 +9,7 @@ namespace AweMultitool;
 public sealed partial class ScriptsTab
 {
     private ScriptsPresentation? _scriptPresentation;
+    private Gen4TextPresentation? _textPresentation;
 
     /// <summary>Retires the previous dialogue and shared document before changing the selected source row.</summary>
     private void ResetDetails()
@@ -22,7 +23,25 @@ public sealed partial class ScriptsTab
     {
         if (_currentTable is { } table) ShowTableDetails(table);
         else if (_currentLevel is { } level) ShowLevelDetails(level);
+        else if (_currentText is { } text) ShowGen4FileDetails(text);
         else ResetDetails();
+    }
+
+    /// <summary>Shows retained definition resolution or script metadata through the shared property and text control.</summary>
+    /// <param name="row">The exact current file occurrence, independent of file visibility filters.</param>
+    private void ShowGen4FileDetails(Gen4TextFileRow row)
+    {
+        ResetDetails();
+        if (_textPresentation is { } presentation) ShowDocument(presentation.File(row.Source));
+    }
+
+    /// <summary>Shows one original property or parsed script row without invoking dialogue audio resolution.</summary>
+    /// <param name="row">The item and its original file/index identity retained through filtering.</param>
+    private void ShowGen4ItemDetails(Gen4TextItemRow row)
+    {
+        ResetDetails();
+        if (_textPresentation is { } presentation && ReferenceEquals(_currentText?.Source, row.Source))
+            ShowDocument(presentation.Item(row.Source, row.Index));
     }
 
     /// <summary>Shows the original level's counts and wiring guidance through the shared document control.</summary>

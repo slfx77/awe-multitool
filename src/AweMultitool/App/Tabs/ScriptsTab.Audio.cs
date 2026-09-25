@@ -31,6 +31,7 @@ public sealed partial class ScriptsTab
         _dialogueRetired.Dispose();
         _dialogueRowsSnapshot = null;
         _scriptPresentation = null;
+        _textPresentation = null;
         DetailsPane.Clear();
         ResetDialogueAudio();
         _dialogueReports.Clear();
@@ -39,6 +40,8 @@ public sealed partial class ScriptsTab
         {
             if (_disposed || !cancellationToken.IsCancellationRequested || cancellationToken != _dialogueSourceCancellation) return;
             _scriptPresentation = null;
+            _textPresentation = null;
+            ClearScriptCatalog();
             DetailsPane.Clear();
             ResetDialogueAudio();
         }));

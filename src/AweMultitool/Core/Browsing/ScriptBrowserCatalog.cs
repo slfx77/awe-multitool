@@ -1,10 +1,11 @@
 using AweMultitool.Core.Formats.Level;
+using AweMultitool.Core.Formats.Gen4;
 using AweMultitool.Core.Formats.Script;
 using Slfx77.Multitool.Core.Browsing;
 
 namespace AweMultitool.Core.Browsing;
 
-/// <summary>Discovers existing entity scripts and line tables independently of application rows or viewers.</summary>
+/// <summary>Discovers entity scripts, line tables and Gen4 text independently of application rows or viewers.</summary>
 public static class ScriptBrowserCatalog
 {
     private static readonly string[] TablePatterns = ["*.sb2", "*.sb3", "*.sd2", "*.sbt"];
@@ -37,11 +38,12 @@ public static class ScriptBrowserCatalog
     /// <summary>Reads each supported line table once, retaining its decoded content and the hash of those exact bytes.</summary>
     /// <param name="root">The opened directory used by the existing entity and table discovery policies.</param>
     /// <param name="cancellationToken">Cancellation observed before discovery, between files and throughout table reads.</param>
-    /// <returns>The existing entity catalog and valid line-table sources in stable case-insensitive filename order.</returns>
+    /// <returns>The existing entity and line-table order, with decoded Gen4 text in stable original-path order.</returns>
     /// <exception cref="ArgumentNullException">The root is null.</exception>
     /// <exception cref="OperationCanceledException">The source lifetime ends before the complete catalog is returned.</exception>
     /// <remarks>Pattern order and directory occurrence order break equal-filename ties exactly as before.
-    /// Inaccessible directories are ignored; invalid, unreadable or inaccessible table files are skipped.</remarks>
+    /// Inaccessible directories are ignored by existing table discovery; invalid, unreadable or inaccessible table files are skipped.
+    /// Gen4 discovery retains expected errors separately and closes all text streams before returning.</remarks>
     public static ScriptBrowserCatalogResult Scan(string root, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(root);
@@ -66,7 +68,64 @@ public static class ScriptBrowserCatalog
             }
         }
         cancellationToken.ThrowIfCancellationRequested();
-        return new ScriptBrowserCatalogResult(catalog, tables);
+        var textFiles = new List<Gen4TextSource>();
+        var textFailures = new List<Gen4TextFailure>();
+        ReadGen4Text(root, textFiles, textFailures, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return new ScriptBrowserCatalogResult(catalog, tables, textFiles, textFailures);
+    }
+
+    /// <summary>Reads each Gen4 candidate once, preserving parser classification and retiring its stream before publication.</summary>
+    /// <param name="root">The existing source root used by the established Gen4 catalog.</param>
+    /// <param name="files">Receives every definition and only recognized, nonempty scripts in stable path order.</param>
+    /// <param name="failures">Receives expected enumeration and per-file read failures with source paths.</param>
+    /// <param name="cancellationToken">Cancellation during enumeration and streamed parsing; never converted into a failure row.</param>
+    private static void ReadGen4Text(string root, List<Gen4TextSource> files, List<Gen4TextFailure> failures,
+        CancellationToken cancellationToken)
+    {
+        var definitions = DiscoverGen4Text(root, definitions: true, failures, cancellationToken);
+        var scripts = DiscoverGen4Text(root, definitions: false, failures, cancellationToken);
+        foreach (var path in definitions.Concat(scripts).Order(StringComparer.OrdinalIgnoreCase).ThenBy(path => path, StringComparer.Ordinal))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                using var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+                    bufferSize: 4096, FileOptions.SequentialScan);
+                if (string.Equals(Path.GetExtension(path), ".def", StringComparison.OrdinalIgnoreCase))
+                    files.Add(new Gen4TextSource(path, DefFile.Parse(source, Path.GetFileName(path), cancellationToken)));
+                else
+                {
+                    var script = Gen4ScriptFile.Parse(source, Path.GetFileName(path), cancellationToken);
+                    if (!script.IsEmpty && script.IsRecognizedScript) files.Add(new Gen4TextSource(path, script));
+                }
+            }
+            catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                failures.Add(new Gen4TextFailure(path, exception.Message));
+            }
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>Keeps an inaccessible Gen4 tree from discarding successfully discovered entity and table results.</summary>
+    /// <param name="root">The original root recorded if candidate enumeration fails.</param>
+    /// <param name="definitions">Whether to use definition or script extension discovery.</param>
+    /// <param name="failures">Receives an expected discovery failure; canceled discovery still propagates.</param>
+    /// <param name="cancellationToken">The source lifetime forwarded to the existing Gen4 catalog.</param>
+    /// <returns>The established candidate paths, or an empty list after a recorded enumeration failure.</returns>
+    private static IReadOnlyList<string> DiscoverGen4Text(string root, bool definitions, List<Gen4TextFailure> failures,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return definitions ? Gen4Catalog.Defs(root, cancellationToken) : Gen4Catalog.Scripts(root, cancellationToken);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            failures.Add(new Gen4TextFailure(root, exception.Message));
+            return [];
+        }
     }
 
     /// <summary>Enumerates supported files in the original pattern order without allocating a directory array per extension.</summary>

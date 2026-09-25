@@ -40,6 +40,7 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <browsing:BrowserFilterToolbar x:Name="FileSearchToolbar"
                                                    AutomationProperties.AutomationId="Scripts.FileFilters">
@@ -54,11 +55,21 @@
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="local:ListRow">
                                 <browsing:BrowserRowView RowPadding="{x:Bind Indent}"
-                                    Title="{x:Bind DisplayName}" Summary="{x:Bind Summary}" Badge="{x:Bind Badge}"
+                                    DataContextChanged="FileSummary_DataContextChanged"
+                                    Title="{x:Bind DisplayName}" Badge="{x:Bind Badge}"
                                     AutomationProperties.Name="{x:Bind DisplayName}" />
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
+                    <Expander x:Name="FileFailures" Grid.Row="2" Visibility="Collapsed"
+                              HorizontalAlignment="Stretch" MaxHeight="220"
+                              AutomationProperties.AutomationId="Scripts.DiscoveryFailures"
+                              loc:UiText.Resources="Header=Scripts.DiscoveryFailures">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <TextBlock x:Name="FileDiagnostics" IsTextSelectionEnabled="True"
+                                       TextWrapping="Wrap" />
+                        </ScrollViewer>
+                    </Expander>
                 </Grid>
             </layout:BrowserWorkspace.BrowserContent>
 
@@ -95,7 +106,8 @@
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="local:ListRow">
                                 <browsing:BrowserRowView RowPadding="{x:Bind Indent}"
-                                    Title="{x:Bind DisplayName}" Summary="{x:Bind Summary}"
+                                    DataContextChanged="ItemSummary_DataContextChanged"
+                                    Title="{x:Bind DisplayName}"
                                     AutomationProperties.Name="{x:Bind DisplayName}" />
                             </DataTemplate>
                         </ListView.ItemTemplate>

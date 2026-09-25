@@ -1,4 +1,6 @@
 using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.WinUI.Browsing;
+using Slfx77.Multitool.Core.Operations;
 using AweMultitool.Core.Browsing;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Documents;
@@ -20,7 +22,7 @@ namespace AweMultitool;
 public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
 {
     private WindowWorkflowContext? _workflowContext;
-    private ExportJobPresenter<ScriptExportRequest>? _export;
+    private ExportJobPresenter<ScriptExportRequest, OperationAttempt<bool>>? _export;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
     /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
@@ -46,6 +48,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     private bool _constructed;
     private GamScriptLevel? _currentLevel;
     private ScriptTableRow? _currentTable;
+    private Gen4TextFileRow? _currentText;
     private bool _disposed;
     private SharedFolderBinding? _folder;
     private List<ScriptLineRow> _lineRows = [];
@@ -88,7 +91,9 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         FilterBox.InitializeSearch(context.Window.Localization);
         DialoguePreview.Initialize(context.Window.Localization,
             DocumentText.Resource("Gui.ScriptsTab.Dialogueaudio.Text"), "Dialogue");
-        _export = new ExportJobPresenter<ScriptExportRequest>(new ScriptExportOperation(),
+        _export = new ExportJobPresenter<ScriptExportRequest, OperationAttempt<bool>>(
+            new RecoverableOperation<ScriptExportRequest, bool>(new ScriptExportOperation(),
+                static error => error is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException),
             ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
         Workspace.Initialize(context.Window.Localization, "Gui.ScriptsTab.Files.Text",
             "Gui.ScriptsTab.DetailsPanelItem.Text", "Scripts", "Scripts.Items");
@@ -208,6 +213,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _scriptPresentation = new ScriptsPresentation(catalog,
             tables.Select(table => new ScriptTablePresentationSource(table.Path, table.DisplayName, table.Table)),
             lease.Snapshot, lease.Snapshot.Generation);
+        _textPresentation = new Gen4TextPresentation(discovered.TextFiles, lease.Snapshot, lease.Snapshot.Generation);
 
         _back.Clear();
         BackButton.IsEnabled = false;
@@ -242,14 +248,24 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         {
             _files.Add(row);
         }
+        _files.AddRange(discovered.TextFiles.Select(source => new Gen4TextFileRow
+        {
+            Source = source,
+            RelativePath = Path.GetRelativePath(root, source.Path),
+            DisplayName = Path.GetFileName(source.Path),
+            Summary = Path.GetRelativePath(root, source.Path)
+        }));
+        FileDiagnostics.Text = string.Join(Environment.NewLine, discovered.TextFailures.Select(failure =>
+            $"{Path.GetRelativePath(root, failure.Path)}: {failure.Message}"));
+        FileFailures.Visibility = discovered.TextFailures.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         RefreshFileTypes();
         UpdateFileProjection(() => _fileFilter.ReplaceItems(_files));
         ExportSelectedButton.IsEnabled = false;
         ExportAllButton.IsEnabled = _files.Count > 0;
 
-        var failures = catalog.Failures.Count > 0 ? $", {catalog.Failures.Count} unreadable" : "";
-        status.SetStatusResource("Status.ScriptsTabxaml.2", catalog.Levels.Count, tables.Count, catalog.Links.Count, failures);
+        status.SetStatusResource("Scripts.CatalogFound", catalog.Levels.Count, tables.Count,
+            discovered.TextFiles.Count, catalog.Links.Count, catalog.Failures.Count + discovered.TextFailures.Count);
     }
 
     /// <summary>Retires visible source identities immediately while an independently captured export may finish.</summary>
@@ -259,12 +275,16 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _selectedItem = null;
         _currentLevel = null;
         _currentTable = null;
+        _currentText = null;
+        _textPresentation = null;
         _catalog = null;
         _root = null;
         _files = [];
         _objectRows = [];
         _lineRows = [];
         _back.Clear();
+        FileDiagnostics.Text = string.Empty;
+        FileFailures.Visibility = Visibility.Collapsed;
         BackButton.IsEnabled = false;
         RefreshFileTypes();
         UpdateFileProjection(() => _fileFilter.ReplaceItems(_files));
@@ -309,11 +329,21 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             yield return table.Table.Kind.ToString();
             yield return table.Sha256;
         }
+        else if (row is Gen4TextFileRow text)
+        {
+            yield return text.Source.Path;
+        }
     }
 
     /// <summary>Refreshes shared category counts without resetting visibility choices or reopening any source.</summary>
     private void RefreshFileTypes() => _fileTypes.ReplaceOptions(ScriptBrowserCatalog.CreateTypeFilterOptions(
-        _catalog?.Levels.Count ?? 0, _files.OfType<ScriptTableRow>().Select(row => row.Table.Kind)));
+        _catalog?.Levels.Count ?? 0, _files.OfType<ScriptTableRow>().Select(row => row.Table.Kind)).Concat(
+        [
+            new BrowserTypeFilterOption("Gen4Definitions", "Scripts.FilterDefinitions",
+                _files.OfType<Gen4TextFileRow>().Count(row => row.Source.Definition is not null)),
+            new BrowserTypeFilterOption("Gen4Scripts", "Scripts.FilterGen4Scripts",
+                _files.OfType<Gen4TextFileRow>().Count(row => row.Source.Script is not null))
+        ]));
 
     /// <summary>Limits file visibility through shared type decisions, independently of exports and preview focus.</summary>
     /// <param name="row">The original catalog row.</param><returns>Whether its category is enabled.</returns>
@@ -322,6 +352,8 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         ScriptFileRow => _fileTypes.IsSelected("Levels"),
         ScriptTableRow { Table.Kind: ScriptTableKind.Dialogue } => _fileTypes.IsSelected(nameof(ScriptTableKind.Dialogue)),
         ScriptTableRow => _fileTypes.IsSelected(nameof(ScriptTableKind.Script)),
+        Gen4TextFileRow { Source.Definition: not null } => _fileTypes.IsSelected("Gen4Definitions"),
+        Gen4TextFileRow => _fileTypes.IsSelected("Gen4Scripts"),
         _ => true
     };
 
@@ -370,9 +402,13 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
                 case ScriptTableRow table:
                     ShowTable(table);
                     break;
+                case Gen4TextFileRow text:
+                    ShowGen4Text(text);
+                    break;
                 default:
                     _currentLevel = null;
                     _currentTable = null;
+                    _currentText = null;
                     _objectRows = [];
                     _lineRows = [];
                     ReplaceItemSource(Array.Empty<ListRow>());
@@ -394,6 +430,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     /// <param name="entry">The selected parsed level, retained for indexed reference navigation.</param>
     private void ShowLevel(GamScriptLevel entry)
     {
+        _currentText = null;
         _currentLevel = entry;
         _currentTable = null;
         _lineRows = [];
@@ -422,6 +459,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     /// <param name="row">The selected parsed table; entity navigation history remains retained but unavailable here.</param>
     private void ShowTable(ScriptTableRow row)
     {
+        _currentText = null;
         _currentLevel = null;
         _currentTable = row;
         _objectRows = [];
@@ -446,6 +484,66 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         ShowTableDetails(row);
     }
 
+    /// <summary>Shows authored definition entries or parsed nonblank script rows without collapsing duplicate values.</summary>
+    /// <param name="row">The exact parsed file occurrence retained by the current catalog.</param>
+    private void ShowGen4Text(Gen4TextFileRow row)
+    {
+        _currentText = row;
+        _currentLevel = null;
+        _currentTable = null;
+        _objectRows = [];
+        _lineRows = [];
+        BackButton.IsEnabled = false;
+        UiText.Bind(ItemsTitle, TextBlock.TextProperty,
+            row.Source.Definition is not null ? "Scripts.Gen4.AuthoredRows" : "Scripts.Gen4.ParsedRows");
+        var rows = new List<Gen4TextItemRow>();
+        if (row.Source.Definition is { } definition)
+        {
+            for (var index = 0; index < definition.Entries.Count; index++)
+            {
+                var property = definition.Entries[index];
+                rows.Add(new Gen4TextItemRow
+                {
+                    Source = row.Source, Index = index, DisplayName = property.Key, Summary = property.Value
+                });
+            }
+        }
+        else if (row.Source.Script is { } script)
+        {
+            for (var index = 0; index < script.Lines.Count; index++)
+                rows.Add(new Gen4TextItemRow
+                {
+                    Source = row.Source, Index = index, DisplayName = script.Lines[index].Raw, Summary = string.Empty
+                });
+        }
+        ReplaceItemSource(rows);
+        ShowGen4FileDetails(row);
+    }
+
+    /// <summary>Localizes realized Gen4 file captions while preserving older row metadata and original relative paths.</summary>
+    /// <param name="sender">The shared row being realized or recycled.</param>
+    /// <param name="args">The original parsed file row, or null after container retirement.</param>
+    private void FileSummary_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
+    {
+        if (!_disposed && args.NewValue is Gen4TextFileRow text)
+            UiText.Bind(sender, BrowserRowView.SummaryProperty,
+                text.Source.Definition is not null ? "Scripts.Gen4.DefinitionSummary" : "Scripts.Gen4.ScriptSummary",
+                text.Source.Definition?.Entries.Count ?? text.Source.Script!.Lines.Count, text.RelativePath);
+        else
+            UiText.SetValue(sender, BrowserRowView.SummaryProperty, (args.NewValue as ListRow)?.Summary ?? string.Empty);
+    }
+
+    /// <summary>Localizes parsed row indices without treating them as physical line numbers or changing search fields.</summary>
+    /// <param name="sender">The retained shared item-row control.</param>
+    /// <param name="args">The original parsed item, or null when recycled.</param>
+    private void ItemSummary_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
+    {
+        if (!_disposed && args.NewValue is Gen4TextItemRow { Source.Script: not null } text)
+            UiText.Bind(sender, BrowserRowView.SummaryProperty, "Scripts.Gen4.ItemTitle", text.Index);
+        else
+            UiText.SetValue(sender, BrowserRowView.SummaryProperty, (args.NewValue as ListRow)?.Summary ?? string.Empty);
+    }
+
     /// <summary>Applies the literal query to the existing item source without rebuilding script or dialogue rows.</summary>
     /// <param name="sender">The shared item-search toolbar.</param><param name="e">Its query-change notification.</param>
     private void Filter_SearchChanged(object? sender, EventArgs e)
@@ -462,9 +560,12 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     /// <summary>Supplies game-specific fields to the shared literal search implementation.</summary>
     /// <param name="row">The original entity or displayed line row.</param>
     /// <returns>Lazy fields in their original short-circuit order, without line index or summary metadata.</returns>
-    private static IEnumerable<string> ItemSearchFields(ListRow row) => row is ScriptObjectRow entity
-        ? ScriptSearchFields.ForObject(entity.Entity, row.DisplayName, row.Summary)
-        : ScriptSearchFields.ForLine(row.DisplayName);
+    private static IEnumerable<string> ItemSearchFields(ListRow row) => row switch
+    {
+        ScriptObjectRow entity => ScriptSearchFields.ForObject(entity.Entity, row.DisplayName, row.Summary),
+        Gen4TextItemRow { Source.Definition: not null } => [row.DisplayName, row.Summary],
+        _ => ScriptSearchFields.ForLine(row.DisplayName)
+    };
 
     /// <summary>Replaces borrowed rows after synchronously admitting the visible query, including a pending text-change notification.</summary>
     /// <param name="rows">The new file's original rows, or an empty sequence during source replacement.</param>
@@ -508,6 +609,9 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
                     break;
                 case ScriptLineRow line:
                     ShowLineDetails(line);
+                    break;
+                case Gen4TextItemRow text:
+                    ShowGen4ItemDetails(text);
                     break;
                 default:
                     // A deliberate deselection retires the previous entity or dialogue detail.

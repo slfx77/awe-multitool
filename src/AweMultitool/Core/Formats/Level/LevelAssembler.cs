@@ -8,6 +8,7 @@ using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Formats.Omt;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Media.IO;
 
 namespace AweMultitool.Core.Formats.Level;
 
@@ -272,9 +273,9 @@ public static class LevelAssembler
         {
             composition.Add("terrain", OmtModelAppearanceBuilder.BuildScene(source, name, options.IncludeCollision,
                 omtPath, cancellationToken), Matrix4x4.Identity);
-            // The unchanged sprite recipes use this private scratch document only. Mesh templates and
-            // terrain never enter it; completion snapshots its entire flipbook domain as one placement.
-            document = new LegacyModelDocument { Name = name + " sprites", SourceKind = ModelSourceKind.Omt,
+            // BuildCore retains its existing result/counter carrier. Direct terrain, mesh templates and
+            // sprites never enter this empty legacy document or use it as composition input.
+            document = new LegacyModelDocument { Name = name, SourceKind = ModelSourceKind.Omt,
                 SourceIdentity = omtPath };
             document.Scenes.Add(new ModelScene { Name = document.Name });
         }
@@ -775,6 +776,16 @@ public static class LevelAssembler
                     continue;
                 }
 
+                if (composition is not null)
+                {
+                    composition.AddSpriteNode($"{entity.Tag} [{entity.ClassCode}] f{frame}", quad.MeshIndex,
+                        Matrix4x4.CreateScale(height * quad.Aspect, height, 1f) *
+                        Matrix4x4.CreateTranslation(position.X, position.Y, -position.Z),
+                        new ModelFlipbook(_atomGroups, frame, AtomFrameCount, AtomCycleMs));
+                    placed++;
+                    continue;
+                }
+
                 var nodeIndex = document.Nodes.Count;
                 document.Nodes.Add(new ModelNode
                 {
@@ -912,6 +923,13 @@ public static class LevelAssembler
             var transform =
                 Matrix4x4.CreateScale(height * quad.Aspect, height, 1f) *
                 Matrix4x4.CreateTranslation(position.X, position.Y, -position.Z);
+
+            if (composition is not null)
+            {
+                composition.AddSpriteNode($"{entity.Tag} [{entity.ClassCode}]", quad.MeshIndex, transform);
+                PlacedSprites++;
+                return true;
+            }
 
             var nodeIndex = document.Nodes.Count;
             document.Nodes.Add(new ModelNode
@@ -1280,7 +1298,10 @@ public static class LevelAssembler
 
             try
             {
-                var grn = GrannyFile.Parse(File.ReadAllBytes(path), Path.GetFileName(path));
+                var bytes = SourceFileRead.ReadAllBytes(path, GrannyModelLoader.MaximumSourceBytes,
+                    cancellationToken: cancellationToken);
+                var grn = GrannyFile.Parse(bytes, Path.GetFileName(path));
+                cancellationToken.ThrowIfCancellationRequested();
                 _grannyTextures ??= new GrannyTextureLibrary(GameTextureLibrary.FindInstalledRoot(
                     Path.GetDirectoryName(Path.GetDirectoryName(Path.GetFullPath(path))) ?? "."));
 
@@ -1654,6 +1675,12 @@ public static class LevelAssembler
             {
                 Warn($"Sprite '{entry.Name}' in '{database}' failed to decode: {ex.Message}");
                 return missing;
+            }
+
+            if (composition is not null)
+            {
+                var index = composition.AddSpriteQuad($"sprite_{entry.Name}", texture, tint, SpriteAlphaMode(texture, tint));
+                return new SpriteQuad(index, texture.Height > 0 ? (float)texture.Width / texture.Height : 1f);
             }
 
             var textureIndex = document.Textures.Count;

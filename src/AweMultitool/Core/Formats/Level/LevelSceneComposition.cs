@@ -8,13 +8,14 @@ namespace AweMultitool.Core.Formats.Level;
 
 /// <summary>Collects the existing level placer's owned templates for one bounded Shared composition.</summary>
 /// <remarks>This holds no source, decoder or playback owner. Game resolution and placement remain in LevelAssembler.
-/// Legacy sprite recipes are adapted together so each pickup's complete flipbook group keeps its authored clock.</remarks>
+/// Direct sprite recipes stay together so each pickup's complete flipbook group keeps its authored clock.</remarks>
 internal sealed class LevelSceneComposition
 {
     private readonly string _containerPath;
     private readonly string? _entityPath;
     private readonly CancellationToken _cancellationToken;
     private readonly List<ModelScenePlacement> _placements = [];
+    private readonly LevelSpriteSceneBuilder _sprites;
     private SceneSourceBasis? _basis;
 
     /// <summary>Retains exact source identities and a preparation lifetime without opening any input.</summary>
@@ -26,6 +27,8 @@ internal sealed class LevelSceneComposition
         _containerPath = containerPath;
         _entityPath = entityPath;
         _cancellationToken = cancellationToken;
+        _sprites = new LevelSpriteSceneBuilder(Path.GetFileNameWithoutExtension(containerPath) + " sprites",
+            containerPath, cancellationToken);
     }
 
     /// <summary>Retains one complete template occurrence without rewriting its nodes, skins, materials or animation channels.</summary>
@@ -44,15 +47,15 @@ internal sealed class LevelSceneComposition
     }
 
     /// <summary>Publishes owned composition and independently looping clip selections after all source reads have completed.</summary>
-    /// <param name="assembled">The existing placer's counters, warnings and private sprite-only scratch document.</param>
+    /// <param name="assembled">The existing placer's counters and warnings; its legacy result carrier is not scene input.</param>
     /// <returns>A direct native preparation plus exact composition mappings and one immutable simultaneous timeline.</returns>
     /// <remarks>The result does not start playback. A consumer must honor its timeline instead of selecting only clip zero.
     /// The temporary legacy assembly result never leaves this method or substitutes for the composed document.</remarks>
     internal LevelPreviewResult Complete(LevelAssemblyResult assembled)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        if (assembled.Document.Meshes.Count > 0)
-            Add("sprites", AdaptTemplate(assembled.Document, _cancellationToken), Matrix4x4.Identity);
+        if (_sprites.Complete() is { } sprites)
+            Add("sprites", sprites, Matrix4x4.Identity);
         var identity = _entityPath is null ? _containerPath : _containerPath + "|scenario:" + _entityPath;
         var composition = ModelSceneComposer.Compose(Path.GetFileNameWithoutExtension(_containerPath), _placements,
             SceneUnits.Unknown, _basis, identity, _cancellationToken);
@@ -65,6 +68,14 @@ internal sealed class LevelSceneComposition
         return new LevelPreviewResult(preparation, assembled.EntityCount, assembled.SpriteCount, assembled.MeshCount,
             document.Images.Count, assembled.Warnings, composition, timeline, assembled.Scenario, assembled.SkyContainer);
     }
+
+    /// <summary>Registers one already resolved sprite recipe in the complete direct sprite domain.</summary>
+    internal int AddSpriteQuad(string label, ModelTexture texture, Vector4 tint, ModelAlphaMode alphaMode) =>
+        _sprites.AddQuad(label, texture, tint, alphaMode);
+
+    /// <summary>Retains an existing entity placement and optional flipbook member without legacy node allocation.</summary>
+    internal void AddSpriteNode(string label, int meshIndex, Matrix4x4 transform, ModelFlipbook? frame = null) =>
+        _sprites.AddNode(label, meshIndex, transform, frame);
 
     /// <summary>Snapshots a still-legacy reader's complete template without flattening its graph or merging separate clips.</summary>
     /// <param name="source">The owned template after existing class-material and companion-texture resolution.</param>

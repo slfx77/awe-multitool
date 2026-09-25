@@ -61,6 +61,7 @@ public sealed class LevelAseAppearanceTests
         Assert.Equal(new Vector4(.2f, .4f, .6f, 1), Assert.Single(red.Materials).BaseColor);
         Assert.Equal(SceneAlphaMode.Opaque, red.Materials[0].AlphaMode);
         Assert.Equal(red.Materials[0].BaseColor, blue.Materials[0].BaseColor);
+        Assert.Contains(new Vector2(2, 1), red.Meshes[0].Primitives[0].Vertices.Select(vertex => vertex.TexCoord));
         Assert.Equal(SceneTextureWrap.Repeat, Assert.Single(red.Samplers).WrapU);
         Assert.Equal(SceneTextureWrap.Repeat, Assert.Single(blue.Samplers).WrapV);
         Assert.Equal(red.Meshes[0].Primitives[0].Vertices, blue.Meshes[0].Primitives[0].Vertices);
@@ -327,7 +328,9 @@ public sealed class LevelAseAppearanceTests
                     *MESH_VERTEX 1 1 0 0
                     *MESH_VERTEX 2 0 1 0
                 }
-                *MESH_FACE_LIST { *MESH_FACE 0: A: 0 B: 1 C: 2 AB: 1 BC: 1 CA: 1 *MESH_MTLID 0 }
+                *MESH_FACE_LIST {
+                    *MESH_FACE 0: A: 0 B: 1 C: 2 AB: 1 BC: 1 CA: 1 *MESH_MTLID 0
+                }
                 *MESH_NUMTVERTEX 3
                 *MESH_NUMTVFACES 1
                 *MESH_TVERTLIST {

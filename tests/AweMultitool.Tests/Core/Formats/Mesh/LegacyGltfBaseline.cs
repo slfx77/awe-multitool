@@ -67,7 +67,8 @@ internal static class LegacyGltfBaseline
         resolver.Modifiers.Add(static type =>
         {
             if (type.Kind != JsonTypeInfoKind.Object) return;
-            var properties = type.Properties.OrderBy(static property => property.Name, StringComparer.Ordinal).ToArray();
+            var properties = type.Properties.Where(static property => !property.PropertyType.IsByRefLike)
+                .OrderBy(static property => property.Name, StringComparer.Ordinal).ToArray();
             type.Properties.Clear();
             foreach (var property in properties) type.Properties.Add(property);
         });

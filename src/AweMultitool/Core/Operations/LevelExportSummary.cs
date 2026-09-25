@@ -21,6 +21,8 @@ internal sealed record LevelExportSummary(
     string? SkyContainer,
     IReadOnlyList<string> Warnings)
 {
-    /// <summary>The number of retained source animation clips, without claiming simultaneous playback in ordinary glTF viewers.</summary>
+    /// <summary>The measured composed-scene clip count, without claiming simultaneous playback in ordinary glTF viewers.</summary>
+    /// <remarks>Populated only when PreserveScene is requested. The legacy route does not measure this value;
+    /// its default zero must not be displayed as an exported animation count.</remarks>
     public int AnimationCount { get; init; }
 }

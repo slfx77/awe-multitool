@@ -254,7 +254,8 @@ public sealed partial class LevelsTab
             facts.Add(ExportFact("Levels.Export.EntityCount", DocumentText.Resource("Levels.Export.Count", summary.EntityCount)));
             facts.Add(ExportFact("Levels.Export.SpriteCount", DocumentText.Resource("Levels.Export.Count", summary.SpriteCount)));
             facts.Add(ExportFact("Levels.Export.MeshCount", DocumentText.Resource("Levels.Export.Count", summary.MeshCount)));
-            facts.Add(ExportFact("Levels.Export.AnimationCount", DocumentText.Resource("Levels.Export.Count", summary.AnimationCount)));
+            if (request.PreserveScene)
+                facts.Add(ExportFact("Levels.Export.AnimationCount", DocumentText.Resource("Levels.Export.Count", summary.AnimationCount)));
             if (summary.SkyContainer is { } sky)
                 facts.Add(ExportFact("Levels.Export.SkySource", DocumentText.Raw(sky)));
             if (summary.Warnings.Count > 0)

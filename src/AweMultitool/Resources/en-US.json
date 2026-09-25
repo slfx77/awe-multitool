@@ -1,4 +1,13 @@
 {
+  "Export.SceneFormat.Label": "Format",
+  "Export.SceneFormat.Png": "PNG image",
+  "Export.SceneFormat.Text": "Decoded text",
+  "Export.SceneFormat.Json": "JSON metadata",
+  "Scene.ExportFormatsHelp": "Export the composed room as PNG, or decoded scene records as text or JSON. Metadata exports do not require companion art.",
+  "Gen4.ExportHeading": "Export level",
+  "Gen4.ExportFormatsHelp": "Export the raw collision grid as PNG, or level objects and properties as decoded text or JSON. Metadata exports include levels without a marked grid.",
+  "Gen4.ExportSelectedMetadata": "Export this level…",
+  "Gen4.ExportAllMetadata": "Export every level…",
   "Cli.Capabilities.Description": "List registered portable operations and their requirements as JSON",
   "Models.Details.File": "File",
   "Models.Details.Container": "Container",

@@ -1,3 +1,4 @@
+using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.Core.Browsing;
 using System.Globalization;
@@ -26,7 +27,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
     private WindowWorkflowContext Workflow => _workflowContext ??
         throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
 
-    private ExportJobPresenter<Gen4GridExportRequest>? _export;
+    private ExportJobPresenter<Gen4LevelExportRequest, OperationAttempt<bool>>? _export;
     private readonly List<Task> _pending = [];
     private Task? _disposeTask;
     private long _catalogGeneration;
@@ -81,8 +82,10 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         SearchToolbar.InitializeSearch(context.Window.Localization);
         GridTypeFilters.Initialize(_gridTypes, context.Window.Localization, "Gen4.Filter.Kinds");
         context.Workspace.Changed += OnSourceChanged;
-        _export = new ExportJobPresenter<Gen4GridExportRequest>(new Gen4GridExportOperation(),
-            ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
+        _export = new ExportJobPresenter<Gen4LevelExportRequest, OperationAttempt<bool>>(new RecoverableOperation<Gen4LevelExportRequest, bool>(new Gen4LevelExportOperation(),
+                static error => error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException),
+            ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization,
+            static result => result.IsSuccess && result.Value);
         Workspace.Initialize(context.Window.Localization,
             "Gui.Gen4Tab.Generation4levels.Text", "Gui.Gen4Tab.DetailsPanelItem.Text", "Gen4");
     }
@@ -284,7 +287,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         }
         finally { _updatingGridProjection = false; }
 
-        ExportAllButton.IsEnabled = marked > 0 && !_exportUiActive;
+        RefreshExportAvailability();
         status.SetStatusResource("Status.Gen4Tabxaml.2", entries.Count, marked, entries.Count - marked);
     }
 
@@ -410,7 +413,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
 
             var sameEntry = ReferenceEquals(_selected, requested);
             _selected = requested;
-            ExportSelectedButton.IsEnabled = requested.HasWalkGrid && !_exportUiActive;
+            RefreshExportAvailability();
             if (!sameEntry)
             {
                 _mapPresentation = null;

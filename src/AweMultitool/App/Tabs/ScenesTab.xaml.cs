@@ -1,3 +1,4 @@
+using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Documents;
@@ -35,7 +36,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     private WindowWorkflowContext Workflow => _workflowContext ??
         throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
 
-    private ExportJobPresenter<SceneExportRequest>? _export;
+    private ExportJobPresenter<SceneExportRequest, OperationAttempt<bool>>? _export;
     private readonly List<Task> _pending = [];
     private Task? _disposeTask;
     private long _catalogRevision;
@@ -104,8 +105,10 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         SceneTypeFilters.Initialize(_sceneTypes, context.Window.Localization, "Scenes.Filter.Kinds");
         SceneLayerSelection.EmptyMessage = DocumentText.Resource("Scene.Select");
         SceneLayerSelection.Initialize(_layerSelection, context.Window.Localization, "Scenes.Layers");
-        _export = new ExportJobPresenter<SceneExportRequest>(new SceneExportOperation(),
-            ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
+        _export = new ExportJobPresenter<SceneExportRequest, OperationAttempt<bool>>(new RecoverableOperation<SceneExportRequest, bool>(new SceneExportOperation(),
+                static error => error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException),
+            ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization,
+            static result => result.IsSuccess && result.Value);
         Workspace.Initialize(context.Window.Localization,
             "Gui.ScenesTab.Scenes.Text", "Gui.ScenesTab.DetailsPanelItem.Text", "Scenes");
     }

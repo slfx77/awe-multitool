@@ -26,7 +26,32 @@ introduced.
 
 Focused operation cases compare legacy output bytes and exercise cancellation
 and failure after generation begins. Existing scene/entity CLI tests verify the
-original commands and paths. GUI metadata-export adoption remains open.
+original commands and paths.
+
+Scenes and Generation 4 expose PNG, decoded text and JSON in their existing
+native export panels. PNG remains the default and keeps the established art/grid
+eligibility and naming. Metadata does not require resolved scene art or a marked
+walk grid. Selected and all-item actions capture format, source generation and
+relative identity before opening the destination picker. Changing the selection,
+format or language afterward does not rewrite the admitted job.
+
+Both panes use Shared's existing typed export presenter and owned sequential job.
+`RecoverableOperation` retains expected per-item errors as results, allowing later
+items to finish; cancellation and unexpected faults stop the job. Terminal status
+keeps confirmed writes and every failed relative path with its original error.
+Live localization resolves the retained status again without rerunning exports.
+
+Scene metadata opens and owns its own document through publication rather than
+borrowing a preview that selection may retire. Generation-4 metadata closes its
+read handle before serialization. Both delegate to the same staged serializers
+used by the CLI, retaining earlier successful outputs and old destinations when
+an individual write fails. Source replacement rejects pending picker results,
+cancels admitted work and keeps its lease until retirement.
+
+These GUI actions cover scene records and generation-4 level objects/properties.
+Chapter indexes, generation-4 class definitions and decoded script exports remain
+CLI workflows pending their applicable GUI presentation. Interactive keyboard,
+language-change and source-replacement GUI acceptance remains outstanding.
 
 The entity command reads definitions and scripts incrementally from one file
 handle, which closes before reporting or export. Shared's `ByteLineReader`

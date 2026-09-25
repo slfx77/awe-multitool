@@ -1,6 +1,8 @@
+using Slfx77.Multitool.WinUI.Operations;
 using AweMultitool.Core.Formats.Scene;
 using AweMultitool.Core.Operations;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Operations;
 
@@ -9,7 +11,7 @@ namespace AweMultitool;
 /// <summary>Admits selected and complete-catalog scene exports through one shared native job presenter.</summary>
 public sealed partial class ScenesTab
 {
-    /// <summary>Captures one source generation, scene and layer selection before opening the destination picker.</summary>
+    /// <summary>Captures one source generation, scene, format and layer selection before opening the destination picker.</summary>
     /// <param name="sender">The existing selected-scene command.</param>
     /// <param name="e">The native activation event.</param>
     private async void ExportSelected_Click(object sender, RoutedEventArgs e)
@@ -23,13 +25,14 @@ public sealed partial class ScenesTab
         {
             if (_selected is not { } entry || _root is not { } root) return;
             var options = SceneComposition.Snapshot(CurrentLayerOptions());
+            var format = CurrentExportFormat();
             var current = _current;
             var folder = await Workflow.Window.PickFolderAsync();
             if (folder is null || !CanExportSource(snapshot, revision)) return;
-            var request = new SceneExportRequest(entry, root, folder, options, current, useRelativeLayout: true);
+            var request = new SceneExportRequest(entry, root, folder, options, current, useRelativeLayout: true, format: format);
             if (await RunExportAsync([request], batch: false, snapshot, revision) && CanExportSource(snapshot, revision))
             {
-                var path = SceneExportOperation.GuiDestination(root, folder, entry);
+                var path = SceneExportOperation.GuiDestination(root, folder, entry, format);
                 status.SetStatusResource("Scene.ExportWritten", Path.GetFileName(path));
             }
         }
@@ -39,7 +42,7 @@ public sealed partial class ScenesTab
         }
     }
 
-    /// <summary>Captures the complete source-owned catalog and retains its existing full-scene batch skip rules.</summary>
+    /// <summary>Captures the complete catalog and format while retaining PNG-specific batch skip rules.</summary>
     /// <param name="sender">The existing all-scenes command.</param>
     /// <param name="e">The native activation event.</param>
     private async void ExportAll_Click(object sender, RoutedEventArgs e)
@@ -53,10 +56,12 @@ public sealed partial class ScenesTab
         {
             var entries = _entries;
             if (entries.Count == 0 || _root is not { } root) return;
+            var format = CurrentExportFormat();
             var folder = await Workflow.Window.PickFolderAsync();
             if (folder is null || !CanExportSource(snapshot, revision)) return;
             var requests = entries.Select(entry => new SceneExportRequest(entry, root, folder,
-                new SceneCompositorOptions(), requireDrawableArt: true, skipExpectedFailures: true, useRelativeLayout: true));
+                new SceneCompositorOptions(), requireDrawableArt: true,
+                useRelativeLayout: true, format: format));
             await RunExportAsync(requests, batch: true, snapshot, revision);
         }
         catch (Exception exception)
@@ -64,6 +69,15 @@ public sealed partial class ScenesTab
             if (!_disposed && !Workflow.IsClosing) status.ReportFailure(nameof(ScenesTab), exception);
         }
     }
+
+    /// <summary>Reads stable item identities without interpreting localized labels or retaining the native picker.</summary>
+    /// <returns>The selected representation, defaulting to the established PNG workflow.</returns>
+    private SceneExportFormat CurrentExportFormat() => (ExportFormat.SelectedItem as ComboBoxItem)?.Tag switch
+    {
+        "Text" => SceneExportFormat.Text,
+        "Json" => SceneExportFormat.Json,
+        _ => SceneExportFormat.Png
+    };
 
     /// <summary>Serializes every scene export and observes processing, cancellation, cleanup and native display failures.</summary>
     /// <param name="requests">The captured ordered plan, independent of later layer or selection changes.</param>
@@ -79,8 +93,10 @@ public sealed partial class ScenesTab
         BrowserLease? inputOwner = snapshot.AcquireLease();
         try
         {
-            var execution = export.RunAsync(new SequentialOperationRequest<SceneExportRequest, bool>(requests),
-                inputOwner, snapshot.CancellationToken);
+            var execution = export.RunAsync(new SequentialOperationRequest<SceneExportRequest, OperationAttempt<bool>>(requests),
+                RecoverableExportStatus.Create<SceneExportRequest, bool>(static written => written,
+                    static request => Path.GetRelativePath(request.Root, request.Entry.Path)),
+                inputOwner: inputOwner, cancellationToken: snapshot.CancellationToken);
             inputOwner = null;
             _ = Track(execution);
             var presentation = await execution;
@@ -90,7 +106,7 @@ public sealed partial class ScenesTab
                     InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException);
             else
                 presentation.ThrowIfUnreportedFailure();
-            return presentation.Operation.Results.Any(item => item.Result);
+            return presentation.Operation.Results.Any(item => item.Result.IsSuccess && item.Result.Value);
         }
         finally
         {

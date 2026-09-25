@@ -107,16 +107,25 @@
                     <ScrollViewer x:Name="ExportPane" Visibility="Collapsed"
                                   VerticalScrollBarVisibility="Auto">
                         <StackPanel Padding="12,8,12,12" Spacing="8">
-                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Gui.Gen4Tab.Exportwalkgrids.Text" />
+                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Gen4.ExportHeading" />
                             <TextBlock
 
                                 Style="{StaticResource CaptionTextBlockStyle}"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                TextWrapping="Wrap" loc:UiText.Resources="Text=Gui.Gen4Tab.Writestherawtransparent512512collisiongridobject.Text" />
-                            <Button x:Name="ExportSelectedButton"
+                                TextWrapping="Wrap" loc:UiText.Resources="Text=Gen4.ExportFormatsHelp" />
+                            <ComboBox x:Name="ExportFormatBox" SelectedIndex="0"
+                                      HorizontalAlignment="Stretch"
+                                      AutomationProperties.AutomationId="Gen4.ExportFormat"
+                                      SelectionChanged="ExportFormat_SelectionChanged"
+                                      loc:UiText.Resources="Header=Export.SceneFormat.Label;AutomationName=Export.SceneFormat.Label">
+                                <ComboBoxItem Tag="Png" loc:UiText.Resources="Content=Export.SceneFormat.Png" />
+                                <ComboBoxItem Tag="Text" loc:UiText.Resources="Content=Export.SceneFormat.Text" />
+                                <ComboBoxItem Tag="Json" loc:UiText.Resources="Content=Export.SceneFormat.Json" />
+                            </ComboBox>
+                            <Button x:Name="ExportSelectedButton" AutomationProperties.AutomationId="Gen4.ExportSelected"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportSelected_Click" Style="{StaticResource AccentButtonStyle}" loc:UiText.Resources="Content=Gui.Gen4Tab.ExportSelectedButton.Content" />
-                            <Button x:Name="ExportAllButton"
+                            <Button x:Name="ExportAllButton" AutomationProperties.AutomationId="Gen4.ExportAll"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportAll_Click" loc:UiText.Resources="Content=Gui.Gen4Tab.ExportAllButton.Content" />
                             <Button x:Name="CancelExportButton"

@@ -120,7 +120,20 @@
 
                                 Style="{StaticResource CaptionTextBlockStyle}"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                TextWrapping="Wrap" loc:UiText.Resources="Text=Gui.ScenesTab.EachroomiscompositedandwrittenasaPNGthesameimage.Text" />
+                                TextWrapping="Wrap" loc:UiText.Resources="Text=Scene.ExportFormatsHelp" />
+                            <ComboBox x:Name="ExportFormat" HorizontalAlignment="Stretch" SelectedIndex="0"
+                                      AutomationProperties.AutomationId="Scenes.Export.Format"
+                                      loc:UiText.Resources="Header=Export.SceneFormat.Label;AutomationName=Export.SceneFormat.Label">
+                                <ComboBoxItem Tag="Png" loc:UiText.Resources="AutomationName=Export.SceneFormat.Png">
+                                    <TextBlock loc:UiText.Resources="Text=Export.SceneFormat.Png" />
+                                </ComboBoxItem>
+                                <ComboBoxItem Tag="Text" loc:UiText.Resources="AutomationName=Export.SceneFormat.Text">
+                                    <TextBlock loc:UiText.Resources="Text=Export.SceneFormat.Text" />
+                                </ComboBoxItem>
+                                <ComboBoxItem Tag="Json" loc:UiText.Resources="AutomationName=Export.SceneFormat.Json">
+                                    <TextBlock loc:UiText.Resources="Text=Export.SceneFormat.Json" />
+                                </ComboBoxItem>
+                            </ComboBox>
                             <Button x:Name="ExportSelectedButton"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportSelected_Click" Style="{StaticResource AccentButtonStyle}" loc:UiText.Resources="Content=Gui.ScenesTab.ExportSelectedButton.Content" />

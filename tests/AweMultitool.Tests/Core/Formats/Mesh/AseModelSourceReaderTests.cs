@@ -18,6 +18,9 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Exercises the ASE reader through retained in-memory sources without filesystem or image-decoder dependencies.</summary>
 public sealed class AseModelSourceReaderTests
 {
+    private static readonly float[] ThirtyFpsTimes = [0f, 1f];
+    private static readonly float[] TwentyFourFpsTimes = [0f, 1.25f];
+
     /// <summary>Recognition follows the content header, including explicit unsupported revisions, rather than a suffix.</summary>
     [Theory]
     [InlineData("asset.bin", "*3DSMAX_ASCIIEXPORT 200", true, ModelProbeKind.Supported)]
@@ -91,13 +94,13 @@ public sealed class AseModelSourceReaderTests
         Assert.Contains("*SCENE/*SCENE_FRAMESPEED", timing.Evidence!, StringComparison.Ordinal);
         Assert.Null(clip.Clock);
         Assert.All(clip.MorphTracks, track => Assert.Null(track.Clock));
-        Assert.Equal(new[] { 0f, 1.25f }, Assert.Single(clip.MorphTracks).Times);
+        Assert.Equal(TwentyFourFpsTimes, Assert.Single(clip.MorphTracks).Times);
         var field = Assert.Single(result.Coverage.Elements, element => element.Kind == "*SCENE_FRAMESPEED");
         Assert.Equal(ModelSourceCoverageKind.Typed, result.Coverage.GetClassification(field.Identity).Kind);
         Assert.Contains(field.Identity, timing.Evidence!, StringComparison.Ordinal);
         var raw = Assert.Single(result.Document.NativeStates.Where(state => state.Kind == "awt.ase.field")
-            .Select(state => JsonNode.Parse(state.PayloadJson)!)
-            .Where(row => row["tag"]!.GetValue<string>() == "*SCENE_FRAMESPEED"));
+            .Select(state => JsonNode.Parse(state.PayloadJson)!),
+            row => row["tag"]!.GetValue<string>() == "*SCENE_FRAMESPEED");
         Assert.Equal("24", raw["values"]!.GetValue<string>());
         var staticResult = await ReadAsync(source, still);
         Assert.Empty(staticResult.Document.Animations);
@@ -120,7 +123,7 @@ public sealed class AseModelSourceReaderTests
         var clip = Assert.Single(result.Document.Animations);
         Assert.Null(clip.Timing);
         Assert.Null(clip.Clock);
-        Assert.Equal(new[] { 0f, 1f }, Assert.Single(clip.MorphTracks).Times);
+        Assert.Equal(ThirtyFpsTimes, Assert.Single(clip.MorphTracks).Times);
         foreach (var field in result.Coverage.Elements.Where(element => element.Kind == "*SCENE_FRAMESPEED"))
             Assert.Equal(ModelSourceCoverageKind.NativeOnly, result.Coverage.GetClassification(field.Identity).Kind);
     }
@@ -152,7 +155,7 @@ public sealed class AseModelSourceReaderTests
         Assert.Equal(30d, carrier["timing"]!["framesPerSecond"]!.GetValue<double>());
         Assert.Equal("Authored", carrier["timing"]!["provenance"]!.GetValue<string>());
         Assert.Equal(original.Timing!.Evidence, carrier["timing"]!["evidence"]!.GetValue<string>());
-        Assert.Equal(new[] { 0f, 1f }, Assert.Single(original.MorphTracks).Times);
+        Assert.Equal(ThirtyFpsTimes, Assert.Single(original.MorphTracks).Times);
         Assert.Null(original.Clock);
     }
 

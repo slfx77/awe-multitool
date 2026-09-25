@@ -50,6 +50,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         {
             _selectedLevel = value;
             SynchronizeVisibleSelection();
+            if (_constructed && !_disposed) RefreshLevelExportAvailability();
         }
     }
     private bool _constructed;
@@ -118,6 +119,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         Workspace.Initialize(context.Window.Localization, "Gui.LevelsTab.Levels.Text",
             "Gui.ModelsTab.DetailsPanelItem.Text", "Levels");
         Workspace.InspectorPanel.SetCollapsed(true);
+        InitializeLevelExport(context);
     }
 
     /// <summary>The selected invariant story gate, or <see langword="null" /> for the whole story.</summary>
@@ -202,6 +204,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     {
         if (_disposed || Workflow.IsClosing) return;
         cancellationToken.ThrowIfCancellationRequested();
+        PanelSelector.SelectedItem = DetailsPanelItem;
         SourceDetails.SetDocument(document, sourceCancellation: cancellationToken);
         Workspace.InspectorPanel.SetCollapsed(false);
     }
@@ -235,6 +238,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     private void OnSourceChanged(object? sender, EventArgs args)
     {
         if (_disposed) return;
+        RetireLevelExport();
         _catalogSourceCancellation = default;
         _catalogStatus = null;
         _selectingLevel = true;
@@ -294,6 +298,9 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     {
         _disposed = true;
         List<Exception> failures = [];
+        Task exportRetirement = Task.CompletedTask;
+        try { exportRetirement = _levelExport?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
+        catch (Exception failure) { failures.Add(failure); }
         CollectCleanupFailure(() => Loaded -= OnLoaded, failures);
         CollectCleanupFailure(() => SearchToolbar.SearchChanged -= LevelSearch_Changed, failures);
         CollectCleanupFailure(() => _levelTypes.Changed -= OnLevelTypesChanged, failures);
@@ -306,6 +313,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         if (_workflowContext is { } context)
             CollectCleanupFailure(() => context.Workspace.Changed -= OnSourceChanged, failures);
         CollectCleanupFailure(SourceDetails.Dispose, failures);
+        CollectCleanupFailure(ExportResult.Dispose, failures);
         CollectCleanupFailure(Workspace.Dispose, failures);
         CollectCleanupFailure(() => _folder?.Dispose(), failures);
         if (_nativePresenter is not null)
@@ -314,7 +322,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
             CollectCleanupFailure(() => _nativePresenter.SharedPresentationFailed -= OnNativePresentationFailed, failures);
         }
         CollectCleanupFailure(CancelPreview, failures);
-        var pending = _pendingPreviews.ToArray();
+        var pending = _pendingPreviews.Append(exportRetirement).ToArray();
         try { await Task.WhenAll(pending); }
         catch (Exception)
         {
@@ -422,6 +430,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <param name="cancellationToken">The exact source lifetime.</param><returns>The completed catalog publication.</returns>
     private async Task LoadLevelsCoreAsync(string openedRoot, IWindowWorkflowServices status, CancellationToken cancellationToken)
     {
+        RetireLevelExport();
         _catalogSourceCancellation = cancellationToken;
         await _clearingPreview;
         cancellationToken.ThrowIfCancellationRequested();
@@ -452,6 +461,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         finally { _updatingLevelProjection = false; }
 
         status.SetStatusResource("Status.LevelsTabxaml.3", found.Count);
+        RefreshLevelExportAvailability();
     }
 
     /// <summary>Updates native row selection without changing the retained source, camera or active preparation.</summary>
@@ -526,6 +536,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     {
         if (_selectingLevel || _updatingLevelProjection || _levelFilter.IsUpdating || _disposed) return;
         _selectedLevel = LevelList.SelectedItem as LevelEntry;
+        RefreshLevelExportAvailability();
         var selected = SelectedLevel;
         IWindowWorkflowServices? discoveryStatus = null;
         try

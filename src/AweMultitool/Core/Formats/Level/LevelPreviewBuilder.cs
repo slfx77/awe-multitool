@@ -67,7 +67,7 @@ internal static class LevelPreviewBuilder
     /// <returns>The source's original shape entry, never a copied or substituted occurrence.</returns>
     /// <exception cref="InvalidDataException">No shape satisfies the requested occurrence and ID.</exception>
     /// <exception cref="InvalidOperationException">An ID-only request matches multiple shapes.</exception>
-    private static ArchiveEntry SelectShape(OmSceneSource source, int? shapeId, int? shapeOrdinal)
+    internal static ArchiveEntry SelectShape(OmSceneSource source, int? shapeId, int? shapeOrdinal)
     {
         if (shapeOrdinal is { } ordinal)
         {

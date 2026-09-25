@@ -51,6 +51,9 @@
                       VerticalAlignment="Center"
                       SelectionChanged="Story_Changed" loc:UiText.Resources="ToolTip=Gui.LevelsTab.StoryCombo.ToolTip"
                       />
+            <Button Click="ShowExport_Click" VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="Levels.ShowExport"
+                    loc:UiText.Resources="Content=Levels.Export.Show" />
             <TextBlock Visibility="Collapsed" x:Name="FolderText"
                        VerticalAlignment="Center"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -95,9 +98,44 @@
                                               AutomationPrefix="Levels.Native" />
                 </Grid>
             </layout:BrowserWorkspace.PreviewContent>
+            <layout:BrowserWorkspace.InspectorHeader>
+                <layout:ResponsiveSelectorBar x:Name="PanelSelector" SelectionChanged="PanelSelector_SelectionChanged"
+                                              AutomationProperties.AutomationId="Levels.InspectorMode">
+                    <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Levels.Export.Details" />
+                    <SelectorBarItem x:Name="ExportPanelItem" loc:UiText.Resources="Text=Levels.Export.Panel" />
+                </layout:ResponsiveSelectorBar>
+            </layout:BrowserWorkspace.InspectorHeader>
             <layout:BrowserWorkspace.InspectorContent>
-                <documents:StructuredDetailsView x:Name="SourceDetails"
-                    AutomationProperties.AutomationId="Levels.SourceDetails" />
+                <Grid>
+                    <documents:StructuredDetailsView x:Name="SourceDetails"
+                        AutomationProperties.AutomationId="Levels.SourceDetails" />
+                    <Grid x:Name="ExportPane" Visibility="Collapsed" RowSpacing="8" Padding="12,8,12,12">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Spacing="8">
+                            <TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=Levels.Export.Help" />
+                            <TextBlock x:Name="ExportSelection" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="Levels.Export.Selection" />
+                            <CheckBox x:Name="OverwriteExportBox" IsChecked="False"
+                                      AutomationProperties.AutomationId="Levels.Export.Overwrite"
+                                      loc:UiText.Resources="Content=Levels.Export.Overwrite" />
+                            <Button x:Name="ExportGlbButton" IsEnabled="False" HorizontalAlignment="Stretch"
+                                    Click="ExportGlb_Click" AutomationProperties.AutomationId="Levels.Export.Glb"
+                                    loc:UiText.Resources="Content=Levels.Export.Glb" />
+                            <Button x:Name="CancelExportButton" Visibility="Collapsed" Click="CancelExport_Click"
+                                    AutomationProperties.AutomationId="Levels.Export.Cancel"
+                                    loc:UiText.Resources="Content=Levels.Export.Cancel" />
+                            <ProgressBar x:Name="ExportProgress" Visibility="Collapsed"
+                                         AutomationProperties.AutomationId="Levels.Export.Progress" />
+                            <TextBlock x:Name="ExportStatus" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="Levels.Export.Status" />
+                        </StackPanel>
+                        <documents:StructuredDetailsView x:Name="ExportResult" Grid.Row="1"
+                                                        AutomationProperties.AutomationId="Levels.Export.Result" />
+                    </Grid>
+                </Grid>
             </layout:BrowserWorkspace.InspectorContent>
         </layout:BrowserWorkspace>
     </Grid>

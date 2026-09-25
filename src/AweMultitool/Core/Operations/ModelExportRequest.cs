@@ -70,4 +70,7 @@ internal sealed class ModelExportRequest
     public string OutputDirectory { get; }
     /// <summary>Gets the captured output filename stem.</summary>
     public string Stem { get; }
+
+    /// <summary>Gets whether atomic publication may replace an existing file; established callers retain replacement by default.</summary>
+    public bool Overwrite { get; init; } = true;
 }

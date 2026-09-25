@@ -10,6 +10,29 @@ namespace AweMultitool.Tests.Core.Operations;
 /// <summary>Checks actual registered GLB execution with preserved interchange and prepared-viewer policies.</summary>
 public sealed class ModelExportOperationTests
 {
+    /// <summary>Both prepared and interchange publication honor the same explicit replacement policy.</summary>
+    /// <param name="prepared">Whether the input is already prepared for GUI export.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DisabledReplacementPreservesExistingOutput(bool prepared)
+    {
+        using var directory = new ModelExportTestDirectory();
+        Directory.CreateDirectory(directory.Root);
+        var output = Path.Combine(directory.Root, "model.glb");
+        byte[] existing = [9, 7, 2];
+        var token = TestContext.Current.CancellationToken;
+        await File.WriteAllBytesAsync(output, existing, token);
+        var document = Model();
+        var request = prepared
+            ? new ModelExportRequest(new ModelPreviewPreparation(document, 1), directory.Root, "model") { Overwrite = false }
+            : new ModelExportRequest(document, directory.Root, "model") { Overwrite = false };
+
+        await Assert.ThrowsAsync<IOException>(() => AweOperations.ExportModelAsync(request, token));
+        Assert.Equal(existing, await File.ReadAllBytesAsync(output, token));
+        Assert.Single(Directory.GetFiles(directory.Root));
+    }
+
     /// <summary>CLI document requests preserve existing interchange bytes and triangle accounting.</summary>
     [Fact]
     public async Task InterchangeOperationMatchesExistingExporter()

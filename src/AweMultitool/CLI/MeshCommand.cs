@@ -12,6 +12,8 @@ namespace AweMultitool.CLI;
 /// <summary>Exports OMT geometry to glTF binary (GLB).</summary>
 public static class MeshCommand
 {
+    /// <summary>Creates the established mesh command and its source-processing subcommands.</summary>
+    /// <returns>The command with unchanged option spellings and defaults.</returns>
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
@@ -79,11 +81,43 @@ public static class MeshCommand
         return command;
     }
 
+    /// <summary>Discovers inputs and reports the established mesh export workflow through the process console.</summary>
+    /// <param name="input">One OMT file or a directory of containers.</param>
+    /// <param name="output">The existing flat or split output root.</param>
+    /// <param name="split">Whether each shape receives its own output.</param>
+    /// <param name="includeCollision">Whether nonrendered collision shapes are retained.</param>
+    /// <param name="includeSprites">Whether sprites and entity meshes are assembled.</param>
+    /// <param name="includeEditorIcons">Whether editor-only placements are included.</param>
+    /// <param name="scenarioName">An optional explicit scenario for one merged container.</param>
+    /// <param name="verbose">Whether each published file is reported.</param>
+    /// <param name="cancellationToken">Cancels discovery boundaries, assembly and publication.</param>
+    /// <returns>The unchanged zero success or one counted-failure exit code.</returns>
     internal static int Execute(
         string input, string output, bool split, bool includeCollision,
         bool includeSprites, bool includeEditorIcons, string? scenarioName, bool verbose,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        Execute(input, output, split, includeCollision, includeSprites, includeEditorIcons, scenarioName, verbose,
+            AnsiConsole.Console, cancellationToken);
+
+    /// <summary>Runs the common per-level operation while preserving CLI discovery, scenario expansion and reporting.</summary>
+    /// <param name="input">One original container or a recursively searched directory.</param>
+    /// <param name="output">The caller's output root.</param>
+    /// <param name="split">Whether individual original shapes are exported.</param>
+    /// <param name="includeCollision">The existing collision inclusion policy.</param>
+    /// <param name="includeSprites">The existing combined sprite and entity-mesh option.</param>
+    /// <param name="includeEditorIcons">Whether editor-only objects are placed.</param>
+    /// <param name="scenarioName">A selected scenario, forbidden for split or directory inputs.</param>
+    /// <param name="verbose">Whether published paths and counts are reported individually.</param>
+    /// <param name="console">The borrowed terminal sink, never replaced or disposed.</param>
+    /// <param name="cancellationToken">Cancellation propagated through input and publication work.</param>
+    /// <returns>Zero on successful completion, or one for existing command validation or counted file failures.</returns>
+    /// <exception cref="OperationCanceledException">The requested export is canceled.</exception>
+    internal static int Execute(
+        string input, string output, bool split, bool includeCollision,
+        bool includeSprites, bool includeEditorIcons, string? scenarioName, bool verbose,
+        IAnsiConsole console, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(console);
         cancellationToken.ThrowIfCancellationRequested();
 
         string[] files;
@@ -92,7 +126,7 @@ public static class MeshCommand
         {
             if (scenarioName is not null)
             {
-                AnsiConsole.MarkupLine(
+                console.MarkupLine(
                     "[red]Error:[/] --scenario can only be used with one OMT file; directory export expands every scenario.");
                 return 1;
             }
@@ -105,13 +139,13 @@ public static class MeshCommand
         }
         else
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
+            console.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
             return 1;
         }
 
         if (split && scenarioName is not null)
         {
-            AnsiConsole.MarkupLine("[red]Error:[/] --scenario applies to assembled levels, not --split shape export.");
+            console.MarkupLine("[red]Error:[/] --scenario applies to assembled levels, not --split shape export.");
             return 1;
         }
 
@@ -149,7 +183,7 @@ public static class MeshCommand
                         cancellationToken.ThrowIfCancellationRequested();
                         var document = OmSceneBuilder.BuildShape(source, shape, shape.Name, includeCollision,
                             cancellationToken: cancellationToken);
-                        totalTriangles += Write(document, destination, shape.Name, verbose, ref exported, cancellationToken);
+                        totalTriangles += Write(document, destination, shape.Name, verbose, console, ref exported, cancellationToken);
                     }
                 }
                 else
@@ -188,33 +222,18 @@ public static class MeshCommand
 
                     foreach (var selected in selections)
                     {
-                        var assembly = LevelAssembler.Build(source, selected, levelOptions, cancellationToken);
-                        var document = assembly.Document;
-                        var entities = assembly.SpriteCount + assembly.MeshCount > 0
-                            ? $", {assembly.SpriteCount} sprite(s) + {assembly.MeshCount} mesh(es) " +
-                              $"of {assembly.EntityCount} entit(ies)"
-                            : "";
-                        if (assembly.SkyContainer is { } skyName)
-                        {
-                            entities += $", sky {skyName}";
-                        }
-
                         var outputStem = selected is not null && selections.Count > 1 &&
                                          !string.Equals(selected.EntityStem, stem, StringComparison.OrdinalIgnoreCase)
                             ? $"{stem}--{selected.EntityStem}"
                             : stem;
                         var label = selected is null ? stem : $"{stem} [{selected.EntityStem}]";
-                        AnsiConsole.MarkupLine(
-                            $"[green]{Markup.Escape(label)}[/] {shapes.Length} shape(s), " +
-                            $"{document.Materials.Count} material(s), {document.Textures.Count} texture(s), " +
-                            $"{document.TriangleCount:N0} triangles{entities}");
-
-                        foreach (var warning in assembly.Warnings)
+                        var request = new LevelExportRequest(file, selected, levelOptions, output,
+                            SanitizeStem(outputStem), BorrowedSource: source)
                         {
-                            AnsiConsole.MarkupLine($"  [yellow]{Markup.Escape(warning)}[/]");
-                        }
-
-                        totalTriangles += Write(document, output, outputStem, verbose, ref exported, cancellationToken);
+                            Assembled = summary => ReportAssembly(console, label, summary)
+                        };
+                        var result = AweOperations.ExportLevelAsync(request, cancellationToken).GetAwaiter().GetResult();
+                        totalTriangles += ReportWritten(console, result.Export, verbose, ref exported);
                     }
                 }
             }
@@ -222,12 +241,12 @@ public static class MeshCommand
                 ex is InvalidDataException or InvalidOperationException or NotSupportedException or IOException)
             {
                 failed++;
-                AnsiConsole.MarkupLine($"[red]{Markup.Escape(stem)}: {Markup.Escape(ex.Message)}[/]");
+                console.MarkupLine($"[red]{Markup.Escape(stem)}: {Markup.Escape(ex.Message)}[/]");
             }
         }
 
         stopwatch.Stop();
-        AnsiConsole.MarkupLine(
+        console.MarkupLine(
             $"Exported [green]{exported}[/] model(s), {totalTriangles:N0} triangles" +
             (skipped > 0 ? $", {skipped} container(s) without geometry" : "") +
             (failed > 0 ? $", [red]{failed} failed[/]" : "") +
@@ -236,13 +255,52 @@ public static class MeshCommand
         return failed > 0 ? 1 : 0;
     }
 
+    /// <summary>Formats the original assembly counts and warnings before encoding or output publication.</summary>
+    /// <param name="console">The borrowed terminal sink.</param>
+    /// <param name="label">The existing container and optional scenario label.</param>
+    /// <param name="summary">Lightweight facts from the completed common assembly operation.</param>
+    private static void ReportAssembly(IAnsiConsole console, string label, LevelExportSummary summary)
+    {
+        var entities = summary.SpriteCount + summary.MeshCount > 0
+            ? $", {summary.SpriteCount} sprite(s) + {summary.MeshCount} mesh(es) " +
+              $"of {summary.EntityCount} entit(ies)"
+            : "";
+        if (summary.SkyContainer is { } skyName) entities += $", sky {skyName}";
+        console.MarkupLine(
+            $"[green]{Markup.Escape(label)}[/] {summary.ShapeCount} shape(s), " +
+            $"{summary.MaterialCount} material(s), {summary.TextureCount} texture(s), " +
+            $"{summary.TriangleCount:N0} triangles{entities}");
+        foreach (var warning in summary.Warnings)
+            console.MarkupLine($"  [yellow]{Markup.Escape(warning)}[/]");
+    }
+
+    /// <summary>Publishes one split shape through the existing model operation and preserves CLI file accounting.</summary>
+    /// <param name="document">The captured individual shape.</param>
+    /// <param name="outputDirectory">The existing split container destination.</param>
+    /// <param name="stem">The original shape name before filename sanitizing.</param>
+    /// <param name="verbose">Whether to print its committed path.</param>
+    /// <param name="console">The borrowed output sink.</param>
+    /// <param name="exported">The running count of published models.</param>
+    /// <param name="cancellationToken">Cancels encoding or publication.</param>
+    /// <returns>The published triangle count, or zero for absent geometry.</returns>
     private static int Write(
-        LegacyModelDocument document, string outputDirectory, string stem, bool verbose, ref int exported,
+        LegacyModelDocument document, string outputDirectory, string stem, bool verbose, IAnsiConsole console, ref int exported,
         CancellationToken cancellationToken)
     {
-        var (path, triangles) = AweOperations.ExportModelAsync(
+        var result = AweOperations.ExportModelAsync(
             new ModelExportRequest(document, outputDirectory, SanitizeStem(stem)), cancellationToken).GetAwaiter().GetResult();
-        if (path is null)
+        return ReportWritten(console, result, verbose, ref exported);
+    }
+
+    /// <summary>Counts only published output and retains the original optional per-file report.</summary>
+    /// <param name="console">The borrowed output sink.</param>
+    /// <param name="result">The existing model publisher's path and count.</param>
+    /// <param name="verbose">Whether to print the committed filename.</param>
+    /// <param name="exported">The running count, incremented only when a path was returned.</param>
+    /// <returns>The original writer's triangle count, or zero without a committed path.</returns>
+    private static int ReportWritten(IAnsiConsole console, ModelExportResult result, bool verbose, ref int exported)
+    {
+        if (result.OutputPath is null)
         {
             return 0;
         }
@@ -250,12 +308,15 @@ public static class MeshCommand
         exported++;
         if (verbose)
         {
-            AnsiConsole.MarkupLine($"  {Markup.Escape(Path.GetFileName(path))} [grey]{triangles:N0} triangles[/]");
+            console.MarkupLine($"  {Markup.Escape(Path.GetFileName(result.OutputPath))} [grey]{result.Triangles:N0} triangles[/]");
         }
 
-        return triangles;
+        return result.Triangles;
     }
 
+    /// <summary>Preserves the command's filename-character replacement and empty-name fallback.</summary>
+    /// <param name="stem">The original model or scenario output label.</param>
+    /// <returns>The unchanged sanitized stem policy, without creating a directory.</returns>
     private static string SanitizeStem(string stem)
     {
         var invalid = Path.GetInvalidFileNameChars();

@@ -44,7 +44,7 @@ public static class GltfModelExporter
     /// <remarks>
     ///     Additive effects keep their original art and carry a <c>blend: "add"</c> tag, because the
     ///     viewer reproduces the engine's blending exactly. CLI interchange export bakes instead — see
-    ///     <see cref="Save" />.
+    ///     <see cref="Save(LegacyModelDocument, string, string, CancellationToken)" />.
     /// </remarks>
     public static (byte[]? GlbBytes, int Triangles) BuildGlbBytes(LegacyModelDocument document) =>
         BuildBrowserGlbBytes(document, CancellationToken.None);
@@ -102,7 +102,21 @@ public static class GltfModelExporter
     ///     a consumer of that metadata, while sky, billboard and flipbook effects retain their existing tags.
     /// </remarks>
     public static (string? OutputPath, int Triangles) Save(LegacyModelDocument document, string outputDirectory, string stem,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        Save(document, outputDirectory, stem, overwrite: true, cancellationToken);
+
+    /// <summary>Writes the established interchange representation with an explicit atomic replacement policy.</summary>
+    /// <param name="document">The unchanged prepared application model.</param>
+    /// <param name="outputDirectory">The captured output directory, created only for valid drawable geometry.</param>
+    /// <param name="stem">The caller's planned filename stem.</param>
+    /// <param name="overwrite">Whether the shared publisher may replace an existing output.</param>
+    /// <param name="cancellationToken">Cancels encoding and publication before the atomic commit.</param>
+    /// <returns>The committed path and exact exported triangle count, or no path for empty geometry.</returns>
+    /// <exception cref="IOException">An existing output is protected or output publication fails.</exception>
+    /// <exception cref="NotSupportedException">Complete source fidelity cannot be preserved by the existing writer.</exception>
+    /// <exception cref="OperationCanceledException">Encoding or pre-publication work is canceled.</exception>
+    public static (string? OutputPath, int Triangles) Save(LegacyModelDocument document, string outputDirectory, string stem,
+        bool overwrite, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var intent = GetInterchangeIntent(document);
@@ -114,7 +128,7 @@ public static class GltfModelExporter
         }
 
         var intermediate = new GltfDocument(model, "Awe", document.Name, intent);
-        var outputPath = GltfExporter.Save(intermediate, outputDirectory, stem, overwrite: true, cancellationToken);
+        var outputPath = GltfExporter.Save(intermediate, outputDirectory, stem, overwrite, cancellationToken);
         return (outputPath, triangles);
     }
 

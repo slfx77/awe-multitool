@@ -24,6 +24,7 @@ internal static class AweOperations
     private const string SceneRecordExportId = "scene.export-records";
     private const string ScriptExportId = "script.export";
     private const string GameSetupId = "game.setup";
+    private const string LevelExportId = "level.export-glb";
     private static readonly string[] AssetInputs = ["asset"];
     private static readonly string[] ModelInputs = ["ase", "omt", "grn", "gr2", "glb"];
     private static readonly string[] DialogueInputs = ["sbv"];
@@ -38,6 +39,7 @@ internal static class AweOperations
     private static readonly string[] SceneRecordInputs = ["scene", "chapter"];
     private static readonly string[] ScriptInputs = ["gam", "script-table"];
     private static readonly string[] GameSetupInputs = ["jimmy-neutron-install"];
+    private static readonly string[] LevelInputs = ["omt"];
     private static readonly string[] PortablePlatforms = ["windows", "linux", "macos"];
     private static readonly CapabilityRegistry Registry = CreateRegistry();
 
@@ -56,6 +58,14 @@ internal static class AweOperations
     internal static Task<GameSetupResult> SetupGameAsync(
         GameSetupRequest request, CancellationToken cancellationToken = default) =>
         Registry.ExecuteAsync<GameSetupRequest, GameSetupResult>(GameSetupId, request, cancellationToken);
+
+    /// <summary>Assembles a captured level or exact prop through the same interchange path for GUI and CLI.</summary>
+    /// <param name="request">The original source, options, retained reader when supplied, and output plan.</param>
+    /// <param name="cancellationToken">The export lifetime, propagated through assembly and atomic publication.</param>
+    /// <returns>Lightweight source diagnostics and the actual committed GLB result.</returns>
+    internal static Task<LevelExportResult> ExportLevelAsync(
+        LevelExportRequest request, CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<LevelExportRequest, LevelExportResult>(LevelExportId, request, cancellationToken);
 
     /// <summary>Publishes one recovered occurrence through the registered portable range/PNG adapter.</summary>
     /// <param name="request">The original container handle and output plan retained until the operation completes.</param>
@@ -150,6 +160,9 @@ internal static class AweOperations
     private static CapabilityRegistry CreateRegistry()
     {
         var registry = new CapabilityRegistry();
+        registry.Register<LevelExportRequest, LevelExportResult>(
+            new OperationCapability(LevelExportId, "Operation.Export", LevelInputs, PortablePlatforms, []),
+            new LevelExportOperation());
         registry.Register<GameSetupRequest, GameSetupResult>(
             new OperationCapability(GameSetupId, "GameSetup.Title", GameSetupInputs, PortablePlatforms, []),
             new GameSetupOperation());

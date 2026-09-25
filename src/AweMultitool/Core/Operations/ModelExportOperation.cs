@@ -31,11 +31,12 @@ internal sealed class ModelExportOperation : IExecutableOperation<ModelExportReq
             var (bytes, triangles) = prepared.GetExportGlb(cancellationToken);
             if (bytes is null) return new ModelExportResult(null, triangles);
             var path = GltfExporter.SaveEncoded(bytes, request.OutputDirectory, request.Stem,
-                overwrite: true, cancellationToken);
+                request.Overwrite, cancellationToken);
             return new ModelExportResult(path, triangles);
         }
 
-        var (output, count) = GltfModelExporter.Save(request.Document!, request.OutputDirectory, request.Stem, cancellationToken);
+        var (output, count) = GltfModelExporter.Save(request.Document!, request.OutputDirectory, request.Stem,
+            request.Overwrite, cancellationToken);
         return new ModelExportResult(output, count);
     }
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -69,7 +70,7 @@ public sealed class AseModelSourceReader : IModelSourceReader, IModelSourceForma
             item.Reference.Path, cancellationToken);
         var frameRate = AseSourceCensus.FindAuthoredFrameRate(census, cancellationToken);
         var timing = frameRate is null ? null : new SceneAnimationTiming(framesPerSecond: scene.FrameSpeed,
-            provenance: SceneValueProvenance.Authored, evidence: FormattableString.Invariant(
+            provenance: SceneValueProvenance.Authored, evidence: string.Create(CultureInfo.InvariantCulture,
                 $"ASE *SCENE/*SCENE_FRAMESPEED declared by {frameRate.Identity} at character {frameRate.Offset}."));
         AseModelDonorResolution? donor = null;
         if (!scene.Objects.Any(obj => obj.Frames.Count > 0 && obj.Frames[0].TexCoords.Length > 0))

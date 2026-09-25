@@ -19,7 +19,9 @@
                 <TextBlock Style="{StaticResource SubtitleTextBlockStyle}"
                            local:UiText.Resources="Text=Recovery.NavigationTitle" />
                 <TextBlock TextWrapping="Wrap" local:UiText.Resources="Text=Recovery.Help" />
-                <Grid x:Name="InputPanel" RowSpacing="8" ColumnSpacing="8" IsEnabled="False">
+                <ContentControl x:Name="InputPanel" IsEnabled="False" IsTabStop="False"
+                                HorizontalContentAlignment="Stretch">
+                <Grid RowSpacing="8" ColumnSpacing="8">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
@@ -61,6 +63,7 @@
                                 local:UiText.Resources="Content=Recovery.Scan" />
                     </StackPanel>
                 </Grid>
+                </ContentControl>
                 <ProgressBar x:Name="ScanProgress" IsIndeterminate="True" Visibility="Collapsed"
                              AutomationProperties.AutomationId="Recovery.ScanProgress" />
                 <Button x:Name="CancelScanButton" Visibility="Collapsed" Click="CancelScan_Click"

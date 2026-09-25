@@ -1,5 +1,4 @@
 using System.CommandLine;
-using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Gen4;
 using AweMultitool.Core.Operations;
@@ -88,22 +87,22 @@ public static class EntityCommand
 
     /// <summary>Retains the original mixed entity-input discovery and full-path ordering.</summary>
     /// <param name="input">The selected source file or installation.</param>
-    /// <param name="cancellationToken">The command lifetime passed to level candidate enumeration.</param>
+    /// <param name="cancellationToken">The command lifetime observed across level, definition and script discovery.</param>
     /// <returns>The same level, class-description and text-script source paths.</returns>
     private static string[] Inputs(string input, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!Directory.Exists(input))
         {
             return [input];
         }
 
-        return
-        [
-            .. Gen4Catalog.Levelfiles(input, cancellationToken)
-                .Concat(Gen4Catalog.Defs(input))
-                .Concat(Gen4Catalog.Scripts(input))
-                .Order(StringComparer.OrdinalIgnoreCase)
-        ];
+        var files = Gen4Catalog.Levelfiles(input, cancellationToken)
+            .Concat(Gen4Catalog.Defs(input, cancellationToken))
+            .Concat(Gen4Catalog.Scripts(input, cancellationToken))
+            .Order(StringComparer.OrdinalIgnoreCase).ToArray();
+        cancellationToken.ThrowIfCancellationRequested();
+        return files;
     }
 
     /// <summary>One invocation's counters and writers, mirroring <c>SceneCommand.SceneRun</c>.</summary>
@@ -127,9 +126,9 @@ public static class EntityCommand
 
         private int EmptyScripts { get; set; }
 
-        /// <summary>Uses bounded level reads while retaining the existing class-description and text-script decoders.</summary>
+        /// <summary>Parses levels or incrementally decoded text, closing the source before reporting or publication.</summary>
         /// <param name="file">The original input occurrence.</param>
-        /// <param name="cancellationToken">The command lifetime for level sniffing and parsing.</param>
+        /// <param name="cancellationToken">The command lifetime for source reads, parsing and staged publication.</param>
         public void Read(string file, CancellationToken cancellationToken)
         {
             var extension = Path.GetExtension(file);
@@ -140,10 +139,16 @@ public static class EntityCommand
                 return;
             }
 
-            byte[] data;
+            DefFile? definition = null;
+            Gen4ScriptFile? script = null;
             try
             {
-                data = File.ReadAllBytes(file);
+                using var source = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read,
+                    bufferSize: 4096, FileOptions.SequentialScan);
+                if (isDefinition)
+                    definition = DefFile.Parse(source, Path.GetFileName(file), cancellationToken);
+                else
+                    script = Gen4ScriptFile.Parse(source, Path.GetFileName(file), cancellationToken);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -154,11 +159,11 @@ public static class EntityCommand
 
             if (isDefinition)
             {
-                ReadDef(data, file, cancellationToken);
+                ReadDef(definition!, file, cancellationToken);
             }
             else
             {
-                ReadScript(data, file, cancellationToken);
+                ReadScript(script!, file, cancellationToken);
             }
         }
 
@@ -259,13 +264,12 @@ public static class EntityCommand
         }
 
         /// <summary>Reports a class definition and exports its resolved keys through the portable operation.</summary>
-        /// <param name="data">The original encoded payload.</param>
+        /// <param name="def">The parsed class definition, independent of the already closed source.</param>
         /// <param name="file">The source identity used for labels and relative output paths.</param>
-        /// <param name="cancellationToken">Cancellation before parsing and during staged publication.</param>
-        private void ReadDef(byte[] data, string file, CancellationToken cancellationToken)
+        /// <param name="cancellationToken">Cancellation before reporting and during staged publication.</param>
+        private void ReadDef(DefFile def, string file, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var def = DefFile.Parse(data, Path.GetFileName(file));
             Defs++;
 
             if (verbose)
@@ -282,20 +286,18 @@ public static class EntityCommand
         }
 
         /// <summary>Retains script/prose classification and exports nonempty scripts through the portable operation.</summary>
-        /// <param name="data">The original Windows-1252 payload.</param>
+        /// <param name="script">The incrementally decoded lines and classification, independent of the source handle.</param>
         /// <param name="file">The source identity used for labels and relative output paths.</param>
-        /// <param name="cancellationToken">Cancellation before parsing and during staged publication.</param>
-        private void ReadScript(byte[] data, string file, CancellationToken cancellationToken)
+        /// <param name="cancellationToken">Cancellation before reporting and during staged publication.</param>
+        private void ReadScript(Gen4ScriptFile script, string file, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var text = Windows1252.GetString(data);
-            var script = Gen4ScriptFile.ParseText(text, Path.GetFileName(file));
 
             if (script.IsEmpty)
             {
                 EmptyScripts++;
             }
-            else if (Gen4ScriptFile.IsScript(text))
+            else if (script.IsRecognizedScript)
             {
                 Scripts++;
             }

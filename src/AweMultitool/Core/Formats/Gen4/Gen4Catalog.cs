@@ -78,29 +78,52 @@ public static class Gen4Catalog
     }
 
     /// <summary>Every <c>.def</c> class description under a root, in path order.</summary>
-    public static IReadOnlyList<string> Defs(string root)
-    {
-        return Files(root, ".def");
-    }
+    /// <param name="root">The installation root to inspect.</param>
+    /// <returns>Matching files in ordinal case-insensitive order.</returns>
+    public static IReadOnlyList<string> Defs(string root) => Defs(root, CancellationToken.None);
+
+    /// <summary>Finds class descriptions without letting an obsolete source finish an entire tree scan.</summary>
+    /// <param name="root">The original installation root, including files directly beneath it.</param>
+    /// <param name="cancellationToken">Cancellation checked before lookup, between entries and after sorting.</param>
+    /// <returns>The original matching paths and ordering, or no paths for a missing uncanceled root.</returns>
+    public static IReadOnlyList<string> Defs(string root, CancellationToken cancellationToken) =>
+        Files(root, ".def", cancellationToken);
 
     /// <summary>Every <c>.txt</c> under a root — a mix of scripts and prose the reader tells apart.</summary>
-    public static IReadOnlyList<string> Scripts(string root)
-    {
-        return Files(root, ".txt");
-    }
+    /// <param name="root">The installation root to inspect.</param>
+    /// <returns>All matching text inputs in ordinal case-insensitive order, without guessing their contents.</returns>
+    public static IReadOnlyList<string> Scripts(string root) => Scripts(root, CancellationToken.None);
 
-    private static string[] Files(string root, string extension)
+    /// <summary>Finds text inputs under the same extension policy while observing the current command lifetime.</summary>
+    /// <param name="root">The original installation root.</param>
+    /// <param name="cancellationToken">Cancellation checked before lookup, between entries and after sorting.</param>
+    /// <returns>The original text paths, including prose and empty files for later classification.</returns>
+    public static IReadOnlyList<string> Scripts(string root, CancellationToken cancellationToken) =>
+        Files(root, ".txt", cancellationToken);
+
+    /// <summary>Applies the existing case-insensitive extension filter without buffering nonmatching paths.</summary>
+    /// <param name="root">The installation whose descendants are searched.</param>
+    /// <param name="extension">The exact suffix matched without case sensitivity.</param>
+    /// <param name="cancellationToken">The caller's lifetime; individual filesystem enumeration calls remain synchronous.</param>
+    /// <returns>Owned matching paths, sorted with the existing comparer.</returns>
+    private static List<string> Files(string root, string extension, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(root);
+        cancellationToken.ThrowIfCancellationRequested();
         if (!Directory.Exists(root))
         {
             return [];
         }
 
-        var files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-            .Where(file => string.Equals(Path.GetExtension(file), extension, StringComparison.OrdinalIgnoreCase))
-            .ToArray();
-        Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+        var files = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.Equals(Path.GetExtension(file), extension, StringComparison.OrdinalIgnoreCase))
+                files.Add(file);
+        }
+        files.Sort(StringComparer.OrdinalIgnoreCase);
+        cancellationToken.ThrowIfCancellationRequested();
         return files;
     }
 }

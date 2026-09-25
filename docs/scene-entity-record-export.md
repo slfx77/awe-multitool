@@ -26,5 +26,22 @@ introduced.
 
 Focused operation cases compare legacy output bytes and exercise cancellation
 and failure after generation begins. Existing scene/entity CLI tests verify the
-original commands and paths. This extraction does not change definition/script
-input buffering or complete GUI metadata-export adoption.
+original commands and paths. GUI metadata-export adoption remains open.
+
+The entity command reads definitions and scripts incrementally from one file
+handle, which closes before reporting or export. Shared's `ByteLineReader`
+supplies LF-delimited byte lines using reads of at most 4 KiB. AWE retains its
+Windows-1252 mapping, lone-CR behavior, duplicate-key resolution, raw script
+lines and command vocabulary. Classification is retained with the parsed script
+instead of decoding and splitting the source a second time.
+
+Existing byte-array and decoded-text reader entry points remain available.
+Stream readers borrow the current position, work without seeking, leave the
+stream open and observe cancellation while reading and parsing. The CLI owns
+and closes its stream. Discovery also receives the command token for definition
+and script files. Individual synchronous filesystem calls cannot be interrupted.
+
+Input scratch space is proportional to the longest line plus the fixed read
+buffer; no complete encoded payload, decoded source string or split-line array
+is needed by the CLI. Parsed records, strings and tokens still scale with the
+document. The reader introduces no new format-specific line-length limit.

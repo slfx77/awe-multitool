@@ -190,12 +190,28 @@ inspected before extraction. Its managed CLI delegates filesystem extraction;
 its emulator-specific zero-fill/raw-sector behavior stays separate. See Shared
 `docs/disc-reading.md` for the source boundaries and outstanding consolidation.
 
-`DiscImageArchiveTests` adds 17 synthetic cases covering cooked/raw Mode 1/Mode 2,
-CUE compatibility, nested directories, malformed records, exact payload tails,
-cancellation, CLI output, overwrite/progress and staged failure behavior. These
-tests and the new Shared pin remain **unbuilt and unrun** at this checkpoint:
-available RAM dropped below the maintained 4 GiB admission threshold. Existing
-archive acceptance below applies only to its recorded earlier source.
+`DiscImageArchiveTests` covers cooked/raw Mode 1/Mode 2, CUE compatibility,
+nested directories, malformed records, exact payload tails, cancellation, CLI
+output, overwrite/progress and staged failure behavior. AWE implementation
+**1fa185e** adopts exact Shared **dacc2315fb48d97e8894c2b38f62da0c73b751e0**.
+Portable Release and **78/78** selected archive/export/timeline cases pass there
+(`SharedDiscAweBuild01` / `SharedDiscAweTests01`, explicit corpus enabled).
+The cancellation assertion's partial-read warning is corrected in **8cbe021**;
+portable Release then passes with 24 warnings and zero errors, and all **17/17**
+disc cases pass (`SharedDiscAweBuild02` / `SharedDiscAweTests02`). These 17 cases
+overlap the original 78; they are not additional unique coverage. Remaining
+portable diagnostics concern existing tests and unavailable vulnerability-feed
+access; none refers to changed disc code or tests.
+
+Windows GUI Release passes at runtime **2024dc8**, with **zero warnings and zero
+errors** (`SharedDiscAweGui02`), after an explicit native-presenter null guard
+corrects the two CS8602 occurrences from `Gui01`. Both GUI builds reuse existing
+restore assets: no project, dependency or lock inputs changed over this slice.
+All checks use the default 4 GiB admission threshold and isolated compilation.
+Receipts reside in canonical Shared `TestOutput/archive-waveform-20260914/`.
+No check remains live. Actual GUI interaction, private disc corpus validation,
+broader optical/CorpusTool adoption and release/platform gates remain open.
+Earlier archive acceptance below remains tied to its own source and payload.
 
 ## Native contents integration acceptance
 

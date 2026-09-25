@@ -105,10 +105,11 @@ public sealed partial class LevelsTab
                 cancellationToken: snapshot.CancellationToken);
             if (CanExportLevelSource(snapshot, revision))
             {
-                var completed = presentation.Operation.Results.LastOrDefault()?.Result;
+                var results = presentation.Operation.Results;
+                var completed = results.Count > 0 ? results[^1].Result : null;
                 ExportResult.SetDocument(CreateLevelExportDetails(snapshot, request, completed?.Summary ?? assembled,
                     completed?.OutputPath, completed?.Triangles, presentation.Operation.ExecutionFailure,
-                    presentation.Operation.CancellationRequested));
+                    presentation.Operation.CancellationRequested), sourceCancellation: snapshot.CancellationToken);
                 PublishLevelExportStatus(status, presentation.Operation);
             }
             presentation.ThrowIfUnreportedFailure();
@@ -181,7 +182,7 @@ public sealed partial class LevelsTab
     private static DocumentText LevelExportTerminal(OperationJobResult<LevelExportRequest, LevelExportResult> result)
     {
         if (result.ExecutionFailure is { } error) return DocumentText.Resource("Levels.Export.Failed", error.Message);
-        var written = result.Results.LastOrDefault()?.Result;
+        var written = result.Results.Count > 0 ? result.Results[^1].Result : null;
         if (written?.OutputPath is { } path)
             return DocumentText.Resource("Levels.Export.Written", path, written.Summary.Warnings.Count);
         if (result.CancellationRequested) return DocumentText.Resource("Levels.Export.Canceled");
@@ -199,7 +200,7 @@ public sealed partial class LevelsTab
             status.SetStatusResource("Levels.Export.Failed", error.Message);
             return;
         }
-        var written = result.Results.LastOrDefault()?.Result;
+        var written = result.Results.Count > 0 ? result.Results[^1].Result : null;
         if (written?.OutputPath is { } path)
         {
             status.SetStatusResource("Levels.Export.Written", path, written.Summary.Warnings.Count);

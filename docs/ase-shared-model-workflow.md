@@ -46,7 +46,18 @@ nested tags do not count. Static sources gain no invented animation. This metada
 does not add a clip clock or change existing key times, and the legacy/native
 appearance paths retain their prior timing.
 
-The subsequent AWE checkpoint **e5e92bb** pins Shared **3e74cb8**, which adds
+AWE runtime checkpoint **8f05ae0** pins Shared **328608f**, adding Hermite and
+explicit-boundary component TBC contracts, actual single/layer sampling, exact
+retention and GLB derivative conversion. Portable/Windows GUI Release builds and
+69 selected existing reader/native/GLB cases pass; six explicit Granny corpus
+cases remain skipped. This is compatibility adoption: ASE/Granny readers do not
+yet produce those new source forms. Receipts are canonical Shared
+`TestOutput/archive-waveform-20260914/SourceCubicAwtBuild01`,
+`SourceCubicAwtTests01` and `SourceCubicWindowsBuild01`. The final builds have no
+new changed-file diagnostics. Native interaction, source-specific endpoint/Squad
+semantics and new corpus/export fidelity remain open.
+
+The preceding AWE checkpoint **e5e92bb** pins Shared **3e74cb8**, which adds
 explicit source channel states and original B-spline controls alongside this
 existing timing contract. This pin preserves compatibility; the ASE and Granny
 readers do not yet produce those new forms. Portable and Windows GUI Release

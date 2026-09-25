@@ -30,6 +30,8 @@ internal sealed class CarveScanResult : IDisposable, IAsyncDisposable
 
     /// <summary>Closes every retained input once; consumers must already have drained admitted exports.</summary>
     /// <exception cref="AggregateException">One or more input releases fail after every owner has been attempted.</exception>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "S3877",
+        Justification = "Every handle is released before cleanup failures are reported to the owning workflow; silently ignoring failed input retirement would hide resource failures.")]
     public void Dispose()
     {
         var owners = Interlocked.Exchange(ref _owners, null);

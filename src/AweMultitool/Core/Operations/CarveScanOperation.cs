@@ -31,9 +31,10 @@ internal sealed class CarveScanOperation : IExecutableOperation<CarveScanRequest
         ArgumentException.ThrowIfNullOrWhiteSpace(request.Input);
         var input = Path.GetFullPath(request.Input);
         var isDirectory = Directory.Exists(input);
-        IEnumerable<string> files = isDirectory ? Directory.EnumerateFiles(input, "*.omt", SearchOption.AllDirectories)
-            : File.Exists(input) ? [input]
-            : throw new FileNotFoundException($"Recovery input was not found: {request.Input}", input);
+        if (!isDirectory && !File.Exists(input))
+            throw new FileNotFoundException($"Recovery input was not found: {request.Input}", input);
+        IEnumerable<string> files = isDirectory
+            ? Directory.EnumerateFiles(input, "*.omt", SearchOption.AllDirectories) : [input];
         var sources = new List<CarveSourceResult>();
         var failures = new List<CarveScanFailure>();
         var owners = new List<FileStream>();
@@ -94,8 +95,11 @@ internal sealed class CarveScanOperation : IExecutableOperation<CarveScanRequest
                 catch (Exception cleanup) { (cleanupFailures ??= []).Add(cleanup); }
             }
             if (cleanupFailures is not null)
+            {
+                cleanupFailures.Insert(0, failure);
                 throw new AggregateException("Recovery scan failed and source cleanup reported additional failures.",
-                    [failure, .. cleanupFailures]);
+                    cleanupFailures);
+            }
             throw;
         }
     }

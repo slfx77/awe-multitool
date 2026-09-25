@@ -136,8 +136,8 @@ public sealed class CarveScanOperationTests
         }
         else
         {
-            result.Dispose();
-            result.Dispose();
+            ((IDisposable)result).Dispose();
+            ((IDisposable)result).Dispose();
         }
 
         Assert.All(handles, handle => Assert.True(handle.IsClosed));
@@ -174,7 +174,8 @@ public sealed class CarveScanOperationTests
         Assert.Equal(wave.Length, asset.Length);
         Assert.False(source.SourceHandle.IsClosed);
         var actual = new byte[wave.Length];
-        Assert.Equal(actual.Length, RandomAccess.Read(source.SourceHandle, actual, asset.Offset));
+        Assert.Equal(actual.Length, await RandomAccess.ReadAsync(source.SourceHandle, actual, asset.Offset,
+            TestContext.Current.CancellationToken));
         Assert.Equal(wave, actual);
         Assert.Equal(existingPaths, Directory.GetFileSystemEntries(directory.Root, "*", SearchOption.AllDirectories)
             .Order(StringComparer.Ordinal).ToArray());

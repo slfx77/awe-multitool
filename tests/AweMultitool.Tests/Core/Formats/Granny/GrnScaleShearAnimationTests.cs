@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text.Json;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Tests.Core.Operations;
 using SharpGLTF.Schema2;
 using Slfx77.Multitool.Core.Models;
 
@@ -94,6 +95,97 @@ public sealed class GrnScaleShearAnimationTests
         Assert.Contains("degree-2", reason);
     }
 
+    /// <summary>Unsupported source matrices remain disclosed while the shared writer preserves the historical RT and skin output.</summary>
+    [Fact]
+    public void VaryingHigherDegreeExportsPreparedChannelsWithExactLimitations()
+    {
+        using var output = new ModelExportTestDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var source = Source(2, Matrix(-1, 0), Matrix(-2, 1), withMotion: true);
+        var document = Document();
+        GrnModelBuilder.AttachSelfAnimation(document, Rest, source, "unsupported");
+        const string limitation = "Granny 1 varying degree-2 scale/shear curve at node 1 is unsupported.";
+        Assert.Equal(limitation, Assert.Single(document.NativePreviewLimitations));
+        var clip = Assert.Single(document.SkeletalAnimations);
+        Assert.Equal(1, clip.Duration);
+        Assert.Empty(clip.MatrixTracks);
+        var tracks = clip.Tracks.ToArray();
+        Assert.Equal(2, tracks.Length);
+        var times = tracks.Select(static track => track.Times.ToArray()).ToArray();
+        var translations = Assert.Single(tracks, static track => track.Translations is not null).Translations!.ToArray();
+        var rotations = Assert.Single(tracks, static track => track.Rotations is not null).Rotations!.ToArray();
+        var nodes = document.Nodes.ToArray();
+        var skin = Assert.Single(document.Skins);
+        var jointNodes = skin.JointNodeIndices.ToArray();
+        var inverseBinds = skin.InverseBindMatrices.ToArray();
+        var primitive = Assert.Single(Assert.Single(document.Meshes).Primitives);
+        var vertices = primitive.Vertices.ToArray();
+        var bindings = primitive.VertexSkin!.ToArray();
+        var payload = source.Body!.OfCode(0x1204).Single().Payload.ToArray();
+        Assert.False(NativeModelPreviewAdmission.TryAdapt(document, out _, out var nativeReason, token));
+        Assert.Equal(limitation, nativeReason);
+        Assert.False(ModelNeutralSceneAdapter.TryAdaptForExport(document, out _, out var exportReason, token));
+        Assert.Equal(limitation, exportReason);
+
+        var legacyDocument = Document(ModelSourceKind.Generic);
+        GrnModelBuilder.AttachSelfAnimation(legacyDocument, Rest, source, "unsupported");
+        var legacy = ModelRoot.ParseGLB(Assert.IsType<byte[]>(GltfModelExporter.BuildGlbBytes(legacyDocument).GlbBytes));
+        var expectedClip = Assert.Single(legacy.LogicalAnimations);
+        Assert.Equal(.5f, expectedClip.Duration);
+        var expectedNode = Assert.Single(legacy.LogicalNodes, static node => node.Name == "bone0");
+        var expectedTranslations = expectedClip.FindTranslationChannel(expectedNode).GetTranslationSampler().GetLinearKeys().ToArray();
+        var expectedRotations = expectedClip.FindRotationChannel(expectedNode).GetRotationSampler().GetLinearKeys().ToArray();
+
+        var browser = GltfModelExporter.BuildGlbBytes(document);
+        var saved = GltfModelExporter.Save(document, output.Root, "limited", token);
+        Assert.Equal(1, browser.Triangles);
+        Assert.Equal(1, saved.Triangles);
+        foreach (var bytes in new[] { Assert.IsType<byte[]>(browser.GlbBytes), File.ReadAllBytes(Assert.IsType<string>(saved.OutputPath)) })
+        {
+            var graph = ModelRoot.ParseGLB(bytes);
+            Assert.Equal("Granny1", graph.Extras!["multitoolSceneSource"]!["format"]!.GetValue<string>());
+            var disclosure = graph.Extras["aweExportLimitations"]!;
+            Assert.Equal(1, disclosure["version"]!.GetValue<int>());
+            Assert.Equal("legacy-prepared-channels", disclosure["policy"]!.GetValue<string>());
+            Assert.False(disclosure["nativeFidelity"]!.GetValue<bool>());
+            Assert.Equal(limitation, Assert.Single(disclosure["limitations"]!.AsArray())!.GetValue<string>());
+            Assert.Null(graph.Extras["aweMatrixAnimations"]);
+            Assert.Null(graph.Extras["multitoolMatrixAnimations"]);
+            Assert.Single(graph.LogicalSkins);
+            var encoded = Assert.Single(Assert.Single(graph.LogicalMeshes).Primitives);
+            Assert.NotNull(encoded.GetVertexAccessor("JOINTS_0"));
+            Assert.NotNull(encoded.GetVertexAccessor("WEIGHTS_0"));
+            var actualClip = Assert.Single(graph.LogicalAnimations);
+            Assert.Equal(expectedClip.Name, actualClip.Name);
+            Assert.Equal(expectedClip.Duration, actualClip.Duration);
+            Assert.Equal(2, actualClip.Channels.Count);
+            var target = Assert.Single(graph.LogicalNodes, static node => node.Name == "bone0");
+            Assert.Equal(expectedTranslations, actualClip.FindTranslationChannel(target).GetTranslationSampler().GetLinearKeys().ToArray());
+            Assert.Equal(expectedRotations, actualClip.FindRotationChannel(target).GetRotationSampler().GetLinearKeys().ToArray());
+        }
+
+        Assert.Null(document.ExtrasJson);
+        Assert.Equal(limitation, Assert.Single(document.NativePreviewLimitations));
+        Assert.Equal(nodes, document.Nodes);
+        Assert.Same(skin, Assert.Single(document.Skins));
+        Assert.Equal(jointNodes, skin.JointNodeIndices);
+        Assert.Equal(inverseBinds, skin.InverseBindMatrices);
+        Assert.Equal(vertices, primitive.Vertices);
+        Assert.Equal(bindings, primitive.VertexSkin);
+        Assert.Same(clip, Assert.Single(document.SkeletalAnimations));
+        Assert.Equal(1, clip.Duration);
+        Assert.Empty(clip.MatrixTracks);
+        Assert.Equal(tracks, clip.Tracks);
+        for (var index = 0; index < tracks.Length; index++) Assert.Equal(times[index], tracks[index].Times);
+        Assert.Equal(translations, Assert.Single(tracks, static track => track.Translations is not null).Translations);
+        Assert.Equal(rotations, Assert.Single(tracks, static track => track.Rotations is not null).Rotations);
+        Assert.Equal(payload, source.Body!.OfCode(0x1204).Single().Payload.ToArray());
+        Assert.False(NativeModelPreviewAdmission.TryAdapt(document, out _, out nativeReason, token));
+        Assert.Equal(limitation, nativeReason);
+        Assert.False(ModelNeutralSceneAdapter.TryAdaptForExport(document, out _, out exportReason, token));
+        Assert.Equal(limitation, exportReason);
+    }
+
     /// <summary>Creates a signed affine scale/shear control in the source's row-vector convention.</summary>
     /// <param name="scale">The reflected X scale.</param>
     /// <param name="shear">The X displacement contributed by Y.</param>
@@ -105,23 +197,36 @@ public sealed class GrnScaleShearAnimationTests
         return result;
     }
 
-    /// <summary>Encodes one actual-layout 1204 track with a position, quaternion and two full scale controls.</summary>
+    /// <summary>Encodes one actual-layout 1204 track with independent RT and full scale controls.</summary>
     /// <param name="degree">The scale degree header word.</param>
     /// <param name="first">The first raw scale/shear matrix.</param>
     /// <param name="last">The final raw scale/shear matrix.</param>
+    /// <param name="withMotion">Whether RT channels include a second moving key at half the scale channel's duration.</param>
     /// <returns>A semantic file whose track payload is consumed by the production decoder.</returns>
-    internal static GrannyFile Source(uint degree, Matrix4x4 first, Matrix4x4 last)
+    internal static GrannyFile Source(uint degree, Matrix4x4 first, Matrix4x4 last, bool withMotion = false)
     {
-        var payload = new byte[checked((int)GrnAnimation.TrackPayloadLength(1, 1, 2))];
+        var rtCount = withMotion ? 2u : 1u;
+        var payload = new byte[checked((int)GrnAnimation.TrackPayloadLength(rtCount, rtCount, 2))];
         BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(5 * 4), degree);
-        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(6 * 4), 1);
-        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(7 * 4), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(6 * 4), rtCount);
+        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(7 * 4), rtCount);
         BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(8 * 4), 2);
-        BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(52 + 3 * 4), 1);
-        // Position is zero; quaternion follows the four knot floats and one position.
-        BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(52 + 16 + 12 + 12), 1);
-        WriteMatrix(payload.AsSpan(52 + 16 + 12 + 16), first);
-        WriteMatrix(payload.AsSpan(52 + 16 + 12 + 16 + 36), last);
+        var count = (int)rtCount;
+        BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(52 + (2 * count + 1) * 4), 1);
+        var positionOffset = 52 + (2 * count + 2) * 4;
+        var rotationOffset = positionOffset + count * 12;
+        BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(rotationOffset + 12), 1);
+        if (withMotion)
+        {
+            BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(52 + 4), .5f);
+            BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(52 + (count + 1) * 4), .5f);
+            BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(positionOffset + 12), 2);
+            BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(rotationOffset + 16 + 8), MathF.Sqrt(.5f));
+            BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(rotationOffset + 16 + 12), MathF.Sqrt(.5f));
+        }
+        var scaleOffset = rotationOffset + count * 16;
+        WriteMatrix(payload.AsSpan(scaleOffset), first);
+        WriteMatrix(payload.AsSpan(scaleOffset + 36), last);
         return new GrannyFile
         {
             Name = "scale.grn",
@@ -145,10 +250,11 @@ public sealed class GrnScaleShearAnimationTests
     }
 
     /// <summary>Creates a TRS parent, raw child skin joint and a separately rooted skinned triangle.</summary>
+    /// <param name="kind">The production producer identity, or Generic to exercise the retained writer as an oracle.</param>
     /// <returns>A complete unlit Granny model with identity bind transforms.</returns>
-    private static LegacyModelDocument Document()
+    private static LegacyModelDocument Document(ModelSourceKind kind = ModelSourceKind.Granny1)
     {
-        var document = new LegacyModelDocument { Name = "scale", SourceKind = ModelSourceKind.Granny1 };
+        var document = new LegacyModelDocument { Name = "scale", SourceKind = kind };
         document.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         var parent = new ModelNode { Name = "bone0", LocalTrs = Rest[0] };
         parent.ChildNodeIndices.Add(1);

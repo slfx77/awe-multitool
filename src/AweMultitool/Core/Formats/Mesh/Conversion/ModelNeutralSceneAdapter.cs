@@ -70,12 +70,15 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="unsupportedReason">A capability that requires an explicit remaining compatibility path.</param>
     /// <param name="cancellationToken">Cancellation during export normalization.</param>
     /// <param name="retainLegacyClipOrder">Whether projected browser skins retain toolkit clip ordering and standard durations.</param>
+    /// <param name="discloseNativeLimitations">Whether historical prepared export may retain partial channels while recording
+    /// every producer limitation. This does not admit the original source for native rendering.</param>
     /// <returns>Whether every export behavior can be represented.</returns>
     internal static bool TryAdaptForExport(LegacyModelDocument document, bool preserveAnimationIdentity,
         [NotNullWhen(true)] out ModelDocument? scene, out string? unsupportedReason, CancellationToken cancellationToken,
-        bool retainLegacyClipOrder = false) =>
+        bool retainLegacyClipOrder = false, bool discloseNativeLimitations = false) =>
         TryAdapt(document, out scene, out unsupportedReason, includePresentation: true,
-            requireNativePresentation: false, prepareForExport: true, preserveAnimationIdentity, cancellationToken, retainLegacyClipOrder);
+            requireNativePresentation: false, prepareForExport: true, preserveAnimationIdentity, cancellationToken,
+            retainLegacyClipOrder, discloseNativeLimitations: discloseNativeLimitations);
 
     /// <summary>Shares geometry, material and animation conversion between the existing exporter and native presentation.</summary>
     /// <param name="document">The source whose buffers are copied.</param>
@@ -88,11 +91,12 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="preserveAnimationIdentity">Whether native generated files bypass historical name-based animation merging.</param>
     /// <param name="retainLegacyClipOrder">Whether browser projection retains the legacy toolkit's clip emission policy.</param>
     /// <param name="nativeSceneIndex">The scene whose roots must satisfy native presentation when required.</param>
+    /// <param name="discloseNativeLimitations">Whether to retain the prepared export's explicit partial-fidelity provenance.</param>
     /// <returns>Whether every admitted source behavior was represented.</returns>
     private static bool TryAdapt(LegacyModelDocument document, [NotNullWhen(true)] out ModelDocument? scene,
         out string? unsupportedReason, bool includePresentation, bool requireNativePresentation, bool prepareForExport,
         bool preserveAnimationIdentity, CancellationToken cancellationToken, bool retainLegacyClipOrder = false,
-        int nativeSceneIndex = 0)
+        int nativeSceneIndex = 0, bool discloseNativeLimitations = false)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
@@ -118,7 +122,7 @@ internal static class ModelNeutralSceneAdapter
             }
             document = AweExportTextures.Prepare(recovered, cancellationToken);
         }
-        unsupportedReason = UnsupportedReason(document, includePresentation, cancellationToken);
+        unsupportedReason = UnsupportedReason(document, includePresentation, discloseNativeLimitations, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (unsupportedReason is not null) return false;
 
@@ -174,7 +178,7 @@ internal static class ModelNeutralSceneAdapter
         }
         var candidate = new ModelDocument(SourceFormat(document.SourceKind), document.Name, scenes, nodes, meshes,
             materials, images, samplers, animations, sourceIdentity: document.SourceIdentity, skins: skins,
-            extrasJson: DocumentExtras(document), diagnostics: document.Diagnostics);
+            extrasJson: DocumentExtras(document, discloseNativeLimitations, cancellationToken), diagnostics: document.Diagnostics);
         if (prepareForExport) candidate = AweExportSceneUnion.Prepare(candidate, document.Scenes.Count == 0, cancellationToken);
         SceneValidation.Validate(candidate, cancellationToken);
         if (requireNativePresentation)
@@ -200,11 +204,15 @@ internal static class ModelNeutralSceneAdapter
 
     /// <summary>Combines source provenance with the separately selected animation identity.</summary>
     /// <param name="document">The model whose object-shaped metadata is copied.</param>
+    /// <param name="discloseNativeLimitations">Whether to preserve producer limitations for historical prepared export.</param>
+    /// <param name="cancellationToken">Cancellation while recording ordered limitations.</param>
     /// <returns>Owned JSON metadata, or null when the model declares none.</returns>
     /// <exception cref="InvalidDataException">Source metadata is not an object or collides with the animation identity.</exception>
-    private static string? DocumentExtras(LegacyModelDocument document)
+    private static string? DocumentExtras(LegacyModelDocument document, bool discloseNativeLimitations,
+        CancellationToken cancellationToken)
     {
-        if (document.ExtrasJson is null && document.AnimationSourceIdentity is null) return null;
+        if (document.ExtrasJson is null && document.AnimationSourceIdentity is null &&
+            (!discloseNativeLimitations || document.NativePreviewLimitations.Count == 0)) return null;
         var extras = document.ExtrasJson is { } json
             ? JsonNode.Parse(json) as JsonObject ?? throw new InvalidDataException("Model source metadata must be an object.")
             : new JsonObject();
@@ -214,18 +222,27 @@ internal static class ModelNeutralSceneAdapter
                 throw new InvalidDataException("Source metadata already declares an animation source.");
             extras.Add("aweAnimationSource", animationSource);
         }
+        if (discloseNativeLimitations)
+            AweExportLimitations.Record(extras, document.NativePreviewLimitations, cancellationToken);
         return SceneJson.Serialize(extras);
     }
 
     /// <summary>Identifies unsupported semantics before any source arrays are copied or discarded.</summary>
-    private static string? UnsupportedReason(LegacyModelDocument document, bool includePresentation, CancellationToken cancellationToken)
+    /// <param name="document">The original or explicitly prepared model.</param>
+    /// <param name="includePresentation">Whether typed effects must survive conversion.</param>
+    /// <param name="discloseNativeLimitations">Whether prepared export records existing partial-channel limitations.</param>
+    /// <param name="cancellationToken">Cancellation during proportional source scans.</param>
+    /// <returns>The first unsupported behavior, or null when the selected representation is available.</returns>
+    private static string? UnsupportedReason(LegacyModelDocument document, bool includePresentation,
+        bool discloseNativeLimitations, CancellationToken cancellationToken)
     {
         if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Granny1 or ModelSourceKind.Granny2 or ModelSourceKind.Omt))
             return "The document has no supported explicit model producer.";
         if (document.SourceKind == ModelSourceKind.Omt && document.Meshes.Any(mesh => mesh.Primitives.Any(primitive =>
                 primitive.MaterialIndex != -1 && (uint)primitive.MaterialIndex >= (uint)document.Materials.Count)))
             return "Only explicitly included OMT collision geometry may use a missing-material fallback.";
-        if (document.NativePreviewLimitations.Count > 0) return string.Join("; ", document.NativePreviewLimitations);
+        if (!discloseNativeLimitations && document.NativePreviewLimitations.Count > 0)
+            return string.Join("; ", document.NativePreviewLimitations);
         if (document.SourceKind == ModelSourceKind.Ase && (document.Skins.Count > 0 || document.SkeletalAnimations.Count > 0))
             return "Skins and skeletal/native matrix animation retain the native writer.";
         if (document.SourceKind == ModelSourceKind.Ase &&

@@ -381,7 +381,8 @@ public static class GltfModelExporter
         presentationSource = document;
         return ModelNeutralSceneAdapter.TryAdaptForExport(document,
             !retainBrowserProjection && intent == GltfExportIntent.Viewer, out scene, out _, cancellationToken,
-            retainLegacyClipOrder: legacyProjection);
+            retainLegacyClipOrder: legacyProjection || (legacyOutput && document.NativePreviewLimitations.Count > 0),
+            discloseNativeLimitations: true);
     }
 
     /// <summary>

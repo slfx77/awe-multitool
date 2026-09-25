@@ -34,8 +34,8 @@ public sealed class ScriptTableTsvOperationTests : IDisposable
             "nested/duplicate.sbt\tScript\t3\tsay \"café\"\nnext\n" +
             "nested/duplicate.sbt\tDialogue\t8\tspeaker Hello\r\nworld\n";
         Assert.Equal(Encoding.UTF8.GetBytes(expected), await File.ReadAllBytesAsync(output, token));
-        Assert.Equal(ScriptTableExport.TsvHeader + ScriptTableExport.TsvRows(first, "nested/duplicate.sbt") +
-            ScriptTableExport.TsvRows(second, "nested/duplicate.sbt"), expected);
+        Assert.Equal(expected, ScriptTableExport.TsvHeader + ScriptTableExport.TsvRows(first, "nested/duplicate.sbt") +
+            ScriptTableExport.TsvRows(second, "nested/duplicate.sbt"));
     }
 
     /// <summary>An empty captured plan retains the CLI's valid header-only merged output.</summary>

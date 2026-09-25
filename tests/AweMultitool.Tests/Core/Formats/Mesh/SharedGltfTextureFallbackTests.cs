@@ -76,8 +76,8 @@ public sealed class SharedGltfTextureFallbackTests
     {
         var source = Effects(ModelSourceKind.Omt);
         source.Materials.Add(source.Materials[0]);
-        source.Materials.Add(new RenderMaterial { TextureIndex = -1 });
-        source.Materials.Add(new RenderMaterial { TextureIndex = 3 });
+        source.Materials.Add(new RenderMaterial { Name = "negative-index", TextureIndex = -1 });
+        source.Materials.Add(new RenderMaterial { Name = "past-end", TextureIndex = 3 });
         var projection = AweExportTextures.Prepare(source, TestContext.Current.CancellationToken);
         Assert.Same(projection.Materials[0], projection.Materials[3]);
         Assert.NotSame(source.Materials[0], projection.Materials[0]);

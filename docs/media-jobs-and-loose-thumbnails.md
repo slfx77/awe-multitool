@@ -105,10 +105,10 @@ increment. Shared's scoped portable checks pass 79 Core and 129 Media cases at
 implementation `5f5bcb3`. Native runtime continuation is being checked separately;
 these results alone do not complete playback or application migration acceptance.
 
-### Native continuation and pending Shared candidate
+### Historical native continuation — Shared `443fb32`
 
-Canonical Shared `443fb32` is a pending candidate; AWE still pins `9adba9c`
-(runtime `137f737`). It adds a backend-aware native video-disable guard and
+At this historical checkpoint, Shared `443fb32` was not yet adopted; AWE pinned
+`9adba9c` (runtime `137f737`). It added a backend-aware native video-disable guard and
 asynchronous player retirement that retains inputs until native close succeeds.
 The unsupported native video None action is disabled before changing any track
 or retiring its waveform; alternate-video switching and decoded omission remain.
@@ -120,7 +120,7 @@ Shared Core Release and **81/81** focused cases pass at `443fb32`
 (`TrackFallbackGalleryBuild06`), with no changed-file diagnostics. This does not
 supersede the earlier AWE consumer build or verify the pending candidate in AWE.
 
-**Native acceptance remains failed.** `TrackFallbackNative01/02` stopped on
+**Native acceptance failed at this checkpoint.** `TrackFallbackNative01/02` stopped on
 Windows rejecting video deselection before fallback. The corrected probe retains
 selected French audio plus alternate video, verifies refusal without mutation,
 and keeps the same waveform/position expectations. Runs `03` through `06` reached
@@ -131,24 +131,37 @@ second rapid video-track change, before fallback starts. Progress logs and manag
 stacks preserve those distinctions. None counts as successful recovery or GUI
 acceptance, and the codec failure injection remains explicitly synthetic.
 
-Resolve the native multitrack stall and rerun the existing assertions before
-adopting this Shared candidate. Broader A/V synchronization, game-corpus fidelity,
-interactive consumer checks and all remaining migration/release gates stay open.
+These failures required the subsequent native retirement repair below. Broader
+A/V synchronization, game-corpus fidelity and migration/release gates remain open.
 
-### Pending native retirement continuation — September 25
+### Adopted native retirement repair — September 25
 
-AWE runtime `137f737` still pins Shared `9adba9c`. Canonical Shared candidate
-`98a23ec` adds request draining before native closure (runtime `f22fb0e`), explicit
-Windows H.264 profile admission, and a later custom-source detachment step.
-Policy and probe-gate checks pass **68/68** and **5/5** at `6bf4ff5`; Gallery Release
-also passes there. Shared `TrackFallbackNative10` passed **56** actual native and
-fallback checks at `f22fb0e`, with source ownership and normal window shutdown.
+AWE **c27a6ff** adopts exact Shared **c35bceb**, runtime **98a23ec**. The shared
+session drains accepted custom sample requests, detaches the drained decoded
+source, closes the retired player, and only then releases input/decoder owners.
+Windows-first H.264 profile admission and the selected-track fallback retain
+source geometry, language identity, paused position and independent waveforms.
 
-Those scoped successes do not complete adoption: a corrected fault-injection
-probe at `6bf4ff5` still times out retiring the audio-only bridge before its next
-track replacement. The `98a23ec` closure candidate has not compiled yet because
-`TrackFallbackGalleryBuild10` could not enter the unchanged 4 GiB memory gate.
-No AWE source, pin, or GUI build is claimed for that candidate. Resume native
-closure acceptance, then deliberately adopt and build the application and run
-its actual Audio/Archive media probes. Canonical `WORKING-STATE.md` retains exact
-receipts, the successful run, and the unresolved failures separately.
+Shared Gallery Release passes at `c35bceb` (`TrackFallbackGalleryBuild11`).
+`TrackFallbackNative13` and `Native14` each pass the same **56** checks on that
+payload, including the corrected replacement-seek gate, rapid audio-only
+replacement, pane departure, cancellation and normal window/input retirement.
+Selected-track codec failure is deliberately injected; Windows opening and
+FFmpeg decoding are real. The small-frame profile case exercises production
+admission without changing the fixture. Prior `Native12` timeout and `GalleryBuild10`
+admission failure remain historical receipts, not current acceptance results.
+
+The actual application passes Release GUI build `TrackFallbackAweGuiBuild01`
+(**35** existing warnings, zero errors), Audio `TrackFallbackAweWaveform01`
+(**17** checks) and Archive `TrackFallbackAweArchive01` (**8** checks).
+Audio verifies cold/warm waveform caching, native clock progress, navigation
+stop/reset and prepared-input release. Archive verifies native/FFmpeg posters,
+metadata, no tile autoplay and source/window retirement; it is not an interactive
+Archive playback or A/V synchronization measurement. Both application runs exit
+normally with no forced termination, against the built `c27a6ff / c35bceb` payload.
+All checks retain the default 4 GiB admission gate and existing external fixtures.
+
+Portable policy **68/68** and probe-gate **5/5** results remain scoped to `6bf4ff5`;
+the later runtime change was native closure only. Receipts are in canonical Shared
+`TestOutput/archive-waveform-20260914/`. These checks complete this adoption slice,
+not full media fidelity, private-corpus coverage or application/release readiness.

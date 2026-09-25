@@ -110,13 +110,27 @@ into other viewers remains separate integration work. Typed native source payloa
 are not a lossless GLB archive; this output retains the supported presentation and
 its explicit appearance/animation metadata.
 
-Implementation checkpoint: **5d0c12c3211138bfe9aa221609b8ceaff719a1e3**, unchanged
-Shared pin **c35bceb4fdce9ec4a8c0217fd81117436e11aebd**. The main checkout contains
-all source and tests; no submodule source was edited.
+Implementation **5d0c12c3211138bfe9aa221609b8ceaff719a1e3**; latest code/test
+checkpoint **e8f6e6d1f26dad5eb2bf1d27fdb596412df01cd3**, unchanged Shared pin
+**c35bceb4fdce9ec4a8c0217fd81117436e11aebd**. All implementation and test changes
+are committed in the main AWE checkout. No submodule source was edited.
 
-`LevelComposedAwtBuild01` timed out at the maintained **4 GiB** admission gate
-before compilation started. It reports no compiler or test result. Portable
-compilation, the focused operation/CLI/preparation/timeline tests (including the
-available Level 3c corpus), and Windows GUI compilation are pending. The older
-passing receipts above do not establish this new mode. Native GUI interaction,
-full effect/engine fidelity and release/platform checks remain separate gates.
+Portable Release `LevelComposedAwtBuild03` passes at **b71bb85**, with **25 existing
+warnings**, zero errors and no changed-file diagnostics. The initial admitted
+build exposed two test API mistakes (vertex argument order and node child-property
+name) and an overload-order warning; these were corrected before that passing
+build. `LevelComposedAwtTests01` passes **75/78**, zero skips, with explicit corpus
+cases enabled. The remaining three failures were new fixture assumptions: a
+matrix mode outside the retained AWE alias protocol, and an assertion requiring
+multiple animated Granny actors in the staged Level 3c population. The corrected
+fixtures use the supported NextKey mode and still require actual animated actors,
+then compare every exported clip, target, skin binding and influence. Existing
+regression assertions were not weakened.
+
+Those fixture corrections are **not yet verified**. `LevelComposedAwtBuild04`
+timed out at the **4 GiB** admission gate before compilation; the initial `Build01`
+did likewise. The next steps are the portable build, rerunning
+`AweGltfTimelineMetadataTests` / `LevelComposedExportTests` with explicit corpus
+cases enabled, and the Windows GUI build. Native GUI interaction, full
+effect/engine fidelity and release/platform checks remain separate gates.
+All receipts are under canonical Shared's `TestOutput/archive-waveform-20260914/`.

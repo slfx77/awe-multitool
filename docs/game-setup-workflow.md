@@ -38,7 +38,26 @@ preserved. Two deliberate behavior improvements apply to both frontends:
 cancellation is observed between files, and completed support-file results remain
 visible if a later file in the same group fails.
 
-Implementation is awaiting focused synthetic operation/CLI tests and portable and
-Windows Release builds. Actual native interaction, keyboard/localization, input
-selection and shutdown behavior remain separate acceptance work. Implementation
-checks do not operate on an installed game.
+Implemented at `fa58e03`, with test cleanup at `6b66823` and native presentation
+fixes through `c19c72f`. The Shared pin remains
+`9aefa5d3112c469d885a2f9b9a6b822c50418027`.
+
+Verified September 25, 2026:
+
+- All 36 setup, existing installer, CLI and capability-report cases pass at
+  `fa58e03`. The 14 new operation/CLI cases pass again at `6b66823` after fixture
+  cleanup; no cases failed or skipped.
+- Portable Release passes at `6b66823` with 25 existing warnings and no errors.
+- Windows GUI Release passes at `c19c72f` with 13 existing warnings, no errors
+  and no new source diagnostics.
+
+Canonical Shared receipts under `TestOutput/archive-waveform-20260914/` are
+`GameSetupAwtBuild02`, `GameSetupAwtTests01`, `GameSetupAwtTests02`, and
+`GameSetupWindowsBuild04`. Earlier receipts retain the corrected test analyzer,
+native input-group XAML and redundant null-forgiving findings. Checks used locked
+restore, isolated one-node compilation and default 4 GiB build admission.
+
+Actual native interaction, keyboard/localization, input selection and shutdown
+behavior remain separate acceptance work. Tests modify isolated temporary copies,
+not installed games. This increment does not complete the wider migration or
+release gates.

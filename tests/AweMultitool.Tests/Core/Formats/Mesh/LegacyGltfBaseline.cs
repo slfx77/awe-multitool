@@ -1,7 +1,9 @@
+using System.Collections;
+using System.Globalization;
+using System.Reflection;
 using System.Security.Cryptography;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
+using System.Text;
+using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using SharpGLTF.Schema2;
 
@@ -11,7 +13,6 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 internal static class LegacyGltfBaseline
 {
     private const string CaptureDirectoryVariable = "AWE_CAPTURE_LEGACY_GLTF_BASELINES";
-    private static readonly JsonSerializerOptions FingerprintOptions = CreateFingerprintOptions();
     private static readonly object CaptureLock = new();
 
     /// <summary>Identifies an exact prepared fixture and route without running the current writer for its expected output.</summary>
@@ -28,12 +29,12 @@ internal static class LegacyGltfBaseline
     {
         var token = TestContext.Current.CancellationToken;
         token.ThrowIfCancellationRequested();
-        var fingerprint = JsonSerializer.SerializeToUtf8Bytes(new
+        var fingerprint = Encoding.UTF8.GetBytes(new JsonObject
         {
-            Document = source,
-            source.RequiresLegacyBindExport,
-            Disk = disk
-        }, FingerprintOptions);
+            ["Disk"] = disk,
+            ["Document"] = Snapshot(source, token),
+            ["RequiresLegacyBindExport"] = source.RequiresLegacyBindExport
+        }.ToJsonString());
         var filename = Convert.ToHexStringLower(SHA256.HashData(fingerprint)) + ".glb";
         var captureDirectory = Environment.GetEnvironmentVariable(CaptureDirectoryVariable);
         if (string.IsNullOrEmpty(captureDirectory))
@@ -59,24 +60,62 @@ internal static class LegacyGltfBaseline
         return bytes;
     }
 
-    /// <summary>Includes numeric fields and named nonfinite values, sorting object members while preserving list order.</summary>
-    /// <returns>The deterministic serialization policy for fixture identities.</returns>
-    private static JsonSerializerOptions CreateFingerprintOptions()
+    /// <summary>Visits actual values only, retaining floating-point bits and list order without inspecting unused element types.</summary>
+    /// <param name="value">A value in the acyclic prepared fixture.</param>
+    /// <param name="token">Cancels traversal between values.</param>
+    /// <returns>Owned JSON with public readable properties and fields in ordinal name order.</returns>
+    private static JsonNode? Snapshot(object? value, CancellationToken token)
     {
-        var resolver = new DefaultJsonTypeInfoResolver();
-        resolver.Modifiers.Add(static type =>
+        token.ThrowIfCancellationRequested();
+        switch (value)
         {
-            if (type.Kind != JsonTypeInfoKind.Object) return;
-            var properties = type.Properties.Where(static property => !property.PropertyType.IsByRefLike)
-                .OrderBy(static property => property.Name, StringComparer.Ordinal).ToArray();
-            type.Properties.Clear();
-            foreach (var property in properties) type.Properties.Add(property);
-        });
-        return new JsonSerializerOptions
+            case null: return null;
+            case string text: return JsonValue.Create(text);
+            case char character: return JsonValue.Create(character.ToString());
+            case bool boolean: return JsonValue.Create(boolean);
+            case byte number: return JsonValue.Create(number);
+            case sbyte number: return JsonValue.Create(number);
+            case short number: return JsonValue.Create(number);
+            case ushort number: return JsonValue.Create(number);
+            case int number: return JsonValue.Create(number);
+            case uint number: return JsonValue.Create(number);
+            case long number: return JsonValue.Create(number);
+            case ulong number: return JsonValue.Create(number);
+            case decimal number: return JsonValue.Create(number);
+            case float number:
+                return new JsonObject
+                {
+                    ["float32Bits"] = BitConverter.SingleToUInt32Bits(number).ToString("X8", CultureInfo.InvariantCulture)
+                };
+            case double number:
+                return new JsonObject
+                {
+                    ["float64Bits"] = BitConverter.DoubleToUInt64Bits(number).ToString("X16", CultureInfo.InvariantCulture)
+                };
+            case Enum enumeration: return JsonValue.Create(enumeration.ToString());
+            case byte[] bytes: return JsonValue.Create(Convert.ToBase64String(bytes));
+            case ReadOnlyMemory<byte> bytes: return JsonValue.Create(Convert.ToBase64String(bytes.Span));
+            case Memory<byte> bytes: return JsonValue.Create(Convert.ToBase64String(bytes.Span));
+            case IEnumerable values:
+                var array = new JsonArray();
+                foreach (var item in values) array.Add(Snapshot(item, token));
+                return array;
+        }
+
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
+        var type = value.GetType();
+        var members = type.GetProperties(flags)
+            .Where(static property => property.GetMethod?.IsPublic == true &&
+                property.GetIndexParameters().Length == 0 && !property.PropertyType.IsByRefLike && !property.PropertyType.IsByRef)
+            .Select(property => (property.Name, Value: property.GetValue(value)))
+            .Concat(type.GetFields(flags).Where(static field => !field.FieldType.IsByRefLike && !field.FieldType.IsByRef)
+                .Select(field => (field.Name, Value: field.GetValue(value))))
+            .OrderBy(static member => member.Name, StringComparer.Ordinal);
+        var result = new JsonObject();
+        foreach (var member in members)
         {
-            IncludeFields = true,
-            NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
-            TypeInfoResolver = resolver
-        };
+            result.Add(member.Name, Snapshot(member.Value, token));
+        }
+        return result;
     }
 }

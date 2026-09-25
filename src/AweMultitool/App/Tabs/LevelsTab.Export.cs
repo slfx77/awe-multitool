@@ -263,11 +263,12 @@ public sealed partial class LevelsTab
         }
         if (error is not null)
             sections.Add(new DocumentSection(DocumentText.Resource("Levels.Export.Error"), [], [DocumentText.Raw(error.Message)]));
+        var noteKey = request.PreserveScene ? "Levels.Export.PreserveSceneHelp" : "Levels.Export.Interchange";
+        if (canceled) noteKey = "Levels.Export.Canceled";
         return new StructuredDocument(new InspectionDomain(snapshot, snapshot.Generation, request,
                 typeof(LevelExportOperation), request, 0), DocumentText.Resource("Levels.Export.Result"),
             facts: facts, sections: sections,
-            note: DocumentText.Resource(canceled ? "Levels.Export.Canceled" :
-                request.PreserveScene ? "Levels.Export.PreserveSceneHelp" : "Levels.Export.Interchange"));
+            note: DocumentText.Resource(noteKey));
     }
 
     /// <summary>Creates one display-only localized field while retaining raw source values unchanged.</summary>

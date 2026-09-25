@@ -46,6 +46,16 @@ nested tags do not count. Static sources gain no invented animation. This metada
 does not add a clip clock or change existing key times, and the legacy/native
 appearance paths retain their prior timing.
 
+The subsequent AWE checkpoint **e5e92bb** pins Shared **3e74cb8**, which adds
+explicit source channel states and original B-spline controls alongside this
+existing timing contract. This pin preserves compatibility; the ASE and Granny
+readers do not yet produce those new forms. Portable and Windows GUI Release
+builds pass, as do 69 selected reader/native/GLB cases; six explicit Granny corpus
+cases were skipped. Receipts are canonical Shared
+`TestOutput/archive-waveform-20260914/AnimationSourceAwtBuild01`,
+`AnimationSourceAwtTests01` and `AnimationSourceWindowsBuild01`. No interactive
+GUI or new corpus acceptance is claimed, and curve/export integration remains open.
+
 The shared GLB writer retains this timing in source-indexed
 `extras.multitoolAnimationMetadata`; it reports Metadata fidelity rather than
 claiming that standard GLB playback uses FPS. The same Shared contract can retain

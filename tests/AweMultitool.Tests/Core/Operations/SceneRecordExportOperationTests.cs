@@ -138,7 +138,7 @@ public sealed class SceneRecordExportOperationTests
         var destination = Path.Combine(directory.Root, "scene.json");
         var request = new SceneRecordExportRequest(scene, destination, asJson: true);
         using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
 
         Assert.ThrowsAny<OperationCanceledException>(() => SceneRecordExportOperation.Execute(request, cancellation.Token));
         Assert.False(Directory.Exists(directory.Root));

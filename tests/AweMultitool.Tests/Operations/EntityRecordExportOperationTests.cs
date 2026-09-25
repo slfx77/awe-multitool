@@ -212,7 +212,7 @@ public sealed class EntityRecordExportOperationTests
             get
             {
                 if (index == 0) return first;
-                if (index != 1) throw new ArgumentOutOfRangeException(nameof(index));
+                ArgumentOutOfRangeException.ThrowIfNotEqual(index, 1);
                 InterruptionReached = true;
                 interrupt();
                 return first;

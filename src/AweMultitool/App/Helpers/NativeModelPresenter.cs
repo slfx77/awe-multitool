@@ -243,6 +243,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         int sceneIndex, BrowserSnapshot? snapshot, NativeCaptureCommand? captureCommand, MapCoordinateSpace? mapCoordinates) =>
         new(scene, bounds, document, NativeModelPreviewAdmission.Frame, sceneIndex)
         {
+            ResolveVisualWalls = true,
             CreateCaptureCommand = captureCommand is null ? null : captureCommand.Format,
             MapCoordinates = mapCoordinates,
             PrepareSceneAsync = async (index, token) =>
@@ -290,6 +291,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         });
         return new NativeScenePresentation(scene, bounds, scene, NativeModelPreviewAdmission.Frame, sceneIndex)
         {
+            ResolveVisualWalls = true,
             CreateCaptureCommand = captureCommand.Format,
             MapCoordinates = mapCoordinates,
             AnimationTimeline = animationTimeline,

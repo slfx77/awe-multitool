@@ -297,7 +297,9 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         _sourceCancellation = cancellationToken;
         _containerJob.Cancel();
         _previewJob.Cancel();
+#pragma warning disable S6966 // Drain before source release without yielding within the UI's source-reset boundary.
         _thumbnails?.ClearSession();
+#pragma warning restore S6966
         RetireSource();
         _sources.Clear();
         _catalogue = [];

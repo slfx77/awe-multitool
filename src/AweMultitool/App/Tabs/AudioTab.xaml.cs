@@ -597,7 +597,10 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             finally { _recoverySlot.Release(); }
         }
         catch (OperationCanceledException) when (cancellation?.IsCancellationRequested == true ||
-            snapshot is null || !IsCurrentRecovery(group, generation, revision, snapshot)) { }
+            snapshot is null || !IsCurrentRecovery(group, generation, revision, snapshot))
+        {
+            // Canceled or replaced recovery requests must not publish a failure to the current pane.
+        }
         catch (Exception ex)
         {
             if (snapshot is not null && IsCurrentRecovery(group, generation, revision, snapshot))
@@ -632,7 +635,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     /// <param name="cancellationToken">Cancellation from its source and expansion lifetime.</param>
     /// <returns>Nonduplicate, nonsilent recovered occurrences, retaining those found before an unreadable section.</returns>
     /// <exception cref="OperationCanceledException">The request was canceled before publication.</exception>
-    private static IReadOnlyList<AudioRef> RecoverReferences(AudioSource source, CancellationToken cancellationToken)
+    private static List<AudioRef> RecoverReferences(AudioSource source, CancellationToken cancellationToken)
     {
         List<AudioRef> references = [];
         try

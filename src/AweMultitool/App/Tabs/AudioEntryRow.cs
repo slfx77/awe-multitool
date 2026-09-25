@@ -18,9 +18,15 @@ internal sealed class AudioEntryRow : ThumbnailTile
     {
         Reference = reference;
         _catalog = catalog;
-        DisplayName = reference.Origin == AudioOrigin.LooseFile
-            ? Path.GetFileName(reference.RelativePath.Length > 0 ? reference.RelativePath : reference.SourcePath)
-            : reference.Name;
+        if (reference.Origin == AudioOrigin.LooseFile)
+        {
+            var path = reference.RelativePath.Length > 0 ? reference.RelativePath : reference.SourcePath;
+            DisplayName = Path.GetFileName(path);
+        }
+        else
+        {
+            DisplayName = reference.Name;
+        }
     }
 
     /// <summary>The retained occurrence used by the existing preview and export workflows.</summary>
@@ -33,10 +39,15 @@ internal sealed class AudioEntryRow : ThumbnailTile
     public override string Caption => Reference.Info?.DisplayDuration is { } duration
         ? FormatDuration(duration) : _catalog.GetString("AudioBrowser.DurationUnknown");
     /// <summary>Retains the original list's format and loop information in the wider native row.</summary>
-    public override string ListCaption => Reference.Info is not { } info
-        ? _catalog.GetString("AudioBrowser.HeaderUnreadable")
-        : _catalog.Format("AudioBrowser.ListCaption", FormatDescription(info.Format), DurationDetails,
-            info.LoopCount > 0 ? _catalog.GetString("AudioBrowser.HasLoops") : string.Empty);
+    public override string ListCaption
+    {
+        get
+        {
+            if (Reference.Info is not { } info) return _catalog.GetString("AudioBrowser.HeaderUnreadable");
+            return _catalog.Format("AudioBrowser.ListCaption", FormatDescription(info.Format), DurationDetails,
+                info.LoopCount > 0 ? _catalog.GetString("AudioBrowser.HasLoops") : string.Empty);
+        }
+    }
     /// <summary>Distinguishes loose source files and explicit recovery in both layouts.</summary>
     public override string Badge => Reference.Origin switch
     {

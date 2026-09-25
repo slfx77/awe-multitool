@@ -11,13 +11,20 @@ public sealed class CanvasGalleryItem : ThumbnailItem<CanvasRef>
     private IStringCatalog _catalog = AppStrings.Create();
 
     /// <summary>The initial display catalog; source names and serialized identities remain invariant.</summary>
+#pragma warning disable S2292 // Keep public initialization init-only; later changes require SetDisplayCatalog to refresh metadata.
     public IStringCatalog DisplayCatalog { get => _catalog; init => _catalog = value; }
+#pragma warning restore S2292
 
     /// <summary>Reports header dimensions and container bit depth without decoding pixels.</summary>
-    public override string Caption => Reference.Info is not { } info
-        ? _catalog.GetString("Canvas.HeaderUnreadable")
-        : Reference.Origin == CanvasOrigin.LooseFile ? $"{info.Width}×{info.Height}"
-        : _catalog.Format("Canvas.Caption", info.Width, info.Height, info.Depth);
+    public override string Caption
+    {
+        get
+        {
+            if (Reference.Info is not { } info) return _catalog.GetString("Canvas.HeaderUnreadable");
+            if (Reference.Origin == CanvasOrigin.LooseFile) return $"{info.Width}×{info.Height}";
+            return _catalog.Format("Canvas.Caption", info.Width, info.Height, info.Depth);
+        }
+    }
 
     /// <summary>Distinguishes recovered container data from loose source files.</summary>
     public override string Badge => Reference.Origin switch

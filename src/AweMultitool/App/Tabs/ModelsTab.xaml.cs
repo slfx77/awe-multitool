@@ -1260,7 +1260,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private async Task ReportDeferredPreviewAsync(Task task, CancellationTokenSource? owner, IWindowWorkflowServices status)
     {
         try { await task; }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException)
+        {
+            // Source or selection cancellation is an ordinary deferred-preview outcome.
+        }
         catch (Exception exception)
         {
             WritePreviewDiagnostic(exception);
@@ -1551,11 +1554,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
     /// <summary>Checks source, selected row, preparation and cancellation identity before any deferred publication.</summary>
     /// <param name="result">Captured prepared model.</param><param name="entry">Captured selected row.</param>
-    /// <param name="cts">Exact selection cancellation owner.</param><param name="token">Captured linked token.</param>
+    /// <param name="cts">Exact selection cancellation owner.</param>
     /// <param name="snapshot">Exact source snapshot, or null for direct standalone inputs.</param>
+    /// <param name="token">Captured linked token.</param>
     /// <returns>Whether this preparation still belongs to the current live selection.</returns>
     private bool IsCurrentPreparation(ModelPreviewPreparation result, ModelEntry entry, CancellationTokenSource cts,
-        CancellationToken token, BrowserSnapshot? snapshot) =>
+        BrowserSnapshot? snapshot, CancellationToken token) =>
         !_disposed && !token.IsCancellationRequested && ReferenceEquals(Volatile.Read(ref _previewCts), cts) &&
         ReferenceEquals(_lastPreparation, result) && ReferenceEquals(SelectedRow, entry) &&
         (snapshot is null || (_folder?.IsCurrent(snapshot) == true && snapshot.CancellationToken == _modelSourceCancellation));
@@ -1574,18 +1578,18 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         LegacyModelDocument failedDocument, BrowserSnapshot? failedSource, long request, Exception failure,
         IWindowWorkflowServices status, CancellationToken token)
     {
-        if (!IsCurrentPreparation(result, entry, cts, token, snapshot) ||
+        if (!IsCurrentPreparation(result, entry, cts, snapshot, token) ||
             !ReferenceEquals(result.Document, failedDocument) || !ReferenceEquals(snapshot, failedSource) ||
             _nativePresenter?.IsCurrent(failedDocument, snapshot, request) != true) return;
         await using var lease = snapshot?.AcquireLease();
         try { await initialCompletion; }
         catch (Exception) { return; } // Initial failure already belongs to the existing selection diagnostic boundary.
-        if (!IsCurrentPreparation(result, entry, cts, token, snapshot) ||
+        if (!IsCurrentPreparation(result, entry, cts, snapshot, token) ||
             _nativePresenter?.IsCurrent(failedDocument, snapshot, request) != true) return;
         _nativeFailureFallback = null;
         WritePreviewDiagnostic(failure);
         await _nativePresenter.ClearAsync();
-        if (!IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
+        if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
         await ShowPreparedBrowserAsync(result, entry, path, cts, snapshot, propagateFailure: false, status, token);
     }
 
@@ -1599,7 +1603,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private async Task ResumePreparedBrowserAsync(ModelPreviewPreparation result, ModelEntry entry, string path,
         CancellationTokenSource cts, BrowserSnapshot? snapshot, bool propagateFailure, IWindowWorkflowServices status, CancellationToken token)
     {
-        if (!IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
+        if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
         await using var lease = snapshot?.AcquireLease();
         await ShowPreparedBrowserAsync(result, entry, path, cts, snapshot, propagateFailure, status, token);
     }
@@ -1614,12 +1618,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private async Task ShowPreparedBrowserAsync(ModelPreviewPreparation result, ModelEntry entry, string path,
         CancellationTokenSource cts, BrowserSnapshot? snapshot, bool propagateFailure, IWindowWorkflowServices status, CancellationToken token)
     {
-        if (!IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
+        if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
         Func<Task> resume = () => ResumePreparedBrowserAsync(result, entry, path, cts, snapshot, propagateFailure, status, token);
         if (!_presentationActive) { _resumeBrowserPreview = resume; return; }
         var (glb, triangles) = await Task.Run(() => result.GetGlb(token), token);
         token.ThrowIfCancellationRequested();
-        if (!IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
+        if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
         if (!_presentationActive) { _resumeBrowserPreview = resume; return; }
         NativeModelHost.Visibility = Visibility.Collapsed;
         ModelViewer.Visibility = Visibility.Visible;
@@ -1647,14 +1651,14 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _parityTrace?.Record("browser-fallback", new { source = entry.Source.ToString(), path });
         await ModelViewer.InitializeAsync();
         token.ThrowIfCancellationRequested();
-        if (!IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
+        if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
         if (!_presentationActive) { _resumeBrowserPreview = resume; return; }
         var serial = ++_browserFallbackSerial;
         _browserFallbackLoading = true;
         _resumeBrowserPreview = resume;
         try { await ModelViewer.LoadGlbAsync(glb, isLevel: false, preserveCamera: false, status: status); }
         finally { if (serial == _browserFallbackSerial) _browserFallbackLoading = false; }
-        if (serial != _browserFallbackSerial || !IsCurrentPreparation(result, entry, cts, token, snapshot)) return;
+        if (serial != _browserFallbackSerial || !IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
         if (!_presentationActive) return;
         _resumeBrowserPreview = null;
         status.SetStatusResource("Status.ModelsTabxaml.5", entry.DisplayName);

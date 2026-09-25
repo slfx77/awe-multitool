@@ -97,7 +97,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Snapshots the current real tile adapters for bounded opt-in metadata and realization observations.</summary>
-    internal IReadOnlyList<ArchiveGalleryItem> MediaProbeTiles => _tiles.Values.ToArray();
+    internal ArchiveGalleryItem[] SnapshotMediaProbeTiles() => _tiles.Values.ToArray();
 
     /// <summary>Reports whether thumbnail work left interactive selection and playback untouched.</summary>
     internal bool MediaProbeHasNoPreview => _media.Player is null && _focused is null && _gallery.ItemsView.SelectedItem is null;

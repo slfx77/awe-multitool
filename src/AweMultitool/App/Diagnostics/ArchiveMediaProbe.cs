@@ -46,7 +46,7 @@ internal static class ArchiveMediaProbe
             var sourceDirectory = Path.GetDirectoryName(window.Workspace.SourcePath!)!;
             showAssets();
             archive.MediaProbeViewMode = BrowserViewMode.Thumbnails;
-            tiles = archive.MediaProbeTiles.OrderBy(tile => tile.DisplayName, StringComparer.Ordinal).ToArray();
+            tiles = archive.SnapshotMediaProbeTiles().OrderBy(tile => tile.DisplayName, StringComparer.Ordinal).ToArray();
             Require(tiles.Length == 2 && ExpectedNames.All(name => tiles.Any(tile => tile.DisplayName == name)),
                 "actual-cabinet-records-present", checks);
             Require(archive.MediaProbeHasNoPreview, "tile-realization-has-no-preview-selection", checks);
@@ -66,8 +66,8 @@ internal static class ArchiveMediaProbe
             var replacement = Path.GetFullPath(Path.Combine(sourceDirectory, "..", "replacement", "data1.hdr"));
             await window.Workspace.OpenSourceAsync(replacement, cancellationToken: deadline.Token);
             await archive.MediaProbeRetirement.WaitAsync(deadline.Token);
-            var current = archive.MediaProbeTiles;
-            Require(current.Count == 1 && current[0].DisplayName == "replacement.txt" &&
+            var current = archive.SnapshotMediaProbeTiles();
+            Require(current.Length == 1 && current[0].DisplayName == "replacement.txt" &&
                 current.All(tile => !tiles.Contains(tile)) && archive.MediaProbeHasNoPreview,
                 "source-replacement-drains-thumbnail-owner-and-detaches-catalog", checks);
             await WaitAsync(() => tiles.All(tile => !tile.IsRealized && tile.Thumbnail is null),

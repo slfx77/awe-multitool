@@ -493,9 +493,11 @@ public static class CaptureCommand
             return "--portrait requires native rendering; --renderer web cannot capture it.";
         if (portrait && viewState is not null)
             return "--portrait cannot be combined with --view-state.";
+#pragma warning disable S1244 // These are exact CLI default sentinels; a tolerance would accept camera overrides.
         if (portrait && (cameraX is not null || cameraY is not null || cameraZ is not null ||
                          yaw != 0 || pitch != 0 || fov != 50))
             return "--portrait cannot be combined with camera position, --yaw, --pitch, or --fov overrides.";
+#pragma warning restore S1244
 
         var cameraComponents = (cameraX is null ? 0 : 1) +
                                (cameraY is null ? 0 : 1) +

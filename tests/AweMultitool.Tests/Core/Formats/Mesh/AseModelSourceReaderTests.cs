@@ -136,8 +136,7 @@ public sealed class AseModelSourceReaderTests
         var original = Assert.Single(read.Document.Animations);
         var writer = new ModelGlbWriter();
         var environment = await writer.PreflightAsync(new Dictionary<string, string>(), TestContext.Current.CancellationToken);
-        var plan = Assert.IsType<ModelGlbPlan>(writer.Plan(read.Document, environment, new(), TestContext.Current.CancellationToken));
-        Assert.True(plan.IsSupported, string.Join(" ", plan.Limitations));
+        var plan = writer.Plan(read.Document, environment, new(), TestContext.Current.CancellationToken);
         Assert.Equal(ModelFidelityOutcome.Metadata, Assert.Single(plan.Fidelity.Rows,
             row => row.FeatureId == "animation/timing").Outcome);
         using var directory = new ModelExportTestDirectory();

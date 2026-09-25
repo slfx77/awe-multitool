@@ -60,10 +60,10 @@ public sealed partial class ScriptsTab
     /// <param name="tables">Captured parsed tables in file-list order.</param>
     /// <param name="texts">Captured Gen4 definitions and scripts in original path order.</param>
     /// <returns>Completion after picking, publication and lease retirement.</returns>
-    private async Task ExportAsync(IReadOnlyList<GamScriptLevel> levels, IReadOnlyList<ScriptTableRow> tables,
-        IReadOnlyList<Gen4TextFileRow> texts)
+    private async Task ExportAsync(GamScriptLevel[] levels, ScriptTableRow[] tables,
+        Gen4TextFileRow[] texts)
     {
-        if (levels.Count + tables.Count + texts.Count == 0) return;
+        if (levels.Length + tables.Length + texts.Length == 0) return;
         var revision = _scriptExportRevision;
         var status = Workflow.CaptureCurrentSourceStatus();
         _scriptExportBusy = true;
@@ -92,7 +92,7 @@ public sealed partial class ScriptsTab
             presentation.ThrowIfUnreportedFailure();
             if (CanExportScriptSource(snapshot, revision) && presentation.Operation.Outcome == OperationJobOutcome.Completed &&
                 presentation.Operation.Results.All(item => item.Result.IsSuccess && item.Result.Value))
-                status.SetStatusResource("Scripts.ExportCatalogWritten", levels.Count, tables.Count, texts.Count, folder);
+                status.SetStatusResource("Scripts.ExportCatalogWritten", levels.Length, tables.Length, texts.Length, folder);
         }
         catch (OperationCanceledException) { /* Source retirement or explicit job cancellation preserves completed outputs. */ }
         catch (Exception error) { ReportScriptExportFailure(error, status, revision, ExportStatus); }
@@ -107,9 +107,9 @@ public sealed partial class ScriptsTab
     /// <param name="tables">Original table references in the requested order.</param>
     /// <param name="suggestedName">A filename suggestion unrelated to later selection changes.</param>
     /// <returns>Completion after the native picker and shared write release their retained source lease.</returns>
-    private async Task ExportTsvAsync(IReadOnlyList<ScriptTableRow> tables, string suggestedName)
+    private async Task ExportTsvAsync(ScriptTableRow[] tables, string suggestedName)
     {
-        if (tables.Count == 0 || !Workflow.Window.SupportsSaveFilePicker) return;
+        if (tables.Length == 0 || !Workflow.Window.SupportsSaveFilePicker) return;
         var revision = _scriptExportRevision;
         var status = Workflow.CaptureCurrentSourceStatus();
         _scriptExportBusy = true;
@@ -134,8 +134,8 @@ public sealed partial class ScriptsTab
             presentation.ThrowIfUnreportedFailure();
             if (CanExportScriptSource(snapshot, revision) && presentation.Operation.Results.Any(item => item.Result))
             {
-                UiText.Bind(ExportStatus, TextBlock.TextProperty, "Scripts.Export.TsvWritten", tables.Count, destination);
-                status.SetStatusResource("Scripts.Export.TsvWritten", tables.Count, destination);
+                UiText.Bind(ExportStatus, TextBlock.TextProperty, "Scripts.Export.TsvWritten", tables.Length, destination);
+                status.SetStatusResource("Scripts.Export.TsvWritten", tables.Length, destination);
             }
         }
         catch (OperationCanceledException) { /* The native picker or original source was canceled. */ }
@@ -225,8 +225,11 @@ public sealed partial class ScriptsTab
 
     /// <summary>Identifies failed inputs by captured source paths rather than the current selection.</summary>
     /// <param name="request">The original job request.</param><returns>The relative path, filename or output path.</returns>
-    private static string ExportInputName(ScriptExportRequest request) => request.SourcePath is null ? request.OutputPath :
-        request.Root is null ? Path.GetFileName(request.SourcePath) : Path.GetRelativePath(request.Root, request.SourcePath);
+    private static string ExportInputName(ScriptExportRequest request)
+    {
+        if (request.SourcePath is null) return request.OutputPath;
+        return request.Root is null ? Path.GetFileName(request.SourcePath) : Path.GetRelativePath(request.Root, request.SourcePath);
+    }
 
     /// <summary>Cancels the file or merged-table job while preserving already-published outputs.</summary>
     /// <param name="sender">The cancel command.</param><param name="e">The activation event.</param>

@@ -1963,12 +1963,6 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private async Task ExportModelsAsync(IReadOnlyList<ModelPreviewRequest> models, string? modelRoot,
         IWindowWorkflowServices status)
     {
-        var plans = GrannyExportLayout.PlanSources(
-            models.Select(model => model.Path).Distinct(StringComparer.Ordinal), modelRoot);
-        var relativeSources = plans.ToDictionary(
-            plan => plan.SourcePath,
-            plan => plan.RelativeSourcePath,
-            StringComparer.Ordinal);
         var folder = await PickFolderAsync();
         if (folder is null)
         {
@@ -1977,16 +1971,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
         var failures = new List<Exception>();
         var sourceContext = new ModelExportSourceContext(modelRoot);
-        var requests = models.Select(model =>
+        var requests = ModelBatchExportLayout.Plan(models, modelRoot, folder).Select(plan =>
         {
-            var relative = relativeSources[model.Path];
-            if (model.Source == ModelSource.Shape && model.OmtDirectoryOrdinal is { } ordinal)
-                relative = Path.ChangeExtension(relative, $"shape-{ordinal.ToString(CultureInfo.InvariantCulture)}.omt");
-            var target = GrannyExportLayout.ModelPath(folder, relative);
-            var request = new ModelExportRequest(model, modelRoot, Path.GetDirectoryName(target)!,
-                Path.GetFileNameWithoutExtension(target), sourceContext);
+            var request = new ModelExportRequest(plan.Source, modelRoot, Path.GetDirectoryName(plan.TargetPath)!,
+                Path.GetFileNameWithoutExtension(plan.TargetPath), sourceContext);
             return new ModelExportJobRequest(request, failure => failures.Add(
-                new IOException($"Export failed for '{relative}': {failure.Message}", failure)));
+                new IOException($"Export failed for '{plan.RelativeSourcePath}': {failure.Message}", failure)));
         }).ToArray();
         try { await RunModelExportAsync(requests); }
         finally

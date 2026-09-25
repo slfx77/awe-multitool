@@ -110,5 +110,13 @@ into other viewers remains separate integration work. Typed native source payloa
 are not a lossless GLB archive; this output retains the supported presentation and
 its explicit appearance/animation metadata.
 
-Focused actual-output, borrowed-source and CLI checks are pending at this source
-checkpoint; the historical results above do not establish this new mode.
+Implementation checkpoint: **5d0c12c3211138bfe9aa221609b8ceaff719a1e3**, unchanged
+Shared pin **c35bceb4fdce9ec4a8c0217fd81117436e11aebd**. The main checkout contains
+all source and tests; no submodule source was edited.
+
+`LevelComposedAwtBuild01` timed out at the maintained **4 GiB** admission gate
+before compilation started. It reports no compiler or test result. Portable
+compilation, the focused operation/CLI/preparation/timeline tests (including the
+available Level 3c corpus), and Windows GUI compilation are pending. The older
+passing receipts above do not establish this new mode. Native GUI interaction,
+full effect/engine fidelity and release/platform checks remain separate gates.

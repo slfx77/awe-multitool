@@ -64,9 +64,10 @@ internal sealed class Gen4TextPresentation
                         DocumentText.Raw(property.Key), DocumentText.Raw(property.Value))))]);
 
         var script = source.Script!;
+        var caption = script.IsRecognizedScript ? "ScriptCaption" : "ProseCaption";
+        if (script.IsEmpty) caption = "EmptyCaption";
         return new StructuredDocument(Domain, DocumentText.Raw(script.Name), target,
-            caption: DocumentText.Resource(Prefix + (script.IsEmpty ? "EmptyCaption" :
-                script.IsRecognizedScript ? "ScriptCaption" : "ProseCaption")),
+            caption: DocumentText.Resource(Prefix + caption),
             facts: [Row("Path", source.Path), Row("ParsedRows", Number(script.Lines.Count))],
             note: DocumentText.Resource(Prefix + "IndexNote"));
     }
@@ -80,7 +81,7 @@ internal sealed class Gen4TextPresentation
     /// <exception cref="InvalidDataException">A parsed definition no longer contains its entry's resolved key.</exception>
     internal StructuredDocument Item(Gen4TextSource source, int index)
     {
-        if (index < 0) throw new ArgumentOutOfRangeException(nameof(index));
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
         var target = Target(source, index);
         if (source.Definition is { } definition)
         {

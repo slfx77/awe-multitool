@@ -72,9 +72,7 @@ public sealed partial class ScriptsTab
             .Concat(texts.Select(text => new ScriptExportRequest(text.Source, folder,
                 root: root, sourcePath: text.Source.Path)));
         var execution = export.RunAsync(new SequentialOperationRequest<ScriptExportRequest, OperationAttempt<bool>>(requests),
-            RecoverableExportStatus.Create<ScriptExportRequest, bool>(static written => written,
-                static request => request.SourcePath is null ? request.OutputPath : request.Root is null
-                    ? Path.GetFileName(request.SourcePath) : Path.GetRelativePath(request.Root, request.SourcePath)),
+            RecoverableExportStatus.Create<ScriptExportRequest, bool>(static written => written, ExportInputName),
             cancellationToken: CancellationToken.None);
         TrackDialogue(execution);
         var presentation = await execution;
@@ -83,6 +81,15 @@ public sealed partial class ScriptsTab
         if (presentation.Operation.Outcome == OperationJobOutcome.Completed &&
             presentation.Operation.Results.All(item => item.Result.IsSuccess && item.Result.Value))
             status.SetStatusResource("Scripts.ExportCatalogWritten", levels.Count, tables.Count, texts.Count, folder);
+    }
+
+    /// <summary>Identifies failed inputs from their captured source paths rather than current selection or display text.</summary>
+    /// <param name="request">The original job request, retained after source replacement.</param>
+    /// <returns>The source-relative path when available, otherwise its filename or exact output path.</returns>
+    private static string ExportInputName(ScriptExportRequest request)
+    {
+        if (request.SourcePath is null) return request.OutputPath;
+        return request.Root is null ? Path.GetFileName(request.SourcePath) : Path.GetRelativePath(request.Root, request.SourcePath);
     }
 
     /// <summary>Cancels pending items while retaining any admitted write until its original result is recorded.</summary>

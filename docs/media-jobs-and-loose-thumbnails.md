@@ -78,3 +78,29 @@ warnings and zero errors. Receipt: canonical Shared
 The default 4 GiB admission, isolated compilation, one node and locked restore
 were retained. This is application wiring: no new codec, portable/CLI change,
 interactive playback check or complete migration is claimed.
+
+## Track continuity during codec fallback
+
+AWE `137f737` pins canonical Shared `9adba9c`. When an already opened Windows
+source reports a missing codec, the existing native session captures its selected
+track occurrences before retiring the player. The decoded replacement must map
+complete per-kind catalogs uniquely using known codec aliases, original geometry
+and language. Per-kind Windows indices, FFmpeg absolute stream indices, labels
+and unrelated native IDs never substitute for correspondence. Disabled audio or
+video remains disabled. Ambiguous, incomplete or unsupported correspondence
+reports failure instead of choosing the decoder's default soundtrack.
+
+The last complete choice survives native failure clearing the observed catalog.
+The replacement aligns selected tracks at the original timeline origin before
+creating its native bridge; existing recovery restores position and intent only
+while the same pane remains active. Its waveform comes from the restored selected
+track's independent decoded cursor. Original FFmpeg container IDs and language
+are retained as metadata, without changing stream IDs or output conventions.
+
+`TrackFallbackAweWindowsBuild02` passes Windows GUI Release at `137f737` /
+`9adba9c`, with zero errors and no changed-runtime-file diagnostics (35 existing
+application/dependency warnings). The similarly named `WindowsBuild01` built the
+previous pin after an abbreviated local-fetch ref failed; it does not verify this
+increment. Shared's scoped portable checks pass 79 Core and 129 Media cases at
+implementation `5f5bcb3`. Native runtime continuation is being checked separately;
+these results alone do not complete playback or application migration acceptance.

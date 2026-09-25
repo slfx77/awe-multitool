@@ -12,6 +12,12 @@ Shared progress and cancellation remain live-localized. Ordinary file and merged
 
 ## Verification
 
-Implementation is ready for integration; build and runtime verification are pending. Focused tests cover streamed TSV publication, copied GUI selections, deferred CLI production, exact text/JSON parity, cancellation and preservation of existing files on failure. The existing dialogue operation tests cover digest and length changes, refused overwrites, cancellation, retained outputs and invalid source identities.
+Implementation is committed at `9cafb37`, with test cleanup at `56d107c` and native analyzer cleanup at `24c89f4`. AWE pins Shared `55308b70719dde5924cc7bd8e3da2ceb8e0207bd`.
+
+- Portable Release and all **54 focused tests** pass at `56d107c`: streamed TSV publication, copied GUI selections, deferred CLI production, exact text/JSON parity, cancellation, atomic failure, dialogue identity verification and capability reporting. Zero failures or skips.
+- Windows GUI Release passes at `24c89f4`, with the existing 13 warnings and zero errors; no new final source diagnostics. The portable build retains its existing 25 warnings. NuGet vulnerability data was unavailable.
+- Canonical Shared receipts: `TestOutput/archive-waveform-20260914/ScriptsWalkAwtBuild02`, `ScriptsWalkAwtTests01`, and `ScriptsWalkWindowsBuild02`. Locked restore, isolated one-node compilation and default 4 GiB admission were retained. The first builds preserve the since-corrected analyzer findings.
+
+This checkpoint also adopts Shared's visual wall sweep for AWE Models and Levels. Its portable geometry/camera evidence is recorded in Shared `docs/native-walk-collision.md`; native interaction is a separate acceptance gate.
 
 Native acceptance still needs the actual application: each format and selection scope; matched, missing and ambiguous dialogue rows; selection changes during a picker/job; source replacement and window shutdown; cancellation; and live language changes with unopened format choices. This document does not claim those checks have passed.

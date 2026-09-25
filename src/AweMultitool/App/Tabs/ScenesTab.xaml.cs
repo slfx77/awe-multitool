@@ -60,7 +60,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
 
     private IReadOnlyList<SceneEntry> _entries = [];
     private IReadOnlyList<ChapterSource> _chapters = [];
-    private IReadOnlyList<SceneBrowserItem> _browserItems = [];
+    private SceneBrowserItem[] _browserItems = [];
     private SceneBrowserItem? _selectedBrowserItem;
     private ChapterPresentation? _chapterPresentation;
     private SelectorBarItem? _sceneInspectorSelection;
@@ -345,7 +345,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
             $"{Path.GetRelativePath(root, failure.Path)}: {failure.Message}"));
         FileFailures.Visibility = catalog.ChapterFailures.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ExportSelectedButton.IsEnabled = _selectedBrowserItem is not null;
-        ExportAllButton.IsEnabled = _browserItems.Count > 0;
+        ExportAllButton.IsEnabled = _browserItems.Length > 0;
         ExportFormat.Visibility = _entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         var gen3 = _entries.Count(entry => entry.Generation == SceneGeneration.Generation3);
         status.SetStatusResource("Scenes.CatalogFound", _entries.Count, _entries.Count - gen3, gen3,

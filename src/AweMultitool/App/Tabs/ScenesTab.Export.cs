@@ -57,7 +57,7 @@ public sealed partial class ScenesTab
         try
         {
             var entries = _browserItems;
-            if (entries.Count == 0 || _root is not { } root) return;
+            if (entries.Length == 0 || _root is not { } root) return;
             var format = CurrentExportFormat();
             var folder = await Workflow.Window.PickFolderAsync();
             if (folder is null || !CanExportSource(snapshot, revision)) return;

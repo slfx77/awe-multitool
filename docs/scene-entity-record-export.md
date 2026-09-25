@@ -48,7 +48,8 @@ used by the CLI, retaining earlier successful outputs and old destinations when
 an individual write fails. Source replacement rejects pending picker results,
 cancels admitted work and keeps its lease until retirement.
 
-These GUI actions cover scene records and generation-4 level objects/properties.
+These GUI actions cover scene records, chapter indexes and generation-4 level
+objects/properties.
 The native Scripts browser also includes generation-4 definitions and recognized,
 nonempty scripts beside existing GAM entities and decoded script/dialogue tables.
 Shared search, type filters and structured details retain original file/row
@@ -68,14 +69,47 @@ Unlike scene exports, these fully parsed inputs need no live source to finish an
 admitted write. Source retirement clears browser rows and disables new admissions;
 an independently captured export may finish without reopening its original file.
 
-Implementation checkpoint `311ab4e`, exact Shared `4dd6281`, passes portable
+The earlier definitions/scripts checkpoint `311ab4e`, exact Shared `4dd6281`, passes portable
 Release (25 baseline warnings) and Windows GUI Release (13 baseline warnings),
 both with zero errors. The initial implementation `779d47b` passes 69 affected
 operation, CLI, discovery and presentation cases, including 269 definitions and
 250 recognized scripts in Nighty Nightmare. Six presentation cases pass again at
 `311ab4e` after diagnostic cleanup; the other change is the native presenter's
 success-count callback. Receipts are recorded in Shared `WORKING-STATE.md`.
-Chapter indexes remain a CLI workflow pending applicable GUI presentation.
+The native Scenes browser includes chapter indexes beside its existing scene
+rows. Shared search and category filters cover chapter names, source paths and
+authored scene-reference paths. Chapter details preserve original row order,
+duplicate references and start markers. Missing, ambiguous, invalid and
+outside-root references remain visible without navigation links. Chapter read
+failures appear with their paths in an expandable native panel.
+
+Resolved references open the exact original scene occurrence in the existing
+native preview, revealing its browser row when visibility filters hide it.
+Resolution first checks exact authored paths beneath successive chapter-directory
+ancestors within the selected root, then permits a unique complete-path suffix.
+It never substitutes a basename for an authored directory path. Reference
+identity includes the accepted source generation and chapter-row occurrence;
+source replacement invalidates navigation and retires the previous catalog.
+
+Chapter exports reuse `SceneRecordExportOperation` and its existing text
+serializer. GUI outputs use `.loc.txt`, preserving relative folders and avoiding
+same-stem scene metadata collisions. The scene-format selector continues to
+control scene PNG/text/JSON output; chapters always export text. Export all
+captures the complete catalog, independently of visibility filters. Shared
+recoverable jobs retain successful outputs and report individual failed paths.
+Admitted Scenes jobs retain their source lease through retirement and cancel on
+source replacement. Existing chapter CLI filenames, bytes and exit conventions
+remain unchanged.
+
+Chapter checkpoint `f9e925c`, exact Shared `4dd6281`, passes portable Release
+(25 baseline warnings) and Windows GUI Release (13 baseline warnings), both with
+zero errors. The initial implementation `50d7b47` passes 76 focused cases; 30
+affected cases pass again at `f9e925c` after diagnostic cleanup. Corpus checks
+preserve all 501 authored references across 38 chapters: 416 resolve to scanned
+scenes and 85 remain explicitly missing. Synthetic cases cover duplicate
+identities, ambiguity, invalid paths, stale domains, cancellation and partial
+export failures. Receipts are recorded in Shared `WORKING-STATE.md`.
+
 Interactive keyboard, language-change and source-replacement GUI acceptance
 remains outstanding.
 

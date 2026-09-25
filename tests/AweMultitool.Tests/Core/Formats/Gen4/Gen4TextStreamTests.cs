@@ -23,7 +23,7 @@ public sealed class Gen4TextStreamTests
         Assert.Equal(actual.Entries, DefFile.ParseText(Windows1252.GetString(bytes), "example.def").Entries);
         Assert.False(input.WasDisposed);
         Assert.True(input.ReadCalls > 10);
-        Assert.Empty(DefFile.Parse(input, "eof.def").Entries);
+        Assert.Empty(DefFile.Parse(input, "eof.def", TestContext.Current.CancellationToken).Entries);
     }
 
     /// <summary>Every Windows-1252 high byte survives per-line decoding, including the five intentionally undefined bytes.</summary>
@@ -35,8 +35,8 @@ public sealed class Gen4TextStreamTests
         var expected = special + new string(Enumerable.Range(0xa0, 96).Select(static value => (char)value).ToArray());
         using var definition = new Gen4TextProbeStream("value="u8.ToArray().Concat(highBytes).ToArray(), 7);
         using var script = new Gen4TextProbeStream("print "u8.ToArray().Concat(highBytes).ToArray(), 7);
-        Assert.Equal(expected, DefFile.Parse(definition, "all.def").Value("value"));
-        var parsed = Gen4ScriptFile.Parse(script, "all.txt");
+        Assert.Equal(expected, DefFile.Parse(definition, "all.def", TestContext.Current.CancellationToken).Value("value"));
+        var parsed = Gen4ScriptFile.Parse(script, "all.txt", TestContext.Current.CancellationToken);
         Assert.Equal("print " + expected, Assert.Single(parsed.Lines).Raw);
         Assert.Equal(["print", expected], parsed.Lines[0].Tokens);
         Assert.True(parsed.IsRecognizedScript);
@@ -63,7 +63,7 @@ public sealed class Gen4TextStreamTests
         AssertScriptsEqual(actual, Gen4ScriptFile.Parse(bytes, "example.txt"));
         AssertScriptsEqual(actual, Gen4ScriptFile.ParseText(text, "example.txt"));
         Assert.False(input.WasDisposed);
-        var empty = Gen4ScriptFile.Parse(input, "eof.txt");
+        var empty = Gen4ScriptFile.Parse(input, "eof.txt", TestContext.Current.CancellationToken);
         Assert.True(empty.IsEmpty);
         Assert.False(empty.IsRecognizedScript);
     }
@@ -86,7 +86,7 @@ public sealed class Gen4TextStreamTests
     public void RecognitionMatchesExistingPolicy(string text, bool recognized, bool empty)
     {
         using var input = new Gen4TextProbeStream(Encoding.Latin1.GetBytes(text), 1);
-        var parsed = Gen4ScriptFile.Parse(input, "classification.txt");
+        var parsed = Gen4ScriptFile.Parse(input, "classification.txt", TestContext.Current.CancellationToken);
         Assert.Equal(recognized, parsed.IsRecognizedScript);
         Assert.Equal(empty, parsed.IsEmpty);
         Assert.Equal(recognized, Gen4ScriptFile.IsScript(text));
@@ -100,8 +100,8 @@ public sealed class Gen4TextStreamTests
         var value = new string('x', 200_000);
         using var definition = new Gen4TextProbeStream(Encoding.ASCII.GetBytes("value=" + value + "\n"), 997);
         using var script = new Gen4TextProbeStream(Encoding.ASCII.GetBytes("print " + value + "\n"), 997);
-        Assert.Equal(value, DefFile.Parse(definition, "large.def").Value("value"));
-        var parsed = Gen4ScriptFile.Parse(script, "large.txt");
+        Assert.Equal(value, DefFile.Parse(definition, "large.def", TestContext.Current.CancellationToken).Value("value"));
+        var parsed = Gen4ScriptFile.Parse(script, "large.txt", TestContext.Current.CancellationToken);
         Assert.Equal(value, Assert.Single(parsed.Lines).Tokens[1]);
         Assert.True(parsed.IsRecognizedScript);
     }

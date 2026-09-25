@@ -67,8 +67,6 @@ public sealed class Gen4TextCatalogTests
     public void MissingAndNullRootsKeepEstablishedOutcomes()
     {
         using var directory = new ModelExportTestDirectory();
-        Assert.Empty(Gen4Catalog.Defs(directory.Root));
-        Assert.Empty(Gen4Catalog.Scripts(directory.Root));
         Assert.Empty(Gen4Catalog.Defs(directory.Root, TestContext.Current.CancellationToken));
         Assert.Empty(Gen4Catalog.Scripts(directory.Root, TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentNullException>(() => Gen4Catalog.Defs(null!, TestContext.Current.CancellationToken));

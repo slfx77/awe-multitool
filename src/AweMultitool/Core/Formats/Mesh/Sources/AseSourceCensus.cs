@@ -61,6 +61,22 @@ internal static class AseSourceCensus
         return rows.AsReadOnly();
     }
 
+    /// <summary>Finds the exact top-level scene FPS declaration without treating parser fallback values or nested lookalikes as authored data.</summary>
+    /// <param name="fields">The original keyword census, independently scanned before strict parsing.</param>
+    /// <param name="cancellationToken">Cancels source-field traversal.</param>
+    /// <returns>The original scene-rate field, or null when the file did not declare it.</returns>
+    /// <remarks>The strict parser has already rejected duplicate scene/rate tags and validated the numeric value.</remarks>
+    internal static AseSourceField? FindAuthoredFrameRate(IReadOnlyList<AseSourceField> fields,
+        CancellationToken cancellationToken)
+    {
+        foreach (var field in fields)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (field.Path == "*SCENE" && field.Tag == "*SCENE_FRAMESPEED") return field;
+        }
+        return null;
+    }
+
     /// <summary>Recognizes only exact geometry array paths that the strict parser and document builder preserve.</summary>
     private static bool IsTyped(string path, string tag)
     {

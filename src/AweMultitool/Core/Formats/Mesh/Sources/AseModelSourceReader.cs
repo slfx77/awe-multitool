@@ -67,13 +67,17 @@ public sealed class AseModelSourceReader : IModelSourceReader, IModelSourceForma
         var census = AseSourceCensus.Scan(text, cancellationToken);
         var scene = AseParser.ParseStrict(text, Path.GetFileNameWithoutExtension(item.Reference.Path),
             item.Reference.Path, cancellationToken);
+        var frameRate = AseSourceCensus.FindAuthoredFrameRate(census, cancellationToken);
+        var timing = frameRate is null ? null : new SceneAnimationTiming(framesPerSecond: scene.FrameSpeed,
+            provenance: SceneValueProvenance.Authored, evidence: FormattableString.Invariant(
+                $"ASE *SCENE/*SCENE_FRAMESPEED declared by {frameRate.Identity} at character {frameRate.Offset}."));
         AseModelDonorResolution? donor = null;
         if (!scene.Objects.Any(obj => obj.Frames.Count > 0 && obj.Frames[0].TexCoords.Length > 0))
             donor = AseModelDonorResolver.ResolveAsync(scene, context, cancellationToken).AsTask().GetAwaiter().GetResult();
         var textures = new AseModelTextures(context, cache, cancellationToken);
         // Resolve before the builder snapshots image collections, including materials on empty source objects.
         ResolveMaterials(scene.Materials, textures, cancellationToken);
-        var result = AseModelDocumentBuilder.Build(scene, units, textures.Resolve, textures.Images,
+        var result = AseModelDocumentBuilder.Build(scene, units, timing, textures.Resolve, textures.Images,
             [new SceneSampler(SceneTextureWrap.Repeat, SceneTextureWrap.Repeat)], cancellationToken);
         var original = result.Document;
         var native = original.NativeStates.Concat(AseSourceCensus.RetainMetadata(census, cancellationToken)).ToList();
@@ -87,12 +91,17 @@ public sealed class AseModelSourceReader : IModelSourceReader, IModelSourceForma
             diagnostics: Diagnostics(original, donor),
             units: units, sourceBasis: original.SourceBasis, nativeStates: native, layerSets: original.LayerSets)
         { SourceProvenance = new SceneSourceProvenance(item.Reference.Path, Convert.ToHexStringLower(SHA256.HashData(bytes))) };
+        var typedTimingIdentity = original.Animations.Count > 0 ? frameRate?.Identity : null;
         var coverage = new ModelSourceCoverage(item.Reference,
             "Independent whole-text keyword and block scan before strict ASE parsing; original tag ordinals include every unknown field.",
             census.Select(field => new ModelSourceElement(field.Identity, field.Tag)),
-            census.Select(field => new ModelSourceClassification(field.Identity,
-                field.Typed ? ModelSourceCoverageKind.Typed : ModelSourceCoverageKind.NativeOnly,
-                field.Typed ? null : "Immediate source values, block parent and ordinal retained in awt.ase.field native metadata.")),
+            census.Select(field =>
+            {
+                var typed = field.Typed || field.Identity == typedTimingIdentity;
+                return new ModelSourceClassification(field.Identity,
+                    typed ? ModelSourceCoverageKind.Typed : ModelSourceCoverageKind.NativeOnly,
+                    typed ? null : "Immediate source values, block parent and ordinal retained in awt.ase.field native metadata.");
+            }),
             cancellationToken);
         return new ModelReadResult(document, coverage);
     }

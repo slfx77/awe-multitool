@@ -28,7 +28,23 @@ public static class AseModelDocumentBuilder
     public static AseModelDocumentBuildResult Build(AseScene scene, SceneUnits units,
         Func<AseMaterial, SceneTextureBinding?>? resolveTexture = null,
         IReadOnlyList<SceneImage>? images = null, IReadOnlyList<SceneSampler>? samplers = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        Build(scene, units, null, resolveTexture, images, samplers, cancellationToken);
+
+    /// <summary>Builds source geometry with optional timing whose authored field presence was verified by the strict reader.</summary>
+    /// <param name="scene">Borrowed parsed source values, including legacy fallback values when tags were absent.</param>
+    /// <param name="units">The caller's explicit source-unit declaration.</param>
+    /// <param name="timing">Optional independently proven metadata; null does not promote parser defaults to authored FPS.</param>
+    /// <param name="resolveTexture">The existing exact texture-binding resolver.</param>
+    /// <param name="images">The prepared immutable image domain.</param>
+    /// <param name="samplers">The existing sampler declarations.</param>
+    /// <param name="cancellationToken">Cancels validation and source conversion.</param>
+    /// <returns>The original source geometry and animation tracks with metadata attached only to an existing clip.</returns>
+    /// <remarks>Timing metadata does not remap keys or create clocks, frames, or clips. Legacy callers use the
+    /// public overload and retain their prior metadata-free behavior.</remarks>
+    internal static AseModelDocumentBuildResult Build(AseScene scene, SceneUnits units, SceneAnimationTiming? timing,
+        Func<AseMaterial, SceneTextureBinding?>? resolveTexture, IReadOnlyList<SceneImage>? images,
+        IReadOnlyList<SceneSampler>? samplers, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(units);
@@ -142,7 +158,7 @@ public static class AseModelDocumentBuilder
         {
             ["sourceTicksPerSecond"] = ticksPerSecond, ["sourceOriginTicks"] = origin,
             ["interpolationProvenance"] = "Assumed", ["interpolation"] = "Linear between authored mesh snapshots."
-        }.ToJsonString())];
+        }.ToJsonString(), timing: timing)];
         var document = new ModelDocument("ase", scene.Name,
             [new SceneDefinition(scene.Name, Enumerable.Range(0, nodes.Count))], nodes, meshes,
             materials, images, samplers, animations, sourceIdentity: scene.SourceIdentity,

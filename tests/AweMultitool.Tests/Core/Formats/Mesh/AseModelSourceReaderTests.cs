@@ -5,9 +5,13 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Mesh.Sources;
+using AweMultitool.Tests.Core.Operations;
+using SharpGLTF.Schema2;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Models.Export;
 using Slfx77.Multitool.Core.Models.Sources;
+using Slfx77.Multitool.Media.Models;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
@@ -67,6 +71,90 @@ public sealed class AseModelSourceReaderTests
         Assert.Equal(["\"first value\"", "\"second value\""], values);
         Assert.Equal(baseline.Document.Meshes[0].Primitives[0].Vertices,
             extended.Document.Meshes[0].Primitives[0].Vertices);
+    }
+
+    /// <summary>The exact authored scene FPS becomes typed clip metadata while its lexical native row and existing key times remain intact.</summary>
+    [Fact]
+    public async Task AuthoredFrameRateReachesOnlyExistingAnimatedClips()
+    {
+        await using var source = new MemorySource();
+        var animated = source.Add("models/__source_reader_synthetic__.bin", Encoding.UTF8.GetBytes(
+            AnimatedModel().Replace("*SCENE_FRAMESPEED 30", "*SCENE_FRAMESPEED 24", StringComparison.Ordinal)), "animated");
+        var still = source.Add(animated.Reference.Path, Encoding.UTF8.GetBytes(Model()), "static");
+        var result = await ReadAsync(source, animated);
+        var clip = Assert.Single(result.Document.Animations);
+        var timing = Assert.IsType<SceneAnimationTiming>(clip.Timing);
+        Assert.Equal(24, timing.FramesPerSecond);
+        Assert.Equal(SceneValueProvenance.Authored, timing.Provenance);
+        Assert.Null(timing.RawRate);
+        Assert.Null(timing.RawRateUnit);
+        Assert.Contains("*SCENE/*SCENE_FRAMESPEED", timing.Evidence!, StringComparison.Ordinal);
+        Assert.Null(clip.Clock);
+        Assert.All(clip.MorphTracks, track => Assert.Null(track.Clock));
+        Assert.Equal(new[] { 0f, 1.25f }, Assert.Single(clip.MorphTracks).Times);
+        var field = Assert.Single(result.Coverage.Elements, element => element.Kind == "*SCENE_FRAMESPEED");
+        Assert.Equal(ModelSourceCoverageKind.Typed, result.Coverage.GetClassification(field.Identity).Kind);
+        Assert.Contains(field.Identity, timing.Evidence!, StringComparison.Ordinal);
+        var raw = Assert.Single(result.Document.NativeStates.Where(state => state.Kind == "awt.ase.field")
+            .Select(state => JsonNode.Parse(state.PayloadJson)!)
+            .Where(row => row["tag"]!.GetValue<string>() == "*SCENE_FRAMESPEED"));
+        Assert.Equal("24", raw["values"]!.GetValue<string>());
+        var staticResult = await ReadAsync(source, still);
+        Assert.Empty(staticResult.Document.Animations);
+        var staticField = Assert.Single(staticResult.Coverage.Elements, element => element.Kind == "*SCENE_FRAMESPEED");
+        Assert.Equal(ModelSourceCoverageKind.NativeOnly, staticResult.Coverage.GetClassification(staticField.Identity).Kind);
+    }
+
+    /// <summary>Missing scene FPS stays unknown even when a different block contains a tag with the same spelling.</summary>
+    /// <param name="nestedLookalike">Whether an uninterpreted vendor block declares an unrelated matching tag.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ParserFallbackAndWrongScopeCannotClaimAuthoredFrameRate(bool nestedLookalike)
+    {
+        var text = AnimatedModel().Replace("*SCENE_FRAMESPEED 30", "", StringComparison.Ordinal);
+        if (nestedLookalike) text += "\n*UNKNOWN_VENDOR { *SCENE_FRAMESPEED 75 }";
+        await using var source = new MemorySource();
+        var entry = source.Add("models/__source_reader_synthetic__.bin", Encoding.UTF8.GetBytes(text));
+        var result = await ReadAsync(source, entry);
+        var clip = Assert.Single(result.Document.Animations);
+        Assert.Null(clip.Timing);
+        Assert.Null(clip.Clock);
+        Assert.Equal(new[] { 0f, 1f }, Assert.Single(clip.MorphTracks).Times);
+        foreach (var field in result.Coverage.Elements.Where(element => element.Kind == "*SCENE_FRAMESPEED"))
+            Assert.Equal(ModelSourceCoverageKind.NativeOnly, result.Coverage.GetClassification(field.Identity).Kind);
+    }
+
+    /// <summary>The registered strict GLB writer publishes authored FPS as explicit metadata without inventing a playback clock or changing source keys.</summary>
+    [Fact]
+    public async Task StrictModelGlbExportPreservesAuthoredFrameRateMetadata()
+    {
+        await using var source = new MemorySource();
+        var entry = source.Add("models/__source_reader_synthetic__.bin", Encoding.UTF8.GetBytes(AnimatedModel()));
+        var read = await ReadAsync(source, entry, purpose: ModelReadPurpose.Conversion,
+            options: new Dictionary<string, string> { [AseModelUnits.OptionName] = "1" });
+        var original = Assert.Single(read.Document.Animations);
+        var writer = new ModelGlbWriter();
+        var environment = await writer.PreflightAsync(new Dictionary<string, string>(), TestContext.Current.CancellationToken);
+        var plan = Assert.IsType<ModelGlbPlan>(writer.Plan(read.Document, environment, new(), TestContext.Current.CancellationToken));
+        Assert.True(plan.IsSupported, string.Join(" ", plan.Limitations));
+        Assert.Equal(ModelFidelityOutcome.Metadata, Assert.Single(plan.Fidelity.Rows,
+            row => row.FeatureId == "animation/timing").Outcome);
+        using var directory = new ModelExportTestDirectory();
+        Directory.CreateDirectory(directory.Root);
+        var output = Path.Combine(directory.Root, "authored-timing.glb");
+        var result = await writer.WriteAsync(new(plan, output), TestContext.Current.CancellationToken);
+        Assert.Equal(ModelItemOutcome.Converted, result.Outcome);
+        var graph = ModelRoot.Load(output);
+        Assert.Single(graph.LogicalAnimations);
+        var carrier = Assert.Single(JsonNode.Parse(graph.GetJsonPreview())!["extras"]!["multitoolAnimationMetadata"]!["clips"]!.AsArray())!;
+        Assert.Equal(0, carrier["sourceAnimation"]!.GetValue<int>());
+        Assert.Equal(0, carrier["outputAnimation"]!.GetValue<int>());
+        Assert.Equal(30d, carrier["timing"]!["framesPerSecond"]!.GetValue<double>());
+        Assert.Equal("Authored", carrier["timing"]!["provenance"]!.GetValue<string>());
+        Assert.Equal(original.Timing!.Evidence, carrier["timing"]!["evidence"]!.GetValue<string>());
+        Assert.Equal(new[] { 0f, 1f }, Assert.Single(original.MorphTracks).Times);
+        Assert.Null(original.Clock);
     }
 
     /// <summary>Hashing uses original bytes, and identical virtual paths retain distinct source occurrence identities.</summary>
@@ -314,6 +402,19 @@ public sealed class AseModelSourceReaderTests
         await using var cache = new AseModelReadCache();
         return new AseModelSourceReader().Read(item, new ModelReadContext(item, input, cache, detail, options,
             purpose: purpose), TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Duplicates the complete existing mesh fixture as two ordered source snapshots with one second of authored ticks.</summary>
+    /// <returns>A tiny strict ASE containing the same material, UV and normal declarations in both poses.</returns>
+    private static string AnimatedModel()
+    {
+        var text = Model();
+        var meshStart = text.IndexOf("*MESH {", StringComparison.Ordinal);
+        var objectEnd = text.LastIndexOf('}');
+        var mesh = text[meshStart..objectEnd].TrimEnd();
+        var next = mesh.Replace("*TIMEVALUE 0", "*TIMEVALUE 4800", StringComparison.Ordinal)
+            .Replace("*MESH_VERTEX 0 2 3 4", "*MESH_VERTEX 0 2 3 5", StringComparison.Ordinal);
+        return text[..meshStart] + "*MESH_ANIMATION {\n" + mesh + "\n" + next + "\n}\n" + text[objectEnd..];
     }
 
     /// <summary>Returns a complete tiny strict ASE with unused points/UVs and normal declarations outside ABC order.</summary>

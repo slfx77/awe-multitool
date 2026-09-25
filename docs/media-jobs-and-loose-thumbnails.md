@@ -1,0 +1,49 @@
+# Media exports and loose-image thumbnail caching
+
+Audio and Textures now use Shared's `RecoverableOperation`, typed export presenter
+and `RecoverableExportStatus`. Expected input or publication failures retain their
+original error and captured source path while later items continue. Container
+diagnostics include the original name and byte offset. Cancellation and unexpected
+failures stop the job; completed outputs remain. Live language changes reuse the
+retained terminal result rather than repeating writes.
+
+Each GUI export retains its source snapshot through the destination picker and
+job retirement. Source replacement while the picker is open rejects admission.
+The established admitted-job policy remains: Audio catalog reload cancels its job;
+Textures jobs use their independent decoder cache and may finish after navigation.
+Input readers retire after the shared job drains.
+
+This deliberately changes GUI failure reporting and Audio batch continuation.
+CLI filenames, bytes, collision ordering and failure/exit conventions stay intact.
+`TextureExportRequest.SkipExpectedFailures` defaults to the legacy behavior; GUI
+requests disable it so the shared recovery adapter can retain the original error.
+Prepared pixels and ordinary decoding use the same PNG writer as before.
+
+`LooseImageThumbnailProducer` connects the existing Textures worker to the
+application-owned `ApplicationThumbnailCache`, sharing its 512 MiB disk budget
+and Clear thumbnail cache action with other artwork. It hashes and decodes the
+same owned file snapshot. Keys include source/occurrence fields, recipe and device
+size; same-size, timestamp-preserving file edits cannot reuse stale artwork.
+There are no external companions in the current loose-image decoding recipe.
+
+Encoded snapshots are capped at 16 MiB and persistent thumbnail edges at 2048
+pixels. Larger inputs keep the existing streamed decoder and fitting path.
+The existing decoder still controls decoded-image allocation; the encoded limit
+is not a new decoded-pixel memory bound. Cache failures preserve previews, and
+cancellation is checked between reads, cache access, decoding, fitting and storage.
+Small images retain integer scaling; larger images retain alpha-weighted fitting.
+Cache hits still read current source bytes, but avoid decoding and resizing.
+
+Runtime `78731c1`, exact Shared `4dd6281`, passes portable Release (26 warnings,
+zero errors) and **92/92** focused cases, including existing Audio/Canvas CLI tests,
+10 recoverable-export cases and 18 loose-thumbnail cases. Coverage includes exact
+WAV bytes and PNG pixels, success/failure/success ordering, previous destinations,
+reader disposal, cancellation, reopened cache hits, content changes and unavailable
+storage. `b1ffa95` moves a test fixture's path guard before creation to repair the
+one new analyzer warning; recompilation and its 18 affected cases remain pending.
+
+`MediaRecoveryLooseCacheWindowsBuild01` at `b1ffa95` timed out before compilation
+at the default 4 GiB admission gate (3.59 GiB free afterward). The last successful
+Windows build remains the earlier chapter checkpoint `f9e925c`. Current GUI build,
+interactive failure-status/cache checks and release acceptance remain open.
+Receipts: Shared `TestOutput/archive-waveform-20260914/MediaRecoveryLooseCache*`.

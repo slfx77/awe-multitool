@@ -1,4 +1,43 @@
-# Shared ASE scene conversion
+# Shared prepared-model conversion
+
+AWE consumes Shared through its pinned `shared/Multitool.Shared` project references.
+Original-source conversion is documented in [ASE](ase-shared-model-workflow.md)
+and [OMT](omt-shared-model-workflow.md); this document covers the prepared-model
+compatibility path used by existing previews and exports.
+
+At runtime **776c741**, `AweExportTextures` removes empty prepared PNG slots before
+ASE, OMT and Granny models enter the existing Shared GLB writer. Previously that
+condition selected the separate application writer. The derived document keeps
+the historical untextured material appearance, preserves valid textures/mips and
+remaps their bindings without changing the caller's model or buffers. Material
+order, aliases, factors, alpha/cutoff, lighting, sidedness and samplers survive.
+The shared writer retains complete skin influences and supported animations.
+
+GLB `extras.aweTextureFallback` version 1 records the explicit
+`legacy-empty-png-untextured` policy, original-to-export texture indices, omitted
+texture descriptions and changed material bindings. This is a prepared-export
+compatibility policy, not a repair for unresolved original-source companions.
+Native/source admission remains strict. Nonempty malformed images still fail;
+metadata collisions and cancellation do not mutate the original source.
+
+Portable Release and **113/113** focused tests pass at **92c937e**, including
+independent legacy-output material comparisons, valid PNG/mip retention,
+provenance, skin/matrix animation and unresolved-material regressions. Windows
+GUI Release also passes at that source. Test-only **8636fa3** calls the malformed
+export directly; portable Release and its **15/15** changed-class rerun pass.
+These counts overlap. The first build's two omitted fixture names were corrected;
+final builds retain **25 portable / 13 Windows warnings**, zero errors and no
+new changed-file diagnostics. Shared runtime pin remains **2acb03a**.
+Receipts: canonical Shared `TestOutput/archive-waveform-20260914/EmptyTexture*`.
+
+Generic and other unsupported compatibility paths still retain the application
+writer. Full retirement, actual native interaction, private-corpus/rendered
+fidelity, broader platforms and release acceptance remain outstanding.
+
+## Historical ASE package checkpoint
+
+The following measurements describe the earlier package-based source and
+execution environment, not the current submodule build or full migration status.
 
 AweMultitool adapts eligible ASE documents to the shared indexed scene contracts after its existing native conversion. Shared package version `0.1.0-preview.20260909.10` supplies the graph builder and existing GLB writer. Package versions are exact and committed locks retain the full target matrix.
 

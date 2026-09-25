@@ -804,7 +804,8 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         _nativeFailureFallback = null;
         Report(failure, status);
         if (document is ModelDocument) return;
-        await _nativePresenter.ClearAsync();
+        if (_nativePresenter is not { } presenter) return;
+        await presenter.ClearAsync();
         if (!IsCurrent(entry, owner, snapshot, token)) return;
         await ShowBrowserPreparedAsync(preparation, result, entry, owner, snapshot, status,
             preserveCamera: false, propagateFailure: false, token);

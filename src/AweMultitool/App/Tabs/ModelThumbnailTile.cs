@@ -61,7 +61,11 @@ public sealed class ModelThumbnailTile : ThumbnailItem<ModelPreviewRequest>
                     lines.Add(Field("Models.Thumbnail.NativeId", character.Code));
                 lines.Add(Field("Models.Thumbnail.EngineClass", model.EngineClass ?? _text("Models.Thumbnail.Unknown")));
                 if (Reference.Source == ModelSource.Shape)
+                {
                     lines.Add(Field("Models.Thumbnail.Chunk", Reference.ChunkId.ToString(CultureInfo.InvariantCulture)));
+                    if (Reference.OmtDirectoryOrdinal is { } ordinal)
+                        lines.Add(Field("Models.Thumbnail.DirectoryOrdinal", ordinal.ToString(CultureInfo.InvariantCulture)));
+                }
                 lines.Add(Field("Models.Thumbnail.Animations", model.AnimationPaths.Count.ToString(CultureInfo.InvariantCulture)));
                 if (Reference.AnimationPath is { } clip) lines.Add(Field("Models.Thumbnail.ExplicitClip", clip));
             }

@@ -1,0 +1,192 @@
+using AweMultitool.Core.Browsing;
+using AweMultitool.Core.Formats.Mesh.Conversion;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.WinUI.Workflows;
+
+namespace AweMultitool;
+
+/// <summary>Connects model and recursive container export checks without changing the selected preview.</summary>
+public sealed partial class ModelsTab
+{
+    private ModelCheckSelection? _modelChecks;
+    private BrowserSnapshot? _modelCheckSnapshot;
+    private CancellationTokenSource? _modelCheckLifetime;
+    private CancellationTokenRegistration _modelCheckRetirement;
+    private readonly Dictionary<ListRow, ModelCheckSource> _modelCheckSources = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<ModelEntry, ModelPreviewRequest> _modelCheckRequests = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Whether check commands still address the admitted folder or independent direct-file catalog.</summary>
+    private bool HasCurrentModelChecks => !_disposed && _modelChecks is not null &&
+        _modelCheckLifetime is { IsCancellationRequested: false } &&
+        (_modelCheckSnapshot is null || _folder?.IsCurrent(_modelCheckSnapshot) == true);
+
+    /// <summary>Registers every scanned model, including descendants whose container has never been expanded.</summary>
+    /// <param name="cancellationToken">The existing folder lifetime, or an uncancelable direct-file source.</param>
+    /// <remarks>Only metadata is retained. This method never reads a model payload or creates another browser session.</remarks>
+    private void InitializeModelChecks(CancellationToken cancellationToken)
+    {
+        ResetModelChecks();
+        cancellationToken.ThrowIfCancellationRequested();
+        var snapshot = _modelRoot is null ? null : Workflow.Workspace.Session.Current;
+        if (_modelRoot is not null && (snapshot is null || snapshot.CancellationToken != cancellationToken)) return;
+        var sources = new List<ModelCheckSource>();
+        foreach (var row in _all)
+        {
+            IReadOnlyList<ModelEntry> models = row is ContainerEntry container ? container.CachedChildren : [(ModelEntry)row];
+            var requests = models.Select(CaptureBatchModel).ToArray();
+            var path = row is ContainerEntry group ? group.Path : ((ModelEntry)row).Path;
+            var source = new ModelCheckSource(path, requests);
+            sources.Add(source);
+            _modelCheckSources.Add(row, source);
+            for (var index = 0; index < models.Count; index++)
+            {
+                var model = models[index];
+                _modelCheckRequests.Add(model, requests[index]);
+                if (!ReferenceEquals(model, row)) _modelCheckSources.Add(model, source);
+            }
+        }
+        var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        try
+        {
+            var checks = new ModelCheckSelection(snapshot?.Source.Id ?? $"direct-model:{Guid.NewGuid():N}",
+                snapshot?.Source.PathComparer ?? StringComparer.OrdinalIgnoreCase, sources, lifetime.Token);
+            _modelChecks = checks;
+            _modelCheckSnapshot = snapshot;
+            _modelCheckLifetime = lifetime;
+            _modelCheckRetirement = lifetime.Token.Register(() => DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!_disposed && ReferenceEquals(_modelChecks, checks)) ResetModelChecks();
+            }));
+            foreach (var tile in _tiles.Values) BindModelCheck(tile);
+            RefreshModelChecks();
+        }
+        catch
+        {
+            if (ReferenceEquals(_modelCheckLifetime, lifetime)) ResetModelChecks();
+            else lifetime.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Captures the existing batch conversion defaults and exact OMT directory occurrence.</summary>
+    /// <param name="model">A scanned leaf independent of current preview animation and collision controls.</param>
+    /// <returns>The immutable source request used by both existing all-model and checked export.</returns>
+    private static ModelPreviewRequest CaptureBatchModel(ModelEntry model) =>
+        new(model.Source, model.Path, model.DisplayName, model.ChunkId, PrepareNativeGlb: false,
+            OmtDirectoryOrdinal: model.OmtDirectoryOrdinal);
+
+    /// <summary>Detaches stale callbacks before releasing rules; already admitted exports retain their own capture and lease.</summary>
+    private void ResetModelChecks()
+    {
+        _modelCheckRetirement.Dispose();
+        var lifetime = _modelCheckLifetime;
+        _modelCheckLifetime = null;
+        _modelChecks = null;
+        _modelCheckSnapshot = null;
+        foreach (var tile in _tiles.Values) tile.ClearExportCheck();
+        _modelCheckSources.Clear();
+        _modelCheckRequests.Clear();
+        lifetime?.Cancel();
+        lifetime?.Dispose();
+        ExportCheckedButton.IsEnabled = false;
+        CheckVisibleButton.IsEnabled = false;
+        ClearChecksButton.IsEnabled = false;
+        if (!_disposed) UiText.Bind(CheckedSummary, TextBlock.TextProperty, "Models.Checks.None");
+    }
+
+    /// <summary>Delegates a retained row's check state to Shared while keeping thumbnail recipes independent.</summary>
+    /// <param name="tile">The current leaf or container adapter; obsolete recipes have their callbacks removed.</param>
+    private void BindModelCheck(ModelThumbnailTile tile)
+    {
+        if (_modelChecks is not { } checks || !HasCurrentModelChecks ||
+            !_modelCheckSources.TryGetValue(tile.Row, out var source)) return;
+        if (tile.Row is ContainerEntry)
+        {
+            tile.BindExportGroupCheck(
+                () => ReferenceEquals(_modelChecks, checks) && HasCurrentModelChecks ? checks.GetState(source) : false,
+                value => ChangeModelChecks(current =>
+                {
+                    if (ReferenceEquals(current, checks)) current.SetChecked(source, value);
+                }));
+            return;
+        }
+        var request = _modelCheckRequests[(ModelEntry)tile.Row];
+        tile.BindExportCheck(
+            () => ReferenceEquals(_modelChecks, checks) && HasCurrentModelChecks && checks.IsChecked(source, request),
+            value => ChangeModelChecks(current =>
+            {
+                if (ReferenceEquals(current, checks)) current.SetChecked(source, request, value);
+            }));
+    }
+
+    /// <summary>Refreshes mixed container checks and full checked totals without altering selection, expansion or artwork.</summary>
+    private void RefreshModelChecks()
+    {
+        var current = HasCurrentModelChecks;
+        foreach (var tile in _tiles.Values) tile.RefreshExportCheck();
+        var count = current ? _modelChecks!.SelectedCount : 0;
+        ExportCheckedButton.IsEnabled = count > 0;
+        CheckVisibleButton.IsEnabled = current && VisibleModelTiles.Any(tile => tile.Row is ModelEntry);
+        ClearChecksButton.IsEnabled = current && _modelCheckRequests.Count > 0;
+        if (count == 0) UiText.Bind(CheckedSummary, TextBlock.TextProperty, "Models.Checks.None");
+        else UiText.Bind(CheckedSummary, TextBlock.TextProperty, "Models.Checks.Count", count);
+    }
+
+    /// <summary>Contains native check mutations and invalidates callbacks when their original source has retired.</summary>
+    /// <param name="change">One exact group or occurrence mutation on the owning UI thread.</param>
+    private void ChangeModelChecks(Action<ModelCheckSelection> change)
+    {
+        if (!HasCurrentModelChecks) return;
+        try { change(_modelChecks!); RefreshModelChecks(); }
+        catch (OperationCanceledException) when (!HasCurrentModelChecks) { ResetModelChecks(); }
+        catch (Exception error) { Report(error, _catalogStatus); }
+    }
+
+    /// <summary>Initializes a mixed check when its attached null state equals the native property's default.</summary>
+    /// <param name="sender">The realized native checkbox.</param><param name="args">Its loaded notification.</param>
+    private void ModelCheck_Loaded(object sender, RoutedEventArgs args)
+    {
+        if (!_disposed && sender is CheckBox box) ModelGallery.InitializeExportCheck(box);
+    }
+
+    /// <summary>Applies a native check independently of list focus and restores the committed aggregate state.</summary>
+    /// <param name="sender">The current model or container checkbox.</param><param name="args">Its user activation.</param>
+    private void ModelCheck_Click(object sender, RoutedEventArgs args)
+    {
+        if (!_disposed && sender is CheckBox box) ModelGallery.ApplyExportCheck(box);
+    }
+
+    /// <summary>Checks only concrete currently rendered leaves, without implicitly including a collapsed container.</summary>
+    /// <param name="sender">The check-visible command.</param><param name="args">Its user activation.</param>
+    private void CheckVisible_Click(object sender, RoutedEventArgs args) => ChangeModelChecks(checks =>
+        checks.SetChecked(VisibleModelTiles.Where(tile => tile.Row is ModelEntry).Select(tile =>
+            (_modelCheckSources[tile.Row], _modelCheckRequests[(ModelEntry)tile.Row])), true));
+
+    /// <summary>Clears all explicit and recursive rules while retaining preview focus and browser visibility.</summary>
+    /// <param name="sender">The clear-checks command.</param><param name="args">Its user activation.</param>
+    private void ClearChecks_Click(object sender, RoutedEventArgs args) => ChangeModelChecks(static checks => checks.Clear());
+
+    /// <summary>Starts a source-retained checked export through the existing serialized model job.</summary>
+    /// <param name="sender">The checked-export command.</param><param name="args">Its user activation.</param>
+    private void ExportChecked_Click(object sender, RoutedEventArgs args) => BeginExport(ExportCheckedModelsAsync);
+
+    /// <summary>Captures checked occurrences and source ownership before the destination picker can yield.</summary>
+    /// <param name="status">The export authority, which remains independent of later preview changes.</param>
+    /// <returns>Completion after the captured requests finish or fail individually and their source lease retires.</returns>
+    private async Task ExportCheckedModelsAsync(IWindowWorkflowServices status)
+    {
+        try
+        {
+            if (!HasCurrentModelChecks) return;
+            await using var lease = _modelCheckSnapshot?.AcquireLease();
+            var requests = _modelChecks!.CaptureSelected();
+            if (requests.Count == 0) return;
+            var root = _modelRoot;
+            await ExportModelsAsync(requests, root, status);
+        }
+        catch (OperationCanceledException) when (!HasCurrentModelChecks) { ResetModelChecks(); }
+        catch (Exception error) { Report(error, status); }
+    }
+}

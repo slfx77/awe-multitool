@@ -623,5 +623,11 @@
   "Recovery.OrphanedBytes": "Unreferenced bytes in source",
   "Recovery.ShapeNote": "This recovered shape is raw payload data. Export preserves it as a .bin file.",
   "Recovery.CandidateNote": "This candidate was validated during scanning. Export writes waves as .wav and decodes canvases to .png.",
-  "Recovery.SourceFailed": "Source could not be scanned"
+  "Recovery.SourceFailed": "Source could not be scanned",
+  "Models.Checks.None": "No models checked. Container checks include all shapes, including collapsed and filtered shapes.",
+  "Models.Checks.Count": "{0:N0} models checked, including hidden models.",
+  "Models.Checks.Export": "Export checked GLB",
+  "Models.Checks.Visible": "Check visible",
+  "Models.Checks.Clear": "Clear checks",
+  "Models.Thumbnail.DirectoryOrdinal": "Directory ordinal"
 }

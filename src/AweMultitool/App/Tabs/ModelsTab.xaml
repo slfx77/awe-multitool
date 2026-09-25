@@ -9,6 +9,7 @@
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
+    xmlns:controls="using:Slfx77.Multitool.WinUI.Controls"
     xmlns:operations="using:Slfx77.Multitool.WinUI.Operations"
     xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes">
 
@@ -50,13 +51,27 @@
                     <browsing:ThumbnailGallery x:Name="ModelGallery" Grid.Row="1">
                         <browsing:ThumbnailGallery.ListItemTemplate>
                             <DataTemplate x:DataType="local:ModelThumbnailTile">
-                                <browsing:BrowserRowView RowPadding="{x:Bind Row.Indent}"
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox controls:CheckBoxState.Value="{x:Bind ExportCheckState, Mode=OneWay}"
+                                              IsEnabled="{x:Bind CanCheck, Mode=OneWay}" IsThreeState="False"
+                                              Loaded="ModelCheck_Loaded" Click="ModelCheck_Click"
+                                              MinWidth="0" Width="32" Padding="0" VerticalAlignment="Center"
+                                              AutomationProperties.AutomationId="Models.ExportCheck"
+                                              AutomationProperties.Name="{x:Bind DisplayName, Mode=OneWay}"
+                                              AutomationProperties.HelpText="{x:Bind PresentationMetadata, Mode=OneWay}"
+                                              ToolTipService.ToolTip="{x:Bind PresentationMetadata, Mode=OneWay}" />
+                                <browsing:BrowserRowView Grid.Column="1" RowPadding="{x:Bind Row.Indent}"
                                     Title="{x:Bind DisplayName, Mode=OneWay}" TitleTrimming="None"
                                     Summary="{x:Bind Caption, Mode=OneWay}"
                                     ChevronGlyph="{x:Bind Row.ChevronGlyph, Mode=OneWay}"
                                     ChevronVisibility="{x:Bind Row.ChevronVisibility}"
                                     ToolTipService.ToolTip="{x:Bind Metadata, Mode=OneWay}"
                                     AutomationProperties.Name="{x:Bind PresentationMetadata, Mode=OneWay}" />
+                                </Grid>
                             </DataTemplate>
                         </browsing:ThumbnailGallery.ListItemTemplate>
                     </browsing:ThumbnailGallery>
@@ -128,6 +143,26 @@
                                        Style="{StaticResource CaptionTextBlockStyle}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                        TextWrapping="Wrap" loc:UiText.Resources="Text=Gui.ModelsTab.glTFbinarycarriesthegeometrytexturesandanimation.Text" />
+                            <TextBlock x:Name="CheckedSummary" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="Models.CheckedSummary"
+                                       loc:UiText.Resources="Text=Models.Checks.None" />
+                            <Button x:Name="ExportCheckedButton" IsEnabled="False" HorizontalAlignment="Stretch"
+                                    AutomationProperties.AutomationId="Models.ExportChecked" Click="ExportChecked_Click"
+                                    loc:UiText.Resources="Content=Models.Checks.Export" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="CheckVisibleButton" IsEnabled="False" HorizontalAlignment="Stretch"
+                                        AutomationProperties.AutomationId="Models.CheckVisible" Click="CheckVisible_Click">
+                                    <TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=Models.Checks.Visible" />
+                                </Button>
+                                <Button x:Name="ClearChecksButton" Grid.Column="1" IsEnabled="False" HorizontalAlignment="Stretch"
+                                        AutomationProperties.AutomationId="Models.ClearChecks" Click="ClearChecks_Click">
+                                    <TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=Models.Checks.Clear" />
+                                </Button>
+                            </Grid>
                             <Button x:Name="ExportGlbButton"
                                     AutomationProperties.AutomationId="Models.ExportSelected"
                                     HorizontalAlignment="Stretch" IsEnabled="False"

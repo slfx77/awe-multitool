@@ -295,6 +295,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                     Summary = ""
                 };
                 _all.Add(entry);
+                InitializeModelChecks(_modelSourceCancellation);
             }
         }
         SearchToolbar.Query = "";
@@ -344,6 +345,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private async Task DisposeCoreAsync()
     {
         _disposed = true;
+        ResetModelChecks();
         ++_thumbnailSerial;
         ModelList.SelectionChanged -= ModelList_SelectionChanged;
         _modelFilter.Dispose();
@@ -510,6 +512,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         {
             if (_disposed || Workflow.IsClosing) return;
             _all = [current];
+            InitializeModelChecks(CancellationToken.None);
             BeginModelThumbnails(Path.GetDirectoryName(current.Path)!, CancellationToken.None);
             FolderText.Text = filePath;
             FolderText.Visibility = Visibility.Visible;
@@ -581,6 +584,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _grannyTextures = new GrannyTextureLibrary(scan.Root);
         _companions = scan.Companions;
         _modelRoot = scan.Root;
+        InitializeModelChecks(_modelSourceCancellation);
         BeginModelThumbnails(scan.Root, _modelSourceCancellation);
         ApplyFilter();
         ExportAllButton.IsEnabled = scan.Entries.OfType<ModelEntry>().Any();
@@ -590,6 +594,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
     private Task ResetCatalogue()
     {
+        ResetModelChecks();
         CancelPreview();
         ++_thumbnailSerial;
         var thumbnails = RetireModelThumbnails();
@@ -749,16 +754,29 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             try
             {
                 using var source = File.OpenRead(file);
-                var shapes = OmtFile.Read(source, cancellationToken).Entries
-                    .Count(e => e.Directory == OmtFile.ShapeType);
-                if (shapes > 0)
+                var children = OmtFile.Read(source, cancellationToken).Entries
+                    .Select((entry, ordinal) => (Entry: entry, Ordinal: ordinal))
+                    .Where(item => item.Entry.Directory == OmtFile.ShapeType)
+                    .OrderBy(item => item.Entry.Name, StringComparer.OrdinalIgnoreCase)
+                    .Select(item => new ModelEntry
+                    {
+                        Path = file,
+                        DisplayName = item.Entry.Name,
+                        Source = ModelSource.Shape,
+                        ChunkId = item.Entry.Id,
+                        OmtDirectoryOrdinal = item.Ordinal,
+                        IsChild = true,
+                        Summary = ""
+                    }).ToArray();
+                if (children.Length > 0)
                 {
                     entries.Add(new ContainerEntry
                     {
                         Path = file,
                         DisplayName = Path.GetFileNameWithoutExtension(file),
-                        ShapeCount = shapes,
-                        Summary = $"{shapes} shape(s)"
+                        ShapeCount = children.Length,
+                        CachedChildren = children,
+                        Summary = $"{children.Length} shape(s)"
                     });
                 }
             }
@@ -787,39 +805,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         return info.HasOwnAnimation ? "Granny 1 · own animation" : "Granny 1";
     }
 
-    private static List<ModelEntry> LoadChildren(ContainerEntry container)
-    {
-        if (container.CachedChildren is { } cached)
-        {
-            return cached;
-        }
-
-        var children = new List<ModelEntry>();
-        try
-        {
-            using var source = File.OpenRead(container.Path);
-            children.AddRange(OmtFile.Read(source).Entries.Select((entry, ordinal) => (Entry: entry, Ordinal: ordinal))
-                .Where(item => item.Entry.Directory == OmtFile.ShapeType)
-                .OrderBy(item => item.Entry.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(item => new ModelEntry
-                {
-                    Path = container.Path,
-                    DisplayName = item.Entry.Name,
-                    Source = ModelSource.Shape,
-                    ChunkId = item.Entry.Id,
-                    OmtDirectoryOrdinal = item.Ordinal,
-                    IsChild = true,
-                    Summary = ""
-                }));
-        }
-        catch (Exception ex) when (ex is InvalidDataException or IOException)
-        {
-            // An unreadable container simply expands to nothing.
-        }
-
-        container.CachedChildren = children;
-        return children;
-    }
+    /// <summary>Returns directory metadata already captured by the source scan without reopening the container.</summary>
+    /// <param name="container">The current container whose exact directory ordinals are retained.</param>
+    /// <returns>The complete immutable child order, including shapes beneath collapsed containers.</returns>
+    private static IReadOnlyList<ModelEntry> LoadChildren(ContainerEntry container) => container.CachedChildren;
 
     /// <summary>Uses the existing application-wide cache without opening storage during pane construction.</summary>
     /// <param name="cache">The shared per-application 512 MiB artwork owner.</param>
@@ -851,6 +840,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         tile = new ModelThumbnailTile(row, request, ThumbnailText);
         tile.RefreshMetadata(ThumbnailStrings);
         _tiles.Add(row, tile);
+        BindModelCheck(tile);
         return tile;
     }
 
@@ -867,6 +857,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         var strings = ThumbnailStrings;
         foreach (var tile in _tiles.Values) tile.RefreshMetadata(strings);
+        RefreshModelChecks();
     }
 
     /// <summary>Reports persistence failures through the owning workflow without changing its selected mode.</summary>
@@ -926,8 +917,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         if (!_tiles.TryGetValue(entry, out var previous) || previous.Reference == request) return;
         var next = new ModelThumbnailTile(entry, request, ThumbnailText);
+        previous.ClearExportCheck();
         next.RefreshMetadata(ThumbnailStrings);
         _tiles[entry] = next;
+        BindModelCheck(next);
         ApplyFilter();
     }
 
@@ -942,7 +935,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Refreshes shared hierarchy visibility while retaining preview focus and prepared export input.</summary>
-    /// <remarks>Search only sees already indexed children; expanding a source is the explicit I/O action.</remarks>
+    /// <remarks>Search examines retained directory metadata; filtering and expansion never reopen source files.</remarks>
     private void ApplyFilter()
     {
         _updatingModelProjection = true;
@@ -954,6 +947,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 VisibleModelTiles.Contains(GetThumbnailTile(_selectedRow)) ? GetThumbnailTile(_selectedRow) : null;
         }
         finally { _updatingModelProjection = false; }
+        RefreshModelChecks();
     }
 
     /// <summary>Supplies cached shape adapters without opening or expanding any source during filtering.</summary>
@@ -1950,46 +1944,55 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             await using var sourceLease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
             if (_modelRoot is not null && (sourceLease is null ||
                 sourceLease.Snapshot.CancellationToken != _modelSourceCancellation)) return;
-            var models = _all.OfType<ModelEntry>().ToList();
+            var models = _all.OfType<ModelEntry>().Select(CaptureBatchModel).ToArray();
             var modelRoot = _modelRoot;
-            var folder = await PickFolderAsync();
-            if (folder is null)
-            {
-                return;
-            }
-
-            var plans = GrannyExportLayout.PlanSources(
-                models.Select(model => model.Path), modelRoot);
-            var relativeSources = plans.ToDictionary(
-                plan => plan.SourcePath,
-                plan => plan.RelativeSourcePath,
-                StringComparer.Ordinal);
-
-            var failures = new List<Exception>();
-            var sourceContext = new ModelExportSourceContext(modelRoot);
-            var requests = models.Select(model =>
-            {
-                var relative = relativeSources[model.Path];
-                if (model.Source == ModelSource.Shape && model.OmtDirectoryOrdinal is { } ordinal)
-                    relative = Path.ChangeExtension(relative, $"shape-{ordinal.ToString(CultureInfo.InvariantCulture)}.omt");
-                var target = GrannyExportLayout.ModelPath(folder, relative);
-                var source = new ModelPreviewRequest(model.Source, model.Path, model.DisplayName,
-                    model.ChunkId, PrepareNativeGlb: false, OmtDirectoryOrdinal: model.OmtDirectoryOrdinal);
-                var request = new ModelExportRequest(source, modelRoot, Path.GetDirectoryName(target)!,
-                    Path.GetFileNameWithoutExtension(target), sourceContext);
-                return new ModelExportJobRequest(request, failure => failures.Add(
-                    new IOException($"Export failed for '{relative}': {failure.Message}", failure)));
-            }).ToArray();
-            try { await RunModelExportAsync(requests); }
-            finally
-            {
-                // Worker observations are complete before the native status service is used.
-                foreach (var failure in failures) Report(failure, status);
-            }
+            await ExportModelsAsync(models, modelRoot, status);
         }
         catch (Exception ex)
         {
             Report(ex, status);
+        }
+    }
+
+    /// <summary>Executes an immutable all-model or checked capture with the existing batch defaults and per-item results.</summary>
+    /// <param name="models">Exact source requests captured before the destination picker, including OMT directory ordinals.</param>
+    /// <param name="modelRoot">The captured installed-game root, or null for an independent file.</param>
+    /// <param name="status">The source-independent export authority supplied by the calling workflow.</param>
+    /// <returns>Completion after source preparation, successful writes and individual failures retire.</returns>
+    /// <remarks>The caller retains the existing source lease throughout this operation.</remarks>
+    private async Task ExportModelsAsync(IReadOnlyList<ModelPreviewRequest> models, string? modelRoot,
+        IWindowWorkflowServices status)
+    {
+        var plans = GrannyExportLayout.PlanSources(
+            models.Select(model => model.Path).Distinct(StringComparer.Ordinal), modelRoot);
+        var relativeSources = plans.ToDictionary(
+            plan => plan.SourcePath,
+            plan => plan.RelativeSourcePath,
+            StringComparer.Ordinal);
+        var folder = await PickFolderAsync();
+        if (folder is null)
+        {
+            return;
+        }
+
+        var failures = new List<Exception>();
+        var sourceContext = new ModelExportSourceContext(modelRoot);
+        var requests = models.Select(model =>
+        {
+            var relative = relativeSources[model.Path];
+            if (model.Source == ModelSource.Shape && model.OmtDirectoryOrdinal is { } ordinal)
+                relative = Path.ChangeExtension(relative, $"shape-{ordinal.ToString(CultureInfo.InvariantCulture)}.omt");
+            var target = GrannyExportLayout.ModelPath(folder, relative);
+            var request = new ModelExportRequest(model, modelRoot, Path.GetDirectoryName(target)!,
+                Path.GetFileNameWithoutExtension(target), sourceContext);
+            return new ModelExportJobRequest(request, failure => failures.Add(
+                new IOException($"Export failed for '{relative}': {failure.Message}", failure)));
+        }).ToArray();
+        try { await RunModelExportAsync(requests); }
+        finally
+        {
+            // Worker observations are complete before the native status service is used.
+            foreach (var failure in failures) Report(failure, status);
         }
     }
 

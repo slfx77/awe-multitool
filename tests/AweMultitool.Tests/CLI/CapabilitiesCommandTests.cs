@@ -10,7 +10,7 @@ public sealed class CapabilitiesCommandTests
 {
     private static readonly string[] ExpectedOperationIds =
     [
-        "archive.export-recovered", "archive.extract", "archive.prepare-preview",
+        "archive.export-recovered", "archive.extract", "archive.prepare-preview", "archive.scan-recovered",
         "asset.export-original", "asset.export-original.batch", "audio.export-wav",
         "audio.prepare-preview", "dialogue.prepare-audio", "entity.export-records", "image.export-png",
         "map.gen4.export-png", "model.export-glb", "model.export-texture",

@@ -15,6 +15,7 @@
             <tabs:ArchiveTab x:Name="ArchiveTabContent" Visibility="Collapsed"/>
           </Grid>
         </Grid>
+        <tabs:RecoveryTab x:Name="RecoveryTabContent" Visibility="Collapsed"/>
         <ScrollViewer x:Name="SettingsHost" Visibility="Collapsed" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" Padding="24"/>
       </Grid>
     </shell:ApplicationShell.Workspace>

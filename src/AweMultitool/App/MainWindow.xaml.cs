@@ -5,6 +5,7 @@ using Slfx77.Multitool.WinUI.Settings;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation;
 using Windows.Graphics;
 using System.Globalization;
 using AweMultitool.Core.Browsing;
@@ -34,12 +35,13 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private const int LogicalWidth = 1500;
     private const int LogicalHeight = 940;
     private static readonly string[] ArchiveHiddenViews = ["maps"];
-    private static readonly string[] StatusPaneIds = ["Scripts", "Levels", "Scenes", "Gen4", "Models", "Textures", "Audio", "Archive"];
+    private static readonly string[] StatusPaneIds = ["Scripts", "Levels", "Scenes", "Gen4", "Models", "Textures", "Audio", "Archive", "Recovery"];
     private ThemeLanguageSettings? _sharedSettings;
     private DisplayLanguage _strings => DisplayLanguage;
     private ExploreShell? _shell;
     private SourceToolbar? _sourceToolbar;
     private AppBarButton? _refreshButton;
+    private NavigationViewItem? _recoveryNavigationItem;
     private bool _synchronizingNavigation;
     private bool _closed;
     private readonly Slfx77.Multitool.WinUI.Shell.WindowLifetime _lifetime;
@@ -73,6 +75,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             new Slfx77.Multitool.WinUI.Workflows.WindowWorkflowServices(this, Localization,
                 SetStatus, SetStatusResource, ReportWorkflowFailure), () => _closed);
         BindFolderWorkflows();
+        RecoveryTabContent.Bind(CreateWorkflowContext("Recovery"));
         TexturesTabContent.ConfigureThumbnailCache(ThumbnailCache);
         ModelsTabContent.ConfigureThumbnailCache(ThumbnailCache);
         ApplicationFrame.BindLocalization(Localization);
@@ -110,7 +113,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     }
 
     /// <summary>Scopes presentation to one registered pane while borrowing the existing window and source owners.</summary>
-    /// <param name="paneId">The stable identity registered with the retained Explore shell.</param>
+    /// <param name="paneId">The stable identity registered with the window's pane-status controller.</param>
     /// <returns>A context whose asynchronous work can capture narrower source or request authority.</returns>
     private WindowWorkflowContext CreateWorkflowContext(string paneId) => new(Workspace,
         CreateStatusServices(paneId, () => !_closed), () => _closed,
@@ -334,6 +337,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         RegisterExploreWorkflows();
         ExploreNavigationItem.Content = sharedStrings.GetString("Explore.Title");
         foreach (var item in _shell.NavigationItems) ExploreNavigationItem.MenuItems.Add(item);
+        AddRecoveryNavigation();
         _sourceToolbar = new SourceToolbar { Margin = new Thickness(12, 0, 12, 0) };
         _sourceToolbar.SetLocalization(Localization, "Source.Empty");
         _sourceToolbar.AddCommand("Source.OpenFolder", "Explore.OpenFolder", new SymbolIcon(Symbol.OpenFile), OpenFolder_Click);
@@ -375,7 +379,23 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         shell.RegisterRoute(new("Audio", "assets", new("Audio"), "View.Audio", "Explore.assets.Audio"), Localization);
     }
 
-    /// <summary>Routes actual native navigation to the shared workspace or this application's Settings owner.</summary>
+    /// <summary>Adds the implemented independent OMT workflow without registering another Explore source owner.</summary>
+    private void AddRecoveryNavigation()
+    {
+        var group = new NavigationViewItem
+        {
+            Icon = new FontIcon { Glyph = "\uE90F" }, IsExpanded = true, SelectsOnInvoked = false
+        };
+        UiText.Bind(group, ContentControl.ContentProperty, "Recovery.NavigationGroup");
+        AutomationProperties.SetAutomationId(group, "Navigation.Recovery");
+        _recoveryNavigationItem = new NavigationViewItem { Icon = new SymbolIcon(Symbol.Document) };
+        UiText.Bind(_recoveryNavigationItem, ContentControl.ContentProperty, "Recovery.NavigationTitle");
+        AutomationProperties.SetAutomationId(_recoveryNavigationItem, "Navigation.Recovery.Omt");
+        group.MenuItems.Add(_recoveryNavigationItem);
+        AppNavigation.MenuItems.Add(group);
+    }
+
+    /// <summary>Routes native navigation to retained Explore, independent recovery or application Settings.</summary>
     /// <param name="sender">The application-owned navigation control.</param>
     /// <param name="args">The newly selected destination.</param>
     private void OnNavigationSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -388,13 +408,20 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 try { _shell.SetHostActive(false); }
                 finally
                 {
+                    RecoveryTabContent.Visibility = Visibility.Collapsed;
                     ShellHost.Visibility = Visibility.Collapsed;
                     SettingsHost.Visibility = Visibility.Visible;
+                    _workflowStatus.SetWindowMessage(null);
+                    _workflowStatus.SetActivePane(null);
                 }
                 return;
             }
 
-            if (ReferenceEquals(args.SelectedItem, ExploreNavigationItem))
+            if (ReferenceEquals(args.SelectedItem, _recoveryNavigationItem))
+            {
+                ShowRecovery();
+            }
+            else if (ReferenceEquals(args.SelectedItem, ExploreNavigationItem))
             {
                 ShowExplore();
                 SynchronizeExploreNavigation();
@@ -413,9 +440,24 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <remarks>Select the requested route before this call so returning from Settings never activates an old pane first.</remarks>
     private void ShowExplore()
     {
+        RecoveryTabContent.Visibility = Visibility.Collapsed;
         SettingsHost.Visibility = Visibility.Collapsed;
         ShellHost.Visibility = Visibility.Visible;
         _shell!.SetHostActive(true);
+    }
+
+    /// <summary>Deactivates Explore previews while retaining the recovery pane's separate inputs, results and jobs.</summary>
+    private void ShowRecovery()
+    {
+        try { _shell!.SetHostActive(false); }
+        finally
+        {
+            SettingsHost.Visibility = Visibility.Collapsed;
+            ShellHost.Visibility = Visibility.Collapsed;
+            RecoveryTabContent.Visibility = Visibility.Visible;
+            _workflowStatus.SetWindowMessage(null);
+            _workflowStatus.SetActivePane("Recovery");
+        }
     }
 
     /// <summary>Synchronizes global navigation after the shared owner finishes a parent, child or source-policy change.</summary>
@@ -430,10 +472,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         if (_closed) return;
         _workflowStatus.SetWindowMessage(null);
-        _workflowStatus.SetActivePane(_shell?.EffectivePresentation?.PaneId);
+        _workflowStatus.SetActivePane(RecoveryTabContent.Visibility == Visibility.Visible
+            ? "Recovery" : _shell?.EffectivePresentation?.PaneId);
     }
 
-    /// <summary>Reflects the exact shared route while preserving Settings selection during background source changes.</summary>
+    /// <summary>Reflects the exact shared route while preserving Settings or Recovery during background source changes.</summary>
     private void SynchronizeExploreNavigation()
     {
         if (_shell is null || _closed || _synchronizingNavigation || !_shell.IsHostActive ||
@@ -491,7 +534,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         catch (Exception ex) { SetStatusResource("Source.Error", ex.Message); }
     }
 
-    /// <summary>Refreshes source controls and the shared policy without changing an independent Settings selection.</summary>
+    /// <summary>Refreshes source controls and shared policy without changing independent Settings or Recovery navigation.</summary>
     /// <param name="sender">The window-owned source workspace.</param>
     /// <param name="args">Its completed source publication.</param>
     private void OnSourceChanged(object? sender, EventArgs args)
@@ -575,6 +618,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Workspace.Changed -= OnSourceChanged;
         await Task.WhenAll(_levelPresentationTasks.ToArray());
         failures.AddRange(_levelPresentationFailures);
+        await ReleaseAsync(RecoveryTabContent, failures);
         await ReleaseAsync(ArchiveTabContent, failures);
         await ReleaseAsync(AudioTabContent, failures);
         await ReleaseAsync(LevelsTabContent, failures);

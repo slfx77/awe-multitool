@@ -14,6 +14,7 @@ internal static class AweOperations
     private const string ArchivePreviewId = "archive.prepare-preview";
     private const string ArchiveExtractionId = "archive.extract";
     private const string CarvedAssetExportId = "archive.export-recovered";
+    private const string CarveScanId = "archive.scan-recovered";
     private const string AudioExportId = "audio.export-wav";
     private const string TextureExportId = "image.export-png";
     private const string SceneExportId = "scene.export-png";
@@ -52,6 +53,14 @@ internal static class AweOperations
     internal static Task<bool> ExportCarvedAsync(CarvedAssetExportRequest request,
         CancellationToken cancellationToken = default) =>
         Registry.ExecuteAsync<CarvedAssetExportRequest, bool>(CarvedAssetExportId, request, cancellationToken);
+
+    /// <summary>Scans an independent recovery input and transfers its exact source owners to the caller.</summary>
+    /// <param name="request">The original file or folder and existing recovery filter policy.</param>
+    /// <param name="cancellationToken">Cancels scanning before source ownership transfers.</param>
+    /// <returns>The retained source results and per-container failures; dispose after every admitted export retires.</returns>
+    internal static Task<CarveScanResult> ScanCarvedAsync(CarveScanRequest request,
+        CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<CarveScanRequest, CarveScanResult>(CarveScanId, request, cancellationToken);
 
     /// <summary>Executes legacy ordered archive extraction through registered format adapters and shared publication.</summary>
     /// <param name="request">The captured source, overwrite destination and synchronous presentation observers.</param>
@@ -157,6 +166,9 @@ internal static class AweOperations
         registry.Register<CarvedAssetExportRequest, bool>(
             new OperationCapability(CarvedAssetExportId, "Archive.Export", CarvedInputs, PortablePlatforms, []),
             new CarvedAssetExportOperation());
+        registry.Register<CarveScanRequest, CarveScanResult>(
+            new OperationCapability(CarveScanId, "Archive.Loading", CarvedInputs, PortablePlatforms, []),
+            new CarveScanOperation());
         registry.Register<ArchiveExtractionRequest, int>(
             new OperationCapability(ArchiveExtractionId, "Archive.Export", ArchiveInputs, PortablePlatforms, []),
             new ArchiveExtractionOperation());

@@ -121,11 +121,11 @@ public static class CarveCommand
         string file, FileStream source, string output, bool list, CarvedKind? kind, bool includeAll,
         CarveRun run, CancellationToken cancellationToken)
     {
-        IReadOnlyList<CarvedAsset> assets;
+        CarveContainerResult scanned;
         try
         {
-            run.OrphanedBytes += MeasureUnreferenced(source, cancellationToken);
-            assets = OmtCarver.Carve(source, cancellationToken);
+            scanned = CarveContainerScan.Scan(source, kind, includeAll,
+                measured: bytes => run.OrphanedBytes += bytes, cancellationToken: cancellationToken);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException)
         {
@@ -135,17 +135,9 @@ public static class CarveCommand
             return;
         }
 
-        if (kind is not null)
-        {
-            assets = [.. assets.Where(asset => asset.Kind == kind)];
-        }
-
-        if (!includeAll)
-        {
-            run.Duplicate += assets.Count(asset => asset.IsDuplicate);
-            run.Silent += assets.Count(asset => asset.IsSilent && !asset.IsDuplicate);
-            assets = [.. assets.Where(asset => asset.IsUnique)];
-        }
+        var assets = scanned.Assets;
+        run.Duplicate += scanned.DuplicateCount;
+        run.Silent += scanned.SilentCount;
 
         if (assets.Count == 0)
         {
@@ -200,17 +192,6 @@ public static class CarveCommand
             AnsiConsole.MarkupLine($"    [red]{Markup.Escape(asset.SuggestedName)}: {Markup.Escape(ex.Message)}[/]");
             return 1;
         }
-    }
-
-    /// <summary>Total bytes the directory does not account for, to frame how much was recovered.</summary>
-    /// <param name="source">The borrowed container positioned at its first byte.</param>
-    /// <param name="cancellationToken">Cancels directory parsing.</param>
-    /// <returns>The unchanged sum of free-block and gap extents, including existing overlap behavior.</returns>
-    private static long MeasureUnreferenced(FileStream source, CancellationToken cancellationToken)
-    {
-        var directory = OmtFile.Read(source, cancellationToken);
-        return OmtCarver.EnumerateUnreferencedRanges(checked((int)source.Length), directory)
-            .Sum(range => (long)(range.End - range.Start));
     }
 
     /// <summary>Reports the established recovered-byte, kind, skipped-item and elapsed-time summary.</summary>

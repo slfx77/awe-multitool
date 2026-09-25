@@ -67,5 +67,22 @@ Portable revision/scene admission tests and a corpus regression are implemented.
 The corpus check compares automatic and explicitly selected world geometry,
 verifies cached-pose identity, removes/corrupts only temporary clip copies, and
 edits temporary scene evidence without changing its length or timestamp.
-Build and execution results are pending. Actual native gallery interaction,
-broader actor profiles and full TB4 acceptance remain open.
+At AWE **c4c8e21727411ad618939fdc194df7f013436ce9**, consuming unchanged Shared
+**d3e1a1ad01227c35b8976ebbf013d23ba89d3f86**, portable Release and Windows GUI
+Release pass. **195/195 focused tests pass**, zero skips/failures, including this
+corpus regression, existing Granny 1/2 portrait/animation cases, evidence
+admission and scene-source/cancellation checks. Receipts live in canonical Shared
+`TestOutput/archive-waveform-20260914/`: `Gr2DefaultIdleAwtBuild02`,
+`Gr2DefaultIdleAwtTests02`, `Gr2DefaultIdleWindowsBuild01`.
+
+Default 4 GiB admission, isolated one-node builds and locked restore were used.
+The portable build has 25 existing warnings, Windows 13, both with zero errors;
+NuGet vulnerability-data lookup remains unavailable. The earlier `6adb687` source
+passed 168 cases; its new test-cancellation/XML diagnostics were corrected in
+`c4c8e21`. Historical receipts retain those results. Exact executable identity
+and seven documented instruction spans were independently rechecked before the
+implementation commit. No game process or native window was launched.
+
+Actual native gallery interaction, broader actor profiles and full TB4 acceptance
+remain open. The existing cached capture/rendering path is reused; passing
+geometry and build checks does not establish new native interaction acceptance.

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using SharpGLTF.Schema2;
@@ -87,6 +88,7 @@ public sealed class AseNeutralSceneCorpusTests(TestPaths paths)
     /// <param name="time">An exact authored timestamp being checked.</param>
     /// <param name="targetCount">The source target-slot count.</param>
     /// <returns>Zero base-pose weights or a single unit weight at the last matching source pose.</returns>
+    [SuppressMessage("Major Code Smell", "S1244", Justification = "Exact authored timestamp lookup must not merge neighboring keys using a tolerance.")]
     private static float[] SourcePoseWeights(IReadOnlyList<float> times, float time, int targetCount)
     {
         var pose = -1;

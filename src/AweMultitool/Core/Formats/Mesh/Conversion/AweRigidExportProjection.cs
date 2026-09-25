@@ -316,5 +316,5 @@ internal static class AweRigidExportProjection
     /// <returns>An owned numeric value or object containing its eight-digit float-bit representation.</returns>
     private static JsonNode Float(float value, bool exactBits = false) => exactBits || !float.IsFinite(value)
         ? new JsonObject { ["float32Bits"] = BitConverter.SingleToUInt32Bits(value).ToString("X8", CultureInfo.InvariantCulture) }
-        : JsonValue.Create(value)!;
+        : JsonValue.Create(value);
 }

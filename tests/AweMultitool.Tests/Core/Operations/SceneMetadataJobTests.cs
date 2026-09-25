@@ -29,7 +29,7 @@ public sealed class SceneMetadataJobTests
         }
 
         var options = new SceneCompositorOptions();
-        using var previewDocument = SceneFile.Parse(SceneFileSourceFixture.Create("generation2"), "unrelated preview name");
+        using var previewDocument = SceneFile.Parse(SceneFileSourceFixture.Create("generation2"), "unrelated preview name", TestContext.Current.CancellationToken);
         var preview = new SceneRender(entry, directory.Root, previewDocument,
             new SceneComposite { Image = new CanvasImage(1, 1, 32, [255, 0, 0, 255]), Placements = [], HasBackground = true },
             [], 0, options);

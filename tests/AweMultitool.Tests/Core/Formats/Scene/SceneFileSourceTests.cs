@@ -40,7 +40,7 @@ public sealed class SceneFileSourceTests
         using var fixture = new SceneFileSourceFixture();
         var bytes = SceneFileSourceFixture.Create(variant);
         fixture.Write(bytes);
-        using var expected = SceneFile.Parse(bytes, "chosen.scene");
+        using var expected = SceneFile.Parse(bytes, "chosen.scene", TestContext.Current.CancellationToken);
         using var actual = SceneFile.OpenFile(fixture.SourcePath, "chosen.scene", TestContext.Current.CancellationToken);
 
         Assert.Equal(expected.Name, actual.Name);
@@ -178,7 +178,7 @@ public sealed class SceneFileSourceTests
     public async Task MemoryDocumentDisposalKeepsBorrowedRecordsAvailable()
     {
         var bytes = SceneFileSourceFixture.Create("lcp-chain");
-        using var scene = SceneFile.Parse(bytes);
+        using var scene = SceneFile.Parse(bytes, "scene", TestContext.Current.CancellationToken);
         var animation = scene.Records[3];
 #pragma warning disable S6966 // This compatibility assertion explicitly verifies that synchronous disposal leaves borrowed bytes available.
         scene.Dispose();

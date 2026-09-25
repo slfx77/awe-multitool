@@ -106,7 +106,7 @@ public static class SceneCatalog
     /// <remarks>
     ///     The extension is enough here and the bytes are not consulted, because the two generations
     ///     never share one: <c>.scn</c>, <c>.scn3</c> and <c>.stoo</c> belong to generation 2 and
-    ///     <c>.sb4</c> and <c>.sb5</c> to generation 3. <see cref="SceneFile.Parse" /> reads the real
+    ///     <c>.sb4</c> and <c>.sb5</c> to generation 3. <see cref="SceneFile.Parse(byte[], string)" /> reads the real
     ///     generation off the file and is what a caller should trust.
     /// </remarks>
     public static SceneGeneration GenerationOf(string path)

@@ -89,8 +89,8 @@ public sealed class Gr2IdleThumbnailTests(TestPaths paths) : IDisposable
         var scenePath = Path.Combine(_root, "scenes", "L3D_jellyfields", "JF_prof.sb5");
         var sceneBytes = await File.ReadAllBytesAsync(scenePath, token);
         using var scene = SceneFile.Parse(sceneBytes, scenePath, token);
-        var owner = Assert.Single(scene.Records.Where(record => record.Code == "NPCX" &&
-            record.Name.Equals("Models\\biologist\\biologist_model.GR2", StringComparison.OrdinalIgnoreCase)));
+        var owner = Assert.Single(scene.Records, record => record.Code == "NPCX" &&
+            record.Name.Equals("Models\\biologist\\biologist_model.GR2", StringComparison.OrdinalIgnoreCase));
         var stamp = File.GetLastWriteTimeUtc(scenePath);
         sceneBytes[owner.Offset + 6] = (byte)'X';
         await File.WriteAllBytesAsync(scenePath, sceneBytes, token);

@@ -33,7 +33,7 @@ public sealed class SceneFileTests
     [Fact]
     public void Generation3DoneSentinelIsConsumedButIsNotARecord()
     {
-        var scene = SceneFile.Parse(BuildGeneration3(), "empty.sb4");
+        var scene = SceneFile.Parse(BuildGeneration3(), "empty.sb4", TestContext.Current.CancellationToken);
 
         Assert.True(scene.IsComplete);
         Assert.True(scene.HasTerminator);
@@ -47,7 +47,7 @@ public sealed class SceneFileTests
         var data = BuildGeneration3();
         Array.Resize(ref data, data.Length - 4);
 
-        var scene = SceneFile.Parse(data, "truncated.sb4");
+        var scene = SceneFile.Parse(data, "truncated.sb4", TestContext.Current.CancellationToken);
 
         Assert.False(scene.HasTerminator);
         Assert.False(scene.IsComplete);
@@ -59,7 +59,7 @@ public sealed class SceneFileTests
     {
         var scene = SceneFile.Parse(BuildGeneration3(
             new SyntheticRecord("CSUM", 2, 6 + 2 * BlockSize),
-            new SyntheticRecord("KLAW", 0, 6)), "music.sb4");
+            new SyntheticRecord("KLAW", 0, 6)), "music.sb4", TestContext.Current.CancellationToken);
 
         Assert.True(scene.IsComplete);
         var music = Assert.Single(scene.Records, static record => record.Code == "MUSC");
@@ -80,7 +80,7 @@ public sealed class SceneFileTests
         BinaryPrimitives.WriteUInt16LittleEndian(
             data.AsSpan(PreambleLength + CameraLength + 10), 1);
 
-        var scene = SceneFile.Parse(data, "model.sb4");
+        var scene = SceneFile.Parse(data, "model.sb4", TestContext.Current.CancellationToken);
 
         Assert.True(scene.IsComplete);
         var model = Assert.Single(scene.Records, static record => record.Code == "MODL");
@@ -95,7 +95,7 @@ public sealed class SceneFileTests
     {
         var scene = SceneFile.Parse(BuildGeneration3(
             new SyntheticRecord("LDOM", version, fixedPart + BlockSize),
-            new SyntheticRecord("KLAW", 0, 6)), "model-overrun.sb4");
+            new SyntheticRecord("KLAW", 0, 6)), "model-overrun.sb4", TestContext.Current.CancellationToken);
 
         Assert.False(scene.IsComplete);
         var model = Assert.Single(scene.Records, static record => record.Code == "MODL");
@@ -111,7 +111,7 @@ public sealed class SceneFileTests
     public void SpotVersion40UsesBothDynamicListCounts(ushort first, ushort second)
     {
         var data = BuildSpotVersion40(first, second);
-        var scene = SceneFile.Parse(data, "spot.sb4");
+        var scene = SceneFile.Parse(data, "spot.sb4", TestContext.Current.CancellationToken);
 
         Assert.True(scene.IsComplete);
         var spot = Assert.Single(scene.OfCode("SPOT"));
@@ -130,7 +130,7 @@ public sealed class SceneFileTests
         BinaryPrimitives.WriteUInt16LittleEndian(
             data.AsSpan(spotOffset + SpotFirstListOffset), ushort.MaxValue);
 
-        var scene = SceneFile.Parse(data, "spot-dynamic-second.sb4");
+        var scene = SceneFile.Parse(data, "spot-dynamic-second.sb4", TestContext.Current.CancellationToken);
 
         Assert.True(scene.IsComplete);
         var spot = Assert.Single(scene.OfCode("SPOT"));
@@ -156,14 +156,14 @@ public sealed class SceneFileTests
         }
 
         Assert.Null(SceneFile.BaseLength(data, spotOffset));
-        Assert.False(SceneFile.Parse(data, "spot-invalid.sb4").IsComplete);
+        Assert.False(SceneFile.Parse(data, "spot-invalid.sb4", TestContext.Current.CancellationToken).IsComplete);
     }
 
     [Fact]
     public void SpotVersion40CannotGrowPastItsDeclaredLists()
     {
         var data = BuildSpotVersion40(0, 0, 1);
-        var scene = SceneFile.Parse(data, "spot-overrun.sb4");
+        var scene = SceneFile.Parse(data, "spot-overrun.sb4", TestContext.Current.CancellationToken);
 
         Assert.False(scene.IsComplete);
         var spot = Assert.Single(scene.OfCode("SPOT"));
@@ -198,7 +198,7 @@ public sealed class SceneFileTests
             2,
             3);
 
-        var scene = SceneFile.Parse(data, $"{code}.sb4");
+        var scene = SceneFile.Parse(data, $"{code}.sb4", TestContext.Current.CancellationToken);
 
         Assert.True(scene.IsComplete);
         var record = Assert.Single(scene.OfCode(code));
@@ -233,7 +233,7 @@ public sealed class SceneFileTests
             0,
             1);
 
-        var scene = SceneFile.Parse(data, "dynamic-overrun.sb4");
+        var scene = SceneFile.Parse(data, "dynamic-overrun.sb4", TestContext.Current.CancellationToken);
 
         Assert.False(scene.IsComplete);
         Assert.Equal(fixedLength, scene.Records[1].Length);
@@ -256,7 +256,7 @@ public sealed class SceneFileTests
             data.AsSpan(recordOffset + ExtendedFirstCountOffset), ushort.MaxValue);
 
         Assert.Null(SceneFile.BaseLength(data, recordOffset));
-        Assert.False(SceneFile.Parse(data, "dynamic-invalid.sb4").IsComplete);
+        Assert.False(SceneFile.Parse(data, "dynamic-invalid.sb4", TestContext.Current.CancellationToken).IsComplete);
     }
 
     [Theory]
@@ -273,7 +273,7 @@ public sealed class SceneFileTests
         BinaryPrimitives.WriteUInt16LittleEndian(
             data.AsSpan(recordOffset + IdleBlockCountOffset), blocks);
 
-        var scene = SceneFile.Parse(data, "idle.sb4");
+        var scene = SceneFile.Parse(data, "idle.sb4", TestContext.Current.CancellationToken);
 
         Assert.True(scene.IsComplete);
         var idle = Assert.Single(scene.OfCode("IDLE"));
@@ -288,7 +288,7 @@ public sealed class SceneFileTests
             new SyntheticRecord("ELDI", 0, IdleFixedLength + BlockSize),
             new SyntheticRecord("KLAW", 0, 6));
 
-        var scene = SceneFile.Parse(data, "idle-overrun.sb4");
+        var scene = SceneFile.Parse(data, "idle-overrun.sb4", TestContext.Current.CancellationToken);
 
         Assert.False(scene.IsComplete);
         var idle = Assert.Single(scene.OfCode("IDLE"));
@@ -307,7 +307,7 @@ public sealed class SceneFileTests
             new SyntheticRecord("KLAW", 0, WalkFixedLength),
             new SyntheticRecord("ELDI", 0, LcpIdleFixedLength));
 
-        var scene = SceneFile.Parse(data, "idle.sb5");
+        var scene = SceneFile.Parse(data, "idle.sb5", TestContext.Current.CancellationToken);
 
         Assert.True(scene.IsComplete);
         var idle = Assert.Single(scene.OfCode("IDLE"));
@@ -325,7 +325,7 @@ public sealed class SceneFileTests
         var length = AnimationFixedLength + (fields - 8) * AnimationFieldLength;
         var scene = SceneFile.Parse(BuildGeneration3(
             new SyntheticRecord("MINA", fields, length),
-            new SyntheticRecord("KLAW", 0, WalkFixedLength)), "animation.sb4");
+            new SyntheticRecord("KLAW", 0, WalkFixedLength)), "animation.sb4", TestContext.Current.CancellationToken);
 
         Assert.True(scene.IsComplete);
         var animation = Assert.Single(scene.OfCode("ANIM"));
@@ -340,7 +340,7 @@ public sealed class SceneFileTests
         var recordOffset = PreambleLength + CameraLength;
 
         Assert.Null(SceneFile.BaseLength(data, recordOffset));
-        Assert.False(SceneFile.Parse(data, "animation-v7.sb4").IsComplete);
+        Assert.False(SceneFile.Parse(data, "animation-v7.sb4", TestContext.Current.CancellationToken).IsComplete);
     }
 
     [Theory]
@@ -351,7 +351,7 @@ public sealed class SceneFileTests
     {
         var length = WalkFixedLength + entries * WalkEntryLength;
         var scene = SceneFile.Parse(BuildGeneration3(
-            new SyntheticRecord("KLAW", entries, length)), "walk.sb4");
+            new SyntheticRecord("KLAW", entries, length)), "walk.sb4", TestContext.Current.CancellationToken);
 
         Assert.True(scene.IsComplete);
         var walk = Assert.Single(scene.OfCode("WALK"));
@@ -367,7 +367,7 @@ public sealed class SceneFileTests
         var length = WalkFixedLength + entries * BlockSize;
         var scene = SceneFile.Parse(BuildGeneration3WithSelfPath(
             selfPath,
-            new SyntheticRecord("TNVE", entries, length)), "event.scene");
+            new SyntheticRecord("TNVE", entries, length)), "event.scene", TestContext.Current.CancellationToken);
 
         Assert.True(scene.IsComplete);
         var eventRecord = Assert.Single(scene.OfCode("EVNT"));
@@ -387,7 +387,7 @@ public sealed class SceneFileTests
     {
         var scene = SceneFile.Parse(BuildGeneration3(
                 new SyntheticRecord(diskTag, word, declaredLength + BlockSize)),
-            $"{code}-overrun.sb4");
+            $"{code}-overrun.sb4", TestContext.Current.CancellationToken);
 
         Assert.False(scene.IsComplete);
         var record = Assert.Single(scene.OfCode(code));
@@ -405,7 +405,7 @@ public sealed class SceneFileTests
                 new SyntheticRecord("MINA", 8, AnimationFixedLength),
                 new SyntheticRecord("KLAW", 0, WalkFixedLength),
                 new SyntheticRecord("ELDI", 0, LcpIdleFixedLength + BlockSize)),
-            "idle-overrun.sb5");
+            "idle-overrun.sb5", TestContext.Current.CancellationToken);
 
         Assert.False(scene.IsComplete);
         var idle = Assert.Single(scene.OfCode("IDLE"));
@@ -425,7 +425,7 @@ public sealed class SceneFileTests
             new SyntheticRecord("MINA", 8, AnimationFixedLength, ItemTrailerLength),
             new SyntheticRecord("TNVE", 0, WalkFixedLength));
 
-        var scene = SceneFile.Parse(data, "item.sb5");
+        var scene = SceneFile.Parse(data, "item.sb5", TestContext.Current.CancellationToken);
 
         Assert.True(scene.IsComplete);
         Assert.Equal(["CAMR", code, "MODL", "ANIM", "EVNT"],
@@ -450,7 +450,7 @@ public sealed class SceneFileTests
         WriteTag(data, trailerOffset, "BOD2");
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(trailerOffset + 4), 40);
 
-        var scene = SceneFile.Parse(data, "deceptive-item.sb5");
+        var scene = SceneFile.Parse(data, "deceptive-item.sb5", TestContext.Current.CancellationToken);
 
         Assert.True(scene.IsComplete);
         Assert.Empty(scene.OfCode("2DOB"));
@@ -471,7 +471,7 @@ public sealed class SceneFileTests
             new SyntheticRecord("KLAW", 2, WalkFixedLength + 2 * WalkEntryLength),
             new SyntheticRecord("ROOD", ExtendedRootVersion, ExtendedFixedLength),
             new SyntheticRecord("LDOM", 3, 16),
-            new SyntheticRecord("MINA", 8, AnimationFixedLength)), "derived.sb5");
+            new SyntheticRecord("MINA", 8, AnimationFixedLength)), "derived.sb5", TestContext.Current.CancellationToken);
 
         Assert.True(scene.IsComplete);
         Assert.Equal(
@@ -484,11 +484,11 @@ public sealed class SceneFileTests
     {
         var orphan = SceneFile.Parse(BuildGeneration3WithSelfPath(
             "Scenes\\Synthetic.sb5",
-            new SyntheticRecord("MINA", 8, AnimationFixedLength)), "orphan.sb5");
+            new SyntheticRecord("MINA", 8, AnimationFixedLength)), "orphan.sb5", TestContext.Current.CancellationToken);
         var wrongOrder = SceneFile.Parse(BuildGeneration3WithSelfPath(
             "Scenes\\Synthetic.sb5",
             new SyntheticRecord("XCPN", ExtendedRootVersion, ExtendedFixedLength),
-            new SyntheticRecord("MINA", 8, AnimationFixedLength)), "wrong-order.sb5");
+            new SyntheticRecord("MINA", 8, AnimationFixedLength)), "wrong-order.sb5", TestContext.Current.CancellationToken);
 
         Assert.False(orphan.IsComplete);
         Assert.DoesNotContain(orphan.Records, static record => record.Code == "ANIM");
@@ -504,7 +504,7 @@ public sealed class SceneFileTests
                 new SyntheticRecord("XCPN", ExtendedRootVersion, ExtendedFixedLength),
                 new SyntheticRecord("LDOM", 3, 16),
                 new SyntheticRecord("MINA", 8, AnimationFixedLength)),
-            "missing-chain.sb5");
+            "missing-chain.sb5", TestContext.Current.CancellationToken);
 
         Assert.False(scene.IsComplete);
         Assert.Equal(scene.Length - 4, scene.BytesConsumed);
@@ -523,7 +523,7 @@ public sealed class SceneFileTests
             new SyntheticRecord(
                 "XCPN",
                 ExtendedRootVersion,
-                ExtendedFixedLength + 104)), "camera-overrun.sb5");
+                ExtendedFixedLength + 104)), "camera-overrun.sb5", TestContext.Current.CancellationToken);
 
         Assert.False(scene.IsComplete);
         var camera = Assert.Single(scene.OfCode("CAMR"));
@@ -537,19 +537,19 @@ public sealed class SceneFileTests
         var badModel = SceneFile.Parse(BuildGeneration3WithSelfPath(
             "Scenes\\Synthetic.sb5",
             new SyntheticRecord("XCPN", ExtendedRootVersion, ExtendedFixedLength),
-            new SyntheticRecord("LDOM", 2, 12)), "model-v2.sb5");
+            new SyntheticRecord("LDOM", 2, 12)), "model-v2.sb5", TestContext.Current.CancellationToken);
         var badAnimation = SceneFile.Parse(BuildGeneration3WithSelfPath(
             "Scenes\\Synthetic.sb5",
             new SyntheticRecord("XCPN", ExtendedRootVersion, ExtendedFixedLength),
             new SyntheticRecord("LDOM", 3, 16),
-            new SyntheticRecord("MINA", 7, AnimationFixedLength)), "animation-v7.sb5");
+            new SyntheticRecord("MINA", 7, AnimationFixedLength)), "animation-v7.sb5", TestContext.Current.CancellationToken);
         var badIdle = SceneFile.Parse(BuildGeneration3WithSelfPath(
             "Scenes\\Synthetic.sb5",
             new SyntheticRecord("XCPN", ExtendedRootVersion, ExtendedFixedLength),
             new SyntheticRecord("LDOM", 3, 16),
             new SyntheticRecord("MINA", 8, AnimationFixedLength),
             new SyntheticRecord("KLAW", 0, WalkFixedLength),
-            new SyntheticRecord("ELDI", 1, LcpIdleFixedLength)), "idle-v1.sb5");
+            new SyntheticRecord("ELDI", 1, LcpIdleFixedLength)), "idle-v1.sb5", TestContext.Current.CancellationToken);
 
         Assert.False(badModel.IsComplete);
         Assert.False(badAnimation.IsComplete);
@@ -567,7 +567,7 @@ public sealed class SceneFileTests
             data.AsSpan(recordOffset + IdleBlockCountOffset), ushort.MaxValue);
 
         Assert.Null(SceneFile.BaseLength(data, recordOffset));
-        Assert.False(SceneFile.Parse(data, "idle-invalid.sb4").IsComplete);
+        Assert.False(SceneFile.Parse(data, "idle-invalid.sb4", TestContext.Current.CancellationToken).IsComplete);
     }
 
     [Fact]
@@ -624,7 +624,7 @@ public sealed class SceneFileTests
     {
         var scene = SceneFile.Parse(BuildGeneration3(
             new SyntheticRecord("TOPS", 14, 188 + blocks * BlockSize),
-            new SyntheticRecord("KLAW", 0, 6)), "blocks.sb4");
+            new SyntheticRecord("KLAW", 0, 6)), "blocks.sb4", TestContext.Current.CancellationToken);
 
         Assert.Equal(expectedComplete, scene.IsComplete);
         var spot = Assert.Single(scene.Records, static record => record.Code == "SPOT");

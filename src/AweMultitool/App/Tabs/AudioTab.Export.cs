@@ -97,7 +97,7 @@ public sealed partial class AudioTab
     /// <param name="items">The initiating selection or catalog entries, independent of later filtering.</param>
     /// <param name="checkedSnapshot">Optional source retained by checked export; replacement during the picker rejects admission.</param>
     /// <returns>Completion after all admitted reads, writes and input retirement.</returns>
-    /// <remarks>Only an actual catalog reload cancels this job. Hidden-pane source changes retain the existing behavior.</remarks>
+    /// <remarks>Every export retains its initiating source through completion. Source replacement during the picker rejects admission; an actual catalog reload cancels admitted work, while hidden-pane changes retain the existing behavior.</remarks>
     private async Task ExportAsync(IReadOnlyList<AudioRef> items, BrowserSnapshot? checkedSnapshot = null)
     {
         if (items.Count == 0)
@@ -105,11 +105,17 @@ public sealed partial class AudioTab
             return;
         }
 
+        await using var sourceLease = _folder?.AcquireCurrent();
+        if (sourceLease is null || sourceLease.Snapshot.CancellationToken != _catalogueCancellation ||
+            sourceLease.Snapshot.CancellationToken.IsCancellationRequested) return;
+
         // A folder picker cannot itself be cancelled. Remember which catalogue opened it so an
         // old-root export cannot begin after a shared-folder change while the picker was visible.
         var rootGeneration = Volatile.Read(ref _rootGeneration);
+        var sourceRoot = Workflow.Workspace.Folder;
         var folder = await Workflow.Window.PickFolderAsync();
         if (folder is null || _disposed || Workflow.IsClosing || rootGeneration != Volatile.Read(ref _rootGeneration) ||
+            _folder?.IsCurrent(sourceLease.Snapshot) != true ||
             checkedSnapshot is not null && _folder?.IsCurrent(checkedSnapshot) != true)
         {
             return;
@@ -134,15 +140,17 @@ public sealed partial class AudioTab
 
         var export = _export ?? throw new InvalidOperationException("The audio export presenter has not been bound to its window.");
         var reader = new AudioExportReadSession();
-        Task<ExportPresentationResult<AudioExportRequest>> execution;
+        Task<ExportPresentationResult<AudioExportRequest, OperationAttempt<bool>>> execution;
         try
         {
             var looseNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var soundNames = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
             var requests = ordered.Select(item => PlanExport(reader, folder, item,
                 looseNames, containerNames, soundNames));
-            execution = export.RunAsync(new SequentialOperationRequest<AudioExportRequest, bool>(requests),
-                reader, CancellationToken.None);
+            execution = export.RunAsync(new SequentialOperationRequest<AudioExportRequest, OperationAttempt<bool>>(requests),
+                RecoverableExportStatus.Create<AudioExportRequest, bool>(static written => written,
+                    request => ExportInputName(request, sourceRoot)),
+                inputOwner: reader, cancellationToken: CancellationToken.None);
         }
         catch
         {
@@ -153,8 +161,18 @@ public sealed partial class AudioTab
 
         var presentation = await execution;
         if (_disposed || Workflow.IsClosing) return;
-        presentation.ThrowIfUnreportedFailure(error => error is
-            IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException);
+        presentation.ThrowIfUnreportedFailure();
+    }
+
+    /// <summary>Reports the captured source path and exact container offset without consulting a newer catalog.</summary>
+    /// <param name="request">The original planned item retained by the shared terminal result.</param>
+    /// <param name="sourceRoot">The source root captured before the destination picker.</param>
+    /// <returns>A relative loose path or a container path with its sound name and byte offset.</returns>
+    private static string ExportInputName(AudioExportRequest request, string? sourceRoot)
+    {
+        if (request.Reference is not { } reference) return Path.Combine(request.OutputDirectory, request.OutputName);
+        var path = sourceRoot is null ? reference.SourcePath : Path.GetRelativePath(sourceRoot, reference.SourcePath);
+        return reference.Origin == AudioOrigin.LooseFile ? path : $"{path}::{reference.Name} @0x{reference.Offset:X}";
     }
 
     /// <summary>Preserves the GUI's collision order and recovered/loose output layout without reading a payload.</summary>

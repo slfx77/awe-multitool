@@ -12,6 +12,7 @@ using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.WinUI.Playback;
 using Slfx77.Multitool.Core.Playback;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Media.Playback;
 
 namespace AweMultitool;
@@ -34,7 +35,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     /// <summary>How much audio a looping preview should be able to play before it runs out.</summary>
     private static readonly TimeSpan LoopPreviewLength = TimeSpan.FromMinutes(5);
 
-    private ExportJobPresenter<AudioExportRequest>? _export;
+    private ExportJobPresenter<AudioExportRequest, OperationAttempt<bool>>? _export;
     private readonly NativeMediaSession _media;
     private readonly DecodedMediaProviderChain _mediaDecoders = new([new FfmpegDecoderProvider()]);
     private readonly MediaWaveformCacheOptions? _waveformCacheOptions = Diagnostics.AudioWaveformProbe.CreateCacheOptions();
@@ -106,8 +107,11 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             throw new InvalidOperationException("The pane is already bound to another workflow owner.");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
-        _export = new ExportJobPresenter<AudioExportRequest>(new AudioExportOperation(),
-            ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
+        _export = new ExportJobPresenter<AudioExportRequest, OperationAttempt<bool>>(
+            new RecoverableOperation<AudioExportRequest, bool>(new AudioExportOperation(),
+                static error => error is IOException or UnauthorizedAccessException or InvalidDataException),
+            ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization,
+            static result => result.IsSuccess && result.Value);
         _displayLanguage = context.Window.Localization.Language;
         _displayLanguage.Changed += OnDisplayLanguageChanged;
         Workspace.Initialize(context.Window.Localization,

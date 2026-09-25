@@ -14,10 +14,10 @@ internal sealed class TextureExportOperation : IExecutableOperation<TextureExpor
     /// <summary>Writes one captured image off the caller's UI thread, without reacquiring the browser source.</summary>
     /// <param name="request">The occurrence, destination and independent batch state retained through completion.</param>
     /// <param name="cancellationToken">Cancels worker admission, container decoding, PNG encoding, and publication.</param>
-    /// <returns>True for a normally completed write; false for an existing expected decode/write failure.</returns>
+    /// <returns>True for a completed write; false for an expected decode/write failure only when the request retains legacy skip behavior.</returns>
     /// <exception cref="ArgumentNullException">The request is null.</exception>
     /// <exception cref="OperationCanceledException">Cancellation wins before the final output is published.</exception>
-    /// <remarks>Prepared-image failures and unexpected decoder failures propagate unchanged. Once PNG publication succeeds, the operation returns success even if cancellation arrives afterward.</remarks>
+    /// <remarks>Prepared-image failures and unexpected decoder failures propagate unchanged. Requests disabling legacy skips let the shared recoverable adapter retain the original error. Once PNG publication succeeds, the operation returns success even if cancellation arrives afterward.</remarks>
     public Task<bool> ExecuteAsync(TextureExportRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -141,7 +141,7 @@ internal sealed class TextureExportOperation : IExecutableOperation<TextureExpor
             await WriteImageAsync(decoded, name, directory, cancellationToken).ConfigureAwait(false);
             return true;
         }
-        catch (Exception ex) when (LooseImageFile.IsDecodeFailure(ex))
+        catch (Exception ex) when (request.SkipExpectedFailures && LooseImageFile.IsDecodeFailure(ex))
         {
             return false;
         }

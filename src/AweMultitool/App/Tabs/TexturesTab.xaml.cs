@@ -1,4 +1,5 @@
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Playback;
 using Slfx77.Multitool.WinUI.Workflows;
 using AweMultitool.Core.Browsing;
@@ -35,7 +36,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     private GridView Gallery => TextureGallery.ItemsView;
 
     private readonly OwnedPreparation<TextureSourcePreparation> _containerJob = new();
-    private ExportJobPresenter<TextureExportRequest>? _export;
+    private ExportJobPresenter<TextureExportRequest, OperationAttempt<bool>>? _export;
     private readonly BrowserFilterController<CanvasGalleryItem> _filter =
         new(item => CanvasBrowserFilter.SearchFields(item.Reference, item.DisplayName));
     private readonly ReadOnlyObservableCollection<CanvasGalleryItem> _gallery;
@@ -117,8 +118,10 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         _workflowContext = context;
         if (_thumbnailCache is { } cache)
             ThumbnailCacheActions.Initialize(cache, localization, "Textures.ThumbnailCache.Clear");
-        _export = new ExportJobPresenter<TextureExportRequest>(new TextureExportOperation(),
-            ExportProgress, ExportStatus, CancelExportButton, localization);
+        _export = new ExportJobPresenter<TextureExportRequest, OperationAttempt<bool>>(
+            new RecoverableOperation<TextureExportRequest, bool>(new TextureExportOperation(), LooseImageFile.IsDecodeFailure),
+            ExportProgress, ExportStatus, CancelExportButton, localization,
+            static result => result.IsSuccess && result.Value);
         Workspace.Initialize(localization,
             "Gui.TexturesTab.Containers.Text", "Gui.TexturesTab.DetailsPanelItem.Text", "Textures");
         _displayLanguage = context.Window.Localization.Language;
@@ -427,6 +430,8 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         var thumbnailSource = result.Source;
         var omtThumbnails = thumbnailSource is OmtTextureSource omt
             ? new OmtThumbnailProducer(omt, _thumbnailCache) : null;
+        var looseThumbnails = thumbnailSource is LooseTextureSource loose
+            ? new LooseImageThumbnailProducer(loose, _thumbnailCache) : null;
         _previewJob.Cancel();
         try
         {
@@ -438,6 +443,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
                 try
                 {
                     if (omtThumbnails is not null) return omtThumbnails.Produce(reference, cellPixels, token);
+                    if (looseThumbnails is not null) return looseThumbnails.Produce(reference, cellPixels, token);
                     var image = CanvasThumbnailer.Fit(DecodeSource(thumbnailSource, reference, token), cellPixels);
                     return new Slfx77.Multitool.Core.Media.DecodedImage(image.Width, image.Height, image.Rgba);
                 }

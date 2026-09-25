@@ -1,6 +1,7 @@
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.WinUI.Operations;
 using Microsoft.UI.Xaml;
 
 namespace AweMultitool;
@@ -75,12 +76,16 @@ public sealed partial class TexturesTab
     /// <param name="items">The selected, visible or complete reference snapshot captured before the picker.</param>
     /// <param name="preparedImage">Optional preview pixels for the single selected image, retained across source replacement.</param>
     /// <returns>Completion after writes retire and the current result has been presented.</returns>
-    /// <remarks>Source navigation does not cancel accepted exports. Existing batch decode failures remain skipped results; unexpected and prepared-image failures keep their original failure reporting.</remarks>
+    /// <remarks>Source replacement during the picker rejects admission; admitted exports retain their source and independent decoder through completion. Expected item failures retain their paths and errors while later items continue; cancellation and unexpected failures stop the shared job.</remarks>
     private async Task ExportAsync(IReadOnlyList<CanvasRef> items, CanvasImage? preparedImage = null)
     {
         if (items.Count == 0) return;
+        await using var sourceLease = _folder?.AcquireCurrent();
+        if (sourceLease is null || sourceLease.Snapshot.CancellationToken != _sourceCancellation ||
+            sourceLease.Snapshot.CancellationToken.IsCancellationRequested) return;
+        var sourceRoot = Workflow.Workspace.Folder;
         var folder = await Workflow.Window.PickFolderAsync();
-        if (folder is null || _disposed || Workflow.IsClosing) return;
+        if (folder is null || _disposed || Workflow.IsClosing || _folder?.IsCurrent(sourceLease.Snapshot) != true) return;
 
         // Keep the batch's independent handle cache alive until the shared job has drained.
         await using var cache = new TextureSourceCache();
@@ -88,12 +93,25 @@ public sealed partial class TexturesTab
         var ordered = items
             .OrderBy(item => item.SourcePath, StringComparer.OrdinalIgnoreCase)
             .ThenBy(item => item.Offset)
-            .Select(item => new TextureExportRequest(item, folder, cache, taken, preparedImage));
-        var request = new SequentialOperationRequest<TextureExportRequest, bool>(ordered);
+            .Select(item => new TextureExportRequest(item, folder, cache, taken, preparedImage, SkipExpectedFailures: false));
+        var request = new SequentialOperationRequest<TextureExportRequest, OperationAttempt<bool>>(ordered);
         var export = _export ?? throw new InvalidOperationException("The texture export presenter has not been bound to its window.");
-        var presentation = await export.RunAsync(request, inputOwner: cache, cancellationToken: CancellationToken.None);
+        var presentation = await export.RunAsync(request,
+            RecoverableExportStatus.Create<TextureExportRequest, bool>(static written => written,
+                input => ExportInputName(input, sourceRoot)),
+            inputOwner: cache, cancellationToken: CancellationToken.None);
         if (_disposed || Workflow.IsClosing) return;
-        presentation.ThrowIfUnreportedFailure(error => preparedImage is null && error is
-            IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException);
+        presentation.ThrowIfUnreportedFailure();
+    }
+
+    /// <summary>Retains the captured input's path and container offset in each reported failure.</summary>
+    /// <param name="request">The original source occurrence retained by the terminal job result.</param>
+    /// <param name="sourceRoot">The source root captured before the destination picker.</param>
+    /// <returns>A relative image path or a container path with its image name and byte offset.</returns>
+    private static string ExportInputName(TextureExportRequest request, string? sourceRoot)
+    {
+        var reference = request.Reference;
+        var path = sourceRoot is null ? reference.SourcePath : Path.GetRelativePath(sourceRoot, reference.SourcePath);
+        return reference.Origin == CanvasOrigin.LooseFile ? path : $"{path}::{reference.Name} @0x{reference.Offset:X}";
     }
 }

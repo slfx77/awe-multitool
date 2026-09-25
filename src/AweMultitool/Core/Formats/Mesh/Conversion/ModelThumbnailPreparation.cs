@@ -1,4 +1,3 @@
-using AweMultitool.Core.Formats.Level;
 using Slfx77.Multitool.Core.Documents;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
@@ -10,7 +9,7 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 /// <param name="UnavailableIdlePath">A registered automatic clip that could not be prepared; the original model remains usable.</param>
 /// <param name="Animation">The exact first clip sampled at zero, matching native Models selection, or null for rest artwork.</param>
 internal sealed record ModelThumbnailPreparation(ModelPreviewPreparation Model, byte[]? ContentHash,
-    GamAnimationBinding? IdleBinding = null, string? UnavailableIdlePath = null, ModelThumbnailAnimation? Animation = null)
+    ModelIdleBinding? IdleBinding = null, string? UnavailableIdlePath = null, ModelThumbnailAnimation? Animation = null)
 {
     /// <summary>Captures pose selection from the already prepared scene without reopening sources or inferring an idle role.</summary>
     /// <param name="model">The complete preparation used by both the capture and source identity.</param>
@@ -20,7 +19,7 @@ internal sealed record ModelThumbnailPreparation(ModelPreviewPreparation Model, 
     /// <param name="explicitAnimation">Whether the caller selected an external Granny file or its own animation.</param>
     /// <returns>The first authored clip at zero when selected, matching NativeScenePresenter; other models retain rest.</returns>
     internal static ModelThumbnailPreparation Create(ModelPreviewPreparation model, byte[]? contentHash,
-        GamAnimationBinding? idle, string? unavailableIdlePath, bool explicitAnimation)
+        ModelIdleBinding? idle, string? unavailableIdlePath, bool explicitAnimation)
     {
         ArgumentNullException.ThrowIfNull(model);
         ModelThumbnailAnimation? animation = null;
@@ -40,8 +39,7 @@ internal sealed record ModelThumbnailPreparation(ModelPreviewPreparation Model, 
     internal IEnumerable<DocumentText> PoseMessages()
     {
         if (IdleBinding is { } idle)
-            yield return DocumentText.Resource("Models.Thumbnail.RegisteredIdle", idle.Registration.File,
-                idle.Code, idle.Class, idle.Registration.Tag, idle.Registration.Site, idle.ExecutableSha256);
+            yield return idle.Description;
         else if (Animation is { } animation)
             yield return DocumentText.Resource("Models.Thumbnail.SelectedPose", animation.Name,
                 animation.ClipIndex + 1, animation.ClipCount);

@@ -37,8 +37,8 @@ internal static class ModelPreviewBuilder
     /// <remarks>Every call re-resolves companions before cache lookup, including missing or corrupt candidates.
     /// Resolver caches are scoped to this call. No input bytes or parsed donors survive except the owned model.
     /// Hashing captures exact consumed bytes; it does not claim an atomic snapshot of concurrent external writes.</remarks>
-    /// <remarks>Verified idle registrations supply a separate animation only for a selected model in the same
-    /// authored class. They never substitute animation-only geometry for the selected source. An unavailable
+    /// <remarks>Verified idle registrations and measured engine profiles supply a separate animation only
+    /// for their admitted source model. They never substitute animation-only geometry for the selected source. An unavailable
     /// automatic clip retains the source rest model with explicit metadata; explicit caller errors still propagate.
     /// Explicit Granny animation selections sample the same first clip at zero as native Models, independently
     /// of whether that clip has a verified idle registration.</remarks>
@@ -56,15 +56,22 @@ internal static class ModelPreviewBuilder
             ? new GrannyTextureLibrary(root, content) : null;
         var companions = request.Source == ModelSource.Ase
             ? new AseCompanionIndex(Path.GetDirectoryName(Path.GetFullPath(request.Path))!, content: content) : null;
-        GamAnimationBinding? idle = null;
+        ModelIdleBinding? idle = null;
         var selected = request with { PrepareNativeGlb = true };
         if (request.Source == ModelSource.Granny1 && !request.AnimateOwnAnimation)
         {
-            idle = request.AnimationPath is { } explicitClip
+            var registration = request.AnimationPath is { } explicitClip
                 ? GamClassTable.FindVerifiedIdle(explicitClip, content, cancellationToken)
                 : GamClassTable.FindVerifiedIdleForModel(request.Path, content, cancellationToken);
+            if (registration is not null)
+                idle = ModelIdleBinding.FromRegistration(request.AnimationPath ?? request.Path, registration);
             if (idle is not null && request.AnimationPath is null)
-                selected = selected with { AnimationPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(request.Path))!, idle.Registration.File) };
+                selected = selected with { AnimationPath = idle.AnimationPath };
+        }
+        else if (request.Source == ModelSource.Granny2 && request.AnimationPath is null && !request.AnimateOwnAnimation)
+        {
+            idle = Gr2ModelIdleBinding.Find(request.Path, content, cancellationToken);
+            if (idle is not null) selected = selected with { AnimationPath = idle.AnimationPath };
         }
         var automaticIdle = idle is not null && request.AnimationPath is null;
         ModelPreviewPreparation prepared;
@@ -72,6 +79,11 @@ internal static class ModelPreviewBuilder
         try
         {
             prepared = PrepareCore(selected, textures, grannyTextures, companions, content, cancellationToken);
+            if (idle is not null && prepared.SharedScene is { } scene && scene.Animations.Count != 1)
+                throw new InvalidDataException("A registered Granny idle must prepare one exact clip.");
+            if (automaticIdle && request.Source == ModelSource.Granny2 &&
+                (prepared.SharedScene is not { } actor || Gr2PortraitBinding.TryCreate(actor, cancellationToken) is null))
+                throw new InvalidDataException("The model does not retain the measured Granny 2 NPC anatomy for its default idle.");
         }
         catch (Exception exception) when (automaticIdle && exception is IOException or InvalidDataException or
             UnauthorizedAccessException or NotSupportedException or ArgumentException)

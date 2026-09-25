@@ -45,7 +45,10 @@ public sealed class GrannyIdleThumbnailTests(TestPaths paths)
             Assert.Equal(Path.GetFullPath(idlePath), JsonNode.Parse(thumbnailScene.ExtrasJson!)!["aweAnimationSource"]!.GetValue<string>());
             Assert.Equal(actor + "idle", Assert.Single(thumbnailScene.Animations).Name);
             Assert.NotNull(GrnPortraitBinding.TryCreate(thumbnailScene));
-            Assert.Equal(binding, thumbnail.IdleBinding);
+            var thumbnailBinding = Assert.IsType<ModelIdleBinding>(thumbnail.IdleBinding);
+            Assert.Equal(Path.GetFullPath(idlePath), thumbnailBinding.AnimationPath);
+            Assert.Equal(binding.Code, thumbnailBinding.OwnerIdentity);
+            Assert.Equal(binding.ExecutableSha256, thumbnailBinding.ExecutableSha256);
             var thumbnailAnimation = Assert.IsType<ModelThumbnailAnimation>(thumbnail.Animation);
             Assert.Equal(0, thumbnailAnimation.ClipIndex);
             Assert.Equal(1, thumbnailAnimation.ClipCount);
@@ -58,7 +61,7 @@ public sealed class GrannyIdleThumbnailTests(TestPaths paths)
             var restPreparation = ModelPreviewBuilder.Prepare(request, cancellationToken: token);
             Assert.Empty(restPreparation.SharedScene!.Animations);
             Assert.Throws<InvalidDataException>(() => ModelThumbnailPreparation.Create(restPreparation,
-                null, binding, null, explicitAnimation: false));
+                null, thumbnailBinding, null, explicitAnimation: false));
             var paired = ModelPreviewBuilder.Prepare(
                 request with { AnimationPath = idlePath }, cancellationToken: token);
             Assert.True(paired.HasContent);

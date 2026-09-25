@@ -1,0 +1,300 @@
+using System.Buffers.Binary;
+using System.Text;
+using AweMultitool.Core.Formats.Granny;
+using AweMultitool.Core.Formats.Scene;
+using AweMultitool.Tests.Core.Operations;
+using Slfx77.Multitool.Media.IO;
+
+namespace AweMultitool.Tests.Core.Formats.Granny;
+
+/// <summary>Checks that Granny 2 idle admission requires the measured source, executable and authored NPC scene evidence.</summary>
+public sealed class Gr2ModelIdleBindingTests
+{
+    private const string VerifiedDigest = "c2c0d2c87ac55971c60a2741f83cabd7336c3737b512f651377d2a9aaa4d6742";
+    private const string ScenePath = "scenes/L3D_jellyfields/JF_prof.sb5";
+    private const string ModelName = "Models\\biologist\\biologist_model.GR2";
+
+    /// <summary>A unique measured NPC with the default animation chain resolves the installation-local idle with provenance.</summary>
+    [Fact]
+    public void VerifiedNpcAndExecutableResolveMeasuredDefaultIdle()
+    {
+        using var scene = Document(Chain());
+        var model = ModelPath();
+        var binding = Gr2ModelIdleBinding.Match(model, Convert.FromHexString(VerifiedDigest), scene, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(binding);
+        Assert.Equal(Path.Combine(Path.GetDirectoryName(model)!, "biologist_idle1.GR2"), binding.AnimationPath);
+        Assert.Equal(Gr2ModelIdleBinding.Profile, binding.OwnerIdentity);
+        Assert.Equal(VerifiedDigest, binding.ExecutableSha256);
+    }
+
+    /// <summary>Case and slash differences in authored Windows paths preserve the same measured occurrence identity.</summary>
+    [Fact]
+    public void AuthoredPathCaseAndSeparatorsDoNotChangeIdentity()
+    {
+        using var scene = Document(Chain(name: "models/BIOLOGIST/biologist_model.GR2"),
+            selfPath: "SCENES\\l3d_JELLYFIELDS\\jf_PROF.SB5");
+        Assert.NotNull(Gr2ModelIdleBinding.Match(ModelPath(), Convert.FromHexString(VerifiedDigest), scene, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Equivalent normalized filesystem paths retain the measured model identity rather than introducing an alias profile.</summary>
+    [Fact]
+    public void CanonicallyEquivalentSelectedModelPathIsAccepted()
+    {
+        using var scene = Document(Chain());
+        var path = Path.Combine(Path.GetDirectoryName(ModelPath())!, "unused", "..", "biologist_model.GR2");
+        var binding = Gr2ModelIdleBinding.Match(path, Convert.FromHexString(VerifiedDigest), scene, TestContext.Current.CancellationToken);
+        Assert.NotNull(binding);
+        Assert.Equal(Path.Combine(Path.GetDirectoryName(ModelPath())!, "biologist_idle1.GR2"), binding.AnimationPath);
+    }
+
+    /// <summary>An exact executable digest is mandatory even when the source and scene otherwise match.</summary>
+    [Fact]
+    public void OtherExecutableRevisionsAndIncompleteDigestsAreRejected()
+    {
+        using var scene = Document(Chain());
+        var digest = Convert.FromHexString(VerifiedDigest);
+        digest[^1] ^= 1;
+        Assert.Null(Gr2ModelIdleBinding.Match(ModelPath(), digest, scene, TestContext.Current.CancellationToken));
+        Assert.Null(Gr2ModelIdleBinding.Match(ModelPath(), [], scene, TestContext.Current.CancellationToken));
+        Assert.Null(Gr2ModelIdleBinding.Match(ModelPath(), new byte[31], scene, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Neighboring models, animation files and occurrences outside the measured directory cannot inherit its profile.</summary>
+    /// <param name="relative">The selected source path beneath an arbitrary installation root.</param>
+    [Theory]
+    [InlineData("Models/biologist/biologist_idle1.GR2")]
+    [InlineData("Models/biologist/other_model.GR2")]
+    [InlineData("Models/other/biologist_model.GR2")]
+    [InlineData("Archive/biologist/biologist_model.GR2")]
+    [InlineData("Models/biologist/nested/biologist_model.GR2")]
+    [InlineData("Models/biologist/../other/biologist_model.GR2")]
+    public void OtherSelectedSourceOccurrencesAreRejected(string relative)
+    {
+        using var scene = Document(Chain());
+        var model = Path.Combine(Path.GetTempPath(), "awt-gr2-idle-evidence", relative.Replace('/', Path.DirectorySeparatorChar));
+        Assert.Null(Gr2ModelIdleBinding.Match(model, Convert.FromHexString(VerifiedDigest), scene, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>An authored relative name must match the measured model rather than merely ending with its filename.</summary>
+    /// <param name="name">An unrelated or traversal-bearing authored model reference.</param>
+    [Theory]
+    [InlineData("Models\\other\\biologist_model.GR2")]
+    [InlineData("Models\\biologist\\biologist_idle1.GR2")]
+    [InlineData("..\\Models\\biologist\\biologist_model.GR2")]
+    [InlineData("Models\\biologist\\..\\other\\biologist_model.GR2")]
+    public void OtherAuthoredModelReferencesAreRejected(string name)
+    {
+        using var scene = Document(Chain(name: name));
+        Assert.Null(Gr2ModelIdleBinding.Match(ModelPath(), Convert.FromHexString(VerifiedDigest), scene, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>The same model name on another engine class does not establish NPC idle semantics.</summary>
+    /// <param name="ownerCode">A different scene owner class.</param>
+    [Theory]
+    [InlineData("PCXX")]
+    [InlineData("DOOR")]
+    [InlineData("ITEM")]
+    public void NonNpcOwnersDoNotAuthorizeDefaultIdle(string ownerCode)
+    {
+        using var scene = Document(Chain(ownerCode: ownerCode));
+        Assert.Null(Gr2ModelIdleBinding.Match(ModelPath(), Convert.FromHexString(VerifiedDigest), scene, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Another NPC serialization revision does not inherit the measured owner's default-animation semantics.</summary>
+    [Fact]
+    public void DifferentNpcRevisionIsRejected()
+    {
+        var chain = Chain();
+        chain[0] = Record("NPCX", 42, 1432, ModelName);
+        using var scene = Document(chain);
+        Assert.Null(Gr2ModelIdleBinding.Match(ModelPath(), Convert.FromHexString(VerifiedDigest), scene, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Repeated authored owners are ambiguous even when they agree on the same default animation layout.</summary>
+    [Fact]
+    public void DuplicateNpcOccurrencesAreRejected()
+    {
+        using var scene = Document([.. Chain(), .. Chain()]);
+        Assert.Null(Gr2ModelIdleBinding.Match(ModelPath(), Convert.FromHexString(VerifiedDigest), scene, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>A second occurrence on another class still makes the selected model's authored binding ambiguous.</summary>
+    [Fact]
+    public void MatchingNameOnAnotherClassIsNotIgnoredForAmbiguity()
+    {
+        using var scene = Document([.. Chain(), .. Chain(ownerCode: "DOOR")]);
+        Assert.Null(Gr2ModelIdleBinding.Match(ModelPath(), Convert.FromHexString(VerifiedDigest), scene, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Unrelated NPCs neither create ambiguity nor substitute for the measured model's own chain.</summary>
+    [Fact]
+    public void UnrelatedNpcDoesNotHideUniqueMatchingOwner()
+    {
+        using var scene = Document([.. Chain(name: "Models\\other\\other_model.GR2"), .. Chain()]);
+        Assert.NotNull(Gr2ModelIdleBinding.Match(ModelPath(), Convert.FromHexString(VerifiedDigest), scene, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Missing terminal framing, unconsumed bytes or the wrong scene generation invalidate otherwise matching evidence.</summary>
+    [Fact]
+    public void IncompleteAndWrongGenerationScenesAreRejected()
+    {
+        using var missingDone = Document(Chain(), terminated: false);
+        using var unconsumed = Document(Chain(), completeBytes: false);
+        using var generation2 = Document(Chain(), generation: SceneGeneration.Generation2);
+        var digest = Convert.FromHexString(VerifiedDigest);
+        Assert.Null(Gr2ModelIdleBinding.Match(ModelPath(), digest, missingDone, TestContext.Current.CancellationToken));
+        Assert.Null(Gr2ModelIdleBinding.Match(ModelPath(), digest, unconsumed, TestContext.Current.CancellationToken));
+        Assert.Null(Gr2ModelIdleBinding.Match(ModelPath(), digest, generation2, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>The measured NPC in another authored scene cannot supply the profile's required scene evidence.</summary>
+    /// <param name="selfPath">A different scene identity.</param>
+    [Theory]
+    [InlineData("scenes/L3D_jellyfields/JF_other.sb5")]
+    [InlineData("scenes/other/JF_prof.sb5")]
+    [InlineData("../scenes/L3D_jellyfields/JF_prof.sb5")]
+    [InlineData("")]
+    public void WrongSceneIdentityIsRejected(string selfPath)
+    {
+        using var scene = Document(Chain(), selfPath: selfPath);
+        Assert.Null(Gr2ModelIdleBinding.Match(ModelPath(), Convert.FromHexString(VerifiedDigest), scene, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Custom animation lists and different ANIM payload sizes cannot silently receive the engine-default clip.</summary>
+    /// <param name="version">The ANIM record revision or field count.</param>
+    /// <param name="length">The original ANIM extent.</param>
+    [Theory]
+    [InlineData(9, 290)]
+    [InlineData(7, 32)]
+    [InlineData(8, 33)]
+    public void ChangedAnimationLayoutDoesNotAuthorizeDefaultIdle(int version, int length)
+    {
+        using var scene = Document(Chain(animationVersion: version, animationLength: length));
+        Assert.Null(Gr2ModelIdleBinding.Match(ModelPath(), Convert.FromHexString(VerifiedDigest), scene, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>An ANIM record must belong immediately to the matching NPC's MODL chain rather than appearing elsewhere.</summary>
+    [Fact]
+    public void MissingOrSeparatedAnimationChainIsRejected()
+    {
+        var chain = Chain();
+        using var missingModel = Document([chain[0], chain[2], chain[3], chain[4]]);
+        using var separated = Document([chain[0], chain[1], Record("CAMR", 1, 32), chain[2], chain[3], chain[4]]);
+        using var missingIdle = Document(chain[..4]);
+        using var missingWalk = Document([chain[0], chain[1], chain[2], chain[4]]);
+        var digest = Convert.FromHexString(VerifiedDigest);
+        Assert.Null(Gr2ModelIdleBinding.Match(ModelPath(), digest, missingModel, TestContext.Current.CancellationToken));
+        Assert.Null(Gr2ModelIdleBinding.Match(ModelPath(), digest, separated, TestContext.Current.CancellationToken));
+        Assert.Null(Gr2ModelIdleBinding.Match(ModelPath(), digest, missingIdle, TestContext.Current.CancellationToken));
+        Assert.Null(Gr2ModelIdleBinding.Match(ModelPath(), digest, missingWalk, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Canceled admission performs neither evidence lookup nor a model or clip read.</summary>
+    [Fact]
+    public void CanceledFindAndMatchRejectBeforeAccess()
+    {
+        using var scene = Document(Chain());
+        var canceled = new CancellationToken(true);
+        Assert.Throws<OperationCanceledException>(() => Gr2ModelIdleBinding.Match(ModelPath(),
+            Convert.FromHexString(VerifiedDigest), scene, canceled));
+        Assert.Throws<OperationCanceledException>(() => Gr2ModelIdleBinding.Find(ModelPath(), cancellationToken: canceled));
+    }
+
+    /// <summary>Missing and oversized local executables do not allocate or fingerprint their contents or read any model payload.</summary>
+    [Fact]
+    public void MissingAndOversizedExecutablesDoNotAuthorizeOrEnterFingerprint()
+    {
+        using var temporary = new ModelExportTestDirectory();
+        var model = Path.Combine(temporary.Root, "Models", "biologist", "biologist_model.GR2");
+        Directory.CreateDirectory(Path.GetDirectoryName(model)!);
+        var token = TestContext.Current.CancellationToken;
+        using var content = new SourceReadFingerprint(token);
+        Assert.Null(Gr2ModelIdleBinding.Find(model, content, token));
+        using (var executable = File.Create(Path.Combine(temporary.Root, "sb_lcp.exe")))
+            executable.SetLength(Gr2ModelIdleBinding.ExecutableLength + 1L);
+        Assert.Null(Gr2ModelIdleBinding.Find(model, content, token));
+        Assert.Equal(0, content.Count);
+        Assert.False(File.Exists(model));
+        Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(model)!, "biologist_idle1.GR2")));
+    }
+
+    /// <summary>A shorter executable is rejected even if its path matches the required installation layout.</summary>
+    [Fact]
+    public void TruncatedExecutableDoesNotAuthorizeIdle()
+    {
+        using var temporary = new ModelExportTestDirectory();
+        Directory.CreateDirectory(temporary.Root);
+        File.WriteAllBytes(Path.Combine(temporary.Root, "sb_lcp.exe"), [1, 2, 3]);
+        Assert.Null(Gr2ModelIdleBinding.Find(Path.Combine(temporary.Root, "Models", "biologist", "biologist_model.GR2"),
+            cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Observed wrong-revision executable bytes change artwork fingerprints and never establish a default clip.</summary>
+    [Fact]
+    public void ChangedExecutableEvidenceInvalidatesFingerprintWithoutAuthorizingIdle()
+    {
+        using var temporary = new ModelExportTestDirectory();
+        Directory.CreateDirectory(temporary.Root);
+        var model = Path.Combine(temporary.Root, "Models", "biologist", "biologist_model.GR2");
+        var executable = Path.Combine(temporary.Root, "sb_lcp.exe");
+        var bytes = new byte[Gr2ModelIdleBinding.ExecutableLength];
+        var token = TestContext.Current.CancellationToken;
+        File.WriteAllBytes(executable, bytes);
+        using var before = new SourceReadFingerprint(token);
+        Assert.Null(Gr2ModelIdleBinding.Find(model, before, token));
+        Assert.Equal(1, before.Count);
+        bytes[^1] = 1;
+        File.WriteAllBytes(executable, bytes);
+        using var after = new SourceReadFingerprint(token);
+        Assert.Null(Gr2ModelIdleBinding.Find(model, after, token));
+        Assert.Equal(1, after.Count);
+        Assert.NotEqual(before.Complete(), after.Complete());
+        Assert.False(File.Exists(model));
+    }
+
+    /// <summary>Creates the default measured NPC chain with realistic record extents and no model payload decoding.</summary>
+    /// <param name="ownerCode">The root engine class.</param><param name="name">The authored model reference.</param>
+    /// <param name="animationVersion">The ANIM layout revision or field count.</param>
+    /// <param name="animationLength">The ANIM payload extent.</param>
+    /// <returns>Ordered root, model, animation, walk and idle records.</returns>
+    private static SceneRecord[] Chain(string ownerCode = "NPCX", string name = ModelName,
+        int animationVersion = 8, int animationLength = 32) =>
+    [
+        Record(ownerCode, 43, 1432, name), Record("MODL", 3, 16),
+        Record("ANIM", animationVersion, animationLength), Record("WALK", 0, 6), Record("IDLE", 0, 34)
+    ];
+
+    /// <summary>Creates one materialized record with its inline source name and minimal valid header.</summary>
+    /// <param name="code">The engine class code.</param><param name="version">The class version or stored count.</param>
+    /// <param name="length">The complete record extent.</param><param name="name">The optional authored model reference.</param>
+    /// <returns>A caller-owned in-memory scene record.</returns>
+    private static SceneRecord Record(string code, int version, int length, string name = "")
+    {
+        var data = new byte[length];
+        Encoding.ASCII.GetBytes(new string(code.Reverse().ToArray())).CopyTo(data, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(4), checked((ushort)version));
+        Encoding.ASCII.GetBytes(name).CopyTo(data, 6);
+        return new SceneRecord { Code = code, Version = version, Offset = 0, Length = length, ExtraBlocks = 0, Data = data };
+    }
+
+    /// <summary>Wraps synthetic records in explicit scene identity and completeness evidence.</summary>
+    /// <param name="records">The ordered scene records.</param><param name="selfPath">The authored scene identity.</param>
+    /// <param name="generation">The parsed generation.</param><param name="terminated">Whether mandatory DONE framing was observed.</param>
+    /// <param name="completeBytes">Whether all bytes were consumed.</param>
+    /// <returns>A disposable memory-backed scene requiring no private corpus.</returns>
+    private static SceneDocument Document(IReadOnlyList<SceneRecord> records, string selfPath = ScenePath,
+        SceneGeneration generation = SceneGeneration.Generation3, bool terminated = true, bool completeBytes = true)
+    {
+        var length = records.Sum(record => record.Length) + 4;
+        return new SceneDocument
+        {
+            Name = "synthetic-idle.sb5", SelfPath = selfPath, Generation = generation, Records = records,
+            HasTerminator = terminated, Length = length, BytesConsumed = completeBytes ? length : length - 1
+        };
+    }
+
+    /// <summary>Provides the measured source layout without opening or creating any installation files.</summary>
+    /// <returns>The full model path under a synthetic installation root.</returns>
+    private static string ModelPath() => Path.Combine(Path.GetTempPath(), "awt-gr2-idle-evidence", "Models", "biologist", "biologist_model.GR2");
+}

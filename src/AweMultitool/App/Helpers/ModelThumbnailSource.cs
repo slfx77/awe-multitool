@@ -19,7 +19,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
 {
     private const int MaximumPixels = 2048;
     /// <summary>Versions application import, default-scene selection, framing and fixed appearance; shared capture versions renderer pixels.</summary>
-    private const string Recipe = "awt-native-model-thumbnail-shared-face-gr2-profile-default-scene-v13";
+    private const string Recipe = "awt-native-model-thumbnail-shared-face-gr2-default-idle-v14";
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
     private readonly string _root;
     private readonly BrowserSnapshot? _snapshot;
@@ -184,7 +184,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         if (prepared.ContentHash is not { Length: 32 }) return null;
         string[] fields = [Recipe, NativeModelPreviewAdmission.Profile, _snapshot?.Source.Id ?? _root,
             Path.GetFullPath(request.Path), request.AnimationPath is { } clip ? Path.GetFullPath(clip) : "",
-            prepared.IdleBinding?.Registration.File ?? "", prepared.IdleBinding?.Code ?? "",
+            prepared.IdleBinding?.AnimationPath ?? "", prepared.IdleBinding?.OwnerIdentity ?? "",
             prepared.IdleBinding?.ExecutableSha256 ?? "", "companions:same-read-v1",
             request.Source switch
             {

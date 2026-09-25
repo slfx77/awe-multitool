@@ -32,6 +32,7 @@
   "Models.Details.NoneKnown": "No known association",
   "Models.Details.OwnAnimation": "Own file",
   "Models.Thumbnail.SelectedPose": "Selected animation: {0} (clip {1} of {2}), at 0 seconds.",
+  "Models.Thumbnail.EngineDefaultIdle": "Engine-default idle: {0} ({1}), at 0 seconds. Scene overrides and gameplay transitions are not simulated. Verified executable: {2}.",
   "Models.Details.BindPose": "Bind pose",
   "Models.Details.FormatGranny1": "Granny 1",
   "Models.Details.FormatGranny2": "Granny 2",

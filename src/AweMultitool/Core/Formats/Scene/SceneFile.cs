@@ -148,6 +148,21 @@ public static class SceneFile
         return ParseCore(new BorrowedBinaryReader(data), name, data, source: null);
     }
 
+    /// <summary>Parses the same borrowed source bytes while honoring cancellation throughout metadata walking.</summary>
+    /// <param name="data">The already observed bytes; returned records retain views over this array.</param>
+    /// <param name="name">The source's diagnostic name.</param>
+    /// <param name="cancellationToken">Cancels before admission and during parser reads and backtracking.</param>
+    /// <returns>The existing complete or partial scene representation without reopening its pathname.</returns>
+    /// <exception cref="InvalidDataException">The bytes do not identify a supported scene.</exception>
+    /// <exception cref="OperationCanceledException">The caller cancels parsing.</exception>
+    public static SceneDocument Parse(byte[] data, string name, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var input = new MemoryStream(data, writable: false);
+        return ParseCore(new BorrowedBinaryReader(input, cancellationToken), name, data, source: null);
+    }
+
     /// <summary>Opens a retained file and reads only scene metadata, leaving record payloads as lazy source ranges.</summary>
     /// <param name="path">The input pathname opened once for all later record reads.</param>
     /// <param name="name">The diagnostic name, or scene when omitted; the embedded path still selects the dialect.</param>

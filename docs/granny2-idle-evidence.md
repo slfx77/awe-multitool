@@ -1,0 +1,71 @@
+# Verified LCP NPC idle thumbnail
+
+The Models gallery prepares the measured Biologist with the engine's initial
+`idle1` as a repeatable cached portrait pose. This is one supported profile, not
+coverage of every Granny 2 actor or a simulation of current gameplay state.
+Explicit animation selection remains authoritative. CLI capture defaults remain
+unchanged.
+
+## Source evidence
+
+The September 16, 2005 PC Lights Camera Pants corpus contains `sb_lcp.exe`,
+860,160 bytes, SHA-256
+`c2c0d2c87ac55971c60a2741f83cabd7336c3737b512f651377d2a9aaa4d6742`.
+Read-only PE mapping and x86 disassembly establish these virtual addresses:
+
+| Address | Observed behavior |
+| --- | --- |
+| `0x446c20` | NPC constructor calls `0x4697c0`, which calls animation-base constructor `0x405710` |
+| `0x446c3b` | `c7 81 c8 04 00 00 58 43 50 4e` assigns the NPCX class code |
+| `0x4b3be0`, slot 16 | NPCX activation points to `0x46b190`; call at `0x46b1be` enters `0x407930` |
+| `0x4079d6` | `68 00 f0 4a 00` pushes `idle1`; `e8 6d f2 ff ff` at `0x4079de` calls dispatcher `0x406c50` |
+| `0x414e38` / `0x457498` | Base initializes player flag `+0x4e0` to zero; PCXX construction sets it to one |
+| `0x406ac0` | Searches animation overrides at `this+0x68c`: condition at entry `+0`, requested key at `+0x100`, replacement at `+0x140` |
+| `0x407c21–0x407c25` | ANIM field count eight exits before any override entries; later fields read 384-byte tuples |
+| `0x406d66` / `0x445cc7` | Dispatch reaches `0x445a10`; cache miss calls animation loader `0x445330` |
+| `0x44259e` | Model loader retains the actual loaded model path at `this+4` |
+| `0x445406` | Animation loader uses `strrchr` to find the last underscore in that path, then substitutes the requested animation key |
+| `0x445433` / `0x44544e` | Appends `.gr2`, then calls imported `_GrannyReadEntireFile@4` |
+
+Initial selection requires enabled NPC state, a zero player flag and neither
+`props\Models` nor `prop_model` in the model path. Subsequent runtime paths can
+select other idle variants. The application does not infer this policy from a
+neighboring filename or animation/skeleton compatibility alone.
+
+The same installation's `scenes/L3D_jellyfields/JF_prof.sb5` is 27,702 bytes,
+SHA-256 `78d8ac50a1a44a3326fe1531883ebbead9769568588e3a70e9459f93f00f7e6c`.
+At offset 5,942 it declares NPCX v43 with source
+`Models\biologist\biologist_model.GR2`; MODL is at 10,446 and ANIM at 10,462.
+ANIM has field count eight, so this owner has no override tuples. The engine
+path rule therefore requests `Models\biologist\biologist_idle1.gr2`.
+
+## Runtime admission and ownership
+
+`Gr2ModelIdleBinding` admits only that measured model occurrence, the exact local
+executable revision and a complete local scene containing one matching NPCX v43
+followed by MODL/ANIM/WALK/IDLE with ANIM count eight. It parses current scene
+semantics instead of trusting the historical scene hash. The prepared animated
+model must also satisfy the existing measured Winthorp anatomy profile.
+
+Executable reads are capped at 860,160 bytes; scene reads at 512 KiB. Both use
+Shared's same-read fingerprint and bounded reads. The scene memory parser honors
+cancellation during metadata walking. Model and animation reads retain the
+existing fingerprint, source lease, decoder and worker behavior. No global scene
+scan or decoded model is retained by the resolver.
+
+`ModelIdleBinding` carries application evidence through the existing thumbnail
+pipeline for both GAM registrations and the new profile. Shared still owns pose
+evaluation, offscreen capture, cache scheduling and lifetime. The cache recipe
+changes to v14. Missing/corrupt/incompatible optional clips keep usable rest
+geometry and display the unavailable source; explicit clip failures still fail.
+Changed revisions, incomplete/ambiguous scene declarations and animation override
+tuples do not authorize an automatic idle. Other Granny 2 profiles remain open.
+
+## Acceptance
+
+Portable revision/scene admission tests and a corpus regression are implemented.
+The corpus check compares automatic and explicitly selected world geometry,
+verifies cached-pose identity, removes/corrupts only temporary clip copies, and
+edits temporary scene evidence without changing its length or timestamp.
+Build and execution results are pending. Actual native gallery interaction,
+broader actor profiles and full TB4 acceptance remain open.

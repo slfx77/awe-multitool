@@ -89,6 +89,7 @@ public sealed class ModelThumbnailAnimationTests : IDisposable
         Assert.Equal(shared.GetString("Models.Thumbnail.RestPose"), catalog.GetString("Models.Thumbnail.RestPose"));
         Assert.Equal(shared.GetString("Models.Thumbnail.FullModelFraming"), catalog.GetString("Models.Thumbnail.FullModelFraming"));
         Assert.Equal(application.GetString("Models.Thumbnail.SelectedPose"), catalog.GetString("Models.Thumbnail.SelectedPose"));
+        Assert.Equal(application.GetString("Models.Thumbnail.EngineDefaultIdle"), catalog.GetString("Models.Thumbnail.EngineDefaultIdle"));
         var selected = catalog.Format("Models.Thumbnail.SelectedPose", "capture-x", 1, 2);
         Assert.Equal(application.Format("Models.Thumbnail.SelectedPose", "capture-x", 1, 2), selected);
         Assert.Contains("capture-x", selected, StringComparison.Ordinal);

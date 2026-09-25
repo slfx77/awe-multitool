@@ -40,8 +40,16 @@ The source dump and independent calculation are recorded in canonical Shared's
 `TestOutput/archive-waveform-20260914/Gr2PortraitAnatomy02/`, with dump SHA-256
 `45690327ddfaa65337b645d357f6601422548d8a2bf79288111961bf3bc8b727`.
 
-A crop does not establish that an animation is idle. The gallery retains its existing
-registered-idle, explicit-first-clip and rest-pose distinctions. CLI portraits use
+A crop does not establish that an animation is idle. The gallery retains its
+registered-idle, explicit-first-clip and rest-pose distinctions. It also resolves
+the measured LCP Biologist's initial NPC `idle1` through exact executable revision,
+the local scene's unique NPCX declaration with no animation overrides, and this
+anatomy profile. Both evidence files enter the same-read thumbnail fingerprint.
+The initial pose is a repeatable representative; gameplay transitions and other
+scene overrides are not simulated. Missing or incompatible optional clips preserve
+rest artwork with explicit fallback metadata. Other Granny 2 sources retain rest
+unless a clip is selected explicitly. See [the evidence and scope](granny2-idle-evidence.md).
+CLI portraits use
 the first explicitly supplied clip at `--animation-time`, or rest without a clip.
 They require native rendering and supported anatomy. Unsupported gallery entries
 retain the full-model fallback and its tooltip; an explicit unsupported CLI portrait

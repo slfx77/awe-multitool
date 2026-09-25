@@ -19,5 +19,6 @@ internal sealed class ModelThumbnailStringCatalog(IStringCatalog application, IS
     public string Format(string key, params object?[] arguments) => Catalog(key).Format(key, arguments);
 
     /// <summary>Selects the known message owner without testing localized output for an untranslated key.</summary>
-    private IStringCatalog Catalog(string key) => key == "Models.Thumbnail.SelectedPose" ? application : shared;
+    private IStringCatalog Catalog(string key) => key is "Models.Thumbnail.SelectedPose" or "Models.Thumbnail.EngineDefaultIdle"
+        ? application : shared;
 }

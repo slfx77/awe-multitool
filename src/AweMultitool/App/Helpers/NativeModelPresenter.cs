@@ -2,6 +2,9 @@ using AweMultitool.Core.Diagnostics;
 using AweMultitool.Core.CommandLine;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Models.Composition;
+using Slfx77.Multitool.Core.Models.Inspection;
 using Slfx77.Multitool.Core.Maps;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Presentation;
@@ -17,6 +20,10 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
 {
     private readonly NativeScenePresenter _presenter;
     private readonly ViewerParityTrace? _trace;
+    private readonly NativeScenePreview _preview;
+    private readonly Action<StructuredDocument, CancellationToken>? _openSourceRecord;
+    private ModelCompositionResult? _inspectionComposition;
+    private CancellationToken _inspectionLifetime;
 
     /// <summary>Reports the exact adopted application model, browser snapshot and native request that failed.</summary>
     /// <remarks>Observers track their fallback work; no source lease transfers through this notification.</remarks>
@@ -31,12 +38,16 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <param name="graphics">The window graphics owner retained through native retirement.</param>
     /// <param name="window">Borrowed localization and failure services.</param>
     /// <param name="trace">Optional existing application diagnostic writer.</param>
+    /// <param name="openSourceRecord">Opens the original picked node in the pane's retained native inspector.</param>
     internal NativeModelPresenter(NativeScenePreview preview, Direct3D12Graphics graphics,
-        IWindowWorkflowServices window, ViewerParityTrace? trace = null)
+        IWindowWorkflowServices window, ViewerParityTrace? trace = null,
+        Action<StructuredDocument, CancellationToken>? openSourceRecord = null)
     {
         _trace = trace;
+        _preview = preview;
+        _openSourceRecord = openSourceRecord;
         _presenter = new NativeScenePresenter(preview, graphics, window,
-            trace is null ? null : trace.Record);
+            trace is null ? null : trace.Record, openSourceRecord is null ? null : OpenSourceRecord);
         _presenter.PresentationFailed += OnPresentationFailed;
     }
 
@@ -98,11 +109,32 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     internal Task<bool> TryShowAsync(ModelDocument scene, BrowserSnapshot? snapshot,
         bool preserveCamera, float? eyeHeight, NativeSceneCameraState? retainedCamera,
         NativeCaptureCommand captureCommand, MapCoordinateSpace? mapCoordinates,
-        SceneAnimationTimeline? animationTimeline, CancellationToken cancellationToken)
+        SceneAnimationTimeline? animationTimeline, CancellationToken cancellationToken) =>
+        TryShowAsync(scene, snapshot, preserveCamera, eyeHeight, retainedCamera, captureCommand,
+            mapCoordinates, animationTimeline, null, cancellationToken);
+
+    /// <summary>Retains exact composed placement mappings for navigation to original source node records.</summary>
+    /// <param name="scene">The prepared immutable document.</param><param name="snapshot">Its retained browser source.</param>
+    /// <param name="preserveCamera">Whether recomposition retains the camera.</param><param name="eyeHeight">Optional walk height.</param>
+    /// <param name="retainedCamera">Previously captured camera.</param><param name="captureCommand">Exact capture recipe.</param>
+    /// <param name="mapCoordinates">Optional world coordinates.</param><param name="animationTimeline">This document's clock policy.</param>
+    /// <param name="composition">Original placement mappings for this exact document, or null for an uncomposed source.</param>
+    /// <param name="cancellationToken">The source and selection lifetime retained by inspection.</param>
+    /// <returns>Whether Shared adopted the prepared scene.</returns>
+    /// <exception cref="ArgumentException">A timeline or composition belongs to another document.</exception>
+    internal Task<bool> TryShowAsync(ModelDocument scene, BrowserSnapshot? snapshot,
+        bool preserveCamera, float? eyeHeight, NativeSceneCameraState? retainedCamera,
+        NativeCaptureCommand captureCommand, MapCoordinateSpace? mapCoordinates,
+        SceneAnimationTimeline? animationTimeline, ModelCompositionResult? composition, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scene);
+        if (composition is not null && !ReferenceEquals(composition.Document, scene))
+            throw new ArgumentException("The composition belongs to another scene document.", nameof(composition));
         if (animationTimeline is not null && !ReferenceEquals(animationTimeline.Document, scene))
             throw new ArgumentException("The animation timeline belongs to another scene document.", nameof(animationTimeline));
+        cancellationToken.ThrowIfCancellationRequested();
+        _inspectionComposition = composition;
+        _inspectionLifetime = cancellationToken;
         ImportedUnsupportedReason = null;
         return _presenter.TryShowAsync(async token =>
         {
@@ -171,6 +203,8 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         NativeCaptureCommand? captureCommand, MapCoordinateSpace? mapCoordinates, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
+        _inspectionComposition = null;
+        _inspectionLifetime = cancellationToken;
         return _presenter.TryShowAsync(async token =>
         {
             var admitted = await Task.Run(() =>
@@ -299,7 +333,29 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     internal Task ClearAsync()
     {
         ImportedUnsupportedReason = null;
+        _inspectionComposition = null;
+        _inspectionLifetime = new CancellationToken(canceled: true);
         return _presenter.ClearAsync();
+    }
+
+    /// <summary>Resolves a freshly selected placement to its original node record without opening inferred file paths.</summary>
+    /// <param name="inspection">The current selection supplied by Shared's guarded source command.</param>
+    /// <remarks>Inspection generation is the native request identity, not the browser generation. The
+    /// browser source is independently retained and canceled by the existing presenter.</remarks>
+    private void OpenSourceRecord(NativeSceneInspectionSnapshot inspection)
+    {
+        if (_openSourceRecord is null || _inspectionLifetime.IsCancellationRequested) return;
+        var state = _preview.View.Snapshot;
+        var current = _preview.View.Inspection;
+        if (!state.IsSourceCurrent || state.Document is not { } document || current.Domain is not { } domain ||
+            !ReferenceEquals(inspection.Domain, domain) || inspection.SelectedTarget is null ||
+            !inspection.SelectedTarget.Equals(current.SelectedTarget)) return;
+        if (!ModelInspectionSourceResolver.TryResolve(document, _inspectionComposition, domain,
+                current.SelectedTarget, current.SelectedNodeIndex, domain.SourceIdentity, state.RequestIdentity, out var source))
+            throw new InvalidOperationException("The selected node has no original source record in this composition.");
+        var details = ModelInspectionSourcePresentation.Create(source!, domain, current.SelectedTarget!, _inspectionLifetime);
+        _inspectionLifetime.ThrowIfCancellationRequested();
+        _openSourceRecord(details, _inspectionLifetime);
     }
 
     /// <summary>Forwards only this adapter's model identity without changing failure or source ownership.</summary>
@@ -317,6 +373,8 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <returns>The shared retirement task, including native or source-release failures.</returns>
     public ValueTask DisposeAsync()
     {
+        _inspectionComposition = null;
+        _inspectionLifetime = new CancellationToken(canceled: true);
         _presenter.PresentationFailed -= OnPresentationFailed;
         return _presenter.DisposeAsync();
     }

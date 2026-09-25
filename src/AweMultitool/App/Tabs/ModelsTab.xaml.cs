@@ -246,7 +246,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         if (_nativePresenter is not null) throw new InvalidOperationException("Native Models was already configured.");
         _parityTrace = trace;
-        _nativePresenter = new NativeModelPresenter(NativeModelHost, graphics, Workflow.Window, trace);
+        _nativePresenter = new NativeModelPresenter(NativeModelHost, graphics, Workflow.Window, trace, OpenInspectedSource);
         _nativePresenter.PresentationFailed += OnNativePresentationFailed;
         _nativePresenter.SharedPresentationFailed += OnSharedNativePresentationFailed;
     }
@@ -1669,6 +1669,18 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         DetailsPane.SetDocument(ModelDetailsPresentation.Create(DetailsDomain(entry), request, result,
             entry.EngineClass, entry.CharacterBinding, unsupported),
             sourceCancellation: Volatile.Read(ref _previewCts)?.Token ?? CancellationToken.None);
+    }
+
+    /// <summary>Opens the picked original node record in the existing inspector without changing camera, playback or asset selection.</summary>
+    /// <param name="document">The Shared presentation of the exact source-node occurrence.</param>
+    /// <param name="cancellationToken">The current preview lifetime; replacement clears these details.</param>
+    private void OpenInspectedSource(StructuredDocument document, CancellationToken cancellationToken)
+    {
+        if (_disposed || Workflow.IsClosing) return;
+        cancellationToken.ThrowIfCancellationRequested();
+        DetailsPane.SetDocument(document, sourceCancellation: cancellationToken);
+        PanelSelector.SelectedItem = DetailsPanelItem;
+        Workspace.InspectorPanel.SetCollapsed(false);
     }
 
     /// <summary>Creates a detail-only binding for an exact row occurrence without inventing navigable model targets.</summary>

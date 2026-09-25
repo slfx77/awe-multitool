@@ -115,7 +115,9 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         SearchToolbar.InitializeSearch(context.Window.Localization);
         LevelTypeFilters.Initialize(_levelTypes, context.Window.Localization, "Levels.Filter.Kinds");
         context.Workspace.Changed += OnSourceChanged;
-        Workspace.Initialize(context.Window.Localization, "Gui.LevelsTab.Levels.Text", null, "Levels");
+        Workspace.Initialize(context.Window.Localization, "Gui.LevelsTab.Levels.Text",
+            "Gui.ModelsTab.DetailsPanelItem.Text", "Levels");
+        Workspace.InspectorPanel.SetCollapsed(true);
     }
 
     /// <summary>The selected invariant story gate, or <see langword="null" /> for the whole story.</summary>
@@ -186,10 +188,22 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     internal void EnableNativePreview(Direct3D12Graphics graphics, Core.Diagnostics.ViewerParityTrace? trace = null)
     {
         if (_nativePresenter is not null) throw new InvalidOperationException("Native Levels was already configured.");
-        _nativePresenter = new NativeModelPresenter(NativeLevelHost, graphics, Workflow.Window, trace);
+        _nativePresenter = new NativeModelPresenter(NativeLevelHost, graphics, Workflow.Window, trace, OpenInspectedSource);
         _nativePresenter.PresentationFailed += OnNativePresentationFailed;
         _nativePresenter.SharedPresentationFailed += OnNativePresentationFailed;
         _nativePresenter.SetPresentationActive(_presentationActive);
+    }
+
+    /// <summary>Opens the picked placement's original node record in the retained native source inspector.</summary>
+    /// <param name="document">Shared source facts with the exact picked placement identity.</param>
+    /// <param name="cancellationToken">The existing preview lifetime, canceled on selection or source replacement.</param>
+    private void OpenInspectedSource(Slfx77.Multitool.Core.Documents.StructuredDocument document,
+        CancellationToken cancellationToken)
+    {
+        if (_disposed || Workflow.IsClosing) return;
+        cancellationToken.ThrowIfCancellationRequested();
+        SourceDetails.SetDocument(document, sourceCancellation: cancellationToken);
+        Workspace.InspectorPanel.SetCollapsed(false);
     }
 
     /// <summary>Stops hidden native/browser playback, retaining the source, camera and deferred fallback.</summary>
@@ -199,6 +213,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     {
         if (_disposed) return;
         _presentationActive = active;
+        SourceDetails.SetPresentationActive(active);
         _nativePresenter?.SetPresentationActive(active && NativeLevelHost.Visibility == Visibility.Visible);
         await ModelViewer.SetPresentationActiveAsync(active && ModelViewer.Visibility == Visibility.Visible);
         if (_disposed || active != _presentationActive) return;
@@ -258,6 +273,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <returns>The complete native and browser clear operations.</returns>
     private Task ClearPreviewAsync()
     {
+        SourceDetails.Clear();
         ModelViewer.CaptureSource = null;
         ModelViewer.CaptureOptions = null;
         ModelViewer.SetLoading(false);
@@ -289,6 +305,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         catch (Exception failure) { failures.Add(failure); }
         if (_workflowContext is { } context)
             CollectCleanupFailure(() => context.Workspace.Changed -= OnSourceChanged, failures);
+        CollectCleanupFailure(SourceDetails.Dispose, failures);
         CollectCleanupFailure(Workspace.Dispose, failures);
         CollectCleanupFailure(() => _folder?.Dispose(), failures);
         if (_nativePresenter is not null)
@@ -696,7 +713,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
                 var captureCommand = new NativeCaptureCommand(entry.Path, captureOptions);
                 var adopted = preparation.SharedScene is { } scene
                     ? await _nativePresenter.TryShowAsync(scene, snapshot, preserveCamera,
-                        (float)WalkEyeHeight, retainedCamera, captureCommand, mapCoordinates, result.Timeline, token)
+                        (float)WalkEyeHeight, retainedCamera, captureCommand, mapCoordinates, result.Timeline, result.Composition, token)
                     : await _nativePresenter.TryShowAsync(preparation.Document!, snapshot, preserveCamera,
                         (float)WalkEyeHeight, retainedCamera, captureCommand, mapCoordinates, token);
                 if (adopted)

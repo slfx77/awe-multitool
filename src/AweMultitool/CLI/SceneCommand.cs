@@ -106,7 +106,7 @@ public static class SceneCommand
         }
 
         var run = new SceneRun(input, output, json, grid, render, smallestInFront, verbose);
-        foreach (var file in Inputs(input))
+        foreach (var file in Inputs(input, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
             run.Read(file, cancellationToken);
@@ -116,8 +116,13 @@ public static class SceneCommand
         return run.Failed > 0 ? 1 : 0;
     }
 
-    private static string[] Inputs(string input)
+    /// <summary>Discovers scene and chapter occurrences in the existing combined path order.</summary>
+    /// <param name="input">An exact file or the root whose supported inputs are enumerated.</param>
+    /// <param name="cancellationToken">Cancels both catalog walks before the command starts reading payloads.</param>
+    /// <returns>The captured ordered input paths; an exact file remains a single occurrence.</returns>
+    private static string[] Inputs(string input, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!Directory.Exists(input))
         {
             return [input];
@@ -125,8 +130,8 @@ public static class SceneCommand
 
         return
         [
-            .. SceneCatalog.Scan(input).Select(entry => entry.Path)
-                .Concat(SceneCatalog.ScanChapters(input))
+            .. SceneCatalog.Scan(input, cancellationToken).Select(entry => entry.Path)
+                .Concat(SceneCatalog.ScanChapters(input, cancellationToken))
                 .Order(StringComparer.OrdinalIgnoreCase)
         ];
     }

@@ -7,6 +7,7 @@ using AweMultitool.Core.Formats.Scene;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Operations;
 using AweMultitool.Core.Presentation.Maps;
+using AweMultitool.Core.Presentation.Scenes;
 using Slfx77.Multitool.WinUI.Operations;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -36,7 +37,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     private WindowWorkflowContext Workflow => _workflowContext ??
         throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
 
-    private ExportJobPresenter<SceneExportRequest, OperationAttempt<bool>>? _export;
+    private ExportJobPresenter<SceneBrowserExportRequest, OperationAttempt<bool>>? _export;
     private readonly List<Task> _pending = [];
     private Task? _disposeTask;
     private long _catalogRevision;
@@ -44,7 +45,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     private readonly Dictionary<string, int> _layerOffsets = new(StringComparer.Ordinal);
     private readonly LatestOnlyJob _renderJob = new();
     private readonly LatestOnlyJob _scanJob = new();
-    private readonly BrowserFilterController<SceneEntry> _sceneFilter = new(SceneBrowserFilter.SearchFields);
+    private readonly BrowserFilterController<SceneBrowserItem> _sceneFilter = new(SceneBrowserItem.SearchFields);
     private readonly BrowserTypeFilterSelection _sceneTypes = new();
     private bool _updatingSceneProjection;
 
@@ -58,6 +59,12 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     private bool _disposed;
 
     private IReadOnlyList<SceneEntry> _entries = [];
+    private IReadOnlyList<ChapterSource> _chapters = [];
+    private IReadOnlyList<SceneBrowserItem> _browserItems = [];
+    private SceneBrowserItem? _selectedBrowserItem;
+    private ChapterPresentation? _chapterPresentation;
+    private SelectorBarItem? _sceneInspectorSelection;
+    private CancellationTokenRegistration _catalogRetired;
     private SharedFolderBinding? _folder;
     private long _renderStatusRevision;
     private SceneEntry? _layerEntry;
@@ -79,7 +86,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         SceneLayerSelection.UserSelectionChanged += Layers_UserSelectionChanged;
         MapInspectionHost.Content = Preview.InspectionPanel;
         _mapVisibilityToken = RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
-            Preview.SetPresentationActive(Visibility == Visibility.Visible));
+            Preview.SetPresentationActive(Visibility == Visibility.Visible && _selectedBrowserItem?.Chapter is null));
         Preview.SetPresentationActive(Visibility == Visibility.Visible);
 
         Loaded += OnLoaded;
@@ -105,7 +112,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         SceneTypeFilters.Initialize(_sceneTypes, context.Window.Localization, "Scenes.Filter.Kinds");
         SceneLayerSelection.EmptyMessage = DocumentText.Resource("Scene.Select");
         SceneLayerSelection.Initialize(_layerSelection, context.Window.Localization, "Scenes.Layers");
-        _export = new ExportJobPresenter<SceneExportRequest, OperationAttempt<bool>>(new RecoverableOperation<SceneExportRequest, bool>(new SceneExportOperation(),
+        _export = new ExportJobPresenter<SceneBrowserExportRequest, OperationAttempt<bool>>(new RecoverableOperation<SceneBrowserExportRequest, bool>(new SceneBrowserExportOperation(),
                 static error => error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException),
             ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization,
             static result => result.IsSuccess && result.Value);
@@ -145,6 +152,11 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         TryDetach(SceneLayerSelection.Dispose, failures);
         TryDetach(_sceneFilter.Dispose, failures);
         _entries = [];
+        _chapters = [];
+        _browserItems = [];
+        _selectedBrowserItem = null;
+        _chapterPresentation = null;
+        TryDetach(_catalogRetired.Dispose, failures);
         _selected = null;
         TryDetach(() => UnregisterPropertyChangedCallback(VisibilityProperty, _mapVisibilityToken), failures);
         TryDetach(() => _folder?.Dispose(), failures);
@@ -152,6 +164,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         TryDetach(_renderJob.Dispose, failures);
         TryDetach(Workspace.Dispose, failures);
         TryDetach(SummaryDetails.Dispose, failures);
+        TryDetach(ChapterPreview.Dispose, failures);
         TryDetach(Preview.Dispose, failures);
         TryDetach(() => ReplaceCurrent(null), failures);
         _mapPresentation = null;
@@ -235,61 +248,108 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     /// <returns>The existing latest-only catalog job.</returns>
     private Task LoadAsync(string root, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status, CancellationToken cancellationToken)
     {
-        if (_disposed || Workflow.IsClosing) return Task.CompletedTask;
+        if (_disposed || Workflow.IsClosing || Workflow.Workspace.Session.Current is not { } snapshot ||
+            snapshot.CancellationToken != cancellationToken) return Task.CompletedTask;
+        _catalogRetired.Dispose();
+        ClearSceneCatalog();
+        _mapSource = snapshot;
+        _catalogRetired = cancellationToken.Register(() => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_disposed && ReferenceEquals(_mapSource, snapshot) && cancellationToken.IsCancellationRequested)
+            {
+                ClearSceneCatalog();
+                _mapSource = null;
+            }
+        }));
+        status.SetStatusResource("Status.ScenesTabxaml.1");
+        return Track(ScanCatalogAsync(root, snapshot, status));
+    }
+
+    /// <summary>Retains the exact source while the existing latest-only worker reads and publishes its chapter and scene catalog.</summary>
+    /// <param name="root">The original source directory.</param>
+    /// <param name="snapshot">The admitted generation, never recaptured after asynchronous work.</param>
+    /// <param name="status">The initiating workflow's retained status authority.</param>
+    /// <returns>Completion after discovery and source-lease retirement.</returns>
+    private async Task ScanCatalogAsync(string root, BrowserSnapshot snapshot,
+        Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status)
+    {
+        await using var lease = snapshot.AcquireLease();
+        await _scanJob.RunAsync(token => SceneBrowserCatalog.Scan(root, token),
+            catalog => ShowCatalog(root, catalog, snapshot, status), snapshot.CancellationToken);
+    }
+
+    /// <summary>Retires catalog presentation and source-backed work before another generation may publish.</summary>
+    private void ClearSceneCatalog()
+    {
         _catalogRevision++;
-        _mapSource = Workflow.Workspace.Session.Current;
-        _mapPresentation = null;
-        // A folder change invalidates every path-backed piece of state immediately. The scan is
-        // latest-only because two folder picks can overlap; only the newest folder may repopulate
-        // the tab even if an older disk walk finishes last.
+        _renderStatusRevision++;
+        _scanJob.Cancel();
         _renderJob.Cancel();
         _export?.Cancel();
         _export?.ClearPresentation();
         _selected = null;
+        _selectedBrowserItem = null;
         _root = null;
         _entries = [];
-        _sceneFilter.ReplaceItems([]);
-        RefreshSceneTypes();
+        _chapters = [];
+        _browserItems = [];
+        _chapterPresentation = null;
+        _mapPresentation = null;
+        _updatingSceneProjection = true;
+        try
+        {
+            _sceneFilter.ReplaceItems([]);
+            RefreshSceneTypes();
+            SynchronizeSceneSelection();
+        }
+        finally { _updatingSceneProjection = false; }
         ExportSelectedButton.IsEnabled = false;
         ExportAllButton.IsEnabled = false;
+        ExportFormat.Visibility = Visibility.Collapsed;
+        FileDiagnostics.Text = string.Empty;
+        FileFailures.Visibility = Visibility.Collapsed;
+        SetChapterPresentation(false);
         Preview.Clear();
+        ChapterPreview.Clear();
         ResetDetails();
         ResetLayers();
         ReplaceCurrent(null);
-        status.SetStatusResource("Status.ScenesTabxaml.1");
-
-        return Track(_scanJob.RunAsync(
-            token => SceneCatalog.Scan(root, token),
-            entries => ShowCatalog(root, entries, status), cancellationToken));
     }
 
     /// <summary>Publishes a current scene catalog with the source identity retained by its admitted status service.</summary>
     /// <param name="root">The scanned folder.</param>
-    /// <param name="entries">The current job's discovered scene entries.</param>
+    /// <param name="catalog">The current job's scenes, parsed chapters and read failures.</param>
+    /// <param name="snapshot">The exact admitted source generation.</param>
     /// <param name="status">The initiating source's retained status authority.</param>
-    private void ShowCatalog(string root, IReadOnlyList<SceneEntry> entries, Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status)
+    private void ShowCatalog(string root, SceneBrowserCatalogResult catalog, BrowserSnapshot snapshot,
+        Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status)
     {
-        // Assigned together with the rows it describes, after the await: a second folder pick during
-        // the scan must not leave _root naming a folder the listed rows did not come from — the art
-        // library and the export pane both resolve paths against it.
+        if (_disposed || !ReferenceEquals(_mapSource, snapshot) ||
+            !Workflow.Workspace.Session.IsCurrent(snapshot) || snapshot.CancellationToken.IsCancellationRequested) return;
         _root = root;
-        _entries = entries;
-
+        _entries = catalog.Scenes;
+        _chapters = catalog.Chapters;
+        _browserItems = _entries.Select(entry => new SceneBrowserItem(entry))
+            .Concat(_chapters.Select(chapter => new SceneBrowserItem(chapter, root))).ToArray();
+        _chapterPresentation = new ChapterPresentation(_chapters, _entries, root, snapshot, snapshot.Generation,
+            snapshot.CancellationToken);
         _updatingSceneProjection = true;
         try
         {
             RefreshSceneTypes();
-            _sceneFilter.ReplaceItems(entries);
+            _sceneFilter.ReplaceItems(_browserItems);
             SynchronizeSceneSelection();
         }
         finally { _updatingSceneProjection = false; }
-
-        ExportSelectedButton.IsEnabled = _selected is not null;
-        ExportAllButton.IsEnabled = entries.Count > 0;
-
-        var gen3 = entries.Count(entry => entry.Generation == SceneGeneration.Generation3);
-        var gen2 = entries.Count - gen3;
-        status.SetStatusResource("Status.ScenesTabxaml.2", entries.Count, gen2, gen3);
+        FileDiagnostics.Text = string.Join(Environment.NewLine, catalog.ChapterFailures.Select(failure =>
+            $"{Path.GetRelativePath(root, failure.Path)}: {failure.Message}"));
+        FileFailures.Visibility = catalog.ChapterFailures.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ExportSelectedButton.IsEnabled = _selectedBrowserItem is not null;
+        ExportAllButton.IsEnabled = _browserItems.Count > 0;
+        ExportFormat.Visibility = _entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var gen3 = _entries.Count(entry => entry.Generation == SceneGeneration.Generation3);
+        status.SetStatusResource("Scenes.CatalogFound", _entries.Count, _entries.Count - gen3, gen3,
+            _chapters.Count, catalog.ChapterFailures.Count);
     }
 
     /// <summary>Restores a visible native row without replacing the logical map, layer choices or render request.</summary>
@@ -299,8 +359,8 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         _updatingSceneProjection = true;
         try
         {
-            FileList.SelectedItem = _selected is not null && _sceneFilter.VisibleItems.Contains(_selected)
-                ? _selected : null;
+            FileList.SelectedItem = _selectedBrowserItem is not null && _sceneFilter.VisibleItems.Contains(_selectedBrowserItem)
+                ? _selectedBrowserItem : null;
         }
         finally { _updatingSceneProjection = updating; }
     }
@@ -333,18 +393,19 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         _sceneTypes.ReplaceOptions(
         [
             new(nameof(SceneGeneration.Generation2), "Scene.FilterGeneration2", generation2),
-            new(nameof(SceneGeneration.Generation3), "Scene.FilterGeneration3", generation3)
+            new(nameof(SceneGeneration.Generation3), "Scene.FilterGeneration3", generation3),
+            new("Chapters", "Scenes.FilterChapters", _chapters.Count)
         ]);
     }
 
     /// <summary>Reads shared visibility decisions without decoding a scene or changing layer selection.</summary>
     /// <param name="entry">The exact discovered scene occurrence.</param>
     /// <returns>Whether the corresponding generation is visible; unknown future generations remain visible.</returns>
-    private bool SceneGenerationVisible(SceneEntry entry) => entry.Generation switch
+    private bool SceneGenerationVisible(SceneBrowserItem entry) => entry.Scene?.Generation switch
     {
         SceneGeneration.Generation2 => _sceneTypes.IsSelected(nameof(SceneGeneration.Generation2)),
         SceneGeneration.Generation3 => _sceneTypes.IsSelected(nameof(SceneGeneration.Generation3)),
-        _ => true
+        _ => entry.Chapter is null || _sceneTypes.IsSelected("Chapters")
     };
 
     /// <summary>Refreshes the borrowed catalog projection after shared search input.</summary>
@@ -360,11 +421,18 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     /// <param name="args">The new original scene occurrence, or null when its container is retired.</param>
     private void SceneSummary_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
     {
-        if (_disposed || args.NewValue is not SceneEntry entry)
+        if (_disposed || args.NewValue is not SceneBrowserItem item)
         {
             UiText.SetValue(sender, BrowserRowView.SummaryProperty, string.Empty);
             return;
         }
+        if (item.Chapter is { } chapter)
+        {
+            UiText.Bind(sender, BrowserRowView.SummaryProperty, "Scenes.ChapterSummary",
+                chapter.Chapter.Scenes.Count, item.RelativePath);
+            return;
+        }
+        var entry = item.Scene!;
         var directory = Path.GetDirectoryName(entry.RelativePath);
         if (string.IsNullOrEmpty(directory))
             UiText.Bind(sender, BrowserRowView.SummaryProperty, "Scene.BrowserGeneration", (int)entry.Generation);
@@ -382,59 +450,42 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
             return;
         }
 
-        SceneEntry? requested = null;
-
+        if (_mapSource is not { } snapshot || !Workflow.Workspace.Session.IsCurrent(snapshot) ||
+            snapshot.CancellationToken.IsCancellationRequested) return;
+        var requested = FileList.SelectedItem as SceneBrowserItem;
         var revision = ++_renderStatusRevision;
         var status = WindowWorkflowContext.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
-            () => !_disposed && revision == _renderStatusRevision && requested is not null && ReferenceEquals(_selected, requested));
+            () => !_disposed && revision == _renderStatusRevision && ReferenceEquals(_selectedBrowserItem, requested));
         try
         {
-            if (FileList.SelectedItem is not SceneEntry row)
-            {
-                // Ctrl+click clears the selection; the preview and the export button must not keep
-                // offering the room that is no longer selected.
-                _renderJob.Cancel();
-                _selected = null;
-                _mapPresentation = null;
-                ExportSelectedButton.IsEnabled = false;
-                Preview.Clear();
-                ResetDetails();
-                ResetLayers();
-                ReplaceCurrent(null);
-                return;
-            }
-
-            requested = row;
-            _selected = requested;
+            _renderJob.Cancel();
+            _selectedBrowserItem = requested;
+            _selected = requested?.Scene;
             _mapPresentation = null;
-            ExportSelectedButton.IsEnabled = true;
+            ExportSelectedButton.IsEnabled = requested is not null;
             Preview.Clear();
+            ChapterPreview.Clear();
             ResetDetails();
             ResetLayers();
             ReplaceCurrent(null);
-            Preview.SetLoading(true);
-
-            var entry = requested;
-            var root = _root;
-            if (root is null)
+            SetChapterPresentation(requested?.Chapter is not null);
+            if (requested?.Chapter is { } chapter)
             {
-                Preview.SetLoading(false);
+                if (_chapterPresentation is { } presentation)
+                    ChapterPreview.SetDocument(presentation.File(chapter), NavigateChapterScene,
+                        snapshot.CancellationToken);
                 return;
             }
-
+            if (_selected is not { } entry || _root is not { } root) return;
+            Preview.SetLoading(true);
             await Track(RenderMapAsync(entry, root, new SceneCompositorOptions()));
         }
-        catch (OperationCanceledException) when (_disposed || _mapSource?.CancellationToken.IsCancellationRequested == true) { return; }
+        catch (OperationCanceledException) when (_disposed || snapshot.CancellationToken.IsCancellationRequested) { return; }
         catch (Exception ex)
         {
-            // A superseded handler can finish after a newer selection. It owns neither the current
-            // spinner nor its error surface, so only the still-selected request may update them.
-            if (_disposed || Workflow.IsClosing || requested is null || !ReferenceEquals(_selected, requested))
-            {
-                return;
-            }
-
+            if (_disposed || Workflow.IsClosing || !ReferenceEquals(_selectedBrowserItem, requested)) return;
             Preview.Clear();
+            ChapterPreview.Clear();
             ResetDetails();
             ResetLayers();
             ReplaceCurrent(null);
@@ -477,7 +528,8 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     /// <param name="render">The latest source-owned composition accepted by the render job.</param>
     private void ShowComposite(SceneRender render)
     {
-        if (_disposed || _mapSource is not { } snapshot || !Workflow.Workspace.Session.IsCurrent(snapshot)) return;
+        if (_disposed || _mapSource is not { } snapshot || !Workflow.Workspace.Session.IsCurrent(snapshot) ||
+            !ReferenceEquals(_selected, render.Entry)) return;
         if (!ReferenceEquals(_layerEntry, render.Entry))
         {
             PopulateLayers(render);

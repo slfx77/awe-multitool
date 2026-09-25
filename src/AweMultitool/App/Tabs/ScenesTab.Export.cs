@@ -23,17 +23,19 @@ public sealed partial class ScenesTab
             () => !_disposed && revision == _catalogRevision);
         try
         {
-            if (_selected is not { } entry || _root is not { } root) return;
+            if (_selectedBrowserItem is not { } selected || _root is not { } root) return;
             var options = SceneComposition.Snapshot(CurrentLayerOptions());
             var format = CurrentExportFormat();
             var current = _current;
             var folder = await Workflow.Window.PickFolderAsync();
             if (folder is null || !CanExportSource(snapshot, revision)) return;
-            var request = new SceneExportRequest(entry, root, folder, options, current, useRelativeLayout: true, format: format);
+            var request = selected.Scene is { } entry
+                ? new SceneBrowserExportRequest(new SceneExportRequest(entry, root, folder, options, current,
+                    useRelativeLayout: true, format: format))
+                : new SceneBrowserExportRequest(selected.Chapter!, root, folder);
             if (await RunExportAsync([request], batch: false, snapshot, revision) && CanExportSource(snapshot, revision))
             {
-                var path = SceneExportOperation.GuiDestination(root, folder, entry, format);
-                status.SetStatusResource("Scene.ExportWritten", Path.GetFileName(path));
+                status.SetStatusResource("Scene.ExportWritten", Path.GetFileName(request.Destination));
             }
         }
         catch (Exception exception)
@@ -54,14 +56,16 @@ public sealed partial class ScenesTab
             () => !_disposed && revision == _catalogRevision);
         try
         {
-            var entries = _entries;
+            var entries = _browserItems;
             if (entries.Count == 0 || _root is not { } root) return;
             var format = CurrentExportFormat();
             var folder = await Workflow.Window.PickFolderAsync();
             if (folder is null || !CanExportSource(snapshot, revision)) return;
-            var requests = entries.Select(entry => new SceneExportRequest(entry, root, folder,
-                new SceneCompositorOptions(), requireDrawableArt: true,
-                useRelativeLayout: true, format: format));
+            var requests = entries.Select(item => item.Scene is { } entry
+                ? new SceneBrowserExportRequest(new SceneExportRequest(entry, root, folder,
+                    new SceneCompositorOptions(), requireDrawableArt: true,
+                    useRelativeLayout: true, format: format))
+                : new SceneBrowserExportRequest(item.Chapter!, root, folder));
             await RunExportAsync(requests, batch: true, snapshot, revision);
         }
         catch (Exception exception)
@@ -85,7 +89,7 @@ public sealed partial class ScenesTab
     /// <param name="snapshot">The exact source captured before the destination picker, retained through the last admitted write.</param>
     /// <param name="revision">The catalog revision that supplied the entries and companion-resolution root.</param>
     /// <returns>Whether a write was confirmed, after processing and owned-input retirement; closure suppresses further reporting.</returns>
-    private async Task<bool> RunExportAsync(IEnumerable<SceneExportRequest> requests, bool batch,
+    private async Task<bool> RunExportAsync(IEnumerable<SceneBrowserExportRequest> requests, bool batch,
         BrowserSnapshot snapshot, long revision)
     {
         if (!CanExportSource(snapshot, revision)) return false;
@@ -93,9 +97,9 @@ public sealed partial class ScenesTab
         BrowserLease? inputOwner = snapshot.AcquireLease();
         try
         {
-            var execution = export.RunAsync(new SequentialOperationRequest<SceneExportRequest, OperationAttempt<bool>>(requests),
-                RecoverableExportStatus.Create<SceneExportRequest, bool>(static written => written,
-                    static request => Path.GetRelativePath(request.Root, request.Entry.Path)),
+            var execution = export.RunAsync(new SequentialOperationRequest<SceneBrowserExportRequest, OperationAttempt<bool>>(requests),
+                RecoverableExportStatus.Create<SceneBrowserExportRequest, bool>(static written => written,
+                    static request => Path.GetRelativePath(request.Root, request.SourcePath)),
                 inputOwner: inputOwner, cancellationToken: snapshot.CancellationToken);
             inputOwner = null;
             _ = Track(execution);

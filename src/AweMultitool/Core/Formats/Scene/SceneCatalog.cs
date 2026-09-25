@@ -66,11 +66,32 @@ public static class SceneCatalog
         return entries;
     }
 
-    /// <summary>Every chapter index under a root, in path order.</summary>
-    public static IReadOnlyList<string> ScanChapters(string root)
+    /// <summary>Every chapter index under a root, in the established case-insensitive path order.</summary>
+    /// <param name="root">The original installation root, including indexes directly beneath it.</param>
+    /// <returns>The original matching paths, or no paths for a missing root.</returns>
+    public static IReadOnlyList<string> ScanChapters(string root) => ScanChapters(root, CancellationToken.None);
+
+    /// <summary>Enumerates only chapter candidates without buffering unrelated paths and observes source cancellation.</summary>
+    /// <param name="root">The original installation root searched by the existing extension policy.</param>
+    /// <param name="cancellationToken">Cancellation before lookup, for every enumerated path and after sorting.</param>
+    /// <returns>Original .loc paths in the same case-insensitive order, including duplicate filenames in different directories.</returns>
+    /// <exception cref="ArgumentNullException">The root is null.</exception>
+    /// <exception cref="OperationCanceledException">The source lifetime ends, including for an empty or missing root.</exception>
+    public static IReadOnlyList<string> ScanChapters(string root, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(root);
-        return Directory.Exists(root) ? Files(root, [ChapterExtension]) : [];
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!Directory.Exists(root)) return [];
+        var files = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.Equals(Path.GetExtension(file), ChapterExtension, StringComparison.OrdinalIgnoreCase))
+                files.Add(file);
+        }
+        files.Sort(StringComparer.OrdinalIgnoreCase);
+        cancellationToken.ThrowIfCancellationRequested();
+        return files;
     }
 
     /// <summary>Whether an extension is one the scene reader handles.</summary>
@@ -93,16 +114,6 @@ public static class SceneCatalog
         return Path.GetExtension(path).ToUpperInvariant() is ".SB4" or ".SB5"
             ? SceneGeneration.Generation3
             : SceneGeneration.Generation2;
-    }
-
-    private static string[] Files(string root, IEnumerable<string> extensions)
-    {
-        var wanted = extensions.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var files = Directory.GetFiles(root, "*", SearchOption.AllDirectories)
-            .Where(file => wanted.Contains(Path.GetExtension(file)))
-            .ToArray();
-        Array.Sort(files, StringComparer.OrdinalIgnoreCase);
-        return files;
     }
 
     /// <summary>

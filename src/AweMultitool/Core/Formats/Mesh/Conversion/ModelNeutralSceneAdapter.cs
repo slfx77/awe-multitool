@@ -73,14 +73,16 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="discloseNativeLimitations">Whether historical prepared export may retain partial channels while recording
     /// every producer limitation. This does not admit the original source for native rendering.</param>
     /// <param name="morphClockSource">Original prepared meshes supplying legacy name-clock lookup before optional geometry projection.</param>
+    /// <param name="legacyAnimationNodes">Original exported node identities for newly migrated legacy skinned output; null preserves strict preparation.</param>
     /// <returns>Whether every export behavior can be represented.</returns>
     internal static bool TryAdaptForExport(LegacyModelDocument document, bool preserveAnimationIdentity,
         [NotNullWhen(true)] out ModelDocument? scene, out string? unsupportedReason, CancellationToken cancellationToken,
         bool retainLegacyClipOrder = false, bool discloseNativeLimitations = false,
-        LegacyModelDocument? morphClockSource = null) =>
+        LegacyModelDocument? morphClockSource = null, IReadOnlySet<int>? legacyAnimationNodes = null) =>
         TryAdapt(document, out scene, out unsupportedReason, includePresentation: true,
             requireNativePresentation: false, prepareForExport: true, preserveAnimationIdentity, cancellationToken,
-            retainLegacyClipOrder, discloseNativeLimitations: discloseNativeLimitations, morphClockSource: morphClockSource);
+            retainLegacyClipOrder, discloseNativeLimitations: discloseNativeLimitations, morphClockSource: morphClockSource,
+            legacyAnimationNodes: legacyAnimationNodes);
 
     /// <summary>Shares geometry, material and animation conversion between the existing exporter and native presentation.</summary>
     /// <param name="document">The source whose buffers are copied.</param>
@@ -95,11 +97,13 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="nativeSceneIndex">The scene whose roots must satisfy native presentation when required.</param>
     /// <param name="discloseNativeLimitations">Whether to retain the prepared export's explicit partial-fidelity provenance.</param>
     /// <param name="morphClockSource">Optional pre-projection clock providers for legacy prepared exports.</param>
+    /// <param name="legacyAnimationNodes">Optional retained node identities selecting historical skinned channel admission.</param>
     /// <returns>Whether every admitted source behavior was represented.</returns>
     private static bool TryAdapt(LegacyModelDocument document, [NotNullWhen(true)] out ModelDocument? scene,
         out string? unsupportedReason, bool includePresentation, bool requireNativePresentation, bool prepareForExport,
         bool preserveAnimationIdentity, CancellationToken cancellationToken, bool retainLegacyClipOrder = false,
-        int nativeSceneIndex = 0, bool discloseNativeLimitations = false, LegacyModelDocument? morphClockSource = null)
+        int nativeSceneIndex = 0, bool discloseNativeLimitations = false, LegacyModelDocument? morphClockSource = null,
+        IReadOnlySet<int>? legacyAnimationNodes = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
@@ -113,8 +117,8 @@ internal static class ModelNeutralSceneAdapter
         if (prepareForExport)
         {
             var recovered = AweExportGeometry.Prepare(document, cancellationToken);
-            if (recovered.Meshes.Count == 0 && document.SourceKind is
-                ModelSourceKind.Ase or ModelSourceKind.Omt or ModelSourceKind.Granny1 or ModelSourceKind.Granny2)
+            if (recovered.Meshes.Count == 0 && (legacyAnimationNodes is not null || document.SourceKind is
+                ModelSourceKind.Ase or ModelSourceKind.Omt or ModelSourceKind.Granny1 or ModelSourceKind.Granny2))
             {
                 // Originally empty and recovered-empty sources share the existing no-output result.
                 scene = new ModelDocument(SourceFormat(document.SourceKind), document.Name,
@@ -125,11 +129,12 @@ internal static class ModelNeutralSceneAdapter
                 return true;
             }
             var timed = AweExportMorphTiming.Prepare(recovered, cancellationToken, morphClockSource ?? document,
-                forceLegacyClockLookup: AweExportMaterialFallback.RequiresLegacyClockLookup(recovered, cancellationToken));
+                forceLegacyClockLookup: legacyAnimationNodes is not null ||
+                    AweExportMaterialFallback.RequiresLegacyClockLookup(recovered, cancellationToken));
             document = AweExportTextures.Prepare(timed, cancellationToken);
         }
         unsupportedReason = UnsupportedReason(document, includePresentation, prepareForExport,
-            discloseNativeLimitations, cancellationToken);
+            discloseNativeLimitations, cancellationToken, legacyAnimationNodes is not null);
         cancellationToken.ThrowIfCancellationRequested();
         if (unsupportedReason is not null) return false;
 
@@ -172,7 +177,8 @@ internal static class ModelNeutralSceneAdapter
         var skins = document.Skins.Select(skin => ModelRigPreparation.Skin(skin, includeJointNames, cancellationToken)).ToArray();
         var scenes = Scenes(document, prepareForExport, cancellationToken);
         var tracks = MorphTracks(document, meshes, out var durationSeconds, cancellationToken);
-        var animations = ModelRigPreparation.SkeletalAnimations(document.SkeletalAnimations, prepareForExport, cancellationToken);
+        var animations = ModelRigPreparation.SkeletalAnimations(document.SkeletalAnimations, prepareForExport, cancellationToken,
+            retainedExportNodes: legacyAnimationNodes);
         var morph = tracks.Count > 0 ? new SceneAnimation(document.Animation?.Name ?? "idle", tracks,
             durationSeconds: durationSeconds) : null;
         if (prepareForExport && !preserveAnimationIdentity)
@@ -243,20 +249,22 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="prepareForExport">Whether prepared material references and finite pose clocks use compatibility export policy.</param>
     /// <param name="discloseNativeLimitations">Whether prepared export records existing partial-channel limitations.</param>
     /// <param name="cancellationToken">Cancellation during proportional source scans.</param>
+    /// <param name="legacySkinnedExport">Whether explicit historical hierarchy projection admits prepared custom skinned content.</param>
     /// <returns>The first unsupported behavior, or null when the selected representation is available.</returns>
     private static string? UnsupportedReason(LegacyModelDocument document, bool includePresentation, bool prepareForExport,
-        bool discloseNativeLimitations, CancellationToken cancellationToken)
+        bool discloseNativeLimitations, CancellationToken cancellationToken, bool legacySkinnedExport = false)
     {
-        if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Granny1 or ModelSourceKind.Granny2 or ModelSourceKind.Omt))
+        if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Granny1 or ModelSourceKind.Granny2 or ModelSourceKind.Omt)
+            && !(prepareForExport && legacySkinnedExport && document.SourceKind == ModelSourceKind.Generic))
             return "The document has no supported explicit model producer.";
         if (!prepareForExport && document.SourceKind == ModelSourceKind.Omt && document.Meshes.Any(mesh => mesh.Primitives.Any(primitive =>
                 primitive.MaterialIndex != -1 && (uint)primitive.MaterialIndex >= (uint)document.Materials.Count)))
             return "Only explicitly included OMT collision geometry may use a missing-material fallback.";
         if (!discloseNativeLimitations && document.NativePreviewLimitations.Count > 0)
             return string.Join("; ", document.NativePreviewLimitations);
-        if (document.SourceKind == ModelSourceKind.Ase && (document.Skins.Count > 0 || document.SkeletalAnimations.Count > 0))
+        if (!legacySkinnedExport && document.SourceKind == ModelSourceKind.Ase && (document.Skins.Count > 0 || document.SkeletalAnimations.Count > 0))
             return "Skins and skeletal/native matrix animation retain the native writer.";
-        if (document.SourceKind == ModelSourceKind.Ase &&
+        if (!legacySkinnedExport && document.SourceKind == ModelSourceKind.Ase &&
             document.Nodes.Any(static node => node.SkinIndex.HasValue || node.LocalTrs.HasValue))
             return "ASE skeletal node semantics retain their existing writer.";
         if (!includePresentation && document.Nodes.Any(static node => node.Flipbook is not null))
@@ -282,7 +290,7 @@ internal static class ModelNeutralSceneAdapter
             cancellationToken.ThrowIfCancellationRequested();
             if (mesh.Primitives.Count == 0 || mesh.Primitives.Any(static primitive => primitive.Indices.Length == 0))
                 return "Empty primitives retain the native empty-result behavior.";
-            if (document.SourceKind == ModelSourceKind.Ase && mesh.Primitives.Any(static primitive => primitive.VertexSkin is not null))
+            if (!legacySkinnedExport && document.SourceKind == ModelSourceKind.Ase && mesh.Primitives.Any(static primitive => primitive.VertexSkin is not null))
                 return "Per-vertex skin bindings retain the native writer.";
             if (includePresentation)
             {
@@ -503,6 +511,7 @@ internal static class ModelNeutralSceneAdapter
         ModelSourceKind.Granny1 => "Granny1",
         ModelSourceKind.Granny2 => "Granny2",
         ModelSourceKind.Omt => "OMT",
+        ModelSourceKind.Generic => "AWE-prepared",
         _ => throw new InvalidDataException("The model has no supported producer identity.")
     };
 }

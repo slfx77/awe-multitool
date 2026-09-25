@@ -6,7 +6,7 @@ using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
-/// <summary>Freezes successful Generic skinned behavior before removing the application-owned graph writer.</summary>
+/// <summary>Checks current Generic skinned exports against frozen output from the retired application writer.</summary>
 public sealed class SharedGltfSkinnedRetirementTests
 {
     private static readonly float[] SampleTimes = [0, .5f, 1];
@@ -181,16 +181,17 @@ public sealed class SharedGltfSkinnedRetirementTests
         return source;
     }
 
-    /// <summary>Uses only the actual Generic output for baseline capture and both production output routes for comparison.</summary>
+    /// <summary>Compares current Generic output with frozen independent legacy bytes across both production routes.</summary>
     /// <param name="source">The unchanged fixture whose complete contents identify the frozen baseline.</param>
     /// <param name="disk">Whether to use staged Save rather than browser output.</param>
     /// <returns>The actual graph after checking geometry, weights, animation and sampled positions.</returns>
     private static ModelRoot CompareBaseline(LegacyModelDocument source, bool disk)
     {
-        var expectedBytes = LegacyGltfBaseline.Read(source, disk, () => Export(source, disk));
+        var expectedBytes = LegacyGltfBaseline.Read(source, disk);
         var actualBytes = Export(source, disk);
         var expected = ModelRoot.ParseGLB(expectedBytes);
         var actual = ModelRoot.ParseGLB(actualBytes);
+        Assert.NotNull(actual.Extras?["multitoolSceneSource"]);
         var expectedNodes = expected.LogicalNodes.Where(static node => node.Mesh is not null).ToArray();
         var actualNodes = actual.LogicalNodes.Where(static node => node.Mesh is not null).ToArray();
         Assert.Equal(expectedNodes.Select(static node => node.Name), actualNodes.Select(static node => node.Name));

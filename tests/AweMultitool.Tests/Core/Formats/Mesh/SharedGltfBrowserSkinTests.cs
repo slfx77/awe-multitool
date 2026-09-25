@@ -307,7 +307,7 @@ public sealed class SharedGltfBrowserSkinTests
     /// <returns>The emitted graph.</returns>
     private static ModelRoot Export(LegacyModelDocument source) =>
         ModelRoot.ParseGLB(source.SourceKind == ModelSourceKind.Generic
-            ? LegacyGltfBaseline.Read(source, false, () => ExportActual(source))
+            ? LegacyGltfBaseline.Read(source, false)
             : ExportActual(source));
 
     /// <summary>Calls production directly, including failure cases that must never be substituted with a baseline.</summary>

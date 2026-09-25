@@ -1,5 +1,3 @@
-using System.Buffers.Binary;
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
@@ -21,17 +19,12 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
 using GltfVertex = VertexBuilder<VertexPositionNormal, VertexColor1Texture1, VertexEmpty>;
 using GltfMesh = MeshBuilder<VertexPositionNormal, VertexColor1Texture1, VertexEmpty>;
-using SkinnedGltfVertex = VertexBuilder<VertexPositionNormal, VertexColor1Texture1, VertexJoints4>;
-using SkinnedGltfMesh = MeshBuilder<VertexPositionNormal, VertexColor1Texture1, VertexJoints4>;
 
 /// <summary>
 ///     Builds a glTF 2.0 binary (GLB) from a <see cref="LegacyModelDocument" />.
 /// </summary>
 public static class GltfModelExporter
 {
-    private const string MatrixAnimationExtrasName = "aweMatrixAnimations";
-    private const string MatrixTargetMarker = "__aweMatrixSourceNode";
-
     private static readonly MaterialBuilder DefaultMaterial =
         new MaterialBuilder("default").WithUnlitShader().WithDoubleSide(true);
 
@@ -251,20 +244,14 @@ public static class GltfModelExporter
                 "Matrix animation requires a skinned node hierarchy; the document has no skins.");
         }
 
+        if (document.Skins.Count > 0)
+            throw new NotSupportedException("The prepared skinned model requires unsupported shared export semantics.");
+
         var bakedAlpha = bakeAdditiveAlpha ? new Dictionary<int, byte[]>() : null;
         var scene = new SceneBuilder();
         var materials = document.Materials
             .Select(m => BuildMaterial(m, document.Textures, bakedAlpha))
             .ToArray();
-
-        // A skinned document cannot be flattened — its skeleton has to survive as a node tree — so it
-        // takes an entirely separate path. Everything below is the rigid, flattening path unchanged.
-        if (document.Skins.Count > 0)
-        {
-            var skinned = BuildSkinnedModel(document, scene, materials);
-            PreserveSourceExtras(skinned.Model, document, cancellationToken);
-            return skinned;
-        }
 
         var totalTriangles = 0;
 
@@ -333,46 +320,43 @@ public static class GltfModelExporter
         scene = null;
         legacyProjection = false;
         presentationSource = document;
-        if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Omt or ModelSourceKind.Granny1 or ModelSourceKind.Granny2))
-            return false;
-        // Matrix disk output requires the explicitly selected sidecar policy; ordinary interchange stays strict.
-        if (intent == GltfExportIntent.Interchange &&
-            document.SkeletalAnimations.Any(static clip => clip.MatrixTracks.Count > 0)) return false;
+        if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Omt or ModelSourceKind.Granny1 or ModelSourceKind.Granny2)
+            && !(document.SourceKind == ModelSourceKind.Generic && document.Skins.Count > 0)) return false;
         if (document.Skins.Count == 0 && document.SkeletalAnimations.Count > 0) return false;
-        foreach (var clip in document.SkeletalAnimations)
+
+        var legacySkinned = document.Skins.Count > 0 && RequiresLegacySkinPolicy(document, cancellationToken);
+        IReadOnlySet<int>? legacyAnimationNodes = null;
+        if (legacySkinned)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (clip.MatrixTracks.Count > 0 && string.IsNullOrWhiteSpace(clip.Name)) return false;
-            foreach (var nodeIndex in clip.MatrixTracks.Select(static track => track.NodeIndex))
+            legacyAnimationNodes = ReachedSkinnedNodes(document, cancellationToken);
+            if (!HasDrawableSkinnedGeometry(document, legacyAnimationNodes, cancellationToken))
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                // AWE requires its raw-matrix child representation even though Shared can animate authored TRS nodes.
-                if ((uint)nodeIndex >= (uint)document.Nodes.Count || document.Nodes[nodeIndex].LocalTrs is not null)
-                    return false;
+                scene = new ModelDocument("AWE-prepared", document.Name,
+                    [new SceneDefinition(document.Name, [])], [], [], sourceIdentity: document.SourceIdentity);
+                return true;
             }
-            foreach (var track in clip.Tracks)
-            {
-                foreach (var time in track.Times)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    // The export adapter orders valid keys; malformed times retain their existing failure path.
-                    if (!float.IsFinite(time) || time < 0) return false;
-                }
-            }
+            if (document.SkeletalAnimations.Any(static clip => clip.TransformBases.Count > 0))
+                throw new NotSupportedException("Exact root placement requires the shared scene exporter.");
+            if (!retainBrowserProjection && HasExtendedSkinInfluences(document, cancellationToken))
+                throw new NotSupportedException("Complete skin influences cannot be exported through this model's remaining compatibility path.");
+            ValidateMatrixAnimations(document, legacyAnimationNodes, cancellationToken);
         }
         var complete = AweExportAttributeDefaults.Prepare(document, cancellationToken);
         var repairedAttributes = !ReferenceEquals(complete, document);
         document = complete;
+        var morphClockSource = document;
         var legacyOutput = retainBrowserProjection || intent != GltfExportIntent.Viewer;
         var extendedSkin = legacyOutput && HasExtendedSkinInfluences(document, cancellationToken);
-        legacyProjection = retainBrowserProjection && extendedSkin ||
+        legacyProjection = legacySkinned || retainBrowserProjection && extendedSkin ||
             repairedAttributes && legacyOutput && (retainBrowserProjection || !extendedSkin);
-        if (legacyProjection && document.Skins.Count > 0)
+        if (legacySkinned)
+            document = AweExportSkinProjection.PrepareLegacyHierarchy(document, legacyAnimationNodes!, cancellationToken);
+        if (legacyProjection && (document.Skins.Count > 0 || legacySkinned))
             document = AweExportSkinProjection.Prepare(document, cancellationToken, force: true,
                 browserOutput: retainBrowserProjection);
-        var morphClockSource = document;
-        // Native files retain original local matrices. Historical rigid output can instead use
-        // exact composed world placements when every emitted transform fits ordinary glTF.
+        if (legacySkinned)
+            document = AweExportGeometry.Prepare(document, cancellationToken, retainOnlyReachable: true);
+        // Retain exact composed rigid placements when ordinary glTF can represent them.
         if (legacyOutput && HasNonportableRestTransforms(document, cancellationToken))
         {
             var recovered = AweExportGeometry.Prepare(document, cancellationToken);
@@ -381,82 +365,105 @@ public static class GltfModelExporter
         }
         presentationSource = document;
         return ModelNeutralSceneAdapter.TryAdaptForExport(document,
-            !retainBrowserProjection && intent == GltfExportIntent.Viewer, out scene, out _, cancellationToken,
+            !legacySkinned && !retainBrowserProjection && intent == GltfExportIntent.Viewer, out scene, out _, cancellationToken,
             retainLegacyClipOrder: legacyProjection || (legacyOutput && document.NativePreviewLimitations.Count > 0),
-            discloseNativeLimitations: true, morphClockSource: morphClockSource);
+            discloseNativeLimitations: true, morphClockSource: morphClockSource, legacyAnimationNodes: legacyAnimationNodes);
     }
 
-    /// <summary>
-    ///     The skinned path: the node hierarchy is reproduced as a glTF node tree so the skeleton
-    ///     survives, meshes bind to their skin's joints, and each bone track becomes a node animation.
-    /// </summary>
-    private static (ModelRoot? Model, int Triangles) BuildSkinnedModel(
-        LegacyModelDocument document, SceneBuilder scene, IReadOnlyList<MaterialBuilder> materials)
+    /// <summary>Identifies skinned cases formerly handled by the removed compatibility graph builder.</summary>
+    /// <param name="source">The original prepared model whose valid shared paths remain unchanged.</param>
+    /// <param name="token">Cancellation while inspecting original channels.</param>
+    /// <returns>Whether historical hierarchy, four-slot bindings and channel policy are required.</returns>
+    private static bool RequiresLegacySkinPolicy(LegacyModelDocument source, CancellationToken token)
     {
-        var builders = new NodeBuilder?[document.Nodes.Count];
-        var effectiveSky = new bool[document.Nodes.Count];
-        var visited = new HashSet<int>();
-        foreach (var root in SkinnedRoots(document))
+        if (source.SourceKind is ModelSourceKind.Generic or ModelSourceKind.Ase) return true;
+        foreach (var clip in source.SkeletalAnimations)
         {
-            BuildNodeTree(
-                document, root, null, builders, effectiveSky, visited, false);
-        }
-
-        var totalTriangles = 0;
-        var meshCache = new Dictionary<int, GltfMesh?>();
-        var skinnedMeshCache = new Dictionary<(int MeshIndex, int JointCount), (SkinnedGltfMesh Mesh, int Triangles)>();
-
-        for (var i = 0; i < document.Nodes.Count; i++)
-        {
-            var node = document.Nodes[i];
-            if (builders[i] is not { } nb ||
-                node.MeshIndex is not { } meshIndex ||
-                (uint)meshIndex >= (uint)document.Meshes.Count)
+            token.ThrowIfCancellationRequested();
+            foreach (var track in clip.MatrixTracks)
             {
-                continue;
+                token.ThrowIfCancellationRequested();
+                if (string.IsNullOrWhiteSpace(clip.Name) || (uint)track.NodeIndex >= (uint)source.Nodes.Count ||
+                    source.Nodes[track.NodeIndex].LocalTrs is not null) return true;
             }
-
-            if (node.SkinIndex is { } skinIndex && (uint)skinIndex < (uint)document.Skins.Count)
-            {
-                totalTriangles += AddSkinnedMesh(
-                    document, scene, materials, meshIndex, document.Skins[skinIndex], builders,
-                    skinnedMeshCache, node, effectiveSky[i]);
-            }
-            else
-            {
-                // A rigid mesh inside a skinned document rides its own node, not a joint.
-                var (mesh, triangles) = GetOrBuildMesh(document, materials, meshIndex, meshCache);
-                if (mesh is not null)
+            foreach (var track in clip.Tracks)
+                foreach (var time in track.Times)
                 {
-                    scene.AddRigidMesh(mesh, nb);
-                    totalTriangles += triangles;
+                    token.ThrowIfCancellationRequested();
+                    if (!float.IsFinite(time) || time < 0) return true;
+                }
+        }
+        return false;
+    }
+
+    /// <summary>Finds source node identities visited by the historical skinned root traversal.</summary>
+    /// <param name="source">Original roots and child references.</param>
+    /// <param name="token">Cancellation checked at every node and edge.</param>
+    /// <returns>A bounded set of original node indices, without recursion.</returns>
+    private static HashSet<int> ReachedSkinnedNodes(LegacyModelDocument source, CancellationToken token)
+    {
+        var result = new HashSet<int>();
+        var pending = new Stack<int>();
+        foreach (var root in SkinnedRoots(source, token)) pending.Push(root);
+        while (pending.TryPop(out var index))
+        {
+            token.ThrowIfCancellationRequested();
+            if ((uint)index >= (uint)source.Nodes.Count || !result.Add(index)) continue;
+            foreach (var child in source.Nodes[index].ChildNodeIndices)
+            {
+                token.ThrowIfCancellationRequested();
+                pending.Push(child);
+            }
+        }
+        return result;
+    }
+
+    /// <summary>Preserves no-output ordering before animation validation without constructing a graph.</summary>
+    /// <param name="source">The original skinned document.</param>
+    /// <param name="nodes">Source nodes reached by the historical traversal.</param>
+    /// <param name="token">Cancellation while checking attachments, palettes and triangle references.</param>
+    /// <returns>Whether any admitted attachment contains a valid triangle.</returns>
+    /// <exception cref="InvalidDataException">A drawable attachment has incomplete triangle tuples.</exception>
+    private static bool HasDrawableSkinnedGeometry(LegacyModelDocument source, IReadOnlySet<int> nodes, CancellationToken token)
+    {
+        var drawable = false;
+        foreach (var index in nodes)
+        {
+            token.ThrowIfCancellationRequested();
+            var node = source.Nodes[index];
+            if (node.MeshIndex is not { } mesh || (uint)mesh >= (uint)source.Meshes.Count) continue;
+            if (node.SkinIndex is { } skin && (uint)skin < (uint)source.Skins.Count)
+            {
+                var missingJoint = false;
+                foreach (var joint in source.Skins[skin].JointNodeIndices)
+                {
+                    token.ThrowIfCancellationRequested();
+                    missingJoint |= !nodes.Contains(joint);
+                }
+                if (missingJoint) continue;
+            }
+            foreach (var primitive in source.Meshes[mesh].Primitives)
+            {
+                token.ThrowIfCancellationRequested();
+                if (primitive.Indices.Length % 3 != 0)
+                    throw new InvalidDataException($"Mesh primitive '{primitive.Name}' has {primitive.Indices.Length} indices; triangle indices must come in complete triples.");
+                for (var offset = 0; offset < primitive.Indices.Length; offset += 3)
+                {
+                    token.ThrowIfCancellationRequested();
+                    drawable |= (uint)primitive.Indices[offset] < (uint)primitive.Vertices.Length &&
+                        (uint)primitive.Indices[offset + 1] < (uint)primitive.Vertices.Length &&
+                        (uint)primitive.Indices[offset + 2] < (uint)primitive.Vertices.Length;
                 }
             }
         }
-
-        if (totalTriangles == 0)
-        {
-            return (null, 0);
-        }
-
-        var matrixTargets = ValidateMatrixAnimations(document, builders);
-        MarkMatrixTargets(builders, matrixTargets);
-        WireSkeletalAnimations(document, builders);
-
-        var model = scene.ToGltf2();
-        AddMorphAnimation(model, document);
-        if (matrixTargets.Count > 0)
-        {
-            var targetNodes = ExtractMatrixTargets(model, matrixTargets.Count);
-            AddMatrixAnimations(model, document, targetNodes);
-        }
-
-        GltfNormalSmoother.SmoothNormals(model);
-        return (model, totalTriangles);
+        return drawable;
     }
 
-    /// <summary>The topological roots: scene roots when given, otherwise nodes no node parents.</summary>
-    private static IEnumerable<int> SkinnedRoots(LegacyModelDocument document)
+    /// <summary>Uses explicit scene roots, otherwise nodes without a source parent.</summary>
+    /// <param name="document">The unchanged source topology.</param>
+    /// <param name="token">Cancellation checked while finding parentless nodes.</param>
+    /// <returns>Source root indices in their established order.</returns>
+    private static IEnumerable<int> SkinnedRoots(LegacyModelDocument document, CancellationToken token)
     {
         if (document.Scenes.Count > 0)
         {
@@ -468,198 +475,12 @@ public static class GltfModelExporter
         {
             foreach (var child in node.ChildNodeIndices)
             {
+                token.ThrowIfCancellationRequested();
                 children.Add(child);
             }
         }
 
         return Enumerable.Range(0, document.Nodes.Count).Where(index => !children.Contains(index));
-    }
-
-    /// <summary>Reproduces one node and its descendants as a <see cref="NodeBuilder" /> subtree.</summary>
-    private static void BuildNodeTree(
-        LegacyModelDocument document, int index, NodeBuilder? parent, NodeBuilder?[] builders,
-        bool[] effectiveSky, HashSet<int> visited, bool inheritedSky)
-    {
-        if ((uint)index >= (uint)document.Nodes.Count || !visited.Add(index))
-        {
-            return;
-        }
-
-        var node = document.Nodes[index];
-        var nb = parent is null ? new NodeBuilder(node.Name) : parent.CreateNode(node.Name);
-        var sky = inheritedSky || node.Sky;
-        effectiveSky[index] = sky;
-        if (node.LocalTrs is { } trs)
-        {
-            nb.WithLocalScale(trs.Scale).WithLocalRotation(trs.Rotation).WithLocalTranslation(trs.Translation);
-        }
-        else
-        {
-            nb.LocalMatrix = node.Transform;
-        }
-
-        if (BuildExtras(node, sky) is { } extras)
-        {
-            nb.Extras = extras;
-        }
-
-        builders[index] = nb;
-        foreach (var child in node.ChildNodeIndices)
-        {
-            BuildNodeTree(document, child, nb, builders, effectiveSky, visited, sky);
-        }
-    }
-
-    /// <summary>Builds a skinned mesh and binds it to its skin's joints, with the IR's bind matrices.</summary>
-    private static int AddSkinnedMesh(
-        LegacyModelDocument document, SceneBuilder scene, IReadOnlyList<MaterialBuilder> materials,
-        int meshIndex, ModelSkin skin, NodeBuilder?[] builders,
-        Dictionary<(int MeshIndex, int JointCount), (SkinnedGltfMesh Mesh, int Triangles)> meshCache,
-        ModelNode node, bool sky)
-    {
-        var bindings = new (NodeBuilder Joint, Matrix4x4 InverseBindMatrix)[skin.JointNodeIndices.Length];
-        for (var j = 0; j < bindings.Length; j++)
-        {
-            var nodeIndex = skin.JointNodeIndices[j];
-            if ((uint)nodeIndex >= (uint)builders.Length || builders[nodeIndex] is not { } joint)
-            {
-                return 0; // a skin whose joints were never built cannot be posed
-            }
-
-            bindings[j] = (joint, skin.InverseBindMatrices[j]);
-        }
-
-        var cacheKey = (meshIndex, bindings.Length);
-        if (!meshCache.TryGetValue(cacheKey, out var cached))
-        {
-            var modelMesh = document.Meshes[meshIndex];
-            var mesh = new SkinnedGltfMesh(modelMesh.Name);
-            var triangles = 0;
-            foreach (var primitive in modelMesh.Primitives)
-            {
-                var builder = mesh.UsePrimitive(ResolveMaterial(primitive, materials));
-                triangles += AddSkinnedTriangles(builder, primitive, bindings.Length);
-            }
-
-            cached = (mesh, triangles);
-            meshCache.Add(cacheKey, cached);
-        }
-
-        if (cached.Triangles == 0)
-        {
-            return 0;
-        }
-
-        var instance = scene.AddSkinnedMesh(cached.Mesh, bindings).WithName(node.Name);
-        if (BuildExtras(node, sky) is { } extras)
-        {
-            instance.WithExtras(extras);
-        }
-
-        return cached.Triangles;
-    }
-
-    private static int AddSkinnedTriangles(
-        PrimitiveBuilder<MaterialBuilder, VertexPositionNormal, VertexColor1Texture1, VertexJoints4> builder,
-        ModelPrimitive primitive, int jointCount)
-    {
-        if (primitive.Indices.Length % 3 != 0)
-        {
-            throw new InvalidDataException(
-                $"Mesh primitive '{primitive.Name}' has {primitive.Indices.Length} indices; " +
-                "triangle indices must come in complete triples.");
-        }
-
-        var triangles = 0;
-        for (var i = 0; i + 2 < primitive.Indices.Length; i += 3)
-        {
-            var ia = primitive.Indices[i];
-            var ib = primitive.Indices[i + 1];
-            var ic = primitive.Indices[i + 2];
-
-            if ((uint)ia >= (uint)primitive.Vertices.Length ||
-                (uint)ib >= (uint)primitive.Vertices.Length ||
-                (uint)ic >= (uint)primitive.Vertices.Length)
-            {
-                continue;
-            }
-
-            builder.AddTriangle(
-                MakeSkinnedVertex(primitive, ia, jointCount),
-                MakeSkinnedVertex(primitive, ib, jointCount),
-                MakeSkinnedVertex(primitive, ic, jointCount));
-            triangles++;
-        }
-
-        return triangles;
-    }
-
-    private static SkinnedGltfVertex MakeSkinnedVertex(ModelPrimitive primitive, int index, int jointCount)
-    {
-        var vertex = primitive.Vertices[index];
-        var geometry = new VertexPositionNormal(vertex.Position, vertex.Normal);
-        var material = new VertexColor1Texture1(vertex.Color, vertex.TexCoord);
-        var skin = primitive.VertexSkin is { } bindings && index < bindings.Count
-            ? MakeJoints(bindings[index], jointCount)
-            : new VertexJoints4(0);
-        return new SkinnedGltfVertex(geometry, material, skin);
-    }
-
-    private static VertexJoints4 MakeJoints(ModelVertexSkin binding, int jointCount)
-    {
-        Span<float> indices = [binding.Joints.X, binding.Joints.Y, binding.Joints.Z, binding.Joints.W];
-        Span<float> weights = [binding.Weights.X, binding.Weights.Y, binding.Weights.Z, binding.Weights.W];
-
-        var pairs = new (int, float)[4];
-        for (var k = 0; k < 4; k++)
-        {
-            var joint = (int)indices[k];
-            pairs[k] = ((uint)joint < (uint)jointCount ? joint : 0, weights[k]);
-        }
-
-        return new VertexJoints4(pairs);
-    }
-
-    private static void WireSkeletalAnimations(LegacyModelDocument document, NodeBuilder?[] builders)
-    {
-        foreach (var clip in document.SkeletalAnimations)
-        {
-            foreach (var track in clip.Tracks)
-            {
-                if ((uint)track.NodeIndex >= (uint)builders.Length || builders[track.NodeIndex] is not { } joint)
-                {
-                    continue;
-                }
-
-                var times = track.Times;
-                if (track.Translations is { } translations)
-                {
-                    var curve = joint.UseTranslation(clip.Name);
-                    for (var k = 0; k < times.Count && k < translations.Count; k++)
-                    {
-                        curve.SetPoint(times[k], translations[k]);
-                    }
-                }
-
-                if (track.Rotations is { } rotations)
-                {
-                    var curve = joint.UseRotation(clip.Name);
-                    for (var k = 0; k < times.Count && k < rotations.Count; k++)
-                    {
-                        curve.SetPoint(times[k], rotations[k]);
-                    }
-                }
-
-                if (track.Scales is { } scales)
-                {
-                    var curve = joint.UseScale(clip.Name);
-                    for (var k = 0; k < times.Count && k < scales.Count; k++)
-                    {
-                        curve.SetPoint(times[k], scales[k]);
-                    }
-                }
-            }
-        }
     }
 
     /// <summary>
@@ -670,11 +491,14 @@ public static class GltfModelExporter
     ///     and rotation continue to target their animated parents. Rejecting overlap here prevents a
     ///     viewer from having two different transform representations fight over the same node.
     /// </remarks>
-    private static HashSet<int> ValidateMatrixAnimations(
-        LegacyModelDocument document, NodeBuilder?[] builders)
+    /// <param name="document">Original matrix channels, prior to export-only hierarchy projection.</param>
+    /// <param name="nodes">The historical exported node tree's source identities.</param>
+    /// <param name="token">Cancellation checked per track and key.</param>
+    /// <exception cref="InvalidDataException">An authored matrix channel violates the established sidecar contract.</exception>
+    private static void ValidateMatrixAnimations(
+        LegacyModelDocument document, IReadOnlySet<int> nodes, CancellationToken token)
     {
-        var targets = new HashSet<int>();
-        AweExportAnimationClips.ValidateMatrixNames(document, CancellationToken.None);
+        AweExportAnimationClips.ValidateMatrixNames(document, token);
         foreach (var clip in document.SkeletalAnimations)
         {
             if (clip.MatrixTracks.Count == 0)
@@ -691,10 +515,10 @@ public static class GltfModelExporter
             var clipTargets = new HashSet<int>();
             foreach (var track in clip.MatrixTracks)
             {
+                token.ThrowIfCancellationRequested();
                 var context = $"Matrix animation '{clip.Name}' node {track.NodeIndex}";
                 if ((uint)track.NodeIndex >= (uint)document.Nodes.Count ||
-                    (uint)track.NodeIndex >= (uint)builders.Length ||
-                    builders[track.NodeIndex] is null)
+                    !nodes.Contains(track.NodeIndex))
                 {
                     throw new InvalidDataException($"{context} does not exist in the exported node tree.");
                 }
@@ -741,6 +565,7 @@ public static class GltfModelExporter
 
                 for (var key = 0; key < track.Times.Count; key++)
                 {
+                    token.ThrowIfCancellationRequested();
                     var time = track.Times[key];
                     if (!float.IsFinite(time))
                     {
@@ -775,233 +600,15 @@ public static class GltfModelExporter
                     }
                 }
 
-                targets.Add(track.NodeIndex);
+                token.ThrowIfCancellationRequested();
             }
         }
 
-        return targets;
     }
 
-    /// <summary>
-    ///     Tags only custom-matrix targets so their source indices survive SceneBuilder conversion.
-    ///     The markers are private transport state and are removed from the schema nodes immediately
-    ///     after conversion.
-    /// </summary>
-    private static void MarkMatrixTargets(NodeBuilder?[] builders, IReadOnlySet<int> targets)
-    {
-        foreach (var index in targets)
-        {
-            var builder = builders[index]!;
-            if (builder.Extras is not null && builder.Extras is not JsonObject)
-            {
-                throw new InvalidDataException(
-                    $"Matrix target node {index} has non-object extras that cannot carry its export marker.");
-            }
-
-            var extras = builder.Extras as JsonObject ?? new JsonObject();
-            if (extras.ContainsKey(MatrixTargetMarker))
-            {
-                throw new InvalidDataException(
-                    $"Matrix target node {index} already uses the private export marker.");
-            }
-
-            extras[MatrixTargetMarker] = index;
-            builder.Extras = extras;
-        }
-    }
-
-    private static Dictionary<int, int> ExtractMatrixTargets(ModelRoot model, int expectedCount)
-    {
-        var result = new Dictionary<int, int>();
-        for (var nodeIndex = 0; nodeIndex < model.LogicalNodes.Count; nodeIndex++)
-        {
-            var node = model.LogicalNodes[nodeIndex];
-            if (node.Extras is not JsonObject extras ||
-                !extras.TryGetPropertyValue(MatrixTargetMarker, out var marker) ||
-                marker is null)
-            {
-                continue;
-            }
-
-            int sourceIndex;
-            try
-            {
-                sourceIndex = marker.GetValue<int>();
-            }
-            catch (InvalidOperationException error)
-            {
-                throw new InvalidDataException(
-                    $"Exported node {nodeIndex} has an invalid matrix-target marker.", error);
-            }
-
-            if (!result.TryAdd(sourceIndex, nodeIndex))
-            {
-                throw new InvalidDataException(
-                    $"Source matrix target node {sourceIndex} was exported more than once.");
-            }
-
-            extras.Remove(MatrixTargetMarker);
-            node.Extras = extras.Count == 0 ? null : extras;
-        }
-
-        if (result.Count != expectedCount)
-        {
-            throw new InvalidDataException(
-                $"Expected {expectedCount} matrix target nodes after conversion, found {result.Count}.");
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    ///     Carries full local matrices in application extras backed by ordinary binary accessors.
-    ///     Standard glTF has no matrix animation target, so these tracks never enter its animation
-    ///     channels and generic consumers retain the valid bind pose and parent TR animation.
-    /// </summary>
-    private static void AddMatrixAnimations(
-        ModelRoot model, LegacyModelDocument document, Dictionary<int, int> targetNodes)
-    {
-        if (model.Extras is not null && model.Extras is not JsonObject)
-        {
-            throw new InvalidDataException(
-                "The glTF root has non-object extras and cannot carry matrix animation metadata.");
-        }
-
-        var rootExtras = model.Extras as JsonObject ?? new JsonObject();
-        if (rootExtras.ContainsKey(MatrixAnimationExtrasName))
-        {
-            throw new InvalidDataException(
-                $"The glTF root already contains '{MatrixAnimationExtrasName}' extras.");
-        }
-
-        var clips = new JsonArray();
-        foreach (var clip in document.SkeletalAnimations.Where(static item => item.MatrixTracks.Count > 0))
-        {
-            var clipObject = new JsonObject
-            {
-                ["name"] = clip.Name,
-                ["duration"] = clip.Duration
-            };
-
-            var standardAnimations = model.LogicalAnimations
-                .Select((animation, index) => (animation, index))
-                .Where(item => string.Equals(item.animation.Name, clip.Name, StringComparison.Ordinal))
-                .ToArray();
-            if (standardAnimations.Length > 1)
-            {
-                throw new InvalidDataException(
-                    $"Matrix animation '{clip.Name}' matches more than one standard glTF animation.");
-            }
-
-            if (standardAnimations.Length == 1)
-            {
-                clipObject["animation"] = standardAnimations[0].index;
-            }
-
-            var tracks = new JsonArray();
-            foreach (var track in clip.MatrixTracks)
-            {
-                var input = CreateFloatAccessor(
-                    model,
-                    $"{clip.Name}/node-{track.NodeIndex}/matrix-times",
-                    track.Times,
-                    DimensionType.SCALAR);
-                var output = CreateMatrixAccessor(
-                    model,
-                    $"{clip.Name}/node-{track.NodeIndex}/matrix-values",
-                    track.Matrices);
-
-                var trackObject = new JsonObject
-                {
-                    ["node"] = targetNodes[track.NodeIndex],
-                    ["input"] = input,
-                    ["output"] = output,
-                    ["interpolation"] = track.Interpolation switch
-                    {
-                        ModelKeyframeInterpolation.StepNext => "STEP_NEXT",
-                        ModelKeyframeInterpolation.Linear => "LINEAR",
-                        ModelKeyframeInterpolation.QuadraticGranny2 => "GRANNY2_QUADRATIC",
-                        _ => throw new UnreachableException()
-                    }
-                };
-                if (track.Interpolation == ModelKeyframeInterpolation.QuadraticGranny2)
-                    trackObject["curveDuration"] = track.CurveDurationSeconds;
-                tracks.Add(trackObject);
-            }
-
-            clipObject["tracks"] = tracks;
-            clips.Add(clipObject);
-        }
-
-        rootExtras[MatrixAnimationExtrasName] = new JsonObject
-        {
-            ["version"] = 1,
-            ["clips"] = clips
-        };
-        model.Extras = rootExtras;
-    }
-
-    private static int CreateFloatAccessor(
-        ModelRoot model, string name, IReadOnlyList<float> values, DimensionType dimensions)
-    {
-        var bytes = new byte[checked(values.Count * sizeof(float))];
-        for (var index = 0; index < values.Count; index++)
-        {
-            BinaryPrimitives.WriteSingleLittleEndian(
-                bytes.AsSpan(index * sizeof(float), sizeof(float)), values[index]);
-        }
-
-        var view = model.UseBufferView(
-            bytes, 0, bytes.Length, 0, null);
-        var accessorIndex = model.LogicalAccessors.Count;
-        var accessor = model.CreateAccessor(name);
-        accessor.SetData(view, 0, values.Count, new AttributeFormat(dimensions, EncodingType.FLOAT));
-        accessor.UpdateBounds();
-        return accessorIndex;
-    }
-
-    private static int CreateMatrixAccessor(
-        ModelRoot model, string name, IReadOnlyList<Matrix4x4> values)
-    {
-        const int floatsPerMatrix = 16;
-        var bytes = new byte[checked(values.Count * floatsPerMatrix * sizeof(float))];
-        var offset = 0;
-        foreach (var value in values)
-        {
-            Write(value.M11);
-            Write(value.M12);
-            Write(value.M13);
-            Write(value.M14);
-            Write(value.M21);
-            Write(value.M22);
-            Write(value.M23);
-            Write(value.M24);
-            Write(value.M31);
-            Write(value.M32);
-            Write(value.M33);
-            Write(value.M34);
-            Write(value.M41);
-            Write(value.M42);
-            Write(value.M43);
-            Write(value.M44);
-        }
-
-        var view = model.UseBufferView(
-            bytes, 0, bytes.Length, 0, null);
-        var accessorIndex = model.LogicalAccessors.Count;
-        var accessor = model.CreateAccessor(name);
-        accessor.SetData(
-            view, 0, values.Count, new AttributeFormat(DimensionType.MAT4, EncodingType.FLOAT));
-        return accessorIndex;
-
-        void Write(float component)
-        {
-            BinaryPrimitives.WriteSingleLittleEndian(
-                bytes.AsSpan(offset, sizeof(float)), component);
-            offset += sizeof(float);
-        }
-    }
-
+    /// <summary>Checks all matrix components before retaining a native animation key.</summary>
+    /// <param name="value">The authored local matrix.</param>
+    /// <returns>Whether every component is finite.</returns>
     private static bool IsFinite(Matrix4x4 value)
     {
         return float.IsFinite(value.M11) && float.IsFinite(value.M12) &&

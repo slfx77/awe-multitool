@@ -155,13 +155,16 @@ internal static class ModelRigPreparation
         return new ModelVertexInfluence((int)joint, binding.Weights[slot]);
     }
 
-    /// <summary>Copies every skeletal clip in source order with exact duration and interpolation semantics.</summary>
+    /// <summary>Copies skeletal clips in source order with explicit native or retained-export timing policy.</summary>
     /// <param name="sources">Ordered prepared skeletal clips, independent of an application document.</param>
     /// <param name="prepareForExport">Whether standard channels use the legacy sorted, last-coincident-value export policy.</param>
     /// <param name="cancellationToken">Cancellation checked during channel and key traversal.</param>
+    /// <param name="retainedExportNodes">Optional original node identities present in the legacy export tree.
+    /// When supplied, standard tracks outside this set are ignored before reading keys, empty clips are omitted,
+    /// and standard-only durations come from emitted keys. Null preserves strict source behavior.</param>
     /// <returns>Independent clips preserving duplicate display names and exact target node indices.</returns>
     internal static List<SceneAnimation> SkeletalAnimations(IReadOnlyList<ModelSkeletalAnimation> sources, bool prepareForExport,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, IReadOnlySet<int>? retainedExportNodes = null)
     {
         ArgumentNullException.ThrowIfNull(sources);
         cancellationToken.ThrowIfCancellationRequested();
@@ -170,7 +173,7 @@ internal static class ModelRigPreparation
         {
             cancellationToken.ThrowIfCancellationRequested();
             var transforms = prepareForExport
-                ? AweExportTransformTracks.Create(source, cancellationToken)
+                ? AweExportTransformTracks.Create(source, cancellationToken, retainedExportNodes)
                 : CopyTransformTracks(source, cancellationToken);
             var matrices = new List<SceneMatrixTrack>(source.MatrixTracks.Count);
             foreach (var track in source.MatrixTracks)
@@ -187,9 +190,13 @@ internal static class ModelRigPreparation
                     track.CurveDurationSeconds));
             }
             if (transforms.Count == 0 && matrices.Count == 0 && source.TransformBases.Count == 0)
+            {
+                if (retainedExportNodes is not null) continue;
                 throw new InvalidDataException("An authored skeletal clip contains no supported channels.");
+            }
             animations.Add(new SceneAnimation(source.Name, [], transformTracks: transforms,
-                matrixTracks: matrices, durationSeconds: source.Duration, transformBases: source.TransformBases));
+                matrixTracks: matrices, durationSeconds: retainedExportNodes is not null && matrices.Count == 0
+                    ? null : source.Duration, transformBases: source.TransformBases));
         }
         return animations;
     }

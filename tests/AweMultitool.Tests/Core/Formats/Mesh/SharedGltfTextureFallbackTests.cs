@@ -190,10 +190,10 @@ public sealed class SharedGltfTextureFallbackTests
     /// <param name="disk">Whether to invoke the ordinary disk export entry point.</param>
     /// <returns>Frozen legacy or current encoded GLB bytes.</returns>
     private static byte[] Export(LegacyModelDocument source, bool disk) => source.SourceKind == ModelSourceKind.Generic
-        ? LegacyGltfBaseline.Read(source, disk, () => ExportActual(source, disk))
+        ? LegacyGltfBaseline.Read(source, disk)
         : ExportActual(source, disk);
 
-    /// <summary>Runs actual browser or staged disk output, including explicit baseline capture.</summary>
+    /// <summary>Runs actual browser or staged disk output.</summary>
     /// <param name="source">The complete prepared input.</param>
     /// <param name="disk">Whether to invoke the ordinary disk export entry point.</param>
     /// <returns>The emitted GLB bytes after confirming the original instance triangle count.</returns>

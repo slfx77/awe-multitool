@@ -134,10 +134,10 @@ public sealed class SharedGltfLimitedExportTests
     /// <param name="disk">Whether to use the CLI-compatible disk route.</param>
     /// <returns>Frozen legacy or current encoded GLB bytes.</returns>
     private static byte[] Export(LegacyModelDocument source, bool disk) => source.SourceKind == ModelSourceKind.Generic
-        ? LegacyGltfBaseline.Read(source, disk, () => ExportActual(source, disk))
+        ? LegacyGltfBaseline.Read(source, disk)
         : ExportActual(source, disk);
 
-    /// <summary>Exercises the real staged disk publisher or browser encoder, including explicit baseline capture.</summary>
+    /// <summary>Exercises the real staged disk publisher or browser encoder.</summary>
     /// <param name="source">The prepared model.</param>
     /// <param name="disk">Whether to use the CLI-compatible disk route.</param>
     /// <returns>Actual encoded GLB bytes.</returns>

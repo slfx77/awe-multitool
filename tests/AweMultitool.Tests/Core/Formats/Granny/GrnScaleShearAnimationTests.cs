@@ -130,8 +130,7 @@ public sealed class GrnScaleShearAnimationTests
 
         var legacyDocument = Document(ModelSourceKind.Generic);
         GrnModelBuilder.AttachSelfAnimation(legacyDocument, Rest, source, "unsupported");
-        var legacy = ModelRoot.ParseGLB(LegacyGltfBaseline.Read(legacyDocument, false,
-            () => Assert.IsType<byte[]>(GltfModelExporter.BuildGlbBytes(legacyDocument).GlbBytes)));
+        var legacy = ModelRoot.ParseGLB(LegacyGltfBaseline.Read(legacyDocument, false));
         var expectedClip = Assert.Single(legacy.LogicalAnimations);
         Assert.Equal(.5f, expectedClip.Duration);
         var expectedNode = Assert.Single(legacy.LogicalNodes, static node => node.Name == "bone0");

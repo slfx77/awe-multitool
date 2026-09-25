@@ -256,12 +256,7 @@ public sealed class SharedGltfAttributeExportTests
         legacy.Materials.AddRange(source.Materials);
         legacy.Skins.AddRange(source.Skins);
         legacy.SkeletalAnimations.AddRange(source.SkeletalAnimations);
-        var bytes = LegacyGltfBaseline.Read(legacy, false, () =>
-        {
-            var result = GltfModelExporter.BuildGlbBytes(legacy);
-            Assert.Equal(1, result.Triangles);
-            return Assert.IsType<byte[]>(result.GlbBytes);
-        });
+        var bytes = LegacyGltfBaseline.Read(legacy, false);
         Assert.Null(ModelRoot.ParseGLB(bytes).Extras?["multitoolSceneSource"]);
         return bytes;
     }

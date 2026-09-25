@@ -352,7 +352,7 @@ public sealed class SharedGltfMatrixExportTests
     /// <returns>The original exported GLB payload.</returns>
     private static byte[] Export(LegacyModelDocument source)
         => source.SourceKind == ModelSourceKind.Generic
-            ? LegacyGltfBaseline.Read(source, false, () => ExportActual(source))
+            ? LegacyGltfBaseline.Read(source, false)
             : ExportActual(source);
 
     /// <summary>Requires actual geometry before inspecting the production writer's metadata.</summary>

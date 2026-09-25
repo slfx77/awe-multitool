@@ -5,27 +5,21 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Mesh.Conversion;
-using SharpGLTF.Schema2;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
 /// <summary>Reads frozen synthetic GLBs produced before the independent application writer was retired.</summary>
 internal static class LegacyGltfBaseline
 {
-    private const string CaptureDirectoryVariable = "AWE_CAPTURE_LEGACY_GLTF_BASELINES";
-    private static readonly object CaptureLock = new();
-
     /// <summary>Identifies an exact prepared fixture and route without running the current writer for its expected output.</summary>
     /// <remarks>
-    /// Capture is a temporary migration operation requiring an explicitly designated absolute directory. The callback
-    /// must still invoke the original writer, and output carrying the shared writer's source marker cannot be captured.
-    /// Normal test runs only read checked-in baselines and fail when a fixture changes or its baseline is missing.
+    /// Tests only read checked-in baselines and fail when a fixture changes or its baseline is missing.
+    /// The reader has no generation or update path; expected output remains independent of the current exporter.
     /// </remarks>
     /// <param name="source">The complete public prepared document used by the former independent writer.</param>
     /// <param name="disk">Whether the expected output used the disk export route instead of browser serialization.</param>
-    /// <param name="capture">The original export callback, invoked only during explicitly enabled capture.</param>
     /// <returns>The frozen GLB bytes, independent of the current production exporter.</returns>
-    internal static byte[] Read(LegacyModelDocument source, bool disk, Func<byte[]> capture)
+    internal static byte[] Read(LegacyModelDocument source, bool disk)
     {
         var token = TestContext.Current.CancellationToken;
         token.ThrowIfCancellationRequested();
@@ -36,28 +30,11 @@ internal static class LegacyGltfBaseline
             ["RequiresLegacyBindExport"] = source.RequiresLegacyBindExport
         }.ToJsonString());
         var filename = Convert.ToHexStringLower(SHA256.HashData(fingerprint)) + ".glb";
-        var captureDirectory = Environment.GetEnvironmentVariable(CaptureDirectoryVariable);
-        if (string.IsNullOrEmpty(captureDirectory))
-        {
-            var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "LegacyGltf", filename);
-            if (!File.Exists(path))
-                throw new FileNotFoundException("The exact prepared fixture has no frozen legacy GLB baseline.", path);
-            return File.ReadAllBytes(path);
-        }
-
-        if (!Path.IsPathFullyQualified(captureDirectory))
-            throw new InvalidOperationException(CaptureDirectoryVariable + " must designate an absolute capture directory.");
-        var bytes = capture();
-        Assert.Null(ModelRoot.ParseGLB(bytes).Extras?["multitoolSceneSource"]);
+        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "LegacyGltf", filename);
+        if (!File.Exists(path))
+            throw new FileNotFoundException("The exact prepared fixture has no frozen legacy GLB baseline.", path);
         token.ThrowIfCancellationRequested();
-        lock (CaptureLock)
-        {
-            var path = Path.Combine(captureDirectory, filename);
-            Directory.CreateDirectory(captureDirectory);
-            if (File.Exists(path)) Assert.Equal(File.ReadAllBytes(path), bytes);
-            else File.WriteAllBytes(path, bytes);
-        }
-        return bytes;
+        return File.ReadAllBytes(path);
     }
 
     /// <summary>Visits actual values only, retaining floating-point bits and list order without inspecting unused element types.</summary>

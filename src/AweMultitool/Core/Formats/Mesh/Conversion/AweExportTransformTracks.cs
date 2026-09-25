@@ -9,15 +9,19 @@ internal static class AweExportTransformTracks
     /// <summary>Coalesces repeated node components and keeps the last authored value at each exact timestamp.</summary>
     /// <param name="source">The complete source clip, borrowed without changing tracks, arrays or duration.</param>
     /// <param name="cancellationToken">Cancellation observed while copying, ordering and emitting keys.</param>
+    /// <param name="retainedExportNodes">Optional original node identities present in the retained export tree.
+    /// Tracks outside this set are skipped before any key or component data is read; null retains every source target.</param>
     /// <returns>Owned linear channels in first-component encounter order, with ascending distinct times.</returns>
     /// <remarks>Each component consumes the shorter of its value and time arrays, matching the retained curve
     /// writer. Missing and empty components add no keys. Matrix channels never enter this conversion.</remarks>
-    internal static List<SceneTransformTrack> Create(ModelSkeletalAnimation source, CancellationToken cancellationToken)
+    internal static List<SceneTransformTrack> Create(ModelSkeletalAnimation source, CancellationToken cancellationToken,
+        IReadOnlySet<int>? retainedExportNodes = null)
     {
         var channels = new Dictionary<(int Node, SceneTransformProperty Property), List<(float Time, Vector4 Value)>>();
         foreach (var track in source.Tracks)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (retainedExportNodes is not null && !retainedExportNodes.Contains(track.NodeIndex)) continue;
             Append(channels, track.NodeIndex, SceneTransformProperty.Translation, track.Times, track.Translations,
                 static value => new Vector4(value, 0), cancellationToken);
             Append(channels, track.NodeIndex, SceneTransformProperty.Rotation, track.Times, track.Rotations,

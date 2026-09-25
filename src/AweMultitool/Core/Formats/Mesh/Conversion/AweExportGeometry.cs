@@ -10,14 +10,15 @@ internal static class AweExportGeometry
     /// <summary>Removes only unusable export geometry while retaining complete attributes and source index mappings.</summary>
     /// <param name="source">The stable source model, never modified.</param>
     /// <param name="token">Cancellation during triangle traversal and attribute copying.</param>
+    /// <param name="retainOnlyReachable">Whether a legacy hierarchy projection also excludes otherwise valid unused geometry.</param>
     /// <returns>The source when no recovery is needed, otherwise an owned geometry snapshot sharing unchanged content.</returns>
     /// <exception cref="InvalidDataException">A reachable primitive has incomplete triples or retained attributes are incomplete.</exception>
     /// <remarks>Native source admission does not apply this policy. Time is O(nodes + edges + indices + copied attributes),
     /// with proportional auxiliary storage. Unreachable meshes retain provenance rather than causing export failures.</remarks>
-    internal static LegacyModelDocument Prepare(LegacyModelDocument source, CancellationToken token)
+    internal static LegacyModelDocument Prepare(LegacyModelDocument source, CancellationToken token, bool retainOnlyReachable = false)
     {
         token.ThrowIfCancellationRequested();
-        if (!RequiresRecovery(source, token)) return source;
+        if (!retainOnlyReachable && !RequiresRecovery(source, token)) return source;
         var visible = ReachableMeshes(source, token);
         var meshes = new List<ModelMesh>();
         var mapping = new int?[source.Meshes.Count];

@@ -128,10 +128,10 @@ public sealed class SharedGltfClipExportTests
     /// <returns>The parsed graph, including animation order and channel keys.</returns>
     private static ModelRoot Export(LegacyModelDocument source) =>
         ModelRoot.ParseGLB(source.SourceKind == ModelSourceKind.Generic
-            ? LegacyGltfBaseline.Read(source, false, () => ExportActual(source))
+            ? LegacyGltfBaseline.Read(source, false)
             : ExportActual(source));
 
-    /// <summary>Encodes current output, or captures the old writer only during the explicit migration operation.</summary>
+    /// <summary>Encodes current output through the production writer.</summary>
     /// <param name="source">The unchanged test fixture.</param>
     /// <returns>The emitted GLB bytes.</returns>
     private static byte[] ExportActual(LegacyModelDocument source) =>

@@ -311,10 +311,10 @@ public sealed class SharedGltfMorphFallbackTests
     /// <param name="disk">Whether to publish through Save.</param>
     /// <returns>Frozen legacy or current encoded GLB bytes.</returns>
     private static byte[] Export(LegacyModelDocument source, bool disk) => source.SourceKind == ModelSourceKind.Generic
-        ? LegacyGltfBaseline.Read(source, disk, () => ExportActual(source, disk))
+        ? LegacyGltfBaseline.Read(source, disk)
         : ExportActual(source, disk);
 
-    /// <summary>Runs actual browser or staged disk publication, including explicit baseline capture.</summary>
+    /// <summary>Runs actual browser or staged disk publication.</summary>
     /// <param name="source">The unchanged prepared fixture.</param>
     /// <param name="disk">Whether to publish through Save.</param>
     /// <returns>The actual encoded GLB after checking its triangle count.</returns>

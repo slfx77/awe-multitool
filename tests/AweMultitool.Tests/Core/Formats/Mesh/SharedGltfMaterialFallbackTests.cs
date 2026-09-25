@@ -145,10 +145,10 @@ public sealed class SharedGltfMaterialFallbackTests
     /// <param name="disk">Whether to use the disk export entry point.</param>
     /// <returns>Frozen legacy or current encoded GLB bytes.</returns>
     private static byte[] Export(LegacyModelDocument source, bool disk) => source.SourceKind == ModelSourceKind.Generic
-        ? LegacyGltfBaseline.Read(source, disk, () => ExportActual(source, disk))
+        ? LegacyGltfBaseline.Read(source, disk)
         : ExportActual(source, disk);
 
-    /// <summary>Runs actual encoding or staged publication, including explicit baseline capture, and checks triangle counts.</summary>
+    /// <summary>Runs actual encoding or staged publication and checks triangle counts.</summary>
     /// <param name="source">The prepared source model.</param>
     /// <param name="disk">Whether to use the disk export entry point.</param>
     /// <returns>The generated GLB bytes.</returns>

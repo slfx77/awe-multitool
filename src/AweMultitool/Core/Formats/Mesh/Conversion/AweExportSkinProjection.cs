@@ -83,6 +83,283 @@ internal static class AweExportSkinProjection
         return result;
     }
 
+    /// <summary>Preserves the historical skinned writer's first-visit hierarchy and attachment admission.</summary>
+    /// <param name="source">An export-only snapshot; its content, bindings and hierarchy remain unchanged.</param>
+    /// <param name="retainedNodes">The source node identities reached by the caller's matching historical traversal.</param>
+    /// <param name="cancellationToken">Cancellation observed during node, edge, palette and animation traversal.</param>
+    /// <returns>A snapshot retaining source node indices, one explicit scene and only used, reachable palettes.</returns>
+    /// <exception cref="InvalidDataException">Source metadata is not object-shaped or collides with reserved provenance.</exception>
+    /// <exception cref="ArgumentException">The supplied retained set differs from the historical traversal, or a retained matrix is invalid.</exception>
+    /// <exception cref="InvalidOperationException">A retained standard animation target cannot supply historical TRS.</exception>
+    /// <remarks>Unreachable nodes become unreferenced identity placeholders. Invalid skin references act rigid;
+    /// an attachment whose skin requires an absent joint is omitted. Original skeleton-root declarations were
+    /// ignored by the old writer, so this export projection records them and lets Shared infer the emitted root.
+    /// Standard animation targets use the pinned toolkit's matrix decomposition; matrix-track targets remain raw.
+    /// Source/native admission does not use this policy. Work and auxiliary storage are linear in nodes, edges,
+    /// source palettes and animation tracks; geometry, animation arrays and bind matrices remain borrowed.</remarks>
+    internal static LegacyModelDocument PrepareLegacyHierarchy(LegacyModelDocument source,
+        IReadOnlySet<int> retainedNodes, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(retainedNodes);
+        cancellationToken.ThrowIfCancellationRequested();
+        const string metadataName = "aweSkinnedHierarchyProjection";
+        var extras = SourceExtras(source, metadataName);
+        var children = new List<int>[source.Nodes.Count];
+        for (var index = 0; index < children.Length; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            children[index] = [];
+        }
+        var visited = new HashSet<int>();
+        var roots = new List<int>();
+        foreach (var root in LegacyRoots(source, cancellationToken))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if ((uint)root >= (uint)source.Nodes.Count || !visited.Add(root)) continue;
+            roots.Add(root);
+            VisitLegacyHierarchy(source, root, visited, children, cancellationToken);
+        }
+        if (!visited.SetEquals(retainedNodes))
+            throw new ArgumentException("Retained nodes do not match the historical skinned hierarchy.", nameof(retainedNodes));
+
+        var standardTargets = new HashSet<int>();
+        var matrixTargets = new HashSet<int>();
+        foreach (var clip in source.SkeletalAnimations)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var track in clip.Tracks)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (track.Translations is not null || track.Rotations is not null || track.Scales is not null)
+                    standardTargets.Add(track.NodeIndex);
+            }
+            foreach (var track in clip.MatrixTracks)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                matrixTargets.Add(track.NodeIndex);
+            }
+        }
+
+        var result = Snapshot(source);
+        result.Meshes.AddRange(source.Meshes);
+        result.Skins.Clear();
+        result.Scenes.Clear();
+        var scene = new ModelScene { Name = source.Name };
+        scene.RootNodeIndices.AddRange(roots);
+        result.Scenes.Add(scene);
+        var skinMap = new Dictionary<int, int>();
+        var reachableSkins = new Dictionary<int, bool>();
+        var skinMetadata = new JsonArray();
+        var bindings = new JsonArray();
+        var omittedNodes = new JsonArray();
+        var changedChildren = new JsonArray();
+        var decomposedNodes = new JsonArray();
+        for (var index = 0; index < source.Nodes.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var node = source.Nodes[index];
+            if (!node.ChildNodeIndices.SequenceEqual(children[index]))
+                changedChildren.Add(new JsonObject { ["sourceNode"] = index,
+                    ["sourceChildren"] = HierarchyIndices(node.ChildNodeIndices, cancellationToken) });
+            if (!retainedNodes.Contains(index))
+            {
+                omittedNodes.Add(index);
+                result.Nodes.Add(new ModelNode { Name = node.Name });
+                continue;
+            }
+
+            var meshIndex = node.MeshIndex;
+            int? skinIndex = null;
+            string? omission = null;
+            if (meshIndex is { } mesh && (uint)mesh >= (uint)source.Meshes.Count)
+            {
+                meshIndex = null;
+                omission = "invalid-mesh-reference";
+            }
+            if (meshIndex.HasValue && node.SkinIndex is { } sourceSkin &&
+                (uint)sourceSkin < (uint)source.Skins.Count)
+            {
+                var skin = source.Skins[sourceSkin];
+                if (!reachableSkins.TryGetValue(sourceSkin, out var reachable))
+                {
+                    reachable = true;
+                    foreach (var joint in skin.JointNodeIndices)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        if (!retainedNodes.Contains(joint)) reachable = false;
+                    }
+                    reachableSkins.Add(sourceSkin, reachable);
+                }
+                if (!reachable)
+                {
+                    meshIndex = null;
+                    omission = "unreachable-skin-joint";
+                }
+                else
+                {
+                    if (!skinMap.TryGetValue(sourceSkin, out var preparedSkin))
+                    {
+                        preparedSkin = result.Skins.Count;
+                        skinMap.Add(sourceSkin, preparedSkin);
+                        result.Skins.Add(new ModelSkin
+                        {
+                            Name = skin.Name,
+                            JointNodeIndices = skin.JointNodeIndices,
+                            JointNames = skin.JointNames,
+                            InverseBindMatrices = skin.InverseBindMatrices,
+                            LegacyExportInverseBindMatrices = skin.LegacyExportInverseBindMatrices,
+                            SkeletonRootNodeIndex = null
+                        });
+                        skinMetadata.Add(new JsonObject { ["sourceSkin"] = sourceSkin,
+                            ["preparedSkin"] = preparedSkin, ["sourceSkeletonRoot"] = skin.SkeletonRootNodeIndex });
+                    }
+                    skinIndex = preparedSkin;
+                }
+            }
+            else if (meshIndex.HasValue && node.SkinIndex.HasValue)
+                omission = "invalid-skin-reference-rigid";
+            else if (node.SkinIndex.HasValue && omission is null)
+                omission = "no-mesh-attachment";
+            if (meshIndex != node.MeshIndex || skinIndex != node.SkinIndex || omission is not null)
+                bindings.Add(new JsonObject { ["sourceNode"] = index, ["sourceMesh"] = node.MeshIndex,
+                    ["preparedMesh"] = meshIndex, ["sourceSkin"] = node.SkinIndex,
+                    ["preparedSkin"] = skinIndex, ["reason"] = omission ?? "skin-index-remap" });
+
+            var localTrs = node.LocalTrs;
+            if (localTrs is null && standardTargets.Contains(index) && !matrixTargets.Contains(index))
+            {
+                var transform = new SharpGLTF.Transforms.AffineTransform(node.Transform).GetDecomposed();
+                localTrs = new ModelTrs(transform.Translation, transform.Rotation, transform.Scale);
+                decomposedNodes.Add(index);
+            }
+            result.Nodes.Add(CopyHierarchyNode(node, meshIndex, skinIndex, localTrs, children[index], cancellationToken));
+        }
+        var sourceScenes = new JsonArray();
+        for (var index = 0; index < source.Scenes.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var originalScene = source.Scenes[index];
+            sourceScenes.Add(new JsonObject { ["sourceScene"] = index, ["name"] = originalScene.Name,
+                ["sourceRoots"] = HierarchyIndices(originalScene.RootNodeIndices, cancellationToken) });
+        }
+        extras.Add(metadataName, new JsonObject
+        {
+            ["version"] = 1,
+            ["policy"] = "legacy-skinned-first-visit",
+            ["sourceScenes"] = sourceScenes,
+            ["implicitRoots"] = source.Scenes.Count == 0,
+            ["sourceChildren"] = changedChildren,
+            ["omittedNodes"] = omittedNodes,
+            ["bindings"] = bindings,
+            ["sourceSkinCount"] = source.Skins.Count,
+            ["skins"] = skinMetadata,
+            ["decomposedNodes"] = decomposedNodes
+        });
+        result.ExtrasJson = SceneJson.Serialize(extras);
+        cancellationToken.ThrowIfCancellationRequested();
+        return result;
+    }
+
+    /// <summary>Enumerates explicit scene roots or the historical topological roots in source order.</summary>
+    /// <param name="source">The unchanged source scenes and child edges.</param>
+    /// <param name="cancellationToken">Cancellation observed for each source edge and root.</param>
+    /// <returns>Candidate roots; the caller performs bounds checks and first-visit deduplication.</returns>
+    private static IEnumerable<int> LegacyRoots(LegacyModelDocument source, CancellationToken cancellationToken)
+    {
+        if (source.Scenes.Count > 0)
+        {
+            foreach (var scene in source.Scenes)
+            {
+                foreach (var root in scene.RootNodeIndices)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    yield return root;
+                }
+            }
+            yield break;
+        }
+        var children = new HashSet<int>();
+        foreach (var node in source.Nodes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var child in node.ChildNodeIndices)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                children.Add(child);
+            }
+        }
+        for (var index = 0; index < source.Nodes.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!children.Contains(index)) yield return index;
+        }
+    }
+
+    /// <summary>Retains the first authored parent for each node without recursive call-stack growth.</summary>
+    /// <param name="source">Original child edges in authored order.</param>
+    /// <param name="root">A valid root already added to the visited set.</param>
+    /// <param name="visited">Global first-visit state shared by all roots.</param>
+    /// <param name="children">Accepted children for each unchanged source node index.</param>
+    /// <param name="cancellationToken">Cancellation observed for every edge.</param>
+    private static void VisitLegacyHierarchy(LegacyModelDocument source, int root, HashSet<int> visited,
+        List<int>[] children, CancellationToken cancellationToken)
+    {
+        var pending = new Stack<(int Node, int NextChild)>();
+        pending.Push((root, 0));
+        while (pending.TryPop(out var frame))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var authored = source.Nodes[frame.Node].ChildNodeIndices;
+            if (frame.NextChild == authored.Count) continue;
+            pending.Push((frame.Node, frame.NextChild + 1));
+            var child = authored[frame.NextChild];
+            if ((uint)child >= (uint)source.Nodes.Count || !visited.Add(child)) continue;
+            children[frame.Node].Add(child);
+            pending.Push((child, 0));
+        }
+    }
+
+    /// <summary>Copies retained presentation and transforms while replacing export-only bindings and child edges.</summary>
+    /// <param name="source">The unchanged source node.</param>
+    /// <param name="meshIndex">The retained mesh, or null when the historical writer omitted its attachment.</param>
+    /// <param name="skinIndex">The compact palette index, or null for a rigid or absent attachment.</param>
+    /// <param name="localTrs">Original or toolkit-decomposed local components.</param>
+    /// <param name="children">First-visit child edges retaining source identities.</param>
+    /// <param name="cancellationToken">Cancellation observed for each copied child edge.</param>
+    /// <returns>An independently owned node sharing unchanged appearance values.</returns>
+    private static ModelNode CopyHierarchyNode(ModelNode source, int? meshIndex, int? skinIndex, ModelTrs? localTrs,
+        IReadOnlyList<int> children, CancellationToken cancellationToken)
+    {
+        var result = new ModelNode
+        {
+            Name = source.Name, MeshIndex = meshIndex, SkinIndex = skinIndex, Transform = source.Transform,
+            LegacyExportTransform = source.LegacyExportTransform, LocalTrs = localTrs,
+            Billboard = source.Billboard, Sky = source.Sky, Flipbook = source.Flipbook
+        };
+        foreach (var child in children)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            result.ChildNodeIndices.Add(child);
+        }
+        return result;
+    }
+
+    /// <summary>Copies original hierarchy indices into compact provenance without altering their order.</summary>
+    /// <param name="indices">Source references, including invalid and duplicate entries.</param>
+    /// <param name="cancellationToken">Cancellation observed per metadata index.</param>
+    /// <returns>Owned numeric JSON entries with exact source identities.</returns>
+    private static JsonArray HierarchyIndices(IReadOnlyList<int> indices, CancellationToken cancellationToken)
+    {
+        var result = new JsonArray();
+        foreach (var index in indices)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            result.Add(index);
+        }
+        return result;
+    }
+
     /// <summary>Copies document collections while borrowing source content that this projection never changes.</summary>
     /// <param name="source">The original document with complete hierarchy, animation and skin metadata.</param>
     /// <returns>A document retaining every source field except the separately populated meshes, nodes and extras.</returns>

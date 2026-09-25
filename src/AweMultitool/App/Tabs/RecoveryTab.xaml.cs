@@ -67,7 +67,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
     /// <param name="sender">The native file selection command.</param><param name="e">The activation event.</param>
     private async void PickFile_Click(object sender, RoutedEventArgs e) => await RunExclusiveAsync(async () =>
     {
-        var path = await _context!.Window.PickFileAsync([".omt"]);
+        var path = await _context.Window.PickFileAsync([".omt"]);
         if (!_disposed && !_context.IsClosing && path is not null) InputPath.Text = path;
     });
 
@@ -75,7 +75,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
     /// <param name="sender">The directory selection command.</param><param name="e">The activation event.</param>
     private async void PickDirectory_Click(object sender, RoutedEventArgs e) => await RunExclusiveAsync(async () =>
     {
-        var path = await _context!.Window.PickFolderAsync();
+        var path = await _context.Window.PickFolderAsync();
         if (!_disposed && !_context.IsClosing && path is not null) InputPath.Text = path;
     });
 
@@ -83,7 +83,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
     /// <param name="sender">The native destination command.</param><param name="e">The activation event.</param>
     private async void PickOutput_Click(object sender, RoutedEventArgs e) => await RunExclusiveAsync(async () =>
     {
-        var path = await _context!.Window.PickFolderAsync();
+        var path = await _context.Window.PickFolderAsync();
         if (!_disposed && !_context.IsClosing && path is not null) OutputPath.Text = path;
     });
 
@@ -195,7 +195,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         var destinations = CarveExportDestinations.Plan(result, output);
         var items = rows.Select(row => new RecoveryExportItem(row, destinations[row.Source!])).ToArray();
         UiText.Bind(LocalStatus, TextBlock.TextProperty, "Recovery.Exporting", items.Length);
-        var presentation = await _export!.RunAsync(
+        var presentation = await _export.RunAsync(
             new SequentialOperationRequest<RecoveryExportItem, OperationAttempt<bool>>(items),
             RecoverableExportStatus.Create<RecoveryExportItem, bool>(static written => written,
                 static item => item.Row.SourcePath + " / " + item.Row.DisplayName));
@@ -344,20 +344,13 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
     private async Task DisposeCoreAsync(TaskCompletionSource completion)
     {
         List<Exception> failures = [];
-        /// <summary>Attempts one independent release while retaining its original error for complete retirement.</summary>
-        /// <param name="action">The synchronous cleanup or asynchronous-retirement admission.</param>
-        void Release(Action action)
-        {
-            try { action(); }
-            catch (Exception error) { failures.Add(error); }
-        }
         Task scanRetirement = Task.CompletedTask;
-        Release(() => scanRetirement = _scanPreparation.DisposeAsync().AsTask());
+        Release(() => scanRetirement = _scanPreparation.DisposeAsync().AsTask(), failures);
         Task exportRetirement = Task.CompletedTask;
-        Release(() => exportRetirement = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask);
-        Release(() => SearchToolbar.SearchChanged -= OnSearchChanged);
+        Release(() => exportRetirement = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask, failures);
+        Release(() => SearchToolbar.SearchChanged -= OnSearchChanged, failures);
         if (_context is { } context)
-            Release(() => context.Window.Localization.Language.Changed -= OnLanguageChanged);
+            Release(() => context.Window.Localization.Language.Changed -= OnLanguageChanged, failures);
         try { await Task.WhenAll(_activeTask, scanRetirement, exportRetirement); }
         catch (Exception error) { failures.Add(error); }
         if (_scanResult is { } scan)
@@ -368,14 +361,23 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         }
         try { await SearchToolbar.DisposeAsync(); }
         catch (Exception error) { failures.Add(error); }
-        Release(_filter.Dispose);
-        Release(DetailsPane.Dispose);
-        Release(Workspace.Dispose);
+        Release(_filter.Dispose, failures);
+        Release(DetailsPane.Dispose, failures);
+        Release(Workspace.Dispose, failures);
         _rows = [];
         _selected = null;
         failures.AddRange(_retirementFailures);
         if (failures.Count == 0) completion.TrySetResult();
         else completion.TrySetException(new AggregateException("Recovery workflow cleanup failed.", failures));
+    }
+
+    /// <summary>Attempts one independent release while retaining its original error for complete retirement.</summary>
+    /// <param name="action">The synchronous cleanup or asynchronous-retirement admission.</param>
+    /// <param name="failures">The owning retirement operation's accumulated failures.</param>
+    private static void Release(Action action, List<Exception> failures)
+    {
+        try { action(); }
+        catch (Exception error) { failures.Add(error); }
     }
 
     /// <summary>Captures an occurrence and portable destination plan without copying bytes or reopening paths.</summary>

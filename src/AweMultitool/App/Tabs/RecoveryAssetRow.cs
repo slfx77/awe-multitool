@@ -64,10 +64,14 @@ public sealed class RecoveryAssetRow : ListRow
             _catalog.GetString("Recovery.Kind." + asset.Kind), asset.Offset, asset.Length,
             _catalog.GetString(OriginKey(asset)));
     /// <summary>Reports duplicate and silence flags without implying that raw shape data can be previewed.</summary>
-    public override string Badge => Asset is not { } asset ? _catalog.GetString("Recovery.Error") :
-        asset.IsDuplicate && asset.IsSilent ? _catalog.GetString("Recovery.DuplicateSilent") :
-        asset.IsDuplicate ? _catalog.GetString("Recovery.Duplicate") :
-        asset.IsSilent ? _catalog.GetString("Recovery.Silent") : _catalog.GetString("Recovery.Unique");
+    public override string Badge => _catalog.GetString(Asset switch
+    {
+        null => "Recovery.Error",
+        { IsDuplicate: true, IsSilent: true } => "Recovery.DuplicateSilent",
+        { IsDuplicate: true } => "Recovery.Duplicate",
+        { IsSilent: true } => "Recovery.Silent",
+        _ => "Recovery.Unique"
+    });
     /// <summary>The complete native accessible caption for this occurrence.</summary>
     public string AccessibleName => DisplayName + Environment.NewLine + MetadataSummary + Environment.NewLine + Badge;
     /// <summary>Invariant scan metadata supports shared search without reopening or decoding any file.</summary>

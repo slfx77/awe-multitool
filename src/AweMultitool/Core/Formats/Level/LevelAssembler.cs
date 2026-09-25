@@ -239,8 +239,8 @@ public static class LevelAssembler
     /// <param name="options">The exact layer, collision and story choices already used by level assembly.</param>
     /// <param name="cancellationToken">Cancels source reads, placement and owned result publication.</param>
     /// <returns>Complete composition, source mappings and simultaneous animation timeline with no retained input handles.</returns>
-    /// <remarks>This opt-in seam does not change public Build or the live preview default. Its consumer must adopt
-    /// the returned timeline as one playback owner; selecting only its first clip would omit other placed animation.</remarks>
+    /// <remarks>Native Levels consumes this route without changing public Build. The returned timeline is its
+    /// single playback owner; selecting only the first clip would omit other placed animation.</remarks>
     /// <exception cref="ArgumentException">The scenario belongs to another container.</exception>
     /// <exception cref="NotSupportedException">A source template or bounded composition cannot preserve its behavior.</exception>
     internal static LevelPreviewResult Prepare(string omtPath, LevelScenario? scenario, LevelAssemblyOptions options,
@@ -1349,6 +1349,11 @@ public static class LevelAssembler
             return template;
         }
 
+        /// <summary>Prepares the model once, adding only a verified registered idle to composed previews.</summary>
+        /// <param name="fileName">The model reference resolved by the existing class and companion rules.</param>
+        /// <returns>The reusable complete template, or null when no readable drawable model exists.</returns>
+        /// <remarks>Automatic idle failures retain the model in rest pose with a warning. The public legacy
+        /// assembly route keeps its original static behavior and source-art resolution.</remarks>
         private MeshTemplate? BuildGrannyTemplate(string fileName)
         {
             var path = FindSibling(omtPath, fileName, cancellationToken);
@@ -1369,10 +1374,10 @@ public static class LevelAssembler
 
                 if (composition is not null)
                 {
-                    var prepared = GrnModelAppearanceBuilder.Build(grn, Path.GetFileNameWithoutExtension(fileName),
-                        name => _grannyTextures.Resolve(path, name), sourceIdentity: Path.GetFullPath(path),
-                        cancellationToken: cancellationToken);
-                    return prepared is null ? null : new MeshTemplate([], null, 0, prepared);
+                    var prepared = LevelGrannySceneBuilder.Build(grn, path, Path.GetFileNameWithoutExtension(fileName),
+                        name => _grannyTextures.Resolve(path, name), cancellationToken);
+                    if (prepared.Warning is { } warning) Warn(warning);
+                    return prepared.Scene is null ? null : new MeshTemplate([], null, 0, prepared.Scene);
                 }
 
                 var built = GrnModelBuilder.Build(
@@ -1381,7 +1386,7 @@ public static class LevelAssembler
                     name => _grannyTextures.Resolve(path, name));
 
                 // Animation-only files carry no mesh; a class bound to one has no body to place.
-                return built is null ? null : CreateTemplate(built);
+                return built is null ? null : MergeDocument(document, built);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException)
             {
@@ -1438,7 +1443,7 @@ public static class LevelAssembler
                         return PrepareAseTemplate(candidate, scene, null,
                             new AseAppearanceOptions(additiveOpacity: AdditiveEffects.StrengthFor(entry.Class)));
                     var source = AseSceneBuilder.Build(scene, _textures);
-                    var merged = CreateTemplate(source);
+                    var merged = MergeDocument(document, source);
                     ApplyAdditiveBlend(entry, merged);
                     return merged;
                 }
@@ -1642,7 +1647,7 @@ public static class LevelAssembler
                     }
                 }
 
-                return CreateTemplate(aseDocument);
+                return MergeDocument(document, aseDocument);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException)
             {
@@ -1672,17 +1677,6 @@ public static class LevelAssembler
                 : new MeshTemplate([], null, 0, prepared);
             _aseTemplates[key] = template;
             return template;
-        }
-
-        /// <summary>Snapshots one resolved template for composition or preserves the existing public legacy merge.</summary>
-        /// <param name="source">Owned parser/builder output after the existing texture and class overrides.</param>
-        /// <returns>One cached template retaining the complete node, skin, material and animation domains.</returns>
-        private MeshTemplate CreateTemplate(LegacyModelDocument source)
-        {
-            if (composition is null) return MergeDocument(document, source);
-            // Preserve the existing no-body result before native admission, which requires drawable geometry.
-            if (source.Meshes.Count == 0) return new MeshTemplate([], null, 0);
-            return new MeshTemplate([], null, 0, LevelSceneComposition.AdaptTemplate(source, cancellationToken));
         }
 
         /// <summary>

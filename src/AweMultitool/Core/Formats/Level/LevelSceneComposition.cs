@@ -77,18 +77,6 @@ internal sealed class LevelSceneComposition
     internal void AddSpriteNode(string label, int meshIndex, Matrix4x4 transform, ModelFlipbook? frame = null) =>
         _sprites.AddNode(label, meshIndex, transform, frame);
 
-    /// <summary>Snapshots a still-legacy reader's complete template without flattening its graph or merging separate clips.</summary>
-    /// <param name="source">The owned template after existing class-material and companion-texture resolution.</param>
-    /// <param name="cancellationToken">Cancels the existing lossless native adaptation.</param>
-    /// <returns>The complete immutable source graph with original local skin and animation domains.</returns>
-    /// <exception cref="NotSupportedException">The source cannot be represented faithfully by the temporary native adapter.</exception>
-    internal static ModelDocument AdaptTemplate(LegacyModelDocument source, CancellationToken cancellationToken)
-    {
-        if (!ModelNeutralSceneAdapter.TryAdaptForNative(source, 0, out var result, out var reason, cancellationToken))
-            throw new NotSupportedException(reason ?? "The level template has no supported native appearance.");
-        return result;
-    }
-
     /// <summary>Measures the source's actual rest skin deformation for the unchanged upward-only ground correction.</summary>
     /// <param name="model">The complete normalized template before its entity placement transform.</param>
     /// <param name="cancellationToken">Cancels pose preparation and vertex traversal.</param>

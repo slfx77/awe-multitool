@@ -110,6 +110,7 @@ public sealed class ModelNativePresentationTests
         var last = first;
         last.Translation += displacement;
         float[] times = [0, 0.5f, 1];
+        var originalTimes = times.ToArray();
         Matrix4x4[] matrices = [first, middle, last];
         var originalMatrices = matrices.ToArray();
         var animation = new ModelSkeletalAnimation { Name = "moving sprite", Duration = 1 };
@@ -136,8 +137,9 @@ public sealed class ModelNativePresentationTests
         Assert.Equal(0, pose.Instances[instance].PrimitiveIndex);
         Vector3[]? initialPresented = null;
         float[] samples = [0.25f, 0.75f, 0.25f];
-        foreach (var seconds in samples)
+        for (var sampleIndex = 0; sampleIndex < samples.Length; sampleIndex++)
         {
+            var seconds = samples[sampleIndex];
             evaluator.EvaluateClip(pose, 0, seconds, token);
             var expectedPivot = first.Translation + displacement * (seconds < 0.5f ? 0.5f : 1);
             AssertNear(expectedPivot, pose.WorldMatrices.Span[3].Translation);
@@ -161,7 +163,7 @@ public sealed class ModelNativePresentationTests
 
             Assert.Equal(posedWorld, pose.WorldMatrices.Span[3]);
             Assert.Equal(posedPositions, pose.GetWorldPositions(instance).ToArray());
-            if (seconds == 0.25f)
+            if (sampleIndex != 1)
             {
                 if (initialPresented is null) initialPresented = presented;
                 else Assert.Equal(initialPresented, presented);
@@ -171,7 +173,7 @@ public sealed class ModelNativePresentationTests
         Assert.Same(originalNode, document.Nodes[3]);
         Assert.Equal(first, originalNode.Transform);
         Assert.Equal(originalMatrices, matrices);
-        Assert.Equal(new[] { 0f, 0.5f, 1f }, times);
+        Assert.Equal(originalTimes, times);
         Assert.Equal(originalMatrices, track.Matrices);
         Assert.Equal(first, scene.Nodes[3].LocalTransform);
     }

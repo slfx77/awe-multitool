@@ -52,7 +52,23 @@ complete playback requires a compatible consumer. Existing sky, billboard and
 flipbook tags likewise do not guarantee equivalent behavior in ordinary glTF
 viewers. Export does not imply native rendering or interchange fidelity acceptance.
 
-Verification is pending for this implementation checkpoint. Exact committed source,
-Shared pin, targeted operation/CLI tests, Windows build and GUI interaction results
-will be recorded after execution. This increment does not complete Levels migration
-or the broader application acceptance gates.
+Verified September 25, 2026: implementation `f3d0018`, corrected portable test
+checkpoint `aa6070d`, final native source `b5614ee`; unchanged Shared pin
+`81161a7a3b1980ddac5fca5496c521ca0c99f606`. Portable Release and all 48 affected
+operation/CLI/preview tests pass at `aa6070d`; Windows GUI Release passes at
+`b5614ee`. Zero errors, failed tests or skipped tests. Final builds retain the 25
+portable-test and 13 GUI warnings, with no new diagnostics in changed code.
+
+Receipts are in canonical Shared's `TestOutput/archive-waveform-20260914/`:
+`LevelExportAwtBuild02`, `LevelExportAwtTests02`, `LevelExportWindowsBuild02`.
+The first test run recorded two incorrect source-shape-count assertions (the
+fixture contains four, including collision and missing-material shapes); these
+were corrected before the passing run. The first builds' new analyzer warnings
+were resolved, including explicit source cancellation for the result panel.
+All runs used locked restore, isolated one-node compilation and default 4 GiB
+admission. No private game source or installed game was modified.
+
+Actual native interaction, localization/resizing and real scenario/sky/effect
+export fidelity remain acceptance work. No GUI interaction was available in this
+session. This increment does not complete Levels migration or broader application,
+platform and publish gates.

@@ -40,8 +40,9 @@ Verified September 25, 2026:
 - Shared Core Release and 25 presentation/structured-document tests pass at `9aefa5d`.
 - AWE portable Release and 32 inspection/validation/fidelity and CLI cases pass
   at `8a0f2a8`, including retrying failed cleanup after selection cancellation.
-- Windows GUI Release passes at `8be1f51`, with 13 existing warnings and no
-  errors or new source diagnostics. The portable build has 47 warnings: the prior
+- Windows GUI Release passes at `8be1f51`, with 15 warnings and zero errors.
+  Two remaining empty-catch diagnostics are being corrected before the final
+  GUI build; the earlier record's count of 13 was premature. The portable build has 47 warnings: the prior
   25 plus 17 imported SharpGLTF and five pre-existing Shared generator warnings
   re-emitted when adopting the new pin. NuGet vulnerability data was unavailable.
 

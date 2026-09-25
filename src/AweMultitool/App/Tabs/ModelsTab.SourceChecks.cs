@@ -179,7 +179,10 @@ public sealed partial class ModelsTab
                     System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(presentationFailure).Throw();
             }, token);
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            // Cancellation status is published below after input retirement completes.
+        }
         catch (Exception error) { failure = error; }
         finally
         {
@@ -198,7 +201,10 @@ public sealed partial class ModelsTab
                         SourceCheckResultView.SetPresentation(presentation,
                             lease?.Snapshot.CancellationToken ?? CancellationToken.None);
                     }
-                    catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+                    catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+                    {
+                        // Source revocation is expected; obsolete metadata must not be published.
+                    }
                     catch (Exception error)
                     {
                         failure = failure is null ? error : new AggregateException(failure, error);

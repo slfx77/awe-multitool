@@ -126,10 +126,16 @@ public sealed class OmtAssetSourceTests
         using var second = new OmtAssetSourceFixture(("DATA", 1, "same", [2]));
         await using var source = new OmtAssetSource(first.FilePath, token);
         await using var other = new OmtAssetSource(second.FilePath, token);
-        await Assert.ThrowsAsync<ArgumentException>(() => source.OpenReadAsync(other.Catalog[0].Reference, token).AsTask());
+        await Assert.ThrowsAsync<ArgumentException>(async () =>
+        {
+            await using var stream = await source.OpenReadAsync(other.Catalog[0].Reference, token);
+        });
         Assert.Throws<ArgumentException>(() => source.GetEntry(new AssetReference(source.Id, "DATA/same")));
         var qualified = new AssetReference(source.Id, source.Catalog[0].Reference.Path, "other-occurrence");
-        await Assert.ThrowsAsync<NotSupportedException>(() => source.OpenReadAsync(qualified, token).AsTask());
+        await Assert.ThrowsAsync<NotSupportedException>(async () =>
+        {
+            await using var stream = await source.OpenReadAsync(qualified, token);
+        });
         var output = Path.Combine(first.Root, "invalid-export");
         await Assert.ThrowsAsync<NotSupportedException>(() => ArchiveExportService.ExportAsync(source, qualified, output, token));
         Assert.False(Directory.Exists(output));

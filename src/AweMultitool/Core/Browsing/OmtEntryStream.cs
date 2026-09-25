@@ -126,12 +126,18 @@ internal sealed class OmtEntryStream : Stream
     /// <summary>Asynchronously releases the independently owned range and file without requiring the original source object.</summary>
     public override async ValueTask DisposeAsync()
     {
-        if (_disposed) return;
-        _disposed = true;
-        try { await _range.DisposeAsync().ConfigureAwait(false); }
+        try
+        {
+            if (!_disposed)
+            {
+                _disposed = true;
+                try { await _range.DisposeAsync().ConfigureAwait(false); }
+                finally { await _owner.DisposeAsync().ConfigureAwait(false); }
+            }
+        }
         finally
         {
-            await _owner.DisposeAsync().ConfigureAwait(false);
+            await base.DisposeAsync().ConfigureAwait(false);
             GC.SuppressFinalize(this);
         }
     }

@@ -92,13 +92,17 @@ internal sealed class OmtAssetSourceFixture : IDisposable
     }
 
     /// <summary>Removes only the resolved test-owned directory after all sources and returned streams retire.</summary>
-    public void Dispose()
+    public void Dispose() => Directory.Delete(ValidatedRoot(), recursive: true);
+
+    /// <summary>Resolves and validates the exact test-owned directory before cleanup can recurse.</summary>
+    /// <returns>The absolute temporary fixture root.</returns>
+    private string ValidatedRoot()
     {
         var parent = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var root = Path.GetFullPath(Root);
         if (!root.StartsWith(parent, StringComparison.OrdinalIgnoreCase) ||
             !Path.GetFileName(root).StartsWith("AweOmtBrowse-", StringComparison.Ordinal))
             throw new InvalidOperationException("The OMT fixture escaped its temporary directory.");
-        Directory.Delete(root, recursive: true);
+        return root;
     }
 }

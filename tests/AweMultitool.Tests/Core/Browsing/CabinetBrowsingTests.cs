@@ -293,7 +293,7 @@ public sealed class CabinetBrowsingTests
     }
 
     /// <summary>Reads one selected record without re-resolving its authored filename.</summary>
-    private static async Task<string> ReadTextAsync(InstallShieldAssetSource source, AssetReference reference)
+    private static async Task<string> ReadTextAsync(IArchiveAssetSource source, AssetReference reference)
     {
         await using var stream = await source.OpenReadAsync(reference, TestContext.Current.CancellationToken);
         using var reader = new StreamReader(stream);

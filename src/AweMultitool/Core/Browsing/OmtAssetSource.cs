@@ -46,7 +46,7 @@ public sealed class OmtAssetSource : IArchiveAssetSource
             cancellationToken.ThrowIfCancellationRequested();
             outputs[index] = OutputDescriptor(directory.Entries[index]);
             var original = directory.SourceEntries[index];
-            var originalPath = original.Type + "/" + original.Name;
+            var originalPath = string.Concat(original.Type, '/', original.Name);
             originalPathCounts.TryGetValue(originalPath, out var count);
             originalPathCounts[originalPath] = count + 1;
         }
@@ -58,7 +58,7 @@ public sealed class OmtAssetSource : IArchiveAssetSource
             cancellationToken.ThrowIfCancellationRequested();
             var original = directory.SourceEntries[index];
             var identity = "records/" + original.Ordinal.ToString("D8", CultureInfo.InvariantCulture);
-            var authoredConflict = originalPathCounts[original.Type + "/" + original.Name] > 1;
+            var authoredConflict = originalPathCounts[string.Concat(original.Type, '/', original.Name)] > 1;
             catalog[index] = new ArchiveCatalogEntry(index, new AssetReference(Id, identity), directory.Entries[index],
                 planned[index].Path, planned[index].Conflict || authoredConflict, original);
             _byIdentity.Add(identity, catalog[index]);

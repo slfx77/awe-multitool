@@ -160,6 +160,27 @@ source changes. These filesystem stamps cannot detect deliberately timestamp-pre
 mutations. Catalog hashes cover metadata only; the thumbnail's same-read payload hash serves a
 separate cache invalidation purpose.
 
+## Native contents integration acceptance
+
+AWE source **872b0ee** pins canonical Shared **7685cab4d77f39df45669dc0216fe29a25015a69**.
+Shared Core Release and **24/24** reader/formatting cases pass. AWE portable Release,
+**7/7** archive/workspace cases (three new reader-adapter cases plus four existing workspace cases),
+and Windows GUI Release pass at those exact commits, with zero failures, skips or errors.
+The actual adapters cover duplicate OMT occurrences, source replacement, range reads beyond the
+64 MiB media allowance, and compressed cabinet replay/search across buffer boundaries.
+
+The Windows build retains 13 existing warnings. Portable builds emitted 44 Shared and 47 AWE
+warnings, including existing SharpGLTF/source-generator/analyzer diagnostics and unavailable NuGet
+vulnerability metadata; no new diagnostic belongs to this increment. The first Core build's byte-span
+inference errors were fixed before these passing checks. Locked restore, isolated one-node
+compilation and the default 4 GiB admission check were retained.
+
+Canonical Shared receipts under `TestOutput/archive-waveform-20260914/`:
+`ContentCoreBuild02`, `ContentCoreTests01`, `ContentAwtBuild01`, `ContentAwtTests01`,
+`ContentWindowsBuild01`. Actual native mode switching, paging/search, keyboard navigation,
+resizing, pseudo-localization and retirement interaction remain unverified. Wider corpus and
+Linux/macOS/publish gates remain open. These results do not complete the domain-presentation milestone.
+
 ## Direct OMT integration acceptance
 
 Implementation **6cd0e6e**, portable/test checkpoint **851de79**, and final native source

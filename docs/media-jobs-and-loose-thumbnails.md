@@ -55,3 +55,26 @@ receipt remains historical; WindowsBuild02 supplies current build evidence at
 `d449bf8 / 4dd6281`. Interactive failure-status/cache checks and release acceptance
 remain open. Receipts are in canonical Shared
 `TestOutput/archive-waveform-20260914/<RunName>/` using the run names above.
+
+## Window codec registration
+
+At `f82da2f`, the window composes one immutable `DecodedMediaProviderChain` and
+injects it through the existing `WindowWorkflowContext`. Audio, Scripts dialogue,
+Archive media and archive posters borrow that same registration. The three local
+FFmpeg-only chains are removed. AWE can register game decoders through the
+`MainWindow(IEnumerable<IMediaDecoderProvider>)` constructor without changing
+individual panes or Shared's playback controls.
+
+Windows native admission still runs first. Only unsupported native codecs enter
+the optional Shared FFmpeg provider, followed by application providers in their
+registered order. Registration neither launches FFmpeg nor discovers codecs.
+Providers support concurrent opens and return independently owned decoders; the
+chain adds no session or disposal owner. Asynchronous preparation captures the
+borrowed registration before acquiring/transferring files and source leases.
+
+Windows GUI Release passes at `f82da2f` / Shared `2acb03a`, with 13 unchanged
+warnings and zero errors. Receipt: canonical Shared
+`TestOutput/archive-waveform-20260914/CodecRegistrationWindowsBuild01/result.json`.
+The default 4 GiB admission, isolated compilation, one node and locked restore
+were retained. This is application wiring: no new codec, portable/CLI change,
+interactive playback check or complete migration is claimed.

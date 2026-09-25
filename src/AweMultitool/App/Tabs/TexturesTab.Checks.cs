@@ -109,7 +109,7 @@ public sealed partial class TexturesTab
     /// <summary>Applies the initial mixed state even when the attached value equals its null default.</summary>
     /// <param name="sender">The newly loaded or recycled native group checkbox.</param>
     /// <param name="args">The native loaded event.</param>
-    private void SourceCheck_Loaded(object sender, RoutedEventArgs args)
+    private static void SourceCheck_Loaded(object sender, RoutedEventArgs args)
     {
         if (sender is CheckBox box) box.IsChecked = (bool?)CheckBoxState.GetValue(box);
     }

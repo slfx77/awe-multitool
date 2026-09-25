@@ -16,6 +16,7 @@
           </Grid>
         </Grid>
         <tabs:RecoveryTab x:Name="RecoveryTabContent" Visibility="Collapsed"/>
+        <tabs:GameSetupTab x:Name="GameSetupTabContent" Visibility="Collapsed"/>
         <ScrollViewer x:Name="SettingsHost" Visibility="Collapsed" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" Padding="24"/>
       </Grid>
     </shell:ApplicationShell.Workspace>

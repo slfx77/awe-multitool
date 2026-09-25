@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="AweMultitool.GameSetupTab"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:AweMultitool"
+    xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
+    xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
+    <Grid Padding="16">
+        <layout:BrowserWorkspace x:Name="Workspace" HasInspector="False"
+                                 InitialBrowserWidth="420" BrowserMinimumWidth="300" PreviewMinimumWidth="300">
+            <layout:BrowserWorkspace.BrowserContent>
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="12,0,12,12">
+                    <StackPanel Spacing="12">
+                        <TextBlock TextWrapping="Wrap" local:UiText.Resources="Text=GameSetup.Help" />
+                        <StackPanel x:Name="InputPanel" Spacing="12" IsEnabled="False">
+                            <TextBox x:Name="GameFolder" AutomationProperties.AutomationId="GameSetup.GameFolder"
+                                     local:UiText.Resources="Header=GameSetup.GameFolder;PlaceholderText=GameSetup.GameFolderPlaceholder" />
+                            <Button Click="PickGameFolder_Click" AutomationProperties.AutomationId="GameSetup.PickGameFolder"
+                                    local:UiText.Resources="Content=GameSetup.PickGameFolder" />
+                            <ComboBox x:Name="ModeBox" SelectedIndex="0" HorizontalAlignment="Stretch"
+                                      SelectionChanged="ModeBox_SelectionChanged"
+                                      AutomationProperties.AutomationId="GameSetup.Mode"
+                                      local:UiText.Resources="Header=GameSetup.Mode">
+                                <ComboBoxItem Tag="Apply" local:UiText.Resources="Content=GameSetup.Mode.Apply" />
+                                <ComboBoxItem Tag="Restore" local:UiText.Resources="Content=GameSetup.Mode.Restore" />
+                            </ComboBox>
+                            <StackPanel x:Name="ApplyOptions" Spacing="8">
+                                <ComboBox x:Name="StepsBox" SelectedIndex="0" HorizontalAlignment="Stretch"
+                                          AutomationProperties.AutomationId="GameSetup.Steps"
+                                          local:UiText.Resources="Header=GameSetup.StepSelection">
+                                    <ComboBoxItem Tag="Complete" local:UiText.Resources="Content=GameSetup.CompleteSetup" />
+                                    <ComboBoxItem Tag="CdCheck" local:UiText.Resources="Content=GameSetup.DiscCheckOnly" />
+                                    <ComboBoxItem Tag="Launcher" local:UiText.Resources="Content=GameSetup.LauncherOnly" />
+                                </ComboBox>
+                                <TextBlock TextWrapping="Wrap" local:UiText.Resources="Text=GameSetup.DefaultSteps" />
+                                <TextBox x:Name="WrapperPath" AutomationProperties.AutomationId="GameSetup.Wrapper"
+                                         local:UiText.Resources="Header=GameSetup.Wrapper;PlaceholderText=GameSetup.OptionalFile" />
+                                <Button Click="PickWrapper_Click" AutomationProperties.AutomationId="GameSetup.PickWrapper"
+                                        local:UiText.Resources="Content=GameSetup.PickWrapper" />
+                                <TextBox x:Name="HookPath" AutomationProperties.AutomationId="GameSetup.Hook"
+                                         local:UiText.Resources="Header=GameSetup.Hook;PlaceholderText=GameSetup.OptionalFile" />
+                                <Button Click="PickHook_Click" AutomationProperties.AutomationId="GameSetup.PickHook"
+                                        local:UiText.Resources="Content=GameSetup.PickHook" />
+                                <CheckBox x:Name="ForceBox" AutomationProperties.AutomationId="GameSetup.Force">
+                                    <TextBlock TextWrapping="Wrap" local:UiText.Resources="Text=GameSetup.Force" />
+                                </CheckBox>
+                            </StackPanel>
+                            <TextBlock x:Name="ModeHelp" TextWrapping="Wrap" local:UiText.Resources="Text=GameSetup.ApplyHelp" />
+                            <Button Click="Preview_Click" HorizontalAlignment="Stretch"
+                                    AutomationProperties.AutomationId="GameSetup.Preview"
+                                    local:UiText.Resources="Content=GameSetup.Preview" />
+                            <Button x:Name="ApplyButton" Click="Apply_Click" HorizontalAlignment="Stretch"
+                                    AutomationProperties.AutomationId="GameSetup.Apply"
+                                    local:UiText.Resources="Content=GameSetup.Apply" />
+                        </StackPanel>
+                        <Button x:Name="CancelButton" Visibility="Collapsed" Click="Cancel_Click"
+                                AutomationProperties.AutomationId="GameSetup.Cancel"
+                                local:UiText.Resources="Content=GameSetup.Cancel" />
+                        <ProgressBar x:Name="JobProgress" Visibility="Collapsed"
+                                     AutomationProperties.AutomationId="GameSetup.Progress" />
+                        <TextBlock x:Name="JobStatus" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="GameSetup.JobStatus" />
+                        <TextBlock x:Name="LocalStatus" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="GameSetup.Status"
+                                   local:UiText.Resources="Text=GameSetup.Ready" />
+                    </StackPanel>
+                </ScrollViewer>
+            </layout:BrowserWorkspace.BrowserContent>
+            <layout:BrowserWorkspace.PreviewContent>
+                <documents:StructuredDetailsView x:Name="Results" Margin="12"
+                                                 AutomationProperties.AutomationId="GameSetup.Results" />
+            </layout:BrowserWorkspace.PreviewContent>
+        </layout:BrowserWorkspace>
+    </Grid>
+</UserControl>

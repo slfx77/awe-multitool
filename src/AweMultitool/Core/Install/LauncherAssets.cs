@@ -48,17 +48,27 @@ public static class LauncherAssets
     /// <param name="force">Overwrite files that already exist.</param>
     /// <param name="dryRun">Decide and report, but write nothing.</param>
     public static IReadOnlyList<(string FileName, InstallResult Result)> WriteAll(
-        string gameDirectory, bool force = false, bool dryRun = false)
-    {
-        var results = new List<(string, InstallResult)>(TextAssets.Length);
+        string gameDirectory, bool force = false, bool dryRun = false) =>
+        [.. WriteSteps(gameDirectory, force, dryRun, CancellationToken.None)];
 
+    /// <summary>Writes support files one at a time so completed outcomes survive a later failure.</summary>
+    /// <param name="gameDirectory">The independent destination folder.</param>
+    /// <param name="force">Whether existing support files may be replaced.</param>
+    /// <param name="dryRun">Whether writes are replaced by inspection-only decisions.</param>
+    /// <param name="cancellationToken">Cancels before each file and after the final completed decision.</param>
+    /// <returns>Each file's completed outcome in the original launcher, wrapper-config and controls order.</returns>
+    /// <exception cref="OperationCanceledException">Cancellation is observed between file writes.</exception>
+    internal static IEnumerable<(string FileName, InstallResult Result)> WriteSteps(
+        string gameDirectory, bool force, bool dryRun, CancellationToken cancellationToken)
+    {
         foreach (var (resource, fileName) in TextAssets)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var path = Path.Combine(gameDirectory, fileName);
             if (File.Exists(path) && !force)
             {
-                results.Add((fileName, new InstallResult(
-                    InstallAction.Skipped, "already present, left as it is (--force to replace)")));
+                yield return (fileName, new InstallResult(
+                    InstallAction.Skipped, "already present, left as it is (--force to replace)"));
                 continue;
             }
 
@@ -67,26 +77,34 @@ public static class LauncherAssets
                 File.WriteAllText(path, ReadResource(resource));
             }
 
-            results.Add((fileName, new InstallResult(
-                InstallAction.Applied, "from the verified default")));
+            yield return (fileName, new InstallResult(
+                InstallAction.Applied, "from the verified default"));
         }
-
-        return results;
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     /// <summary>Removes the files <see cref="WriteAll" /> writes, plus both DLLs.</summary>
     public static IReadOnlyList<(string FileName, InstallResult Result)> RemoveAll(
-        string gameDirectory, bool dryRun = false)
-    {
-        var results = new List<(string, InstallResult)>();
+        string gameDirectory, bool dryRun = false) =>
+        [.. RemoveSteps(gameDirectory, dryRun, CancellationToken.None)];
 
+    /// <summary>Removes support files one at a time without removing executable backups.</summary>
+    /// <param name="gameDirectory">The independent game directory.</param>
+    /// <param name="dryRun">Whether removals are replaced by inspection-only decisions.</param>
+    /// <param name="cancellationToken">Cancels before each file and after the final completed decision.</param>
+    /// <returns>Each completed removal or skip, retaining the original support-file and DLL order.</returns>
+    /// <exception cref="OperationCanceledException">Cancellation is observed between removals.</exception>
+    internal static IEnumerable<(string FileName, InstallResult Result)> RemoveSteps(
+        string gameDirectory, bool dryRun, CancellationToken cancellationToken)
+    {
         foreach (var fileName in TextAssets.Select(a => a.FileName)
                      .Append(WrapperFileName).Append(HookFileName))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var path = Path.Combine(gameDirectory, fileName);
             if (!File.Exists(path))
             {
-                results.Add((fileName, new InstallResult(InstallAction.Skipped, "not present")));
+                yield return (fileName, new InstallResult(InstallAction.Skipped, "not present"));
                 continue;
             }
 
@@ -95,10 +113,9 @@ public static class LauncherAssets
                 File.Delete(path);
             }
 
-            results.Add((fileName, new InstallResult(InstallAction.Removed, "deleted")));
+            yield return (fileName, new InstallResult(InstallAction.Removed, "deleted"));
         }
-
-        return results;
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     /// <summary>

@@ -213,6 +213,11 @@ AweMultitool fix "C:\Games\Jimmy Neutron" ^
 
 Add `--dry-run` to see what it would do first; `--restore` puts everything back.
 
+The native **Game setup** pane runs the same operation with its own game folder
+and supplied component paths. Preview changes before applying or restoring;
+completed file actions remain visible if a later step fails or is canceled.
+See [game setup behavior](docs/game-setup-workflow.md) for backup and restore rules.
+
 ## Layout
 
 | Path | What it holds |

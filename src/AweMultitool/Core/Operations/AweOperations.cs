@@ -1,3 +1,4 @@
+using AweMultitool.Core.Install;
 using Slfx77.Multitool.Core.Operations;
 
 namespace AweMultitool.Core.Operations;
@@ -22,6 +23,7 @@ internal static class AweOperations
     private const string EntityRecordExportId = "entity.export-records";
     private const string SceneRecordExportId = "scene.export-records";
     private const string ScriptExportId = "script.export";
+    private const string GameSetupId = "game.setup";
     private static readonly string[] AssetInputs = ["asset"];
     private static readonly string[] ModelInputs = ["ase", "omt", "grn", "gr2", "glb"];
     private static readonly string[] DialogueInputs = ["sbv"];
@@ -35,6 +37,7 @@ internal static class AweOperations
     private static readonly string[] EntityRecordInputs = ["gen4-level", "def", "gen4-script"];
     private static readonly string[] SceneRecordInputs = ["scene", "chapter"];
     private static readonly string[] ScriptInputs = ["gam", "script-table"];
+    private static readonly string[] GameSetupInputs = ["jimmy-neutron-install"];
     private static readonly string[] PortablePlatforms = ["windows", "linux", "macos"];
     private static readonly CapabilityRegistry Registry = CreateRegistry();
 
@@ -45,6 +48,14 @@ internal static class AweOperations
     /// <remarks>This reports registered processing contracts, not complete format-revision or renderer parity.</remarks>
     internal static Task WriteCapabilitiesAsync(Stream output, CancellationToken cancellationToken = default) =>
         CapabilityReportWriter.WriteAsync(Registry, output, cancellationToken);
+
+    /// <summary>Runs the independent game setup or restore operation used by native controls and the fix command.</summary>
+    /// <param name="request">The captured game folder, options and optional ordered outcome observer.</param>
+    /// <param name="cancellationToken">Stops between complete file actions without linking Explore cancellation.</param>
+    /// <returns>Complete or partial outcomes, preserving the first expected failure or cancellation.</returns>
+    internal static Task<GameSetupResult> SetupGameAsync(
+        GameSetupRequest request, CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<GameSetupRequest, GameSetupResult>(GameSetupId, request, cancellationToken);
 
     /// <summary>Publishes one recovered occurrence through the registered portable range/PNG adapter.</summary>
     /// <param name="request">The original container handle and output plan retained until the operation completes.</param>
@@ -139,6 +150,9 @@ internal static class AweOperations
     private static CapabilityRegistry CreateRegistry()
     {
         var registry = new CapabilityRegistry();
+        registry.Register<GameSetupRequest, GameSetupResult>(
+            new OperationCapability(GameSetupId, "GameSetup.Title", GameSetupInputs, PortablePlatforms, []),
+            new GameSetupOperation());
         registry.Register<AudioExportRequest, bool>(
             new OperationCapability(AudioExportId, "Operation.Export", AudioInputs, PortablePlatforms, []),
             new AudioExportOperation());

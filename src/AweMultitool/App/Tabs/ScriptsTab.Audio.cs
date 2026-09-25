@@ -4,7 +4,6 @@ using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Media;
-using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.WinUI.Playback;
 using BindingStatus = AweMultitool.Core.Formats.Script.DialogueAudioStatus;
 
@@ -15,7 +14,6 @@ public sealed partial class ScriptsTab
 {
     private readonly Dictionary<string, DialogueAudioReport> _dialogueReports = new(StringComparer.Ordinal);
     private readonly List<Task> _dialoguePending = [];
-    private readonly DecodedMediaProviderChain _dialogueDecoders = new([new FfmpegDecoderProvider()]);
     private readonly MediaWaveformCacheOptions? _waveformCacheOptions = MediaWaveformCacheOptions.ForApplication("AweMultitool");
     private BrowserSnapshot? _dialogueRowsSnapshot;
     private CancellationToken _dialogueSourceCancellation;
@@ -140,6 +138,7 @@ public sealed partial class ScriptsTab
     private async Task<PreparedMediaInput> PrepareDialogueAsync(DialogueAudioCandidate candidate,
         BrowserSnapshot snapshot, int version, CancellationToken cancellationToken)
     {
+        var mediaDecoders = Workflow.MediaDecoders;
         var lease = _folder?.AcquireCurrent();
         DialogueAudioResult? prepared = null;
         try
@@ -160,7 +159,7 @@ public sealed partial class ScriptsTab
             // Ownership transfers before asynchronous native admission or optional decoder fallback can fail.
             prepared = null;
             lease = null;
-            var input = await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, _dialogueDecoders, _waveformCacheOptions, cancellationToken);
+            var input = await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, mediaDecoders, _waveformCacheOptions, cancellationToken);
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();

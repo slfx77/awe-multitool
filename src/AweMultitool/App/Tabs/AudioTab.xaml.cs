@@ -13,7 +13,6 @@ using Slfx77.Multitool.WinUI.Playback;
 using Slfx77.Multitool.Core.Playback;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
-using Slfx77.Multitool.Media.Playback;
 
 namespace AweMultitool;
 
@@ -37,7 +36,6 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
 
     private ExportJobPresenter<AudioExportRequest, OperationAttempt<bool>>? _export;
     private readonly NativeMediaSession _media;
-    private readonly DecodedMediaProviderChain _mediaDecoders = new([new FfmpegDecoderProvider()]);
     private readonly MediaWaveformCacheOptions? _waveformCacheOptions = Diagnostics.AudioWaveformProbe.CreateCacheOptions();
     private readonly List<Task> _pending = [];
     private readonly LatestOnlyJob _scanJob = new();
@@ -749,6 +747,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             return;
         }
 
+        var mediaDecoders = Workflow.MediaDecoders;
         var version = ++_playbackVersion;
         var looping = LoopButton.IsChecked == true && WaveLoopRenderer.CanRender(wave);
         IAsyncDisposable? originalLease = selectedAudio.File.AcquireLease();
@@ -788,7 +787,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
                     rendered = null;
                     originalLease = null;
                     lease = null;
-                    var prepared = await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, _mediaDecoders, _waveformCacheOptions, token);
+                    var prepared = await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, mediaDecoders, _waveformCacheOptions, token);
                     try
                     {
                         if (waveformSource is not null)

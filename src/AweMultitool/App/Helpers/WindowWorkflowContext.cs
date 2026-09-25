@@ -1,5 +1,6 @@
 using AweMultitool.Core.Browsing;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.WinUI.Workflows;
 
 namespace AweMultitool;
@@ -15,16 +16,20 @@ internal sealed class WindowWorkflowContext
     /// <param name="workspace">The window's existing source-opening policy and browser session.</param>
     /// <param name="window">The same window's native pickers, display catalog and status callbacks.</param>
     /// <param name="isClosing">Reads the existing window lifetime's shutdown state.</param>
+    /// <param name="mediaDecoders">The same window-owned ordered fallback chain, borrowed by all media consumers
+    /// after native Windows admission declines their input.</param>
     /// <param name="createStatus">Creates a pane-scoped publication service for authority captured before work starts.</param>
     /// <exception cref="ArgumentNullException">A required borrowed owner or callback is null.</exception>
     internal WindowWorkflowContext(ExploreWorkspace workspace, IWindowWorkflowServices window, Func<bool> isClosing,
-        Func<Func<bool>, IWindowWorkflowServices>? createStatus = null)
+        DecodedMediaProviderChain mediaDecoders, Func<Func<bool>, IWindowWorkflowServices>? createStatus = null)
     {
         ArgumentNullException.ThrowIfNull(workspace);
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(isClosing);
+        ArgumentNullException.ThrowIfNull(mediaDecoders);
         Workspace = workspace;
         Window = window;
+        MediaDecoders = mediaDecoders;
         _isClosing = isClosing;
         _createStatus = createStatus;
     }
@@ -34,6 +39,11 @@ internal sealed class WindowWorkflowContext
 
     /// <summary>The existing window's presentation services; callers do not dispose them.</summary>
     internal IWindowWorkflowServices Window { get; }
+
+    /// <summary>The window's borrowed FFmpeg-then-application fallback registration, shared across retained panes.</summary>
+    /// <remarks>Providers may receive concurrent preview and analysis opens and must return independent decoders.
+    /// Consumers retain Windows-first admission and own their prepared sessions; this context adds no disposal owner.</remarks>
+    internal DecodedMediaProviderChain MediaDecoders { get; }
 
     /// <summary>Whether the existing window lifetime has started retiring its workflows.</summary>
     internal bool IsClosing => _isClosing();

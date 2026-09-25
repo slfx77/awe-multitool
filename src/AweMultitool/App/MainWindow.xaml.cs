@@ -1,5 +1,7 @@
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Settings;
 using Microsoft.UI.Windowing;
@@ -47,6 +49,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private bool _closed;
     private readonly Slfx77.Multitool.WinUI.Shell.WindowLifetime _lifetime;
     private readonly WindowWorkflowContext _workflows;
+    private readonly DecodedMediaProviderChain _mediaDecoders;
     private readonly WorkflowStatusController _workflowStatus;
     private Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics? _nativeGraphics;
     private Core.Diagnostics.ViewerParityTrace? _parityTrace;
@@ -67,14 +70,27 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     public LocalizationController Localization { get; }
 
     /// <summary>Creates persistent panes and binds them to this window's existing source and presentation owners.</summary>
-    public MainWindow()
+    public MainWindow() : this([])
     {
+    }
+
+    /// <summary>Registers application media decoders after Shared's optional FFmpeg fallback for every retained pane.</summary>
+    /// <param name="applicationMediaDecoders">Reusable providers in application priority order. Providers must support
+    /// concurrent opens for previews, thumbnails and analysis, returning independently owned decoders for each call.</param>
+    /// <remarks>Construction snapshots registration without discovering or launching codecs. Consumers still try Windows
+    /// first. This window owns the immutable chain, while media sessions own returned decoders and their input lifetimes.</remarks>
+    /// <exception cref="ArgumentNullException">The provider sequence is null.</exception>
+    /// <exception cref="ArgumentException">A provider is null or has a blank or duplicate identifier, including "ffmpeg".</exception>
+    internal MainWindow(IEnumerable<IMediaDecoderProvider> applicationMediaDecoders)
+    {
+        ArgumentNullException.ThrowIfNull(applicationMediaDecoders);
+        _mediaDecoders = new DecodedMediaProviderChain(applicationMediaDecoders.Prepend(new FfmpegDecoderProvider()));
         Localization = new LocalizationController(DisplayLanguage);
         InitializeComponent();
         _workflowStatus = new WorkflowStatusController(StatusPaneIds, DispatchStatus, PresentStatus, () => _closed);
         _workflows = new WindowWorkflowContext(Workspace,
             new Slfx77.Multitool.WinUI.Workflows.WindowWorkflowServices(this, Localization,
-                SetStatus, SetStatusResource, ReportWorkflowFailure), () => _closed);
+                SetStatus, SetStatusResource, ReportWorkflowFailure), () => _closed, _mediaDecoders);
         BindFolderWorkflows();
         RecoveryTabContent.Bind(CreateWorkflowContext("Recovery"));
         GameSetupTabContent.Bind(CreateWorkflowContext("GameSetup"));
@@ -118,7 +134,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <param name="paneId">The stable identity registered with the window's pane-status controller.</param>
     /// <returns>A context whose asynchronous work can capture narrower source or request authority.</returns>
     private WindowWorkflowContext CreateWorkflowContext(string paneId) => new(Workspace,
-        CreateStatusServices(paneId, () => !_closed), () => _closed,
+        CreateStatusServices(paneId, () => !_closed), () => _closed, _mediaDecoders,
         isCurrent => CreateStatusServices(paneId, isCurrent));
 
     /// <summary>Separates diagnostic logging from the pane's retained, authority-checked footer message.</summary>

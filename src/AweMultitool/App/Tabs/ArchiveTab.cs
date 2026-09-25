@@ -20,7 +20,6 @@ using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
-using Slfx77.Multitool.Media.Playback;
 
 namespace AweMultitool;
 
@@ -47,6 +46,12 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private readonly CheckBox _renamedOnly = new();
     private LocalizationController? _localization;
     private WindowWorkflowContext? _workflowContext;
+
+    /// <summary>The window's borrowed source, presentation and codec registration services.</summary>
+    /// <exception cref="InvalidOperationException">The retained archive pane has not been bound.</exception>
+    private WindowWorkflowContext Workflow => _workflowContext ??
+        throw new InvalidOperationException("The archive pane has not been bound to its owning workflow.");
+
     private ApplicationThumbnailCache? _thumbnailCache;
     private ThumbnailLoader<AssetReference>? _thumbnails;
     private BrowserLease? _thumbnailLease;
@@ -70,7 +75,6 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private AssetCheckSelection<ArchiveCatalogEntry>? _selection;
     private readonly List<Task> _pending = [];
     private readonly NativeMediaSession _media;
-    private readonly DecodedMediaProviderChain _mediaDecoders = new([new FfmpegDecoderProvider()]);
     private readonly MediaWaveformCacheOptions? _waveformCacheOptions = MediaWaveformCacheOptions.ForApplication("AweMultitool");
     private ExploreWorkspace? _workspace;
     private IArchiveAssetSource? _source;
@@ -466,7 +470,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         try
         {
             var scale = XamlRoot is { RasterizationScale: > 0 } root ? root.RasterizationScale : 1.0;
-            var producer = new ArchiveThumbnailProducer(source, _thumbnailCache!, _mediaDecoders);
+            var producer = new ArchiveThumbnailProducer(source, _thumbnailCache!, Workflow.MediaDecoders);
             loader = new ThumbnailLoader<AssetReference>(DispatcherQueue,
                 Math.Max(1, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale)), scale);
             // This new loader has no prior worker, so BeginSession has nothing to synchronously drain.
@@ -575,6 +579,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         var selection = _selection;
         var snapshot = CurrentSelectionSnapshot();
         if (selection is null || snapshot is null || !selection.ContainsNode(entry)) return;
+        var mediaDecoders = Workflow.MediaDecoders;
         ClearPreview();
         var version = _previewVersion;
         var lease = _workspace?.Session.AcquireCurrent();
@@ -700,7 +705,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                 lease ?? throw new InvalidOperationException("Archive source lease was already transferred."));
             materialized = null;
             lease = null;
-            preparedMedia = await WindowsFirstMediaInput.CreateAsync(input, inputOwner, _mediaDecoders, _waveformCacheOptions, preparationToken);
+            preparedMedia = await WindowsFirstMediaInput.CreateAsync(input, inputOwner, mediaDecoders, _waveformCacheOptions, preparationToken);
             return preparedMedia.MediaMetadata ?? throw new InvalidDataException("Prepared archive media has no admitted track metadata.");
         }
     }

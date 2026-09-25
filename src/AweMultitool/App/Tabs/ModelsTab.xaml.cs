@@ -1447,7 +1447,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 NativeModelHost.Visibility = Visibility.Visible;
                 ModelViewer.Visibility = Visibility.Collapsed;
                 var adopted = await _nativePresenter.TryShowAsync(importedScene, sourceLease?.Snapshot,
-                    new NativeCaptureCommand(captureSource, captureOptions), token);
+                    preserveCamera: false, eyeHeight: null, retainedCamera: null,
+                    new NativeCaptureCommand(captureSource, captureOptions), mapCoordinates: null,
+                    result.AnimationTimeline, token);
                 token.ThrowIfCancellationRequested();
                 if (!ReferenceEquals(Volatile.Read(ref _previewCts), cts)) return;
                 if (adopted)

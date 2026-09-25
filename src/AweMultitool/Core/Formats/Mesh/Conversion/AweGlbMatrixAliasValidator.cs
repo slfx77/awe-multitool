@@ -13,7 +13,9 @@ internal static class AweGlbMatrixAliasValidator
     /// <param name="token">Cancellation during every bounded metadata scan.</param>
     /// <exception cref="InvalidDataException">A clip, track, duration, reference or repeated field contradicts the canonical declaration.</exception>
     /// <exception cref="NotSupportedException">A revision or semantic field cannot be represented by the legacy alias protocol.</exception>
-    /// <remarks>Legacy animation indices address standard glTF animations, whereas canonical clip indices address
+    /// <remarks>Aliases with an explicit clip index bind directly to the canonical source collection, including
+    /// repeated names. Older indexless aliases require unique nonempty names and retain their collision checks.
+    /// Legacy animation indices address standard glTF animations, whereas canonical clip indices address
     /// the restored source collection. Comparing the declarations preserves that distinction even when a matrix-only
     /// or presentation-only clip precedes a standard animation. Auxiliary storage is proportional to clip and track
     /// counts; no matrix or time buffers are copied.</remarks>
@@ -37,8 +39,8 @@ internal static class AweGlbMatrixAliasValidator
             if (animation.TransformTracks.Count > 0 || animation.MorphTracks.Count > 0)
                 standardNames.Add(animation.Name);
         }
-        var byName = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-        var sourceIndices = new HashSet<int>();
+        var byName = new Dictionary<string, int>(StringComparer.Ordinal);
+        var byIndex = new Dictionary<int, JsonElement>();
         var standardIndices = new HashSet<int>();
         foreach (var clip in canonicalClips.EnumerateArray())
         {
@@ -46,10 +48,10 @@ internal static class AweGlbMatrixAliasValidator
             Fields(clip, ["clip", "name", "duration", "animation", "extras", "tracks"], token);
             var name = Text(clip, "name");
             var sourceIndex = Integer(clip, "clip");
-            if (name.Length == 0 || !byName.TryAdd(name, clip))
-                throw Invalid("canonical matrix names cannot be empty or duplicated when legacy aliases are present");
-            if ((uint)sourceIndex >= (uint)imported.Animations.Count || !sourceIndices.Add(sourceIndex))
+            if ((uint)sourceIndex >= (uint)imported.Animations.Count || !byIndex.TryAdd(sourceIndex, clip))
                 throw Invalid($"clip '{name}' has an invalid or repeated canonical source index");
+            // Keep ambiguity even after another indexed alias consumes one of the same-named source clips.
+            if (!byName.TryAdd(name, sourceIndex)) byName[name] = -1;
             var restored = imported.Animations[sourceIndex];
 #pragma warning disable S1244 // These are redundant authored protocol values; accepting approximate equality would hide a conflict.
             if (restored.Name != name || restored.DurationSeconds is not { } duration || !Duration(clip).Equals(duration))
@@ -60,22 +62,30 @@ internal static class AweGlbMatrixAliasValidator
                 if (!standardIndices.Add(standardIndex))
                     throw Invalid($"clip '{name}' repeats a standard animation association");
             }
-            else if (standardNames.Contains(name))
-                throw Invalid($"matrix-only clip '{name}' collides with a standard animation");
         }
 
         foreach (var alias in aliasClips.EnumerateArray())
         {
             token.ThrowIfCancellationRequested();
-            Fields(alias, ["name", "duration", "animation", "tracks"], token);
+            Fields(alias, ["clip", "name", "duration", "animation", "tracks"], token);
             var name = Text(alias, "name");
-            if (!byName.Remove(name, out var clip))
-                throw Invalid($"clip '{name}' is missing from the canonical declaration or is repeated");
+            int sourceIndex;
+            if (alias.TryGetProperty("clip", out _))
+                sourceIndex = Integer(alias, "clip");
+            else
+            {
+                if (name.Length == 0 || !byName.TryGetValue(name, out sourceIndex) || sourceIndex < 0)
+                    throw Invalid($"indexless clip '{name}' requires a unique nonempty canonical name");
+                if (OptionalAnimation(alias) is null && standardNames.Contains(name))
+                    throw Invalid($"matrix-only clip '{name}' collides with a standard animation");
+            }
+            if (!byIndex.Remove(sourceIndex, out var clip))
+                throw Invalid($"clip '{name}' has a missing or repeated canonical source index");
             // Compare the JSON numbers before conversion: distinct intervals can round to the same single-precision value.
-            if (!alias.TryGetProperty("duration", out var aliasDuration) ||
+            if (name != Text(clip, "name") || !alias.TryGetProperty("duration", out var aliasDuration) ||
                 !JsonElement.DeepEquals(aliasDuration, clip.GetProperty("duration")) ||
                 OptionalAnimation(alias) != OptionalAnimation(clip))
-                throw Invalid($"clip '{name}' contradicts the canonical duration or standard animation association");
+                throw Invalid($"clip '{name}' contradicts its canonical name, duration or standard animation association");
             ValidateTracks(imported, clip, alias, name, token);
         }
         token.ThrowIfCancellationRequested();

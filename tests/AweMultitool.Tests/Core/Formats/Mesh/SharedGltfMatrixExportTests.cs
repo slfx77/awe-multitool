@@ -205,7 +205,7 @@ public sealed class SharedGltfMatrixExportTests
         AssertPoses(source, Assert.IsType<ModelDocument>(prepared.SharedScene));
     }
 
-    /// <summary>A canonical matrix-only clip cannot also claim a standard clip's name in its legacy alias.</summary>
+    /// <summary>An indexless legacy matrix alias cannot also claim a standard clip's name.</summary>
     [Fact]
     public void MatrixOnlyAliasCannotCollideWithAStandardClipName()
     {
@@ -214,7 +214,9 @@ public sealed class SharedGltfMatrixExportTests
         var bytes = Rewrite(Export(source), static root =>
         {
             root["extras"]!["multitoolMatrixAnimations"]!["clips"]![0]!["name"] = "combined";
-            root["extras"]!["aweMatrixAnimations"]!["clips"]![0]!["name"] = "combined";
+            var legacyAlias = root["extras"]!["aweMatrixAnimations"]!["clips"]![0]!.AsObject();
+            legacyAlias.Remove("clip");
+            legacyAlias["name"] = "combined";
         });
         var failure = Assert.Throws<InvalidDataException>(() => ModelPreviewPreparation.FromGlb(bytes,
             source.Name, source.SourceIdentity, TestContext.Current.CancellationToken));

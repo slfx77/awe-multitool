@@ -36,9 +36,11 @@ internal static class AweGltfMatrixMetadata
                 throw new InvalidDataException("Shared matrix animation clips must contain track arrays.");
             var alias = new JsonObject
             {
+                ["clip"] = Required(clip, "clip").DeepClone(),
                 ["name"] = Required(clip, "name").DeepClone(),
                 ["duration"] = Required(clip, "duration").DeepClone()
             };
+            // The retained browser ignores clip; native readers use it instead of ambiguous display names.
             // A source clip index is not a glTF animation index: preceding matrix-only clips occupy no standard slot.
             if (clip.TryGetPropertyValue("animation", out var animation))
                 alias["animation"] = animation?.DeepClone() ?? throw new InvalidDataException("A standard animation reference cannot be null.");

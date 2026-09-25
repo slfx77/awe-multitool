@@ -105,10 +105,23 @@ timeline selections: original `sourceClipIndex`, optional standard glTF
 `animationIndex`, nullable `intervalEndSeconds`, `loop` and `weight`. Source indices
 also identify matrix-only clips in Shared's matrix sidecar; display names never
 bind clips. This records the existing simultaneous playback policy without baking
-clips together. Ordinary glTF players need not apply it, and importing the policy
-into other viewers remains separate integration work. Typed native source payloads
+clips together. Ordinary glTF players need not apply it. AWE's Models preparation
+now restores this policy into the existing native timeline, and ordinary native
+capture uses the same selection, intervals and weights. Original GLB bytes remain
+authoritative for passthrough export. Import requires valid source indices and
+corroborating canonical sidecars for matrix/presentation-only clips; malformed or
+ambiguous policies refuse instead of falling back to clip-name matching. Unknown
+revisions retain an explicit native unsupported reason. These consumer changes
+still await the focused build and interaction checks below. Typed native source payloads
 are not a lossless GLB archive; this output retains the supported presentation and
 its explicit appearance/animation metadata.
+
+Generated `aweMatrixAnimations` version 1 aliases additionally retain their
+canonical `clip` source index. Native import uses it to distinguish equally named
+placed clips, checking every redundant duration, standard association and track.
+Older aliases without this field retain the existing unique-name and collision
+checks. The retained browser ignores the added field but still rejects duplicate
+matrix labels; this change does not establish browser parity for those cases.
 
 Implementation **5d0c12c3211138bfe9aa221609b8ceaff719a1e3**; latest code/test
 checkpoint **e8f6e6d1f26dad5eb2bf1d27fdb596412df01cd3**, unchanged Shared pin

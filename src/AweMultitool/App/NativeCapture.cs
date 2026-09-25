@@ -14,6 +14,7 @@ namespace AweMultitool;
 ///     <see cref="NativeCaptureAdmission"/> preserves capture-specific capability requirements, and
 ///     <see cref="CaptureCameraPolicy"/> reproduces the viewer's cameras. All admitted clips are
 ///     blended through Shared at their independently looping times, like the existing capture viewer.
+///     An exported AWE timeline retains its declared selections, intervals and weights instead of those defaults.
 ///     Explicit portrait capture instead shares the gallery policy and samples only the first prepared clip or rest.
 /// </remarks>
 internal static class NativeCapture

@@ -52,6 +52,8 @@ internal sealed class ModelPreviewPreparation
     internal LegacyModelDocument? Document { get; }
     /// <summary>Gets a directly prepared or imported shared scene without constructing an application model.</summary>
     internal ModelDocument? SharedScene { get; private init; }
+    /// <summary>Gets the retained simultaneous clip policy for this exact scene, or null for ordinary single-clip presentation.</summary>
+    internal SceneAnimationTimeline? AnimationTimeline => _timeline;
     /// <summary>Gets the SHA-256 of the exact retained GLB bytes passed to import; other preparations expose no content fingerprint.</summary>
     internal ReadOnlyMemory<byte> SourceGlbSha256 { get; private init; }
     /// <summary>Gets the explicit import capability requiring the original-byte browser fallback, if any.</summary>
@@ -162,7 +164,9 @@ internal sealed class ModelPreviewPreparation
             var scene = SceneGlbImporter.Read(bytes, name, sourceIdentity, cancellationToken: cancellationToken);
             scene = AweGlbMetadataAdapter.Apply(scene, bytes, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            var result = new ModelPreviewPreparation(null, 1, bytes) { SharedScene = scene, SourceGlbSha256 = fingerprint };
+            var timeline = AweGlbTimelineReader.Read(scene, cancellationToken);
+            var result = new ModelPreviewPreparation(null, 1, bytes)
+                { SharedScene = scene, SourceGlbSha256 = fingerprint, _timeline = timeline };
             result._triangles = scene.Meshes.Sum(mesh => mesh.Primitives.Sum(primitive => primitive.Indices.Count / 3));
             return result;
         }

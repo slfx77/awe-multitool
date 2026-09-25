@@ -127,7 +127,25 @@
                     <documents:StructuredDetailsView x:Name="DetailsPane"
                         AutomationProperties.AutomationId="Scripts.Details">
                         <documents:StructuredDetailsView.WorkflowContent>
-                            <playback:NativeDialoguePreview x:Name="DialoguePreview" Visibility="Collapsed" />
+                            <StackPanel Spacing="8">
+                                <playback:NativeDialoguePreview x:Name="DialoguePreview" Visibility="Collapsed" />
+                                <StackPanel x:Name="DialogueExportPanel" Spacing="8" Visibility="Collapsed">
+                                    <Button x:Name="ExportDialogueButton" IsEnabled="False"
+                                            HorizontalAlignment="Stretch" Click="ExportDialogue_Click"
+                                            AutomationProperties.AutomationId="Scripts.Dialogue.Export"
+                                            loc:UiText.Resources="Content=Scripts.Dialogue.Export" />
+                                    <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                                               loc:UiText.Resources="Text=Scripts.Dialogue.ExportHint" />
+                                    <Button x:Name="CancelDialogueExportButton" Visibility="Collapsed"
+                                            Click="CancelDialogueExport_Click"
+                                            AutomationProperties.AutomationId="Scripts.Dialogue.Export.Cancel"
+                                            loc:UiText.Resources="Content=Archive.CancelExport" />
+                                    <ProgressBar x:Name="DialogueExportProgress" Visibility="Collapsed"
+                                                 AutomationProperties.AutomationId="Scripts.Dialogue.Export.Progress" />
+                                    <TextBlock x:Name="DialogueExportStatus" TextWrapping="Wrap"
+                                               AutomationProperties.AutomationId="Scripts.Dialogue.Export.Status" />
+                                </StackPanel>
+                            </StackPanel>
                         </documents:StructuredDetailsView.WorkflowContent>
                     </documents:StructuredDetailsView>
 
@@ -140,12 +158,28 @@
                                 Style="{StaticResource CaptionTextBlockStyle}"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                 TextWrapping="Wrap" loc:UiText.Resources="Text=Gui.ScriptsTab.LevelsarewrittenasJSONmatchingthegamverbScriptan.Text" />
+                            <ComboBox x:Name="TableExportFormat" SelectedIndex="0" HorizontalAlignment="Stretch"
+                                      AutomationProperties.AutomationId="Scripts.Export.TableFormat"
+                                      loc:UiText.Resources="Header=Scripts.Export.TableFormat;AutomationName=Scripts.Export.TableFormat">
+                                <ComboBoxItem x:Name="TableTextItem" loc:UiText.Resources="Content=Scripts.Export.TableText" />
+                                <ComboBoxItem x:Name="TableJsonItem" loc:UiText.Resources="Content=Scripts.Export.TableJson" />
+                            </ComboBox>
                             <Button x:Name="ExportSelectedButton"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
+                                    AutomationProperties.AutomationId="Scripts.Export.Selected"
                                     Click="ExportSelected_Click" Style="{StaticResource AccentButtonStyle}" loc:UiText.Resources="Content=Gui.ScriptsTab.ExportSelectedButton.Content" />
                             <Button x:Name="ExportAllButton"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
+                                    AutomationProperties.AutomationId="Scripts.Export.All"
                                     Click="ExportAll_Click" loc:UiText.Resources="Content=Gui.ScriptsTab.ExportAllButton.Content" />
+                            <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                                       loc:UiText.Resources="Text=Scripts.Export.TsvHint" />
+                            <Button x:Name="ExportSelectedTsvButton" HorizontalAlignment="Stretch" IsEnabled="False"
+                                    Click="ExportSelectedTsv_Click" AutomationProperties.AutomationId="Scripts.Export.SelectedTsv"
+                                    loc:UiText.Resources="Content=Scripts.Export.SelectedTsv" />
+                            <Button x:Name="ExportAllTsvButton" HorizontalAlignment="Stretch" IsEnabled="False"
+                                    Click="ExportAllTsv_Click" AutomationProperties.AutomationId="Scripts.Export.AllTsv"
+                                    loc:UiText.Resources="Content=Scripts.Export.AllTsv" />
                             <Button x:Name="CancelExportButton" Visibility="Collapsed"
                                     HorizontalAlignment="Stretch" Click="CancelExport_Click"
                                     AutomationProperties.AutomationId="Scripts.Export.Cancel"

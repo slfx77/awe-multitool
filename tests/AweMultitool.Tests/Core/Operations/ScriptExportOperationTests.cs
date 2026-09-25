@@ -70,6 +70,10 @@ public sealed class ScriptExportOperationTests : IDisposable
             new ScriptExportRequest(table, guiRoot, root: input, sourcePath: source), token));
         Assert.Equal(await File.ReadAllBytesAsync(textPath, token),
             await File.ReadAllBytesAsync(Path.Combine(guiRoot, "nested", "scene.txt"), token));
+        Assert.True(await new ScriptExportOperation().ExecuteAsync(
+            new ScriptExportRequest(table, guiRoot, asJson: true, root: input, sourcePath: source), token));
+        Assert.Equal(await File.ReadAllBytesAsync(jsonPath, token),
+            await File.ReadAllBytesAsync(Path.Combine(guiRoot, "nested", "scene.json"), token));
     }
 
     /// <summary>Dialogue filtering and non-table skipping keep the existing CLI output scope and successful exit code.</summary>

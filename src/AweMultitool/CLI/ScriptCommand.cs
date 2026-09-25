@@ -112,7 +112,8 @@ public static class ScriptCommand
 
         if (tsv is not null)
         {
-            ScriptTableExport.WriteTsvAsync(tsv, ReadTables(), cancellationToken).GetAwaiter().GetResult();
+            AweOperations.ExportScriptTsvAsync(ScriptTableTsvRequest.FromProducer(_ => ReadTables(), tsv),
+                cancellationToken).GetAwaiter().GetResult();
             AnsiConsole.MarkupLine($"Wrote [green]{lines}[/] line(s) to {Markup.Escape(tsv)}");
         }
         else

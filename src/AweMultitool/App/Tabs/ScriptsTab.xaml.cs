@@ -96,6 +96,13 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
                 static error => error is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException),
             ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization,
             static result => result.IsSuccess && result.Value);
+        _tsvExport = new ExportJobPresenter<ScriptTableTsvRequest, bool>(new ScriptTableTsvOperation(),
+            ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization, static written => written);
+        _voiceExport = new ExportJobPresenter<DialogueAudioRequest, DialogueAudioResult>(new DialogueAudioOperation(),
+            DialogueExportProgress, DialogueExportStatus, CancelDialogueExportButton, context.Window.Localization,
+            static result => !string.IsNullOrEmpty(result.FilePath));
+        context.Window.Localization.BindChoice(TableTextItem, "Scripts.Export.TableText");
+        context.Window.Localization.BindChoice(TableJsonItem, "Scripts.Export.TableJson");
         Workspace.Initialize(context.Window.Localization, "Gui.ScriptsTab.Files.Text",
             "Gui.ScriptsTab.DetailsPanelItem.Text", "Scripts", "Scripts.Items");
         Workspace.InspectorPanel.CollapsedChanged += OnDetailsPanelCollapsedChanged;
@@ -120,7 +127,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _disposed = true;
         Task exports;
         Task dialogue;
-        try { exports = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
+        try { exports = DisposeScriptExportsAsync(); }
         catch (Exception exception) { exports = Task.FromException(exception); }
         try { dialogue = DisposeDialogueAudioAsync(); }
         catch (Exception exception) { dialogue = Task.FromException(exception); }
@@ -190,8 +197,6 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         if (_disposed) return;
         await using var lease = _folder?.AcquireCurrent();
         if (lease is null || lease.Snapshot.CancellationToken != cancellationToken) return;
-        // Parsed export inputs remain valid independently; only obsolete native presentation is cleared.
-        _export?.ClearPresentation();
         using var scan = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _scriptsLifetime.Token);
         var token = scan.Token;
         BeginDialogueSource(cancellationToken);
@@ -262,14 +267,13 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
 
         RefreshFileTypes();
         UpdateFileProjection(() => _fileFilter.ReplaceItems(_files));
-        ExportSelectedButton.IsEnabled = false;
-        ExportAllButton.IsEnabled = _files.Count > 0;
+        RefreshScriptExportAvailability();
 
         status.SetStatusResource("Scripts.CatalogFound", catalog.Levels.Count, tables.Count,
             discovered.TextFiles.Count, catalog.Links.Count, catalog.Failures.Count + discovered.TextFailures.Count);
     }
 
-    /// <summary>Retires visible source identities immediately while an independently captured export may finish.</summary>
+    /// <summary>Retires visible source identities and export admission while obsolete jobs drain their retained leases.</summary>
     private void ClearScriptCatalog()
     {
         _selectedFile = null;
@@ -290,8 +294,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         RefreshFileTypes();
         UpdateFileProjection(() => _fileFilter.ReplaceItems(_files));
         ReplaceItemSource(Array.Empty<ListRow>());
-        ExportSelectedButton.IsEnabled = false;
-        ExportAllButton.IsEnabled = false;
+        RefreshScriptExportAvailability();
     }
 
     /// <summary>Adapts one parsed portable table to the existing native row without reading its source again.</summary>
@@ -415,11 +418,11 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
                     ReplaceItemSource(Array.Empty<ListRow>());
                     ResetDetails();
                     BackButton.IsEnabled = false;
-                    ExportSelectedButton.IsEnabled = false;
+                    RefreshScriptExportAvailability();
                     return;
             }
 
-            ExportSelectedButton.IsEnabled = true;
+            RefreshScriptExportAvailability();
         }
         catch (Exception ex)
         {

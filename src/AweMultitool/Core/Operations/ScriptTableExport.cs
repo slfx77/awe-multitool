@@ -101,8 +101,19 @@ internal static class ScriptTableExport
     /// <param name="tables">The ordered, possibly lazy table producer. Independent outputs it publishes remain intact on failure.</param>
     /// <param name="cancellationToken">Cancels table production, row writes, flushing and final publication.</param>
     /// <returns>Completion after Shared atomically publishes strict UTF-8 without a BOM; no table collection is retained.</returns>
-    public static async Task WriteTsvAsync(string destination,
+    public static Task WriteTsvAsync(string destination,
         IEnumerable<(ScriptTable Table, string RelativePath)> tables, CancellationToken cancellationToken = default)
+        => WriteTsvAsync(destination, tables, overwrite: true, cancellationToken);
+
+    /// <summary>Streams merged TSV with an explicit overwrite policy while preserving the established command's exact row format.</summary>
+    /// <param name="destination">The exact output path; existing bytes survive prepublication failure or cancellation.</param>
+    /// <param name="tables">The ordered borrowed table producer, enumerated once without retaining formatted output.</param>
+    /// <param name="overwrite">Whether successfully staged output may replace the destination.</param>
+    /// <param name="cancellationToken">Cancels table production, serialization and publication.</param>
+    /// <returns>Completion after atomic strict UTF-8 publication; refusal to replace an existing output throws an I/O exception.</returns>
+    public static async Task WriteTsvAsync(string destination,
+        IEnumerable<(ScriptTable Table, string RelativePath)> tables, bool overwrite,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(tables);
         await StagedStreamExport.WriteGeneratedAsync(destination, async (output, token) =>
@@ -115,6 +126,6 @@ internal static class ScriptTableExport
                 await WriteTsvRowsAsync(table, relativePath, writer, token).ConfigureAwait(false);
             }
             await writer.FlushAsync(token).ConfigureAwait(false);
-        }, overwrite: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+        }, overwrite: overwrite, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 }

@@ -23,6 +23,7 @@ internal static class AweOperations
     private const string EntityRecordExportId = "entity.export-records";
     private const string SceneRecordExportId = "scene.export-records";
     private const string ScriptExportId = "script.export";
+    private const string ScriptTableTsvId = "script.export-tsv";
     private const string GameSetupId = "game.setup";
     private const string LevelExportId = "level.export-glb";
     private static readonly string[] AssetInputs = ["asset"];
@@ -38,6 +39,7 @@ internal static class AweOperations
     private static readonly string[] EntityRecordInputs = ["gen4-level", "def", "gen4-script"];
     private static readonly string[] SceneRecordInputs = ["scene", "chapter"];
     private static readonly string[] ScriptInputs = ["gam", "script-table"];
+    private static readonly string[] ScriptTableInputs = ["script-table"];
     private static readonly string[] GameSetupInputs = ["jimmy-neutron-install"];
     private static readonly string[] LevelInputs = ["omt"];
     private static readonly string[] PortablePlatforms = ["windows", "linux", "macos"];
@@ -50,6 +52,14 @@ internal static class AweOperations
     /// <remarks>This reports registered processing contracts, not complete format-revision or renderer parity.</remarks>
     internal static Task WriteCapabilitiesAsync(Stream output, CancellationToken cancellationToken = default) =>
         CapabilityReportWriter.WriteAsync(Registry, output, cancellationToken);
+
+    /// <summary>Publishes a captured merged-table plan through the portable TSV operation.</summary>
+    /// <param name="request">The ordered borrowed tables and exact independent output destination.</param>
+    /// <param name="cancellationToken">The export job's token, independent of preview selection cancellation.</param>
+    /// <returns>True after completed publication; original serialization, I/O and cancellation failures propagate.</returns>
+    internal static Task<bool> ExportScriptTsvAsync(ScriptTableTsvRequest request,
+        CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<ScriptTableTsvRequest, bool>(ScriptTableTsvId, request, cancellationToken);
 
     /// <summary>Runs the independent game setup or restore operation used by native controls and the fix command.</summary>
     /// <param name="request">The captured game folder, options and optional ordered outcome observer.</param>
@@ -187,6 +197,9 @@ internal static class AweOperations
         registry.Register<ScriptExportRequest, bool>(
             new OperationCapability(ScriptExportId, "Operation.Export", ScriptInputs, PortablePlatforms, []),
             new ScriptExportOperation());
+        registry.Register<ScriptTableTsvRequest, bool>(
+            new OperationCapability(ScriptTableTsvId, "Operation.Export", ScriptTableInputs, PortablePlatforms, []),
+            new ScriptTableTsvOperation());
         registry.Register<ArchivePreviewRequest, ArchivePreviewResult>(
             new OperationCapability(ArchivePreviewId, "Archive.Loading", ArchivePreviewInputs, PortablePlatforms, []),
             new ArchivePreviewOperation());

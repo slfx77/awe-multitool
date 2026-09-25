@@ -29,6 +29,7 @@ public sealed partial class ScriptsTab
     private void BeginDialogueSource(CancellationToken cancellationToken)
     {
         _dialogueRetired.Dispose();
+        RetireScriptExports();
         _dialogueRowsSnapshot = null;
         _scriptPresentation = null;
         _textPresentation = null;
@@ -39,6 +40,7 @@ public sealed partial class ScriptsTab
         _dialogueRetired = cancellationToken.Register(() => DispatcherQueue.TryEnqueue(() =>
         {
             if (_disposed || !cancellationToken.IsCancellationRequested || cancellationToken != _dialogueSourceCancellation) return;
+            RetireScriptExports();
             _scriptPresentation = null;
             _textPresentation = null;
             ClearScriptCatalog();
@@ -50,6 +52,7 @@ public sealed partial class ScriptsTab
     /// <summary>Cancels row resolution and detaches the player before publishing new details.</summary>
     private void ResetDialogueAudio()
     {
+        ResetDialogueExportSelection();
         _dialogueVersion++;
         _dialogueWork?.Cancel();
         _dialogueWork = null;
@@ -67,6 +70,8 @@ public sealed partial class ScriptsTab
         using var work = CancellationTokenSource.CreateLinkedTokenSource(_dialogueSourceCancellation);
         _dialogueWork = work;
         var token = work.Token;
+        _dialogueExportRowVisible = true;
+        RefreshDialogueExportAvailability();
         DialoguePreview.ShowStatus(DocumentText.Resource("Dialogue.AudioResolving"));
         try
         {
@@ -95,6 +100,9 @@ public sealed partial class ScriptsTab
             }), binding.ExpectedPath);
             if (binding.Status != BindingStatus.Matched) return;
             var candidate = binding.Candidates.Single();
+            _dialogueExportCandidate = candidate;
+            _dialogueExportSnapshot = snapshot;
+            RefreshDialogueExportAvailability();
             await DialoguePreview.ReplaceAsync(
                 preparationToken => PrepareDialogueAsync(candidate, snapshot, version, preparationToken),
                 cancellationToken: snapshot.CancellationToken);

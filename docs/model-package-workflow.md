@@ -73,8 +73,29 @@ cancellation and failure. Published bytes remain reported even if cleanup fails.
 Action labels and status captions use the application catalog; the detailed
 report uses the existing invariant CLI fields.
 
-Implementation is complete; focused package/job cases and portable/Windows
-Release builds remain to be run at the committed source checkpoint. Native interaction remains
-open: source replacement during the picker, cancellation/retry, keyboard access,
-localization and result presentation. Blender import and rendered parity remain
-separate acceptance work.
+Implementation: AWE `2c9934a`, with test-only asynchronous ZIP reads in
+`4132bbd57649080a4e0e0e0af9cacb83d19c32d5`. Shared remains pinned to
+`d3e1a1ad01227c35b8976ebbf013d23ba89d3f86`; no Shared runtime changes were needed.
+
+Verified at `4132bbd / d3e1a1a` using locked restore, isolated one-node compilation
+and the default 4 GiB admission. Canonical Shared receipts are under
+`TestOutput/archive-waveform-20260914/`:
+
+| Receipt | Result |
+| --- | --- |
+| `NativePackageAwtBuild02` | Portable Release passes; 25 existing warnings, zero errors |
+| `NativePackageAwtTests01` | 38 package, job and adjacent JSON/CLI cases pass; zero failures/skips |
+| `NativePackageWindowsBuild01` | Windows GUI Release passes; 13 existing warnings, zero errors |
+
+The six new package-job cases exercise actual Shared packaging through AWE's
+registered ASE reader: committed ZIP accounting, skips without reads, preparation
+failure preserving prior bytes, cancellation stopping the queue, and cleanup
+retry with both successful and throwing completion observers. Small checked-in
+fixtures use deterministic memory observations; production admission is unchanged.
+The first portable build found two test-only synchronous ZIP-read warnings,
+corrected before the recorded final checks. NuGet vulnerability data was unavailable.
+
+Native interaction remains open: source replacement during the picker,
+cancellation/retry, keyboard access, localization and result presentation. No
+native window was launched. Blender import and rendered parity remain separate
+acceptance work; the overall migration and release gates remain incomplete.

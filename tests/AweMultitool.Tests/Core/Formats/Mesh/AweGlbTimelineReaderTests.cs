@@ -192,9 +192,13 @@ public sealed class AweGlbTimelineReaderTests
              new SceneVertex(Vector3.UnitX, Vector3.UnitZ, Vector4.One, Vector2.Zero),
              new SceneVertex(Vector3.UnitY, Vector3.UnitZ, Vector4.One, Vector2.Zero)], [0, 1, 2],
             morphTargets: [new SceneMorphTarget("move", [Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ])]);
-        return new ModelDocument("AWE-test", "timeline", [new SceneDefinition("scene", [0, 1])],
-            [new SceneNode("mesh", new SceneTrs(Vector3.Zero, Quaternion.Identity, Vector3.One), meshIndex: 0),
-             new SceneNode("matrix", Matrix4x4.Identity)], [new SceneMesh("mesh", [primitive])],
+        return new ModelDocument("AWE-test", "timeline", [new SceneDefinition("scene", [0, 1, 2])],
+            [new SceneNode("mesh", new SceneTrs(Vector3.Zero, Quaternion.Identity, Vector3.One), meshIndex: 0,
+                presentation: new SceneNodePresentation(flipbook: new SceneFlipbookFrame("timeline-frames", 0, 2, 4))),
+             new SceneNode("matrix", Matrix4x4.Identity),
+             new SceneNode("next frame", Matrix4x4.CreateTranslation(0, 0, 1), meshIndex: 0,
+                presentation: new SceneNodePresentation(flipbook: new SceneFlipbookFrame("timeline-frames", 1, 2, 4)))],
+            [new SceneMesh("mesh", [primitive])],
             animations:
             [new("same", [], transformTracks: [new(0, SceneTransformProperty.Translation, [0, 1], [0, 0, 0, 1, 0, 0])], durationSeconds: 1),
              new("same", [], matrixTracks: [new(1, [0, 1], [Matrix4x4.Identity, Matrix4x4.CreateTranslation(0, 1, 0)], SceneMatrixInterpolation.NextKey)], durationSeconds: 1),

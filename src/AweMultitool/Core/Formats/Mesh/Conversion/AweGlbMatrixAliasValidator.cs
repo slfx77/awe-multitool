@@ -57,11 +57,8 @@ internal static class AweGlbMatrixAliasValidator
             if (restored.Name != name || restored.DurationSeconds is not { } duration || !Duration(clip).Equals(duration))
                 throw Invalid($"clip '{name}' does not identify its restored canonical animation");
 #pragma warning restore S1244
-            if (OptionalAnimation(clip) is { } standardIndex)
-            {
-                if (!standardIndices.Add(standardIndex))
-                    throw Invalid($"clip '{name}' repeats a standard animation association");
-            }
+            if (OptionalAnimation(clip) is { } standardIndex && !standardIndices.Add(standardIndex))
+                throw Invalid($"clip '{name}' repeats a standard animation association");
         }
 
         foreach (var alias in aliasClips.EnumerateArray())

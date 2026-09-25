@@ -203,7 +203,7 @@ public sealed class LevelComposedExportTests(TestPaths paths)
         Assert.True(exclusive.CanWrite);
     }
 
-    /// <summary>Actual sequel placements retain every actor clip and rebased rig while the default export stays static.</summary>
+    /// <summary>Actual sequel placements retain every actor clip and rebased rig while default export retains its morph-only policy.</summary>
     [CorpusFact]
     public async Task Level3cExportsEveryPlacedGrannyClipAndJointBinding()
     {
@@ -287,7 +287,12 @@ public sealed class LevelComposedExportTests(TestPaths paths)
         var legacyRequest = new LevelExportRequest(path, null, options, directory.Root, "legacy", BorrowedSource: source);
         Assert.False(legacyRequest.PreserveScene);
         var legacy = await AweOperations.ExportLevelAsync(legacyRequest, token);
-        Assert.Empty(ModelRoot.Load(legacy.OutputPath!).LogicalAnimations);
+        var legacyGraph = ModelRoot.Load(legacy.OutputPath!);
+        Assert.Empty(legacyGraph.LogicalSkins);
+        // The old merged route retains OMT morph animation, including single-frame holds.
+        // Its Granny actors have no rigs or joint tracks; the composed route above must preserve both.
+        Assert.All(legacyGraph.LogicalAnimations.SelectMany(static clip => clip.Channels),
+            static channel => Assert.Equal(PropertyPath.weights, channel.TargetNodePath));
         Assert.Equal(0, legacy.Summary.AnimationCount);
         Assert.Equal(result.Summary.EntityCount, legacy.Summary.EntityCount);
         Assert.Equal(result.Summary.MeshCount, legacy.Summary.MeshCount);

@@ -98,15 +98,16 @@ public sealed class Gen4LevelExportOperationTests
 
     /// <summary>Missing and malformed sources propagate item failures instead of reporting a no-grid skip.</summary>
     /// <param name="missing">Whether the source is absent rather than an invalid binary.</param>
-    /// <param name="format">The image or metadata representation whose source read must report the failure.</param>
+    /// <param name="image">Whether to export PNG instead of JSON metadata.</param>
     /// <returns>Completion after failure type, unchanged output and malformed-source handle release are checked.</returns>
     [Theory]
-    [InlineData(false, SceneExportFormat.Json)]
-    [InlineData(true, SceneExportFormat.Json)]
-    [InlineData(false, SceneExportFormat.Png)]
-    [InlineData(true, SceneExportFormat.Png)]
-    public async Task SourceFailuresPropagate(bool missing, SceneExportFormat format)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task SourceFailuresPropagate(bool missing, bool image)
     {
+        var format = image ? SceneExportFormat.Png : SceneExportFormat.Json;
         var token = TestContext.Current.CancellationToken;
         using var directory = new ModelExportTestDirectory();
         var source = Path.Combine(directory.Root, "source");

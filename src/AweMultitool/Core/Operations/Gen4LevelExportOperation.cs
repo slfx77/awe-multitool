@@ -26,8 +26,10 @@ internal sealed class Gen4LevelExportOperation : IExecutableOperation<Gen4LevelE
     {
         token.ThrowIfCancellationRequested();
         var asJson = request.Format == SceneExportFormat.Json;
+        var extension = asJson ? ".json" : ".txt";
+        if (request.Format == SceneExportFormat.Png) extension = ".png";
         var destination = ArchiveExtractionPath.Resolve(request.OutputRoot,
-            Path.ChangeExtension(request.RelativePath, request.Format == SceneExportFormat.Png ? ".png" : asJson ? ".json" : ".txt"));
+            Path.ChangeExtension(request.RelativePath, extension));
         LevelDocument document;
         using (var source = new FileStream(request.SourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
                    bufferSize: 4096, FileOptions.RandomAccess))

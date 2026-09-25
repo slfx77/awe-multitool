@@ -54,7 +54,8 @@ internal static class ModelNeutralSceneAdapter
     /// <remarks>Multiple explicit source scenes use AWE's ordered union. Without explicit scenes, rigid
     /// export starts from source node order and skinned export starts from topological roots. Standard transform channels sort
     /// paired source keys and retain the last value at each timestamp. Stale triangle tuples are excluded
-    /// with source mappings and complete retained attributes; duplicate standard skeletal names use the
+    /// with source mappings and complete retained attributes; empty prepared PNG bindings retain their
+    /// historical untextured fallback with source-index provenance. Duplicate standard skeletal names use the
     /// historical merge policy. Native source adaptation retains authored geometry, scenes and independent
     /// clip identities; full-matrix key semantics are unchanged.</remarks>
     /// <exception cref="NotSupportedException">The scene union omits a required skin joint or matrix target.</exception>
@@ -115,7 +116,7 @@ internal static class ModelNeutralSceneAdapter
                 unsupportedReason = null;
                 return true;
             }
-            document = recovered;
+            document = AweExportTextures.Prepare(recovered, cancellationToken);
         }
         unsupportedReason = UnsupportedReason(document, includePresentation, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();

@@ -118,13 +118,14 @@ internal sealed class ModelCheckSelection
     /// <param name="pathComparer">The source path equality policy.</param>
     /// <param name="shapeIds">Expected chunk IDs already seen at canonical container/directory positions.</param>
     /// <param name="cancellationToken">Cancels registration before an incomplete catalog can be exposed.</param>
-    /// <returns>Exact handle mappings consumed immediately by Shared's catalog constructor.</returns>
+    /// <returns>Validated exact handle mappings consumed immediately by Shared's catalog constructor.</returns>
     /// <exception cref="ArgumentException">A request has foreign provenance or conflicts with a known directory occurrence.</exception>
-    private static IEnumerable<KeyValuePair<ModelPreviewRequest, AssetReference>> Register(string sourceId, string path,
+    private static List<KeyValuePair<ModelPreviewRequest, AssetReference>> Register(string sourceId, string path,
         ModelCheckSource source, StringComparer pathComparer, Dictionary<(string Path, int Ordinal), int> shapeIds,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source.Items);
+        var mappings = new List<KeyValuePair<ModelPreviewRequest, AssetReference>>(source.Items.Count);
         foreach (var request in source.Items)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -148,8 +149,9 @@ internal sealed class ModelCheckSelection
                     throw new ArgumentException("A loose model cannot carry OMT directory provenance.", nameof(source));
                 occurrence = string.Create(CultureInfo.InvariantCulture, $"loose:{(int)request.Source}");
             }
-            yield return new KeyValuePair<ModelPreviewRequest, AssetReference>(request,
-                new AssetReference(sourceId, path + "/model", occurrence));
+            mappings.Add(new KeyValuePair<ModelPreviewRequest, AssetReference>(request,
+                new AssetReference(sourceId, path + "/model", occurrence)));
         }
+        return mappings;
     }
 }

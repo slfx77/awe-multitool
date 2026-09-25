@@ -122,8 +122,10 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
     /// <summary>Retains completed file outcomes even when cancellation prevents Shared from confirming its final item.</summary>
     /// <param name="request">The user's immutable independent operation plan.</param>
     /// <returns>Completion after the registered operation and shared job have fully drained.</returns>
+    /// <exception cref="InvalidOperationException">The pane has not bound its window's job owner.</exception>
     private async Task ExecuteAsync(GameSetupRequest request)
     {
+        var jobs = _jobs ?? throw new InvalidOperationException("Game setup is not bound to a window.");
         var revision = ++_revision;
         var identity = new object();
         var observedSteps = new List<GameSetupStep>();
@@ -157,7 +159,7 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
             });
         try
         {
-            var presentation = await _jobs!.RunAsync(new SequentialOperationRequest<GameSetupInvocation, GameSetupResult>([invocation]), status);
+            var presentation = await jobs.RunAsync(new SequentialOperationRequest<GameSetupInvocation, GameSetupResult>([invocation]), status);
             _running = false;
             if (!_disposed && _context is { IsClosing: false } context)
             {

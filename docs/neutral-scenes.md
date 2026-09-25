@@ -5,7 +5,33 @@ Original-source conversion is documented in [ASE](ase-shared-model-workflow.md)
 and [OMT](omt-shared-model-workflow.md); this document covers the prepared-model
 compatibility path used by existing previews and exports.
 
-At runtime **776c741**, `AweExportTextures` removes empty prepared PNG slots before
+Runtime **731276f** also sends prepared Granny models carrying native-preview
+limitations through the Shared writer. The opt-in export mode keeps every
+already-prepared channel; unsupported producer channels remain absent. It does
+not clear the source's limitations or broaden native/default source admission.
+`extras.aweExportLimitations` version 1 declares `legacy-prepared-channels`,
+`nativeFidelity: false`, and the exact ordered diagnostic strings, including
+duplicates. Existing unrelated metadata survives; collisions fail before output.
+Browser and CLI exports retain the old component/clip ordering and emitted-key
+duration. Generated files retain complete prepared skin influences.
+
+Portable and Windows GUI Release builds and **69/69** focused tests pass at
+**731276f** / Shared **2acb03a**, with no skips or new diagnostics (25 portable /
+13 Windows warnings, zero errors). The actual-layout Granny 1 degree-2 scale/shear
+fixture confirms supported translation/rotation survive, the old emitted-key
+clock is retained, unsupported scale/shear is disclosed, and native source
+admission still refuses. Other cases compare every deformed vertex between keys,
+check matrix channels/full influences, and preserve root-placement failures.
+Receipts: canonical Shared `TestOutput/archive-waveform-20260914/LimitedExport*`.
+No native interaction or engine/private-corpus parity is claimed.
+
+Remaining writer retirement includes Generic/custom prepared callers, missing or
+irregular morph clocks, invalid material references, originally empty documents,
+and compatibility validation failures currently routed through the old writer.
+Existing passing Shared routes must keep their indexed identities; recovering a
+legacy fallback must not restore mesh-name ambiguity to already migrated output.
+
+At runtime **776c741**,  `AweExportTextures` removes empty prepared PNG slots before
 ASE, OMT and Granny models enter the existing Shared GLB writer. Previously that
 condition selected the separate application writer. The derived document keeps
 the historical untextured material appearance, preserves valid textures/mips and

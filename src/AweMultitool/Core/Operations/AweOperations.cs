@@ -18,6 +18,8 @@ internal static class AweOperations
     private const string TextureExportId = "image.export-png";
     private const string SceneExportId = "scene.export-png";
     private const string GridExportId = "map.gen4.export-png";
+    private const string EntityRecordExportId = "entity.export-records";
+    private const string SceneRecordExportId = "scene.export-records";
     private const string ScriptExportId = "script.export";
     private static readonly string[] AssetInputs = ["asset"];
     private static readonly string[] ModelInputs = ["ase", "omt", "grn", "gr2", "glb"];
@@ -29,6 +31,8 @@ internal static class AweOperations
     private static readonly string[] TextureInputs = ["image", "canvas"];
     private static readonly string[] SceneInputs = ["scene"];
     private static readonly string[] GridInputs = ["gen4-walk-grid"];
+    private static readonly string[] EntityRecordInputs = ["gen4-level", "def", "gen4-script"];
+    private static readonly string[] SceneRecordInputs = ["scene", "chapter"];
     private static readonly string[] ScriptInputs = ["gam", "script-table"];
     private static readonly string[] PortablePlatforms = ["windows", "linux", "macos"];
     private static readonly CapabilityRegistry Registry = CreateRegistry();
@@ -138,6 +142,12 @@ internal static class AweOperations
         registry.Register<Gen4GridExportRequest, bool>(
             new OperationCapability(GridExportId, "Operation.Export", GridInputs, PortablePlatforms, []),
             new Gen4GridExportOperation());
+        registry.Register<EntityRecordExportRequest, bool>(
+            new OperationCapability(EntityRecordExportId, "Operation.Export", EntityRecordInputs, PortablePlatforms, []),
+            new EntityRecordExportOperation());
+        registry.Register<SceneRecordExportRequest, bool>(
+            new OperationCapability(SceneRecordExportId, "Operation.Export", SceneRecordInputs, PortablePlatforms, []),
+            new SceneRecordExportOperation());
         registry.Register<ScriptExportRequest, bool>(
             new OperationCapability(ScriptExportId, "Operation.Export", ScriptInputs, PortablePlatforms, []),
             new ScriptExportOperation());

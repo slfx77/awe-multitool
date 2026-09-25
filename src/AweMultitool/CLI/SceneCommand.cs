@@ -1,12 +1,10 @@
 using System.CommandLine;
-using System.Text;
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Scene;
 using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Images;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -14,8 +12,6 @@ namespace AweMultitool.CLI;
 /// <summary>Reads the scene files of the two generations that have them.</summary>
 public static class SceneCommand
 {
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
-
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
@@ -358,19 +354,21 @@ public static class SceneCommand
             cancellationToken.ThrowIfCancellationRequested();
             if (output is not null)
             {
-                Write(Destination(file, output, ".txt"), Text(scene));
+                SceneRecordExportOperation.Execute(new SceneRecordExportRequest(
+                    scene, Destination(file, output, ".txt")), cancellationToken);
             }
 
             cancellationToken.ThrowIfCancellationRequested();
             if (json is not null)
             {
-                Write(Destination(file, json, ".json"), Json(scene).ToJsonString(JsonOptions));
+                SceneRecordExportOperation.Execute(new SceneRecordExportRequest(
+                    scene, Destination(file, json, ".json"), asJson: true), cancellationToken);
             }
 
             cancellationToken.ThrowIfCancellationRequested();
             if (grid is not null)
             {
-                WriteGrids(scene, file);
+                WriteGrids(scene, file, cancellationToken);
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -518,14 +516,8 @@ public static class SceneCommand
             cancellationToken.ThrowIfCancellationRequested();
             if (output is not null)
             {
-                var builder = new StringBuilder();
-                foreach (var entry in chapter.Scenes)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    builder.Append(entry.IsStart ? "start\t" : "\t").AppendLine(entry.Path);
-                }
-
-                Write(Destination(file, output, ".txt"), builder.ToString());
+                SceneRecordExportOperation.Execute(new SceneRecordExportRequest(
+                    chapter, Destination(file, output, ".txt")), cancellationToken);
             }
         }
 
@@ -548,73 +540,11 @@ public static class SceneCommand
             }
         }
 
-        private static string Text(SceneDocument scene)
-        {
-            var builder = new StringBuilder();
-            builder.Append("# ").Append(scene.Name)
-                .Append(" generation ").Append((int)scene.Generation)
-                .Append(", ").Append(scene.BytesConsumed).Append(" of ").Append(scene.Length)
-                .Append(" byte(s)\n");
-
-            if (scene.SelfPath.Length > 0)
-            {
-                builder.Append("# ").Append(scene.SelfPath).Append('\n');
-            }
-
-            builder.Append("offset\tcode\tversion\tlength\ttrailing\tblocks\tname\n");
-            foreach (var record in scene.Records)
-            {
-                builder.Append(record.Offset).Append('\t')
-                    .Append(record.Code).Append('\t')
-                    .Append(record.Version).Append('\t')
-                    .Append(record.Length).Append('\t')
-                    .Append(record.TrailingLength).Append('\t')
-                    .Append(record.ExtraBlocks).Append('\t')
-                    .Append(record.Name).Append('\n');
-            }
-
-            return builder.ToString();
-        }
-
-        private static JsonObject Json(SceneDocument scene)
-        {
-            var records = new JsonArray();
-            foreach (var record in scene.Records)
-            {
-                var entry = new JsonObject
-                {
-                    ["offset"] = record.Offset,
-                    ["code"] = record.Code,
-                    ["version"] = record.Version,
-                    ["length"] = record.Length,
-                    ["trailingLength"] = record.TrailingLength,
-                    ["extraBlocks"] = record.ExtraBlocks,
-                    ["name"] = record.Name
-                };
-
-                if (SceneBody.TryParse(record) is { } body)
-                {
-                    entry["x"] = body.X;
-                    entry["y"] = body.Y;
-                    entry["depth"] = body.Depth;
-                }
-
-                records.Add(entry);
-            }
-
-            return new JsonObject
-            {
-                ["name"] = scene.Name,
-                ["generation"] = (int)scene.Generation,
-                ["selfPath"] = scene.SelfPath,
-                ["bytesConsumed"] = scene.BytesConsumed,
-                ["length"] = scene.Length,
-                ["complete"] = scene.IsComplete,
-                ["records"] = records
-            };
-        }
-
-        private void WriteGrids(SceneDocument scene, string file)
+        /// <summary>Exports authored walk grids and tile maps in record order through the shared PNG publisher.</summary>
+        /// <param name="scene">The scene retained until every grid read and write settles.</param>
+        /// <param name="file">The original path used for relative output names.</param>
+        /// <param name="cancellationToken">Cancellation between source records, pixel conversion and publication.</param>
+        private void WriteGrids(SceneDocument scene, string file, CancellationToken cancellationToken)
         {
             var stem = Path.GetFileNameWithoutExtension(file);
             var directory = Path.GetDirectoryName(Destination(file, grid!, ".png"))!;
@@ -622,22 +552,31 @@ public static class SceneCommand
 
             foreach (var record in scene.Records)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (string.Equals(record.Code, "GRID", StringComparison.Ordinal))
                 {
-                    WriteWalkGrid(record, directory, stem, ref index);
+                    WriteWalkGrid(record, directory, stem, ref index, cancellationToken);
                 }
                 else if (SceneTileMap.TryParse(record) is { } map)
                 {
                     TileMaps++;
                     WritePng(
                         Path.Combine(directory, $"{stem}.tilemap.png"),
-                        map.Width, map.Height, map.Cells);
+                        map.Width, map.Height, map.Cells, cancellationToken);
                 }
             }
         }
 
-        private void WriteWalkGrid(SceneRecord record, string directory, string stem, ref int index)
+        /// <summary>Preserves malformed/default grid skips and the original authored-grid numbering.</summary>
+        /// <param name="record">The captured walk-grid occurrence.</param>
+        /// <param name="directory">The planned output directory.</param>
+        /// <param name="stem">The original input filename without its extension.</param>
+        /// <param name="index">The next authored-grid suffix.</param>
+        /// <param name="cancellationToken">Cancellation before parsing, conversion and publication.</param>
+        private void WriteWalkGrid(SceneRecord record, string directory, string stem, ref int index,
+            CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             SceneWalkGrid parsed;
             try
             {
@@ -658,18 +597,23 @@ public static class SceneCommand
             Grids++;
             WritePng(
                 Path.Combine(directory, $"{stem}.grid{index++}.png"),
-                parsed.Side, parsed.Side, parsed.Cells);
+                parsed.Side, parsed.Side, parsed.Cells, cancellationToken);
         }
 
-        /// <summary>
-        ///     One cell to one pixel, in the four colours the cell values take. Written at the grid's
-        ///     own size so the pixels are the data; a viewer can scale it.
-        /// </summary>
-        private static void WritePng(string path, int width, int height, IReadOnlyList<byte> cells)
+        /// <summary>Maps cells to the established RGBA palette and publishes only a complete encoded PNG.</summary>
+        /// <param name="path">The exact output destination.</param>
+        /// <param name="width">The authored grid width in cells.</param>
+        /// <param name="height">The authored grid height in cells.</param>
+        /// <param name="cells">The original row-major cell values.</param>
+        /// <param name="cancellationToken">Cancellation during pixel generation, encoding and pre-publication work.</param>
+        private static void WritePng(string path, int width, int height, IReadOnlyList<byte> cells,
+            CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var rgba = new byte[width * height * 4];
             for (var i = 0; i < cells.Count && i < width * height; i++)
             {
+                if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
                 var (r, g, b) = Palette(cells[i]);
                 rgba[i * 4 + 0] = r;
                 rgba[i * 4 + 1] = g;
@@ -677,8 +621,8 @@ public static class SceneCommand
                 rgba[i * 4 + 3] = cells[i] == 0 ? (byte)0 : (byte)255;
             }
 
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            ImageWriter.WritePng(path, width, height, rgba);
+            PngExporter.SavePngAsync(new DecodedImage(width, height, rgba), path,
+                cancellationToken: cancellationToken).GetAwaiter().GetResult();
         }
 
         private static (byte R, byte G, byte B) Palette(byte cell)
@@ -691,12 +635,6 @@ public static class SceneCommand
                 4 => (0x21, 0x96, 0xF3),
                 _ => (0x00, 0x00, 0x00)
             };
-        }
-
-        private static void Write(string destination, string content)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            File.WriteAllText(destination, content);
         }
 
         private string Destination(string file, string root, string extension)

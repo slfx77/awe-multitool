@@ -1,7 +1,4 @@
 using System.CommandLine;
-using System.Text;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Gen4;
@@ -13,8 +10,6 @@ namespace AweMultitool.CLI;
 /// <summary>Reads the generation-4 entity files — level files, class descriptions and scripts.</summary>
 public static class EntityCommand
 {
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
-
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
@@ -62,7 +57,7 @@ public static class EntityCommand
     /// <param name="json">Optional level-object JSON destination root.</param>
     /// <param name="grid">Optional walk-grid PNG destination root.</param>
     /// <param name="verbose">Whether to list individual entities and file details.</param>
-    /// <param name="cancellationToken">Cancellation during level discovery, bounded parsing and grid rendering.</param>
+    /// <param name="cancellationToken">Cancellation during level discovery, bounded parsing, grid rendering and metadata publication.</param>
     /// <returns>The established zero success or one missing/failed-input result.</returns>
     internal static int Execute(
         string input,
@@ -159,11 +154,11 @@ public static class EntityCommand
 
             if (isDefinition)
             {
-                ReadDef(data, file);
+                ReadDef(data, file, cancellationToken);
             }
             else
             {
-                ReadScript(data, file);
+                ReadScript(data, file, cancellationToken);
             }
         }
 
@@ -247,12 +242,14 @@ public static class EntityCommand
 
             if (output is not null)
             {
-                Write(Destination(file, output, ".txt"), LevelText(level));
+                EntityRecordExportOperation.Execute(
+                    new EntityRecordExportRequest(level, Destination(file, output, ".txt")), cancellationToken);
             }
 
             if (json is not null)
             {
-                Write(Destination(file, json, ".json"), LevelJson(level).ToJsonString(JsonOptions));
+                EntityRecordExportOperation.Execute(
+                    new EntityRecordExportRequest(level, Destination(file, json, ".json"), asJson: true), cancellationToken);
             }
 
             if (grid is not null && level.HasWalkGrid)
@@ -261,8 +258,13 @@ public static class EntityCommand
             }
         }
 
-        private void ReadDef(byte[] data, string file)
+        /// <summary>Reports a class definition and exports its resolved keys through the portable operation.</summary>
+        /// <param name="data">The original encoded payload.</param>
+        /// <param name="file">The source identity used for labels and relative output paths.</param>
+        /// <param name="cancellationToken">Cancellation before parsing and during staged publication.</param>
+        private void ReadDef(byte[] data, string file, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var def = DefFile.Parse(data, Path.GetFileName(file));
             Defs++;
 
@@ -274,18 +276,18 @@ public static class EntityCommand
 
             if (output is not null)
             {
-                var builder = new StringBuilder();
-                foreach (var (key, value) in def.Resolved)
-                {
-                    builder.Append(key).Append('=').Append(value).Append('\n');
-                }
-
-                Write(Destination(file, output, ".def.txt"), builder.ToString());
+                EntityRecordExportOperation.Execute(
+                    new EntityRecordExportRequest(def, Destination(file, output, ".def.txt")), cancellationToken);
             }
         }
 
-        private void ReadScript(byte[] data, string file)
+        /// <summary>Retains script/prose classification and exports nonempty scripts through the portable operation.</summary>
+        /// <param name="data">The original Windows-1252 payload.</param>
+        /// <param name="file">The source identity used for labels and relative output paths.</param>
+        /// <param name="cancellationToken">Cancellation before parsing and during staged publication.</param>
+        private void ReadScript(byte[] data, string file, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var text = Windows1252.GetString(data);
             var script = Gen4ScriptFile.ParseText(text, Path.GetFileName(file));
 
@@ -311,13 +313,8 @@ public static class EntityCommand
 
             if (output is not null && !script.IsEmpty)
             {
-                var builder = new StringBuilder();
-                foreach (var line in script.Lines)
-                {
-                    builder.Append(line.Raw).Append('\n');
-                }
-
-                Write(Destination(file, output, ".script.txt"), builder.ToString());
+                EntityRecordExportOperation.Execute(
+                    new EntityRecordExportRequest(script, Destination(file, output, ".script.txt")), cancellationToken);
             }
         }
 
@@ -328,66 +325,6 @@ public static class EntityCommand
         private void WriteGrid(LevelDocument level, string file, CancellationToken cancellationToken)
         {
             Gen4GridExportOperation.Execute(new Gen4GridExportRequest(level, Destination(file, grid!, ".png")), cancellationToken);
-        }
-
-        private static string LevelText(LevelDocument level)
-        {
-            var builder = new StringBuilder();
-            builder.Append("# ").Append(level.Name)
-                .Append(", version ").Append(level.Version)
-                .Append(", ").Append(level.BytesConsumed).Append(" of ").Append(level.Length).Append(" byte(s)\n");
-            builder.Append("offset\tcode\tclass\tname\ttail\tanim\tprops\n");
-            foreach (var entity in level.Objects)
-            {
-                builder.Append(entity.Offset).Append('\t')
-                    .Append(entity.Code).Append('\t')
-                    .Append(entity.ClassName).Append('\t')
-                    .Append(entity.Name).Append('\t')
-                    .Append(entity.TailLength).Append('\t')
-                    .Append(entity.AnimCount).Append('\t')
-                    .Append(entity.Properties.Count).Append('\n');
-            }
-
-            return builder.ToString();
-        }
-
-        private static JsonObject LevelJson(LevelDocument level)
-        {
-            var objects = new JsonArray();
-            foreach (var entity in level.Objects)
-            {
-                var properties = new JsonObject();
-                foreach (var (key, value) in entity.Properties)
-                {
-                    properties[key] = value; // last-wins, as JSON keys are unique
-                }
-
-                objects.Add(new JsonObject
-                {
-                    ["offset"] = entity.Offset,
-                    ["code"] = entity.Code,
-                    ["class"] = entity.ClassName,
-                    ["name"] = entity.Name,
-                    ["tail"] = entity.TailLength,
-                    ["animCount"] = entity.AnimCount,
-                    ["properties"] = properties
-                });
-            }
-
-            return new JsonObject
-            {
-                ["name"] = level.Name,
-                ["version"] = level.Version,
-                ["complete"] = level.IsComplete,
-                ["hasWalkGrid"] = level.HasWalkGrid,
-                ["objects"] = objects
-            };
-        }
-
-        private static void Write(string destination, string content)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            File.WriteAllText(destination, content);
         }
 
         private string Destination(string file, string root, string extension)

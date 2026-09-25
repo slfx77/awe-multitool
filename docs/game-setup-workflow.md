@@ -10,6 +10,11 @@ them. Select restoration to put executable backups back and remove the installed
 support files. Restoration always keeps `.orig` backups. A preview reports intent
 and writes, replaces and removes nothing.
 
+Restore removes the named launcher, configuration and component files even if
+they were already present before setup or were later edited. Preview lists those
+decisions before the user chooses to apply them; it does not change this existing
+CLI removal policy.
+
 The existing selection rules remain: no individual step flag means the complete
 setup, while the disc-check and launcher flags narrow those steps. Explicitly
 supplied DDrawCompat and JimmyHook files are still processed with narrowed steps.

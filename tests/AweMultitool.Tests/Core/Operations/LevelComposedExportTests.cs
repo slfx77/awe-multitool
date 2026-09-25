@@ -288,9 +288,9 @@ public sealed class LevelComposedExportTests(TestPaths paths)
         Assert.False(legacyRequest.PreserveScene);
         var legacy = await AweOperations.ExportLevelAsync(legacyRequest, token);
         var legacyGraph = ModelRoot.Load(legacy.OutputPath!);
-        Assert.Empty(legacyGraph.LogicalSkins);
+        Assert.NotEmpty(legacyGraph.LogicalSkins);
         // The old merged route retains OMT morph animation, including single-frame holds.
-        // Its Granny actors have no rigs or joint tracks; the composed route above must preserve both.
+        // It also retains rest-pose skins, but no animated joint tracks; the composed route preserves actor clips.
         Assert.All(legacyGraph.LogicalAnimations.SelectMany(static clip => clip.Channels),
             static channel => Assert.Equal(PropertyPath.weights, channel.TargetNodePath));
         Assert.Equal(0, legacy.Summary.AnimationCount);

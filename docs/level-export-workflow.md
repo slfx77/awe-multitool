@@ -147,3 +147,16 @@ did likewise. The next steps are the portable build, rerunning
 cases enabled, and the Windows GUI build. Native GUI interaction, full
 effect/engine fidelity and release/platform checks remain separate gates.
 All receipts are under canonical Shared's `TestOutput/archive-waveform-20260914/`.
+
+Native reopening implementation **9dd6e7b** additionally consumes the declared
+timeline in Models and ordinary native capture, and generates/validates indexed
+matrix aliases. Its new roundtrip/schema tests and Windows consumer build have
+not run: available RAM remains below the maintained 4 GiB admission threshold.
+Source is committed and reviewable in main AWE; `git diff --check` passed. No
+Shared runtime or pin changed. The next focused test selection includes
+`AweGlbTimelineReaderTests`, `AweGlbIndexedMatrixAliasTests`,
+`SharedGltfMatrixExportTests`, `AweGltfTimelineMetadataTests`,
+`LevelComposedExportTests`, `ModelPreviewPreparationTests` and the existing capture
+policy tests. The indexless-name collision regression still checks the same
+failure; its fixture explicitly removes the newly generated `clip` field so it
+continues exercising the legacy format. Indexed collisions have separate tests.

@@ -46,7 +46,11 @@ internal sealed class GameSetupFixture : IDisposable
     }
 
     /// <summary>Removes only this fixture's verified temporary subtree after all operation handles retire.</summary>
-    public void Dispose()
+    public void Dispose() => RemoveOwnedDirectory();
+
+    /// <summary>Verifies containment before removing the fixture-owned temporary directory.</summary>
+    /// <exception cref="InvalidOperationException">The resolved target is outside the expected temporary namespace.</exception>
+    private void RemoveOwnedDirectory()
     {
         var expectedParent = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         if (!Path.GetFullPath(_root).StartsWith(expectedParent, StringComparison.OrdinalIgnoreCase) ||

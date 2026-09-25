@@ -75,8 +75,10 @@ public sealed class ModelNativePresentationTests
             case "reflection": transform = Matrix4x4.CreateScale(-1, 1, 1); break;
             case "singular": transform = Matrix4x4.CreateScale(0, 1, 1); break;
             case "animation":
-                var animation = new ModelSkeletalAnimation { Name = "moving sprite", Duration = 1 };
-                animation.MatrixTracks.Add(new ModelMatrixTrack(3, [0, 1], [transform, transform], ModelKeyframeInterpolation.StepNext));
+                var animation = new ModelSkeletalAnimation { Name = "changing sprite basis", Duration = 1 };
+                var changedBasis = transform;
+                changedBasis.M33 = 2;
+                animation.MatrixTracks.Add(new ModelMatrixTrack(3, [0, 1], [transform, changedBasis], ModelKeyframeInterpolation.StepNext));
                 document.SkeletalAnimations.Add(animation);
                 break;
         }
@@ -90,6 +92,95 @@ public sealed class ModelNativePresentationTests
         Assert.Null(scene);
         Assert.False(string.IsNullOrWhiteSpace(reason));
     }
+
+    /// <summary>Constant and translating OMT sprite matrices retain exact placement identity and face from the sampled pivot.</summary>
+    /// <param name="distance">Zero keeps the formerly rejected constant track; a positive value moves its pivot.</param>
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(120f)]
+    public void TranslationOnlyMatrixSpriteUsesSampledPivotWithoutChangingSource(float distance)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var document = Fixture();
+        var originalNode = document.Nodes[3];
+        var first = originalNode.Transform;
+        var displacement = new Vector3(distance, distance * 0.25f, -distance * 2);
+        var middle = first;
+        middle.Translation += displacement * 0.5f;
+        var last = first;
+        last.Translation += displacement;
+        float[] times = [0, 0.5f, 1];
+        Matrix4x4[] matrices = [first, middle, last];
+        var originalMatrices = matrices.ToArray();
+        var animation = new ModelSkeletalAnimation { Name = "moving sprite", Duration = 1 };
+        animation.MatrixTracks.Add(new ModelMatrixTrack(3, times, matrices, ModelKeyframeInterpolation.StepNext));
+        document.SkeletalAnimations.Add(animation);
+
+        Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason, token), reason);
+        Assert.Equal(document.SourceIdentity, scene.SourceIdentity);
+        Assert.Equal(5, scene.Nodes.Count);
+        Assert.All(scene.Nodes, static node => Assert.Equal("same", node.Name));
+        Assert.Equal(document.Scenes[0].RootNodeIndices, scene.Scenes[0].RootNodeIndices);
+        var track = Assert.Single(Assert.Single(scene.Animations).MatrixTracks);
+        Assert.Equal(3, track.NodeIndex);
+        Assert.Equal(SceneMatrixInterpolation.NextKey, track.Interpolation);
+        Assert.Equal(times, track.Times);
+        Assert.Equal(originalMatrices, track.Matrices);
+
+        var evaluator = new ScenePoseEvaluator(scene, token);
+        var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, token);
+        var presentation = new ScenePresentationWorkspace(scene, scene.DefaultSceneIndex, token);
+        var camera = NativeModelPreviewAdmission.Frame(NativeModelPreviewAdmission.Measure(scene, token), 1).CreateFrame(1, 1);
+        var instance = Enumerable.Range(0, pose.Instances.Count).Single(index => pose.Instances[index].NodeIndex == 3);
+        Assert.Equal(0, pose.Instances[instance].MeshIndex);
+        Assert.Equal(0, pose.Instances[instance].PrimitiveIndex);
+        Vector3[]? initialPresented = null;
+        float[] samples = [0.25f, 0.75f, 0.25f];
+        foreach (var seconds in samples)
+        {
+            evaluator.EvaluateClip(pose, 0, seconds, token);
+            var expectedPivot = first.Translation + displacement * (seconds < 0.5f ? 0.5f : 1);
+            AssertNear(expectedPivot, pose.WorldMatrices.Span[3].Translation);
+            var posedPositions = pose.GetWorldPositions(instance).ToArray();
+            var posedWorld = pose.WorldMatrices.Span[3];
+            presentation.Update(pose, camera, token);
+
+            Assert.True(presentation.IsVisible(3));
+            Assert.True(presentation.IsBillboard(3));
+            Assert.False(presentation.IsSky(3));
+            AssertNear(expectedPivot, presentation.GetWorldTransform(3).Translation);
+            var yaw = (float)Math.Atan2((double)camera.Pose.Position.X - expectedPivot.X,
+                (double)camera.Pose.Position.Z - expectedPivot.Z);
+            var expectedWorld = Matrix4x4.CreateScale(2, 3, 1) * Matrix4x4.CreateRotationY(yaw) *
+                Matrix4x4.CreateTranslation(expectedPivot);
+            var correction = presentation.GetWorldCorrection(3);
+            var presented = posedPositions.Select(point => Vector3.Transform(point, correction)).ToArray();
+            var sourceVertices = document.Meshes[0].Primitives[0].Vertices;
+            for (var vertex = 0; vertex < sourceVertices.Length; vertex++)
+                AssertNear(Vector3.Transform(sourceVertices[vertex].Position, expectedWorld), presented[vertex]);
+
+            Assert.Equal(posedWorld, pose.WorldMatrices.Span[3]);
+            Assert.Equal(posedPositions, pose.GetWorldPositions(instance).ToArray());
+            if (seconds == 0.25f)
+            {
+                if (initialPresented is null) initialPresented = presented;
+                else Assert.Equal(initialPresented, presented);
+            }
+        }
+
+        Assert.Same(originalNode, document.Nodes[3]);
+        Assert.Equal(first, originalNode.Transform);
+        Assert.Equal(originalMatrices, matrices);
+        Assert.Equal(new[] { 0f, 0.5f, 1f }, times);
+        Assert.Equal(originalMatrices, track.Matrices);
+        Assert.Equal(first, scene.Nodes[3].LocalTransform);
+    }
+
+    /// <summary>Compares translated Float32 geometry without confusing expected rounding with a changed pivot.</summary>
+    /// <param name="expected">The independently computed world-space point.</param>
+    /// <param name="actual">The shared evaluator or camera-corrected point.</param>
+    private static void AssertNear(Vector3 expected, Vector3 actual) =>
+        Assert.InRange(Vector3.Distance(expected, actual), 0, 0.002f);
 
     /// <summary>Inherited sky cannot silently detach a skinned mesh from its unmodified external joint palette.</summary>
     [Fact]

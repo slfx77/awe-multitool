@@ -88,7 +88,8 @@ public sealed class ArchiveCanvasPreviewTests
     {
         using var canvas = new OmtThumbnailFixture();
         var payload = OversizedPayload(canvas.Payload, kind);
-        Assert.True(OmCvDecoder.TryReadInfo(payload, out _));
+        Assert.True(OmCvDecoder.TryReadInfo(payload, out var info));
+        if (kind == "palette") Assert.Equal(257, Assert.IsType<OmtCanvasInfo>(info.Omt).PaletteEntries);
         using var prepared = new WavePcmFileFixture(payload);
         var failure = await Assert.ThrowsAsync<LocalizedPreviewException>(() => AweOperations.PrepareArchivePreviewAsync(
             new ArchivePreviewRequest(prepared.PreparedPath, long.MaxValue), TestContext.Current.CancellationToken));
@@ -166,13 +167,14 @@ public sealed class ArchiveCanvasPreviewTests
         if (kind == "palette")
         {
             const int paletteEntries = 257;
-            const int paletteColorsOffset = 40;
+            // An empty OmString occupies one zero byte, followed immediately by the palette count.
+            const int paletteColorsOffset = 39;
             var bufferOffset = paletteColorsOffset + paletteEntries * 6;
             payload = new byte[bufferOffset + original.Length - 30];
             original.AsSpan(0, 30).CopyTo(payload);
             BinaryPrimitives.WriteInt16BigEndian(payload.AsSpan(28), 1);
             "OmPa"u8.CopyTo(payload.AsSpan(30));
-            BinaryPrimitives.WriteInt32BigEndian(payload.AsSpan(36), paletteEntries);
+            BinaryPrimitives.WriteInt32BigEndian(payload.AsSpan(35), paletteEntries);
             original.AsSpan(30).CopyTo(payload.AsSpan(bufferOffset));
         }
         else

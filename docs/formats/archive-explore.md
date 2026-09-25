@@ -96,11 +96,12 @@ surface plus RGBA output, and at most 256 declared palette entries. These are bo
 admission limits, not a claim that larger parser-readable canvases are malformed. Thumbnail leaves
 are independently capped at 16 MiB stored/decoded bytes and requested cells at 2048 pixels per edge.
 
-InstallShield metadata retains its 16 MiB header limit. Its native reader allocates complete admitted
-stored/decoded arrays; export copying uses a 64 KiB buffer. Cabinet inflation and ordinary synchronous
-image decoding observe cancellation between stages. The cabinet inflater processes the complete
-declared block chain and rejects output beyond the declared decoded length; the historical malformed
-fixture and nine-cabinet sweep below cover that correction.
+InstallShield metadata retains its 16 MiB header limit. Its current entry reader owns an independent
+volume range and buffers at most one 65,535-byte compressed block; export copying uses a 64 KiB buffer.
+Cabinet reads observe cancellation during bounded reads and between blocks. Ordinary synchronous
+image decoding observes cancellation between stages. The inflater processes the complete declared
+block chain and rejects output beyond the declared decoded length. The historical malformed fixture
+and nine-cabinet sweep below cover that size-validation correction at their recorded source.
 
 OMT opens independent seekable payload-range streams with their own handles and cursors. Reads are
 bounded to 64 KiB, without whole-container or whole-record buffering by the source adapter. Source

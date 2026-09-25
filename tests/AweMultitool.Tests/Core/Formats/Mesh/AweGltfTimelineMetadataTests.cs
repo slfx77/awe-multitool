@@ -136,7 +136,7 @@ public sealed class AweGltfTimelineMetadataTests
             new("same", [], transformTracks: [new SceneTransformTrack(0, SceneTransformProperty.Translation,
                 [0, 1], [0, 0, 0, 1, 0, 0])]),
             new("same", [], matrixTracks: [new SceneMatrixTrack(0, [0, 1],
-                [Matrix4x4.Identity, Matrix4x4.CreateTranslation(0, 1, 0)], SceneMatrixInterpolation.StepNext)]),
+                [Matrix4x4.Identity, Matrix4x4.CreateTranslation(0, 1, 0)], SceneMatrixInterpolation.NextKey)]),
             new("same", [new SceneMorphTrack(0, 1, [0, 1], [0, 1])])
         ];
         var document = new ModelDocument("AWE-test", "timeline", [new SceneDefinition("scene", [0])],

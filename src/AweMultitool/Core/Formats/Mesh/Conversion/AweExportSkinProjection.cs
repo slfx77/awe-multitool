@@ -95,6 +95,7 @@ internal static class AweExportSkinProjection
     /// an attachment whose skin requires an absent joint is omitted. Original skeleton-root declarations were
     /// ignored by the old writer, so this export projection records them and lets Shared infer the emitted root.
     /// Standard animation targets use the pinned toolkit's matrix decomposition; matrix-track targets remain raw.
+    /// Retained nodes carry effective sky intent inherited only through their accepted first-visit parent edges.
     /// Source/native admission does not use this policy. Work and auxiliary storage are linear in nodes, edges,
     /// source palettes and animation tracks; geometry, animation arrays and bind matrices remain borrowed.</remarks>
     internal static LegacyModelDocument PrepareLegacyHierarchy(LegacyModelDocument source,
@@ -106,6 +107,7 @@ internal static class AweExportSkinProjection
         const string metadataName = "aweSkinnedHierarchyProjection";
         var extras = SourceExtras(source, metadataName);
         var children = new List<int>[source.Nodes.Count];
+        var effectiveSky = new bool[source.Nodes.Count];
         for (var index = 0; index < children.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -118,7 +120,7 @@ internal static class AweExportSkinProjection
             cancellationToken.ThrowIfCancellationRequested();
             if ((uint)root >= (uint)source.Nodes.Count || !visited.Add(root)) continue;
             roots.Add(root);
-            VisitLegacyHierarchy(source, root, visited, children, cancellationToken);
+            VisitLegacyHierarchy(source, root, visited, children, effectiveSky, cancellationToken);
         }
         if (!visited.SetEquals(retainedNodes))
             throw new ArgumentException("Retained nodes do not match the historical skinned hierarchy.", nameof(retainedNodes));
@@ -233,7 +235,8 @@ internal static class AweExportSkinProjection
                 localTrs = new ModelTrs(transform.Translation, transform.Rotation, transform.Scale);
                 decomposedNodes.Add(index);
             }
-            result.Nodes.Add(CopyHierarchyNode(node, meshIndex, skinIndex, localTrs, children[index], cancellationToken));
+            result.Nodes.Add(CopyHierarchyNode(node, meshIndex, skinIndex, localTrs, children[index],
+                effectiveSky[index], cancellationToken));
         }
         var sourceScenes = new JsonArray();
         for (var index = 0; index < source.Scenes.Count; index++)
@@ -296,15 +299,17 @@ internal static class AweExportSkinProjection
         }
     }
 
-    /// <summary>Retains the first authored parent for each node without recursive call-stack growth.</summary>
+    /// <summary>Retains the first authored parent and its inherited sky intent without recursive call-stack growth.</summary>
     /// <param name="source">Original child edges in authored order.</param>
     /// <param name="root">A valid root already added to the visited set.</param>
     /// <param name="visited">Global first-visit state shared by all roots.</param>
     /// <param name="children">Accepted children for each unchanged source node index.</param>
+    /// <param name="effectiveSky">Receives authored or inherited sky intent only for newly visited nodes.</param>
     /// <param name="cancellationToken">Cancellation observed for every edge.</param>
     private static void VisitLegacyHierarchy(LegacyModelDocument source, int root, HashSet<int> visited,
-        List<int>[] children, CancellationToken cancellationToken)
+        List<int>[] children, bool[] effectiveSky, CancellationToken cancellationToken)
     {
+        effectiveSky[root] = source.Nodes[root].Sky;
         var pending = new Stack<(int Node, int NextChild)>();
         pending.Push((root, 0));
         while (pending.TryPop(out var frame))
@@ -316,6 +321,7 @@ internal static class AweExportSkinProjection
             var child = authored[frame.NextChild];
             if ((uint)child >= (uint)source.Nodes.Count || !visited.Add(child)) continue;
             children[frame.Node].Add(child);
+            effectiveSky[child] = effectiveSky[frame.Node] || source.Nodes[child].Sky;
             pending.Push((child, 0));
         }
     }
@@ -326,16 +332,17 @@ internal static class AweExportSkinProjection
     /// <param name="skinIndex">The compact palette index, or null for a rigid or absent attachment.</param>
     /// <param name="localTrs">Original or toolkit-decomposed local components.</param>
     /// <param name="children">First-visit child edges retaining source identities.</param>
+    /// <param name="effectiveSky">The node's authored sky intent combined with its accepted ancestors.</param>
     /// <param name="cancellationToken">Cancellation observed for each copied child edge.</param>
     /// <returns>An independently owned node sharing unchanged appearance values.</returns>
     private static ModelNode CopyHierarchyNode(ModelNode source, int? meshIndex, int? skinIndex, ModelTrs? localTrs,
-        IReadOnlyList<int> children, CancellationToken cancellationToken)
+        IReadOnlyList<int> children, bool effectiveSky, CancellationToken cancellationToken)
     {
         var result = new ModelNode
         {
             Name = source.Name, MeshIndex = meshIndex, SkinIndex = skinIndex, Transform = source.Transform,
             LegacyExportTransform = source.LegacyExportTransform, LocalTrs = localTrs,
-            Billboard = source.Billboard, Sky = source.Sky, Flipbook = source.Flipbook
+            Billboard = source.Billboard, Sky = effectiveSky, Flipbook = source.Flipbook
         };
         foreach (var child in children)
         {

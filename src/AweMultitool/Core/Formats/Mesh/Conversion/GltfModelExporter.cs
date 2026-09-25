@@ -11,6 +11,7 @@ using SharpGLTF.Memory;
 using SharpGLTF.Scenes;
 using SharpGLTF.Schema2;
 using SharpGLTF.Transforms;
+using SharpGLTF.Validation;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Media.Models;
 using AlphaMode = SharpGLTF.Materials.AlphaMode;
@@ -245,7 +246,10 @@ public static class GltfModelExporter
         }
 
         if (document.Skins.Count > 0)
+        {
+            ValidateLegacySkinnedRestTransforms(document, cancellationToken);
             throw new NotSupportedException("The prepared skinned model requires unsupported shared export semantics.");
+        }
 
         var bakedAlpha = bakeAdditiveAlpha ? new Dictionary<int, byte[]>() : null;
         var scene = new SceneBuilder();
@@ -380,11 +384,11 @@ public static class GltfModelExporter
         foreach (var clip in source.SkeletalAnimations)
         {
             token.ThrowIfCancellationRequested();
-            foreach (var track in clip.MatrixTracks)
+            foreach (var nodeIndex in clip.MatrixTracks.Select(static track => track.NodeIndex))
             {
                 token.ThrowIfCancellationRequested();
-                if (string.IsNullOrWhiteSpace(clip.Name) || (uint)track.NodeIndex >= (uint)source.Nodes.Count ||
-                    source.Nodes[track.NodeIndex].LocalTrs is not null) return true;
+                if (string.IsNullOrWhiteSpace(clip.Name) || (uint)nodeIndex >= (uint)source.Nodes.Count ||
+                    source.Nodes[nodeIndex].LocalTrs is not null) return true;
             }
             foreach (var track in clip.Tracks)
                 foreach (var time in track.Times)
@@ -394,6 +398,33 @@ public static class GltfModelExporter
                 }
         }
         return false;
+    }
+
+    /// <summary>Preserves the retained browser's matrix failures without rebuilding its former skinned graph.</summary>
+    /// <param name="source">The prepared model refused by shared adaptation.</param>
+    /// <param name="token">Cancellation checked while validating reached raw transforms.</param>
+    /// <exception cref="ArgumentException">A reached raw matrix is nonfinite, nonaffine or noninvertible.</exception>
+    /// <exception cref="SharpGLTF.Validation.DataException">A reached raw matrix cannot be decomposed for ordinary glTF.</exception>
+    private static void ValidateLegacySkinnedRestTransforms(LegacyModelDocument source, CancellationToken token)
+    {
+        var reached = ReachedSkinnedNodes(source, token);
+        foreach (var index in reached)
+        {
+            token.ThrowIfCancellationRequested();
+            if (source.Nodes[index].LocalTrs is null)
+                Matrix4x4Factory.GuardMatrix("matrix", source.Nodes[index].Transform,
+                    Matrix4x4Factory.MatrixCheck.WorldTransform);
+        }
+
+        // Node construction used to precede schema validation. Keep that error ordering,
+        // using the toolkit's matrix guard directly without allocating an export graph.
+        var validation = new ValidationResult(null, ValidationMode.Strict).GetContext();
+        foreach (var index in reached)
+        {
+            token.ThrowIfCancellationRequested();
+            if (source.Nodes[index].LocalTrs is null)
+                validation.IsMatrix4x3(("nodes.matrix", index), source.Nodes[index].Transform);
+        }
     }
 
     /// <summary>Finds source node identities visited by the historical skinned root traversal.</summary>

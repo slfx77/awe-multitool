@@ -14,9 +14,11 @@ internal static class AweGltfPresentationMetadata
     /// <param name="source">The unchanged game model from which the shared scene was prepared.</param>
     /// <param name="retainAdditive">Whether preview materials retain native additive blending rather than a baked disk fallback.</param>
     /// <param name="cancellationToken">Cancellation observed for each source node and material.</param>
+    /// <param name="legacyRigidExport">Whether unknown billboard values retain the rigid writer's spherical
+    /// alias. Raw flipbook tags are retained independently of typed native playback admission.</param>
     /// <exception cref="InvalidDataException">Source identities do not match the graph, an effect is unknown, or a reserved tag collides.</exception>
     internal static void Apply(ModelRoot graph, LegacyModelDocument source, bool retainAdditive,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool legacyRigidExport = false)
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(source);
@@ -37,6 +39,7 @@ internal static class AweGltfPresentationMetadata
                 {
                     ModelBillboard.Axial => "axial",
                     ModelBillboard.Spherical => "spherical",
+                    _ when legacyRigidExport => "spherical",
                     _ => throw new InvalidDataException("An unknown AWE billboard cannot be exported to the retained browser.")
                 };
                 Add(extras, "billboard", JsonValue.Create(mode));

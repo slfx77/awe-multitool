@@ -54,21 +54,26 @@ internal static class ModelRigPreparation
     /// <summary>Retains hierarchy, skin identity, transforms and explicitly requested camera-dependent presentation.</summary>
     /// <param name="node">The game builder's indexed node.</param>
     /// <param name="includePresentation">Whether native sky and billboard metadata is retained.</param>
+    /// <param name="legacyRigidExport">Whether retained rigid export uses its spherical fallback for unknown
+    /// billboard modes and preserves invalid flipbooks as raw metadata instead of native playback state.</param>
     /// <returns>An independently owned shared node with the same children and instance binding.</returns>
-    internal static SceneNode Node(ModelNode node, bool includePresentation)
+    internal static SceneNode Node(ModelNode node, bool includePresentation, bool legacyRigidExport = false)
     {
-        var presentation = includePresentation ? Presentation(node) : null;
+        var presentation = includePresentation ? Presentation(node, legacyRigidExport) : null;
+        var extras = legacyRigidExport ? LegacyPresentationExtras(node) : null;
         return node.LocalTrs is { } trs
             ? new SceneNode(node.Name, new SceneTrs(trs.Translation, trs.Rotation, trs.Scale),
-                node.ChildNodeIndices, node.MeshIndex, skinIndex: node.SkinIndex, presentation: presentation)
+                node.ChildNodeIndices, node.MeshIndex, extrasJson: extras, skinIndex: node.SkinIndex, presentation: presentation)
             : new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex, skinIndex: node.SkinIndex,
-                presentation: presentation);
+                extrasJson: extras, presentation: presentation);
     }
 
     /// <summary>Maps only the game's known camera-facing conventions; sky inheritance remains a shared graph responsibility.</summary>
     /// <param name="node">The source node, whose transform and label are retained separately.</param>
+    /// <param name="legacyRigidExport">Whether unknown modes use retained rigid-export fallback and invalid
+    /// flipbooks remain raw metadata. False retains strict native interpretation.</param>
     /// <returns>Immutable typed presentation, or null for an ordinary node.</returns>
-    private static SceneNodePresentation? Presentation(ModelNode node)
+    private static SceneNodePresentation? Presentation(ModelNode node, bool legacyRigidExport)
     {
         if (!node.Sky && node.Billboard is null && node.Flipbook is null) return null;
         var mode = node.Billboard switch
@@ -76,12 +81,42 @@ internal static class ModelRigPreparation
             null => SceneBillboardMode.None,
             ModelBillboard.Axial => SceneBillboardMode.AxialY,
             ModelBillboard.Spherical => SceneBillboardMode.CameraPlane,
+            _ when legacyRigidExport => SceneBillboardMode.CameraPlane,
             _ => throw new InvalidDataException("Unknown source billboard mode.")
         };
-        var flipbook = node.Flipbook is { } frame
+        var flipbook = node.Flipbook is { } frame && (!legacyRigidExport || IsValidFlipbook(frame))
             ? new SceneFlipbookFrame(frame.Group.ToString(CultureInfo.InvariantCulture), frame.Frame, frame.Count, frame.PeriodMs / 1000d)
             : null;
         return new SceneNodePresentation(node.Sky, mode, flipbook);
+    }
+
+    /// <summary>Checks individual frame values without imposing native whole-group or playback-clock admission.</summary>
+    /// <param name="frame">Original prepared frame fields.</param>
+    /// <returns>Whether the immutable frame contract can retain the source values.</returns>
+    private static bool IsValidFlipbook(ModelFlipbook frame) => frame.Count > 0 &&
+        frame.Frame >= 0 && frame.Frame < frame.Count && float.IsFinite(frame.PeriodMs) && frame.PeriodMs > 0;
+
+    /// <summary>Discloses rigid-export fallbacks while retaining exact malformed source timing bits.</summary>
+    /// <param name="node">Unmodified source values corresponding to this output node.</param>
+    /// <returns>Object-shaped compatibility provenance, or null when no fallback was needed.</returns>
+    private static string? LegacyPresentationExtras(ModelNode node)
+    {
+        var projection = new JsonObject { ["version"] = 1 };
+        if (node.Billboard is { } mode && mode is not (ModelBillboard.Axial or ModelBillboard.Spherical))
+            projection["billboard"] = new JsonObject { ["sourceMode"] = (int)mode, ["fallback"] = "spherical" };
+        if (node.Flipbook is { } frame && !IsValidFlipbook(frame))
+            projection["flipbook"] = new JsonObject
+            {
+                ["policy"] = "raw-browser-tag-only",
+                ["group"] = frame.Group,
+                ["frame"] = frame.Frame,
+                ["count"] = frame.Count,
+                ["periodMs"] = new JsonObject
+                {
+                    ["float32Bits"] = BitConverter.SingleToUInt32Bits(frame.PeriodMs).ToString("X8", CultureInfo.InvariantCulture)
+                }
+            };
+        return projection.Count == 1 ? null : new JsonObject { ["aweRigidPresentationProjection"] = projection }.ToJsonString();
     }
 
     /// <summary>Copies every positive influence, merging repeated palette entries instead of pruning them.</summary>

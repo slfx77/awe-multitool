@@ -1,11 +1,10 @@
-using System.Numerics;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using SharpGLTF.Schema2;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
-/// <summary>Validates the pilot against every available ASE parser fixture and the previous native GLB path.</summary>
+/// <summary>Validates shared ASE output directly against every available parser fixture and authored pose domain.</summary>
 public sealed class AseNeutralSceneCorpusTests(TestPaths paths)
 {
     /// <summary>Checks all 254 real files, including every animated pose domain, without inferring names or timing.</summary>
@@ -26,11 +25,6 @@ public sealed class AseNeutralSceneCorpusTests(TestPaths paths)
             var (bytes, drawn) = GltfModelExporter.BuildGlbBytes(document);
             Assert.NotNull(bytes);
             var restored = ModelRoot.ParseGLB(bytes);
-            var native = NativeCopy(document);
-            var (nativeBytes, nativeTriangles) = GltfModelExporter.BuildGlbBytes(native);
-            Assert.NotNull(nativeBytes);
-            var nativeModel = ModelRoot.ParseGLB(nativeBytes);
-            Assert.Equal(nativeTriangles, drawn);
             Assert.Equal(document.TriangleCount, drawn);
             Assert.Equal(document.Nodes.Count, restored.LogicalNodes.Count);
             Assert.Equal(document.Meshes.Count, restored.LogicalMeshes.Count);
@@ -53,28 +47,29 @@ public sealed class AseNeutralSceneCorpusTests(TestPaths paths)
                     .GetMorphSampler();
                 Assert.Equal(track.Times, sampler.GetLinearKeys().Select(static key => key.Key));
                 var sourceMesh = document.Meshes[document.Nodes[track.NodeIndex].MeshIndex!.Value];
-                var nativeNode = Assert.Single(nativeModel.LogicalNodes, node => node.Mesh?.Name == sourceMesh.Name);
                 var sourceTimes = sourceMesh.FrameTimes ?? document.Animation!.FrameTimes;
                 Assert.Equal(sourceTimes.Distinct(), track.Times);
                 Assert.Equal(sourceTimes, restored.LogicalMeshes[document.Nodes[track.NodeIndex].MeshIndex!.Value]
                     .Extras!["aweAsePoseTiming"]!["sourcePoseTimes"]!.AsArray()
                     .Select(static value => value!.GetValue<float>()));
-                if (nativeModel.LogicalAnimations.Count == 0)
-                {
-                    Assert.True(sourceMesh.Primitives.SelectMany(static primitive => primitive.MorphTargets)
-                        .SelectMany(static target => target).All(static delta => delta == Vector3.Zero),
-                        $"{path}: the native writer omitted nonzero deformation.");
-                    continue;
-                }
-                var nativeSampler = nativeModel.LogicalAnimations[0].FindMorphChannel(nativeNode).GetMorphSampler();
+                var targetCount = sourceMesh.Primitives.Max(static primitive => primitive.MorphTargets.Count);
+                var curve = sampler.CreateCurveSampler();
                 for (var key = 0; key < track.Times.Count; key++)
                 {
                     var time = track.Times[key];
-                    Assert.Equal(nativeSampler.CreateCurveSampler().GetPoint(time), sampler.CreateCurveSampler().GetPoint(time));
+                    var expected = SourcePoseWeights(sourceTimes, time, targetCount);
+                    Assert.Equal(expected, curve.GetPoint(time));
                     if (key > 0)
                     {
                         var middle = (time + track.Times[key - 1]) * 0.5f;
-                        Assert.Equal(nativeSampler.CreateCurveSampler().GetPoint(middle), sampler.CreateCurveSampler().GetPoint(middle));
+                        var preceding = SourcePoseWeights(sourceTimes, track.Times[key - 1], targetCount);
+                        var amount = (middle - track.Times[key - 1]) / (time - track.Times[key - 1]);
+                        var interpolated = expected.Select((weight, target) =>
+                            preceding[target] * (1 - amount) + weight * amount).ToArray();
+                        var actual = curve.GetPoint(middle);
+                        // Independent interpolation may differ by float operation order; weights remain in [0, 1].
+                        for (var target = 0; target < targetCount; target++)
+                            Assert.Equal(interpolated[target], actual[target], tolerance: 0.000001f);
                     }
                 }
             }
@@ -87,15 +82,19 @@ public sealed class AseNeutralSceneCorpusTests(TestPaths paths)
         Assert.Equal(73_447, triangles);
     }
 
-    /// <summary>Creates a native-path comparison document sharing stable source objects without modifying them.</summary>
-    private static LegacyModelDocument NativeCopy(LegacyModelDocument source)
+    /// <summary>Derives the exact one-hot pose from authored source order, including the last pose at coincident times.</summary>
+    /// <param name="times">The original base-pose and target timestamps.</param>
+    /// <param name="time">An exact authored timestamp being checked.</param>
+    /// <param name="targetCount">The source target-slot count.</param>
+    /// <returns>Zero base-pose weights or a single unit weight at the last matching source pose.</returns>
+    private static float[] SourcePoseWeights(IReadOnlyList<float> times, float time, int targetCount)
     {
-        var copy = new LegacyModelDocument { Name = source.Name, Animation = source.Animation, TriangleCount = source.TriangleCount };
-        copy.Scenes.AddRange(source.Scenes);
-        copy.Nodes.AddRange(source.Nodes);
-        copy.Meshes.AddRange(source.Meshes);
-        copy.Materials.AddRange(source.Materials);
-        copy.Textures.AddRange(source.Textures);
-        return copy;
+        var pose = -1;
+        for (var index = 0; index < times.Count; index++)
+            if (times[index].Equals(time)) pose = index;
+        Assert.InRange(pose, 0, targetCount);
+        var weights = new float[targetCount];
+        if (pose > 0) weights[pose - 1] = 1;
+        return weights;
     }
 }

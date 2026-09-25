@@ -1,34 +1,19 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using System.Numerics;
-using System.Text.Json.Nodes;
-using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Granny;
-using SharpGLTF.Geometry;
-using SharpGLTF.Geometry.VertexTypes;
-using SharpGLTF.Materials;
-using SharpGLTF.Memory;
-using SharpGLTF.Scenes;
 using SharpGLTF.Schema2;
 using SharpGLTF.Transforms;
 using SharpGLTF.Validation;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Media.Models;
-using AlphaMode = SharpGLTF.Materials.AlphaMode;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
-
-using GltfVertex = VertexBuilder<VertexPositionNormal, VertexColor1Texture1, VertexEmpty>;
-using GltfMesh = MeshBuilder<VertexPositionNormal, VertexColor1Texture1, VertexEmpty>;
 
 /// <summary>
 ///     Builds a glTF 2.0 binary (GLB) from a <see cref="LegacyModelDocument" />.
 /// </summary>
 public static class GltfModelExporter
 {
-    private static readonly MaterialBuilder DefaultMaterial =
-        new MaterialBuilder("default").WithUnlitShader().WithDoubleSide(true);
-
     /// <summary>
     ///     Builds a GLB in memory for this tool's own viewer. Returns <c>(null, 0)</c> when the
     ///     document has no geometry.
@@ -200,7 +185,7 @@ public static class GltfModelExporter
         return false;
     }
 
-    /// <summary>Uses the shared graph writer for admitted source semantics and retains specialized compatibility output.</summary>
+    /// <summary>Prepares supported source semantics and explicit compatibility policies for the shared graph writer.</summary>
     /// <param name="document">The completed source model, which is never mutated.</param>
     /// <param name="intent">The explicit preview or disk policy, including preserved matrix sidecars when required.</param>
     /// <param name="retainBrowserProjection">Whether the retained browser's reduced skin representation is permitted.</param>
@@ -214,23 +199,10 @@ public static class GltfModelExporter
 
         if (retainBrowserProjection || intent != GltfExportIntent.Viewer || document.RequiresLegacyBindExport)
             document = GrannyBindCompatibility.Prepare(document, cancellationToken);
-        var bakeAdditiveAlpha = intent != GltfExportIntent.Viewer;
         if (TryAdaptForSharedExport(document, intent, retainBrowserProjection, out var neutral,
             out var legacyProjection, out var presentationSource, cancellationToken))
-        {
-            var triangles = SceneValidation.CountSceneTriangles(neutral, cancellationToken);
-            if (triangles == 0) return (null, 0);
-            if (legacyProjection)
-                AweExportAnimationClips.ValidateMatrixNames(document, cancellationToken);
-            if (bakeAdditiveAlpha && neutral.Materials.Any(static material => material.AlphaMode == SceneAlphaMode.Additive))
-                neutral = SceneAdditiveInterchange.Prepare(neutral, cancellationToken);
-            var graph = SceneGltfBuilder.Build(neutral, intent, cancellationToken);
-            AweGltfPresentationMetadata.Apply(graph.Model, presentationSource, !bakeAdditiveAlpha, cancellationToken);
-            if (retainBrowserProjection || intent != GltfExportIntent.Viewer || !HasCollidingClipNames(document))
-                AweGltfMatrixMetadata.Apply(graph.Model, cancellationToken);
-            GltfNormalSmoother.SmoothNormals(graph.Model, cancellationToken);
-            return (graph.Model, triangles);
-        }
+            return BuildSharedModel(document, neutral, presentationSource, intent, legacyProjection,
+                retainBrowserProjection, cancellationToken);
 
         if (document.SkeletalAnimations.Any(static clip => clip.TransformBases.Count > 0))
             throw new NotSupportedException("Exact root placement requires the shared scene exporter.");
@@ -251,67 +223,53 @@ public static class GltfModelExporter
             throw new NotSupportedException("The prepared skinned model requires unsupported shared export semantics.");
         }
 
-        var bakedAlpha = bakeAdditiveAlpha ? new Dictionary<int, byte[]>() : null;
-        var scene = new SceneBuilder();
-        var materials = document.Materials
-            .Select(m => BuildMaterial(m, document.Textures, bakedAlpha))
-            .ToArray();
-
-        var totalTriangles = 0;
-
-        var roots = document.Scenes.Count > 0
-            ? document.Scenes.SelectMany(static s => s.RootNodeIndices).ToArray()
-            : [.. Enumerable.Range(0, document.Nodes.Count)];
-
-        var visited = new HashSet<int>();
-        var meshCache = new Dictionary<int, GltfMesh?>();
-        foreach (var rootIndex in roots)
-        {
-            totalTriangles += AddNodeRecursive(
-                scene, document, materials, rootIndex, Matrix4x4.Identity, visited, meshCache);
-        }
-
-        if (totalTriangles == 0)
-        {
-            return (null, 0);
-        }
-
-        var model = scene.ToGltf2();
-        AddMorphAnimation(model, document);
-        PreserveSourceExtras(model, document, cancellationToken);
-        GltfNormalSmoother.SmoothNormals(model, cancellationToken);
-        return (model, totalTriangles);
+        if (!AweRigidExportProjection.TryPrepare(document, out var rigid, cancellationToken, legacyRigidPolicy: true))
+            throw new NotSupportedException("The prepared rigid model cannot retain its world placements.");
+        if (rigid.Meshes.Count == 0) return (null, 0);
+        rigid = AweExportAttributeDefaults.Prepare(rigid, cancellationToken);
+        rigid = AweExportGeometry.Prepare(rigid, cancellationToken, retainOnlyReachable: true);
+        if (!ModelNeutralSceneAdapter.TryAdaptForExport(rigid, false, out neutral, out var reason, cancellationToken,
+            retainLegacyClipOrder: true, discloseNativeLimitations: true, morphClockSource: document,
+            legacyRigidExport: true))
+            throw new InvalidDataException(reason ?? "The prepared rigid model has unsupported export semantics.");
+        return BuildSharedModel(document, neutral, rigid, intent, false, retainBrowserProjection,
+            cancellationToken, legacyRigidExport: true);
     }
 
-    /// <summary>Retains explicit source and compatibility provenance when an unadapted model uses the existing writer.</summary>
-    /// <param name="model">The generated graph, or null when the source has no exportable geometry.</param>
-    /// <param name="document">The model carrying optional object-shaped source metadata.</param>
-    /// <param name="cancellationToken">Cancellation checked before parsing and for each copied property.</param>
-    /// <exception cref="InvalidDataException">Metadata is not object-shaped or collides with generated metadata.</exception>
-    private static void PreserveSourceExtras(ModelRoot? model, LegacyModelDocument document, CancellationToken cancellationToken)
+    /// <summary>Constructs every admitted graph through the shared writer and adds existing application aliases.</summary>
+    /// <param name="source">The original prepared document supplying validation and clip-name policy.</param>
+    /// <param name="scene">The complete shared export snapshot.</param>
+    /// <param name="presentationSource">The source-indexed projected nodes and materials supplying browser aliases.</param>
+    /// <param name="intent">Viewer, interchange or explicit matrix-sidecar output policy.</param>
+    /// <param name="legacyProjection">Whether skinned output retains the toolkit's matrix-name validation.</param>
+    /// <param name="retainBrowserProjection">Whether the retained browser requires reduced compatibility behavior.</param>
+    /// <param name="cancellationToken">Cancellation during counting, preparation and shared graph construction.</param>
+    /// <param name="legacyRigidExport">Whether raw rigid presentation tags retain historical custom values.</param>
+    /// <returns>The shared graph and instance triangle count, or no graph without drawable geometry.</returns>
+    private static (ModelRoot? Model, int Triangles) BuildSharedModel(LegacyModelDocument source,
+        ModelDocument scene, LegacyModelDocument presentationSource, GltfExportIntent intent, bool legacyProjection,
+        bool retainBrowserProjection, CancellationToken cancellationToken, bool legacyRigidExport = false)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (model is null || document.ExtrasJson is not { } json) return;
-        var source = JsonNode.Parse(json) as JsonObject
-            ?? throw new InvalidDataException("Model source metadata must be an object.");
-        if (model.Extras is not null && model.Extras is not JsonObject)
-            throw new InvalidDataException("Generated model metadata must be an object.");
-        var extras = model.Extras as JsonObject ?? new JsonObject();
-        foreach (var property in source)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (extras.ContainsKey(property.Key))
-                throw new InvalidDataException($"Source metadata collides with generated '{property.Key}' metadata.");
-            extras.Add(property.Key, property.Value?.DeepClone());
-        }
-        model.Extras = extras;
+        var triangles = SceneValidation.CountSceneTriangles(scene, cancellationToken);
+        if (triangles == 0) return (null, 0);
+        if (legacyProjection) AweExportAnimationClips.ValidateMatrixNames(source, cancellationToken);
+        var bakeAdditiveAlpha = intent != GltfExportIntent.Viewer;
+        if (bakeAdditiveAlpha && scene.Materials.Any(static material => material.AlphaMode == SceneAlphaMode.Additive))
+            scene = SceneAdditiveInterchange.Prepare(scene, cancellationToken);
+        var graph = SceneGltfBuilder.Build(scene, intent, cancellationToken);
+        AweGltfPresentationMetadata.Apply(graph.Model, presentationSource, !bakeAdditiveAlpha,
+            cancellationToken, legacyRigidExport);
+        if (retainBrowserProjection || intent != GltfExportIntent.Viewer || !HasCollidingClipNames(source))
+            AweGltfMatrixMetadata.Apply(graph.Model, cancellationToken);
+        GltfNormalSmoother.SmoothNormals(graph.Model, cancellationToken);
+        return (graph.Model, triangles);
     }
 
-    /// <summary>Admits ASE, OMT and Granny output while retaining compatibility paths for unadapted geometry and animation semantics.</summary>
+    /// <summary>Admits ASE, OMT, Granny and prepared skinned output before optional rigid compatibility projection.</summary>
     /// <param name="document">The existing game model and its explicit producer.</param>
     /// <param name="intent">Whether the output serves the retained viewer or ordinary interchange consumers.</param>
     /// <param name="retainBrowserProjection">Whether complete bindings use the retained browser's explicit four-slot projection.</param>
-    /// <param name="scene">The immutable shared scene, or null when compatibility output remains required.</param>
+    /// <param name="scene">The immutable shared scene, or null when explicit compatibility preparation is still required.</param>
     /// <param name="legacyProjection">Whether successful output retains the toolkit's historical skin and animation policies.</param>
     /// <param name="presentationSource">The projected source-indexed hierarchy whose compatibility tags match the exported placements.</param>
     /// <param name="cancellationToken">Cancellation checked before admission and while copying the source.</param>
@@ -652,364 +610,4 @@ public static class GltfModelExporter
                float.IsFinite(value.M43) && float.IsFinite(value.M44);
     }
 
-    /// <summary>
-    ///     Walks the node tree, accumulating world transforms. The IR hierarchy is flattened: each
-    ///     mesh-bearing node is added to the scene with its composed world matrix rather than being
-    ///     reproduced as a glTF node tree.
-    /// </summary>
-    private static int AddNodeRecursive(
-        SceneBuilder scene, LegacyModelDocument document, IReadOnlyList<MaterialBuilder> materials,
-        int nodeIndex, Matrix4x4 parentTransform, HashSet<int> visited,
-        Dictionary<int, GltfMesh?> meshCache, bool sky = false)
-    {
-        if ((uint)nodeIndex >= (uint)document.Nodes.Count || !visited.Add(nodeIndex))
-        {
-            return 0;
-        }
-
-        var node = document.Nodes[nodeIndex];
-        var worldTransform = node.Transform * parentTransform;
-        var totalTriangles = 0;
-        // The tree is flattened at export, so an inherited flag has to ride down to the
-        // mesh-bearing nodes that survive.
-        sky |= node.Sky;
-
-        if (node.MeshIndex is { } meshIndex && (uint)meshIndex < (uint)document.Meshes.Count)
-        {
-            var (mesh, triangles) = GetOrBuildMesh(document, materials, meshIndex, meshCache);
-            if (mesh is not null)
-            {
-                // Instances are placed through a NodeBuilder rather than a bare matrix because only
-                // the node carries a writable name and extras.
-                var instanceNode = new NodeBuilder(node.Name) { LocalMatrix = worldTransform };
-                if (BuildExtras(node, sky) is { } extras)
-                {
-                    instanceNode.Extras = extras;
-                }
-
-                scene.AddRigidMesh(mesh, instanceNode);
-                totalTriangles += triangles;
-            }
-        }
-
-        foreach (var childIndex in node.ChildNodeIndices)
-        {
-            totalTriangles += AddNodeRecursive(
-                scene, document, materials, childIndex, worldTransform, visited, meshCache, sky);
-        }
-
-        return totalTriangles;
-    }
-
-    /// <summary>
-    ///     The node's runtime intent as glTF <c>extras</c>, or <see langword="null" /> when it has none.
-    /// </summary>
-    /// <remarks>
-    ///     glTF cannot express "face the camera", "surround the camera" or "cycle these frames", so the
-    ///     intent rides along as node extras and arrives in three.js as <c>userData</c>. A flipbook
-    ///     frame travels as one compact string, <c>"group:frame:count:periodMs"</c> — the viewer
-    ///     reassembles the groups; any other importer sees a stack of quads.
-    /// </remarks>
-    private static JsonObject? BuildExtras(ModelNode node, bool sky)
-    {
-        if (node.Billboard is null && !sky && node.Flipbook is null)
-        {
-            return null;
-        }
-
-        var extras = new JsonObject();
-        if (node.Billboard is { } kind)
-        {
-            extras["billboard"] = kind == ModelBillboard.Axial ? "axial" : "spherical";
-        }
-
-        if (sky)
-        {
-            extras["sky"] = true;
-        }
-
-        if (node.Flipbook is { } flipbook)
-        {
-            extras["flipbook"] = string.Create(
-                CultureInfo.InvariantCulture,
-                $"{flipbook.Group}:{flipbook.Frame}:{flipbook.Count}:{flipbook.PeriodMs}");
-        }
-
-        return extras;
-    }
-
-    /// <summary>
-    ///     Builds each mesh once and reuses the builder for every node that references it.
-    /// </summary>
-    /// <remarks>
-    ///     SharpGLTF keys instancing on the mesh builder instance, so reusing one emits a single glTF
-    ///     mesh with several nodes pointing at it. Rebuilding per node would duplicate the geometry —
-    ///     which matters as soon as a level places hundreds of copies of the same sprite quad.
-    /// </remarks>
-    private static (GltfMesh? Mesh, int Triangles) GetOrBuildMesh(
-        LegacyModelDocument document, IReadOnlyList<MaterialBuilder> materials,
-        int meshIndex, Dictionary<int, GltfMesh?> cache)
-    {
-        if (cache.TryGetValue(meshIndex, out var cached))
-        {
-            return (cached, cached is null ? 0 : CountTriangles(document.Meshes[meshIndex]));
-        }
-
-        var modelMesh = document.Meshes[meshIndex];
-        var mesh = new GltfMesh(modelMesh.Name);
-        var totalTriangles = 0;
-
-        foreach (var primitive in modelMesh.Primitives)
-        {
-            var builder = mesh.UsePrimitive(ResolveMaterial(primitive, materials));
-            totalTriangles += AddTriangles(builder, primitive);
-            AddMorphTargets(mesh, primitive);
-        }
-
-        var result = totalTriangles == 0 ? null : mesh;
-        cache[meshIndex] = result;
-        return (result, totalTriangles);
-    }
-
-    /// <summary>
-    ///     Adds a primitive's animation poses as glTF morph targets.
-    /// </summary>
-    /// <remarks>
-    ///     SharpGLTF keys a target's deltas by the rest-pose vertex rather than by index, so every
-    ///     duplicated corner sharing a position moves together. That is what the source intends —
-    ///     duplicated corners all came from one Max vertex — with the single caveat that two distinct
-    ///     vertices sitting at exactly the same rest position would be welded for animation purposes.
-    /// </remarks>
-    private static void AddMorphTargets(GltfMesh mesh, ModelPrimitive primitive)
-    {
-        for (var target = 0; target < primitive.MorphTargets.Count; target++)
-        {
-            var deltas = primitive.MorphTargets[target];
-            var builder = mesh.UseMorphTarget(target);
-
-
-            for (var v = 0; v < primitive.Vertices.Length && v < deltas.Length; v++)
-            {
-                // Vertex 0 is always written, even when it does not move: a target with no entries
-                // at all is dropped on export, which would leave the weight track addressing more
-                // targets than the mesh has. A pose identical to the rest pose is legitimate — an
-                // animation that returns to where it started has one.
-                if (v > 0 && deltas[v].LengthSquared() < 1e-12f)
-                {
-                    continue;
-                }
-
-                var vertex = primitive.Vertices[v];
-                builder.SetVertexDelta(
-                    new VertexPositionNormal(vertex.Position, vertex.Normal),
-                    new VertexGeometryDelta(deltas[v], Vector3.Zero, Vector3.Zero));
-            }
-        }
-    }
-
-    /// <summary>
-    ///     Drives the morph weights so the poses play back in order, each held for its own keyframe.
-    /// </summary>
-    /// <remarks>
-    ///     Applied to the finished model rather than through the scene builder, because only here is the
-    ///     exported target count knowable — the weight track has to be exactly as wide as the mesh's
-    ///     morph targets, and a builder-side count can disagree with what conversion produced.
-    /// </remarks>
-    private static void AddMorphAnimation(ModelRoot model, LegacyModelDocument document)
-    {
-        // A level carries no document-wide clip — each merged prop brings its own times — so the
-        // track is created whenever anything in the scene has morph targets to drive.
-        var name = document.Animation?.Name ?? "idle";
-        var shared = document.Animation?.FrameTimes;
-
-        // glTF meshes are emitted in document order, so a node's mesh name identifies the source
-        // mesh whose times apply.
-        var timesByMeshName = document.Meshes
-            .Where(static mesh => mesh.FrameTimes is { Count: > 0 })
-            .GroupBy(static mesh => mesh.Name, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.First().FrameTimes!, StringComparer.Ordinal);
-
-        Animation? track = null;
-
-        foreach (var node in model.LogicalNodes)
-        {
-            var targets = node.Mesh?.Primitives.Max(static p => p.MorphTargetsCount) ?? 0;
-            if (targets == 0)
-            {
-                continue;
-            }
-
-            var times = node.Mesh?.Name is { } meshName &&
-                        timesByMeshName.TryGetValue(meshName, out var own)
-                ? own
-                : shared;
-
-            var keyframes = new Dictionary<float, ArraySegment<float>>();
-            for (var pose = 0; pose <= targets; pose++)
-            {
-                var time = times is not null && pose < times.Count ? times[pose] : pose / 30f;
-
-                // Pose 0 is the base mesh, so its keyframe is every weight at zero.
-                var weights = new float[targets];
-                if (pose > 0)
-                {
-                    weights[pose - 1] = 1f;
-                }
-
-                keyframes[time] = new ArraySegment<float>(weights);
-            }
-
-            track ??= model.CreateAnimation(name);
-            track.CreateMorphChannel(node, keyframes, targets, true);
-        }
-    }
-
-    /// <summary>
-    ///     Triangles a mesh contributes on a repeat instancing, counted the same way
-    ///     <see cref="AddTriangles" /> does: indices addressing a vertex that does not exist are dropped.
-    /// </summary>
-    private static int CountTriangles(ModelMesh modelMesh)
-    {
-        var triangles = 0;
-        foreach (var primitive in modelMesh.Primitives)
-        {
-            for (var i = 0; i + 2 < primitive.Indices.Length; i += 3)
-            {
-                if (IsInRange(primitive, i) && IsInRange(primitive, i + 1) && IsInRange(primitive, i + 2))
-                {
-                    triangles++;
-                }
-            }
-        }
-
-        return triangles;
-
-        static bool IsInRange(ModelPrimitive primitive, int i)
-        {
-            return (uint)primitive.Indices[i] < (uint)primitive.Vertices.Length;
-        }
-    }
-
-    private static int AddTriangles(
-        PrimitiveBuilder<MaterialBuilder, VertexPositionNormal, VertexColor1Texture1, VertexEmpty> builder,
-        ModelPrimitive primitive)
-    {
-        if (primitive.Indices.Length % 3 != 0)
-        {
-            throw new InvalidDataException(
-                $"Mesh primitive '{primitive.Name}' has {primitive.Indices.Length} indices; " +
-                "triangle indices must come in complete triples.");
-        }
-
-        var triangles = 0;
-        for (var i = 0; i + 2 < primitive.Indices.Length; i += 3)
-        {
-            var ia = primitive.Indices[i];
-            var ib = primitive.Indices[i + 1];
-            var ic = primitive.Indices[i + 2];
-
-            // Shipped art occasionally contains stale indices, so a single out-of-range value drops
-            // its own triangle rather than failing the whole mesh.
-            if ((uint)ia >= (uint)primitive.Vertices.Length ||
-                (uint)ib >= (uint)primitive.Vertices.Length ||
-                (uint)ic >= (uint)primitive.Vertices.Length)
-            {
-                continue;
-            }
-
-            builder.AddTriangle(
-                MakeVertex(primitive.Vertices[ia]),
-                MakeVertex(primitive.Vertices[ib]),
-                MakeVertex(primitive.Vertices[ic]));
-            triangles++;
-        }
-
-        return triangles;
-    }
-
-    private static GltfVertex MakeVertex(ModelVertex vertex)
-    {
-        return new GltfVertex(
-            new VertexPositionNormal(vertex.Position, vertex.Normal),
-            new VertexColor1Texture1(vertex.Color, vertex.TexCoord));
-    }
-
-    private static MaterialBuilder ResolveMaterial(ModelPrimitive primitive, IReadOnlyList<MaterialBuilder> materials)
-    {
-        return primitive.MaterialIndex >= 0 && primitive.MaterialIndex < materials.Count
-            ? materials[primitive.MaterialIndex]
-            : DefaultMaterial;
-    }
-
-    private static MaterialBuilder BuildMaterial(
-        RenderMaterial material,
-        List<ModelTexture> textures,
-        Dictionary<int, byte[]>? bakedAlpha)
-    {
-        var builder = new MaterialBuilder(material.Name)
-            .WithBaseColor(material.BaseColor)
-            .WithDoubleSide(material.DoubleSided);
-
-        if (material.Unlit)
-        {
-            builder.WithUnlitShader();
-        }
-        else
-        {
-            // glTF defaults metallicFactor to 1.0, which renders these fixed-function surfaces as
-            // rough metal — glossy in ways the original engine never was.
-            builder.WithMetallicRoughness(0f, 1f);
-        }
-
-        // Baking replaces the image, so it has to happen before the channel is set.
-        var baking = bakedAlpha is not null && material.AlphaMode == ModelAlphaMode.Add;
-
-        if (material.TextureIndex is { } textureIndex &&
-            (uint)textureIndex < (uint)textures.Count &&
-            textures[textureIndex].PngBytes is { Length: > 0 } pngBytes)
-        {
-            if (baking)
-            {
-                // Cached per texture: one effect's art is shared by every instance of its class.
-                if (!bakedAlpha!.TryGetValue(textureIndex, out var baked))
-                {
-                    baked = ImageWriter.BakeBrightnessIntoAlpha(pngBytes);
-                    bakedAlpha[textureIndex] = baked;
-                }
-
-                pngBytes = baked;
-            }
-
-            builder.WithChannelImage(KnownChannel.BaseColor, new MemoryImage(pngBytes));
-
-            // The sampler is set through a re-fetched channel handle, after the image.
-            var wrap = material.RepeatTexture ? TextureWrapMode.REPEAT : TextureWrapMode.CLAMP_TO_EDGE;
-            builder.GetChannel(KnownChannel.BaseColor)!.Texture.WithSampler(wrap, wrap);
-        }
-
-        switch (material.AlphaMode)
-        {
-            case ModelAlphaMode.Mask:
-                builder.WithAlpha(AlphaMode.MASK, material.AlphaCutoff);
-                break;
-            case ModelAlphaMode.Blend:
-                builder.WithAlpha(AlphaMode.BLEND);
-                break;
-            case ModelAlphaMode.Add:
-                builder.WithAlpha(AlphaMode.BLEND);
-
-                // Two ways to say the same thing, for two audiences. In the file the transparency
-                // is baked into the image, so any glTF viewer shows a translucent effect. In
-                // memory the image is untouched and the tag tells this tool's viewer to blend
-                // additively, which is what the game does.
-                if (!baking)
-                {
-                    builder.Extras = new JsonObject { ["blend"] = "add" };
-                }
-
-                break;
-        }
-
-        return builder;
-    }
 }

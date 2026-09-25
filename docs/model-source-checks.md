@@ -1,6 +1,6 @@
 # Model source checks
 
-The native Models source-check workflow uses the same Shared inspection operation
+Models > Source checks uses the same Shared inspection operation
 as the portable commands. Choose an assessment for the focused original model;
 checked batch exports and successful preview preparation are independent.
 
@@ -29,7 +29,28 @@ Selection/source replacement cancels obsolete read-only checks and rejects their
 late results. Cleanup completes independently of cancellation before the input
 lease retires. Export jobs keep their separate lifetime and confirmed-write counts.
 
-Implementation is in progress. Focused presentation/ownership tests and locked
-portable/Windows Release builds are required before recording this increment as
-verified. Actual native interaction, keyboard/localization, source replacement,
-cancellation and broader application/rendering acceptance remain open.
+Implemented at AWE `8a0f2a8`, with native-only analyzer cleanup at `8be1f51`,
+pinning canonical Shared `9aefa5d3112c469d885a2f9b9a6b822c50418027`.
+Shared owns the paged presentation and native control; AWE supplies original-source
+interpretation and its existing window/selection lifetime. The main checkout
+contains this integration; no source was edited inside the submodule.
+
+Verified September 25, 2026:
+
+- Shared Core Release and 25 presentation/structured-document tests pass at `9aefa5d`.
+- AWE portable Release and 32 inspection/validation/fidelity and CLI cases pass
+  at `8a0f2a8`, including retrying failed cleanup after selection cancellation.
+- Windows GUI Release passes at `8be1f51`, with 13 existing warnings and no
+  errors or new source diagnostics. The portable build has 47 warnings: the prior
+  25 plus 17 imported SharpGLTF and five pre-existing Shared generator warnings
+  re-emitted when adopting the new pin. NuGet vulnerability data was unavailable.
+
+Receipts are in canonical Shared `TestOutput/archive-waveform-20260914/`:
+`NativeChecksCoreBuild02`, `NativeChecksCoreTests01`, `NativeChecksAwtBuild01`,
+`NativeChecksAwtTests01`, and `NativeChecksWindowsBuild02`. Checks used locked
+restore, isolated one-node compilation and the default 4 GiB admission threshold.
+The earlier builds preserve the subsequently corrected test/UI analyzer findings.
+
+Actual native interaction, keyboard/localization, source replacement, cancellation
+and broader application/rendering acceptance remain open. Builds and portable
+tests do not establish those interaction results or complete migration readiness.

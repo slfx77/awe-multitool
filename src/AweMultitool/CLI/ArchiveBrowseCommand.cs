@@ -7,16 +7,16 @@ using Slfx77.Multitool.Core.Operations;
 
 namespace AweMultitool.CLI;
 
-/// <summary>Catalogs cabinet records and exports explicitly selected original payloads as structured JSON.</summary>
+/// <summary>Catalogs archive records and exports explicitly selected original payloads as structured JSON.</summary>
 public static class ArchiveBrowseCommand
 {
     /// <summary>Registers exact record selection; the existing archive extraction verb is unchanged.</summary>
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "InstallShield DATA1.HDR or DATA1.CAB (versions 5 and 7 verified)" };
+        var input = new Argument<string>("input") { Description = "InstallShield DATA1.HDR/DATA1.CAB (versions 5 and 7) or OMT version 2 container" };
         var entries = new Option<string[]>("--entry") { Description = "Exact record identity from the catalog; repeat for multiple records", AllowMultipleArgumentsPerToken = true };
         var output = new Option<string?>("-o", "--output") { Description = "Export selected originals below this directory; existing files are refused" };
-        var command = new Command("archive-browse", "Browse InstallShield archive records and export explicit identities as JSON");
+        var command = new Command("archive-browse", "Browse cabinet or OMT archive records and export explicit identities as JSON");
         command.Arguments.Add(input);
         command.Options.Add(entries);
         command.Options.Add(output);
@@ -26,7 +26,7 @@ public static class ArchiveBrowseCommand
     }
 
     /// <summary>Validates all requested identities before writes and reports each export failure independently.</summary>
-    /// <param name="input">The cabinet header or payload path used to open one directly owned source.</param>
+    /// <param name="input">The archive header or payload path used to open one directly owned source.</param>
     /// <param name="identities">Exact record identities; duplicates select once and catalog order determines export order.</param>
     /// <param name="output">The captured export root, or null to report only the selected catalog.</param>
     /// <param name="standardOutput">Receives the unchanged catalog/export JSON after the complete batch.</param>
@@ -44,12 +44,14 @@ public static class ArchiveBrowseCommand
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await using var source = new InstallShieldAssetSource(input);
+            await using var source = ArchiveAssetSources.Open(input, cancellationToken);
             var requested = identities.ToHashSet(StringComparer.Ordinal);
             var rows = source.Catalog.Where(entry => requested.Count == 0 || requested.Contains(entry.Reference.Path)).ToArray();
             if (requested.Count > 0 && rows.Length != requested.Count)
             {
-                await standardError.WriteLineAsync("At least one --entry identity is absent from this cabinet. Use exact records/00000000 identifiers.");
+                await standardError.WriteLineAsync(source.Kind == ArchiveSourceKind.InstallShield
+                    ? "At least one --entry identity is absent from this cabinet. Use exact records/00000000 identifiers."
+                    : "At least one --entry identity is absent from this OMT. Use exact records/00000000 identifiers.");
                 return 2;
             }
             var json = ToJson(source, rows);
@@ -57,8 +59,8 @@ public static class ArchiveBrowseCommand
             var failed = false;
             if (output is not null)
             {
-                var request = new SequentialOperationRequest<CabinetExportItemRequest, CabinetExportItemResult>(
-                    rows.Select(entry => new CabinetExportItemRequest(source, entry.Reference, output)));
+                var request = new SequentialOperationRequest<ArchiveExportItemRequest, ArchiveExportItemResult>(
+                    rows.Select(entry => new ArchiveExportItemRequest(source, entry.Reference, output)));
                 var results = await AweOperations.ExportOriginalBatchAsync(request, cancellationToken);
                 foreach (var item in results)
                 {
@@ -89,28 +91,51 @@ public static class ArchiveBrowseCommand
     }
 
     /// <summary>Uses primitive JSON nodes so trimmed portable publishing preserves all record metadata.</summary>
-    internal static JsonObject ToJson(InstallShieldAssetSource source, IReadOnlyList<CabinetCatalogEntry> entries)
+    internal static JsonObject ToJson(IArchiveAssetSource source, IReadOnlyList<ArchiveCatalogEntry> entries)
     {
         var rows = new JsonArray();
         foreach (var entry in entries)
-            rows.Add(new JsonObject
+        {
+            var row = new JsonObject
             {
                 ["id"] = entry.Reference.Path, ["index"] = entry.Index, ["originalPath"] = entry.OriginalPath,
                 ["bytes"] = entry.Length, ["storedBytes"] = entry.StoredLength, ["volume"] = entry.Volume,
                 ["offset"] = entry.Offset, ["compressed"] = entry.IsCompressed, ["exportPath"] = entry.ExportPath,
                 ["conflictingPath"] = entry.HasConflictingPath, ["withinReadLimit"] = entry.CanRead
-            });
-        return new JsonObject
+            };
+            if (entry.OmtEntry is { } omt)
+            {
+                row["chunkType"] = omt.Type;
+                row["chunkId"] = omt.Id;
+                row["rawName"] = omt.Name;
+                row["typeOrdinal"] = omt.TypeOrdinal;
+                row["indexWithinType"] = omt.IndexWithinType;
+                row.Remove("volume");
+            }
+            rows.Add(row);
+        }
+        var result = new JsonObject
         {
-            ["schemaVersion"] = 1, ["sourceId"] = source.Id, ["headerPath"] = source.HeaderPath,
-            ["headerSha256"] = source.HeaderSha256, ["majorVersion"] = source.MajorVersion,
+            ["schemaVersion"] = 1, ["sourceId"] = source.Id, ["headerPath"] = source.SourcePath,
+            ["headerSha256"] = source.CatalogFingerprint, ["majorVersion"] = source.FormatVersion,
             ["totalEntries"] = source.Catalog.Count, ["entries"] = rows,
             ["capabilities"] = new JsonObject
             {
-                ["catalog"] = true, ["selectedRawExport"] = true, ["maximumEntryBytes"] = InstallShieldAssetSource.MaximumEntryBytes,
+                ["catalog"] = true, ["selectedRawExport"] = true, ["maximumEntryBytes"] = ArchiveCatalogEntry.MaximumEntryBytes,
                 ["nestedArchiveBrowsing"] = false, ["spanningPayloads"] = false, ["obfuscatedPayloads"] = false,
                 ["nativeCompanionPreviews"] = false, ["cancellation"] = "Before and after each bounded native decode, and during output copying."
             }
         };
+        if (source.Kind == ArchiveSourceKind.Omt)
+        {
+            result.Remove("headerPath");
+            result.Remove("headerSha256");
+            result.Remove("majorVersion");
+            result["sourcePath"] = source.SourcePath;
+            result["catalogSha256"] = source.CatalogFingerprint;
+            result["formatVersion"] = source.FormatVersion;
+            result["format"] = "omt";
+        }
+        return result;
     }
 }

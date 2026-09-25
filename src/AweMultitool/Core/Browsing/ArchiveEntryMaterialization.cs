@@ -4,12 +4,12 @@ using Slfx77.Multitool.Core.Playback;
 namespace AweMultitool.Core.Browsing;
 
 /// <summary>Owns one temporary original entry for existing filename-based preview decoders.</summary>
-public sealed class CabinetEntryMaterialization : IAsyncDisposable
+public sealed class ArchiveEntryMaterialization : IAsyncDisposable
 {
     private readonly PreparedMediaFile _file;
 
     /// <summary>Captures the exact owned paths after materialization succeeds.</summary>
-    private CabinetEntryMaterialization(PreparedMediaFile file)
+    private ArchiveEntryMaterialization(PreparedMediaFile file)
     {
         _file = file;
     }
@@ -18,17 +18,17 @@ public sealed class CabinetEntryMaterialization : IAsyncDisposable
     public string FilePath => _file.FilePath;
 
     /// <summary>Copies one exact entry through shared bounded preparation while the caller retains its source lease.</summary>
-    /// <param name="source">The original cabinet retained until copying and source verification finish.</param>
+    /// <param name="source">The original archive retained until copying and source verification finish.</param>
     /// <param name="reference">The exact catalog record; duplicate original paths remain separate identities.</param>
     /// <param name="cancellationToken">Cancels source decoding and exact-length preparation.</param>
     /// <returns>An owner of only the complete prepared file and its private directory.</returns>
-    public static async Task<CabinetEntryMaterialization> CreateAsync(InstallShieldAssetSource source,
+    public static async Task<ArchiveEntryMaterialization> CreateAsync(IArchiveAssetSource source,
         AssetReference reference, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
         var entry = source.GetEntry(reference);
-        var extension = SafeExtension(Path.GetExtension(entry.OriginalPath));
+        var extension = SafeExtension(Path.GetExtension(entry.ExportPath));
         PreparedMediaFile? file = null;
         try
         {
@@ -36,13 +36,13 @@ public sealed class CabinetEntryMaterialization : IAsyncDisposable
                 file = await PreparedMediaFile.CreateAsync(input, extension, entry.Length,
                     cancellationToken: cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            return new CabinetEntryMaterialization(file);
+            return new ArchiveEntryMaterialization(file);
         }
         catch (Exception failure)
         {
             if (file is not null)
                 try { await file.DisposeAsync().ConfigureAwait(false); }
-                catch (Exception cleanupFailure) { failure.Data["CabinetEntryMaterialization.CleanupFailure"] = cleanupFailure; }
+                catch (Exception cleanupFailure) { failure.Data["ArchiveEntryMaterialization.CleanupFailure"] = cleanupFailure; }
             throw;
         }
     }

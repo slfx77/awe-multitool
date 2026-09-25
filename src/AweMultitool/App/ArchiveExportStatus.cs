@@ -11,7 +11,7 @@ internal static class ArchiveExportStatus
     /// <summary>Captures the original cabinet label independently of later source navigation.</summary>
     /// <param name="sourceName">The display name of the source retained by the admitted job.</param>
     /// <returns>Pure display formatters; processing and native lifetime remain shared.</returns>
-    internal static ExportStatusText<CabinetExportItemRequest, CabinetExportItemResult> Create(string sourceName) => new(
+    internal static ExportStatusText<ArchiveExportItemRequest, ArchiveExportItemResult> Create(string sourceName) => new(
         planned => DocumentText.Resource("Archive.ExportProgress", sourceName, 0, planned, 0),
         progress => DocumentText.Resource("Archive.ExportProgress", sourceName, progress.WrittenCount,
             progress.PlannedCount, progress.ConfirmedCount - progress.WrittenCount),
@@ -23,7 +23,7 @@ internal static class ArchiveExportStatus
     /// <param name="planned">The original checked occurrence count.</param>
     /// <returns>A live-localized terminal caption, or the original execution/retirement error text.</returns>
     private static DocumentText Terminal(string sourceName,
-        OperationJobResult<CabinetExportItemRequest, CabinetExportItemResult> result, int planned)
+        OperationJobResult<ArchiveExportItemRequest, ArchiveExportItemResult> result, int planned)
     {
         var error = result.ExecutionFailure ?? result.CancellationFailure ?? result.CleanupFailure;
         if (error is not null && result.Outcome == OperationJobOutcome.Faulted)

@@ -7,11 +7,11 @@ using Slfx77.Multitool.WinUI.Images;
 
 namespace AweMultitool;
 
-/// <summary>Supplies exact cabinet metadata and existing export checks to the shared native gallery.</summary>
+/// <summary>Supplies exact archive metadata and existing export checks to the shared native gallery.</summary>
 /// <remarks>Payload decoding belongs to the source-leased shared thumbnail worker, independently of checks and focus.</remarks>
 public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
 {
-    private readonly AssetCheckSelection<CabinetCatalogEntry> _selection;
+    private readonly AssetCheckSelection<ArchiveCatalogEntry> _selection;
     private readonly Func<BrowserSnapshot?> _currentSnapshot;
     private readonly bool _audio;
     private readonly bool _timedMedia;
@@ -19,12 +19,12 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
     private MediaFileMetadata? _previewMetadata;
 
     /// <summary>Borrows one source's fixed check owner and an exact current-snapshot callback.</summary>
-    /// <param name="entry">The original cabinet file-table object, including duplicate-path identity.</param>
+    /// <param name="entry">The original archive file-table object, including duplicate-path identity.</param>
     /// <param name="selection">The existing owner that contains this exact record.</param>
     /// <param name="currentSnapshot">The window's current valid selection source, or null when retired.</param>
     /// <param name="catalog">The window's display catalog; machine identities remain invariant.</param>
     /// <exception cref="ArgumentException">The record does not belong to the supplied selection.</exception>
-    internal ArchiveGalleryItem(CabinetCatalogEntry entry, AssetCheckSelection<CabinetCatalogEntry> selection,
+    internal ArchiveGalleryItem(ArchiveCatalogEntry entry, AssetCheckSelection<ArchiveCatalogEntry> selection,
         Func<BrowserSnapshot?> currentSnapshot, IStringCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -36,14 +36,14 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
         _selection = selection;
         _currentSnapshot = currentSnapshot;
         _catalog = catalog;
-        KindId = CabinetAssetTypeHints.GetKindId(entry.OriginalPath);
+        KindId = ArchiveAssetTypeHints.GetKindId(entry);
         _audio = KindId == "Audio";
         _timedMedia = _audio || KindId == "Video";
         RefreshMetadata(catalog);
     }
 
     /// <summary>Gets the unchanged source record used for metadata, preview focus and original export.</summary>
-    public CabinetCatalogEntry Entry { get; }
+    public ArchiveCatalogEntry Entry { get; }
 
     /// <summary>Gets the invariant filename-kind hint used only for visibility and generic presentation.</summary>
     public string KindId { get; }
@@ -96,7 +96,10 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
     {
         get
         {
-            var text = _catalog.Format("Archive.Details", Entry.OriginalPath, Entry.Reference.Path,
+            var text = Entry.OmtEntry is { } omt
+                ? _catalog.Format("Archive.OmtDetails", Entry.OriginalPath, Entry.Reference.Path,
+                    omt.Type, omt.Id, omt.TypeOrdinal, omt.IndexWithinType, Entry.Offset, Entry.Length, Entry.ExportPath)
+                : _catalog.Format("Archive.Details", Entry.OriginalPath, Entry.Reference.Path,
                 Entry.Volume, Entry.Offset, Entry.Length, Entry.StoredLength, Entry.ExportPath,
                 Entry.HasConflictingPath ? _catalog.GetString("Archive.Collision") : string.Empty);
             if (KnownMedia is not null || _timedMedia) text += Environment.NewLine + DurationCaption;

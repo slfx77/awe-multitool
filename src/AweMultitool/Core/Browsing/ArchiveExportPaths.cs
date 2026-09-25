@@ -4,7 +4,7 @@ using AweMultitool.Core.Formats.Archives;
 namespace AweMultitool.Core.Browsing;
 
 /// <summary>Assigns portable destinations without collapsing duplicate records or file/directory paths.</summary>
-internal static class CabinetExportPaths
+internal static class ArchiveExportPaths
 {
     /// <summary>Plans the complete catalog so exporting a subset never changes its chosen filenames.</summary>
     internal static IReadOnlyList<(string Path, bool Conflict)> Plan(IReadOnlyList<ArchiveEntry> entries)

@@ -7,15 +7,15 @@ using Slfx77.Multitool.Core.Assets;
 namespace AweMultitool.Core.Browsing;
 
 /// <summary>Browses exact InstallShield records without extracting the complete installation.</summary>
-public sealed class InstallShieldAssetSource : IAssetSource
+public sealed class InstallShieldAssetSource : IArchiveAssetSource
 {
     /// <summary>Preserves browsing's maximum stored and decoded entry sizes independently of streaming memory use.</summary>
-    public const long MaximumEntryBytes = 256L * 1024 * 1024;
+    public const long MaximumEntryBytes = ArchiveCatalogEntry.MaximumEntryBytes;
     /// <summary>Bounds the header allocation before the native file-table parser is invoked.</summary>
     public const long MaximumHeaderBytes = 16L * 1024 * 1024;
     private readonly InstallShieldCabinet _cabinet;
     private readonly SemaphoreSlim _readGate = new(1, 1);
-    private readonly Dictionary<string, CabinetCatalogEntry> _byIdentity;
+    private readonly Dictionary<string, ArchiveCatalogEntry> _byIdentity;
     private readonly Dictionary<string, (long Length, DateTime Modified)> _stamps;
     private bool _disposed;
 
@@ -39,13 +39,13 @@ public sealed class InstallShieldAssetSource : IAssetSource
         {
             VerifyUnchanged(HeaderPath);
             Id = "installshield:" + new Uri(HeaderPath).AbsoluteUri + "#sha256=" + HeaderSha256;
-            var planned = CabinetExportPaths.Plan(_cabinet.Entries);
-            var catalog = new List<CabinetCatalogEntry>(_cabinet.Entries.Count);
+            var planned = ArchiveExportPaths.Plan(_cabinet.Entries);
+            var catalog = new List<ArchiveCatalogEntry>(_cabinet.Entries.Count);
             for (var index = 0; index < _cabinet.Entries.Count; index++)
             {
                 var descriptor = _cabinet.Entries[index];
                 var identity = "records/" + index.ToString("D8", CultureInfo.InvariantCulture);
-                catalog.Add(new CabinetCatalogEntry(index, new AssetReference(Id, identity), descriptor,
+                catalog.Add(new ArchiveCatalogEntry(index, new AssetReference(Id, identity), descriptor,
                     planned[index].Path, planned[index].Conflict));
             }
             foreach (var number in _cabinet.Entries.Select(entry => entry.Volume).Distinct())
@@ -71,8 +71,16 @@ public sealed class InstallShieldAssetSource : IAssetSource
     public string HeaderSha256 { get; }
     /// <summary>The cabinet's parsed major version.</summary>
     public int MajorVersion => _cabinet.MajorVersion;
+    /// <summary>The original header path shared by archive refresh, previews and output planning.</summary>
+    public string SourcePath => HeaderPath;
+    /// <summary>The original file-table hash, without reading or hashing every payload.</summary>
+    public string CatalogFingerprint => HeaderSha256;
+    /// <summary>The declared InstallShield major revision.</summary>
+    public int FormatVersion => MajorVersion;
+    /// <summary>The archive family interpreted by this decoder.</summary>
+    public ArchiveSourceKind Kind => ArchiveSourceKind.InstallShield;
     /// <summary>The original records in file-table order, including duplicate paths.</summary>
-    public IReadOnlyList<CabinetCatalogEntry> Catalog { get; }
+    public IReadOnlyList<ArchiveCatalogEntry> Catalog { get; }
     /// <summary>The header location and content identity.</summary>
     public string Id { get; }
     /// <summary>The archive name shown in the source header.</summary>
@@ -84,7 +92,7 @@ public sealed class InstallShieldAssetSource : IAssetSource
     /// <param name="reference">The source and record-path identity emitted by this cabinet catalog.</param>
     /// <returns>The retained descriptor for the exact original record.</returns>
     /// <exception cref="NotSupportedException">The reference supplies an unsupported occurrence token.</exception>
-    public CabinetCatalogEntry GetEntry(AssetReference reference)
+    public ArchiveCatalogEntry GetEntry(AssetReference reference)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(reference);

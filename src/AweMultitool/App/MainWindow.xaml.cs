@@ -552,12 +552,12 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         catch (Exception ex) { SetStatusResource("Source.Error", ex.Message); }
     }
 
-    /// <summary>Opens the first supported archive family through the window-owned file picker.</summary>
+    /// <summary>Opens supported cabinet and OMT archives through the window-owned file picker.</summary>
     private async void OpenArchive_Click(object sender, RoutedEventArgs args)
     {
         try
         {
-            var file = await _workflows.Window.PickFileAsync([".hdr", ".cab"]);
+            var file = await _workflows.Window.PickFileAsync([".hdr", ".cab", ".omt"]);
             if (file is not null && !_closed) await Workspace.OpenSourceAsync(file, refresh: true);
         }
         catch (Exception ex) { SetStatusResource("Source.Error", ex.Message); }

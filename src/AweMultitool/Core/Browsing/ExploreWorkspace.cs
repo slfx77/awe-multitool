@@ -3,7 +3,7 @@ using Slfx77.Multitool.Core.Browsing;
 
 namespace AweMultitool.Core.Browsing;
 
-/// <summary>Owns the folder or cabinet source shared by one window's Explore views.</summary>
+/// <summary>Owns the folder or archive source shared by one window's Explore views.</summary>
 public sealed class ExploreWorkspace : IAsyncDisposable
 {
     private readonly SemaphoreSlim _changeGate = new(1, 1);
@@ -18,8 +18,8 @@ public sealed class ExploreWorkspace : IAsyncDisposable
     /// <summary>The selected source path, also used for refresh.</summary>
     public string? SourcePath { get; private set; }
 
-    /// <summary>The current cabinet catalog, or null for folder sources.</summary>
-    public InstallShieldAssetSource? Archive => Session.Current?.Source as InstallShieldAssetSource;
+    /// <summary>The current archive catalog, or null for folder sources.</summary>
+    public IArchiveAssetSource? Archive => Session.Current?.Source as IArchiveAssetSource;
 
     /// <summary>Raised after source publication, on the caller's synchronization context.</summary>
     public event EventHandler? Changed;
@@ -28,7 +28,7 @@ public sealed class ExploreWorkspace : IAsyncDisposable
     public Task OpenFolderAsync(string path, bool refresh = false, CancellationToken cancellationToken = default) =>
         OpenAsync(path, folderOnly: true, refresh, cancellationToken);
 
-    /// <summary>Publishes a folder or supported InstallShield header/cabinet without extracting its contents.</summary>
+    /// <summary>Publishes a folder, OMT container or supported InstallShield header/cabinet without extracting its contents.</summary>
     public Task OpenSourceAsync(string path, bool refresh = false, CancellationToken cancellationToken = default) =>
         OpenAsync(path, folderOnly: false, refresh, cancellationToken);
 
@@ -43,7 +43,7 @@ public sealed class ExploreWorkspace : IAsyncDisposable
             if (!refresh && string.Equals(SourcePath, full, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) return;
             IAssetSource source = folderOnly || Directory.Exists(full)
                 ? new FolderAssetSource(full)
-                : await Task.Run(() => new InstallShieldAssetSource(full), cancellationToken);
+                : await Task.Run(() => ArchiveAssetSources.Open(full, cancellationToken), cancellationToken);
             try { await Session.ReplaceAsync(source, cancellationToken); }
             catch
             {
@@ -55,7 +55,7 @@ public sealed class ExploreWorkspace : IAsyncDisposable
                 if (ReferenceEquals(Session.Current?.Source, source))
                 {
                     Folder = source is FolderAssetSource ? full : null;
-                    SourcePath = source is InstallShieldAssetSource archive ? archive.HeaderPath : full;
+                    SourcePath = source is IArchiveAssetSource archive ? archive.SourcePath : full;
                     Changed?.Invoke(this, EventArgs.Empty);
                 }
             }

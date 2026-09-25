@@ -1,6 +1,7 @@
 using System.Globalization;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Archives;
+using AweMultitool.Core.Formats.Omt;
 using AweMultitool.Core.Localization;
 using AweMultitool.Core.Presentation.Archives;
 using Slfx77.Multitool.Core.Assets;
@@ -13,6 +14,29 @@ namespace AweMultitool.Tests.Core.Presentation.Archives;
 public sealed class ArchiveDetailsPresentationTests
 {
     private static readonly string[] FactNames = ["Identity", "Volume", "Offset", "Decoded bytes", "Stored bytes", "Export path"];
+
+    /// <summary>OMT details retain signed identity and empty authored names without displaying cabinet volume metadata.</summary>
+    [Fact]
+    public void OmtFactsPreserveRawIdentityAndDeclaredMediaKind()
+    {
+        var original = new OmtSourceDirectoryEntry(7, 2, 3, "Canv", -42, "", 8, 12, 24, 20);
+        var entry = new ArchiveCatalogEntry(7, new AssetReference("omt-source", "records/00000007"),
+            new ArchiveEntry { Name = "Canv_-42", Directory = "Canv", Offset = 8, Size = 12 },
+            "Canv/Canv_-42", false, original);
+        var strings = Strings();
+        var document = ArchiveDetailsPresentation.Create(entry, new object(), 4);
+        var facts = Values(document, strings);
+
+        Assert.Equal("Canv/", document.Title.Resolve(strings));
+        Assert.DoesNotContain(strings.GetString("Archive.Details.Volume"), facts.Keys);
+        Assert.Equal("", facts[strings.GetString("Archive.Details.RawName")]);
+        Assert.Equal("-42", facts[strings.GetString("Archive.Details.ChunkId")]);
+        Assert.Equal("2", facts[strings.GetString("Archive.Details.TypeOrdinal")]);
+        Assert.Equal("3", facts[strings.GetString("Archive.Details.EntryOrdinal")]);
+        Assert.Equal("Canv/Canv_-42", facts[strings.GetString("Archive.Details.ExportPath")]);
+        Assert.Equal("Image", ArchiveAssetTypeHints.GetKindId(entry));
+        Assert.Equal("Image", Assert.Single(ArchiveAssetTypeHints.CreateOptions([entry])).Id);
+    }
 
     /// <summary>All previous details survive, including uncompressed stored-size rules and metadata outside read admission.</summary>
     /// <param name="compressed">Whether the original descriptor has compressed storage.</param>
@@ -103,7 +127,7 @@ public sealed class ArchiveDetailsPresentationTests
     /// <param name="stored">The original compressed size.</param>
     /// <param name="conflictingPath">Whether the catalog already assigned a distinct export name.</param>
     /// <returns>An exact occurrence that requires no cabinet fixture or file access.</returns>
-    private static CabinetCatalogEntry Entry(bool compressed = true, long decoded = 12_345, long stored = 2_345,
+    private static ArchiveCatalogEntry Entry(bool compressed = true, long decoded = 12_345, long stored = 2_345,
         bool conflictingPath = false) => new(7,
         new AssetReference("absent-cabinet", "records/identity {2}"),
         new ArchiveEntry

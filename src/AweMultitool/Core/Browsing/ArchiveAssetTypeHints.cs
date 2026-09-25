@@ -1,26 +1,43 @@
+using AweMultitool.Core.Formats.Omt;
 using Slfx77.Multitool.Core.Browsing;
 
 namespace AweMultitool.Core.Browsing;
 
-/// <summary>Classifies cabinet filenames for display filters without reading or validating their payloads.</summary>
+/// <summary>Classifies archive records for display filters without reading or validating their payloads.</summary>
 /// <remarks>These hints neither claim decoder support nor restrict exports. OMT remains a mixed-resource archive.</remarks>
-public static class CabinetAssetTypeHints
+public static class ArchiveAssetTypeHints
 {
     /// <summary>Counts every original record in the current catalog, including duplicate filenames.</summary>
     /// <param name="entries">The source's unchanged catalog objects, without filtered visibility or export checks.</param>
     /// <returns>Options for present kinds in ordinal identifier order, with common localization keys.</returns>
     /// <exception cref="ArgumentNullException">The catalog sequence is null.</exception>
-    public static IReadOnlyList<BrowserTypeFilterOption> CreateOptions(IEnumerable<CabinetCatalogEntry> entries)
+    public static IReadOnlyList<BrowserTypeFilterOption> CreateOptions(IEnumerable<ArchiveCatalogEntry> entries)
     {
         ArgumentNullException.ThrowIfNull(entries);
-        return entries.GroupBy(static entry => GetKindId(entry.OriginalPath), StringComparer.Ordinal)
+        return entries.GroupBy(GetKindId, StringComparer.Ordinal)
             .OrderBy(static group => group.Key, StringComparer.Ordinal)
             .Select(static group => new BrowserTypeFilterOption(group.Key, "Browser.AssetType." + group.Key, group.LongCount()))
             .ToArray();
     }
 
+    /// <summary>Uses declared OMT chunk types before filename hints, preserving nameless audio and image entries.</summary>
+    /// <param name="entry">The original catalog occurrence; no decoding or source reads occur.</param>
+    /// <returns>A shared display-kind identifier; it does not assert decoder or renderer support.</returns>
+    public static string GetKindId(ArchiveCatalogEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return entry.OmtEntry?.Type switch
+        {
+            OmtFile.CanvasType => "Image",
+            OmtFile.WaveType => "Audio",
+            OmtFile.ShapeType => "Model",
+            null => GetKindId(entry.OriginalPath),
+            _ => "Other"
+        };
+    }
+
     /// <summary>Returns a stable shared display-kind identifier from the original filename suffix.</summary>
-    /// <param name="originalPath">The unmodified cabinet filename; no file-system access occurs.</param>
+    /// <param name="originalPath">The unmodified archive filename; no file-system access occurs.</param>
     /// <returns>A shared kind identifier, or Other when the suffix supplies no recognized hint.</returns>
     /// <exception cref="ArgumentNullException">The original path is null.</exception>
     public static string GetKindId(string originalPath)

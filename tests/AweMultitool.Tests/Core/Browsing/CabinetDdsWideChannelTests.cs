@@ -42,7 +42,7 @@ public sealed class CabinetDdsWideChannelTests
 
         using var fixture = new CabinetFixture(("wide.dds", payload, false));
         await using var source = new InstallShieldAssetSource(fixture.Header);
-        var actual = new CabinetImageThumbnailProducer(source, null).Produce(source.Catalog[0].Reference, 1,
+        var actual = new ArchiveImageThumbnailProducer(source, null).Produce(source.Catalog[0].Reference, 1,
             TestContext.Current.CancellationToken);
         Assert.NotNull(actual);
         Assert.Equal((1, 1), (actual.Width, actual.Height));

@@ -31,7 +31,7 @@ internal static class AweOperations
     private static readonly string[] DialogueInputs = ["sbv"];
     private static readonly string[] AudioInputs = ["wav", "omt"];
     private static readonly string[] ArchiveInputs = ["hdr", "cab", "omt", "iso", "bin", "img", "cue"];
-    private static readonly string[] ArchivePreviewInputs = ["cabinet-entry"];
+    private static readonly string[] ArchivePreviewInputs = ["cabinet-entry", "omt-entry"];
     private static readonly string[] CarvedInputs = ["omt"];
     private static readonly string[] TextureInputs = ["image", "canvas"];
     private static readonly string[] SceneInputs = ["scene"];
@@ -101,7 +101,7 @@ internal static class AweOperations
         CancellationToken cancellationToken = default) =>
         Registry.ExecuteAsync<ArchiveExtractionRequest, int>(ArchiveExtractionId, request, cancellationToken);
 
-    /// <summary>Probes a prepared cabinet record through the portable preview adapter.</summary>
+    /// <summary>Probes a prepared archive record through the portable preview adapter.</summary>
     /// <param name="request">The immutable file and image limit; the caller retains the file and source lease through preview retirement.</param>
     /// <param name="cancellationToken">Selection and source cancellation.</param>
     /// <returns>An owned decoded image or WAVE admission with an optional factory that borrows the prepared file.</returns>
@@ -152,17 +152,17 @@ internal static class AweOperations
         CancellationToken cancellationToken = default) =>
         Registry.ExecuteAsync<ModelTextureExportRequest, string>(ModelTextureExportId, request, cancellationToken);
 
-    /// <summary>Executes an immutable cabinet selection through the shared ordered runner and the common item-failure adapter.</summary>
+    /// <summary>Executes an immutable archive selection through the shared ordered runner and the common item-failure adapter.</summary>
     /// <param name="request">The copied plan and synchronous observers; its caller retains every borrowed source owner until termination.</param>
     /// <param name="cancellationToken">The independent job token, including cancellation at shared observer boundaries.</param>
     /// <returns>Ordered original-record outcomes; expected failures do not discard successful files or stop later items.</returns>
     /// <exception cref="OperationCanceledException">The batch was canceled; no partial list is returned, but earlier observations and committed files remain.</exception>
     /// <remarks>Observers execute on the runner's thread and must not directly update native controls. Cancellation after a file commits can suppress its completion observation; cancellation never rolls back that file.</remarks>
-    internal static Task<IReadOnlyList<SequentialOperationItemResult<CabinetExportItemRequest, CabinetExportItemResult>>> ExportOriginalBatchAsync(
-        SequentialOperationRequest<CabinetExportItemRequest, CabinetExportItemResult> request,
+    internal static Task<IReadOnlyList<SequentialOperationItemResult<ArchiveExportItemRequest, ArchiveExportItemResult>>> ExportOriginalBatchAsync(
+        SequentialOperationRequest<ArchiveExportItemRequest, ArchiveExportItemResult> request,
         CancellationToken cancellationToken = default) =>
-        Registry.ExecuteAsync<SequentialOperationRequest<CabinetExportItemRequest, CabinetExportItemResult>,
-            IReadOnlyList<SequentialOperationItemResult<CabinetExportItemRequest, CabinetExportItemResult>>>(
+        Registry.ExecuteAsync<SequentialOperationRequest<ArchiveExportItemRequest, ArchiveExportItemResult>,
+            IReadOnlyList<SequentialOperationItemResult<ArchiveExportItemRequest, ArchiveExportItemResult>>>(
             OriginalAssetBatchExportId, request, cancellationToken);
 
     /// <summary>Registers portable preview, conversion and export handlers before either entry point uses them.</summary>
@@ -227,10 +227,10 @@ internal static class AweOperations
         registry.Register<OriginalAssetExportRequest, OriginalAssetExportResult>(
             new OperationCapability(OriginalAssetExportId, "Archive.Export", AssetInputs, PortablePlatforms, []),
             new OriginalAssetExportOperation());
-        registry.Register<SequentialOperationRequest<CabinetExportItemRequest, CabinetExportItemResult>,
-            IReadOnlyList<SequentialOperationItemResult<CabinetExportItemRequest, CabinetExportItemResult>>>(
+        registry.Register<SequentialOperationRequest<ArchiveExportItemRequest, ArchiveExportItemResult>,
+            IReadOnlyList<SequentialOperationItemResult<ArchiveExportItemRequest, ArchiveExportItemResult>>>(
             new OperationCapability(OriginalAssetBatchExportId, "Archive.Export", AssetInputs, PortablePlatforms, []),
-            new SequentialOperation<CabinetExportItemRequest, CabinetExportItemResult>(new CabinetExportItemOperation()));
+            new SequentialOperation<ArchiveExportItemRequest, ArchiveExportItemResult>(new ArchiveExportItemOperation()));
         return registry;
     }
 }

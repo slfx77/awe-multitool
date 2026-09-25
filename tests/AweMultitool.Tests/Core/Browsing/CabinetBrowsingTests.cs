@@ -17,9 +17,9 @@ public sealed class CabinetBrowsingTests
         using var fixture = new CabinetFixture(("same.mp4", "first"u8.ToArray(), false),
             ("same.mp4", "second"u8.ToArray(), true), ("no-extension", "third"u8.ToArray(), false));
         await using var source = new InstallShieldAssetSource(fixture.Header);
-        var first = await CabinetEntryMaterialization.CreateAsync(source, source.Catalog[0].Reference, token);
-        var second = await CabinetEntryMaterialization.CreateAsync(source, source.Catalog[1].Reference, token);
-        var third = await CabinetEntryMaterialization.CreateAsync(source, source.Catalog[2].Reference, token);
+        var first = await ArchiveEntryMaterialization.CreateAsync(source, source.Catalog[0].Reference, token);
+        var second = await ArchiveEntryMaterialization.CreateAsync(source, source.Catalog[1].Reference, token);
+        var third = await ArchiveEntryMaterialization.CreateAsync(source, source.Catalog[2].Reference, token);
         try
         {
             Assert.NotEqual(first.FilePath, second.FilePath);
@@ -85,11 +85,11 @@ public sealed class CabinetBrowsingTests
         Assert.Equal("Foo/b.bin", source.Catalog[1].ExportPath);
         var output = Path.Combine(fixture.Root, "output");
         foreach (var entry in source.Catalog)
-            await CabinetExportService.ExportAsync(source, entry.Reference, output, TestContext.Current.CancellationToken);
+            await ArchiveExportService.ExportAsync(source, entry.Reference, output, TestContext.Current.CancellationToken);
         Assert.Single(Directory.GetDirectories(output));
         var other = Path.Combine(fixture.Root, "other");
         Directory.CreateDirectory(Path.Combine(other, "foo"));
-        await Assert.ThrowsAsync<IOException>(() => CabinetExportService.ExportAsync(source, source.Catalog[0].Reference, other, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<IOException>(() => ArchiveExportService.ExportAsync(source, source.Catalog[0].Reference, other, TestContext.Current.CancellationToken));
         Assert.Empty(Directory.GetFiles(other, "*", SearchOption.AllDirectories));
     }
 
@@ -136,7 +136,7 @@ public sealed class CabinetBrowsingTests
         Assert.Throws<NotSupportedException>(() => source.GetEntry(qualified));
         await Assert.ThrowsAsync<NotSupportedException>(() => source.OpenReadAsync(qualified, TestContext.Current.CancellationToken).AsTask());
         var output = Path.Combine(fixture.Root, "unsupported-occurrence-export");
-        await Assert.ThrowsAsync<NotSupportedException>(() => CabinetExportService.ExportAsync(source, qualified, output, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<NotSupportedException>(() => ArchiveExportService.ExportAsync(source, qualified, output, TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(output));
         Assert.Equal("first", await ReadTextAsync(source, first));
         Assert.Equal("second", await ReadTextAsync(source, second));
@@ -166,7 +166,7 @@ public sealed class CabinetBrowsingTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => enumerator.MoveNextAsync().AsTask());
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => source.OpenReadAsync(source.Catalog[0].Reference, canceled).AsTask());
         var output = Path.Combine(fixture.Root, "output");
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CabinetExportService.ExportAsync(source, source.Catalog[0].Reference, output, canceled));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ArchiveExportService.ExportAsync(source, source.Catalog[0].Reference, output, canceled));
         Assert.False(Directory.Exists(output));
     }
 
@@ -206,11 +206,11 @@ public sealed class CabinetBrowsingTests
         var output = Path.Combine(fixture.Root, "output");
         foreach (var entry in source.Catalog.Reverse())
         {
-            var result = await CabinetExportService.ExportAsync(source, entry.Reference, output, TestContext.Current.CancellationToken);
+            var result = await ArchiveExportService.ExportAsync(source, entry.Reference, output, TestContext.Current.CancellationToken);
             Assert.Equal(new[] { (byte)entry.Index }, await File.ReadAllBytesAsync(result.OutputPath, TestContext.Current.CancellationToken));
             Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(new[] { (byte)entry.Index })), result.Sha256);
         }
-        await Assert.ThrowsAsync<IOException>(() => CabinetExportService.ExportAsync(source, source.Catalog[0].Reference, output, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<IOException>(() => ArchiveExportService.ExportAsync(source, source.Catalog[0].Reference, output, TestContext.Current.CancellationToken));
         Assert.Equal(names.Length, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
         Assert.False(File.Exists(Path.Combine(fixture.Root, "outside.bin")));
         Assert.Empty(Directory.GetFiles(output, "*.tmp", SearchOption.AllDirectories));
@@ -225,7 +225,7 @@ public sealed class CabinetBrowsingTests
         var output = Directory.CreateDirectory(Path.Combine(fixture.Root, "output")).FullName;
         var existing = Path.Combine(output, "ORIGINAL.BIN");
         await File.WriteAllTextAsync(existing, "keep", TestContext.Current.CancellationToken);
-        await Assert.ThrowsAsync<IOException>(() => CabinetExportService.ExportAsync(source, source.Catalog[0].Reference, output, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<IOException>(() => ArchiveExportService.ExportAsync(source, source.Catalog[0].Reference, output, TestContext.Current.CancellationToken));
         Assert.Equal("keep", await File.ReadAllTextAsync(existing, TestContext.Current.CancellationToken));
         Assert.Single(Directory.GetFiles(output));
     }
@@ -244,9 +244,9 @@ public sealed class CabinetBrowsingTests
         await workspace.OpenFolderAsync(fixture.Root, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(lease.Snapshot.CancellationToken.IsCancellationRequested);
         Assert.Null(workspace.Archive);
-        var materialized = await CabinetEntryMaterialization.CreateAsync(source, source.Catalog[0].Reference, TestContext.Current.CancellationToken);
+        var materialized = await ArchiveEntryMaterialization.CreateAsync(source, source.Catalog[0].Reference, TestContext.Current.CancellationToken);
         Assert.Equal("leased", await File.ReadAllTextAsync(materialized.FilePath, TestContext.Current.CancellationToken));
-        await CabinetExportService.ExportAsync(source, source.Catalog[0].Reference, Path.Combine(fixture.Root, "output"), TestContext.Current.CancellationToken);
+        await ArchiveExportService.ExportAsync(source, source.Catalog[0].Reference, Path.Combine(fixture.Root, "output"), TestContext.Current.CancellationToken);
         await materialized.DisposeAsync();
         Assert.False(File.Exists(materialized.FilePath));
         Assert.False(Directory.Exists(Path.GetDirectoryName(materialized.FilePath)));

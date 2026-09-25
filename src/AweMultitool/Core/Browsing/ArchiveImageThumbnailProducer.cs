@@ -2,24 +2,27 @@ using System.Security.Cryptography;
 using System.Text;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
+using AweMultitool.Core.Formats.Omt;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.Memory;
 using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Media;
 
 namespace AweMultitool.Core.Browsing;
 
-/// <summary>Produces bounded first-frame artwork from one exact InstallShield record's owned bytes.</summary>
+/// <summary>Produces bounded first-frame artwork from one exact archive record's owned bytes.</summary>
 /// <remarks>The browser worker retains the source lease and window cache owner. This adapter neither
 /// extracts files nor owns those lifetimes. ImageSharp identifies actual bytes; DDS uses the existing
-/// native top-mip reader. External palettes, companions and animation playback are not part of this recipe.</remarks>
-public sealed class CabinetImageThumbnailProducer
+/// native top-mip reader and OMT canvases use the existing streamed OmCv decoder. External palettes,
+/// companions and animation playback are not part of this recipe.</remarks>
+public sealed class ArchiveImageThumbnailProducer
 {
     /// <summary>The decoder, first-frame and CanvasThumbnailer fitting recipe; pixel changes require a new version.</summary>
-    public const string RecipeVersion = "awt-cabinet-image-first-frame-canvas-fit-v2";
+    public const string RecipeVersion = "awt-archive-image-first-frame-canvas-fit-v3";
     /// <summary>The independent maximum stored and expanded record lengths, checked before source reads.</summary>
     public const int MaximumPayloadBytes = 16 * 1024 * 1024;
     /// <summary>The maximum identified source pixel count before full image decoding.</summary>
@@ -31,24 +34,36 @@ public sealed class CabinetImageThumbnailProducer
 
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
     private static readonly DecoderOptions ImageOptions = CreateImageOptions();
-    private readonly InstallShieldAssetSource _source;
+    private readonly IArchiveAssetSource _source;
     private readonly ApplicationThumbnailCache? _cache;
     private readonly string _recipe;
-    private readonly Func<ReadOnlyMemory<byte>, string, CanvasImage> _decode;
+    private readonly Func<ReadOnlyMemory<byte>, string, CancellationToken, CanvasImage> _decode;
 
     /// <summary>Borrows source and optional application storage without opening payloads or cache files.</summary>
-    /// <param name="source">The exact opened cabinet retained by the caller's source lease.</param>
+    /// <param name="source">The exact opened archive retained by the caller's source lease.</param>
     /// <param name="cache">The window's common cache owner, or null for bounded uncached generation.</param>
-    public CabinetImageThumbnailProducer(InstallShieldAssetSource source, ApplicationThumbnailCache? cache)
+    public ArchiveImageThumbnailProducer(IArchiveAssetSource source, ApplicationThumbnailCache? cache)
         : this(source, cache, RecipeVersion, DecodeOwned) { }
 
     /// <summary>Retains a versioned decode seam for cache-hit and cancellation tests after real admission checks.</summary>
-    /// <param name="source">The caller-owned opened cabinet.</param>
+    /// <param name="source">The caller-owned opened archive.</param>
     /// <param name="cache">Optional window-owned storage.</param>
     /// <param name="recipe">The exact versioned decode and fit identity.</param>
     /// <param name="decode">Decodes the same privately owned record that was identified and hashed.</param>
-    internal CabinetImageThumbnailProducer(InstallShieldAssetSource source, ApplicationThumbnailCache? cache,
+    internal ArchiveImageThumbnailProducer(IArchiveAssetSource source, ApplicationThumbnailCache? cache,
         string recipe, Func<ReadOnlyMemory<byte>, string, CanvasImage> decode)
+        : this(source, cache, recipe, (payload, name, _) => decode(payload, name))
+    {
+        ArgumentNullException.ThrowIfNull(decode);
+    }
+
+    /// <summary>Retains a decoder that can observe cancellation inside supported streamed canvas reads.</summary>
+    /// <param name="source">The caller-owned archive.</param>
+    /// <param name="cache">The optional window cache.</param>
+    /// <param name="recipe">The versioned decode and fit identity.</param>
+    /// <param name="decode">Decodes the privately owned record with the request cancellation token.</param>
+    private ArchiveImageThumbnailProducer(IArchiveAssetSource source, ApplicationThumbnailCache? cache,
+        string recipe, Func<ReadOnlyMemory<byte>, string, CancellationToken, CanvasImage> decode)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentException.ThrowIfNullOrWhiteSpace(recipe);
@@ -60,14 +75,15 @@ public sealed class CabinetImageThumbnailProducer
     }
 
     /// <summary>Provides a metadata-only scheduling hint without treating a filename as decoder authority.</summary>
-    /// <param name="entry">A cabinet catalog record; no payload is read by this method.</param>
-    /// <returns>Whether bounded records with common image or engine image-alias suffixes merit a worker request.</returns>
-    /// <remarks>Unknown suffixes retain generic artwork. Produce still sniffs actual bytes when called directly,
+    /// <param name="entry">An archive catalog record; no payload is read by this method.</param>
+    /// <returns>Whether bounded OMT canvas records or common image and engine image-alias suffixes merit a worker request.</returns>
+    /// <remarks>Other records with unknown suffixes retain generic artwork. Produce still sniffs actual bytes when called directly,
     /// and a misleading supported suffix cannot make non-image bytes decode as an image.</remarks>
-    public static bool CanRequestThumbnail(CabinetCatalogEntry entry)
+    public static bool CanRequestThumbnail(ArchiveCatalogEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
         if (!FitsRecordPolicy(entry)) return false;
+        if (entry.OmtEntry?.Type == OmtFile.CanvasType) return true;
         return Path.GetExtension(entry.OriginalPath).ToUpperInvariant() is
             ".BMP" or ".PNG" or ".JPG" or ".JPEG" or ".GIF" or ".TIF" or ".TIFF" or
             ".TGA" or ".DDS" or ".WEBP" or ".PBM" or ".PGM" or ".PPM" or ".QOI" or ".SBG" or ".SBA";
@@ -85,7 +101,8 @@ public sealed class CabinetImageThumbnailProducer
     /// <exception cref="OperationCanceledException">The request or caller's source session was canceled.</exception>
     /// <remarks>Even hits read and hash actual record bytes. Source stamp checks precede cache access; same-size,
     /// timestamp-preserving changes seen by the reader change the content hash. Native inflate, identification,
-    /// decoding, hashing and fitting are synchronous and cannot be interrupted within an individual stage.</remarks>
+    /// hashing and fitting are synchronous and cannot be interrupted within an individual stage. OmCv decoding
+    /// observes cancellation during reads and scanlines; DDS and ImageSharp decoding have checks between stages.</remarks>
     public DecodedImage? Produce(AssetReference reference, int cellPixels, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(reference);
@@ -119,7 +136,7 @@ public sealed class CabinetImageThumbnailProducer
                 cancellationToken.ThrowIfCancellationRequested();
                 return hit;
             }
-            var decoded = _decode(payload, entry.OriginalPath);
+            var decoded = _decode(payload, entry.OriginalPath, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             var fitted = CanvasThumbnailer.Fit(decoded, cellPixels);
             cancellationToken.ThrowIfCancellationRequested();
@@ -138,7 +155,7 @@ public sealed class CabinetImageThumbnailProducer
     /// <summary>Rejects stored and expanded allocations before invoking the larger native source limit.</summary>
     /// <param name="entry">The source's immutable native record.</param>
     /// <returns>Whether both positive record sizes and the native offset fit thumbnail admission.</returns>
-    private static bool FitsRecordPolicy(CabinetCatalogEntry entry) => entry.CanRead &&
+    private static bool FitsRecordPolicy(ArchiveCatalogEntry entry) => entry.CanRead &&
         entry.Length is > 0 and <= MaximumPayloadBytes && entry.StoredLength is > 0 and <= MaximumPayloadBytes;
 
     /// <summary>Copies the source-owned stream into one bounded record snapshot used by identification, hashing and decode.</summary>
@@ -146,11 +163,11 @@ public sealed class CabinetImageThumbnailProducer
     /// <param name="cancellationToken">Cancels source reads and between copy chunks.</param>
     /// <returns>A private array containing exactly the declared expanded bytes.</returns>
     /// <exception cref="InvalidDataException">The source stream's actual length differs from its admitted descriptor.</exception>
-    private byte[] ReadOwned(CabinetCatalogEntry entry, CancellationToken cancellationToken)
+    private byte[] ReadOwned(ArchiveCatalogEntry entry, CancellationToken cancellationToken)
     {
         using var stream = _source.OpenReadAsync(entry.Reference, cancellationToken).AsTask().GetAwaiter().GetResult();
         if (stream.Length != entry.Length || stream.Length > MaximumPayloadBytes)
-            throw new InvalidDataException("The thumbnail record length differs from its cabinet descriptor.");
+            throw new InvalidDataException("The thumbnail record length differs from its archive descriptor.");
         var bytes = new byte[checked((int)entry.Length)];
         for (var offset = 0; offset < bytes.Length;)
         {
@@ -172,6 +189,9 @@ public sealed class CabinetImageThumbnailProducer
     {
         int width;
         int height;
+        if (OmCvDecoder.IsCanvas(payload))
+            return OmCvDecoder.TryReadInfo(payload, out var canvas) &&
+                ArchiveCanvasAdmission.Fits(canvas, MaximumSourcePixels);
         if (DdsFile.IsDds(payload))
         {
             var info = DdsFile.ReadInfo(payload, name);
@@ -193,9 +213,9 @@ public sealed class CabinetImageThumbnailProducer
     /// <param name="cellPixels">The requested fit edge.</param>
     /// <param name="payload">The exact privately owned bytes subsequently decoded.</param>
     /// <returns>A complete key, or null when textual identity cannot fit the shared strict UTF-8 bound.</returns>
-    private ThumbnailCacheKey? CreateKey(CabinetCatalogEntry entry, int cellPixels, ReadOnlySpan<byte> payload)
+    private ThumbnailCacheKey? CreateKey(ArchiveCatalogEntry entry, int cellPixels, ReadOnlySpan<byte> payload)
     {
-        string[] fields = ["awt-cabinet-thumbnail-key-v1", _recipe, _source.HeaderPath, _source.HeaderSha256,
+        string[] fields = ["awt-cabinet-thumbnail-key-v1", _recipe, _source.SourcePath, _source.CatalogFingerprint,
             entry.Reference.SourceId, entry.Reference.Path, entry.OriginalPath, "companions:none"];
         try
         {
@@ -220,12 +240,19 @@ public sealed class CabinetImageThumbnailProducer
         catch (EncoderFallbackException) { return null; }
     }
 
-    /// <summary>Decodes the admitted DDS top mip or one ImageSharp frame from exactly the owned record bytes.</summary>
+    /// <summary>Decodes the admitted OMT canvas, DDS top mip or one ImageSharp frame from exactly the owned record bytes.</summary>
     /// <param name="payload">The same identified and hashed snapshot.</param>
     /// <param name="name">The diagnostic label, never a decoder selector.</param>
+    /// <param name="cancellationToken">Cancels streamed OmCv metadata, unpacking and pixel conversion.</param>
     /// <returns>An owned straight-alpha canvas.</returns>
-    private static CanvasImage DecodeOwned(ReadOnlyMemory<byte> payload, string name)
+    private static CanvasImage DecodeOwned(ReadOnlyMemory<byte> payload, string name, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (OmCvDecoder.IsCanvas(payload.Span))
+        {
+            using var stream = new BorrowedMemoryReadStream(payload);
+            return OmCvDecoder.Decode(stream, name, out _, cancellationToken);
+        }
         if (DdsFile.IsDds(payload.Span)) return DdsFile.Parse(payload.Span, name);
         using var image = Image.Load<Rgba32>(ImageOptions, payload.Span);
         var rgba = new byte[checked(image.Width * image.Height * 4)];

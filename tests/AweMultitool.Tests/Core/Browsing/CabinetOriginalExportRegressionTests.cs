@@ -69,7 +69,7 @@ public sealed class CabinetOriginalExportRegressionTests
         var domainFailure = await Assert.ThrowsAsync<NotSupportedException>(() =>
             source.OpenReadAsync(source.Catalog[0].Reference, token).AsTask());
         var exportFailure = await Assert.ThrowsAsync<NotSupportedException>(() =>
-            CabinetExportService.ExportAsync(source, source.Catalog[0].Reference, output, token));
+            ArchiveExportService.ExportAsync(source, source.Catalog[0].Reference, output, token));
         Assert.Equal(domainFailure.Message, exportFailure.Message);
         if (destinationExists)
         {

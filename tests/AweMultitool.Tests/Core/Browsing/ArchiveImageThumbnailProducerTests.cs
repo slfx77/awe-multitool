@@ -11,7 +11,7 @@ using Slfx77.Multitool.Core.Caching;
 namespace AweMultitool.Tests.Core.Browsing;
 
 /// <summary>Exercises real archive reads, first-frame pixels, persistent identities and thumbnail admission boundaries.</summary>
-public sealed class CabinetImageThumbnailProducerTests
+public sealed class ArchiveImageThumbnailProducerTests
 {
     /// <summary>Actual bytes select the image decoder, including compressed PNG and a BMP mislabeled as PNG.</summary>
     [Fact]
@@ -21,7 +21,7 @@ public sealed class CabinetImageThumbnailProducerTests
             ("nested/picture.sba", CabinetThumbnailImages.Png(), true), ("unrecognized.bin", CabinetThumbnailImages.Dds(), false),
             ("actually-audio.png", "RIFFnot-an-image"u8.ToArray(), false));
         await using var source = new InstallShieldAssetSource(fixture.Header);
-        var producer = new CabinetImageThumbnailProducer(source, null);
+        var producer = new ArchiveImageThumbnailProducer(source, null);
         var token = TestContext.Current.CancellationToken;
         var bmp = producer.Produce(source.Catalog[0].Reference, 2, token);
         Assert.NotNull(bmp);
@@ -33,8 +33,8 @@ public sealed class CabinetImageThumbnailProducerTests
         var dds = producer.Produce(source.Catalog[2].Reference, 1, token);
         Assert.NotNull(dds);
         Assert.Equal(new byte[] { 17, 34, 51, 128 }, dds.Pixels.ToArray());
-        Assert.False(CabinetImageThumbnailProducer.CanRequestThumbnail(source.Catalog[2]));
-        Assert.True(CabinetImageThumbnailProducer.CanRequestThumbnail(source.Catalog[3]));
+        Assert.False(ArchiveImageThumbnailProducer.CanRequestThumbnail(source.Catalog[2]));
+        Assert.True(ArchiveImageThumbnailProducer.CanRequestThumbnail(source.Catalog[3]));
         Assert.Null(producer.Produce(source.Catalog[3].Reference, 2, token));
     }
 
@@ -46,7 +46,7 @@ public sealed class CabinetImageThumbnailProducerTests
             ("same.png", CabinetThumbnailImages.Bmp(64), false), ("same.png", CabinetThumbnailImages.Bmp(), false));
         await using var source = new InstallShieldAssetSource(fixture.Header);
         var directory = Path.Combine(fixture.Root, "cache");
-        var producer = new CabinetImageThumbnailProducer(source, new ApplicationThumbnailCache("AweMultitool", directory));
+        var producer = new ArchiveImageThumbnailProducer(source, new ApplicationThumbnailCache("AweMultitool", directory));
         var token = TestContext.Current.CancellationToken;
         var first = producer.Produce(source.Catalog[0].Reference, 2, token);
         var second = producer.Produce(source.Catalog[1].Reference, 2, token);
@@ -75,14 +75,14 @@ public sealed class CabinetImageThumbnailProducerTests
         var expected = CanvasThumbnailer.Fit(LooseImageFile.Decode(payload), cellPixels);
         await using (var source = new InstallShieldAssetSource(fixture.Header))
         {
-            var first = new CabinetImageThumbnailProducer(source, new ApplicationThumbnailCache("AweMultitool", directory))
+            var first = new ArchiveImageThumbnailProducer(source, new ApplicationThumbnailCache("AweMultitool", directory))
                 .Produce(source.Catalog[0].Reference, cellPixels, token);
             Assert.NotNull(first);
             Assert.Equal(expected.Rgba, first.Pixels.ToArray());
         }
         await using var reopenedSource = new InstallShieldAssetSource(fixture.Header);
-        var reopened = new CabinetImageThumbnailProducer(reopenedSource, new ApplicationThumbnailCache("AweMultitool", directory),
-            CabinetImageThumbnailProducer.RecipeVersion, (_, _) => throw new InvalidOperationException("A persistent hit decoded."));
+        var reopened = new ArchiveImageThumbnailProducer(reopenedSource, new ApplicationThumbnailCache("AweMultitool", directory),
+            ArchiveImageThumbnailProducer.RecipeVersion, (_, _) => throw new InvalidOperationException("A persistent hit decoded."));
         var hit = reopened.Produce(reopenedSource.Catalog[0].Reference, cellPixels, token);
         Assert.NotNull(hit);
         Assert.Equal((expected.Width, expected.Height), (hit.Width, hit.Height));
@@ -101,7 +101,7 @@ public sealed class CabinetImageThumbnailProducerTests
         await using (var source = new InstallShieldAssetSource(fixture.Header))
         {
             originalId = source.Id;
-            var first = new CabinetImageThumbnailProducer(source, cache).Produce(source.Catalog[0].Reference, 2,
+            var first = new ArchiveImageThumbnailProducer(source, cache).Produce(source.Catalog[0].Reference, 2,
                 TestContext.Current.CancellationToken);
             Assert.NotNull(first);
             Assert.Equal(255, first.Pixels.Span[0]);
@@ -111,7 +111,7 @@ public sealed class CabinetImageThumbnailProducerTests
         await using var changedSource = new InstallShieldAssetSource(fixture.Header);
         Assert.Equal(originalId, changedSource.Id);
         Assert.Equal(timestamp, File.GetLastWriteTimeUtc(fixture.Volume));
-        var changed = new CabinetImageThumbnailProducer(changedSource, cache).Produce(changedSource.Catalog[0].Reference, 2,
+        var changed = new ArchiveImageThumbnailProducer(changedSource, cache).Produce(changedSource.Catalog[0].Reference, 2,
             TestContext.Current.CancellationToken);
         Assert.NotNull(changed);
         Assert.Equal(32, changed.Pixels.Span[0]);
@@ -133,11 +133,11 @@ public sealed class CabinetImageThumbnailProducerTests
         await using var other = new InstallShieldAssetSource(otherFixture.Header);
         var cache = new ApplicationThumbnailCache("AweMultitool", Path.Combine(fixture.Root, "cache"));
         var token = TestContext.Current.CancellationToken;
-        Assert.NotNull(new CabinetImageThumbnailProducer(source, cache).Produce(source.Catalog[0].Reference, 2, token));
+        Assert.NotNull(new ArchiveImageThumbnailProducer(source, cache).Produce(source.Catalog[0].Reference, 2, token));
         var selected = field == "source" ? other : source;
-        var recipe = CabinetImageThumbnailProducer.RecipeVersion + (field == "recipe" ? "-next" : string.Empty);
+        var recipe = ArchiveImageThumbnailProducer.RecipeVersion + (field == "recipe" ? "-next" : string.Empty);
         var decodes = 0;
-        var changed = new CabinetImageThumbnailProducer(selected, cache, recipe,
+        var changed = new ArchiveImageThumbnailProducer(selected, cache, recipe,
             (bytes, name) => { decodes++; Assert.Equal(payload, bytes.ToArray()); return LooseImageFile.Decode(bytes.ToArray(), name); });
         Assert.NotNull(changed.Produce(selected.Catalog[0].Reference, field == "cell" ? 4 : 2, token));
         Assert.Equal(1, decodes);
@@ -152,11 +152,11 @@ public sealed class CabinetImageThumbnailProducerTests
         var directory = Path.Combine(fixture.Root, "cache");
         var cache = new ApplicationThumbnailCache("AweMultitool", directory);
         var reference = source.Catalog[0].Reference;
-        var producer = new CabinetImageThumbnailProducer(source, cache);
+        var producer = new ArchiveImageThumbnailProducer(source, cache);
         Assert.Throws<OperationCanceledException>(() => producer.Produce(reference, 2, new CancellationToken(true)));
         Assert.False(Directory.Exists(directory));
         using var cancellation = new CancellationTokenSource();
-        var interrupted = new CabinetImageThumbnailProducer(source, cache, CabinetImageThumbnailProducer.RecipeVersion,
+        var interrupted = new ArchiveImageThumbnailProducer(source, cache, ArchiveImageThumbnailProducer.RecipeVersion,
             (bytes, name) => { var image = LooseImageFile.Decode(bytes.ToArray(), name); cancellation.Cancel(); return image; });
         Assert.Throws<OperationCanceledException>(() => interrupted.Produce(reference, 2, cancellation.Token));
         Assert.Empty(Directory.GetFiles(directory, "*.thumb", SearchOption.AllDirectories));
@@ -169,7 +169,7 @@ public sealed class CabinetImageThumbnailProducerTests
     {
         using var fixture = new CabinetFixture(("image.png", CabinetThumbnailImages.Bmp(), false));
         await using var source = new InstallShieldAssetSource(fixture.Header);
-        var producer = new CabinetImageThumbnailProducer(source,
+        var producer = new ArchiveImageThumbnailProducer(source,
             new ApplicationThumbnailCache("AweMultitool", Path.Combine(fixture.Root, "cache")));
         var reference = source.Catalog[0].Reference;
         var token = TestContext.Current.CancellationToken;
@@ -179,7 +179,7 @@ public sealed class CabinetImageThumbnailProducerTests
         Assert.Throws<NotSupportedException>(() => producer.Produce(new AssetReference(source.Id, reference.Path, "other"), 2, token));
         await source.DisposeAsync();
         await using var current = new InstallShieldAssetSource(fixture.Header);
-        var currentProducer = new CabinetImageThumbnailProducer(current,
+        var currentProducer = new ArchiveImageThumbnailProducer(current,
             new ApplicationThumbnailCache("AweMultitool", Path.Combine(fixture.Root, "cache")));
         File.SetLastWriteTimeUtc(fixture.Volume, File.GetLastWriteTimeUtc(fixture.Volume).AddSeconds(5));
         Assert.Throws<IOException>(() => currentProducer.Produce(reference, 2, token));
@@ -195,13 +195,13 @@ public sealed class CabinetImageThumbnailProducerTests
         var token = TestContext.Current.CancellationToken;
         await using (var source = new InstallShieldAssetSource(fixture.Header))
         {
-            Assert.NotNull(new CabinetImageThumbnailProducer(source, new ApplicationThumbnailCache("AweMultitool", directory))
+            Assert.NotNull(new ArchiveImageThumbnailProducer(source, new ApplicationThumbnailCache("AweMultitool", directory))
                 .Produce(source.Catalog[0].Reference, 2, token));
         }
         File.Delete(fixture.Volume);
         await using var reopened = new InstallShieldAssetSource(fixture.Header);
-        var producer = new CabinetImageThumbnailProducer(reopened, new ApplicationThumbnailCache("AweMultitool", directory),
-            CabinetImageThumbnailProducer.RecipeVersion, (_, _) => throw new InvalidOperationException("Missing source decoded."));
+        var producer = new ArchiveImageThumbnailProducer(reopened, new ApplicationThumbnailCache("AweMultitool", directory),
+            ArchiveImageThumbnailProducer.RecipeVersion, (_, _) => throw new InvalidOperationException("Missing source decoded."));
         Assert.Throws<FileNotFoundException>(() => producer.Produce(reopened.Catalog[0].Reference, 2, token));
         Assert.Single(Directory.GetFiles(directory, "*.thumb", SearchOption.AllDirectories));
     }
@@ -214,7 +214,7 @@ public sealed class CabinetImageThumbnailProducerTests
             ("broken.dds", "DDS "u8.ToArray(), false), ("broken.bmp", CabinetThumbnailImages.Bmp()[..54], false));
         await using var source = new InstallShieldAssetSource(fixture.Header);
         var directory = Path.Combine(fixture.Root, "cache");
-        var producer = new CabinetImageThumbnailProducer(source, new ApplicationThumbnailCache("AweMultitool", directory));
+        var producer = new ArchiveImageThumbnailProducer(source, new ApplicationThumbnailCache("AweMultitool", directory));
         foreach (var entry in source.Catalog)
             Assert.Null(producer.Produce(entry.Reference, 2, TestContext.Current.CancellationToken));
         Assert.True(!Directory.Exists(directory) || Directory.GetFiles(directory, "*.thumb", SearchOption.AllDirectories).Length == 0);
@@ -231,13 +231,13 @@ public sealed class CabinetImageThumbnailProducerTests
         var token = TestContext.Current.CancellationToken;
         var header = await File.ReadAllBytesAsync(fixture.Header, token);
         var position = 0x80 + 4 + (field == "expanded" ? 0x0A : 0x0E);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(position), CabinetImageThumbnailProducer.MaximumPayloadBytes + 1u);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(position), ArchiveImageThumbnailProducer.MaximumPayloadBytes + 1u);
         await File.WriteAllBytesAsync(fixture.Header, header, token);
         await using var source = new InstallShieldAssetSource(fixture.Header);
         File.Delete(fixture.Volume);
         var directory = Path.Combine(fixture.Root, "cache");
-        var producer = new CabinetImageThumbnailProducer(source, new ApplicationThumbnailCache("AweMultitool", directory));
-        Assert.False(CabinetImageThumbnailProducer.CanRequestThumbnail(source.Catalog[0]));
+        var producer = new ArchiveImageThumbnailProducer(source, new ApplicationThumbnailCache("AweMultitool", directory));
+        Assert.False(ArchiveImageThumbnailProducer.CanRequestThumbnail(source.Catalog[0]));
         Assert.Null(producer.Produce(source.Catalog[0].Reference, 2, token));
         Assert.False(Directory.Exists(directory));
     }
@@ -247,11 +247,11 @@ public sealed class CabinetImageThumbnailProducerTests
     public async Task ExactRecordByteBoundaryIsAdmitted()
     {
         using var fixture = new Is7CabinetExportFixture(("image.png", CabinetThumbnailImages.Bmp(),
-            (ulong)CabinetImageThumbnailProducer.MaximumPayloadBytes));
+            (ulong)ArchiveImageThumbnailProducer.MaximumPayloadBytes));
         await using var source = new InstallShieldAssetSource(fixture.Header);
         File.Delete(fixture.Volume);
-        Assert.True(CabinetImageThumbnailProducer.CanRequestThumbnail(source.Catalog[0]));
-        var producer = new CabinetImageThumbnailProducer(source, null);
+        Assert.True(ArchiveImageThumbnailProducer.CanRequestThumbnail(source.Catalog[0]));
+        var producer = new ArchiveImageThumbnailProducer(source, null);
         Assert.Throws<FileNotFoundException>(() => producer.Produce(source.Catalog[0].Reference, 2,
             TestContext.Current.CancellationToken));
     }
@@ -270,7 +270,7 @@ public sealed class CabinetImageThumbnailProducerTests
         using var fixture = new CabinetFixture(("image.png", CabinetThumbnailImages.DeclaredBmp(width, height), false));
         await using var source = new InstallShieldAssetSource(fixture.Header);
         var decodes = 0;
-        var producer = new CabinetImageThumbnailProducer(source, null, CabinetImageThumbnailProducer.RecipeVersion,
+        var producer = new ArchiveImageThumbnailProducer(source, null, ArchiveImageThumbnailProducer.RecipeVersion,
             (_, _) => { decodes++; return new CanvasImage(1, 1, 32, [255, 0, 0, 255]); });
         var result = producer.Produce(source.Catalog[0].Reference, 1, TestContext.Current.CancellationToken);
         Assert.Equal(admitted ? 1 : 0, decodes);
@@ -284,11 +284,11 @@ public sealed class CabinetImageThumbnailProducerTests
         using var fixture = new CabinetFixture(("image.png", CabinetThumbnailImages.Bmp(), false));
         await using var source = new InstallShieldAssetSource(fixture.Header);
         File.Delete(fixture.Volume);
-        var producer = new CabinetImageThumbnailProducer(source, null);
+        var producer = new ArchiveImageThumbnailProducer(source, null);
         var reference = source.Catalog[0].Reference;
         var token = TestContext.Current.CancellationToken;
-        Assert.Null(producer.Produce(reference, CabinetImageThumbnailProducer.MaximumCellPixels + 1, token));
-        Assert.Throws<FileNotFoundException>(() => producer.Produce(reference, CabinetImageThumbnailProducer.MaximumCellPixels, token));
+        Assert.Null(producer.Produce(reference, ArchiveImageThumbnailProducer.MaximumCellPixels + 1, token));
+        Assert.Throws<FileNotFoundException>(() => producer.Produce(reference, ArchiveImageThumbnailProducer.MaximumCellPixels, token));
         Assert.Throws<ArgumentOutOfRangeException>(() => producer.Produce(reference, 0, token));
     }
 
@@ -304,7 +304,7 @@ public sealed class CabinetImageThumbnailProducerTests
         }
         using var fixture = new CabinetFixture(("animated.gif", payload, false));
         await using var source = new InstallShieldAssetSource(fixture.Header);
-        var actual = new CabinetImageThumbnailProducer(source, null).Produce(source.Catalog[0].Reference, 1,
+        var actual = new ArchiveImageThumbnailProducer(source, null).Produce(source.Catalog[0].Reference, 1,
             TestContext.Current.CancellationToken);
         Assert.NotNull(actual);
         Assert.Equal(new byte[] { 255, 0, 0, 255 }, actual.Pixels.ToArray());
@@ -321,7 +321,7 @@ public sealed class CabinetImageThumbnailProducerTests
         Assert.IsType<InvalidImageContentException>(fullDecodeError);
         using var fixture = new CabinetFixture(("animated.gif", payload, false));
         await using var source = new InstallShieldAssetSource(fixture.Header);
-        var actual = new CabinetImageThumbnailProducer(source, null).Produce(source.Catalog[0].Reference, 1,
+        var actual = new ArchiveImageThumbnailProducer(source, null).Produce(source.Catalog[0].Reference, 1,
             TestContext.Current.CancellationToken);
         Assert.NotNull(actual);
         Assert.Equal(new byte[] { 255, 0, 0, 255 }, actual.Pixels.ToArray());
@@ -336,7 +336,7 @@ public sealed class CabinetImageThumbnailProducerTests
         var blocked = Path.Combine(fixture.Root, "blocked");
         await File.WriteAllTextAsync(blocked, "occupied", new UTF8Encoding(false, true), TestContext.Current.CancellationToken);
         var cache = new ApplicationThumbnailCache("AweMultitool", Path.Combine(blocked, "cache"));
-        var actual = new CabinetImageThumbnailProducer(source, cache).Produce(source.Catalog[0].Reference, 2,
+        var actual = new ArchiveImageThumbnailProducer(source, cache).Produce(source.Catalog[0].Reference, 2,
             TestContext.Current.CancellationToken);
         Assert.NotNull(actual);
         Assert.Equal(255, actual.Pixels.Span[0]);

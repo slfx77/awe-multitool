@@ -4,7 +4,7 @@ using Slfx77.Multitool.Core.Operations;
 namespace AweMultitool.Core.Operations;
 
 /// <summary>Preserves the Archive GUI/CLI item-failure policy around their existing original-byte export service.</summary>
-internal sealed class CabinetExportItemOperation : IExecutableOperation<CabinetExportItemRequest, CabinetExportItemResult>
+internal sealed class ArchiveExportItemOperation : IExecutableOperation<ArchiveExportItemRequest, ArchiveExportItemResult>
 {
     /// <summary>Exports one captured record, returning expected failures so the shared batch can continue with later items.</summary>
     /// <param name="request">The borrowed original source, exact catalog record and captured destination.</param>
@@ -14,19 +14,19 @@ internal sealed class CabinetExportItemOperation : IExecutableOperation<CabinetE
     /// <exception cref="OperationCanceledException">Export was canceled; completed files from earlier items remain intact.</exception>
     /// <exception cref="ObjectDisposedException">The caller released its source owner before the operation finished.</exception>
     /// <remarks>Only the same four exception categories caught by the existing GUI and CLI loops become item results. All other faults propagate.</remarks>
-    public async Task<CabinetExportItemResult> ExecuteAsync(CabinetExportItemRequest request,
+    public async Task<ArchiveExportItemResult> ExecuteAsync(ArchiveExportItemRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         try
         {
-            var result = await CabinetExportService.ExportAsync(request.Source, request.Reference,
+            var result = await ArchiveExportService.ExportAsync(request.Source, request.Reference,
                 request.OutputRoot, cancellationToken).ConfigureAwait(false);
-            return CabinetExportItemResult.Succeeded(result);
+            return ArchiveExportItemResult.Succeeded(result);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
         {
-            return CabinetExportItemResult.Failed(ex);
+            return ArchiveExportItemResult.Failed(ex);
         }
     }
 }

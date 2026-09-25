@@ -1,20 +1,25 @@
 using AweMultitool.Core.Formats.Archives;
+using AweMultitool.Core.Formats.Omt;
 using Slfx77.Multitool.Core.Assets;
 
 namespace AweMultitool.Core.Browsing;
 
-/// <summary>Preserves one cabinet record even when its authored path duplicates another record.</summary>
-public sealed class CabinetCatalogEntry
+/// <summary>Preserves an exact archive record independently of duplicate names and safe export paths.</summary>
+public sealed class ArchiveCatalogEntry
 {
+    /// <summary>The common maximum stored or decoded payload size admitted for interactive archive reads.</summary>
+    public const long MaximumEntryBytes = 256L * 1024 * 1024;
+
     /// <summary>Creates metadata for an original file-table position.</summary>
-    internal CabinetCatalogEntry(int index, AssetReference reference, ArchiveEntry descriptor,
-        string exportPath, bool conflictingPath)
+    internal ArchiveCatalogEntry(int index, AssetReference reference, ArchiveEntry descriptor,
+        string exportPath, bool conflictingPath, OmtSourceDirectoryEntry? omtEntry = null)
     {
         Index = index;
         Reference = reference;
         Descriptor = descriptor;
         ExportPath = exportPath;
         HasConflictingPath = conflictingPath;
+        OmtEntry = omtEntry;
     }
 
     /// <summary>The zero-based original file-table position.</summary>
@@ -22,8 +27,10 @@ public sealed class CabinetCatalogEntry
     /// <summary>The unique source and record identity; authored paths are metadata, not keys.</summary>
     public AssetReference Reference { get; }
     /// <summary>The authored path, without sanitization or basename fallback.</summary>
-    public string OriginalPath => Descriptor.FullName;
-    /// <summary>The decoded byte length declared by the cabinet.</summary>
+    public string OriginalPath => OmtEntry is { } omt ? omt.Type + "/" + omt.Name : Descriptor.FullName;
+    /// <summary>The exact OMT type, name, signed chunk ID and directory occurrence, or null for a archive record.</summary>
+    public OmtSourceDirectoryEntry? OmtEntry { get; }
+    /// <summary>The decoded byte length declared by the archive.</summary>
     public long Length => Descriptor.Size;
     /// <summary>The owning data-volume number.</summary>
     public int Volume => Descriptor.Volume;
@@ -38,8 +45,8 @@ public sealed class CabinetCatalogEntry
     /// <summary>Whether path aliases or file/directory conflicts required a unique export name.</summary>
     public bool HasConflictingPath { get; }
     /// <summary>Whether the record fits this adapter's explicit bounded-read policy.</summary>
-    public bool CanRead => Length is >= 0 and <= InstallShieldAssetSource.MaximumEntryBytes &&
-        StoredLength is >= 0 and <= InstallShieldAssetSource.MaximumEntryBytes && Offset >= 0;
+    public bool CanRead => Length is >= 0 and <= MaximumEntryBytes &&
+        StoredLength is >= 0 and <= MaximumEntryBytes && Offset >= 0;
     /// <summary>The immutable native descriptor retained for exact record reads.</summary>
     internal ArchiveEntry Descriptor { get; }
 }

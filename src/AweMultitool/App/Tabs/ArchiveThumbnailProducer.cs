@@ -11,23 +11,23 @@ using Slfx77.Multitool.WinUI.Playback;
 
 namespace AweMultitool;
 
-/// <summary>Adapts exact cabinet records to existing image thumbnails and shared Windows-first media metadata/poster processing.</summary>
-/// <remarks>Runs only on a bounded thumbnail worker. The caller retains the cabinet lease until the worker drains;
+/// <summary>Adapts exact archive records to existing image thumbnails and shared Windows-first media metadata/poster processing.</summary>
+/// <remarks>Runs only on a bounded thumbnail worker. The caller retains the archive lease until the worker drains;
 /// offscreen native inspection retires its own player without interactive tile playback. This adapter never
 /// dispatches UI updates or changes source selection.</remarks>
 internal sealed class ArchiveThumbnailProducer
 {
     internal const long MaximumMediaBytes = 64L * 1024 * 1024;
-    private readonly InstallShieldAssetSource _source;
+    private readonly IArchiveAssetSource _source;
     private readonly ApplicationThumbnailCache _cache;
-    private readonly CabinetImageThumbnailProducer _images;
+    private readonly ArchiveImageThumbnailProducer _images;
     private readonly DecodedMediaProviderChain _mediaDecoders;
 
     /// <summary>Borrows the current source and common per-application cache without starting decoder work.</summary>
     /// <param name="source">The exact source retained by the shared thumbnail loader's lease.</param>
     /// <param name="cache">The existing 512 MiB application thumbnail storage owner.</param>
     /// <param name="mediaDecoders">The same optional provider chain used by the archive's interactive native player.</param>
-    internal ArchiveThumbnailProducer(InstallShieldAssetSource source, ApplicationThumbnailCache cache,
+    internal ArchiveThumbnailProducer(IArchiveAssetSource source, ApplicationThumbnailCache cache,
         DecodedMediaProviderChain mediaDecoders)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -35,17 +35,17 @@ internal sealed class ArchiveThumbnailProducer
         ArgumentNullException.ThrowIfNull(mediaDecoders);
         _source = source;
         _cache = cache;
-        _images = new CabinetImageThumbnailProducer(source, cache);
+        _images = new ArchiveImageThumbnailProducer(source, cache);
         _mediaDecoders = mediaDecoders;
     }
 
     /// <summary>Uses filename hints only to schedule bounded candidates; actual bytes still determine decoding support.</summary>
-    /// <param name="entry">The current exact cabinet record.</param>
+    /// <param name="entry">The current exact archive record.</param>
     /// <returns>Whether existing image admission or bounded audio/video metadata is worth requesting.</returns>
-    internal static bool CanRequestThumbnail(CabinetCatalogEntry entry) =>
-        CabinetImageThumbnailProducer.CanRequestThumbnail(entry) ||
+    internal static bool CanRequestThumbnail(ArchiveCatalogEntry entry) =>
+        ArchiveImageThumbnailProducer.CanRequestThumbnail(entry) ||
         entry.CanRead && entry.Length is > 0 and <= MaximumMediaBytes && entry.StoredLength is > 0 and <= MaximumMediaBytes &&
-        CabinetAssetTypeHints.GetKindId(entry.OriginalPath) is "Audio" or "Video";
+        ArchiveAssetTypeHints.GetKindId(entry) is "Audio" or "Video";
 
     /// <summary>Bridges the shared synchronous worker delegate to native asynchronous processing without UI-thread waits.</summary>
     /// <param name="reference">The source-leased exact record identity.</param>
@@ -66,12 +66,12 @@ internal sealed class ArchiveThumbnailProducer
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cellPixels);
         var entry = _source.GetEntry(reference);
         if (cellPixels > VideoPoster.MaximumDimension || !CanRequestThumbnail(entry)) return null;
-        if (CabinetImageThumbnailProducer.CanRequestThumbnail(entry))
+        if (ArchiveImageThumbnailProducer.CanRequestThumbnail(entry))
         {
             var image = _images.Produce(reference, cellPixels, token);
             if (image is not null) return new ThumbnailContent(image);
         }
-        CabinetEntryMaterialization? prepared = await CabinetEntryMaterialization.CreateAsync(_source, reference, token).ConfigureAwait(false);
+        ArchiveEntryMaterialization? prepared = await ArchiveEntryMaterialization.CreateAsync(_source, reference, token).ConfigureAwait(false);
         try
         {
             await using (var guard = new FileStream(prepared.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read,

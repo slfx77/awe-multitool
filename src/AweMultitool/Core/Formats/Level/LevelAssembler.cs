@@ -691,10 +691,18 @@ public static class LevelAssembler
         /// <summary>The complete immutable template for the opt-in composition path; no graph is flattened.</summary>
         public ModelDocument? SharedSource { get; } = sharedSource;
 
-        public int Count => SharedSource is { } shared ? shared.Nodes.Count(static node => node.MeshIndex is not null)
-            : SkinnedSource is { } source
-            ? source.Nodes.Count(static node => node.MeshIndex is not null)
-            : RigidNodes.Count;
+        /// <summary>The number of mesh-bearing nodes in the retained shared, skinned or rigid template.</summary>
+        public int Count
+        {
+            get
+            {
+                if (SharedSource is { } shared)
+                    return shared.Nodes.Count(static node => node.MeshIndex is not null);
+                if (SkinnedSource is { } source)
+                    return source.Nodes.Count(static node => node.MeshIndex is not null);
+                return RigidNodes.Count;
+            }
+        }
 
         public IEnumerable<int> MeshIndices => SkinnedSource is { } source
             ? source.Nodes

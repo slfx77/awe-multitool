@@ -39,7 +39,7 @@ public sealed class LevelSiblingDiscoveryTests
         var nested = Write(Path.Combine(directory.Root, "gam", "nested", "LeVeL.gam"));
         var direct = Write(Path.Combine(directory.Root, "omt", "level.gam"));
 
-        Assert.Equal(direct, LevelAssembler.FindSibling(source, "level.gam"));
+        Assert.Equal(direct, LevelAssembler.FindSibling(source, "level.gam", TestContext.Current.CancellationToken));
 
         File.Delete(direct);
 

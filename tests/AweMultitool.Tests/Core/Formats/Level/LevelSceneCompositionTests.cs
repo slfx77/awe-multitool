@@ -28,7 +28,7 @@ public sealed class LevelSceneCompositionTests
         File.WriteAllBytes(path, containerBytes);
         File.WriteAllBytes(entityPath, entityBytes);
         var token = TestContext.Current.CancellationToken;
-        var scenario = Assert.Single(LevelAssembler.Scenarios(path));
+        var scenario = Assert.Single(LevelAssembler.Scenarios(path, token));
         var options = new LevelAssemblyOptions { IncludeSky = false, StoryProgress = 0 };
         var assembled = LevelAssembler.Build(scenario, options, token);
         var legacy = LevelPreviewBuilder.Prepare(path, scenario, null, options, token);

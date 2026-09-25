@@ -233,7 +233,12 @@ public sealed class LevelSpriteCompositionTests
         stream.Write("TEST"u8);
         Word(stream, 11);
         TextProperty(stream, "ObjectTag", "duplicate");
-        TextProperty(stream, "SpriteDatabase", index == 3 ? "second.omt" : index == 1 ? "FIRST.OMT" : "first.omt");
+        TextProperty(stream, "SpriteDatabase", index switch
+        {
+            3 => "second.omt",
+            1 => "FIRST.OMT",
+            _ => "first.omt"
+        });
         uint sum = 0;
         sum = unchecked(sum + NumericProperty(stream, "SpriteIndex", GamValueKind.Word, 42));
         sum = unchecked(sum + NumericProperty(stream, "SpriteSize", GamValueKind.Word, 20));

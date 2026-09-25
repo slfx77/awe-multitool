@@ -32,7 +32,7 @@ public sealed class LevelAseAppearanceTests
         File.WriteAllBytes(Path.Combine(world, "fixture.gam"), EntityPopulation());
         File.WriteAllText(asePath, Triangle);
         var token = TestContext.Current.CancellationToken;
-        var scenario = Assert.Single(LevelAssembler.Scenarios(path));
+        var scenario = Assert.Single(LevelAssembler.Scenarios(path, token));
         var options = new LevelAssemblyOptions { IncludeSky = false };
 
         var result = LevelPreviewBuilder.PrepareComposed(path, scenario, null, options, cancellationToken: token);
@@ -88,7 +88,7 @@ public sealed class LevelAseAppearanceTests
         File.WriteAllBytes(Path.Combine(world, "fixture.gam"), EntityPopulation());
         File.WriteAllText(Path.Combine(world, "body.ase"),
             "*3DSMAX_ASCIIEXPORT 200\n*GEOMOBJECT { *NODE_NAME \"helper\" }");
-        var scenario = Assert.Single(LevelAssembler.Scenarios(path));
+        var scenario = Assert.Single(LevelAssembler.Scenarios(path, TestContext.Current.CancellationToken));
 
         var result = LevelPreviewBuilder.PrepareComposed(path, scenario, null,
             new LevelAssemblyOptions { IncludeSky = false }, cancellationToken: TestContext.Current.CancellationToken);
@@ -127,7 +127,7 @@ public sealed class LevelAseAppearanceTests
         if (legacy.Textures.Count == 0)
         {
             legacy.Textures.Add(Assert.IsType<ModelTexture>(textures.Resolve("fallback.png")));
-            foreach (var material in legacy.Materials) material.TextureIndex ??= 0;
+            foreach (var legacyMaterial in legacy.Materials) legacyMaterial.TextureIndex ??= 0;
         }
         if (opacity is { } strength) AdditiveEffects.Apply(legacy.Materials, strength);
         Assert.True(ModelNeutralSceneAdapter.TryAdaptForNative(legacy, out var expected, out var reason, token), reason);
@@ -261,7 +261,12 @@ public sealed class LevelAseAppearanceTests
             Word(stream, 6);
             TextProperty(stream, "ObjectTag", "same label");
             TextProperty(stream, "ASEFile", index == 3 ? "BODY.ASE" : "body.ase");
-            TextProperty(stream, "PNGFile", index == 1 ? "blue.png" : index == 3 ? "RED.PNG" : "red.png");
+            TextProperty(stream, "PNGFile", index switch
+            {
+                1 => "blue.png",
+                3 => "RED.PNG",
+                _ => "red.png"
+            });
             var x = BitConverter.SingleToUInt32Bits(10f * index);
             NumericProperty(stream, "PositionX", x);
             NumericProperty(stream, "PositionY", 0);

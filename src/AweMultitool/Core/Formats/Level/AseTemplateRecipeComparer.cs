@@ -14,7 +14,7 @@ internal sealed class AseTemplateRecipeComparer : IEqualityComparer<(string File
         (string FileName, AseAppearanceOptions Appearance) right) =>
         StringComparer.OrdinalIgnoreCase.Equals(left.FileName, right.FileName) &&
         StringComparer.OrdinalIgnoreCase.Equals(left.Appearance.FallbackTextureName, right.Appearance.FallbackTextureName) &&
-        left.Appearance.AdditiveOpacity == right.Appearance.AdditiveOpacity;
+        Nullable.Equals(left.Appearance.AdditiveOpacity, right.Appearance.AdditiveOpacity);
 
     /// <summary>Hashes references with the same case policy and includes the optional additive opacity.</summary>
     public int GetHashCode((string FileName, AseAppearanceOptions Appearance) value) =>

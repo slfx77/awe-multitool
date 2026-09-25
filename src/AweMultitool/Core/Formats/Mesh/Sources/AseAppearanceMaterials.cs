@@ -46,7 +46,7 @@ public sealed class AseAppearanceMaterials
     public IReadOnlyList<SceneMaterial> Materials { get; }
     /// <summary>The owned PNG base images and immutable authored mip levels, deduplicated by the legacy ordinal name rule.</summary>
     public IReadOnlyList<SceneImage> Images { get; }
-    /// <summary>Per-textured-material samplers; final wrapping is established by <see cref="Complete"/>.</summary>
+    /// <summary>Per-textured-material samplers; final wrapping is established by <see cref="Complete(IEnumerable{SceneMesh})"/>.</summary>
     public IReadOnlyList<SceneSampler> Samplers { get; }
 
     /// <summary>Resolves one existing material recipe and registers its owned Shared image without constructing a legacy document.</summary>

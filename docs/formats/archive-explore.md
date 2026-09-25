@@ -118,12 +118,23 @@ separate cache invalidation purpose.
 
 ## Direct OMT integration acceptance
 
-The direct OMT source, native-browser/CLI adoption and canvas preview/artwork changes are implemented
-in the current checkout. Their current build, focused regression and interactive acceptance are
-pending. New synthetic tests cover raw occurrence identity, strict-source boundaries, stream
-ownership/cancellation, original export and actual decoded canvas pixels and allocation bounds. The
-September 9 evidence below is preserved for its original cabinet implementation and source/package
-versions; it does not establish acceptance of the new OMT integration or the current application.
+Implementation **6cd0e6e**, portable/test checkpoint **851de79**, and final native source
+**14d14cd** retain Shared runtime **55308b70719dde5924cc7bd8e3da2ceb8e0207bd**.
+Portable Release and **115/115** focused cases pass, with zero failures or skips. The Windows GUI
+Release build passes with zero errors. Final warning counts remain the existing 25 portable and
+13 Windows warnings; no new source diagnostic remains. Builds use locked restore, isolated one-node
+compilation and the default 4 GiB admission check.
+
+Cases cover raw occurrences, safe original exports and CLI JSON, strict-source boundaries,
+independent stream ownership/cancellation, source replacement, original cabinet behavior, canvas
+pixels/alpha, cache reuse and allocation bounds. The first compilation's adapter-helper mismatch
+and new analyzer warnings were corrected. A new palette fixture encoded its count at the wrong
+offset; that fixture was corrected without relaxing production allocation admission.
+
+Canonical Shared receipts under `TestOutput/archive-waveform-20260914/`:
+`OmtBrowserAwtBuild03`, `OmtBrowserAwtTests02`, `OmtBrowserWindowsBuild02`.
+Actual native interaction, private OMT corpus acceptance, Linux/macOS and current publish validation
+remain open. September 9 evidence below retains its original cabinet source/package boundaries.
 
 ## Acceptance on September 9, 2026
 

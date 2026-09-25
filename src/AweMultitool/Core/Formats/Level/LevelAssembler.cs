@@ -671,6 +671,9 @@ public static class LevelAssembler
 
         private readonly Dictionary<string, OmSceneSource?> _databases = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, MeshTemplate?> _meshTemplates = new(StringComparer.OrdinalIgnoreCase);
+        // Composed ASE appearances have independent texture/opacity recipes. The legacy cache remains unchanged.
+        private readonly Dictionary<(string FileName, AseAppearanceOptions Appearance), MeshTemplate?> _aseTemplates =
+            new(AseTemplateRecipeComparer.Instance);
         private readonly Dictionary<string, SpriteQuad> _quads = new(StringComparer.Ordinal);
         private readonly HashSet<string> _reported = new(StringComparer.Ordinal);
 
@@ -1337,7 +1340,9 @@ public static class LevelAssembler
 
                 try
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var scene = AseParser.ParseFile(path);
+                    cancellationToken.ThrowIfCancellationRequested();
                     var hasSurface = scene.Objects.Any(static o =>
                         o.Frames.Count > 0 && o.Frames[0].TexCoords.Length > 0);
                     if (!hasSurface)
@@ -1346,11 +1351,12 @@ public static class LevelAssembler
                     }
 
                     _textures ??= GameTextureLibrary.ForFile(omtPath);
+                    if (composition is not null)
+                        return PrepareAseTemplate(candidate, scene, null,
+                            new AseAppearanceOptions(additiveOpacity: AdditiveEffects.StrengthFor(entry.Class)));
                     var source = AseSceneBuilder.Build(scene, _textures);
-                    if (composition is not null && AdditiveEffects.StrengthFor(entry.Class) is { } alpha)
-                        AdditiveEffects.Apply(source.Materials, alpha);
                     var merged = CreateTemplate(source);
-                    if (composition is null) ApplyAdditiveBlend(entry, merged);
+                    ApplyAdditiveBlend(entry, merged);
                     return merged;
                 }
                 catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException)
@@ -1487,6 +1493,16 @@ public static class LevelAssembler
         /// <summary>Returns the shared template for an <c>.ASE</c> mesh, merging it on first use.</summary>
         private MeshTemplate? AseTemplate(string fileName, string? pngFile)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (composition is not null)
+            {
+                var recipe = (fileName, new AseAppearanceOptions(pngFile));
+                if (_aseTemplates.TryGetValue(recipe, out var prepared)) return prepared;
+                prepared = BuildAseTemplate(fileName, pngFile);
+                cancellationToken.ThrowIfCancellationRequested();
+                _aseTemplates[recipe] = prepared;
+                return prepared;
+            }
             var key = $"ase:{fileName}";
             if (_meshTemplates.TryGetValue(key, out var cached))
             {
@@ -1509,7 +1525,9 @@ public static class LevelAssembler
 
             try
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var scene = AseParser.ParseFile(path);
+                cancellationToken.ThrowIfCancellationRequested();
                 _textures ??= GameTextureLibrary.ForFile(omtPath);
 
                 // A pose stream carries no surface of its own; borrow a topology-matching sibling's.
@@ -1517,9 +1535,13 @@ public static class LevelAssembler
                 if (!scene.Objects.Any(static o => o.Frames.Count > 0 && o.Frames[0].TexCoords.Length > 0))
                 {
                     _companions ??= new AseCompanionIndex(Path.GetDirectoryName(path) ?? ".");
+                    cancellationToken.ThrowIfCancellationRequested();
                     donor = _companions.FindDonor(scene, path);
+                    cancellationToken.ThrowIfCancellationRequested();
                 }
 
+                if (composition is not null)
+                    return PrepareAseTemplate(fileName, scene, donor, new AseAppearanceOptions(pngFile));
                 var aseDocument = AseSceneBuilder.Build(scene, _textures, donor);
 
                 // Doors placed through an ASEFile property name their texture in a sibling PNGFile
@@ -1544,6 +1566,29 @@ public static class LevelAssembler
                 Warn($"Mesh '{fileName}' could not be read: {ex.Message}");
                 return null;
             }
+        }
+
+        /// <summary>Reuses an exact immutable ASE appearance recipe and prepares complete Shared geometry directly.</summary>
+        /// <param name="fileName">The resolved game's mesh reference, independent of the entity label.</param>
+        /// <param name="scene">Borrowed parser output from the existing file-selection policy.</param>
+        /// <param name="donor">The surface selected by the unchanged companion policy.</param>
+        /// <param name="appearance">The complete fallback and class-opacity recipe.</param>
+        /// <returns>One cached immutable template, shared only by equal mesh and appearance choices.</returns>
+        /// <remarks>Existing parser and game-library IO remains synchronous, with cancellation checked around it;
+        /// direct geometry and material preparation additionally checks its own bounded loops.</remarks>
+        private MeshTemplate PrepareAseTemplate(string fileName, AseScene scene, AseScene? donor,
+            AseAppearanceOptions appearance)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var key = (fileName, appearance);
+            if (_aseTemplates.TryGetValue(key, out var cached) && cached is not null) return cached;
+            var prepared = AseModelAppearanceBuilder.Build(scene, _textures, donor, appearance, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            // Meshless helper-only sources remain a no-body result, as on the legacy route.
+            var template = prepared.Meshes.Count == 0 ? new MeshTemplate([], null, 0)
+                : new MeshTemplate([], null, 0, prepared);
+            _aseTemplates[key] = template;
+            return template;
         }
 
         /// <summary>Snapshots one resolved template for composition or preserves the existing public legacy merge.</summary>

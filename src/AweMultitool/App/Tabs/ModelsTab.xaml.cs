@@ -1804,7 +1804,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                     _ => DocumentText.Resource("Models.SourceDump.Preparing"),
                     (job, _) =>
                     {
-                        if (job.Results.Any(item => item.Result == true))
+                        if (job.Results.Any(item => item.Result))
                             return DocumentText.Resource("Models.SourceDump.Completed", outputPath);
                         return DocumentText.Resource(job.CancellationRequested ? "Models.SourceDump.Canceled" : "Models.SourceDump.Failed");
                     });

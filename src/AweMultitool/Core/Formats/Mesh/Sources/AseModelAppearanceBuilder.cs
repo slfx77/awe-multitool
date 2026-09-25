@@ -26,9 +26,21 @@ internal static class AseModelAppearanceBuilder
     /// <exception cref="InvalidDataException">Visible geometry has invalid indices or inconsistent point domains.</exception>
     /// <exception cref="NotSupportedException">Source retention, geometry, timing or boundary work exceeds the supported bounds.</exception>
     internal static ModelDocument Build(AseScene scene, GameTextureLibrary? textures = null, AseScene? donor = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        Build(scene, textures, donor, AseAppearanceOptions.None, cancellationToken);
+
+    /// <summary>Builds the same direct appearance with explicitly captured level material choices.</summary>
+    /// <param name="scene">Borrowed parser output, preserved without mutation.</param>
+    /// <param name="textures">The existing game texture resolver, borrowed through preparation.</param>
+    /// <param name="donor">The donor selected by the unchanged application topology and class rules.</param>
+    /// <param name="appearance">Immutable fallback and additive choices; game interpretation remains with the caller.</param>
+    /// <param name="cancellationToken">Cancels geometry, material resolution and publication.</param>
+    /// <returns>Owned Shared geometry and materials without constructing a legacy model.</returns>
+    internal static ModelDocument Build(AseScene scene, GameTextureLibrary? textures, AseScene? donor,
+        AseAppearanceOptions appearance, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(appearance);
         ValidateBudget(scene, donor, cancellationToken);
         var materials = new AseAppearanceMaterials(textures, cancellationToken);
         var nodes = new List<SceneNode>();
@@ -78,7 +90,7 @@ internal static class AseModelAppearanceBuilder
             nodes.Add(new SceneNode(original.Name, Matrix4x4.Identity, meshIndex: meshIndex,
                 extrasJson: new JsonObject { ["aweAseAppearance"] = details }.ToJsonString()));
         }
-        materials.Complete(meshes);
+        materials.Complete(meshes, appearance);
         SceneAnimation[] animations = tracks.Count == 0 ? [] :
             [new SceneAnimation(scene.Name, tracks, durationSeconds: duration)];
         var document = new ModelDocument("ase", scene.Name,

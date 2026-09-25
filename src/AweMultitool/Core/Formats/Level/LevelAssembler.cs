@@ -40,8 +40,17 @@ public static class LevelAssembler
 
     /// <summary>Every shipped entity-file scenario whose loader opens this container.</summary>
     public static IReadOnlyList<LevelScenario> Scenarios(string omtPath)
+        => Scenarios(omtPath, CancellationToken.None);
+
+    /// <summary>Every shipped entity-file scenario, with cancellable companion discovery.</summary>
+    /// <param name="omtPath">The container whose registered entity files are resolved.</param>
+    /// <param name="cancellationToken">Cancels discovery before and between filesystem candidates.</param>
+    /// <returns>The registered scenarios in their existing loader-table order.</returns>
+    /// <exception cref="OperationCanceledException">Discovery is canceled before publishing its result.</exception>
+    public static IReadOnlyList<LevelScenario> Scenarios(string omtPath, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(omtPath);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var containerPath = Path.GetFullPath(omtPath);
         var containerStem = Path.GetFileNameWithoutExtension(containerPath);
@@ -50,23 +59,27 @@ public static class LevelAssembler
 
         if (mappedStems.Count > 0)
         {
-            return mappedStems
-                .Select(stem => FindSibling(containerPath, stem + ".gam"))
+            var scenarios = mappedStems
+                .Select(stem => FindSibling(containerPath, stem + ".gam", cancellationToken))
                 .Where(static path => path is not null)
                 .Select(path => new LevelScenario(containerPath, path!))
                 .DistinctBy(static scenario => scenario.EntityFilePath, StringComparer.OrdinalIgnoreCase)
                 .ToList();
+            cancellationToken.ThrowIfCancellationRequested();
+            return scenarios;
         }
 
         // The sequel's recovered loader table is authoritative. A same-stem file that is absent
         // from it is not a level pairing: promotion.omt is unrelated to Promotion.gam, whose loader
         // opens Bonus01.omt. The first game has no mapping table and uses the same-stem convention.
         if (table.Game == GamGame.JimmyNegatron ||
-            FindSibling(containerPath, containerStem + ".gam") is not { } entityPath)
+            FindSibling(containerPath, containerStem + ".gam", cancellationToken) is not { } entityPath)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return [];
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return [new LevelScenario(containerPath, entityPath)];
     }
 
@@ -75,8 +88,18 @@ public static class LevelAssembler
     ///     throws when selecting implicitly would discard another valid population.
     /// </summary>
     public static LevelScenario? FindScenario(string omtPath, string? entityStem = null)
+        => FindScenario(omtPath, entityStem, CancellationToken.None);
+
+    /// <summary>Resolves the same scenario selection while carrying the assembly lifetime through discovery.</summary>
+    /// <param name="omtPath">The container whose registered entity pairing is resolved.</param>
+    /// <param name="entityStem">An explicit entity-file stem, or null to require the sole scenario.</param>
+    /// <param name="cancellationToken">Cancels companion discovery between filesystem candidates.</param>
+    /// <returns>The selected scenario, or null when no matching scenario exists.</returns>
+    /// <exception cref="OperationCanceledException">Companion discovery is canceled.</exception>
+    /// <exception cref="InvalidOperationException">Implicit selection would discard another registered scenario.</exception>
+    private static LevelScenario? FindScenario(string omtPath, string? entityStem, CancellationToken cancellationToken)
     {
-        var scenarios = Scenarios(omtPath);
+        var scenarios = Scenarios(omtPath, cancellationToken);
         if (entityStem is not null)
         {
             var requested = Path.GetFileNameWithoutExtension(entityStem);
@@ -115,7 +138,7 @@ public static class LevelAssembler
     {
         ArgumentNullException.ThrowIfNull(omtPath);
         cancellationToken.ThrowIfCancellationRequested();
-        var scenario = FindScenario(omtPath);
+        var scenario = FindScenario(omtPath, null, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return scenario is not null ? StoryGates(scenario, cancellationToken) : [];
     }
@@ -134,7 +157,7 @@ public static class LevelAssembler
     {
         ArgumentNullException.ThrowIfNull(scenario);
         cancellationToken.ThrowIfCancellationRequested();
-        scenario = ValidateScenario(scenario);
+        scenario = ValidateScenario(scenario, cancellationToken);
 
         var level = GamFile.ParseFile(scenario.EntityFilePath, cancellationToken: cancellationToken);
         var gates = new SortedSet<int>();
@@ -169,7 +192,7 @@ public static class LevelAssembler
     {
         ArgumentNullException.ThrowIfNull(omtPath);
         cancellationToken.ThrowIfCancellationRequested();
-        var scenario = FindScenario(omtPath);
+        var scenario = FindScenario(omtPath, null, cancellationToken);
         using var source = OmSceneSource.Open(omtPath, cancellationToken: cancellationToken);
         return BuildCore(source, scenario, options, null, cancellationToken);
     }
@@ -184,7 +207,7 @@ public static class LevelAssembler
     {
         ArgumentNullException.ThrowIfNull(scenario);
         cancellationToken.ThrowIfCancellationRequested();
-        scenario = ValidateScenario(scenario);
+        scenario = ValidateScenario(scenario, cancellationToken);
         using var source = OmSceneSource.Open(scenario.ContainerPath, cancellationToken: cancellationToken);
         return BuildCore(source, scenario, options, null, cancellationToken);
     }
@@ -201,7 +224,9 @@ public static class LevelAssembler
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
-        scenario = scenario is null ? FindScenario(source.Path) : ValidateScenario(scenario);
+        scenario = scenario is null
+            ? FindScenario(source.Path, null, cancellationToken)
+            : ValidateScenario(scenario, cancellationToken);
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         if (scenario is not null && !string.Equals(source.Path, Path.GetFullPath(scenario.ContainerPath), comparison))
             throw new ArgumentException("The scenario belongs to a different OMT container.", nameof(scenario));
@@ -224,7 +249,9 @@ public static class LevelAssembler
         ArgumentNullException.ThrowIfNull(omtPath);
         ArgumentNullException.ThrowIfNull(options);
         cancellationToken.ThrowIfCancellationRequested();
-        scenario = scenario is null ? FindScenario(omtPath) : ValidateScenario(scenario);
+        scenario = scenario is null
+            ? FindScenario(omtPath, null, cancellationToken)
+            : ValidateScenario(scenario, cancellationToken);
         using var source = OmSceneSource.Open(omtPath, cancellationToken: cancellationToken);
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         if (scenario is not null && !string.Equals(source.Path, Path.GetFullPath(scenario.ContainerPath), comparison))
@@ -234,9 +261,15 @@ public static class LevelAssembler
         return composition.Complete(assembled);
     }
 
-    private static LevelScenario ValidateScenario(LevelScenario scenario)
+    /// <summary>Resolves an explicit pairing through cancellable discovery and requires its registered entity path.</summary>
+    /// <param name="scenario">The caller's explicit container and entity-file pairing.</param>
+    /// <param name="cancellationToken">Cancels companion discovery between filesystem candidates.</param>
+    /// <returns>The registered scenario with its resolved entity-file path.</returns>
+    /// <exception cref="ArgumentException">The supplied entity file is not the registered pairing.</exception>
+    /// <exception cref="OperationCanceledException">Companion discovery is canceled.</exception>
+    private static LevelScenario ValidateScenario(LevelScenario scenario, CancellationToken cancellationToken)
     {
-        var resolved = FindScenario(scenario.ContainerPath, scenario.EntityStem);
+        var resolved = FindScenario(scenario.ContainerPath, scenario.EntityStem, cancellationToken);
         var comparison = OperatingSystem.IsWindows()
             ? StringComparison.OrdinalIgnoreCase
             : StringComparison.Ordinal;
@@ -348,7 +381,7 @@ public static class LevelAssembler
             return null;
         }
 
-        var skyPath = FindSibling(omtPath, skyName);
+        var skyPath = FindSibling(omtPath, skyName, cancellationToken);
         if (skyPath is null)
         {
             warnings.Add($"Sky container '{skyName}' was not found beside the level.");
@@ -577,41 +610,62 @@ public static class LevelAssembler
     /// <summary>
     ///     Finds a file the level refers to by bare name.
     /// </summary>
+    /// <param name="fromPath">The source file whose directory and parent tree are searched.</param>
+    /// <param name="fileName">The companion's bare filename, whose extension filters recursive enumeration.</param>
+    /// <param name="cancellationToken">Cancels before lookup, between yielded candidates and before returning.</param>
+    /// <returns>The direct file or first recursive match, or null for missing or inaccessible companions.</returns>
+    /// <exception cref="OperationCanceledException">Discovery is canceled, including when no companion exists.</exception>
     /// <remarks>
     ///     The game splits its data by type — <c>DATA1/omt/level1.omt</c> beside <c>DATA1/gam/Level1.gam</c>
     ///     — so a sibling lookup has to climb one level and search. The final enumeration also covers
     ///     case: the shipped names disagree between the two directories (<c>level1.omt</c> against
     ///     <c>Level1.gam</c>), which a case-sensitive filesystem would otherwise miss.
+    ///     Cancellation cannot interrupt an individual filesystem enumeration step through nonmatching files.
     /// </remarks>
-    internal static string? FindSibling(string fromPath, string fileName)
+    internal static string? FindSibling(string fromPath, string fileName, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var directory = Path.GetDirectoryName(Path.GetFullPath(fromPath));
         if (directory is null)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return null;
         }
 
         var direct = Path.Combine(directory, fileName);
         if (File.Exists(direct))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return direct;
         }
 
         var parent = Path.GetDirectoryName(directory);
         if (parent is null)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return null;
         }
 
         try
         {
-            return Directory
-                .EnumerateFiles(parent, "*" + Path.GetExtension(fileName), SearchOption.AllDirectories)
-                .FirstOrDefault(path =>
-                    string.Equals(Path.GetFileName(path), fileName, StringComparison.OrdinalIgnoreCase));
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var path in Directory.EnumerateFiles(
+                         parent, "*" + Path.GetExtension(fileName), SearchOption.AllDirectories))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (string.Equals(Path.GetFileName(path), fileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    return path;
+                }
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return null;
         }
     }
@@ -1289,7 +1343,7 @@ public static class LevelAssembler
 
         private MeshTemplate? BuildGrannyTemplate(string fileName)
         {
-            var path = FindSibling(omtPath, fileName);
+            var path = FindSibling(omtPath, fileName, cancellationToken);
             if (path is null)
             {
                 Warn($"Granny mesh '{fileName}' was not found beside the level.");
@@ -1353,7 +1407,7 @@ public static class LevelAssembler
         {
             foreach (var candidate in CandidateMeshesFor(entry))
             {
-                var path = FindSibling(omtPath, candidate);
+                var path = FindSibling(omtPath, candidate, cancellationToken);
                 if (path is null)
                 {
                     continue;
@@ -1537,7 +1591,7 @@ public static class LevelAssembler
 
         private MeshTemplate? BuildAseTemplate(string fileName, string? pngFile)
         {
-            var path = FindSibling(omtPath, fileName);
+            var path = FindSibling(omtPath, fileName, cancellationToken);
             if (path is null)
             {
                 Warn($"Mesh '{fileName}' was not found beside the level.");
@@ -1763,7 +1817,7 @@ public static class LevelAssembler
             }
 
             OmSceneSource? data = null;
-            var path = FindSibling(omtPath, fileName);
+            var path = FindSibling(omtPath, fileName, cancellationToken);
             if (path is null)
             {
                 Warn($"Sprite database '{fileName}' was not found beside the level.");

@@ -51,7 +51,7 @@ public static class LevelBrowserCatalog
                 var chunks = OmtFile.Read(stream, token).Entries;
                 var shapeChunks = chunks.Where(static chunk => chunk.Directory == OmtFile.ShapeType).ToList();
                 if (shapeChunks.Count == 0) continue;
-                entries.AddRange(Classify(file, chunks, shapeChunks));
+                entries.AddRange(Classify(file, chunks, shapeChunks, token));
             }
             catch (Exception exception) when (exception is InvalidDataException or IOException)
             {
@@ -82,14 +82,15 @@ public static class LevelBrowserCatalog
     /// <param name="file">The original container path.</param>
     /// <param name="chunks">Its complete directory metadata, including texture entries.</param>
     /// <param name="shapeChunks">The ordered shape directory occurrences with their authored identifiers.</param>
+    /// <param name="token">Cancels companion scenario discovery under the current source lifetime.</param>
     /// <returns>Explicit level scenarios, one whole sky, or separate props when no entity file places the shapes.</returns>
     /// <remarks>Scenario pairings take precedence over sky classification. A kit without a scenario has no shared world placement.</remarks>
     private static IEnumerable<LevelEntry> Classify(
-        string file, IReadOnlyList<ArchiveEntry> chunks, List<ArchiveEntry> shapeChunks)
+        string file, IReadOnlyList<ArchiveEntry> chunks, List<ArchiveEntry> shapeChunks, CancellationToken token)
     {
         var stem = Path.GetFileNameWithoutExtension(file);
         var textures = chunks.Count(static chunk => chunk.Directory == OmtFile.CanvasType);
-        var scenarios = LevelAssembler.Scenarios(file);
+        var scenarios = LevelAssembler.Scenarios(file, token);
         if (scenarios.Count > 0)
         {
             return scenarios.Select(scenario => new LevelEntry

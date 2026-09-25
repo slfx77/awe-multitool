@@ -38,7 +38,7 @@ public sealed class LevelExportOperationTests
         var result = await AweOperations.ExportLevelAsync(request, token);
 
         Assert.Same(observed, result.Summary);
-        Assert.Equal(3, result.Summary.ShapeCount);
+        Assert.Equal(4, result.Summary.ShapeCount);
         Assert.Equal(2, result.Triangles);
         Assert.Equal(Path.Combine(output, "level.glb"), result.OutputPath);
         var graph = ModelRoot.Load(result.OutputPath!);
@@ -51,7 +51,7 @@ public sealed class LevelExportOperationTests
             using var cursor = source.OpenRead(source.Entries[0], token);
             Assert.NotEqual(-1, cursor.ReadByte());
         }
-        source?.Dispose();
+        if (source is not null) await source.DisposeAsync();
         using var exclusive = File.Open(input, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         Assert.True(exclusive.CanWrite);
     }

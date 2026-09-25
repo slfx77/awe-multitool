@@ -151,7 +151,8 @@ public sealed class SharedGltfTextureFallbackTests
         source.Textures.Clear();
         source.Textures.Add(new ModelTexture { Name = "invalid", Width = 1, Height = 1, PngBytes = [1, 2, 3, 4] });
         Assert.Same(source, AweExportTextures.Prepare(source, TestContext.Current.CancellationToken));
-        Assert.ThrowsAny<Exception>(() => Export(source, false));
+        Assert.ThrowsAny<Exception>(() =>
+            GltfModelExporter.BuildBrowserGlbBytes(source, TestContext.Current.CancellationToken));
         Assert.Equal(new byte[] { 1, 2, 3, 4 }, source.Textures[0].PngBytes);
     }
 

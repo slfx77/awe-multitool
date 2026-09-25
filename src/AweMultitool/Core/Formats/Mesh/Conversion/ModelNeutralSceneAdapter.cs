@@ -72,13 +72,15 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="retainLegacyClipOrder">Whether projected browser skins retain toolkit clip ordering and standard durations.</param>
     /// <param name="discloseNativeLimitations">Whether historical prepared export may retain partial channels while recording
     /// every producer limitation. This does not admit the original source for native rendering.</param>
+    /// <param name="morphClockSource">Original prepared meshes supplying legacy name-clock lookup before optional geometry projection.</param>
     /// <returns>Whether every export behavior can be represented.</returns>
     internal static bool TryAdaptForExport(LegacyModelDocument document, bool preserveAnimationIdentity,
         [NotNullWhen(true)] out ModelDocument? scene, out string? unsupportedReason, CancellationToken cancellationToken,
-        bool retainLegacyClipOrder = false, bool discloseNativeLimitations = false) =>
+        bool retainLegacyClipOrder = false, bool discloseNativeLimitations = false,
+        LegacyModelDocument? morphClockSource = null) =>
         TryAdapt(document, out scene, out unsupportedReason, includePresentation: true,
             requireNativePresentation: false, prepareForExport: true, preserveAnimationIdentity, cancellationToken,
-            retainLegacyClipOrder, discloseNativeLimitations: discloseNativeLimitations);
+            retainLegacyClipOrder, discloseNativeLimitations: discloseNativeLimitations, morphClockSource: morphClockSource);
 
     /// <summary>Shares geometry, material and animation conversion between the existing exporter and native presentation.</summary>
     /// <param name="document">The source whose buffers are copied.</param>
@@ -92,11 +94,12 @@ internal static class ModelNeutralSceneAdapter
     /// <param name="retainLegacyClipOrder">Whether browser projection retains the legacy toolkit's clip emission policy.</param>
     /// <param name="nativeSceneIndex">The scene whose roots must satisfy native presentation when required.</param>
     /// <param name="discloseNativeLimitations">Whether to retain the prepared export's explicit partial-fidelity provenance.</param>
+    /// <param name="morphClockSource">Optional pre-projection clock providers for legacy prepared exports.</param>
     /// <returns>Whether every admitted source behavior was represented.</returns>
     private static bool TryAdapt(LegacyModelDocument document, [NotNullWhen(true)] out ModelDocument? scene,
         out string? unsupportedReason, bool includePresentation, bool requireNativePresentation, bool prepareForExport,
         bool preserveAnimationIdentity, CancellationToken cancellationToken, bool retainLegacyClipOrder = false,
-        int nativeSceneIndex = 0, bool discloseNativeLimitations = false)
+        int nativeSceneIndex = 0, bool discloseNativeLimitations = false, LegacyModelDocument? morphClockSource = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
@@ -110,9 +113,10 @@ internal static class ModelNeutralSceneAdapter
         if (prepareForExport)
         {
             var recovered = AweExportGeometry.Prepare(document, cancellationToken);
-            if (!ReferenceEquals(recovered, document) && recovered.Meshes.Count == 0)
+            if (recovered.Meshes.Count == 0 && document.SourceKind is
+                ModelSourceKind.Ase or ModelSourceKind.Omt or ModelSourceKind.Granny1 or ModelSourceKind.Granny2)
             {
-                // The tolerant writer returns no output before processing animation when no triangles survive.
+                // Originally empty and recovered-empty sources share the existing no-output result.
                 scene = new ModelDocument(SourceFormat(document.SourceKind), document.Name,
                     [new SceneDefinition(document.Name, [])], [], [], sourceIdentity: document.SourceIdentity,
                     extrasJson: recovered.ExtrasJson);
@@ -120,9 +124,12 @@ internal static class ModelNeutralSceneAdapter
                 unsupportedReason = null;
                 return true;
             }
-            document = AweExportTextures.Prepare(recovered, cancellationToken);
+            var timed = AweExportMorphTiming.Prepare(recovered, cancellationToken, morphClockSource ?? document,
+                forceLegacyClockLookup: AweExportMaterialFallback.RequiresLegacyClockLookup(recovered, cancellationToken));
+            document = AweExportTextures.Prepare(timed, cancellationToken);
         }
-        unsupportedReason = UnsupportedReason(document, includePresentation, discloseNativeLimitations, cancellationToken);
+        unsupportedReason = UnsupportedReason(document, includePresentation, prepareForExport,
+            discloseNativeLimitations, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (unsupportedReason is not null) return false;
 
@@ -178,7 +185,8 @@ internal static class ModelNeutralSceneAdapter
         }
         var candidate = new ModelDocument(SourceFormat(document.SourceKind), document.Name, scenes, nodes, meshes,
             materials, images, samplers, animations, sourceIdentity: document.SourceIdentity, skins: skins,
-            extrasJson: DocumentExtras(document, discloseNativeLimitations, cancellationToken), diagnostics: document.Diagnostics);
+            extrasJson: DocumentExtras(document, prepareForExport, discloseNativeLimitations, cancellationToken),
+            diagnostics: document.Diagnostics);
         if (prepareForExport) candidate = AweExportSceneUnion.Prepare(candidate, document.Scenes.Count == 0, cancellationToken);
         SceneValidation.Validate(candidate, cancellationToken);
         if (requireNativePresentation)
@@ -204,15 +212,14 @@ internal static class ModelNeutralSceneAdapter
 
     /// <summary>Combines source provenance with the separately selected animation identity.</summary>
     /// <param name="document">The model whose object-shaped metadata is copied.</param>
+    /// <param name="prepareForExport">Whether prepared material fallbacks must be recorded.</param>
     /// <param name="discloseNativeLimitations">Whether to preserve producer limitations for historical prepared export.</param>
     /// <param name="cancellationToken">Cancellation while recording ordered limitations.</param>
     /// <returns>Owned JSON metadata, or null when the model declares none.</returns>
     /// <exception cref="InvalidDataException">Source metadata is not an object or collides with the animation identity.</exception>
-    private static string? DocumentExtras(LegacyModelDocument document, bool discloseNativeLimitations,
+    private static string? DocumentExtras(LegacyModelDocument document, bool prepareForExport, bool discloseNativeLimitations,
         CancellationToken cancellationToken)
     {
-        if (document.ExtrasJson is null && document.AnimationSourceIdentity is null &&
-            (!discloseNativeLimitations || document.NativePreviewLimitations.Count == 0)) return null;
         var extras = document.ExtrasJson is { } json
             ? JsonNode.Parse(json) as JsonObject ?? throw new InvalidDataException("Model source metadata must be an object.")
             : new JsonObject();
@@ -224,21 +231,25 @@ internal static class ModelNeutralSceneAdapter
         }
         if (discloseNativeLimitations)
             AweExportLimitations.Record(extras, document.NativePreviewLimitations, cancellationToken);
+        if (prepareForExport)
+            AweExportMaterialFallback.Record(document, extras, cancellationToken);
+        if (extras.Count == 0 && document.ExtrasJson is null) return null;
         return SceneJson.Serialize(extras);
     }
 
     /// <summary>Identifies unsupported semantics before any source arrays are copied or discarded.</summary>
     /// <param name="document">The original or explicitly prepared model.</param>
     /// <param name="includePresentation">Whether typed effects must survive conversion.</param>
+    /// <param name="prepareForExport">Whether prepared material references and finite pose clocks use compatibility export policy.</param>
     /// <param name="discloseNativeLimitations">Whether prepared export records existing partial-channel limitations.</param>
     /// <param name="cancellationToken">Cancellation during proportional source scans.</param>
     /// <returns>The first unsupported behavior, or null when the selected representation is available.</returns>
-    private static string? UnsupportedReason(LegacyModelDocument document, bool includePresentation,
+    private static string? UnsupportedReason(LegacyModelDocument document, bool includePresentation, bool prepareForExport,
         bool discloseNativeLimitations, CancellationToken cancellationToken)
     {
         if (document.SourceKind is not (ModelSourceKind.Ase or ModelSourceKind.Granny1 or ModelSourceKind.Granny2 or ModelSourceKind.Omt))
             return "The document has no supported explicit model producer.";
-        if (document.SourceKind == ModelSourceKind.Omt && document.Meshes.Any(mesh => mesh.Primitives.Any(primitive =>
+        if (!prepareForExport && document.SourceKind == ModelSourceKind.Omt && document.Meshes.Any(mesh => mesh.Primitives.Any(primitive =>
                 primitive.MaterialIndex != -1 && (uint)primitive.MaterialIndex >= (uint)document.Materials.Count)))
             return "Only explicitly included OMT collision geometry may use a missing-material fallback.";
         if (!discloseNativeLimitations && document.NativePreviewLimitations.Count > 0)
@@ -292,7 +303,8 @@ internal static class ModelNeutralSceneAdapter
             if (times is null || times.Count != targets + 1)
                 return "Morph targets require exact explicit ASE pose times; the pilot does not infer a frame rate.";
             for (var index = 0; index < times.Count; index++)
-                if (!float.IsFinite(times[index]) || times[index] < 0 || (index > 0 && times[index] < times[index - 1]))
+                if (!float.IsFinite(times[index]) || times[index] < 0 ||
+                    (!prepareForExport && index > 0 && times[index] < times[index - 1]))
                     return "Descending or non-finite pose times cannot be represented by the neutral morph contract.";
         }
         cancellationToken.ThrowIfCancellationRequested();
@@ -406,7 +418,7 @@ internal static class ModelNeutralSceneAdapter
     /// <summary>Creates exact-node morph channels and the existing ASE writer's zero-origin playback envelope.</summary>
     /// <param name="document">Validated ASE output whose animated meshes carry explicit pose times.</param>
     /// <param name="meshes">Completed shared meshes in source order, providing constant-time target counts for repeated instances.</param>
-    /// <param name="durationSeconds">The latest final source pose time among instantiated animated meshes, or zero without channels.</param>
+    /// <param name="durationSeconds">The latest emitted pose time among instantiated animated meshes, or zero without channels.</param>
     /// <param name="cancellationToken">Cancellation checked while copying each source pose and weight key.</param>
     /// <returns>Independent mesh-instance channels preserving absolute times, last-coincident-pose selection and linear weights.</returns>
     /// <remarks>The ASE writer starts playback at zero and ends at its last emitted pose key. Mesh-local times
@@ -426,7 +438,6 @@ internal static class ModelNeutralSceneAdapter
             var targets = meshes[meshIndex].Primitives[0].MorphTargets.Count;
             if (targets == 0) continue;
             var times = mesh.FrameTimes ?? document.Animation!.FrameTimes;
-            durationSeconds = Math.Max(durationSeconds, times[^1]);
             // The native ASE writer selects the last source pose at coincident times. Retain
             // every target and source time in mesh metadata, but encode each key time only once.
             var lastPoseByTime = new Dictionary<float, int>();
@@ -436,6 +447,7 @@ internal static class ModelNeutralSceneAdapter
                 lastPoseByTime[times[pose]] = pose;
             }
             var keys = lastPoseByTime.OrderBy(static entry => entry.Key).ToArray();
+            durationSeconds = Math.Max(durationSeconds, keys[^1].Key);
             var weights = new float[checked(keys.Length * targets)];
             for (var key = 0; key < keys.Length; key++)
             {

@@ -370,6 +370,7 @@ public static class GltfModelExporter
         if (legacyProjection && document.Skins.Count > 0)
             document = AweExportSkinProjection.Prepare(document, cancellationToken, force: true,
                 browserOutput: retainBrowserProjection);
+        var morphClockSource = document;
         // Native files retain original local matrices. Historical rigid output can instead use
         // exact composed world placements when every emitted transform fits ordinary glTF.
         if (legacyOutput && HasNonportableRestTransforms(document, cancellationToken))
@@ -382,7 +383,7 @@ public static class GltfModelExporter
         return ModelNeutralSceneAdapter.TryAdaptForExport(document,
             !retainBrowserProjection && intent == GltfExportIntent.Viewer, out scene, out _, cancellationToken,
             retainLegacyClipOrder: legacyProjection || (legacyOutput && document.NativePreviewLimitations.Count > 0),
-            discloseNativeLimitations: true);
+            discloseNativeLimitations: true, morphClockSource: morphClockSource);
     }
 
     /// <summary>

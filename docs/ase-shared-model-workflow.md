@@ -46,7 +46,19 @@ nested tags do not count. Static sources gain no invented animation. This metada
 does not add a clip clock or change existing key times, and the legacy/native
 appearance paths retain their prior timing.
 
-AWE runtime checkpoint **8f05ae0** pins Shared **328608f**, adding Hermite and
+AWE runtime **5313673** pins Shared **66bf702** for bounded B-spline GLB
+conversion. Shared analytically converts vector knot spans and derives spherical
+rotation keys under a continuous 0.1-degree error bound. Source controls and their
+Float32/Int16 encoding remain unchanged. AWE portable/Windows GUI Release and
+69 selected reader/native/GLB tests pass; six explicit Granny corpus cases remain
+skipped. Receipts are canonical Shared
+`TestOutput/archive-waveform-20260914/BSplineGlbAwtBuild01`,
+`BSplineGlbAwtTests01` and `BSplineGlbWindowsBuild01`. This compatibility pin adds
+no new reader producer: Granny curves must retain their actual knot/basis semantics,
+not be relabeled as the open-uniform NIF contract. Engine, native interaction,
+Blender animation and corpus fidelity remain separate gates.
+
+Previous AWE runtime checkpoint **8f05ae0** pins Shared **328608f**, adding Hermite and
 explicit-boundary component TBC contracts, actual single/layer sampling, exact
 retention and GLB derivative conversion. Portable/Windows GUI Release builds and
 69 selected existing reader/native/GLB cases pass; six explicit Granny corpus

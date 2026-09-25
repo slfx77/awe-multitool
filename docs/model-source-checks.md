@@ -29,7 +29,7 @@ Selection/source replacement cancels obsolete read-only checks and rejects their
 late results. Cleanup completes independently of cancellation before the input
 lease retires. Export jobs keep their separate lifetime and confirmed-write counts.
 
-Implemented at AWE `8a0f2a8`, with native-only analyzer cleanup at `8be1f51`,
+Implemented at AWE `8a0f2a8`, with native-only analyzer cleanup through `ca2493e`,
 pinning canonical Shared `9aefa5d3112c469d885a2f9b9a6b822c50418027`.
 Shared owns the paged presentation and native control; AWE supplies original-source
 interpretation and its existing window/selection lifetime. The main checkout
@@ -40,17 +40,17 @@ Verified September 25, 2026:
 - Shared Core Release and 25 presentation/structured-document tests pass at `9aefa5d`.
 - AWE portable Release and 32 inspection/validation/fidelity and CLI cases pass
   at `8a0f2a8`, including retrying failed cleanup after selection cancellation.
-- Windows GUI Release passes at `8be1f51`, with 15 warnings and zero errors.
-  Two remaining empty-catch diagnostics are being corrected before the final
-  GUI build; the earlier record's count of 13 was premature. The portable build has 47 warnings: the prior
+- Windows GUI Release passes at `ca2493e`, with 13 existing warnings, zero errors
+  and no new source diagnostics. The portable build has 47 warnings: the prior
   25 plus 17 imported SharpGLTF and five pre-existing Shared generator warnings
   re-emitted when adopting the new pin. NuGet vulnerability data was unavailable.
 
 Receipts are in canonical Shared `TestOutput/archive-waveform-20260914/`:
 `NativeChecksCoreBuild02`, `NativeChecksCoreTests01`, `NativeChecksAwtBuild01`,
-`NativeChecksAwtTests01`, and `NativeChecksWindowsBuild02`. Checks used locked
+`NativeChecksAwtTests01`, and `NativeChecksWindowsBuild03`. Checks used locked
 restore, isolated one-node compilation and the default 4 GiB admission threshold.
-The earlier builds preserve the subsequently corrected test/UI analyzer findings.
+The earlier builds preserve the subsequently corrected test/UI analyzer findings;
+Windows build 02 had 15 warnings, not the briefly recorded 13.
 
 Actual native interaction, keyboard/localization, source replacement, cancellation
 and broader application/rendering acceptance remain open. Builds and portable

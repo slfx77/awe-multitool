@@ -94,7 +94,8 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _export = new ExportJobPresenter<ScriptExportRequest, OperationAttempt<bool>>(
             new RecoverableOperation<ScriptExportRequest, bool>(new ScriptExportOperation(),
                 static error => error is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException),
-            ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization);
+            ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization,
+            static result => result.IsSuccess && result.Value);
         Workspace.Initialize(context.Window.Localization, "Gui.ScriptsTab.Files.Text",
             "Gui.ScriptsTab.DetailsPanelItem.Text", "Scripts", "Scripts.Items");
         Workspace.InspectorPanel.CollapsedChanged += OnDetailsPanelCollapsedChanged;

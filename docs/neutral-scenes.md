@@ -5,6 +5,40 @@ Original-source conversion is documented in [ASE](ase-shared-model-workflow.md)
 and [OMT](omt-shared-model-workflow.md); this document covers the prepared-model
 compatibility path used by existing previews and exports.
 
+Runtime **7cc86d0** (implementation **492dcc2**) retires the remaining
+application-owned rigid GLB graph writer. `GltfModelExporter` retains application
+preparation, compatibility validation and aliases, then delegates every successful
+graph to Shared. SceneBuilder traversal, mesh/material construction and morph
+channel construction are removed. The earlier skinned-writer removal remains.
+
+The existing `AweRigidExportProjection` now has an explicit legacy policy for
+custom rigid callers: raw matrices compose in first-visit order, inherited sky
+follows the accepted parent, standard skeletal clips and skin rows stay ignored
+when no skins exist, and unused malformed data stays inert. Only emitted world
+matrices undergo the established construction/schema checks. Empty drawable
+geometry returns before metadata/clock validation. Projection provenance retains
+original identities, ignored fields and exact float bits where needed.
+
+Existing material/presentation mapping preserves spherical and opaque fallbacks
+for unknown custom enums, ignored non-mask cutoffs and raw malformed flipbook tags,
+with explicit metadata. Valid effects retain typed presentation. Legacy rigid
+morphs keep first-nonempty name-clock lookup; already admitted source/native routes
+keep indexed clocks and strict capability admission. No new writer or player was
+introduced and Shared remains pinned to **2acb03a**.
+
+Portable Release and **386 tests** pass at **492dcc2**, with three explicit corpus
+sweeps excluded. **7cc86d0** removes a redundant null assertion and documents the
+narrow S1244 exception for exact authored timestamp identity. Final portable and
+Windows GUI Release pass with 25/13 existing warnings, zero errors and no new
+changed-file diagnostics. The affected **21/21** final run includes all **254 ASE
+files**, **73,447 triangles** and **171 animated files**; counts overlap the first
+run. Corpus geometry, targets and animation weights now compare directly against
+source data and analytic interpolation, replacing a live Generic-copy comparison
+that would otherwise invoke Shared twice. No private assets were copied. The two
+other broad corpus sweeps remain unrun. Native interaction, rendered/engine parity,
+other platforms and full application/release acceptance remain outstanding.
+Receipts: canonical Shared `TestOutput/archive-waveform-20260914/RigidRetirement*`.
+
 Runtime **dde84de** (implementation **3e42c73**) removes the application-owned
 skinned graph writer. Shared now constructs the skin attributes, skeletal channels
 and matrix accessors for these exports, including custom Generic skinned inputs.
@@ -86,14 +120,6 @@ check matrix channels/full influences, and preserve root-placement failures.
 Receipts: canonical Shared `TestOutput/archive-waveform-20260914/LimitedExport*`.
 No native interaction or engine/private-corpus parity is claimed.
 
-Remaining retirement covers the rigid graph writer and Generic/custom rigid
-callers. Extend the existing `AweRigidExportProjection` and export-only adapter
-policy to retain first-visit/world placement, raw presentation tags, unused-data
-handling and no-output/error ordering. Already migrated Shared paths keep their
-indexed identities and strict native/source admission. Before removing that route,
-replace `AseNeutralSceneCorpusTests.NativeCopy` as a live Generic-writer oracle
-with direct independent source assertions; do not store private corpus assets.
-
 At runtime **776c741**,  `AweExportTextures` removes empty prepared PNG slots before
 ASE, OMT and Granny models enter the existing Shared GLB writer. Previously that
 condition selected the separate application writer. The derived document keeps
@@ -119,9 +145,9 @@ final builds retain **25 portable / 13 Windows warnings**, zero errors and no
 new changed-file diagnostics. Shared runtime pin remains **2acb03a**.
 Receipts: canonical Shared `TestOutput/archive-waveform-20260914/EmptyTexture*`.
 
-Generic rigid and other remaining rigid compatibility paths still retain the
-application writer. Full retirement, actual native interaction, private-corpus/rendered
-fidelity, broader platforms and release acceptance remain outstanding.
+Prepared Generic rigid output also uses Shared at the current checkpoint above.
+Actual native interaction, broader private-corpus/rendered fidelity, platforms and
+release acceptance remain outstanding.
 
 ## Historical ASE package checkpoint
 

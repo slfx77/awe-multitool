@@ -14,12 +14,15 @@ internal static class AweExportMaterialFallback
         token.ThrowIfCancellationRequested();
         if (document.SourceKind != ModelSourceKind.Omt) return false;
         foreach (var mesh in document.Meshes)
-            foreach (var primitive in mesh.Primitives)
+        {
+            token.ThrowIfCancellationRequested();
+            foreach (var materialIndex in mesh.Primitives.Select(static primitive => primitive.MaterialIndex))
             {
                 token.ThrowIfCancellationRequested();
-                if (primitive.MaterialIndex != -1 && (uint)primitive.MaterialIndex >= (uint)document.Materials.Count)
+                if (materialIndex != -1 && (uint)materialIndex >= (uint)document.Materials.Count)
                     return true;
             }
+        }
         return false;
     }
 

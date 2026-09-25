@@ -203,7 +203,7 @@ internal static class AweExportMorphTiming
         return result;
     }
 
-    /// <summary>Compares a mesh's current effective clock without replacing an already equal source clock.</summary>
+    /// <summary>Compares exact timestamp bits without replacing an already identical source clock.</summary>
     /// <param name="source">The original effective clock, or null when no source clock exists.</param>
     /// <param name="prepared">The complete resulting pose times.</param>
     /// <param name="token">Cancellation checked for every compared timestamp.</param>
@@ -214,7 +214,7 @@ internal static class AweExportMorphTiming
         for (var index = 0; index < source.Count; index++)
         {
             token.ThrowIfCancellationRequested();
-            if (!source[index].Equals(prepared[index])) return false;
+            if (BitConverter.SingleToInt32Bits(source[index]) != BitConverter.SingleToInt32Bits(prepared[index])) return false;
         }
         return true;
     }

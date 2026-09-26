@@ -1,6 +1,34 @@
 # Shared animation and native rendering adoption
 
-## Current native Blender numeric animation adoption
+## Current native Blender quaternion and skin adoption
+
+Adoption **9184a68** pins Shared **9d1b9f00cf3852f207ed713b4172cbc49401da8f**,
+including runtime **005a4a8**. Ordinary quaternion animation now becomes editable
+native Blender component curves with the documented 0.1-degree certificate.
+The qualified skin profile includes rigid inverse binds and joint-local identity,
+complete normalized lanes, independent morph placements and unit-scale joint
+ancestry. Shared source was edited only in its canonical repository; application
+runtime remains **fa19b8b**.
+
+Checks at **9184a68 / 9d1b9f0**, using existing restore assets and default 4 GiB admission:
+
+- `BlenderQuaternionAweBuild01`: portable Release passes (47 existing warnings, zero errors).
+- `BlenderQuaternionAweTests01`: **207 focused model/CLI cases pass**, zero failures/skips.
+- `BlenderQuaternionAweGui01`: Windows GUI Release passes (zero warnings/errors), compiled but not launched.
+
+Shared passes 443 portable Blender, 12 Python importer and 11 Core conversion
+cases. Actual Blender 5.1 background save/reopen compares 30 evaluated meshes
+for each of the two bind modes; the preceding numeric case also passes. A test
+oracle correction for joint-local identity preserves the exported source. See
+canonical `docs/blender-native-animation.md` for the exact profile and receipts.
+
+This does not qualify arbitrary AWE reader/corpus skins or complete migration.
+Quaternion cubic/Gamebryo/Squad, B-splines, clocks, animated inherited scale,
+nonrigid binds, point welding and other outstanding source behavior remain open.
+All handles are terminal. No application GUI input, GPU capture, clean publish,
+public push, backup or new checkout. Bethesda's paused worktree/pin remains intact.
+
+## Preceding native Blender numeric animation adoption
 
 Adoption **406e2df** pins Shared **80f3a8cb9e3d1191d77a13acdf33e843c96a2e17**.
 The independent Blender writer now imports complete unclocked rigid translation,

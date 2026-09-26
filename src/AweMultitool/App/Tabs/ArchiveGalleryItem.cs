@@ -7,7 +7,7 @@ using Slfx77.Multitool.WinUI.Images;
 
 namespace AweMultitool;
 
-/// <summary>Supplies exact archive metadata and existing export checks to the shared native gallery.</summary>
+/// <summary>Supplies exact archive or loose-file metadata and existing export checks to the shared native gallery.</summary>
 /// <remarks>Payload decoding belongs to the source-leased shared thumbnail worker, independently of checks and focus.</remarks>
 public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
 {
@@ -19,7 +19,7 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
     private MediaFileMetadata? _previewMetadata;
 
     /// <summary>Borrows one source's fixed check owner and an exact current-snapshot callback.</summary>
-    /// <param name="entry">The original archive file-table object, including duplicate-path identity.</param>
+    /// <param name="entry">The original catalog object, including duplicate-path identity for archives.</param>
     /// <param name="selection">The existing owner that contains this exact record.</param>
     /// <param name="currentSnapshot">The window's current valid selection source, or null when retired.</param>
     /// <param name="catalog">The window's display catalog; machine identities remain invariant.</param>
@@ -53,7 +53,9 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
         _catalog.Format("Archive.ItemCaption", Entry.Length);
 
     /// <summary>Preserves the full original path, exact record identity and byte count in List mode.</summary>
-    public override string ListCaption => _catalog.Format("Archive.ItemListCaption", Entry.OriginalPath, Entry.Reference.Path, Entry.Length) +
+    public override string ListCaption => (Entry.IsLooseFile
+        ? _catalog.Format("Files.ItemListCaption", Entry.Reference.Path, Entry.Length)
+        : _catalog.Format("Archive.ItemListCaption", Entry.OriginalPath, Entry.Reference.Path, Entry.Length)) +
         (KnownMedia is not null || _timedMedia ? Environment.NewLine + DurationCaption : string.Empty);
 
     /// <summary>Marks safe export renaming without replacing the original record name.</summary>
@@ -98,7 +100,13 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
         {
             var collision = Entry.HasConflictingPath ? _catalog.GetString("Archive.Collision") : string.Empty;
             string text;
-            if (Entry.OmtEntry is { } omt)
+            if (Entry.IsLooseFile)
+            {
+                text = _catalog.Format("Files.Details", Entry.OriginalPath, Entry.Reference.Path,
+                    Entry.Length, Entry.ExportPath);
+                if (collision.Length > 0) text += Environment.NewLine + collision;
+            }
+            else if (Entry.OmtEntry is { } omt)
             {
                 text = _catalog.Format("Archive.OmtDetails", Entry.OriginalPath, Entry.Reference.Path,
                     omt.Type, omt.Id, omt.TypeOrdinal, omt.IndexWithinType, Entry.Offset, Entry.Length, Entry.ExportPath);
@@ -122,7 +130,8 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
                 if (metadata.VideoWidth is { } width && metadata.VideoHeight is { } height)
                     text += Environment.NewLine + _catalog.Format("Archive.MediaDimensions", width, height);
             }
-            if (!CanRequestThumbnail) text += Environment.NewLine + _catalog.GetString("Archive.ArtworkUnavailable");
+            if (!CanRequestThumbnail) text += Environment.NewLine + _catalog.GetString(
+                Entry.IsLooseFile ? "Files.ArtworkUnavailable" : "Archive.ArtworkUnavailable");
             return text;
         }
     }

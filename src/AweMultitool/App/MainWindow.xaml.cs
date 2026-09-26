@@ -396,6 +396,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         shell.RegisterRoute(new("Models", "assets", new("Models"), "View.Models", "Explore.assets.Models"), Localization);
         shell.RegisterRoute(new("Textures", "assets", new("Textures"), "View.Textures", "Explore.assets.Textures", true), Localization);
         shell.RegisterRoute(new("Audio", "assets", new("Audio"), "View.Audio", "Explore.assets.Audio"), Localization);
+        shell.RegisterRoute(new("Files", "assets", new("Archive", "assets"), "View.Files", "Explore.assets.Files"), Localization);
     }
 
     /// <summary>Adds the implemented independent OMT workflow without registering another Explore source owner.</summary>

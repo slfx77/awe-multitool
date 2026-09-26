@@ -34,7 +34,7 @@ public sealed class ArchiveImageThumbnailProducer
 
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
     private static readonly DecoderOptions ImageOptions = CreateImageOptions();
-    private readonly IArchiveAssetSource _source;
+    private readonly AssetBrowserCatalog _source;
     private readonly ApplicationThumbnailCache? _cache;
     private readonly string _recipe;
     private readonly Func<ReadOnlyMemory<byte>, string, CancellationToken, CanvasImage> _decode;
@@ -43,6 +43,12 @@ public sealed class ArchiveImageThumbnailProducer
     /// <param name="source">The exact opened archive retained by the caller's source lease.</param>
     /// <param name="cache">The window's common cache owner, or null for bounded uncached generation.</param>
     public ArchiveImageThumbnailProducer(IArchiveAssetSource source, ApplicationThumbnailCache? cache)
+        : this(AssetBrowserCatalog.FromArchive(source), cache, RecipeVersion, DecodeOwned) { }
+
+    /// <summary>Borrows a folder or archive catalog for the existing bounded image and cache pipeline.</summary>
+    /// <param name="source">The catalog whose caller retains its original source lease until workers drain.</param>
+    /// <param name="cache">The existing optional application cache owner.</param>
+    public ArchiveImageThumbnailProducer(AssetBrowserCatalog source, ApplicationThumbnailCache? cache)
         : this(source, cache, RecipeVersion, DecodeOwned) { }
 
     /// <summary>Retains a versioned decode seam for cache-hit and cancellation tests after real admission checks.</summary>
@@ -52,7 +58,7 @@ public sealed class ArchiveImageThumbnailProducer
     /// <param name="decode">Decodes the same privately owned record that was identified and hashed.</param>
     internal ArchiveImageThumbnailProducer(IArchiveAssetSource source, ApplicationThumbnailCache? cache,
         string recipe, Func<ReadOnlyMemory<byte>, string, CanvasImage> decode)
-        : this(source, cache, recipe, (payload, name, _) => decode(payload, name))
+        : this(AssetBrowserCatalog.FromArchive(source), cache, recipe, (payload, name, _) => decode(payload, name))
     {
         ArgumentNullException.ThrowIfNull(decode);
     }
@@ -62,7 +68,7 @@ public sealed class ArchiveImageThumbnailProducer
     /// <param name="cache">The optional window cache.</param>
     /// <param name="recipe">The versioned decode and fit identity.</param>
     /// <param name="decode">Decodes the privately owned record with the request cancellation token.</param>
-    private ArchiveImageThumbnailProducer(IArchiveAssetSource source, ApplicationThumbnailCache? cache,
+    private ArchiveImageThumbnailProducer(AssetBrowserCatalog source, ApplicationThumbnailCache? cache,
         string recipe, Func<ReadOnlyMemory<byte>, string, CancellationToken, CanvasImage> decode)
     {
         ArgumentNullException.ThrowIfNull(source);

@@ -22,7 +22,18 @@ public sealed class ArchiveEntryMaterialization : IAsyncDisposable
     /// <param name="reference">The exact catalog record; duplicate original paths remain separate identities.</param>
     /// <param name="cancellationToken">Cancels source decoding and exact-length preparation.</param>
     /// <returns>An owner of only the complete prepared file and its private directory.</returns>
-    public static async Task<ArchiveEntryMaterialization> CreateAsync(IArchiveAssetSource source,
+    public static Task<ArchiveEntryMaterialization> CreateAsync(IArchiveAssetSource source,
+        AssetReference reference, CancellationToken cancellationToken = default) =>
+        CreateAsync(AssetBrowserCatalog.FromArchive(source), reference, cancellationToken);
+
+    /// <summary>Copies an admitted folder or archive entry through the same shared bounded preparation.</summary>
+    /// <param name="source">The borrowed catalog whose caller retains the original source lease.</param>
+    /// <param name="reference">The exact original file or record identity.</param>
+    /// <param name="cancellationToken">Cancels reads and removes incomplete prepared output.</param>
+    /// <returns>The owner of one independent complete file; the caller owns the input source throughout.</returns>
+    /// <remarks>Preview admission decides the payload limit before calling this method. Copying uses a bounded buffer,
+    /// verifies the captured length and never treats a folder metadata catalog as an immutable file-content snapshot.</remarks>
+    public static async Task<ArchiveEntryMaterialization> CreateAsync(AssetBrowserCatalog source,
         AssetReference reference, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -33,8 +44,12 @@ public sealed class ArchiveEntryMaterialization : IAsyncDisposable
         try
         {
             await using (var input = await source.OpenReadAsync(reference, cancellationToken).ConfigureAwait(false))
+            {
+                if (input.CanSeek && input.Length != entry.Length)
+                    throw new InvalidDataException("The original entry length changed after its catalog was prepared.");
                 file = await PreparedMediaFile.CreateAsync(input, extension, entry.Length,
                     cancellationToken: cancellationToken).ConfigureAwait(false);
+            }
             cancellationToken.ThrowIfCancellationRequested();
             return new ArchiveEntryMaterialization(file);
         }

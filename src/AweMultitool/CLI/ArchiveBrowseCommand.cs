@@ -3,20 +3,22 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Operations;
+using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Operations;
 
 namespace AweMultitool.CLI;
 
-/// <summary>Catalogs archive records and exports explicitly selected original payloads as structured JSON.</summary>
+/// <summary>Catalogs loose files or archive records and exports explicitly selected original payloads as structured JSON.</summary>
 public static class ArchiveBrowseCommand
 {
     /// <summary>Registers exact record selection; the existing archive extraction verb is unchanged.</summary>
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "InstallShield DATA1.HDR/DATA1.CAB (versions 5 and 7), OMT version 2 container, or ISO9660 disc image (.iso/.bin/.img/.cue)" };
+        var input = new Argument<string>("input") { Description = "Folder, InstallShield DATA1.HDR/DATA1.CAB (versions 5 and 7), OMT version 2 container, or ISO9660 disc image (.iso/.bin/.img/.cue)" };
         var entries = new Option<string[]>("--entry") { Description = "Exact record identity from the catalog; repeat for multiple records", AllowMultipleArgumentsPerToken = true };
         var output = new Option<string?>("-o", "--output") { Description = "Export selected originals below this directory; existing files are refused" };
-        var command = new Command("archive-browse", "Browse cabinet, OMT or disc image records and export explicit identities as JSON");
+        var command = new Command("archive-browse", "Browse folder files, cabinet, OMT or disc image records and export explicit identities as JSON");
+        command.Aliases.Add("asset-browse");
         command.Arguments.Add(input);
         command.Options.Add(entries);
         command.Options.Add(output);
@@ -26,7 +28,7 @@ public static class ArchiveBrowseCommand
     }
 
     /// <summary>Validates all requested identities before writes and reports each export failure independently.</summary>
-    /// <param name="input">The archive, disc image or CUE path used to open one directly owned source.</param>
+    /// <param name="input">The folder, archive, disc image or CUE path used to open one directly owned source.</param>
     /// <param name="identities">Exact record identities; duplicates select once and catalog order determines export order.</param>
     /// <param name="output">The captured export root, or null to report only the selected catalog.</param>
     /// <param name="standardOutput">Receives the unchanged catalog/export JSON after the complete batch.</param>
@@ -44,26 +46,31 @@ public static class ArchiveBrowseCommand
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await using var source = ArchiveAssetSources.Open(input, cancellationToken);
+            await using IAssetSource source = Directory.Exists(input)
+                ? new FolderAssetSource(input) : ArchiveAssetSources.Open(input, cancellationToken);
+            var catalog = source is IArchiveAssetSource archive
+                ? AssetBrowserCatalog.FromArchive(archive)
+                : await AssetBrowserCatalog.CreateFolderAsync((FolderAssetSource)source, cancellationToken);
             var requested = identities.ToHashSet(StringComparer.Ordinal);
-            var rows = source.Catalog.Where(entry => requested.Count == 0 || requested.Contains(entry.Reference.Path)).ToArray();
+            var rows = catalog.Catalog.Where(entry => requested.Count == 0 || requested.Contains(entry.Reference.Path)).ToArray();
             if (requested.Count > 0 && rows.Length != requested.Count)
             {
-                await standardError.WriteLineAsync(source.Kind switch
+                await standardError.WriteLineAsync(source switch
                 {
-                    ArchiveSourceKind.InstallShield => "At least one --entry identity is absent from this cabinet. Use exact records/00000000 identifiers.",
-                    ArchiveSourceKind.DiscImage => "At least one --entry identity is absent from this disc image. Use exact records/00000000 identifiers.",
+                    FolderAssetSource => "At least one --entry identity is absent from this folder. Use exact relative-path identifiers from the catalog.",
+                    IArchiveAssetSource { Kind: ArchiveSourceKind.InstallShield } => "At least one --entry identity is absent from this cabinet. Use exact records/00000000 identifiers.",
+                    IArchiveAssetSource { Kind: ArchiveSourceKind.DiscImage } => "At least one --entry identity is absent from this disc image. Use exact records/00000000 identifiers.",
                     _ => "At least one --entry identity is absent from this OMT. Use exact records/00000000 identifiers."
                 });
                 return 2;
             }
-            var json = ToJson(source, rows);
+            var json = ToJson(catalog, rows);
             var exports = new JsonArray();
             var failed = false;
             if (output is not null)
             {
                 var request = new SequentialOperationRequest<ArchiveExportItemRequest, ArchiveExportItemResult>(
-                    rows.Select(entry => new ArchiveExportItemRequest(source, entry.Reference, output)));
+                    rows.Select(entry => new ArchiveExportItemRequest(catalog, entry.Reference, output)));
                 var results = await AweOperations.ExportOriginalBatchAsync(request, cancellationToken);
                 foreach (var item in results)
                 {
@@ -91,6 +98,36 @@ public static class ArchiveBrowseCommand
             await standardError.WriteLineAsync(ex.Message);
             return 1;
         }
+    }
+
+    /// <summary>Reports current folder metadata without inventing archive storage fields or payload-hash guarantees.</summary>
+    /// <param name="catalog">The complete non-owning catalog whose source remains alive through command completion.</param>
+    /// <param name="entries">The selected original rows in catalog order.</param>
+    /// <returns>The folder schema, or the unchanged archive schema for the original source family.</returns>
+    private static JsonObject ToJson(AssetBrowserCatalog catalog, IReadOnlyList<ArchiveCatalogEntry> entries)
+    {
+        if (catalog.Source is IArchiveAssetSource archive) return ToJson(archive, entries);
+        var rows = new JsonArray();
+        foreach (var entry in entries)
+            rows.Add(new JsonObject
+            {
+                ["id"] = entry.Reference.Path, ["index"] = entry.Index, ["originalPath"] = entry.OriginalPath,
+                ["bytes"] = entry.Length, ["exportPath"] = entry.ExportPath,
+                ["conflictingPath"] = entry.HasConflictingPath
+            });
+        return new JsonObject
+        {
+            ["schemaVersion"] = 1, ["format"] = "folder", ["sourcePath"] = catalog.SourcePath,
+            ["sourceId"] = catalog.Source.Id, ["catalogSha256"] = catalog.CatalogFingerprint,
+            ["catalogHashScope"] = AssetBrowserCatalog.FolderCatalogFingerprintScope,
+            ["totalEntries"] = catalog.Catalog.Count, ["entries"] = rows,
+            ["capabilities"] = new JsonObject
+            {
+                ["catalog"] = true, ["selectedRawExport"] = true, ["streamedRawExport"] = true,
+                ["nestedArchiveBrowsing"] = false,
+                ["cancellation"] = "During catalog traversal, entry reads and output copying."
+            }
+        };
     }
 
     /// <summary>Uses primitive JSON nodes so trimmed portable publishing preserves all record metadata.</summary>

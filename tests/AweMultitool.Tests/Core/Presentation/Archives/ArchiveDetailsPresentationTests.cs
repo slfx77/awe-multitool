@@ -15,6 +15,34 @@ public sealed class ArchiveDetailsPresentationTests
 {
     private static readonly string[] FactNames = ["Identity", "Volume", "Offset", "Decoded bytes", "Stored bytes", "Export path"];
 
+    /// <summary>Loose files retain exact relative identity and byte counts without inventing archive storage fields.</summary>
+    [Fact]
+    public void LooseFileFactsExcludeContainerMetadataAndRetainLocalizedDisplay()
+    {
+        var entry = new ArchiveCatalogEntry(2, new AssetReference("folder-source", "audio/voice {0}.wav"),
+            new ArchiveEntry { Directory = "audio", Name = "voice {0}.wav", Size = 12_345 },
+            "audio/voice {0}.wav", false, isLooseFile: true);
+        var source = new object();
+        var document = ArchiveDetailsPresentation.Create(entry, source, 5);
+        foreach (var strings in new[] { Strings(), Strings(pseudo: true), AppStrings.Create(CultureInfo.GetCultureInfo("fr-FR")) })
+        {
+            var facts = Values(document, strings);
+            Assert.Equal(3, facts.Count);
+            Assert.Equal(entry.OriginalPath, document.Title.Resolve(strings));
+            Assert.Equal(entry.Reference.Path, facts[strings.GetString("Archive.Details.Identity")]);
+            Assert.Equal(12_345L.ToString("N0", strings.Culture), facts[strings.GetString("Fact.Bytes")]);
+            Assert.Equal(entry.ExportPath, facts[strings.GetString("Archive.Details.ExportPath")]);
+            Assert.DoesNotContain(strings.GetString("Archive.Details.Volume"), facts.Keys);
+            Assert.DoesNotContain(strings.GetString("Archive.Details.Offset"), facts.Keys);
+            Assert.DoesNotContain(strings.GetString("Fact.Storedbytes"), facts.Keys);
+            Assert.DoesNotContain(strings.GetString("Fact.Decodedbytes"), facts.Keys);
+        }
+        Assert.Same(source, document.Domain.SourceIdentity);
+        Assert.Same(entry, document.Domain.CatalogIdentity);
+        Assert.Equal(5, document.Domain.SourceGeneration);
+        Assert.Null(document.Note);
+    }
+
     /// <summary>Disc locations retain their logical unit through localization without claiming cabinet volumes or byte offsets.</summary>
     [Fact]
     public void DiscFactsIdentifyLogicalSectorWithoutCabinetFields()

@@ -23,7 +23,7 @@ using Slfx77.Multitool.Core.Operations;
 
 namespace AweMultitool;
 
-/// <summary>Browses exact archive records with persistent selection, bounded standalone previews and captured exports.</summary>
+/// <summary>Browses exact archive records and loose files with retained selection, shared previews and captured exports.</summary>
 public sealed class ArchiveTab : UserControl, IAsyncDisposable
 {
     private const long MaximumPreviewBytes = 64L * 1024 * 1024;
@@ -77,7 +77,12 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private readonly NativeMediaSession _media;
     private readonly MediaWaveformCacheOptions? _waveformCacheOptions = MediaWaveformCacheOptions.ForApplication("AweMultitool");
     private ExploreWorkspace? _workspace;
-    private IArchiveAssetSource? _source;
+    private AssetBrowserCatalog? _source;
+    private BrowserSnapshot? _catalogSnapshot;
+    private CancellationTokenSource? _catalogWork;
+    private readonly PresentationActivity _catalogActivity;
+    private readonly TextBlock _scope = new() { TextWrapping = TextWrapping.Wrap };
+    private bool _catalogFailed;
     private ArchiveCatalogEntry? _focused;
     private ArchiveCatalogEntry? _contentEntry;
     private CancellationTokenSource? _previewWork;
@@ -194,11 +199,11 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _export.IsEnabled = _cancelExport.IsEnabled = false;
         actions.Children.Add(select); actions.Children.Add(clear); actions.Children.Add(_export); actions.Children.Add(_cancelExport);
         footer.Children.Add(actions); footer.Children.Add(_exportProgress); footer.Children.Add(_exportStatus);
-        var scope = UiText.Label("Archive.Scope");
-        scope.TextWrapping = TextWrapping.Wrap;
-        footer.Children.Add(scope);
+        UiText.Bind(_scope, TextBlock.TextProperty, "Archive.Scope");
+        footer.Children.Add(_scope);
         Grid.SetRow(footer, 3); root.Children.Add(footer);
         Content = root;
+        _catalogActivity = new PresentationActivity(this, SuspendCatalogDiscovery, EnsureFolderCatalog);
     }
 
     /// <summary>Binds retained presentation to its existing window source, localization and workflow preference owners.</summary>
@@ -320,19 +325,34 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _pending.Add(task);
     }
 
-    /// <summary>Replaces the catalog after source publication; an already-captured export keeps its separate lease.</summary>
+    /// <summary>Retires prior discovery immediately and publishes archives without scanning loose files until shown.</summary>
     private void OnSourceChanged(object? sender, EventArgs args)
     {
         if (_disposed) return;
+        SuspendCatalogDiscovery();
+        _catalogWork = null;
+        _catalogFailed = false;
+        _catalogSnapshot = _workspace?.Session.Current;
+        var archive = _catalogSnapshot?.Source as IArchiveAssetSource;
+        SetCatalog(archive is null ? null : AssetBrowserCatalog.FromArchive(archive));
+        var folder = _catalogSnapshot?.Source is FolderAssetSource;
+        _readableOnly.Visibility = folder ? Visibility.Collapsed : Visibility.Visible;
+        UiText.Bind(_scope, TextBlock.TextProperty, folder ? "Files.Scope" : "Archive.Scope");
+        EnsureFolderCatalog();
+    }
+
+    /// <summary>Adopts one completed metadata projection without taking ownership away from the window snapshot.</summary>
+    /// <param name="catalog">The complete archive or folder catalog, or null while discovery is pending.</param>
+    private void SetCatalog(AssetBrowserCatalog? catalog)
+    {
         RetireThumbnails();
         ClearPreview();
         if (_selection is not null) _selection.Changed -= OnChecksChanged;
         _selection = null;
-        var snapshot = _workspace?.Session.Current;
-        _source = snapshot?.Source as IArchiveAssetSource;
-        if (_source is not null)
+        _source = catalog;
+        if (catalog is not null && _catalogSnapshot is { } snapshot)
         {
-            _selection = new AssetCheckSelection<ArchiveCatalogEntry>(snapshot!, _source.Catalog,
+            _selection = new AssetCheckSelection<ArchiveCatalogEntry>(snapshot, catalog.Catalog,
                 static _ => Array.Empty<ArchiveCatalogEntry>(), static entry => entry.Reference);
             _selection.Changed += OnChecksChanged;
         }
@@ -344,7 +364,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             _gallery.ItemsView.SelectedItem = null;
             _tiles.Clear();
             if (_selection is { } selection)
-                foreach (var entry in _source!.Catalog)
+                foreach (var entry in catalog!.Catalog)
                 {
                     var name = Path.GetFileName(entry.OriginalPath);
                     _tiles.Add(entry, new ArchiveGalleryItem(entry, selection, CurrentSelectionSnapshot,
@@ -361,12 +381,65 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         ApplyFilter();
     }
 
+    /// <summary>Starts at most one discovery for an active Files pane, retaining completed catalogs across navigation.</summary>
+    private void EnsureFolderCatalog()
+    {
+        if (_disposed || !_catalogActivity.IsActive || _source is not null || _catalogWork is not null ||
+            _catalogFailed || _catalogSnapshot is not { Source: FolderAssetSource folder } snapshot ||
+            _workspace?.Session.IsCurrent(snapshot) != true) return;
+        Track(LoadFolderCatalogAsync(snapshot, folder));
+    }
+
+    /// <summary>Cancels hidden discovery without discarding a completed catalog, focus or export checks.</summary>
+    private void SuspendCatalogDiscovery()
+    {
+        try { _catalogWork?.Cancel(); }
+        catch (Exception error) { _workflowContext?.Window.ReportFailure(nameof(ArchiveTab), error); }
+    }
+
+    /// <summary>Builds folder metadata away from the UI thread under the exact window-owned source lease.</summary>
+    /// <param name="snapshot">The source generation captured before background enumeration starts.</param>
+    /// <param name="folder">The original folder source, never an archive wrapper or a second source owner.</param>
+    /// <returns>Completion after publication or cancellation and source-lease retirement.</returns>
+    private async Task LoadFolderCatalogAsync(BrowserSnapshot snapshot, FolderAssetSource folder)
+    {
+        using var work = CancellationTokenSource.CreateLinkedTokenSource(snapshot.CancellationToken);
+        _catalogWork = work;
+        var token = work.Token;
+        var canceled = false;
+        UiText.Bind(_summary, TextBlock.TextProperty, "Files.Loading");
+        try
+        {
+            await using var lease = snapshot.AcquireLease();
+            var catalog = await Task.Run(() => AssetBrowserCatalog.CreateFolderAsync(folder, token), token);
+            token.ThrowIfCancellationRequested();
+            if (!_disposed && ReferenceEquals(snapshot, _catalogSnapshot) && _workspace?.Session.IsCurrent(snapshot) == true)
+                SetCatalog(catalog);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { canceled = true; }
+        catch (Exception error)
+        {
+            if (!_disposed && ReferenceEquals(snapshot, _catalogSnapshot) && _workspace?.Session.IsCurrent(snapshot) == true)
+            {
+                _catalogFailed = true;
+                UiText.Bind(_summary, TextBlock.TextProperty, "Files.LoadFailed", error.Message);
+                _workflowContext?.Window.ReportFailure(nameof(ArchiveTab), error);
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_catalogWork, work)) _catalogWork = null;
+        }
+        // A quick return can activate the pane before the canceled worker finishes retiring.
+        if (canceled && !_disposed && ReferenceEquals(snapshot, _catalogSnapshot)) EnsureFolderCatalog();
+    }
+
     /// <summary>Uses the window's existing source opening; identical catalog IDs do not authorize a stale callback.</summary>
     private BrowserSnapshot? CurrentSelectionSnapshot()
     {
         var snapshot = _workspace?.Session.Current;
         return !_disposed && snapshot is not null && !snapshot.CancellationToken.IsCancellationRequested &&
-               ReferenceEquals(snapshot, _selection?.Snapshot) && ReferenceEquals(snapshot.Source, _source)
+               ReferenceEquals(snapshot, _selection?.Snapshot) && ReferenceEquals(snapshot.Source, _source?.Source)
             ? snapshot : null;
     }
 
@@ -463,8 +536,9 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     /// <exception cref="InvalidOperationException">The supplied source no longer owns this archive catalog.</exception>
     private ThumbnailLoader<AssetReference> CreateThumbnailLoader(BrowserSnapshot snapshot)
     {
-        if (!ReferenceEquals(snapshot, CurrentSelectionSnapshot()) || snapshot.Source is not IArchiveAssetSource source)
-            throw new InvalidOperationException("The thumbnail source is no longer the current archive.");
+        if (!ReferenceEquals(snapshot, CurrentSelectionSnapshot()) || _source is not { } source ||
+            !ReferenceEquals(snapshot.Source, source.Source))
+            throw new InvalidOperationException("The thumbnail source is no longer the current catalog.");
         var lease = snapshot.AcquireLease();
         ThumbnailLoader<AssetReference>? loader = null;
         try
@@ -583,7 +657,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         ClearPreview();
         var version = _previewVersion;
         var lease = _workspace?.Session.AcquireCurrent();
-        if (lease?.Snapshot.Source is not IArchiveAssetSource source || !ReferenceEquals(source, _source) ||
+        var source = _source;
+        if (lease is null || source is null || !ReferenceEquals(lease.Snapshot.Source, source.Source) ||
             !ReferenceEquals(lease.Snapshot, snapshot) || !ReferenceEquals(selection, _selection))
         {
             if (lease is not null) await lease.DisposeAsync();
@@ -721,7 +796,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         BrowserLease? lease = _workspace?.Session.AcquireCurrent();
         try
         {
-            if (lease?.Snapshot.Source is not IArchiveAssetSource source || !ReferenceEquals(source, _source) ||
+            var source = _source;
+            if (lease is null || source is null || !ReferenceEquals(lease.Snapshot.Source, source.Source) ||
                 !ReferenceEquals(lease.Snapshot, selection.Snapshot)) return;
             var entries = selection.CaptureSelected(lease.Snapshot);
             _exportPicker = ArchiveExportPickerState.Choosing;
@@ -818,6 +894,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _catalogActivity.Dispose();
+        SuspendCatalogDiscovery();
         _toolbar.SearchChanged -= OnSearchChanged;
         _toolbar.SettingsFailed -= OnViewSettingsFailed;
         _cacheActions.Failed -= OnThumbnailCacheFailed;
@@ -884,6 +962,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                                     _selection = null;
                                     _focused = null;
                                     _source = null;
+                                    _catalogSnapshot = null;
                                     _workspace = null;
                                     _thumbnailCache = null;
                                     _localization = null;

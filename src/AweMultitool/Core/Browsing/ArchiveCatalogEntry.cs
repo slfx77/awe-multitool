@@ -1,6 +1,7 @@
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Omt;
 using Slfx77.Multitool.Core.Assets;
+using System.Text.Json.Serialization;
 
 namespace AweMultitool.Core.Browsing;
 
@@ -12,7 +13,8 @@ public sealed class ArchiveCatalogEntry
 
     /// <summary>Creates metadata for an original file-table position.</summary>
     internal ArchiveCatalogEntry(int index, AssetReference reference, ArchiveEntry descriptor,
-        string exportPath, bool conflictingPath, OmtSourceDirectoryEntry? omtEntry = null, long? discSector = null)
+        string exportPath, bool conflictingPath, OmtSourceDirectoryEntry? omtEntry = null, long? discSector = null,
+        bool isLooseFile = false)
     {
         Index = index;
         Reference = reference;
@@ -21,6 +23,7 @@ public sealed class ArchiveCatalogEntry
         HasConflictingPath = conflictingPath;
         OmtEntry = omtEntry;
         DiscSector = discSector;
+        IsLooseFile = isLooseFile;
     }
 
     /// <summary>The zero-based original file-table position.</summary>
@@ -47,8 +50,11 @@ public sealed class ArchiveCatalogEntry
     public string ExportPath { get; }
     /// <summary>Whether path aliases or file/directory conflicts required a unique export name.</summary>
     public bool HasConflictingPath { get; }
-    /// <summary>Whether the record fits this adapter's explicit bounded-read policy.</summary>
-    public bool CanRead => Length is >= 0 and <= MaximumEntryBytes &&
+    /// <summary>Whether this is a loose file; archive offsets, volumes and compression metadata do not apply.</summary>
+    [JsonIgnore]
+    public bool IsLooseFile { get; }
+    /// <summary>Whether the record has a readable range; loose files stream independently of archive payload limits.</summary>
+    public bool CanRead => IsLooseFile ? Length >= 0 : Length is >= 0 and <= MaximumEntryBytes &&
         StoredLength is >= 0 and <= MaximumEntryBytes && Offset >= 0;
     /// <summary>The immutable native descriptor retained for exact record reads.</summary>
     internal ArchiveEntry Descriptor { get; }

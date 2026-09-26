@@ -18,7 +18,7 @@ namespace AweMultitool;
 internal sealed class ArchiveThumbnailProducer
 {
     internal const long MaximumMediaBytes = 64L * 1024 * 1024;
-    private readonly IArchiveAssetSource _source;
+    private readonly AssetBrowserCatalog _source;
     private readonly ApplicationThumbnailCache _cache;
     private readonly ArchiveImageThumbnailProducer _images;
     private readonly DecodedMediaProviderChain _mediaDecoders;
@@ -28,6 +28,13 @@ internal sealed class ArchiveThumbnailProducer
     /// <param name="cache">The existing 512 MiB application thumbnail storage owner.</param>
     /// <param name="mediaDecoders">The same optional provider chain used by the archive's interactive native player.</param>
     internal ArchiveThumbnailProducer(IArchiveAssetSource source, ApplicationThumbnailCache cache,
+        DecodedMediaProviderChain mediaDecoders) : this(AssetBrowserCatalog.FromArchive(source), cache, mediaDecoders) { }
+
+    /// <summary>Borrows an original folder or archive catalog under the existing thumbnail loader's source lease.</summary>
+    /// <param name="source">The completed catalog projection; the caller owns its underlying source.</param>
+    /// <param name="cache">The window's existing bounded artwork cache.</param>
+    /// <param name="mediaDecoders">The same codec chain used by the interactive native player.</param>
+    internal ArchiveThumbnailProducer(AssetBrowserCatalog source, ApplicationThumbnailCache cache,
         DecodedMediaProviderChain mediaDecoders)
     {
         ArgumentNullException.ThrowIfNull(source);

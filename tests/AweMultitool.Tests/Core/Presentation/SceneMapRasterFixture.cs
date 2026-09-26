@@ -8,7 +8,15 @@ namespace AweMultitool.Tests.Core.Presentation;
 internal sealed class SceneMapRasterFixture : IDisposable
 {
     /// <summary>Creates an isolated source directory without using private corpus assets.</summary>
-    internal SceneMapRasterFixture() => Root = Directory.CreateTempSubdirectory("awe-scene-raster-").FullName;
+    internal SceneMapRasterFixture()
+    {
+        var root = Path.GetFullPath(Directory.CreateTempSubdirectory("awe-scene-raster-").FullName);
+        var parent = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (!root.StartsWith(parent, StringComparison.OrdinalIgnoreCase) ||
+            !Path.GetFileName(root).StartsWith("awe-scene-raster-", StringComparison.Ordinal))
+            throw new InvalidOperationException("The scene raster fixture escaped its temporary directory.");
+        Root = root;
+    }
 
     /// <summary>The exact temporary installation root owned by this fixture.</summary>
     internal string Root { get; }
@@ -81,13 +89,5 @@ internal sealed class SceneMapRasterFixture : IDisposable
     };
 
     /// <summary>Deletes only this fixture's verified temporary directory after caller-owned art libraries retire.</summary>
-    public void Dispose()
-    {
-        var root = Path.GetFullPath(Root);
-        var parent = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        if (!root.StartsWith(parent, StringComparison.OrdinalIgnoreCase) ||
-            !Path.GetFileName(root).StartsWith("awe-scene-raster-", StringComparison.Ordinal))
-            throw new InvalidOperationException("The scene raster fixture escaped its temporary directory.");
-        Directory.Delete(root, recursive: true);
-    }
+    public void Dispose() => Directory.Delete(Root, recursive: true);
 }

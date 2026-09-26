@@ -33,6 +33,11 @@ internal static class ArchiveDetailsPresentation
             Fact("Fact.Storedbytes", DocumentText.Resource("Archive.Details.Count", entry.StoredLength)),
             Fact("Archive.Details.ExportPath", DocumentText.Raw(entry.ExportPath))
         ];
+        if (entry.DiscSector is { } sector)
+        {
+            facts.RemoveRange(1, 2); // Neither cabinet volumes nor byte offsets describe a disc extent.
+            facts.Insert(1, Fact("Archive.Details.Sector", DocumentText.Resource("Archive.Details.Number", sector)));
+        }
         if (entry.OmtEntry is { } omt)
         {
             facts.RemoveAt(1); // OMT has one source container, not numbered cabinet volumes.

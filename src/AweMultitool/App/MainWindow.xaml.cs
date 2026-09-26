@@ -573,7 +573,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         try
         {
-            var file = await _workflows.Window.PickFileAsync([".hdr", ".cab", ".omt"]);
+            var file = await _workflows.Window.PickFileAsync([".hdr", ".cab", ".omt", ".iso", ".bin", ".img", ".cue"]);
             if (file is not null && !_closed) await Workspace.OpenSourceAsync(file, refresh: true);
         }
         catch (Exception ex) { SetStatusResource("Source.Error", ex.Message); }

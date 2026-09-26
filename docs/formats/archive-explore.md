@@ -1,6 +1,7 @@
 # Archive Explore sources
 
-Explore opens InstallShield `.hdr`/first `.cab` sources and direct revision-two `.omt` containers
+Explore opens InstallShield `.hdr`/first `.cab` sources, direct revision-two `.omt` containers,
+and supported ISO9660 `.iso`/`.bin`/`.img`/`.cue` disc sources
 through the same native archive browser and shared source session. Opening reads the catalog without
 extracting a replacement folder. A bare archive path starts the Windows GUI with that source;
 `archive-browse` provides the portable catalog and selected-original export workflow. Existing
@@ -20,6 +21,20 @@ ID includes the absolute header URI and SHA-256 of the exact bounded bytes parse
 For OMT, it includes the absolute container URI and a catalog SHA-256 over the big-endian 64-bit
 container length, original eight-byte header and exact parsed directory bytes. Neither catalog hash
 is a digest of every asset payload.
+
+Disc sources use the existing Shared ISO9660 reader for cooked 2048-byte and raw 2352-byte
+Mode 1/Mode 2 sectors. AWE retains its existing first-readable-track CUE policy and same-stem
+BIN fallback; this does not add general multitrack, audio-disc, UDF, CHD or XA/Form 2 support.
+The selected CUE path and resolved image path remain separate. The versioned disc catalog
+fingerprint hashes length-prefixed logical entries and input paths, lengths and timestamps;
+it is not a raw directory or payload digest. Ordinary source changes require refresh.
+Deliberately preserving both length and timestamp is outside this replacement check.
+Details show logical 2048-byte sectors, not cabinet volumes or byte offsets.
+
+Each disc read borrows the retained image through the existing browser lease, uses bounded
+sector storage, and checks cancellation and input stamps. Source replacement retires new
+preview admission while outstanding leases can finish. The interactive 256 MiB per-entry
+policy applies; the existing disc extraction command retains its independent behavior.
 
 The OMT catalog preserves every original occurrence in directory order, including repeated type
 groups, duplicate names and IDs, empty names, signed chunk IDs, raw Latin-1 names, offsets and lengths.
@@ -47,6 +62,7 @@ AweMultitool archive-browse data1.hdr
 AweMultitool archive-browse data1.cab --entry records/00000000 records/00000017 -o originals
 AweMultitool archive-browse source.omt
 AweMultitool archive-browse source.omt --entry records/00000000 -o originals
+AweMultitool archive-browse game.cue --entry records/00000001 -o originals
 ```
 
 The banner-free JSON report retains the existing cabinet schema, identities, original index/path,
@@ -56,6 +72,12 @@ its rows add `chunkType`, signed `chunkId`, `rawName`, `typeOrdinal` and `indexW
 cabinet-only volume. `--output` requires explicit `--entry` identities. All identities are validated
 before writing. Exit codes remain 0 for success, 1 for operation/export failures, 2 for invalid
 selection and 130 for cooperative cancellation. Help is available through `archive-browse --help`.
+
+Disc JSON uses `format: "iso9660"`, selected `sourcePath`, resolved `imagePath`, `catalogSha256`
+and `catalogHashScope: "awt-iso9660-logical-catalog-v1"`. `formatVersion` is null because the
+reader does not expose the descriptor revision. Entry `sector` replaces cabinet `volume` and
+byte `offset`; it always denotes a logical 2048-byte sector, regardless of physical sector size.
+Existing cabinet and OMT field names and output conventions are unchanged.
 
 ## Native Contents inspection
 

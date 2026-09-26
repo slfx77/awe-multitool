@@ -15,6 +15,26 @@ public sealed class ArchiveDetailsPresentationTests
 {
     private static readonly string[] FactNames = ["Identity", "Volume", "Offset", "Decoded bytes", "Stored bytes", "Export path"];
 
+    /// <summary>Disc locations retain their logical unit through localization without claiming cabinet volumes or byte offsets.</summary>
+    [Fact]
+    public void DiscFactsIdentifyLogicalSectorWithoutCabinetFields()
+    {
+        var entry = new ArchiveCatalogEntry(1, new AssetReference("disc-source", "records/00000001"),
+            new ArchiveEntry { Directory = "DATA", Name = "voice.wav", Offset = 27, Size = 4097 },
+            "DATA/voice.wav", false, discSector: 27);
+        var document = ArchiveDetailsPresentation.Create(entry, new object(), 2);
+        foreach (var strings in new[] { Strings(), Strings(pseudo: true) })
+        {
+            var facts = Values(document, strings);
+            Assert.Equal("27", facts[strings.GetString("Archive.Details.Sector")]);
+            Assert.DoesNotContain(strings.GetString("Archive.Details.Volume"), facts.Keys);
+            Assert.DoesNotContain(strings.GetString("Archive.Details.Offset"), facts.Keys);
+            Assert.Equal(entry.Reference.Path, facts[strings.GetString("Archive.Details.Identity")]);
+            Assert.Equal(entry.ExportPath, facts[strings.GetString("Archive.Details.ExportPath")]);
+            Assert.Equal(5, facts.Count);
+        }
+    }
+
     /// <summary>OMT details retain signed identity and empty authored names without displaying cabinet volume metadata.</summary>
     [Fact]
     public void OmtFactsPreserveRawIdentityAndDeclaredMediaKind()

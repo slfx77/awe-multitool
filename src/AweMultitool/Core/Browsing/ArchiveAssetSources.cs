@@ -3,9 +3,9 @@ namespace AweMultitool.Core.Browsing;
 /// <summary>Opens application-owned archive readers behind one catalog used by native and CLI workflows.</summary>
 public static class ArchiveAssetSources
 {
-    /// <summary>Opens an OMT container or the established InstallShield header/volume set without extracting payloads.</summary>
-    /// <param name="path">The selected original container; OMT names are matched case-insensitively.</param>
-    /// <param name="cancellationToken">Cancels admission and the OMT directory scan.</param>
+    /// <summary>Opens a supported container or disc catalog without extracting payloads.</summary>
+    /// <param name="path">The selected container or disc image; extension matching is case-insensitive.</param>
+    /// <param name="cancellationToken">Cancels admission and supported directory scans.</param>
     /// <returns>A caller-owned source that must remain retained until its consumers have retired.</returns>
     /// <exception cref="InvalidDataException">Required source metadata is malformed.</exception>
     /// <exception cref="NotSupportedException">The source revision or required archive metadata is unsupported.</exception>
@@ -14,8 +14,11 @@ public static class ArchiveAssetSources
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         cancellationToken.ThrowIfCancellationRequested();
-        return Path.GetExtension(path).Equals(".omt", StringComparison.OrdinalIgnoreCase)
-            ? new OmtAssetSource(path, cancellationToken)
-            : new InstallShieldAssetSource(path);
+        return Path.GetExtension(path).ToLowerInvariant() switch
+        {
+            ".omt" => new OmtAssetSource(path, cancellationToken),
+            ".iso" or ".bin" or ".img" or ".cue" => new DiscImageAssetSource(path, cancellationToken),
+            _ => new InstallShieldAssetSource(path)
+        };
     }
 }

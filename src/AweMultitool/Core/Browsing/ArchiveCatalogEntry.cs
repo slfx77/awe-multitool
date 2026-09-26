@@ -12,7 +12,7 @@ public sealed class ArchiveCatalogEntry
 
     /// <summary>Creates metadata for an original file-table position.</summary>
     internal ArchiveCatalogEntry(int index, AssetReference reference, ArchiveEntry descriptor,
-        string exportPath, bool conflictingPath, OmtSourceDirectoryEntry? omtEntry = null)
+        string exportPath, bool conflictingPath, OmtSourceDirectoryEntry? omtEntry = null, long? discSector = null)
     {
         Index = index;
         Reference = reference;
@@ -20,6 +20,7 @@ public sealed class ArchiveCatalogEntry
         ExportPath = exportPath;
         HasConflictingPath = conflictingPath;
         OmtEntry = omtEntry;
+        DiscSector = discSector;
     }
 
     /// <summary>The zero-based original file-table position.</summary>
@@ -28,13 +29,15 @@ public sealed class ArchiveCatalogEntry
     public AssetReference Reference { get; }
     /// <summary>The authored path, without sanitization or basename fallback.</summary>
     public string OriginalPath => OmtEntry is { } omt ? omt.Type + "/" + omt.Name : Descriptor.FullName;
-    /// <summary>The exact OMT type, name, signed chunk ID and directory occurrence, or null for a archive record.</summary>
+    /// <summary>The exact OMT type, name, signed chunk ID and directory occurrence, or null for another family.</summary>
     public OmtSourceDirectoryEntry? OmtEntry { get; }
+    /// <summary>The starting logical 2048-byte sector for a disc entry, or null for another archive family.</summary>
+    public long? DiscSector { get; }
     /// <summary>The decoded byte length declared by the archive.</summary>
     public long Length => Descriptor.Size;
     /// <summary>The owning data-volume number.</summary>
     public int Volume => Descriptor.Volume;
-    /// <summary>The source record's stored offset.</summary>
+    /// <summary>The native descriptor offset: a logical sector for disc entries, otherwise the stored byte offset.</summary>
     public long Offset => Descriptor.Offset;
     /// <summary>The number of bytes stored in the data volume.</summary>
     public long StoredLength => Descriptor.IsCompressed ? Descriptor.CompressedSize : Descriptor.Size;

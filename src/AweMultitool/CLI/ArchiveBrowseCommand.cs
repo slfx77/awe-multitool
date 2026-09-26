@@ -13,10 +13,10 @@ public static class ArchiveBrowseCommand
     /// <summary>Registers exact record selection; the existing archive extraction verb is unchanged.</summary>
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "InstallShield DATA1.HDR/DATA1.CAB (versions 5 and 7) or OMT version 2 container" };
+        var input = new Argument<string>("input") { Description = "InstallShield DATA1.HDR/DATA1.CAB (versions 5 and 7), OMT version 2 container, or ISO9660 disc image (.iso/.bin/.img/.cue)" };
         var entries = new Option<string[]>("--entry") { Description = "Exact record identity from the catalog; repeat for multiple records", AllowMultipleArgumentsPerToken = true };
         var output = new Option<string?>("-o", "--output") { Description = "Export selected originals below this directory; existing files are refused" };
-        var command = new Command("archive-browse", "Browse cabinet or OMT archive records and export explicit identities as JSON");
+        var command = new Command("archive-browse", "Browse cabinet, OMT or disc image records and export explicit identities as JSON");
         command.Arguments.Add(input);
         command.Options.Add(entries);
         command.Options.Add(output);
@@ -26,7 +26,7 @@ public static class ArchiveBrowseCommand
     }
 
     /// <summary>Validates all requested identities before writes and reports each export failure independently.</summary>
-    /// <param name="input">The archive header or payload path used to open one directly owned source.</param>
+    /// <param name="input">The archive, disc image or CUE path used to open one directly owned source.</param>
     /// <param name="identities">Exact record identities; duplicates select once and catalog order determines export order.</param>
     /// <param name="output">The captured export root, or null to report only the selected catalog.</param>
     /// <param name="standardOutput">Receives the unchanged catalog/export JSON after the complete batch.</param>
@@ -49,9 +49,12 @@ public static class ArchiveBrowseCommand
             var rows = source.Catalog.Where(entry => requested.Count == 0 || requested.Contains(entry.Reference.Path)).ToArray();
             if (requested.Count > 0 && rows.Length != requested.Count)
             {
-                await standardError.WriteLineAsync(source.Kind == ArchiveSourceKind.InstallShield
-                    ? "At least one --entry identity is absent from this cabinet. Use exact records/00000000 identifiers."
-                    : "At least one --entry identity is absent from this OMT. Use exact records/00000000 identifiers.");
+                await standardError.WriteLineAsync(source.Kind switch
+                {
+                    ArchiveSourceKind.InstallShield => "At least one --entry identity is absent from this cabinet. Use exact records/00000000 identifiers.",
+                    ArchiveSourceKind.DiscImage => "At least one --entry identity is absent from this disc image. Use exact records/00000000 identifiers.",
+                    _ => "At least one --entry identity is absent from this OMT. Use exact records/00000000 identifiers."
+                });
                 return 2;
             }
             var json = ToJson(source, rows);
@@ -112,6 +115,12 @@ public static class ArchiveBrowseCommand
                 row["indexWithinType"] = omt.IndexWithinType;
                 row.Remove("volume");
             }
+            if (entry.DiscSector is { } sector)
+            {
+                row["sector"] = sector;
+                row.Remove("volume");
+                row.Remove("offset");
+            }
             rows.Add(row);
         }
         var result = new JsonObject
@@ -135,6 +144,19 @@ public static class ArchiveBrowseCommand
             result["catalogSha256"] = source.CatalogFingerprint;
             result["formatVersion"] = source.FormatVersion;
             result["format"] = "omt";
+        }
+        else if (source is DiscImageAssetSource disc)
+        {
+            result.Remove("headerPath");
+            result.Remove("headerSha256");
+            result.Remove("majorVersion");
+            result["sourcePath"] = disc.SourcePath;
+            result["imagePath"] = disc.ImagePath;
+            result["catalogSha256"] = disc.CatalogFingerprint;
+            result["catalogHashScope"] = DiscImageAssetSource.CatalogFingerprintScope;
+            result["formatVersion"] = null;
+            result["format"] = "iso9660";
+            result["capabilities"]!["cancellation"] = "During catalog traversal, entry reads and output copying.";
         }
         return result;
     }

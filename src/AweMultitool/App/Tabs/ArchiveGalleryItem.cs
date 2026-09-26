@@ -104,6 +104,12 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
                     omt.Type, omt.Id, omt.TypeOrdinal, omt.IndexWithinType, Entry.Offset, Entry.Length, Entry.ExportPath);
                 if (collision.Length > 0) text += Environment.NewLine + collision;
             }
+            else if (Entry.DiscSector is { } sector)
+            {
+                text = _catalog.Format("Archive.DiscDetails", Entry.OriginalPath, Entry.Reference.Path,
+                    sector, Entry.Length, Entry.ExportPath);
+                if (collision.Length > 0) text += Environment.NewLine + collision;
+            }
             else
             {
                 text = _catalog.Format("Archive.Details", Entry.OriginalPath, Entry.Reference.Path,

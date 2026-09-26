@@ -28,7 +28,7 @@ public sealed class ExploreWorkspace : IAsyncDisposable
     public Task OpenFolderAsync(string path, bool refresh = false, CancellationToken cancellationToken = default) =>
         OpenAsync(path, folderOnly: true, refresh, cancellationToken);
 
-    /// <summary>Publishes a folder, OMT container or supported InstallShield header/cabinet without extracting its contents.</summary>
+    /// <summary>Publishes a folder, OMT container, supported disc image or InstallShield archive without extracting its contents.</summary>
     public Task OpenSourceAsync(string path, bool refresh = false, CancellationToken cancellationToken = default) =>
         OpenAsync(path, folderOnly: false, refresh, cancellationToken);
 

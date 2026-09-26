@@ -7,9 +7,9 @@ public interface IArchiveAssetSource : IAssetSource
 {
     /// <summary>The original source path used for refresh, without extracting a replacement folder.</summary>
     string SourcePath { get; }
-    /// <summary>The original header/directory content hash used to distinguish catalog revisions.</summary>
+    /// <summary>The adapter's catalog revision hash; disc sources hash logical entries and input stamps, not raw image bytes.</summary>
     string CatalogFingerprint { get; }
-    /// <summary>The archive revision declared by its existing format reader.</summary>
+    /// <summary>The archive revision declared by its format reader, or zero when the reader does not expose a revision.</summary>
     int FormatVersion { get; }
     /// <summary>The application-owned archive family; it does not select a shared processing implementation.</summary>
     ArchiveSourceKind Kind { get; }

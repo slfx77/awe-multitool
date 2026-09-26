@@ -321,3 +321,20 @@ Ignored Windows evidence lives under `artifacts/modernization/archive-*.log`. Sh
 commands and immutable source/binary/lock hashes. These archive checks used the current Windows
 **build output**. The earlier local Windows publish acceptance in `docs/modernization.md` predates
 this increment and describes that earlier bundle.
+
+## Disc-source integration check — September 25, 2026
+
+At AWE **0c2c5a6** (feature **501fe76**) with unchanged Shared pin **dacc231**,
+portable Release builds with 24 existing warnings, zero errors and no changed-file
+diagnostic. All **85/85** selected disc, cabinet, OMT, contents, details and export
+cases pass, including 19 new disc adapter/CLI/details cases. Windows GUI Release
+builds with **zero warnings and zero errors**. Receipts `DiscExploreAweBuild02`,
+`DiscExploreAweTests02` and `DiscExploreAweGui01` are under canonical Shared
+`TestOutput/archive-waveform-20260914/`. Builds reused existing restore assets with
+unchanged dependency inputs, default 4 GiB admission, isolated compilation and one
+node. These are build/test results, not clean recursive restore or publish evidence.
+
+The first test run passed 84/85: the new pseudo-localized numeric expectation was
+incorrect. The correction also removes five new analyzer findings; no prior
+regression assertion or runtime behavior was weakened. Actual GUI disc interaction,
+private disc corpus checks and broader optical/release acceptance remain open.

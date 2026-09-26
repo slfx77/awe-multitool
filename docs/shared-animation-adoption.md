@@ -1,6 +1,32 @@
-# Shared numeric animation adoption
+# Shared animation and native rendering adoption
 
-## Current numeric spline adoption
+## Current native property adoption
+
+Main AWE **6e0f9e6** pins Shared **bdefa6072a9f82d25d6ccb57b0c678052a76100d**,
+including native property runtime **633e89f** and its lighting-admission repair.
+The actual shared renderer consumes sampled base color, alpha, lit emission,
+PBR specular color, admitted texture-layer transforms and inherited visibility.
+Source occurrence identities and current pose-pair ownership remain intact.
+Unsupported ambient, source shading/layer programs and raster state still refuse.
+Application runtime source remains **fa19b8b**; no submodule implementation was edited.
+
+Checks at **6e0f9e6 / bdefa60**, using existing restore assets and the default 4 GiB gate:
+
+- `NativePropertiesAweBuild02`: portable Release passes, 24 warnings, zero errors.
+- `NativePropertiesAweTests02`: **1,567 selected cases pass**, zero failures;
+  132 explicit corpus cases excluded.
+- `NativePropertiesAweGui01`: Windows GUI Release passes, 22 dependency warnings,
+  zero errors. This compiles the production `SceneRenderer` and geometry-upload path.
+
+No changed-file warning was emitted. Warning totals reflect different incremental
+rebuild scopes; they are not comparative censuses. The preceding **6219679 / 633e89f**
+also passed portable Release and the same selected tests (`NativePropertiesAweBuild01`
+and `NativePropertiesAweTests01`). GUI input and GPU pixel capture were not performed;
+rendered fidelity, reader coverage and release/platform acceptance remain open.
+Exact implementation and source-admission limits are in canonical Shared's
+`docs/native-animated-properties.md`. Other application pins remain unchanged.
+
+## Preceding numeric spline adoption
 
 Main AWE **03fb56d** pins Shared **0d3a9a52d3398f69e3c1f736b9f9ae1f96d312df**,
 including numeric B-spline runtime **02be711**. The shared GLB writer now converts

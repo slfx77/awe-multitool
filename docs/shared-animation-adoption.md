@@ -1,6 +1,33 @@
 # Shared animation and native rendering adoption
 
-## Current Euler rotation export adoption
+## Current native Blender numeric animation adoption
+
+Adoption **406e2df** pins Shared **80f3a8cb9e3d1191d77a13acdf33e843c96a2e17**.
+The independent Blender writer now imports complete unclocked rigid translation,
+scale, independent XYZ Euler and morph clips as native editable actions. Source
+track identity, inactive clips, rest components and independent mesh-instance morph
+weights survive. GLB reuses the new Core Hermite/TBC conversion. Shared code was
+edited only in its canonical repository; application runtime remains **fa19b8b**.
+
+Checks at **406e2df / 80f3a8c**, using existing restore assets and the default 4 GiB gate:
+
+- `BlenderNumericAweBuild01`: portable Release passes (47 warnings, zero errors).
+- `BlenderNumericAweTests01`: **207 focused model/CLI cases pass**, zero failures/skips.
+- `BlenderNumericAweGui01`: Windows GUI Release passes (zero warnings/errors).
+
+Shared separately passes 431 Blender, seven Python importer, 11 Core and 71 affected
+GLB cases. An explicit Blender 5.1 background save/reopen test checks 24 evaluated
+observations, eight persistent actions, Euler winding, clip switching and independent
+morph instances. This is synthetic writer evidence and consumer compatibility,
+not complete AWE reader/corpus or rendered fidelity. Quaternion/Squad, B-spline,
+controller clocks, matrix/property and posed-skin Blender paths remain outstanding.
+See canonical `docs/blender-native-animation.md` for exact supported scope.
+
+All handles are terminal. No application GUI launch/input, GPU capture, clean
+restore/publish, public push, backup or new checkout occurred. Bethesda's paused
+worktree/pin and the other consumers remain preserved.
+
+## Preceding Euler rotation export adoption
 
 Main AWE **0dec9df** pins Shared **52aa148223b604d74a52434406400b51e7435f46**,
 including Euler runtime **c2910b7** and the signed-source-time repair. The shared

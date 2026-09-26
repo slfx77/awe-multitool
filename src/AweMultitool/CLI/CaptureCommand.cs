@@ -735,7 +735,7 @@ public static class CaptureCommand
             var directory = Path.GetDirectoryName(Path.GetFullPath(input)) ?? ".";
             var prepared = ModelPreviewBuilder.Prepare(
                 new ModelPreviewRequest(ModelSource.Ase, input, Path.GetFileName(input)),
-                textures: GameTextureLibrary.ForFile(input), companions: new AseCompanionIndex(directory),
+                textures: GameTextureLibrary.ForFile(input, cancellationToken: cancellationToken), companions: new AseCompanionIndex(directory),
                 cancellationToken: cancellationToken);
             return prepared.Triangles == 0
                 ? Failure("The model has no drawable geometry.")

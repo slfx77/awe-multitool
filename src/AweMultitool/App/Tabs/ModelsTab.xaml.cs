@@ -657,7 +657,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         // Anchor on the installed game. Opening the disc root would otherwise sweep the installer
         // payload beside it, which is both slow and a source of duplicate containers.
         cancellationToken.ThrowIfCancellationRequested();
-        var root = GameTextureLibrary.FindInstalledRoot(openedRoot);
+        var root = GameTextureLibrary.FindInstalledRoot(openedRoot, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var entries = new List<ListRow>();
         AseCompanionIndex? companions = null;

@@ -1,6 +1,35 @@
 # Shared animation and native rendering adoption
 
-## Current cubic and Hermite rotation adoption
+## Current Gamebryo rotation adoption
+
+Adoption **554299e** pins Shared **3fd9525faff9585dce74c4f3ed2374caa21ab9d1**,
+including runtime **230fd5f**. Native Blender actions now retain source-signed
+Gamebryo counter-warp through analytic component cubics, using Shared's measured
+source controls and bounded normalization certificate. Authored signs, unit keys,
+irregular times and nonunit keyed fallbacks remain unchanged. Framework changes
+are only in canonical Shared; application runtime remains fa19b8b.
+
+Checks at **554299e / 3fd9525**, with existing restore assets/default 4 GiB admission:
+
+- `BlenderGamebryoAweBuild01`: portable Release passes (47 existing warnings, zero errors).
+- `BlenderGamebryoAweTests01`: **227 model/CLI/Granny cases pass**, no failures/skips.
+- `BlenderGamebryoAweGui01`: Windows GUI Release passes (zero warnings/errors), compiled but not launched.
+
+Shared passes **504 portable Blender cases** and **70 Core cases**. At unchanged
+runtime **230fd5f**, actual Blender save/reopen compares **36 poses** across clips
+0→1→0. Measured maxima: 0.0000879013769 degrees and 0.00000208616257 for both
+local-matrix and source-unit world-vertex components. The analytic certificate
+includes source Float32 sampling separately from stored-coefficient error; native
+runtime arithmetic and geometry amplification require separate qualification.
+This shared fixture is not additional application-reader/private-corpus coverage.
+
+Squad, clock retiming, property channels and broader migration/release acceptance
+remain open. All handles are terminal. Bethesda's paused worktree and other pins
+are preserved. No application GUI input, GPU capture, public push or new backup.
+Detailed scope and the test-only diagnostic-count correction are in canonical
+Shared's `docs/blender-native-animation.md`.
+
+## Preceding cubic and Hermite rotation adoption
 
 Adoption **873b8c7** pins Shared **4aac8752519837883d8b54edac5c7121b124493b**,
 including initial implementation **9358706**. Native Blender actions now preserve

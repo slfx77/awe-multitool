@@ -82,8 +82,8 @@ public sealed class SceneCompositorTests(TestPaths paths)
             var entry = Entry(build, file, scene);
             using var art = SceneArtLibrary.ForScene(entry, build.InstalledDir);
 
-            var ascending = SceneCompositor.Render(scene, art);
-            var descending = SceneCompositor.Render(scene, art, SceneDepthOrder.SmallestInFront);
+            var ascending = SceneCompositor.Render(scene, art, cancellationToken: TestContext.Current.CancellationToken);
+            var descending = SceneCompositor.Render(scene, art, SceneDepthOrder.SmallestInFront, cancellationToken: TestContext.Current.CancellationToken);
 
             if (!ascending.Image.Rgba.AsSpan().SequenceEqual(descending.Image.Rgba))
             {
@@ -119,7 +119,7 @@ public sealed class SceneCompositorTests(TestPaths paths)
             var backdrop = art.Background;
             Assert.NotNull(backdrop);
 
-            var composite = SceneCompositor.Render(scene, art);
+            var composite = SceneCompositor.Render(scene, art, cancellationToken: TestContext.Current.CancellationToken);
             Assert.True(composite.HasBackground);
             Assert.Equal(backdrop!.Width, composite.Image.Width);
             Assert.Equal(backdrop.Height, composite.Image.Height);
@@ -195,7 +195,7 @@ public sealed class SceneCompositorTests(TestPaths paths)
         using var art = SceneArtLibrary.ForScene(Entry(build, file, scene), build.InstalledDir);
 
         var backdrop = art.Background!;
-        var composite = SceneCompositor.Render(scene, art);
+        var composite = SceneCompositor.Render(scene, art, cancellationToken: TestContext.Current.CancellationToken);
 
         var opaque = 0;
         for (var i = 3; i < composite.Image.Rgba.Length; i += 4)
@@ -219,8 +219,8 @@ public sealed class SceneCompositorTests(TestPaths paths)
 
         var (scene, art) = LoadScene(build!, "bbmgc01");
         using var artLifetime = art;
-        var canonical = SceneCompositor.Render(scene, art);
-        var explicitDefaults = SceneCompositor.Render(scene, art, new SceneCompositorOptions());
+        var canonical = SceneCompositor.Render(scene, art, cancellationToken: TestContext.Current.CancellationToken);
+        var explicitDefaults = SceneCompositor.Render(scene, art, new SceneCompositorOptions(), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(canonical.Image.Width, explicitDefaults.Image.Width);
         Assert.Equal(canonical.Image.Height, explicitDefaults.Image.Height);
@@ -246,12 +246,12 @@ public sealed class SceneCompositorTests(TestPaths paths)
         var bodies = SceneBody.InDrawOrder(scene);
         var shown = bodies.First(body =>
             body.Art.Equals("oil01", StringComparison.OrdinalIgnoreCase));
-        var canonical = SceneCompositor.Render(scene, art);
+        var canonical = SceneCompositor.Render(scene, art, cancellationToken: TestContext.Current.CancellationToken);
         var filtered = SceneCompositor.Render(scene, art, new SceneCompositorOptions
         {
             IncludeBackground = false,
             IncludedBodyOffsets = new HashSet<int> { shown.Record.Offset }
-        });
+        }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal((canonical.Image.Width, canonical.Image.Height),
             (filtered.Image.Width, filtered.Image.Height));
@@ -269,12 +269,12 @@ public sealed class SceneCompositorTests(TestPaths paths)
 
         var (scene, art) = LoadScene(build!, "bbmgc01");
         using var artLifetime = art;
-        var canonical = SceneCompositor.Render(scene, art);
+        var canonical = SceneCompositor.Render(scene, art, cancellationToken: TestContext.Current.CancellationToken);
         var empty = SceneCompositor.Render(scene, art, new SceneCompositorOptions
         {
             IncludeBackground = false,
             IncludedBodyOffsets = new HashSet<int>()
-        });
+        }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(canonical.HasBackground);
         Assert.False(empty.HasBackground);
@@ -305,12 +305,12 @@ public sealed class SceneCompositorTests(TestPaths paths)
         {
             IncludeBackground = false,
             IncludedBodyOffsets = new HashSet<int> { duplicates[0].Record.Offset }
-        });
+        }, cancellationToken: TestContext.Current.CancellationToken);
         var second = SceneCompositor.Render(scene, art, new SceneCompositorOptions
         {
             IncludeBackground = false,
             IncludedBodyOffsets = new HashSet<int> { duplicates[1].Record.Offset }
-        });
+        }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(duplicates[0].Record.Offset, Assert.Single(first.Placements).Body.Record.Offset);
         Assert.Equal(duplicates[1].Record.Offset, Assert.Single(second.Placements).Body.Record.Offset);
@@ -332,12 +332,12 @@ public sealed class SceneCompositorTests(TestPaths paths)
 
         var (scene, art) = LoadScene(build!, "rockmaze");
         using var artLifetime = art;
-        var canonical = SceneCompositor.Render(scene, art);
+        var canonical = SceneCompositor.Render(scene, art, cancellationToken: TestContext.Current.CancellationToken);
         var empty = SceneCompositor.Render(scene, art, new SceneCompositorOptions
         {
             IncludeBackground = false,
             IncludedBodyOffsets = new HashSet<int>()
-        });
+        }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(canonical.Image.Width > 1 && canonical.Image.Height > 1);
         Assert.Equal((canonical.Image.Width, canonical.Image.Height),

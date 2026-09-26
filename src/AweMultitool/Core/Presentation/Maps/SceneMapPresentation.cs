@@ -7,14 +7,15 @@ using Slfx77.Multitool.Core.Media;
 namespace AweMultitool.Core.Presentation.Maps;
 
 /// <summary>Adapts composed room pixels and original body occurrences to shared native map presentation.</summary>
-/// <remarks>Compositing remains application-owned. Picking reports clipped placement bounds rather than opaque pixels.</remarks>
+/// <remarks>Compositing and descriptions remain application-owned. Shared picking uses captured source alpha,
+/// retaining qualified bounds fallback only where the producer cannot supply coverage.</remarks>
 internal sealed class SceneMapPresentation : IInspectionProvider<MapInspectionContext>
 {
     internal const string CompositeLayerId = "scene.composite";
-    private const int MaximumInspectionResults = 64;
     private static readonly object BodyGranularity = new();
     private readonly SceneBody[] _bodies;
     private readonly (int Occurrence, ScenePlacement Placement)[] _placements;
+    private readonly MapRasterInspection _inspection;
 
     /// <summary>Retains one completed composition, borrowing its managed pixel buffer without copying or reopening art.</summary>
     /// <param name="source">The parsed scene used by this composition.</param>
@@ -44,6 +45,11 @@ internal sealed class SceneMapPresentation : IInspectionProvider<MapInspectionCo
         var raster = new MapRaster(new DecodedImage(composite.Image.Width, composite.Image.Height, composite.Image.Rgba), bounds);
         Document = new MapDocument(Domain, new MapCoordinateSpace(worldId, null, "pixels"), bounds,
             [new MapLayer(CompositeLayerId, source.Name, [raster], [])]);
+        var inspectionPlacements = _placements.Where(item => item.Placement is { Resolved: true, Width: > 0, Height: > 0 })
+            .Select(item => new MapRasterInspectionPlacement(new InspectionTarget(Domain, item.Occurrence), CompositeLayerId,
+                new MapRectangle(item.Placement.X, item.Placement.Y, item.Placement.Width, item.Placement.Height),
+                item.Placement.Coverage)).ToArray();
+        _inspection = new MapRasterInspection(Domain, bounds, inspectionPlacements);
     }
 
     /// <summary>Gets the stable source/body occurrence mapping shared by unchanged recompositions.</summary>
@@ -51,27 +57,14 @@ internal sealed class SceneMapPresentation : IInspectionProvider<MapInspectionCo
     /// <summary>Gets the native map without modifying the composed image used by existing exports.</summary>
     internal MapDocument Document { get; }
 
-    /// <summary>Returns up to 64 included, resolved placement bounds front to back; hidden bodies retain their original ordinals.</summary>
-    /// <remarks>Reverse compositor order determines priority. Further overlaps are omitted after the first 64 hits,
-    /// matching the shared map selection limit without replacing source identities or allocating an unbounded result list.</remarks>
+    /// <summary>Returns visible source-pixel contributors through the shared painter-order inspector.</summary>
+    /// <remarks>Transparent pixels do not hit; exact opaque pixels hide bodies behind them. Partial alpha and
+    /// explicitly qualified bounds remain selectable. Hidden bodies retain their original occurrence ordinals.</remarks>
     /// <param name="context">Point, map-space tolerance, and current shared layer visibility.</param>
     /// <param name="cancellationToken">Cancellation checked before and during the bounded placement scan.</param>
-    /// <returns>At most 64 bounds candidates in reverse drawing order; alpha occlusion is not inferred.</returns>
-    public IReadOnlyList<InspectionResult> Query(MapInspectionContext context, CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!context.VisibleLayers.Contains(CompositeLayerId) || !Contains(Document.Bounds, context.Point, 0)) return [];
-        var results = new List<InspectionResult>(MaximumInspectionResults);
-        for (var index = _placements.Length - 1; index >= 0 && results.Count < MaximumInspectionResults; index--)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var (occurrence, placement) = _placements[index];
-            if (VisibleBounds(placement) is { } bounds && Contains(bounds, context.Point, context.Tolerance))
-                results.Add(new InspectionResult(new InspectionTarget(Domain, occurrence), InspectionHitKind.Bounds));
-        }
-        cancellationToken.ThrowIfCancellationRequested();
-        return results.AsReadOnly();
-    }
+    /// <returns>At most 64 original occurrence targets with exact raster or qualified bounds evidence.</returns>
+    public IReadOnlyList<InspectionResult> Query(MapInspectionContext context, CancellationToken cancellationToken = default) =>
+        _inspection.Query(context, cancellationToken);
 
     /// <summary>Describes the original body, including repeated art names and currently hidden occurrences.</summary>
     /// <param name="target">A target belonging to this exact source and occurrence mapping.</param>
@@ -99,7 +92,9 @@ internal sealed class SceneMapPresentation : IInspectionProvider<MapInspectionCo
             new("Position", string.Create(CultureInfo.InvariantCulture, $"{body.X:G9}, {body.Y:G9}")),
             new("Depth", body.Depth.ToString("G9", CultureInfo.InvariantCulture)),
             new("Visibility", visibility),
-            new("Hit evidence", "placement bounds; transparent pixels and occlusion are not tested")
+            new("Hit evidence", placement?.Coverage is not null
+                ? "source alpha from composed art; transparent pixels excluded and opaque pixels occlude"
+                : "placement bounds; " + (placement?.CoverageUnavailableReason ?? "source-alpha coverage unavailable"))
         ], bounds);
     }
 
@@ -115,9 +110,4 @@ internal sealed class SceneMapPresentation : IInspectionProvider<MapInspectionCo
         var bottom = Math.Min(Document.Bounds.Height, (double)placement.Y + placement.Height);
         return right > left && bottom > top ? new MapRectangle(left, top, right - left, bottom - top) : null;
     }
-
-    /// <summary>Tests a half-open source rectangle with an explicit map-space pick tolerance.</summary>
-    private static bool Contains(MapRectangle bounds, MapPoint point, double tolerance) =>
-        point.X >= bounds.X - tolerance && point.Y >= bounds.Y - tolerance &&
-        point.X < bounds.X + bounds.Width + tolerance && point.Y < bounds.Y + bounds.Height + tolerance;
 }

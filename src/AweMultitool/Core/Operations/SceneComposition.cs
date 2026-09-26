@@ -43,7 +43,7 @@ internal static class SceneComposition
         var snapshot = Snapshot(options);
         using var art = SceneArtLibrary.ForScene(entry, root, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        var composite = SceneCompositor.Render(document, art, snapshot);
+        var composite = SceneCompositor.Render(document, art, snapshot, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return new SceneRender(entry, root, document, composite, art.Missing, art.CanvasCount, snapshot);
     }

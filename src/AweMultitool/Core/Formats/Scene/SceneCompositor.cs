@@ -40,15 +40,21 @@ public static class SceneCompositor
     /// <param name="scene">The parsed scene.</param>
     /// <param name="art">The art store for that scene.</param>
     /// <param name="order">Which way to read the depth key.</param>
+    /// <param name="cancellationToken">Cancels image composition and source-alpha capture.</param>
     public static SceneComposite Render(
         SceneDocument scene,
         SceneArtLibrary art,
-        SceneDepthOrder order = SceneDepthOrder.LargestInFront)
+        SceneDepthOrder order = SceneDepthOrder.LargestInFront,
+        CancellationToken cancellationToken = default)
     {
-        return Render(scene, art, new SceneCompositorOptions { DepthOrder = order });
+        return Render(scene, art, new SceneCompositorOptions { DepthOrder = order }, cancellationToken);
     }
 
     /// <summary>Composites the selected parts of a scene.</summary>
+    /// <param name="scene">The original parsed body occurrences.</param>
+    /// <param name="art">The retained decoded art library.</param>
+    /// <param name="options">Background, body inclusion and depth-order choices.</param>
+    /// <param name="cancellationToken">Cancels composition and immutable source-alpha capture.</param>
     /// <remarks>
     ///     The room dimensions always come from the complete body set. Filtering changes what is drawn,
     ///     not the coordinate system it is drawn into; in particular, hiding generation 3's largest
@@ -57,27 +63,31 @@ public static class SceneCompositor
     public static SceneComposite Render(
         SceneDocument scene,
         SceneArtLibrary art,
-        SceneCompositorOptions options)
+        SceneCompositorOptions options,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(art);
         ArgumentNullException.ThrowIfNull(options);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var bodies = SceneBody.InDrawOrder(scene, options.DepthOrder);
         var background = art.Background;
-        var canvas = Ground(background, bodies, art);
+        var canvas = Ground(background, bodies, art, cancellationToken);
+        var coverage = new SceneRasterCoverageCache();
         var includedOffsets = options.IncludedBodyOffsets is null
             ? null
             : new HashSet<int>(options.IncludedBodyOffsets);
 
         if (options.IncludeBackground && background is not null)
         {
-            Blit(canvas, background, 0, 0);
+            Blit(canvas, background, 0, 0, cancellationToken);
         }
 
         var placements = new List<ScenePlacement>(bodies.Count);
         foreach (var body in bodies)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (includedOffsets is not null && !includedOffsets.Contains(body.Record.Offset))
             {
                 continue;
@@ -89,8 +99,10 @@ public static class SceneCompositor
 
             if (image is not null)
             {
-                Blit(canvas, image, x, y);
+                Blit(canvas, image, x, y, cancellationToken);
             }
+
+            var mask = image is null ? null : coverage.Capture(image, cancellationToken);
 
             placements.Add(new ScenePlacement
             {
@@ -99,10 +111,13 @@ public static class SceneCompositor
                 Y = y,
                 Width = image?.Width ?? 0,
                 Height = image?.Height ?? 0,
-                Resolved = image is not null
+                Resolved = image is not null,
+                Coverage = mask,
+                CoverageUnavailableReason = image is not null && mask is null ? SceneRasterCoverageCache.BudgetOmission : null
             });
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return new SceneComposite
         {
             Image = canvas,
@@ -127,8 +142,13 @@ public static class SceneCompositor
     ///         stretched an 800-pixel room to 946 and left the extra as blank margin.
     ///     </para>
     /// </remarks>
+    /// <param name="background">The optional decoded generation-two backdrop.</param>
+    /// <param name="bodies">All bodies, including those hidden by the current selection.</param>
+    /// <param name="art">The retained source-art resolver.</param>
+    /// <param name="cancellationToken">Cancels body traversal before allocating the target surface.</param>
+    /// <returns>A transparent target with the canonical room dimensions.</returns>
     private static CanvasImage Ground(
-        CanvasImage? background, IReadOnlyList<SceneBody> bodies, SceneArtLibrary art)
+        CanvasImage? background, IReadOnlyList<SceneBody> bodies, SceneArtLibrary art, CancellationToken cancellationToken)
     {
         if (background is not null)
         {
@@ -141,6 +161,7 @@ public static class SceneCompositor
 
         foreach (var body in bodies)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (art.Resolve(body.Art) is not { } image)
             {
                 continue;
@@ -172,7 +193,12 @@ public static class SceneCompositor
     ///     colour-keyed cutout, and a fully opaque one is the whole of a backdrop, so neither should pay
     ///     for the blend.
     /// </remarks>
-    private static void Blit(CanvasImage target, CanvasImage source, int left, int top)
+    /// <param name="target">The mutable room composition.</param>
+    /// <param name="source">Borrowed straight-alpha pixels that remain unchanged.</param>
+    /// <param name="left">Source top-left column in room pixels.</param>
+    /// <param name="top">Source top-left row in room pixels.</param>
+    /// <param name="cancellationToken">Cancels between rows and at most every 4096 pixel visits.</param>
+    private static void Blit(CanvasImage target, CanvasImage source, int left, int top, CancellationToken cancellationToken)
     {
         var x0 = Math.Max(0, -left);
         var y0 = Math.Max(0, -top);
@@ -181,11 +207,13 @@ public static class SceneCompositor
 
         for (var y = y0; y < y1; y++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var sourceRow = y * source.Width * 4;
             var targetRow = ((top + y) * target.Width + left) * 4;
 
             for (var x = x0; x < x1; x++)
             {
+                if ((x & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
                 var s = sourceRow + x * 4;
                 var alpha = source.Rgba[s + 3];
                 if (alpha == 0)

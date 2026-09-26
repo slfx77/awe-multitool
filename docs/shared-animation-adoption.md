@@ -1,6 +1,40 @@
 # Shared animation and native rendering adoption
 
-## Current Gamebryo rotation adoption
+## Current numeric clock adoption
+
+Adoption **141463a** pins Shared **fa6576ef90c1df4156bfc4479d4d41a559fe402f**,
+including implementation **1f8a898** and argument-guard correction **5235a18**.
+GLB and Blender execute one Core clock kernel; Blender now supports numeric
+transform/Euler/morph clocks over explicit playback durations, retaining nested
+Float32 mapping, raw quaternion components and source clock metadata. Prior
+interpolation conversion and clock errors share one declared allowance.
+Framework edits are in canonical Shared; application runtime remains fa19b8b.
+
+Checks at **141463a / fa6576e**, with existing assets/default 4 GiB admission:
+
+- `SharedClockAweBuild01`: portable Release passes (47 existing warnings, zero errors).
+- `SharedClockAweTests01`: **227 focused model/CLI/Granny cases pass**, no failures/skips.
+- `SharedClockAweGui01`: Windows GUI Release passes (zero warnings/errors), compiled but not launched.
+
+Shared passes **514 portable Blender + 39 Core + 688 GLB/glTF cases**.
+Actual Blender 5.1 save/reopen checks **36 poses** across clips 0→1→0.
+Maximum observed errors: 0.000062038274 degrees, 0.00000101327896 local-matrix
+components, 0.0000011920929 source-unit world-vertex components. Certificates
+and native fixture observations are separately scoped. Shared synthetic evidence
+does not establish additional application-reader/private-corpus coverage.
+
+Matrix clocks, Squad and property bindings remain outstanding, as do broader
+native/GUI/platform/release gates. Missing clock durations and unsupported matrix
+clocks retain established whole-clip omission for legacy clips and refusal for
+unsupported typed collections. Two new tests initially assumed exceptions and
+then an empty array; they now assert the established omitted animation field and
+Dropped rows. Production omission policy is unchanged. Full receipts and limits
+are in canonical Shared's `docs/blender-native-animation.md`.
+
+All handles are terminal. Bethesda's paused checkout and other application pins
+are preserved. No application GUI input, GPU capture, push or backup occurred.
+
+## Preceding Gamebryo rotation adoption
 
 Adoption **554299e** pins Shared **3fd9525faff9585dce74c4f3ed2374caa21ab9d1**,
 including runtime **230fd5f**. Native Blender actions now retain source-signed

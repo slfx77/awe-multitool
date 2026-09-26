@@ -35,8 +35,8 @@ public sealed class DiscImageAssetSource : IArchiveAssetSource
         SourcePath = Path.GetFullPath(path);
         var selected = DiscImageSourceStamp.Capture(SourcePath);
         ImagePath = Path.GetFullPath(DiscImageArchive.ResolveImagePath(SourcePath, cancellationToken));
-        _stamps = string.Equals(SourcePath, ImagePath, OperatingSystem.IsWindows()
-            ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
+        var pathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        _stamps = string.Equals(SourcePath, ImagePath, pathComparison)
             ? [selected] : [selected, DiscImageSourceStamp.Capture(ImagePath)];
         var image = Iso9660Image.Open(ImagePath, cancellationToken);
         try
@@ -190,39 +190,39 @@ public sealed class DiscImageAssetSource : IArchiveAssetSource
     private string Fingerprint(IReadOnlyList<Iso9660Entry> entries, CancellationToken token)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        AppendText(CatalogFingerprintScope);
-        AppendNumber(_stamps.Length);
+        AppendText(hash, CatalogFingerprintScope);
+        AppendNumber(hash, _stamps.Length);
         foreach (var stamp in _stamps)
         {
-            AppendText(stamp.Path);
-            AppendNumber(stamp.Length);
-            AppendNumber(stamp.ModifiedUtc.Ticks);
+            AppendText(hash, stamp.Path);
+            AppendNumber(hash, stamp.Length);
+            AppendNumber(hash, stamp.ModifiedUtc.Ticks);
         }
-        AppendNumber(entries.Count);
+        AppendNumber(hash, entries.Count);
         foreach (var entry in entries)
         {
             token.ThrowIfCancellationRequested();
-            AppendText(entry.Directory);
-            AppendText(entry.Name);
-            AppendNumber(entry.Length);
-            AppendNumber(entry.Sector);
+            AppendText(hash, entry.Directory);
+            AppendText(hash, entry.Name);
+            AppendNumber(hash, entry.Length);
+            AppendNumber(hash, entry.Sector);
         }
         return Convert.ToHexStringLower(hash.GetHashAndReset());
+    }
 
-        /// <summary>Appends a fixed-width little-endian integer to the versioned logical fingerprint.</summary>
-        void AppendNumber(long value)
-        {
-            Span<byte> bytes = stackalloc byte[8];
-            BinaryPrimitives.WriteInt64LittleEndian(bytes, value);
-            hash.AppendData(bytes);
-        }
+    /// <summary>Appends a fixed-width little-endian integer to the versioned logical fingerprint.</summary>
+    private static void AppendNumber(IncrementalHash hash, long value)
+    {
+        Span<byte> bytes = stackalloc byte[8];
+        BinaryPrimitives.WriteInt64LittleEndian(bytes, value);
+        hash.AppendData(bytes);
+    }
 
-        /// <summary>Appends UTF-8 metadata preceded by its fixed-width byte count.</summary>
-        void AppendText(string value)
-        {
-            var bytes = Encoding.UTF8.GetBytes(value);
-            AppendNumber(bytes.LongLength);
-            hash.AppendData(bytes);
-        }
+    /// <summary>Appends UTF-8 metadata preceded by its fixed-width byte count.</summary>
+    private static void AppendText(IncrementalHash hash, string value)
+    {
+        var bytes = Encoding.UTF8.GetBytes(value);
+        AppendNumber(hash, bytes.LongLength);
+        hash.AppendData(bytes);
     }
 }

@@ -26,7 +26,7 @@ public sealed class ArchiveDetailsPresentationTests
         foreach (var strings in new[] { Strings(), Strings(pseudo: true) })
         {
             var facts = Values(document, strings);
-            Assert.Equal("27", facts[strings.GetString("Archive.Details.Sector")]);
+            Assert.Equal(strings.Format("Archive.Details.Number", 27), facts[strings.GetString("Archive.Details.Sector")]);
             Assert.DoesNotContain(strings.GetString("Archive.Details.Volume"), facts.Keys);
             Assert.DoesNotContain(strings.GetString("Archive.Details.Offset"), facts.Keys);
             Assert.Equal(entry.Reference.Path, facts[strings.GetString("Archive.Details.Identity")]);

@@ -137,7 +137,10 @@ public sealed class DiscImageAssetSourceTests
         using var otherFixture = new DiscImageAssetSourceFixture(0);
         await using var source = new DiscImageAssetSource(fixture.Image, token);
         await using var other = new DiscImageAssetSource(otherFixture.Image, token);
-        await Assert.ThrowsAsync<ArgumentException>(() => source.OpenReadAsync(other.Catalog[0].Reference, token).AsTask());
+        await Assert.ThrowsAsync<ArgumentException>(async () =>
+        {
+            await using var unexpected = await source.OpenReadAsync(other.Catalog[0].Reference, token);
+        });
         Assert.Throws<ArgumentException>(() => source.GetEntry(new AssetReference(source.Id, "SAME.BIN")));
         Assert.Throws<ArgumentException>(() => source.GetEntry(new AssetReference(source.Id, "records/99999999")));
         var qualified = new AssetReference(source.Id, source.Catalog[0].Reference.Path, "extra");
@@ -159,7 +162,8 @@ public sealed class DiscImageAssetSourceTests
         await using var source = new DiscImageAssetSource(fixture.Image, token);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
         {
-            await foreach (var ignored in source.EnumerateAsync(cancellationToken: canceled.Token)) { }
+            await foreach (var ignored in source.EnumerateAsync(cancellationToken: canceled.Token))
+                Assert.Fail("A canceled source must not publish a catalog entry.");
         });
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => source.OpenReadAsync(source.Catalog[0].Reference, canceled.Token).AsTask());
         using var lifetime = new CancellationTokenSource();

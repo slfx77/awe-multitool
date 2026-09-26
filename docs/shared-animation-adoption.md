@@ -1,6 +1,34 @@
 # Shared animation and native rendering adoption
 
-## Current material-pointer export adoption
+## Current source-material and texture-transform export adoption
+
+Main AWE **f8a3f03** pins Shared **cb02e3b7f2f87537afcdc0fc044f150d8bc9288e**,
+including runtime **bc54406**. Shared GLB export now includes independently timed
+emission color/strength, specular color and exact source-layer UV transforms.
+Admitted source factors preserve texture tints and replacement equations. Static
+material conversion, source occurrence identities, rest values, clocks and explicit
+refusals remain intact. Native admission reuses the extracted equation parser with
+its existing narrower guards. This does not claim every AWE reader supplies all tracks.
+
+Checks at **f8a3f03 / cb02e3b**, using existing restore assets and the default 4 GiB gate:
+
+- `ExtendedPropertiesAweBuild01`: portable Release passes, 47 warnings, zero errors.
+- `ExtendedPropertiesAweTests01`: **1,567 selected cases pass**, zero failures;
+  132 explicit corpus cases excluded.
+- `ExtendedPropertiesAweGui01`: Windows GUI Release passes, zero warnings/errors.
+- Portable output's `notices/SharpGLTF.Core/PATCH.json` matches the pinned manifest,
+  SHA256 `68d999a0148facc0e623a92fc0058c56f3779714c4469c94f830eed35f3f9ddf`.
+
+Shared separately passes 618 Models/SharpGLTF, 21 Core material and 92 native
+material cases. All handles are terminal. No GUI launch/input, GPU capture, clean
+restore/publish or platform-release check occurred. Other application pins and the
+paused Bethesda worktree remain unchanged. Implementation was edited in canonical
+Shared, then adopted by exact gitlink; application runtime remains **fa19b8b**.
+
+See canonical `docs/scene-material-property-export.md` for bounded numeric
+conversion, source-layer/lighting admission and outstanding writer/visual fidelity.
+
+## Preceding ordinary color/alpha export adoption
 
 Main AWE **2e691c9** pins Shared **ba8c92f32978cc0d426abe66b171b7fa0c9ee190**,
 including runtime **e30f175**. The shared GLB writer now exports independently timed

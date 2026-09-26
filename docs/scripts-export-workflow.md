@@ -33,21 +33,20 @@ or replacing the source retires the previous reader. Leaving Details stops its
 dialogue playback. Window teardown cancels admission and drains retained reads.
 These are implemented behaviors; actual native interaction remains unverified.
 
-At **d17a7e4**, portable Release passes with **24 existing warnings, zero errors**
-and no changed-file diagnostic (`ScriptContentsAweBuild01`). Ten new cases cover
-original bytes, duplicate filenames, lazy admission, bounded large-file reads,
-cross-block search, replacement cancellation and ownership on failed admission.
-The selected new/existing Scripts tests **have not executed**:
-`ScriptContentsAweTests01` timed out at the default 4 GiB admission gate before
-test startup. Windows GUI compilation is also pending; it was not launched into
-the same memory shortage. Neither test passage nor native acceptance is claimed.
-Receipts are under canonical Shared `TestOutput/archive-waveform-20260914/`.
-The build used isolated one-node compilation and unchanged restore assets.
+The ten new Contents cases and selected existing Scripts regressions now pass
+within the **171/171** focused run at **eb5e551 / dacc231**, alongside Files and
+archive checks. Portable Release passes with 24 existing warnings and zero errors.
+Windows GUI Release also passes with zero errors and one new analyzer warning in
+shutdown cancellation; **2a68d09** changes that cleanup to await `CancelAsync`.
+The cleanup's GUI rebuild remains pending. Earlier admission timeouts did not run
+these tests and remain historical, rather than current failing evidence.
 
-Next: run the selected Scripts tests and Windows GUI Release build, then exercise
-actual paging/search retention, source replacement, shutdown and localization
-when desktop interaction is authorized. Prior export evidence below remains
-tied to its original source and does not verify the new Contents panel.
+Current receipts are `LooseFilesAweBuild03`, `LooseFilesAweTests02` and
+`LooseFilesAweGui01` under canonical Shared `TestOutput/archive-waveform-20260914/`.
+The checks used the default 4 GiB gate, isolated one-node compilation and unchanged
+restore assets. Actual paging/search retention, source replacement, shutdown and
+localization interaction remain open; no desktop input was sent. Prior export
+evidence below remains tied to its original source.
 
 ## Verification
 

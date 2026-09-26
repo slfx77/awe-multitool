@@ -36,18 +36,24 @@ Folder JSON identifies its metadata-only hash scope and omits archive storage
 fields. Existing destinations are protected, duplicate selections export once,
 and individual failures preserve successful outputs.
 
-Implementation is committed at `6082917`, with the unchanged Shared pin
-`dacc2315fb48d97e8894c2b38f62da0c73b751e0`. Twenty added portable cases cover
-catalog identity, caller-owned leases, budgets, cancellation, bounded large-file
-pages, existing image preparation, CLI selection, partial export and localized
-details. These cases have not executed: `LooseFilesAweBuild01` timed out before
-compilation at the default 4 GiB admission gate, with 2.47 GiB free afterward.
-The earlier `ScriptContentsAweTests03` also timed out before test execution.
-Both receipts are terminal under canonical Shared's
-`TestOutput/archive-waveform-20260914/`; no threshold override was used.
+Implementation is committed at `6082917`, with cancellation/analyzer and test
+corrections at `eb5e551`, using the unchanged Shared pin
+`dacc2315fb48d97e8894c2b38f62da0c73b751e0`. At `eb5e551`, portable Release passes
+with 24 existing warnings and zero errors. All **171 selected cases pass**, with
+no skips: the twenty new folder/catalog/CLI/details cases, the ten pending Scripts
+Contents cases, and affected archive, disc, OMT and script-export regressions.
+The first 170/171 run exposed an incorrect new pseudo-localization assertion;
+its correction retains localized numeric display and invariant source identities.
 
-Next: portable Release, the folder/catalog/CLI/details cases with affected archive
-and pending Scripts regressions, then Windows GUI compilation. Native Files
-navigation, source replacement, cancellation, preview retirement, keyboard use and
-localization interaction remain unverified. No consumer pin or desktop input
-changed. This is an implementation checkpoint, not completed application acceptance.
+Windows GUI Release at `eb5e551` also passes with zero errors and one warning
+in Scripts shutdown cancellation. `2a68d09` awaits that cancellation asynchronously;
+its GUI rebuild remains pending. Checks used the maintained 4 GiB admission gate,
+isolated one-node compilation and unchanged restore assets. Receipts are
+`LooseFilesAweBuild02/03`, `LooseFilesAweTests01/02` and `LooseFilesAweGui01`
+under canonical Shared `TestOutput/archive-waveform-20260914/`. Earlier admission
+timeouts remain historical evidence, not the current validation result.
+
+Native Files navigation, source replacement, preview retirement, keyboard use,
+localization and shutdown interaction remain unverified. No desktop input or
+consumer pin changed. Passing build and portable checks do not complete actual
+application interaction or release acceptance.

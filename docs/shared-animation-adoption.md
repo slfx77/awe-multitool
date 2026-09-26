@@ -1,6 +1,38 @@
 # Shared animation and native rendering adoption
 
-## Current affine skin and matrix animation adoption
+## Current shared B-spline writer adoption
+
+Adoption **5b5997b** pins Shared **a2f28c114e13a164034a4f5d1161296ef39bc2f8**,
+including runtime **7a366a9**. Core now owns the numeric B-spline component and
+timeline conversion used by GLB and Blender. Native Blender supports transform,
+Euler-axis and morph splines, retaining raw quaternion amplitudes/signs under
+bounded normalization admission. Source descriptors and aggregate payload limits
+remain enforced. Framework edits occurred only in canonical Shared; this main
+application checkout adopts the exact commit. Application runtime remains fa19b8b.
+
+Checks at **5b5997b / a2f28c1**, using existing restore assets/default 4 GiB admission:
+
+- `BlenderSplineAweBuild01`: portable Release passes (47 existing warnings, zero errors).
+- `BlenderSplineAweTests01`: **227 model/CLI/Granny cases pass**, no failures/skips.
+- `BlenderSplineAweGui01`: Windows GUI Release passes (zero warnings/errors), compiled but not launched.
+
+Shared passes **471 portable Blender, 30 Python importer, eight Core quaternion
+admission and 299 affected Media regression cases**. Actual Blender 5.1 save/reopen
+passes parented spline translation/scale/raw quaternion playback and clip order
+1→2→1, with 21 pose samples compared against Core. Coefficient bounds exclude
+native handle/evaluation arithmetic and world-space amplification; the saved-file
+fixture supplies measured qualification within its explicit tolerances.
+
+AWE's current Granny reader does not produce B-spline channels. This is writer
+adoption and compatibility evidence, not new reader/corpus coverage. The preceding
+registered Granny save/reopen test remains valid for its own TRS/affine fixture;
+it was not rerun or relabeled as a spline-reader check. Ordinary quaternion
+cubic/Gamebryo/Squad, clocks, point welding, property channels and broader native
+reader/rendering fidelity remain open. All six milestones and TB1–TB6 remain active.
+No application GUI input, GPU capture, public push, backup or new checkout occurred;
+Bethesda's paused worktree/pin remain preserved. All handles are terminal.
+
+## Preceding affine skin and matrix animation adoption
 
 Adoption **d8e51d3** pins Shared **7f0ad6d858fe14994d8479c2ddeb5c43dacbabea**,
 including runtime **5cce42f**. Native Blender actions now retain full affine binds,

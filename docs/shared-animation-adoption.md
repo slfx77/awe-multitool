@@ -1,6 +1,38 @@
 # Shared animation and native rendering adoption
 
-## Current shared B-spline writer adoption
+## Current animated point-skin adoption
+
+Adoption **f74b871** pins Shared **c0925319135b23c496436410eecaac6485c6da1c**,
+including **9e3153f**. Animated point-indexed skins now preserve exact source point
+correspondence, complete ordered skin lanes, morph positions and independent
+corner seams. Sparse/unused point identities do not cause dense range allocations;
+conflicting deformation refuses before legacy clip classification. Shared's format
+catalog now describes native animation rather than its obsolete static-only state.
+Framework edits occurred only in canonical Shared. Application runtime remains fa19b8b.
+
+Checks at **f74b871 / c092531**, using existing restore assets/default 4 GiB admission:
+
+- `BlenderPointAweBuild01`: portable Release passes (47 existing warnings, zero errors).
+- `BlenderPointAweTests01`: **227 model/CLI/Granny cases pass**, no failures/skips.
+- `BlenderPointAweGui01`: Windows GUI Release passes (zero warnings/errors), compiled but not launched.
+
+Shared passes **480 portable Blender and 37 Python importer cases**. Actual Blender
+5.1 save/reopen preserves five used source points from seven split vertices, UV and
+typed corner seams, exact skin-group correspondence, independent morph instances,
+and **42 mesh pose observations** across clip order 0→1→0 within 0.003 source units.
+The measured fixture includes affine binds and six positive influence lanes plus a
+zero lane. It does not qualify arbitrary skin weights, renderer behavior or private
+corpora. ASE/OMT readers retain point identity, but this shared synthetic skin fixture
+does not claim application-reader coverage of point-indexed animated skins.
+
+Ordinary quaternion cubic/Gamebryo/Squad, clocks, property tracks and broader reader,
+renderer, platform and release work remain open. All six milestones and TB1–TB6
+remain active. All handles are terminal. No application GUI input, GPU capture,
+public push, backup or new checkout occurred. Bethesda's paused worktree/pin remain
+preserved. Exact scope and historical failed receipts are in canonical Shared's
+`docs/blender-native-animation.md`.
+
+## Preceding shared B-spline writer adoption
 
 Adoption **5b5997b** pins Shared **a2f28c114e13a164034a4f5d1161296ef39bc2f8**,
 including runtime **7a366a9**. Core now owns the numeric B-spline component and

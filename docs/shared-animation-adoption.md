@@ -1,6 +1,38 @@
 # Shared animation and native rendering adoption
 
-## Current numeric clock adoption
+## Current matrix clock adoption
+
+Adoption **05adb60** pins Shared **f94ecde2206fbc866725e934ebba33f175747fad**.
+Native Blender export now retains the supported matrix selectors and full affine
+components through composed clip/controller clocks and explicit playback windows.
+Source conversion, clock error and bounded native tangent conversion share one
+precision allowance. Adjacent clock boundary keys and their handles survive
+actual Blender save/reopen. Application runtime remains fa19b8b; framework edits
+are in canonical Shared, consumed here through the exact submodule commit.
+
+Checks at **05adb60 / f94ecde**, with existing assets/default 4 GiB admission:
+
+- `MatrixClockAweBuild01`: portable Release passes (47 existing warnings, zero errors).
+- `MatrixClockAweTests01`: **227 focused model/CLI/Granny cases pass**, no failures/skips.
+- `MatrixClockAweGui01`: Windows GUI Release passes (zero warnings/errors), compiled but not launched.
+
+Shared passes **541 portable Blender + 57 Core + 688 GLB/glTF cases**.
+Actual Blender 5.1 save/reopen checks **30 matrix-clock poses** across clips 0→1→0,
+including affine ancestry and rest restoration. Maximum observed local-matrix
+error is 0.000000357627869 and source-unit world-vertex distance is
+0.000000753945756. Existing saved unclocked-matrix and numeric-clock tests also
+pass. Synthetic writer evidence does not establish additional application-reader,
+private-corpus or native viewport parity.
+
+Scoped failures and their repairs are retained in canonical Shared's
+`docs/blender-native-animation.md`: inaccessible mapped knots, unrepresentable
+native ordinates and Blender's destructive curve-update operation. Fidelity
+limits and fixture content were not relaxed. Squad/property bindings and broader
+native/GUI/platform/publish gates remain open; all six milestones and TB1–TB6
+remain active. All handles are terminal, and Bethesda's stopped work is preserved.
+No application GUI input, GPU capture, push, new checkout or backup occurred.
+
+## Preceding numeric clock adoption
 
 Adoption **141463a** pins Shared **fa6576ef90c1df4156bfc4479d4d41a559fe402f**,
 including implementation **1f8a898** and argument-guard correction **5235a18**.

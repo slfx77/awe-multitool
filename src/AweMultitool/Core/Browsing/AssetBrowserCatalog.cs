@@ -19,7 +19,7 @@ public sealed class AssetBrowserCatalog
     public const string FolderCatalogFingerprintScope =
         "Length-delimited UTF-8 relative paths and byte lengths in ordinal path order; excludes payload contents.";
     private readonly IArchiveAssetSource? _archive;
-    private readonly IReadOnlyDictionary<string, ArchiveCatalogEntry>? _folderEntries;
+    private readonly Dictionary<string, ArchiveCatalogEntry>? _folderEntries;
 
     /// <summary>Borrows an existing immutable archive catalog without copying descriptors or reading payloads.</summary>
     /// <param name="source">The caller-owned archive.</param>

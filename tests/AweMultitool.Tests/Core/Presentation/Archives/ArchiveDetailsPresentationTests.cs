@@ -30,7 +30,7 @@ public sealed class ArchiveDetailsPresentationTests
             Assert.Equal(3, facts.Count);
             Assert.Equal(entry.OriginalPath, document.Title.Resolve(strings));
             Assert.Equal(entry.Reference.Path, facts[strings.GetString("Archive.Details.Identity")]);
-            Assert.Equal(12_345L.ToString("N0", strings.Culture), facts[strings.GetString("Fact.Bytes")]);
+            Assert.Equal(strings.Format("Archive.Details.Count", 12_345L), facts[strings.GetString("Fact.Bytes")]);
             Assert.Equal(entry.ExportPath, facts[strings.GetString("Archive.Details.ExportPath")]);
             Assert.DoesNotContain(strings.GetString("Archive.Details.Volume"), facts.Keys);
             Assert.DoesNotContain(strings.GetString("Archive.Details.Offset"), facts.Keys);

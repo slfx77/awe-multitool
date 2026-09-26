@@ -50,7 +50,7 @@ public sealed class OmtAssetSource : IArchiveAssetSource
             originalPathCounts.TryGetValue(originalPath, out var count);
             originalPathCounts[originalPath] = count + 1;
         }
-        var planned = ArchiveExportPaths.Plan(outputs);
+        var planned = ArchiveExportPaths.Plan(outputs, cancellationToken);
         var catalog = new ArchiveCatalogEntry[outputs.Length];
         _byIdentity = new(StringComparer.Ordinal);
         for (var index = 0; index < catalog.Length; index++)

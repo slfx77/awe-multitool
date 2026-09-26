@@ -54,7 +54,7 @@ public sealed class DiscImageAssetSource : IArchiveAssetSource
                     Name = entry.Name, Directory = entry.Directory, Size = entry.Length, Offset = entry.Sector
                 };
             }
-            var planned = ArchiveExportPaths.Plan(descriptors);
+            var planned = ArchiveExportPaths.Plan(descriptors, cancellationToken);
             var catalog = new ArchiveCatalogEntry[descriptors.Length];
             _byIdentity = new(StringComparer.Ordinal);
             for (var index = 0; index < catalog.Length; index++)

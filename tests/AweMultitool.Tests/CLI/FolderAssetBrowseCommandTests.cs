@@ -105,7 +105,9 @@ public sealed class FolderAssetBrowseCommandTests : IDisposable
         Assert.Equal(3, json.RootElement.GetProperty("totalEntries").GetInt32());
         Assert.Equal(2, json.RootElement.GetProperty("entries").GetArrayLength());
         var exported = json.RootElement.GetProperty("exports").EnumerateArray().ToArray();
-        Assert.Equal(new[] { "a/same.bin", "b/same.bin" }, exported.Select(entry => entry.GetProperty("id").GetString()));
+        Assert.Collection(exported,
+            item => Assert.Equal("a/same.bin", item.GetProperty("id").GetString()),
+            item => Assert.Equal("b/same.bin", item.GetProperty("id").GetString()));
         byte[][] expected = [[1, 2], [3, 4]];
         for (var index = 0; index < exported.Length; index++)
         {
@@ -151,7 +153,7 @@ public sealed class FolderAssetBrowseCommandTests : IDisposable
         Write("b.bin", [2]);
         Write("c.bin", [3]);
         Directory.CreateDirectory(_output);
-        File.WriteAllBytes(Path.Combine(_output, "b.bin"), [99]);
+        await File.WriteAllBytesAsync(Path.Combine(_output, "b.bin"), new byte[] { 99 }, TestContext.Current.CancellationToken);
         using var stdout = new StringWriter();
         using var stderr = new StringWriter();
         var token = TestContext.Current.CancellationToken;

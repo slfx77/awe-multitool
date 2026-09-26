@@ -35,7 +35,7 @@ public sealed class GrannyTextureLibraryTests(TestPaths paths)
             var resolved = library.Resolve(
                 Path.Combine(root, "Models", "biologist_model.GR2"),
                 @"C:\Art\Characters\biologist.bmp",
-                false);
+                false, TestContext.Current.CancellationToken);
 
             Assert.NotNull(resolved);
             Assert.Equal("biologist", resolved.Name);
@@ -77,7 +77,7 @@ public sealed class GrannyTextureLibraryTests(TestPaths paths)
             var resolved = library.Resolve(
                 Path.Combine(root, "Models", "biologist_model.GR2"),
                 @"C:\Art\Characters\biologist.bmp",
-                false);
+                false, TestContext.Current.CancellationToken);
 
             Assert.NotNull(resolved);
             Assert.Equal((2, 1), (resolved.Width, resolved.Height));
@@ -115,7 +115,7 @@ public sealed class GrannyTextureLibraryTests(TestPaths paths)
             var resolved = library.Resolve(
                 Path.Combine(root, "Models", "spongebob_model.GR2"),
                 @"C:\Art\Characters\spongebob.bmp",
-                false);
+                false, TestContext.Current.CancellationToken);
 
             Assert.NotNull(resolved);
             Assert.Equal((2, 1), (resolved.Width, resolved.Height));
@@ -152,9 +152,10 @@ public sealed class GrannyTextureLibraryTests(TestPaths paths)
         Assert.Null(library.Resolve(
             modelPath,
             @"C:\Company\Sponge Bob 5 Art\3d Characters\Biologist\biologist.bmp",
-            false));
+            false, TestContext.Current.CancellationToken));
 
-        var document = GrannyModelLoader.Load(modelPath, library);
+        var document = GrannyModelLoader.Load(modelPath, library,
+            cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(document);
         var decoded = Assert.Single(document.Textures);
         Assert.Equal((256, 256), (decoded.Width, decoded.Height));

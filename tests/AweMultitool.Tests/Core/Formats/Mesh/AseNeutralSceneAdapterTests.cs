@@ -116,7 +116,7 @@ public sealed class AseNeutralSceneAdapterTests
         var parsed = AseParser.Parse("*3DSMAX_ASCIIEXPORT 200", "label", "same.ASE");
         Assert.Equal("same.ASE", parsed.SourceFile);
         Assert.Null(parsed.SourceIdentity);
-        Assert.Null(AseSceneBuilder.Build(parsed).SourceIdentity);
+        Assert.Null(AseSceneBuilder.Build(parsed, cancellationToken: TestContext.Current.CancellationToken).SourceIdentity);
     }
 
     /// <summary>Builds explicit normalized ASE geometry with repeated names and mesh-local timing.</summary>

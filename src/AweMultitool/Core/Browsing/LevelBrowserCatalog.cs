@@ -40,7 +40,7 @@ public static class LevelBrowserCatalog
         ArgumentNullException.ThrowIfNull(openedRoot);
         token.ThrowIfCancellationRequested();
         // The disc root also holds installer payloads; the installed root avoids duplicate containers.
-        var root = GameTextureLibrary.FindInstalledRoot(openedRoot);
+        var root = GameTextureLibrary.FindInstalledRoot(openedRoot, token);
         var entries = new List<LevelEntry>();
         foreach (var file in Directory.EnumerateFiles(root, "*.omt", SearchOption.AllDirectories))
         {

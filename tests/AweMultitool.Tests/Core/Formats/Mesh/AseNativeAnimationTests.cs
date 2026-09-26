@@ -96,7 +96,7 @@ public sealed class AseNativeAnimationTests
             Assert.Equal(4800, parsedFrames[index + 1].TimeValue);
             Assert.Equal(index, parsedFrames[index + 1].Vertices[2].X);
         }
-        var document = AseSceneBuilder.Build(parsed);
+        var document = AseSceneBuilder.Build(parsed, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
             TestContext.Current.CancellationToken), reason);
         var clip = Assert.Single(scene.Animations);

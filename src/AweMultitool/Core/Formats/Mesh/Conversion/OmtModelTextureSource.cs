@@ -1,3 +1,4 @@
+using System.Globalization;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Omt;
 using Slfx77.Multitool.Core.IO;
@@ -75,7 +76,7 @@ internal sealed class OmtModelTextureSource : IDisposable
         _fingerprint?.ThrowIfCancellationRequested();
         var stream = _source.OpenRead(offset, length, cancellationToken);
         // ObserveReads closes the transferred cursor even when observer construction fails.
-        return _fingerprint?.ObserveReads(FormattableString.Invariant($"{_path}::omt[{offset},{length}]"), stream)
+        return _fingerprint?.ObserveReads(string.Create(CultureInfo.InvariantCulture, $"{_path}::omt[{offset},{length}]"), stream)
             ?? stream;
     }
 

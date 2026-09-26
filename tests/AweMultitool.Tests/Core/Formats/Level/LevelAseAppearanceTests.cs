@@ -124,10 +124,10 @@ public sealed class LevelAseAppearanceTests
 
         var actual = AseModelAppearanceBuilder.Build(original, textures, donor, appearance, token);
         var legacy = AseSceneBuilder.Build(Scene(hasUv: !donorSurface), textures,
-            donorSurface ? Scene(bitmap: "donor.png") : null);
+            donorSurface ? Scene(bitmap: "donor.png") : null, token);
         if (legacy.Textures.Count == 0)
         {
-            legacy.Textures.Add(Assert.IsType<ModelTexture>(textures.Resolve("fallback.png")));
+            legacy.Textures.Add(Assert.IsType<ModelTexture>(textures.Resolve("fallback.png", token)));
             foreach (var legacyMaterial in legacy.Materials) legacyMaterial.TextureIndex ??= 0;
         }
         if (opacity is { } strength) AdditiveEffects.Apply(legacy.Materials, strength);

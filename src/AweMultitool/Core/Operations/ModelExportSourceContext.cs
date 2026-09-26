@@ -36,7 +36,9 @@ internal sealed class ModelExportSourceContext
             var textureRoot = Root ?? directory;
             if (!_textures.TryGetValue(textureRoot, out textures))
             {
-                textures = Root is null ? GameTextureLibrary.ForFile(source.Path) : new GameTextureLibrary(Root);
+                textures = Root is null
+                    ? GameTextureLibrary.ForFile(source.Path, cancellationToken: cancellationToken)
+                    : new GameTextureLibrary(Root, cancellationToken: cancellationToken);
                 _textures.Add(textureRoot, textures);
             }
             if (!_companions.TryGetValue(directory, out companions))

@@ -19,7 +19,7 @@ public static class CanvasCatalog
         string openedRoot, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var root = GameTextureLibrary.FindInstalledRoot(openedRoot);
+        var root = GameTextureLibrary.FindInstalledRoot(openedRoot, cancellationToken);
         var sources = new List<CanvasSource>();
 
         // Recurse the whole install rather than omt/ alone: alpha.omt — the game's bitmap font —

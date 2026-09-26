@@ -12,7 +12,7 @@ public static class AudioCatalog
     public static IReadOnlyList<AudioSource> Scan(
         string openedRoot, CancellationToken cancellationToken = default)
     {
-        var root = GameTextureLibrary.FindInstalledRoot(openedRoot);
+        var root = GameTextureLibrary.FindInstalledRoot(openedRoot, cancellationToken);
         var sources = new List<AudioSource>();
         var loose = new List<AudioRef>();
 

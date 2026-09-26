@@ -48,7 +48,7 @@ public static class AseSceneBuilder
                 continue;
             }
 
-            AseSurfacePreparation.WeldOpenBoundaries(obj);
+            AseSurfacePreparation.WeldOpenBoundaries(obj, cancellationToken: cancellationToken);
             var surface = AseSurfacePreparation.FindSurface(donor, obj, index++);
             var mesh = BuildMesh(scene, obj, surface, document, textures, materialCache, cancellationToken);
             if (mesh.Primitives.Count == 0)

@@ -233,7 +233,7 @@ public static class GrannyCommand
                     }
 
                     Func<string, ModelTexture?> resolveTexture = textureName =>
-                        library.Resolve(file, textureName, false);
+                        library.Resolve(file, textureName, false, cancellationToken);
                     document = animationTree is null
                         ? Gr2ModelBuilder.Build(modelTree, name, resolveTexture, cancellationToken: cancellationToken)
                         : Gr2ModelBuilder.Build(
@@ -246,7 +246,7 @@ public static class GrannyCommand
                         : GrnModelBuilder.Build(
                             GrannyFile.Parse(data, Path.GetFileName(file)),
                             name,
-                            textureName => library.Resolve(file, textureName),
+                            textureName => library.Resolve(file, textureName, cancellationToken),
                             animate);
 
                     if (textureOutput is not null && document is not null)

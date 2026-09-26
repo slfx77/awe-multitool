@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
+using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Granny;
-using AweMultitool.Core.Formats.Images;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Omt;

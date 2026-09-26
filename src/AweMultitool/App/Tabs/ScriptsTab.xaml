@@ -119,6 +119,8 @@
                 <SelectorBar x:Name="PanelSelector" Margin="0"
                              SelectionChanged="PanelSelector_SelectionChanged">
                     <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.ScriptsTab.DetailsPanelItem.Text" />
+                    <SelectorBarItem x:Name="ContentsPanelItem" AutomationProperties.AutomationId="Scripts.Contents.Select"
+                                     loc:UiText.Resources="Text=Scripts.Contents" />
                     <SelectorBarItem x:Name="ExportPanelItem" loc:UiText.Resources="Text=Gui.ScriptsTab.ExportPanelItem.Text" />
                 </SelectorBar>
             </layout:BrowserWorkspace.InspectorHeader>
@@ -148,6 +150,23 @@
                             </StackPanel>
                         </documents:StructuredDetailsView.WorkflowContent>
                     </documents:StructuredDetailsView>
+
+                    <Grid x:Name="ContentsPane" Visibility="Collapsed" RowSpacing="8" Padding="8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock x:Name="ContentsPath" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                   AutomationProperties.AutomationId="Scripts.Contents.Path" />
+                        <TextBlock Grid.Row="1" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                                   loc:UiText.Resources="Text=Scripts.Contents.Hint" />
+                        <TextBlock x:Name="ContentsStatus" Grid.Row="2" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="Scripts.Contents.AdmissionStatus" />
+                        <documents:AssetContentView x:Name="ContentsView" Grid.Row="3"
+                                                    AutomationProperties.AutomationId="Scripts.Contents" />
+                    </Grid>
 
                     <ScrollViewer x:Name="ExportPane" Visibility="Collapsed"
                                   VerticalScrollBarVisibility="Auto">

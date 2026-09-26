@@ -62,7 +62,9 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         RefreshFileTypes();
         _fileTypes.Changed += FileTypes_Changed;
         _detailsActivity = new PresentationActivity(DetailsPane, UpdateDetailsPresentation, UpdateDetailsPresentation);
+        _contentsActivity = new PresentationActivity(ContentsPane, UpdateScriptContentsPresentation, UpdateScriptContentsPresentation);
         DetailsPane.SetPresentationActive(false);
+        ContentsView.SetPresentationActive(false);
         FileList.ItemsSource = _fileFilter.VisibleItems;
         FileSearchToolbar.SearchChanged += FileSearch_Changed;
         FilterBox.SearchChanged += Filter_SearchChanged;
@@ -86,6 +88,8 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             throw new InvalidOperationException("The pane is already bound to another workflow owner.");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
+        ContentsView.Initialize(context.Window.Localization, "Scripts.Contents");
+        ContentsView.Failed += OnScriptContentsFailed;
         FileSearchToolbar.InitializeSearch(context.Window.Localization);
         FileTypeFilters.Initialize(_fileTypes, context.Window.Localization, "Scripts.Filter.Kinds");
         FilterBox.InitializeSearch(context.Window.Localization);
@@ -119,7 +123,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         return new ValueTask(_dialogueDisposal);
     }
 
-    /// <summary>Starts independent export and dialogue retirement, then preserves failures from both owners.</summary>
+    /// <summary>Starts export, contents and dialogue retirement, then preserves failures from every owner.</summary>
     /// <param name="completion">The shutdown marker already published to reentrant callers.</param>
     /// <returns>Completion after accepted writes, source scans, dialogue work and native controls retire.</returns>
     private async Task DisposeWorkflowAsync(TaskCompletionSource completion)
@@ -127,11 +131,14 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _disposed = true;
         Task exports;
         Task dialogue;
+        Task contents;
         try { exports = DisposeScriptExportsAsync(); }
         catch (Exception exception) { exports = Task.FromException(exception); }
+        try { contents = DisposeScriptContentsAsync(); }
+        catch (Exception exception) { contents = Task.FromException(exception); }
         try { dialogue = DisposeDialogueAudioAsync(); }
         catch (Exception exception) { dialogue = Task.FromException(exception); }
-        var drain = Task.WhenAll(exports, dialogue);
+        var drain = Task.WhenAll(exports, dialogue, contents);
         await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (drain.Exception is { } failures) completion.TrySetException(failures.InnerExceptions);
         else if (drain.IsCanceled) completion.TrySetCanceled(CancellationToken.None);
@@ -276,6 +283,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     /// <summary>Retires visible source identities and export admission while obsolete jobs drain their retained leases.</summary>
     private void ClearScriptCatalog()
     {
+        ClearScriptContents();
         _selectedFile = null;
         _selectedItem = null;
         _currentLevel = null;
@@ -398,6 +406,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _selectedFile = FileList.SelectedItem as ListRow;
         try
         {
+            UpdateScriptContentsSelection();
             switch (_selectedFile)
             {
                 case ScriptFileRow file:
@@ -699,8 +708,8 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         ItemList.ScrollIntoView(target);
     }
 
-    /// <summary>Switches retained detail and export content while retiring any dialogue whose actual presentation is hidden.</summary>
-    /// <param name="sender">The existing details/export selector.</param>
+    /// <summary>Switches retained details, original contents and exports, stopping dialogue when its presentation is hidden.</summary>
+    /// <param name="sender">The existing inspector selector.</param>
     /// <param name="args">The native selected-panel notification.</param>
     private void PanelSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
@@ -711,8 +720,10 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
 
         var showingDetails = ReferenceEquals(sender.SelectedItem, DetailsPanelItem);
         DetailsPane.Visibility = showingDetails ? Visibility.Visible : Visibility.Collapsed;
-        ExportPane.Visibility = showingDetails ? Visibility.Collapsed : Visibility.Visible;
+        ContentsPane.Visibility = ReferenceEquals(sender.SelectedItem, ContentsPanelItem) ? Visibility.Visible : Visibility.Collapsed;
+        ExportPane.Visibility = ReferenceEquals(sender.SelectedItem, ExportPanelItem) ? Visibility.Visible : Visibility.Collapsed;
         UpdateDetailsPresentation();
+        UpdateScriptContentsPresentation();
     }
 
     /// <summary>Retires dialogue hidden by the shared inspector without replacing its retained details.</summary>

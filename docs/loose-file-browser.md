@@ -36,7 +36,18 @@ Folder JSON identifies its metadata-only hash scope and omits archive storage
 fields. Existing destinations are protected, duplicate selections export once,
 and individual failures preserve successful outputs.
 
-Implementation and focused regression cases are present; current-source builds,
-tests and native interaction are pending. The preceding Scripts test retry
-`ScriptContentsAweTests03` timed out before execution at the default 4 GiB memory
-gate. No Shared pin change or native desktop input accompanies this feature.
+Implementation is committed at `6082917`, with the unchanged Shared pin
+`dacc2315fb48d97e8894c2b38f62da0c73b751e0`. Twenty added portable cases cover
+catalog identity, caller-owned leases, budgets, cancellation, bounded large-file
+pages, existing image preparation, CLI selection, partial export and localized
+details. These cases have not executed: `LooseFilesAweBuild01` timed out before
+compilation at the default 4 GiB admission gate, with 2.47 GiB free afterward.
+The earlier `ScriptContentsAweTests03` also timed out before test execution.
+Both receipts are terminal under canonical Shared's
+`TestOutput/archive-waveform-20260914/`; no threshold override was used.
+
+Next: portable Release, the folder/catalog/CLI/details cases with affected archive
+and pending Scripts regressions, then Windows GUI compilation. Native Files
+navigation, source replacement, cancellation, preview retirement, keyboard use and
+localization interaction remain unverified. No consumer pin or desktop input
+changed. This is an implementation checkpoint, not completed application acceptance.

@@ -1,6 +1,32 @@
 # Shared animation and native rendering adoption
 
-## Current native property adoption
+## Current material-pointer export adoption
+
+Main AWE **2e691c9** pins Shared **ba8c92f32978cc0d426abe66b171b7fa0c9ee190**,
+including runtime **e30f175**. The shared GLB writer now exports independently timed
+ordinary material color and alpha through required `KHR_animation_pointer` channels.
+It reuses numeric curve/clock lowering and the same packing implementation as scalar
+morph export. Source-backed/baked material factors and unsupported property kinds
+still refuse; this pin does not imply that every AWE reader produces these tracks.
+Application runtime source remains **fa19b8b**; implementation was edited in canonical
+Shared and adopted by exact gitlink.
+
+Checks at **2e691c9 / ba8c92f**, using existing restore assets and the default 4 GiB gate:
+
+- `MaterialPointersAweBuild01`: portable Release passes, 47 warnings, zero errors.
+- `MaterialPointersAweTests01`: **1,567 selected cases pass**, zero failures;
+  132 explicit corpus cases excluded.
+- `MaterialPointersAweGui01`: Windows GUI Release passes, zero warnings/errors.
+- Portable build output contains the updated SharpGLTF notice and combined patch;
+  its `PATCH.json` SHA256 matches the pinned source manifest.
+
+Shared separately passes **572 Models/SharpGLTF cases**. All run handles are terminal.
+No GUI launch/input, GPU pixel capture, clean restore/publish or platform-release
+check was performed. The canonical `docs/scene-material-property-export.md` records
+source, range, clock, allocation and unsupported-feature boundaries. Earlier native
+and scalar-export receipts below retain their original source scope.
+
+## Preceding native property adoption
 
 Main AWE **6e0f9e6** pins Shared **bdefa6072a9f82d25d6ccb57b0c678052a76100d**,
 including native property runtime **633e89f** and its lighting-admission repair.

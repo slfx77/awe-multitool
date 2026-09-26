@@ -1,6 +1,41 @@
 # Shared animation and native rendering adoption
 
-## Current native Blender quaternion and skin adoption
+## Current affine skin and matrix animation adoption
+
+Adoption **d8e51d3** pins Shared **7f0ad6d858fe14994d8479c2ddeb5c43dacbabea**,
+including runtime **5cce42f**. Native Blender actions now retain full affine binds,
+nonuniform/negative/zero joint scale, matrix-only joints, local-matrix curves,
+post-transform bases and explicit rest restoration across clips. A discovered
+linked-mesh vertex-group duplication is repaired in Shared. All framework edits
+occurred in canonical Shared; this main application checkout adopts the exact pin.
+Application runtime source remains **fa19b8b**.
+
+Checks at **d8e51d3 / 7f0ad6d**, using existing restore assets and default 4 GiB admission:
+
+- `BlenderAffineAweBuild01`: portable Release passes (47 existing warnings, zero errors).
+- `BlenderAffineAweTests01`: **227 model/CLI/Granny cases pass**, zero failures/skips.
+- `BlenderAffineAweHeadless01`: actual registered `awt.gr2` reader plus registered
+  conversion operation saves and reopens a Blender file. Seven time samples match
+  Core deformation, including backward sampling; source/companion occurrence,
+  provenance and borrowed-input ownership are checked.
+- `BlenderAffineAweGui01`: Windows GUI Release passes (zero warnings/errors), compiled but not launched.
+
+The new reader integration case is committed as **d14be8a**. It contains a matrix-only
+scale/shear child and affine inverse bind with ordinary TRS animation; it does not
+claim full animated-matrix Granny corpus coverage. Shared separately passes 456
+portable Blender, 27 Python and 12 Core matrix cases. Actual saved-file checks cover
+matrix RNA indexing/composition and three full-affine skin fixtures, plus preceding
+numeric/quaternion checks. The matrix coefficient certificate qualifies storage,
+not arbitrary engine arithmetic or world-position error. See canonical
+`docs/blender-native-animation.md` for exact bounds, preserved failures and receipts.
+
+Quaternion cubic/Gamebryo/Squad, B-spline, controller clocks, point welding,
+property tracks and broader native viewport/reader/corpus fidelity remain open.
+All six milestones and TB1–TB6 remain active. All build/test handles are terminal.
+No application GUI input, GPU capture, clean publish, public push, backup or new
+checkout occurred. Bethesda's paused worktree and pin remain preserved.
+
+## Preceding native Blender quaternion and skin adoption
 
 Adoption **9184a68** pins Shared **9d1b9f00cf3852f207ed713b4172cbc49401da8f**,
 including runtime **005a4a8**. Ordinary quaternion animation now becomes editable

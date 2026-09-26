@@ -1,6 +1,29 @@
 # Shared animation and native rendering adoption
 
-## Current source-material and texture-transform export adoption
+## Current Euler rotation export adoption
+
+Main AWE **0dec9df** pins Shared **52aa148223b604d74a52434406400b51e7435f46**,
+including Euler runtime **c2910b7** and the signed-source-time repair. The shared
+GLB writer now retains independent XYZ curves, complete windings, source metadata
+and controller clocks through bounded quaternion output. Existing material/scalar
+and native property implementations remain included. Application runtime remains
+**fa19b8b**; Shared implementation was edited in its canonical repository.
+
+Checks at **0dec9df / 52aa148**, using existing restore assets and the default 4 GiB gate:
+
+- `EulerExportAweBuild01`: portable Release passes, 47 warnings, zero errors.
+- `EulerExportAweTests01`: **1,567 selected cases pass**, zero failures;
+  132 explicit corpus cases excluded.
+- `EulerExportAweGui01`: Windows GUI Release passes, zero warnings/errors.
+
+Shared separately passes **635 Models/SharpGLTF cases**. All handles are terminal.
+No GUI launch/input, GPU capture, clean restore/publish or platform-release check
+occurred. The angular certificate states its MathF runtime premise explicitly;
+this pin does not establish every reader or every platform's fidelity. See
+canonical `docs/scene-euler-export.md`. Other consumers and Bethesda's preserved
+checkout/pin remain unchanged. Squad and Blender writer integration remain open.
+
+## Preceding source-material and texture-transform export adoption
 
 Main AWE **f8a3f03** pins Shared **cb02e3b7f2f87537afcdc0fc044f150d8bc9288e**,
 including runtime **bc54406**. Shared GLB export now includes independently timed

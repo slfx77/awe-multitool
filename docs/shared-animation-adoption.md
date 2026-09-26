@@ -1,6 +1,34 @@
 # Shared animation and native rendering adoption
 
-## Current animated point-skin adoption
+## Current cubic and Hermite rotation adoption
+
+Adoption **873b8c7** pins Shared **4aac8752519837883d8b54edac5c7121b124493b**,
+including initial implementation **9358706**. Native Blender actions now preserve
+cubic/Hermite quaternion coefficients and signs, using shared bounded norm
+admission and the existing tangent conversion. Existing unit-key validation,
+minimum cubic key count and component-TBC rotation rejection remain unchanged.
+Framework changes are in canonical Shared; application runtime remains fa19b8b.
+
+Checks at **873b8c7 / 4aac875**, using existing restore assets/default 4 GiB admission:
+
+- `BlenderPolynomialAweBuild01`: portable Release passes (47 existing warnings, zero errors).
+- `BlenderPolynomialAweTests01`: **227 model/CLI/Granny cases pass**, no failures/skips.
+- `BlenderPolynomialAweGui01`: Windows GUI Release passes (zero warnings/errors), compiled but not launched.
+
+Shared passes **499 portable Blender and 65 focused Core cases**. Actual Blender
+5.1 save/reopen passes **36 poses** across clips 0→1→0; measured maxima are
+0.0000606600017 degrees, 0.0000012665987 local-matrix components and
+0.00000166893005 source-unit vertex components. Coefficient certificates exclude
+native evaluation/handle arithmetic and world-space amplification; measured
+fixture qualification is separate. This adoption does not claim new reader or
+private-corpus coverage. First-run fixture/contract corrections remain documented
+in canonical Shared's `docs/blender-native-animation.md`.
+
+Gamebryo/Squad, clocks, property channels and broader migration/release acceptance
+remain open. All handles are terminal. Bethesda's paused worktree/pin remain
+preserved. No application GUI input, GPU capture, public push or new backup.
+
+## Preceding animated point-skin adoption
 
 Adoption **f74b871** pins Shared **c0925319135b23c496436410eecaac6485c6da1c**,
 including **9e3153f**. Animated point-indexed skins now preserve exact source point

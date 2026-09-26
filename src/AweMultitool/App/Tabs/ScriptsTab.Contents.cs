@@ -159,7 +159,10 @@ public sealed partial class ScriptsTab
         List<Exception> failures = [];
         try { _contentsActivity.Dispose(); }
         catch (Exception exception) { failures.Add(exception); }
-        try { _contentsPreparation?.Cancel(); }
+        try
+        {
+            if (_contentsPreparation is { } preparation) await preparation.CancelAsync();
+        }
         catch (Exception exception) { failures.Add(exception); }
         ContentsView.Failed -= OnScriptContentsFailed;
         try { await ContentsView.DisposeAsync(); }

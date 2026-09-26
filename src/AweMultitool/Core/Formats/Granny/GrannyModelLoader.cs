@@ -37,7 +37,7 @@ public static class GrannyModelLoader
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
-        var textureLibrary = new GrannyTextureLibrary(FindInstallRoot(modelPath), content);
+        var textureLibrary = new GrannyTextureLibrary(FindInstallRoot(modelPath, cancellationToken), content);
         return Load(modelPath, textureLibrary, animateOwnAnimation, animationPath, content, cancellationToken);
     }
 
@@ -59,7 +59,7 @@ public static class GrannyModelLoader
         ArgumentNullException.ThrowIfNull(textureLibrary);
         return LoadCore(modelPath, animateOwnAnimation, animationPath, content,
             (model, animation) => BuildGranny1(model, animation, modelPath, textureLibrary,
-                animateOwnAnimation, animationPath),
+                animateOwnAnimation, animationPath, cancellationToken),
             (model, animation) => BuildGranny2(model, animation, modelPath, textureLibrary,
                 animationPath, cancellationToken), HasAnimationChannels, cancellationToken);
     }
@@ -81,16 +81,16 @@ public static class GrannyModelLoader
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         cancellationToken.ThrowIfCancellationRequested();
-        textureLibrary ??= new GrannyTextureLibrary(FindInstallRoot(modelPath), content);
+        textureLibrary ??= new GrannyTextureLibrary(FindInstallRoot(modelPath, cancellationToken), content);
         return LoadCore(modelPath, animateOwnAnimation, animationPath, content,
             (model, animation) => AweMultitool.Core.Formats.Mesh.Sources.GrnModelAppearanceBuilder.Prepare(model, animation,
                 Path.GetFileNameWithoutExtension(modelPath),
-                textureName => textureLibrary.Resolve(modelPath, textureName), animateOwnAnimation,
+                textureName => textureLibrary.Resolve(modelPath, textureName, cancellationToken), animateOwnAnimation,
                 Path.GetFullPath(modelPath), animationPath is null ? null : Path.GetFullPath(animationPath),
                 cancellationToken),
             (model, animation) => AweMultitool.Core.Formats.Mesh.Sources.Gr2ModelAppearanceBuilder.Prepare(model, animation,
                 Path.GetFileNameWithoutExtension(modelPath),
-                textureName => textureLibrary.Resolve(modelPath, textureName, false),
+                textureName => textureLibrary.Resolve(modelPath, textureName, false, cancellationToken),
                 Path.GetFullPath(modelPath), animationPath is null ? null : Path.GetFullPath(animationPath),
                 cancellationToken),
             HasPreparedAnimationChannels, cancellationToken);
@@ -150,21 +150,21 @@ public static class GrannyModelLoader
 
     /// <summary>Uses the existing legacy Granny 1 composition over already parsed sources.</summary>
     private static LegacyModelDocument? BuildGranny1(GrannyFile model, GrannyFile? animation, string path,
-        GrannyTextureLibrary textures, bool animate, string? animationPath) => animation is null
-        ? GrnModelBuilder.Build(model, Path.GetFileNameWithoutExtension(path), name => textures.Resolve(path, name),
+        GrannyTextureLibrary textures, bool animate, string? animationPath, CancellationToken cancellationToken) => animation is null
+        ? GrnModelBuilder.Build(model, Path.GetFileNameWithoutExtension(path), name => textures.Resolve(path, name, cancellationToken),
             animate, sourceIdentity: Path.GetFullPath(path))
         : GrnModelBuilder.Build(model, animation, Path.GetFileNameWithoutExtension(path),
-            name => textures.Resolve(path, name), sourceIdentity: Path.GetFullPath(path),
+            name => textures.Resolve(path, name, cancellationToken), sourceIdentity: Path.GetFullPath(path),
             animationSourceIdentity: Path.GetFullPath(animationPath!));
 
     /// <summary>Preserves Granny 2 composition and texture fallback for both legacy and preview callers.</summary>
     private static LegacyModelDocument? BuildGranny2(Gr2TypeTree model, Gr2TypeTree? animation, string path,
         GrannyTextureLibrary textures, string? animationPath, CancellationToken cancellationToken) => animation is null
         ? Gr2ModelBuilder.Build(model, Path.GetFileNameWithoutExtension(path),
-            name => textures.Resolve(path, name, false), sourceIdentity: Path.GetFullPath(path),
+            name => textures.Resolve(path, name, false, cancellationToken), sourceIdentity: Path.GetFullPath(path),
             cancellationToken: cancellationToken)
         : Gr2ModelBuilder.Build(model, animation, Path.GetFileNameWithoutExtension(path),
-            name => textures.Resolve(path, name, false), sourceIdentity: Path.GetFullPath(path),
+            name => textures.Resolve(path, name, false, cancellationToken), sourceIdentity: Path.GetFullPath(path),
             animationSourceIdentity: Path.GetFullPath(animationPath!), cancellationToken: cancellationToken);
 
     /// <summary>Reports selected animation channels from either direct Shared or retained legacy preparation.</summary>
@@ -342,12 +342,18 @@ public static class GrannyModelLoader
             string.Equals(member.Definition.Name, name, StringComparison.Ordinal));
     }
 
-    private static string FindInstallRoot(string modelPath)
+    /// <summary>Finds the same nearest source-art root while honoring the model request lifetime.</summary>
+    /// <param name="modelPath">The selected model whose containing directories are inspected.</param>
+    /// <param name="cancellationToken">Cancels between directory probes.</param>
+    /// <returns>The nearest recognized root, or the original containing directory.</returns>
+    private static string FindInstallRoot(string modelPath, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var directory = new FileInfo(Path.GetFullPath(modelPath)).Directory;
         var fallback = directory?.FullName ?? ".";
         for (var current = directory; current is not null; current = current.Parent)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (current.Name.Equals("DATA1", StringComparison.OrdinalIgnoreCase) ||
                 Directory.Exists(Path.Combine(current.FullName, "png")) ||
                 Directory.Exists(Path.Combine(current.FullName, "omt")))

@@ -50,14 +50,14 @@ internal sealed class AseMaterialPreparation
     /// <param name="hasTexCoords">Whether the surface can sample a texture.</param>
     /// <param name="doubleSided">The prepared geometry's culling decision.</param>
     /// <param name="textures">The borrowed existing game texture adapter.</param>
-    /// <param name="cancellationToken">Cancels before and after the existing synchronous lookup.</param>
+    /// <param name="cancellationToken">Cancels discovery and container decoding, with checks around loose-image decoding.</param>
     /// <returns>The immutable factor recipe and a temporary borrowed texture reference.</returns>
-    /// <remarks>The existing library cannot cancel an in-progress decode; no background decoder is started here.</remarks>
+    /// <remarks>No background decoder is started here; loose-image decoding retains its existing synchronous implementation.</remarks>
     internal static AseMaterialPreparation Resolve(string meshFile, string surfaceFile, AseMaterial? material,
         bool hasTexCoords, bool doubleSided, GameTextureLibrary? textures, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var texture = hasTexCoords ? textures?.ResolveForMesh(meshFile, material?.DiffuseBitmap, surfaceFile) : null;
+        var texture = hasTexCoords ? textures?.ResolveForMesh(meshFile, material?.DiffuseBitmap, surfaceFile, cancellationToken) : null;
         cancellationToken.ThrowIfCancellationRequested();
         return new AseMaterialPreparation(material, texture, doubleSided);
     }

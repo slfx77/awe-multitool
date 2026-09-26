@@ -17,10 +17,15 @@ public static class AseSceneBuilder
     ///     A textured file of the same topology to borrow texture coordinates and materials from. The
     ///     game's animation files carry neither; see <see cref="AseCompanionIndex" />.
     /// </param>
+    /// <param name="scene">The parsed model and authored animation frames.</param>
+    /// <param name="textures">The existing source-art resolver, when textures are requested.</param>
+    /// <param name="cancellationToken">Cancels object/material traversal and source-art discovery and decoding.</param>
     public static LegacyModelDocument Build(
-        AseScene scene, GameTextureLibrary? textures = null, AseScene? donor = null)
+        AseScene scene, GameTextureLibrary? textures = null, AseScene? donor = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scene);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var document = new LegacyModelDocument
         {
@@ -36,6 +41,7 @@ public static class AseSceneBuilder
 
         foreach (var obj in scene.Objects)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             // Max's Biped rig exports helper nodes that carry no mesh; two files contain them.
             if (obj.Frames.Count == 0 || AseSurfacePreparation.IsRigNode(obj.Name))
             {
@@ -44,7 +50,7 @@ public static class AseSceneBuilder
 
             AseSurfacePreparation.WeldOpenBoundaries(obj);
             var surface = AseSurfacePreparation.FindSurface(donor, obj, index++);
-            var mesh = BuildMesh(scene, obj, surface, document, textures, materialCache);
+            var mesh = BuildMesh(scene, obj, surface, document, textures, materialCache, cancellationToken);
             if (mesh.Primitives.Count == 0)
             {
                 continue;
@@ -61,6 +67,7 @@ public static class AseSceneBuilder
         document.Animation = BuildAnimation(scene);
         document.ApplyTextureWrapFromUvBounds();
         document.RecomputeTriangleCount();
+        cancellationToken.ThrowIfCancellationRequested();
         return document;
     }
 
@@ -105,13 +112,22 @@ public static class AseSceneBuilder
         return new Vector3(value.X, value.Z, -value.Y);
     }
 
+    /// <summary>Builds one geometry object and resolves its existing material policy under the caller's lifetime.</summary>
+    /// <param name="scene">The original model scene.</param>
+    /// <param name="obj">The geometry object being prepared.</param>
+    /// <param name="surface">An optional matched surface donor.</param>
+    /// <param name="document">The result receiving materials and texture references.</param>
+    /// <param name="textures">The borrowed source-art resolver.</param>
+    /// <param name="materialCache">The existing material identity index.</param>
+    /// <param name="cancellationToken">Cancels material preparation and geometry traversal.</param>
+    /// <returns>The prepared mesh, including its existing morph targets.</returns>
     private static ModelMesh BuildMesh(
         AseScene scene,
         AseGeometryObject obj,
         (AseScene Scene, AseGeometryObject Object)? surface,
         LegacyModelDocument document,
         GameTextureLibrary? textures,
-        Dictionary<string, int> materialCache)
+        Dictionary<string, int> materialCache, CancellationToken cancellationToken)
     {
         var mesh = new ModelMesh
         {
@@ -154,13 +170,14 @@ public static class AseSceneBuilder
                              : face.MaterialId))
                      .GroupBy(item => item.MaterialId))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var resolved = material?.Resolve(group.Key);
             var materialIndex = ResolveMaterial(
                 new SurfaceOrigin(
                     scene.SourceFile ?? scene.Name,
                     surfaceScene.SourceFile ?? surfaceScene.Name),
                 resolved, surfaceFrame.TexCoords.Length > 0, doubleSided,
-                document, textures, materialCache);
+                document, textures, materialCache, cancellationToken);
 
             var vertices = new List<ModelVertex>();
             var indices = new List<int>();
@@ -177,6 +194,7 @@ public static class AseSceneBuilder
 
             foreach (var (face, faceIndex, _) in group)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 AppendFace(
                     obj, rest, surfaceFrame, face, faceIndex, adopted, vertices, indices, targets);
             }
@@ -275,6 +293,7 @@ public static class AseSceneBuilder
     /// <param name="document">The existing mutable result and first-name-occurrence texture registry.</param>
     /// <param name="textures">The borrowed game texture adapter.</param>
     /// <param name="cache">The unchanged ordinal material cache.</param>
+    /// <param name="cancellationToken">Cancels source-art discovery and selected canvas decoding.</param>
     /// <returns>The registered material index.</returns>
     private static int ResolveMaterial(
         SurfaceOrigin origin,
@@ -283,7 +302,7 @@ public static class AseSceneBuilder
         bool doubleSided,
         LegacyModelDocument document,
         GameTextureLibrary? textures,
-        Dictionary<string, int> cache)
+        Dictionary<string, int> cache, CancellationToken cancellationToken)
     {
         var key = AseMaterialPreparation.CacheKey(origin.SurfaceFile, material, hasTexCoords, doubleSided);
         if (cache.TryGetValue(key, out var cached))
@@ -292,7 +311,7 @@ public static class AseSceneBuilder
         }
 
         var prepared = AseMaterialPreparation.Resolve(origin.MeshFile, origin.SurfaceFile, material,
-            hasTexCoords, doubleSided, textures);
+            hasTexCoords, doubleSided, textures, cancellationToken);
         var textureIndex = -1;
         var texture = prepared.Texture;
         if (texture is not null)

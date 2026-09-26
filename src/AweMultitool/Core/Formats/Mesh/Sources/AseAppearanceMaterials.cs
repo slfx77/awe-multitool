@@ -30,8 +30,8 @@ public sealed class AseAppearanceMaterials
     /// <summary>Captures the existing game texture adapter and one preparation lifetime without opening a source.</summary>
     /// <param name="textures">The caller's class/donor-aware texture library, or null for untextured presentation.</param>
     /// <param name="cancellationToken">Cancels preparation, image registration and final UV traversal.</param>
-    /// <remarks>The library's synchronous lookup observes cancellation before and after its existing decode,
-    /// not during that decode. The encoded-byte limit bounds retained output, not the library's transient decode allocations.</remarks>
+    /// <remarks>Container lookup and decoding observe cancellation during reads; loose-image decoding remains
+    /// synchronous with surrounding checks. The encoded-byte limit bounds retained output, not transient decoded pixels.</remarks>
     public AseAppearanceMaterials(GameTextureLibrary? textures = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -129,7 +129,7 @@ public sealed class AseAppearanceMaterials
         if (_images.Images.Count == 0 && appearance.FallbackTextureName is { } name)
         {
             _cancellationToken.ThrowIfCancellationRequested();
-            var texture = _textures?.Resolve(name);
+            var texture = _textures?.Resolve(name, _cancellationToken);
             _cancellationToken.ThrowIfCancellationRequested();
             if (texture is not null) fallbackImage = RegisterImage(texture);
         }

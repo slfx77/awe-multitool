@@ -133,7 +133,8 @@ public static class AseCommand
         var failed = 0;
         var animated = 0;
         var totalTriangles = 0;
-        var textures = withTextures && files.Length > 0 ? GameTextureLibrary.ForFile(files[0]) : null;
+        var textures = withTextures && files.Length > 0
+            ? GameTextureLibrary.ForFile(files[0], cancellationToken: cancellationToken) : null;
 
         // Animation files carry no surface of their own; they borrow one from the character's base
         // mesh, which lives beside them.
@@ -156,7 +157,7 @@ public static class AseCommand
                 var sourcePath = companionIndex.ResolveSourcePath(file);
                 var scene = AseParser.ParseFile(sourcePath);
                 var donor = companionIndex.FindDonor(scene, sourcePath);
-                var document = AseSceneBuilder.Build(scene, textures, donor);
+                var document = AseSceneBuilder.Build(scene, textures, donor, cancellationToken);
                 if (donor is not null)
                 {
                     borrowed++;

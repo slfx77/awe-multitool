@@ -29,6 +29,7 @@ namespace AweMultitool.Core.Formats.Mesh.Ase;
 public sealed class GameTextureLibrary
 {
     private readonly Dictionary<string, ModelTexture> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<(string Path, int Id, long Offset, long Length), ModelTexture> _containerTextures = [];
     private readonly AseClassTable _classes;
     private readonly string _root;
     private readonly SourceReadFingerprint? _content;
@@ -43,9 +44,11 @@ public sealed class GameTextureLibrary
     /// </param>
     /// <param name="classes">The class table to consult; defaults to the shipped one.</param>
     /// <param name="content">Optional exact-read identity owner; use a fresh library for each fingerprint.</param>
-    public GameTextureLibrary(string root, AseClassTable? classes = null, SourceReadFingerprint? content = null)
+    /// <param name="cancellationToken">Cancels installed-root discovery before the resolver is published.</param>
+    public GameTextureLibrary(string root, AseClassTable? classes = null, SourceReadFingerprint? content = null,
+        CancellationToken cancellationToken = default)
     {
-        _root = FindInstalledRoot(root);
+        _root = FindInstalledRoot(root, cancellationToken);
         _classes = classes ?? AseClassTable.Default;
         _content = content;
     }
@@ -57,11 +60,13 @@ public sealed class GameTextureLibrary
     /// <param name="path">The model source used by the existing installed-root policy.</param>
     /// <param name="content">Optional exact-read fingerprint for the new private resolver.</param>
     /// <returns>A resolver rooted beside the model's media directory.</returns>
-    public static GameTextureLibrary ForFile(string path, SourceReadFingerprint? content = null)
+    /// <param name="cancellationToken">Cancels installed-root discovery.</param>
+    public static GameTextureLibrary ForFile(string path, SourceReadFingerprint? content = null,
+        CancellationToken cancellationToken = default)
     {
         var directory = Path.GetDirectoryName(Path.GetFullPath(path));
         var parent = directory is null ? null : Path.GetDirectoryName(directory);
-        return new GameTextureLibrary(parent ?? directory ?? ".", content: content);
+        return new GameTextureLibrary(parent ?? directory ?? ".", content: content, cancellationToken: cancellationToken);
     }
 
     /// <summary>
@@ -73,8 +78,11 @@ public sealed class GameTextureLibrary
     ///     beside the installed <c>DATA1/</c>. Anchoring on the directory that owns <c>png/</c> keeps a
     ///     texture lookup from wandering into the rest of the disc.
     /// </remarks>
-    public static string FindInstalledRoot(string start)
+    /// <param name="start">The existing root-discovery boundary.</param>
+    /// <param name="cancellationToken">Cancels directory enumeration between filesystem operations.</param>
+    public static string FindInstalledRoot(string start, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (Directory.Exists(Path.Combine(start, "png")))
         {
             return start;
@@ -84,6 +92,7 @@ public sealed class GameTextureLibrary
         {
             foreach (var candidate in Directory.EnumerateDirectories(start, "png", SearchOption.AllDirectories))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var parent = Path.GetDirectoryName(candidate);
                 if (parent is not null)
                 {
@@ -96,6 +105,7 @@ public sealed class GameTextureLibrary
             // Fall through to the directory we were given.
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return start;
     }
 
@@ -110,39 +120,52 @@ public sealed class GameTextureLibrary
     ///     Consulted second, so a mesh the table does name keeps its own binding even when the donor it
     ///     matched on topology belongs to someone else.
     /// </param>
+    /// <param name="aseFileNameOrPath">The mesh whose authored class binding is preferred.</param>
+    /// <param name="materialBitmap">The fallback authored bitmap reference.</param>
+    /// <param name="cancellationToken">Cancels lookup, container metadata and selected canvas decoding.</param>
     public ModelTexture? ResolveForMesh(
-        string aseFileNameOrPath, string? materialBitmap, string? surfaceFileNameOrPath = null)
+        string aseFileNameOrPath, string? materialBitmap, string? surfaceFileNameOrPath = null,
+        CancellationToken cancellationToken = default)
     {
+        CheckCancellation(cancellationToken);
         var named = _classes.TextureFor(aseFileNameOrPath)
                     ?? (surfaceFileNameOrPath is null ? null : _classes.TextureFor(surfaceFileNameOrPath));
 
         if (named is not null)
         {
-            return Load(Path.GetFileNameWithoutExtension(named));
+            return Load(Path.GetFileNameWithoutExtension(named), cancellationToken);
         }
 
-        return Resolve(materialBitmap)
-               ?? LoadFromContainerBesideShape(aseFileNameOrPath, materialBitmap);
+        return Resolve(materialBitmap, cancellationToken)
+               ?? LoadFromContainerBesideShape(aseFileNameOrPath, materialBitmap, cancellationToken);
     }
 
     /// <summary>
     ///     Resolves a bare <c>*BITMAP</c> reference. Only meaningful for meshes no class claims.
     /// </summary>
-    public ModelTexture? Resolve(string? bitmapReference)
+    /// <param name="bitmapReference">The source bitmap name or path.</param>
+    /// <param name="cancellationToken">Cancels discovery and checks around synchronous loose-image decoding.</param>
+    public ModelTexture? Resolve(string? bitmapReference, CancellationToken cancellationToken = default)
     {
+        CheckCancellation(cancellationToken);
         // The paths are Windows-style regardless of the host, so split on both separators.
         var stem = StemOf(bitmapReference);
-        return stem is null ? null : Load(stem);
+        return stem is null ? null : Load(stem, cancellationToken);
     }
 
-    private ModelTexture? Load(string stem)
+    /// <summary>Returns one cached texture or resolves it through the unchanged loose-image precedence.</summary>
+    /// <param name="stem">Case-insensitive source art stem.</param>
+    /// <param name="cancellationToken">Cancels discovery and result publication, including cached results.</param>
+    /// <returns>The texture or null when no loose image can be decoded.</returns>
+    private ModelTexture? Load(string stem, CancellationToken cancellationToken)
     {
+        CheckCancellation(cancellationToken);
         if (_cache.TryGetValue(stem, out var cached))
         {
             return cached;
         }
 
-        var texture = LoadLoose(stem);
+        var texture = LoadLoose(stem, cancellationToken);
         if (texture is null)
         {
             Missing.Add(stem);
@@ -153,9 +176,14 @@ public sealed class GameTextureLibrary
         return texture;
     }
 
-    private ModelTexture? LoadLoose(string stem)
+    /// <summary>Decodes the same first loose candidate without swallowing cancellation.</summary>
+    /// <param name="stem">The lookup stem.</param>
+    /// <param name="cancellationToken">Cancels enumeration and checks around existing synchronous image decoding.</param>
+    /// <returns>Decoded texture pixels or null for an absent/unreadable candidate.</returns>
+    private ModelTexture? LoadLoose(string stem, CancellationToken cancellationToken)
     {
-        _looseFiles ??= LooseImageIndex.ByStem(_root);
+        _looseFiles ??= LooseImageIndex.ByStem(_root, cancellationToken);
+        CheckCancellation(cancellationToken);
         if (!_looseFiles.TryGetValue(stem, out var path))
         {
             return null;
@@ -166,7 +194,9 @@ public sealed class GameTextureLibrary
             // Transparency is read rather than assumed. Every loose texture in the first game turns
             // out to be fully opaque, and marking one transparent costs it alpha testing, which
             // cannot anti-alias and leaves jagged edges wherever a mesh overlaps itself.
-            return CanvasTexture.From(LooseImageFile.Encode(path, _content), stem);
+            var texture = CanvasTexture.From(LooseImageFile.Encode(path, _content), stem);
+            CheckCancellation(cancellationToken);
+            return texture;
         }
         catch (Exception ex) when (LooseImageFile.IsDecodeFailure(ex))
         {
@@ -186,8 +216,14 @@ public sealed class GameTextureLibrary
     ///     exactly one mesh — <c>diamondpress.ASE</c>, whose <c>press.bmp</c> never shipped as a PNG but
     ///     whose canvas sits in <c>level1b.omt</c> two chunks from <c>3DSh/diamondpress</c>.
     /// </remarks>
-    private ModelTexture? LoadFromContainerBesideShape(string aseFileNameOrPath, string? materialBitmap)
+    /// <param name="aseFileNameOrPath">The original mesh used for same-container anchoring.</param>
+    /// <param name="materialBitmap">The source bitmap reference.</param>
+    /// <param name="cancellationToken">Cancels indexing, metadata reads and selected texture decoding.</param>
+    /// <returns>The first anchored texture, or null under the existing unreadable-input policy.</returns>
+    private ModelTexture? LoadFromContainerBesideShape(string aseFileNameOrPath, string? materialBitmap,
+        CancellationToken cancellationToken)
     {
+        CheckCancellation(cancellationToken);
         var meshStem = Path.GetFileNameWithoutExtension(aseFileNameOrPath);
         var bitmapStem = StemOf(materialBitmap);
         if (meshStem.Length == 0 || bitmapStem is null)
@@ -195,12 +231,7 @@ public sealed class GameTextureLibrary
             return null;
         }
 
-        if (_cache.TryGetValue(bitmapStem, out var cached))
-        {
-            return cached;
-        }
-
-        _containers ??= IndexContainers();
+        _containers ??= IndexContainers(cancellationToken);
         var home = _containers.FirstOrDefault(c =>
             c.Shapes.Contains(meshStem) && c.Canvases.Contains(bitmapStem));
         if (home is null)
@@ -210,8 +241,8 @@ public sealed class GameTextureLibrary
 
         try
         {
-            var data = SourceFileRead.ReadAllBytes(home.Path, _content);
-            var entry = OmtFile.GetFileList(data).FirstOrDefault(e =>
+            using var source = new OmtModelTextureSource(home.Path, _content, cancellationToken);
+            var entry = source.ReadDirectory(cancellationToken).Entries.FirstOrDefault(e =>
                 e.Directory == OmtFile.CanvasType &&
                 string.Equals(e.Name, bitmapStem, StringComparison.OrdinalIgnoreCase));
             if (entry is null)
@@ -219,8 +250,11 @@ public sealed class GameTextureLibrary
                 return null;
             }
 
-            var texture = CanvasTexture.Create(data, entry);
-            _cache[bitmapStem] = texture;
+            var identity = (home.Path, entry.Id, entry.Offset, entry.Size);
+            if (_containerTextures.TryGetValue(identity, out var cached)) return cached;
+            var texture = source.ReadTexture(entry.Offset, entry.Size, entry.Name, entry.Id, cancellationToken);
+            CheckCancellation(cancellationToken);
+            _containerTextures[identity] = texture;
             return texture;
         }
         catch (Exception ex) when (LooseImageFile.IsDecodeFailure(ex))
@@ -230,27 +264,31 @@ public sealed class GameTextureLibrary
     }
 
     /// <summary>One pass over every container, keeping only the names needed for the lookup.</summary>
-    private List<ContainerNames> IndexContainers()
+    /// <param name="cancellationToken">Cancels file discovery, directory parsing and index publication.</param>
+    /// <returns>Names in the original sorted-container order, with no retained file handles or payload arrays.</returns>
+    private List<ContainerNames> IndexContainers(CancellationToken cancellationToken)
     {
         var index = new List<ContainerNames>();
 
         try
         {
-            foreach (var file in Directory.EnumerateFiles(_root, "*.omt", SearchOption.AllDirectories)
-                         .Order(StringComparer.OrdinalIgnoreCase))
+            var files = new List<string>();
+            foreach (var file in Directory.EnumerateFiles(_root, "*.omt", SearchOption.AllDirectories))
             {
+                CheckCancellation(cancellationToken);
+                files.Add(file);
+            }
+            foreach (var file in files.Order(StringComparer.OrdinalIgnoreCase))
+            {
+                CheckCancellation(cancellationToken);
                 try
                 {
-                    var data = SourceFileRead.ReadAllBytes(file, _content);
-                    if (!OmtFile.IsOmt(data))
-                    {
-                        continue;
-                    }
-
+                    using var source = new OmtModelTextureSource(file, _content, cancellationToken);
                     var shapes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     var canvases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                    foreach (var entry in OmtFile.GetFileList(data))
+                    foreach (var entry in source.ReadDirectory(cancellationToken).Entries)
                     {
+                        CheckCancellation(cancellationToken);
                         if (entry.Directory == OmtFile.ShapeType)
                         {
                             shapes.Add(entry.Name);
@@ -274,9 +312,21 @@ public sealed class GameTextureLibrary
             // No containers to search; the caller falls back to untextured.
         }
 
+        CheckCancellation(cancellationToken);
         return index;
     }
 
+    /// <summary>Checks both the request lifetime and the optional cache fingerprint lifetime.</summary>
+    /// <param name="cancellationToken">The current model or export request.</param>
+    private void CheckCancellation(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _content?.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>Extracts an authored stem using either source path separator, independent of the host platform.</summary>
+    /// <param name="bitmapReference">The optional source bitmap path.</param>
+    /// <returns>The leaf stem or null for an absent reference.</returns>
     private static string? StemOf(string? bitmapReference)
     {
         if (string.IsNullOrWhiteSpace(bitmapReference))

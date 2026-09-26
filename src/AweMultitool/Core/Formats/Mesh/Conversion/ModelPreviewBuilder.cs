@@ -51,7 +51,8 @@ internal static class ModelPreviewBuilder
         using var content = new SourceReadFingerprint(cancellationToken);
         GameTextureLibrary? textures = null;
         if (request.Source == ModelSource.Ase)
-            textures = root is null ? GameTextureLibrary.ForFile(request.Path, content) : new GameTextureLibrary(root, content: content);
+            textures = root is null ? GameTextureLibrary.ForFile(request.Path, content, cancellationToken)
+                : new GameTextureLibrary(root, content: content, cancellationToken: cancellationToken);
         var grannyTextures = root is not null && request.Source is ModelSource.Granny1 or ModelSource.Granny2
             ? new GrannyTextureLibrary(root, content) : null;
         var companions = request.Source == ModelSource.Ase

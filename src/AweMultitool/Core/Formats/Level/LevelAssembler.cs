@@ -1394,12 +1394,12 @@ public static class LevelAssembler
                 var grn = GrannyFile.Parse(bytes, Path.GetFileName(path));
                 cancellationToken.ThrowIfCancellationRequested();
                 _grannyTextures ??= new GrannyTextureLibrary(GameTextureLibrary.FindInstalledRoot(
-                    Path.GetDirectoryName(Path.GetDirectoryName(Path.GetFullPath(path))) ?? "."));
+                    Path.GetDirectoryName(Path.GetDirectoryName(Path.GetFullPath(path))) ?? ".", cancellationToken));
 
                 if (composition is not null)
                 {
                     var prepared = LevelGrannySceneBuilder.Build(grn, path, Path.GetFileNameWithoutExtension(fileName),
-                        name => _grannyTextures.Resolve(path, name), cancellationToken);
+                        name => _grannyTextures.Resolve(path, name, cancellationToken), cancellationToken);
                     if (prepared.Warning is { } warning) Warn(warning);
                     return prepared.Scene is null ? null : new MeshTemplate([], null, 0, prepared.Scene);
                 }
@@ -1407,7 +1407,7 @@ public static class LevelAssembler
                 var built = GrnModelBuilder.Build(
                     grn,
                     Path.GetFileNameWithoutExtension(fileName),
-                    name => _grannyTextures.Resolve(path, name));
+                    name => _grannyTextures.Resolve(path, name, cancellationToken));
 
                 // Animation-only files carry no mesh; a class bound to one has no body to place.
                 return built is null ? null : MergeDocument(document, built);
@@ -1462,11 +1462,11 @@ public static class LevelAssembler
                         continue;
                     }
 
-                    _textures ??= GameTextureLibrary.ForFile(omtPath);
+                    _textures ??= GameTextureLibrary.ForFile(omtPath, cancellationToken: cancellationToken);
                     if (composition is not null)
                         return PrepareAseTemplate(candidate, scene, null,
                             new AseAppearanceOptions(additiveOpacity: AdditiveEffects.StrengthFor(entry.Class)));
-                    var source = AseSceneBuilder.Build(scene, _textures);
+                    var source = AseSceneBuilder.Build(scene, _textures, cancellationToken: cancellationToken);
                     var merged = MergeDocument(document, source);
                     ApplyAdditiveBlend(entry, merged);
                     return merged;
@@ -1640,7 +1640,7 @@ public static class LevelAssembler
                 cancellationToken.ThrowIfCancellationRequested();
                 var scene = AseParser.ParseFile(path);
                 cancellationToken.ThrowIfCancellationRequested();
-                _textures ??= GameTextureLibrary.ForFile(omtPath);
+                _textures ??= GameTextureLibrary.ForFile(omtPath, cancellationToken: cancellationToken);
 
                 // A pose stream carries no surface of its own; borrow a topology-matching sibling's.
                 AseScene? donor = null;
@@ -1654,13 +1654,13 @@ public static class LevelAssembler
 
                 if (composition is not null)
                     return PrepareAseTemplate(fileName, scene, donor, new AseAppearanceOptions(pngFile));
-                var aseDocument = AseSceneBuilder.Build(scene, _textures, donor);
+                var aseDocument = AseSceneBuilder.Build(scene, _textures, donor, cancellationToken);
 
                 // Doors placed through an ASEFile property name their texture in a sibling PNGFile
                 // property rather than in the mesh; honour it when the mesh resolved nothing.
                 if (aseDocument.Textures.Count == 0 && !string.IsNullOrEmpty(pngFile))
                 {
-                    var texture = _textures.Resolve(pngFile);
+                    var texture = _textures.Resolve(pngFile, cancellationToken);
                     if (texture is not null)
                     {
                         aseDocument.Textures.Add(texture);

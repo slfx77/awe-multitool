@@ -1,6 +1,6 @@
 # Scripts export workflow
 
-The native Scripts inspector retains its Details and Export views. These additions use the existing shared structured details, localization, native pickers, jobs and staged writers.
+The native Scripts inspector retains its Details, Contents and Export views. These additions use the existing shared structured details, text/hex inspector, localization, native pickers, jobs and staged writers.
 
 - **Export selected file / Export all files:** script and dialogue tables offer decoded text or JSON. GAM levels remain JSON, and Generation-4 definitions and scripts retain their existing text serialization. Source-relative folders and per-file error reporting are preserved. Existing outputs are replaced, as before.
 - **Export selected table as TSV / Export all tables as TSV:** creates one streamed TSV with original relative source names, table kinds, line numbers and decoded text. GAM and Generation-4 files are deliberately outside this table-specific command. GUI and CLI use the registered `script.export-tsv` operation. CLI table enumeration remains deferred and bounded to the current table.
@@ -9,6 +9,45 @@ The native Scripts inspector retains its Details and Export views. These additio
 Every native export retains its initiating source lease before opening the destination picker. Inputs and format choices are captured before that picker yields. Changing the preview or selected row does not retarget or cancel an admitted export. Replacing the source cancels old work and suppresses obsolete presentation. Shutdown waits for pending pickers and jobs, and committed output remains intact.
 
 Shared progress and cancellation remain live-localized. Ordinary file and merged-table writes share one serialized export status area; voice export has independent progress beside its playback controls. Voice export does not start or stop playback.
+
+## Original file contents
+
+Source **d17a7e4**, unchanged Shared pin **dacc2315fb48d97e8894c2b38f62da0c73b751e0**,
+adds Contents beside Details and Export. GAM levels, script/dialogue tables and
+Generation-4 text files use the same shared `AssetContentView` as Archive Assets.
+Shared owns bounded text/hex pages, encoding choices, offsets, search and native
+localization. The application only resolves the original file and transfers its
+existing source lease; it does not copy the inspector or introduce another source owner.
+
+Contents shows original file bytes, including whitespace and encoded/compressed
+payloads. Details continues to show parsed properties and decoded rows. Folder
+leases retain source ownership but do not freeze the bytes used by an earlier
+parse; refresh the source after editing files. Opening Contents only probes file
+length before Shared reads a bounded page. The original source enforces path
+containment and linked-file restrictions.
+
+Selecting another item within the same file, filtering, navigating away and
+returning, collapsing the inspector or changing language preserves its retained
+page/search state. Hidden content cancels pending reads; selecting another file
+or replacing the source retires the previous reader. Leaving Details stops its
+dialogue playback. Window teardown cancels admission and drains retained reads.
+These are implemented behaviors; actual native interaction remains unverified.
+
+At **d17a7e4**, portable Release passes with **24 existing warnings, zero errors**
+and no changed-file diagnostic (`ScriptContentsAweBuild01`). Ten new cases cover
+original bytes, duplicate filenames, lazy admission, bounded large-file reads,
+cross-block search, replacement cancellation and ownership on failed admission.
+The selected new/existing Scripts tests **have not executed**:
+`ScriptContentsAweTests01` timed out at the default 4 GiB admission gate before
+test startup. Windows GUI compilation is also pending; it was not launched into
+the same memory shortage. Neither test passage nor native acceptance is claimed.
+Receipts are under canonical Shared `TestOutput/archive-waveform-20260914/`.
+The build used isolated one-node compilation and unchanged restore assets.
+
+Next: run the selected Scripts tests and Windows GUI Release build, then exercise
+actual paging/search retention, source replacement, shutdown and localization
+when desktop interaction is authorized. Prior export evidence below remains
+tied to its original source and does not verify the new Contents panel.
 
 ## Verification
 

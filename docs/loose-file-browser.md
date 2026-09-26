@@ -47,7 +47,8 @@ its correction retains localized numeric display and invariant source identities
 
 Windows GUI Release at `eb5e551` also passes with zero errors and one warning
 in Scripts shutdown cancellation. `2a68d09` awaits that cancellation asynchronously;
-its GUI rebuild remains pending. Checks used the maintained 4 GiB admission gate,
+its GUI rebuild passes at `92822ef` with zero warnings and zero errors
+(`StreamedTexturesAweGui02`). Checks used the maintained 4 GiB admission gate,
 isolated one-node compilation and unchanged restore assets. Receipts are
 `LooseFilesAweBuild02/03`, `LooseFilesAweTests01/02` and `LooseFilesAweGui01`
 under canonical Shared `TestOutput/archive-waveform-20260914/`. Earlier admission

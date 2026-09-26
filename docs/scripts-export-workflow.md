@@ -38,7 +38,8 @@ within the **171/171** focused run at **eb5e551 / dacc231**, alongside Files and
 archive checks. Portable Release passes with 24 existing warnings and zero errors.
 Windows GUI Release also passes with zero errors and one new analyzer warning in
 shutdown cancellation; **2a68d09** changes that cleanup to await `CancelAsync`.
-The cleanup's GUI rebuild remains pending. Earlier admission timeouts did not run
+The cleanup's GUI rebuild passes at **92822ef** with zero warnings and zero errors
+(`StreamedTexturesAweGui02`). Earlier admission timeouts did not run
 these tests and remain historical, rather than current failing evidence.
 
 Current receipts are `LooseFilesAweBuild03`, `LooseFilesAweTests02` and

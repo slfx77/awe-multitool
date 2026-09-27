@@ -174,6 +174,10 @@ limit still require acceptance evidence.
 At `972825a` / Shared `96fd21c`, portable Release passes with 14 existing warnings
 and no changed-file diagnostic. All 189 selected cases pass in
 `ArchiveMediaOmtAweTests02`, including the 10 new media/image admission cases.
+The later `7575c69` / Shared `35fd68f` checkpoint also passes all 217 selected
+cases and Windows GUI Release (zero warnings/errors, compiled not launched),
+including the shared image-channel control in Archive/Files. Original exports
+continue to use original pixels/bytes; channel inspection changes presentation.
 The large WAVE/unknown-media fixtures use sparse files; the latter checks delivery
 to the native admission callback, not actual Windows codec playback. Source-sized
 temporary storage remains necessary. Receipts are under canonical Shared

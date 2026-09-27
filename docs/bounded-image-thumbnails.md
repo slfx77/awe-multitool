@@ -99,8 +99,34 @@ shape cancellation, larger-media admission and archive/source ownership. The
 initial 150-case pass at `502e025` exposed three new build diagnostics; `972825a`
 corrects them, including forwarding the borrowed token into shape parsing.
 Receipts `ArchiveMediaOmtAweBuild02` and `ArchiveMediaOmtAweTests02` are in the
-existing canonical output directory. Windows compilation follows image-channel
-adoption; native interaction and broader corpus/release gates remain open.
+existing canonical output directory. Windows GUI compilation passes at the later `7575c69` channel-adoption checkpoint
+below; native interaction and broader corpus/release gates remain open.
+
+## Image-channel inspection and registered Granny preparation
+
+Runtime `2c1c41c`, tested `7575c69`, exact Shared pin `35fd68f`: Textures and
+Archive/Files pass original straight RGBA into Shared `ImagePreviewControl`.
+RGBA, opaque RGB and grayscale red/green/blue/alpha views retain source pixels,
+export checks, mode, zoom and pan. Shared copies the displayed source and performs
+one cancelable conversion at a time, replacing obsolete requests. Pane disposal
+clears retained pixels and drains conversion; failures reach existing diagnostics.
+Bitmap-only consumers retain their existing API without channel inspection.
+
+The registered GRN/GR2 loose-companion adapter also uses Shared PNG encoding and
+alpha analysis with its request token, removing its duplicate scan. Original PNG
+bytes and metadata remain exact; non-PNG preparation preserves decoded pixels.
+Four new adapter cases verify PNG/TGA binary and soft alpha, hidden RGB, original
+metadata, source identity, cache reuse and cancellation of cached results.
+
+At `7575c69`, `ImageChannelsAweBuild02` passes portable Release with 14 existing
+warnings and no changed-file diagnostic; `ImageChannelsAweTests01` passes all 217
+selected cases; `ImageChannelsAweGui01` passes Windows GUI Release with zero
+warnings/errors, compiled not launched. Shared `35fd68f` passes Release and all
+31 channel/pixel cases. The first consumer build found a missing test namespace
+and cancellation-style diagnostic; `7575c69` corrects both. Receipts remain under
+canonical Shared `TestOutput/archive-waveform-20260914/`, using the default 4 GiB
+gate, isolated compilation and existing restore assets. Native channel interaction,
+keyboard/localization/resize checks and clean publish/platform gates remain open.
 
 ## Thumbnail policies
 

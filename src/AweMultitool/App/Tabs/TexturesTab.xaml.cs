@@ -494,7 +494,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         }
     }
 
-    /// <summary>Decodes a canvas with bounded container cancellation and cancellation boundaries for loose images.</summary>
+    /// <summary>Decodes a canvas with cancellation inside both container and loose-image processing.</summary>
     /// <param name="source">The decoder retained by the active preparation.</param>
     /// <param name="reference">The selected source occurrence.</param>
     /// <param name="cancellationToken">The preview or thumbnail request lifetime.</param>
@@ -502,8 +502,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     private static CanvasImage DecodeSource(ITextureSource source, CanvasRef reference, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var image = source is OmtTextureSource container
-            ? container.Decode(reference, cancellationToken) : source.Decode(reference);
+        var image = source.Decode(reference, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return image;
     }

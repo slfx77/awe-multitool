@@ -353,7 +353,7 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
             : OrdinaryDimensions(bytes);
         ReservePixels(width, height);
         token.ThrowIfCancellationRequested();
-        var image = LooseImageFile.Decode(bytes, item.Reference.Path);
+        var image = LooseImageFile.Decode(bytes, item.Reference.Path, token);
         token.ThrowIfCancellationRequested();
         var any = false;
         var soft = false;

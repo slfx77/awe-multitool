@@ -13,7 +13,7 @@ namespace AweMultitool.Core.Formats.Canvas;
 ///         this line is written once.
 ///     </para>
 ///     <para>
-///         <see cref="Encode" /> sits beside <see cref="Decode" /> rather than on top of it, so that a loose
+///         <see cref="Encode" /> sits beside <see cref="Decode(CanvasRef)" /> rather than on top of it, so that a loose
 ///         PNG is never decoded and re-encoded on its way into a glTF. Neither is expressed in terms of the
 ///         other: each store takes its own cheapest route to each answer.
 ///     </para>
@@ -22,6 +22,12 @@ public interface ITextureSource
 {
     /// <summary>Decodes one image to straight RGBA, top-left origin, exactly W*H*4 bytes.</summary>
     CanvasImage Decode(CanvasRef reference);
+
+    /// <summary>Decodes the source occurrence with cancellation during its reader and pixel processing.</summary>
+    /// <param name="reference">The original image occurrence.</param>
+    /// <param name="cancellationToken">Cancels source reads, decoding and obsolete results.</param>
+    /// <returns>Owned straight RGBA pixels in top-left order.</returns>
+    CanvasImage Decode(CanvasRef reference, CancellationToken cancellationToken);
 
     /// <summary>Produces PNG bytes, re-encoding only when the store does not already hold one.</summary>
     EncodedTexture Encode(CanvasRef reference);

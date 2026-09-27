@@ -1,10 +1,12 @@
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Canvas;
+using System.Runtime.InteropServices;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Formats.Tga;
 using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Media.IO;
+using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Core.Formats.Images;
 
@@ -30,44 +32,61 @@ public static class LooseImageFile
     /// <exception cref="ArgumentNullException">The path is null.</exception>
     /// <exception cref="IOException">The file cannot be read.</exception>
     /// <exception cref="ImageFormatException">The ordinary image format is unsupported or malformed.</exception>
-    public static CanvasImage Decode(string path)
+    public static CanvasImage Decode(string path) => Decode(path, CancellationToken.None);
+
+    /// <summary>Decodes the first ordinary frame or DDS top mip through cancellable shared processing.</summary>
+    /// <param name="path">The source file whose signature determines its format.</param>
+    /// <param name="cancellationToken">Cancels before opening, during decoding and before returning pixels.</param>
+    /// <returns>Owned full-resolution RGBA pixels; DDS preserves its source bit depth.</returns>
+    /// <exception cref="OperationCanceledException">The caller canceled the source operation.</exception>
+    /// <exception cref="IOException">The source cannot be read.</exception>
+    /// <exception cref="ImageFormatException">The ordinary first frame is malformed or unsupported.</exception>
+    public static CanvasImage Decode(string path, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(path);
+        cancellationToken.ThrowIfCancellationRequested();
         using var stream = File.OpenRead(path);
-        Span<byte> magic = stackalloc byte[4];
-        var read = stream.ReadAtLeast(magic, magic.Length, throwOnEndOfStream: false);
-        if (DdsFile.IsDds(magic[..read]))
-        {
-            stream.Position = 0;
-            return DdsFile.Parse(stream, Path.GetFileName(path));
-        }
-
-        stream.Position = 0;
-        using var image = Image.Load<Rgba32>(stream);
-        return CopyDecodedImage(image);
+        return DecodeStream(stream, Path.GetFileName(path), cancellationToken);
     }
 
     /// <summary>Decodes encoded bytes to straight RGBA.</summary>
-    public static CanvasImage Decode(byte[] bytes, string name = "image")
+    public static CanvasImage Decode(byte[] bytes, string name = "image") => Decode(bytes, name, CancellationToken.None);
+
+    /// <summary>Borrows encoded bytes while decoding one ordinary frame or DDS top mip.</summary>
+    /// <param name="bytes">Unchanged encoded input, borrowed until decoding returns.</param>
+    /// <param name="name">The source label used only in DDS diagnostics.</param>
+    /// <param name="cancellationToken">Cancels metadata, decoder reads and pixel conversion.</param>
+    /// <returns>Independent full-resolution straight RGBA pixels.</returns>
+    /// <exception cref="ArgumentNullException">The encoded buffer is null.</exception>
+    /// <exception cref="OperationCanceledException">The caller canceled decoding.</exception>
+    public static CanvasImage Decode(byte[] bytes, string name, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(bytes);
-
-        if (DdsFile.IsDds(bytes))
-        {
-            return DdsFile.Parse(bytes, name);
-        }
-
-        using var image = Image.Load<Rgba32>(bytes);
-        return CopyDecodedImage(image);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var stream = new MemoryStream(bytes, writable: false);
+        return DecodeStream(stream, name, cancellationToken);
     }
 
-    /// <summary>Copies a decoded ordinary image into the application's owned straight-RGBA representation.</summary>
-    /// <param name="image">Borrowed decoded pixels; the caller disposes the image after this copy.</param>
-    /// <returns>A top-left row-ordered 32-bit image with independent pixel storage.</returns>
-    private static CanvasImage CopyDecodedImage(Image<Rgba32> image)
+    /// <summary>Retains DDS interpretation while ordinary pixels come from the shared first-frame decoder.</summary>
+    /// <param name="input">A readable seekable input owned by the enclosing decode call, positioned at its first byte.</param>
+    /// <param name="name">The source label used only for DDS diagnostics.</param>
+    /// <param name="token">Cancels sniffing, decoding and return of obsolete pixels.</param>
+    /// <returns>Full-resolution pixels without a second copy of the shared decoder's owned array.</returns>
+    /// <remarks>The managed RGBA representation bounds admission. Workflow-specific preview or thumbnail
+    /// limits remain at their callers; conversion does not inherit thumbnail dimensions.</remarks>
+    private static CanvasImage DecodeStream(Stream input, string name, CancellationToken token)
     {
-        var rgba = new byte[image.Width * image.Height * 4];
-        image.CopyPixelDataTo(rgba);
+        Span<byte> magic = stackalloc byte[4];
+        token.ThrowIfCancellationRequested();
+        var read = input.ReadAtLeast(magic, magic.Length, throwOnEndOfStream: false);
+        token.ThrowIfCancellationRequested();
+        input.Position = 0;
+        if (DdsFile.IsDds(magic[..read])) return DdsFile.Parse(input, name, token);
+
+        var image = ImageFrameDecoder.Decode(input, Array.MaxLength / 4, int.MaxValue, token);
+        var rgba = MemoryMarshal.TryGetArray(image.Pixels, out var buffer) &&
+            buffer.Offset == 0 && buffer.Count == buffer.Array!.Length ? buffer.Array : image.Pixels.ToArray();
+        token.ThrowIfCancellationRequested();
         return new CanvasImage(image.Width, image.Height, 32, rgba);
     }
 

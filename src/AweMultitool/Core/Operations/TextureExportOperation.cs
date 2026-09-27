@@ -64,14 +64,14 @@ internal sealed class TextureExportOperation : IExecutableOperation<TextureExpor
     /// <param name="file">The original loose source path, decoded by the existing format-sniffing policy.</param>
     /// <param name="name">The collision-planned name without the appended PNG extension.</param>
     /// <param name="directory">The already planned relative output directory.</param>
-    /// <param name="cancellationToken">Cancels admission and staged publication; the existing loose decoder is synchronous.</param>
+    /// <param name="cancellationToken">Cancels source decoding, PNG encoding and staged publication.</param>
     /// <returns>The decoded pixels and metadata after a successful write.</returns>
     /// <remarks>Source, decode and write failures propagate unchanged. No cancellation check follows publication.</remarks>
     public static CanvasImage ExecuteLoose(string file, string name, string directory,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return WriteImage(LooseImageFile.Decode(file), name, directory, cancellationToken);
+        return WriteImage(LooseImageFile.Decode(file, cancellationToken), name, directory, cancellationToken);
     }
 
     /// <summary>Reserves the original name and retains the source extension on an admitted loose-file collision.</summary>

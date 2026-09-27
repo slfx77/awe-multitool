@@ -24,10 +24,19 @@ public sealed class LooseTextureSource : ITextureSource
         return reference.Origin == CanvasOrigin.LooseFile;
     }
 
-    public CanvasImage Decode(CanvasRef reference)
+    /// <summary>Decodes one original loose image without a cancelable request.</summary>
+    /// <param name="reference">The loose image occurrence.</param>
+    /// <returns>Full-resolution first-frame or DDS top-mip pixels.</returns>
+    public CanvasImage Decode(CanvasRef reference) => Decode(reference, CancellationToken.None);
+
+    /// <summary>Decodes through shared ordinary-image processing or AWE's DDS adapter with cancellation.</summary>
+    /// <param name="reference">The loose image occurrence.</param>
+    /// <param name="cancellationToken">Cancels source opening, decoding and pixel processing.</param>
+    /// <returns>Independently owned full-resolution RGBA pixels.</returns>
+    public CanvasImage Decode(CanvasRef reference, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(reference);
-        return LooseImageFile.Decode(reference.SourcePath);
+        return LooseImageFile.Decode(reference.SourcePath, cancellationToken);
     }
 
     public EncodedTexture Encode(CanvasRef reference)

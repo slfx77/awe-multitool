@@ -88,7 +88,7 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
         else
         {
             // This decoder returns full-size pixels; thumbnail resizing is a separate shared operation.
-            var decoded = ImageThumbnailDecoder.Decode(imageStream, maximumPixels, int.MaxValue, token);
+            var decoded = ImageFrameDecoder.Decode(imageStream, maximumPixels, int.MaxValue, token);
             var rgba = MemoryMarshal.TryGetArray(decoded.Pixels, out var buffer) &&
                 buffer.Offset == 0 && buffer.Count == buffer.Array!.Length
                 ? buffer.Array : decoded.Pixels.ToArray();
@@ -110,13 +110,13 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
     {
         try
         {
-            if (!isDds) return ImageThumbnailDecoder.Fits(input, maximumPixels, int.MaxValue, token);
+            if (!isDds) return ImageFrameDecoder.Fits(input, maximumPixels, int.MaxValue, token);
             Span<byte> header = stackalloc byte[128];
             token.ThrowIfCancellationRequested();
             var count = input.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
             token.ThrowIfCancellationRequested();
             var info = DdsFile.ReadInfo(header[..count], Path.GetFileName(path));
-            return ImageThumbnailDecoder.FitsDimensions(info.Width, info.Height, maximumPixels, int.MaxValue);
+            return ImageFrameDecoder.FitsDimensions(info.Width, info.Height, maximumPixels, int.MaxValue);
         }
         catch (Exception error) when (LooseImageFile.IsDecodeFailure(error))
         {

@@ -1,5 +1,31 @@
 # Bounded image thumbnails
 
+## Shared ordinary-image decoding
+
+`ImageFrameDecoder` owns ordinary first-frame identification, decoding and pixel
+copying in Shared. `ImageThumbnailDecoder` remains a compatibility delegate, so
+existing thumbnail limits and recipes remain in their adapters. Full-image calls
+use their own area and dimension limits; they are not resized. The decoder's
+private allocation-group limit follows admitted frame dimensions, with the
+existing 128 MiB minimum and no retained pool. It is not a process-memory cap.
+
+AWE's `LooseImageFile.Decode` path and byte-array entry points delegate to this
+implementation. Existing overloads remain callable; cancellation-aware overloads
+feed the token into actual reads and pixel processing. `ITextureSource`, the
+loose source and cache pass it through for the Textures GUI and shared texture
+export operation. Scene art and Granny loose-model textures also forward their
+request lifetime. DDS interpretation remains in AWE and uses its streamed reader.
+Returned ordinary pixels retain full dimensions and straight alpha, and source
+bytes remain unchanged. Static image APIs still return one frame; this does not
+implement animated-image viewing. Metadata classification and encoded-PNG
+passthrough keep their separate existing behavior.
+
+The integration tests exercise actual path, byte, interface/cache and export
+routes, including malformed later animation frames, full-size images wider than
+thumbnail policy, cancellation and exact PNG output. Validation is pending.
+
+## Thumbnail policies
+
 Textures and Archive use Shared `ImageThumbnailDecoder` for ordinary-image
 metadata and first-frame pixels, then Shared `ImageThumbnailFitter` for the
 existing alpha-weighted pixel-art fit. AWE retains OmCv and DDS interpretation;

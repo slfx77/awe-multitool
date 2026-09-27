@@ -164,7 +164,7 @@ public sealed class SceneArtLibrary : IDisposable
             }
 
             return _root is not null && ResolvePath(_root, art) is { } file
-                ? LooseImageFile.Decode(file)
+                ? LooseImageFile.Decode(file, _cancellationToken)
                 : null;
         }
         catch (Exception ex) when (LooseImageFile.IsDecodeFailure(ex))

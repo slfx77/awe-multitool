@@ -26,15 +26,13 @@ public sealed class TextureSourceCache : ITextureSource, IDisposable, IAsyncDisp
 
     /// <summary>Decodes a container occurrence with cancellable bounded reads, or a loose image.</summary>
     /// <param name="reference">The image to decode.</param>
-    /// <param name="cancellationToken">Cancels container decoding and checks cancellation around loose decoding.</param>
+    /// <param name="cancellationToken">Cancels source reads and decoding for both loose and container images.</param>
     /// <returns>The decoded straight RGBA image.</returns>
     public CanvasImage Decode(CanvasRef reference, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var source = SourceFor(reference);
-        var image = source is OmtTextureSource container
-            ? container.Decode(reference, cancellationToken)
-            : source.Decode(reference);
+        var image = source.Decode(reference, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return image;
     }

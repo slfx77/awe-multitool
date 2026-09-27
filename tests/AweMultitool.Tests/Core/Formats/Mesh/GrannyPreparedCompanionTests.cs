@@ -2,6 +2,7 @@
 using AweMultitool.Core.Formats.Mesh.Sources;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Png;
+using SixLabors.ImageSharp.Formats.Png.Chunks;
 using SixLabors.ImageSharp.Formats.Tga;
 using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Models.Sources;
@@ -55,7 +56,7 @@ public sealed class GrannyPreparedCompanionTests
         Assert.Equal(art.Reference, Assert.Single(textures.NativeStates).SourceLocation!.AssetReference);
         Assert.Same(prepared, textures.Resolve("FACE.bmp"));
 
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         var failure = Assert.Throws<OperationCanceledException>(() => textures.Resolve("face.bmp"));
         Assert.Equal(cancellation.Token, failure.CancellationToken);
         Assert.Single(source.Opened);

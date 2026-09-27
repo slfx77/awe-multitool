@@ -1,5 +1,23 @@
 # Shared animation and native rendering adoption
 
+## Typed native billboard adoption
+
+AWE now pins canonical Shared **f9b94be92a80929cf5485977395a794198784a3a**.
+The existing native scene path applies declared facing after animation and inherited
+parent presentation, including pivot/anchor placement and reflected transforms.
+Inspection bounds, raster picking and culling use that same presentation. Legacy
+billboards keep their existing behavior; camera-affected skins, sampled shear and
+explicit authored-front skin culling remain unsupported with diagnostics.
+
+Canonical Shared passes 229 selected Core cases and 109 native portable cases.
+Its actual Windows GPU harness passes 15 rendering/inspection cases plus one
+mounted lifecycle case, with all sources and graphics leases retired. This is
+synthetic Shared renderer evidence, not new AWE reader or private-corpus parity.
+Blender extended billboard lowering and game-specific mode adapters remain open.
+
+Consumer portable/model/Windows compilation checks for this pin are pending.
+No AWE command, reader or runtime source was changed in this adoption.
+
 ## Clock, image alpha and billboard foundation adoption
 
 AWE pins exact canonical Shared **1ce22298fd21420a20c5f2b2a558584d72f5a0af**.

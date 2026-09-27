@@ -17,10 +17,18 @@ command contract changed. Actual extended billboard rendering remains incomplete
 and its export limitations stay explicit. This is foundation adoption, not new
 AWE reader/renderer fidelity.
 
-Shared's focused Core, GLB, Blender and importer checks pass. AWE portable build,
-model-operation tests and Windows GUI compilation for this pin are pending.
-No new GUI interaction, rendered comparison, clean publish or platform result is
-claimed. Bethesda's paused checkout and pin are unchanged.
+Shared's focused Core, GLB, Blender and importer checks pass. At AWE **257bd4b**
+with the exact pin above, `FacingFoundationAweBuild01` passes portable Release
+(37 existing warnings), `FacingFoundationAweTests01` passes all **227** selected
+model-operation/CLI/Granny cases without skips, and `FacingFoundationAweGui01`
+passes Windows GUI Release. These checks use existing restore assets, default
+4 GiB admission, isolated compilation and one node. Receipts are under canonical
+Shared `TestOutput/archive-waveform-20260914/`.
+
+All handles are terminal and source is released. The GUI was compiled, not launched;
+no new interaction, rendered comparison, clean publish or platform result is claimed.
+Bethesda's paused checkout and pin are unchanged. Remaining application migration
+and original six-milestone/TB1–TB6 acceptance work continue.
 
 
 ## Scale-relative signed-skin adoption

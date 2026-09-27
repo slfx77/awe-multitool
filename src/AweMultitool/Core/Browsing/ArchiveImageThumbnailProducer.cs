@@ -3,14 +3,12 @@ using System.Text;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
 using AweMultitool.Core.Formats.Omt;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.Memory;
-using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Core.Browsing;
 
@@ -26,18 +24,17 @@ public sealed class ArchiveImageThumbnailProducer
     /// <summary>The independent maximum stored and expanded record lengths, checked before source reads.</summary>
     public const int MaximumPayloadBytes = 16 * 1024 * 1024;
     /// <summary>The maximum identified source pixel count before full image decoding.</summary>
-    public const int MaximumSourcePixels = 16 * 1024 * 1024;
+    public const int MaximumSourcePixels = TextureThumbnailDecoder.MaximumSourcePixels;
     /// <summary>The maximum identified width or height before full image decoding.</summary>
-    public const int MaximumSourceEdge = 8192;
+    public const int MaximumSourceEdge = TextureThumbnailDecoder.MaximumSourceEdge;
     /// <summary>The maximum requested device-pixel cell edge, bounding fitted RGBA to 16 MiB.</summary>
     public const int MaximumCellPixels = 2048;
 
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
-    private static readonly DecoderOptions ImageOptions = CreateImageOptions();
     private readonly AssetBrowserCatalog _source;
     private readonly ApplicationThumbnailCache? _cache;
     private readonly string _recipe;
-    private readonly Func<ReadOnlyMemory<byte>, string, CancellationToken, CanvasImage> _decode;
+    private readonly Func<ReadOnlyMemory<byte>, string, CancellationToken, DecodedImage> _decode;
 
     /// <summary>Borrows source and optional application storage without opening payloads or cache files.</summary>
     /// <param name="source">The exact opened archive retained by the caller's source lease.</param>
@@ -58,7 +55,7 @@ public sealed class ArchiveImageThumbnailProducer
     /// <param name="decode">Decodes the same privately owned record that was identified and hashed.</param>
     internal ArchiveImageThumbnailProducer(IArchiveAssetSource source, ApplicationThumbnailCache? cache,
         string recipe, Func<ReadOnlyMemory<byte>, string, CanvasImage> decode)
-        : this(AssetBrowserCatalog.FromArchive(source), cache, recipe, (payload, name, _) => decode(payload, name))
+        : this(AssetBrowserCatalog.FromArchive(source), cache, recipe, (payload, name, _) => TextureThumbnailDecoder.FromCanvas(decode(payload, name)))
     {
         ArgumentNullException.ThrowIfNull(decode);
     }
@@ -69,7 +66,7 @@ public sealed class ArchiveImageThumbnailProducer
     /// <param name="recipe">The versioned decode and fit identity.</param>
     /// <param name="decode">Decodes the privately owned record with the request cancellation token.</param>
     private ArchiveImageThumbnailProducer(AssetBrowserCatalog source, ApplicationThumbnailCache? cache,
-        string recipe, Func<ReadOnlyMemory<byte>, string, CancellationToken, CanvasImage> decode)
+        string recipe, Func<ReadOnlyMemory<byte>, string, CancellationToken, DecodedImage> decode)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentException.ThrowIfNullOrWhiteSpace(recipe);
@@ -108,7 +105,7 @@ public sealed class ArchiveImageThumbnailProducer
     /// <remarks>Even hits read and hash actual record bytes. Source stamp checks precede cache access; same-size,
     /// timestamp-preserving changes seen by the reader change the content hash. Native inflate, identification,
     /// hashing and fitting are synchronous and cannot be interrupted within an individual stage. OmCv decoding
-    /// observes cancellation during reads and scanlines; DDS and ImageSharp decoding have checks between stages.</remarks>
+    /// observes cancellation during reads and scanlines; DDS and shared ordinary-image decoding receive the same token.</remarks>
     public DecodedImage? Produce(AssetReference reference, int cellPixels, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(reference);
@@ -128,7 +125,7 @@ public sealed class ArchiveImageThumbnailProducer
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            if (!FitsImagePolicy(payload, entry.OriginalPath))
+            if (!FitsImagePolicy(payload, entry.OriginalPath, cancellationToken))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 return null;
@@ -144,7 +141,7 @@ public sealed class ArchiveImageThumbnailProducer
             }
             var decoded = _decode(payload, entry.OriginalPath, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            var result = CanvasThumbnailer.FitDecoded(decoded, cellPixels, cancellationToken);
+            var result = ImageThumbnailFitter.Fit(decoded, cellPixels, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (key is not null) cache?.TryStore(key, result, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
@@ -189,28 +186,15 @@ public sealed class ArchiveImageThumbnailProducer
     /// <summary>Identifies dimensions from owned bytes before any complete pixel surface is allocated.</summary>
     /// <param name="payload">The bounded record snapshot.</param>
     /// <param name="name">The authored label used only for DDS diagnostics.</param>
+    /// <param name="token">Cancels shared metadata decoding.</param>
     /// <returns>Whether positive dimensions fit both source bounds.</returns>
-    private static bool FitsImagePolicy(ReadOnlySpan<byte> payload, string name)
+    private static bool FitsImagePolicy(ReadOnlyMemory<byte> payload, string name, CancellationToken token)
     {
-        int width;
-        int height;
-        if (OmCvDecoder.IsCanvas(payload))
-            return OmCvDecoder.TryReadInfo(payload, out var canvas) &&
+        if (OmCvDecoder.IsCanvas(payload.Span))
+            return OmCvDecoder.TryReadInfo(payload.Span, out var canvas) &&
                 ArchiveCanvasAdmission.Fits(canvas, MaximumSourcePixels);
-        if (DdsFile.IsDds(payload))
-        {
-            var info = DdsFile.ReadInfo(payload, name);
-            width = info.Width;
-            height = info.Height;
-        }
-        else
-        {
-            var info = Image.Identify(ImageOptions, payload);
-            width = info.Width;
-            height = info.Height;
-        }
-        return width is > 0 and <= MaximumSourceEdge && height is > 0 and <= MaximumSourceEdge &&
-            (long)width * height <= MaximumSourcePixels;
+        using var input = new BorrowedMemoryReadStream(payload);
+        return TextureThumbnailDecoder.Fits(input, name, token);
     }
 
     /// <summary>Encodes exact source, record and content identity with explicit field lengths and no companion inputs.</summary>
@@ -248,35 +232,14 @@ public sealed class ArchiveImageThumbnailProducer
     /// <summary>Decodes the admitted OMT canvas, DDS top mip or one ImageSharp frame from exactly the owned record bytes.</summary>
     /// <param name="payload">The same identified and hashed snapshot.</param>
     /// <param name="name">The diagnostic label, never a decoder selector.</param>
-    /// <param name="cancellationToken">Cancels streamed OmCv metadata, unpacking and pixel conversion.</param>
+    /// <param name="cancellationToken">Cancels OmCv, DDS and shared ordinary-image metadata and pixel reads.</param>
     /// <returns>An owned straight-alpha canvas.</returns>
-    private static CanvasImage DecodeOwned(ReadOnlyMemory<byte> payload, string name, CancellationToken cancellationToken)
+    private static DecodedImage DecodeOwned(ReadOnlyMemory<byte> payload, string name, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        using var stream = new BorrowedMemoryReadStream(payload);
         if (OmCvDecoder.IsCanvas(payload.Span))
-        {
-            using var stream = new BorrowedMemoryReadStream(payload);
-            return OmCvDecoder.Decode(stream, name, out _, cancellationToken);
-        }
-        if (DdsFile.IsDds(payload.Span)) return DdsFile.Parse(payload.Span, name);
-        using var image = Image.Load<Rgba32>(ImageOptions, payload.Span);
-        var rgba = new byte[checked(image.Width * image.Height * 4)];
-        image.CopyPixelDataTo(rgba);
-        return new CanvasImage(image.Width, image.Height, 32, rgba);
-    }
-
-    /// <summary>Creates private first-frame options without altering ImageSharp's application configuration.</summary>
-    /// <returns>Metadata-free, single-worker options with a 128 MiB per-buffer allocator ceiling and no retained pool.</returns>
-    /// <remarks>The allocator ceiling is per allocation group, not a process-wide or total decoder-memory guarantee.</remarks>
-    private static DecoderOptions CreateImageOptions()
-    {
-        var configuration = Configuration.Default.Clone();
-        configuration.MaxDegreeOfParallelism = 1;
-        configuration.MemoryAllocator = MemoryAllocator.Create(new MemoryAllocatorOptions
-        {
-            AllocationLimitMegabytes = 128,
-            MaximumPoolSizeMegabytes = 0
-        });
-        return new DecoderOptions { Configuration = configuration, MaxFrames = 1, SkipMetadata = true };
+            return TextureThumbnailDecoder.FromCanvas(OmCvDecoder.Decode(stream, name, out _, cancellationToken));
+        return TextureThumbnailDecoder.Decode(stream, name, cancellationToken);
     }
 }

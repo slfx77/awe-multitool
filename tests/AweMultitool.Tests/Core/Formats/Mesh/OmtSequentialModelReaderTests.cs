@@ -30,6 +30,7 @@ public sealed class OmtSequentialModelReaderTests
         await using var expectedCache = new AseModelReadCache();
         var reader = new OmtModelSourceReader();
         var options = new Dictionary<string, string> { [OmtModelSelection.OptionName] = "1" };
+        if (purpose == ModelReadPurpose.Conversion) options.Add(AseModelUnits.OptionName, "0.01");
 
         var expected = reader.Read(item, new ModelReadContext(item, seekable, expectedCache, detail, options,
             purpose: purpose), token);
@@ -143,6 +144,6 @@ public sealed class OmtSequentialModelReaderTests
     /// <summary>Declares a nonexistent physical path so successful reads must use only the caller's exact stream.</summary>
     /// <param name="source">The borrowed source owner retained by the test.</param>
     /// <param name="length">Metadata extent supplied independently from stream capabilities.</param>
-    private static ModelSourceItem Item(IAssetSource source, long? length) =>
+    private static ModelSourceItem Item(FolderAssetSource source, long? length) =>
         new(source, new AssetEntry(new AssetReference(source.Id, "missing-on-disk.omt", "outer:7"), length));
 }

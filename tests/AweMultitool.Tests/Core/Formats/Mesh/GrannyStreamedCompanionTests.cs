@@ -146,13 +146,15 @@ public sealed class GrannyStreamedCompanionTests
         Assert.False(source.Disposed);
     }
 
-    /// <summary>Repeated exact labels stay ambiguous, while tied largest-canvas fallback retains the first original ordinal.</summary>
+    /// <summary>Repeated labels with the same ID stay ambiguous after extraction-name suffixes, while tied fallback keeps the first ordinal.</summary>
     [Fact]
     public async Task DuplicateLabelsPreserveAmbiguityAndStableLargestFallback()
     {
         var token = TestContext.Current.CancellationToken;
         using var canvas = new OmtThumbnailFixture();
-        var bytes = await ContainerAsync(("shared", canvas.Payload), ("shared", canvas.Payload));
+        using var duplicate = new OmtAssetSourceFixture(("Canv", 41, "shared", canvas.Payload),
+            ("Canv", 41, "shared", canvas.Payload));
+        var bytes = await File.ReadAllBytesAsync(duplicate.FilePath, token);
         await using var source = new GrannyStreamedCompanionFixture(bytes);
         using var input = new MemoryStream();
         await using var cache = new AseModelReadCache();
@@ -160,13 +162,13 @@ public sealed class GrannyStreamedCompanionTests
 
         using (var resolving = new GrannyModelSourceTextures(context, true, token))
         {
-            Assert.Throws<InvalidDataException>(() => resolving.Resolve("shared.bmp"));
+            Assert.Throws<InvalidDataException>(() => resolving.Resolve("shared_41.bmp"));
             Assert.Equal(1, source.OpenedStream!.Disposals);
             Assert.Throws<ObjectDisposedException>(() => resolving.Resolve("missing.bmp"));
         }
         using (var inspecting = new GrannyModelSourceTextures(context, true, token))
         {
-            Assert.Throws<InvalidDataException>(() => inspecting.Inspect("shared.bmp"));
+            Assert.Throws<InvalidDataException>(() => inspecting.Inspect("shared_41.bmp"));
             Assert.Equal(1, source.OpenedStream!.Disposals);
             Assert.Throws<ObjectDisposedException>(() => inspecting.Inspect("missing.bmp"));
         }
@@ -177,7 +179,7 @@ public sealed class GrannyStreamedCompanionTests
         Assert.Same(image, other);
         Assert.Equal("canvas:0", image.Source!.Location!.ElementIdentity);
         Assert.Equal(canvas.Payload, image.Source.Original!.CopyContent());
-        Assert.Equal("shared", textures.Resolve("missing.bmp")!.Name);
+        Assert.Equal("shared_41", textures.Resolve("missing.bmp")!.Name);
         Assert.Equal(3, source.OpenCount);
         Assert.Single(textures.NativeStates);
         Assert.Contains(textures.Diagnostics, diagnostic => diagnostic.Code == "awt.granny.companion-fallback");

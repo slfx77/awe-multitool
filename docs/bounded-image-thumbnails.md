@@ -46,7 +46,16 @@ preparation can take ownership. Source-byte limits and export behavior are uncha
 `ArchiveImagePreviewTests` adds nine cases for animated and malformed-later-frame
 GIF input, dimension admission before absent pixels, wide full-resolution images,
 malformed admitted pixels, pre-cancellation and DDS. Each terminal path checks
-the caller's original file bytes and exclusive reopening. Validation is pending.
+the caller's original file bytes and exclusive reopening.
+
+Runtime `2d51fbf`, Shared pin `b2ccb51`: `ArchiveImagePreviewAweBuild02` passes
+portable Release with 14 existing warnings and no changed-file diagnostic.
+`ArchiveImagePreviewAweTests02` passes all 25 focused cases, including the nine
+new cases and existing native/WAVE/OmCv preview regressions. The first run also
+passed 25 cases; its two new analyzer warnings were corrected before the final
+run. Receipts remain beside the earlier runs listed below. Default 4 GiB
+admission and existing restore assets were used. This slice changes portable
+processing only; it has no new Windows GUI build or native-interaction evidence.
 
 ## Verified checkpoints
 

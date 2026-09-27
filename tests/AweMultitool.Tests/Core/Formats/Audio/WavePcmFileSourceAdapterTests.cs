@@ -10,6 +10,32 @@ public sealed class WavePcmFileSourceAdapterTests
     /// <summary>The independently expected samples remaining after the second cursor reads unsigned PCM zero.</summary>
     private static readonly float[] RemainingSamples = [0f, .5f];
 
+    /// <summary>The expected intro and repeated-loop samples in native playback order.</summary>
+    private static readonly float[] LoopSamples = [-1f, 0f, .5f, -.5f, 0f, .5f, -.5f, 0f, .5f, -.5f];
+
+    /// <summary>The prepared-file factory decodes the final spliced loop in playback order through Shared's PCM reader.</summary>
+    /// <returns>Completion after frame count, every decoded sample, EOF and original file bytes are checked.</returns>
+    [Fact]
+    public async Task LoopWaveformUsesFinalPreparedFile()
+    {
+        var token = TestContext.Current.CancellationToken;
+        token.ThrowIfCancellationRequested();
+        var original = WavePcmFixture.Create([0, 128, 192, 64, 255], loopStart: 1, loopEnd: 3);
+        var wave = WaveFile.Read(original);
+        Assert.True(WaveLoopRenderer.CanRender(wave));
+        var final = WaveLoopRenderer.Render(wave, original, 2);
+        using var fixture = new WavePcmFileFixture(final);
+        var factory = await RequireFactoryAsync(fixture.PreparedPath);
+        await using var source = await factory(token);
+        Assert.Equal(5, wave.FrameCount);
+        Assert.Equal(10, source.FrameCount);
+        var samples = new float[12];
+        Assert.Equal(10, await source.ReadAsync(samples, token));
+        Assert.Equal(LoopSamples, samples[..10]);
+        Assert.Equal(0, await source.ReadAsync(samples, token));
+        await AssertNativePayloadUnchangedAsync(fixture.PreparedPath, final);
+    }
+
     /// <summary>Each supported encoding preserves the prepared file's sample rate, channels, frame count and EOF.</summary>
     /// <param name="tag">The supported WAVE sample representation.</param>
     /// <param name="bits">The declared sample-container width.</param>

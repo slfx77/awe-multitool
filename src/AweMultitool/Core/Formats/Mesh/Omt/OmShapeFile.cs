@@ -73,7 +73,7 @@ public static class OmShapeFile
     /// <exception cref="InvalidDataException">Geometry, indices or encoded extent are malformed.</exception>
     /// <exception cref="NotSupportedException">The revision or bounded source domain is unsupported.</exception>
     public static OmShape ParseSource(ReadOnlySpan<byte> payload, string name = "shape",
-        CancellationToken cancellationToken = default) => ParseSourceCore(new BorrowedBinaryReader(payload), name, cancellationToken);
+        CancellationToken cancellationToken = default) => ParseSourceCore(new BorrowedBinaryReader(payload, cancellationToken), name, cancellationToken);
 
     /// <summary>Reads an exact borrowed revision-two shape extent and restores its original stream position.</summary>
     /// <param name="stream">A caller-owned seekable stream bounded to one complete shape chunk.</param>
@@ -121,7 +121,7 @@ public static class OmShapeFile
     /// <param name="payload">The candidate shape extent, with caller-managed ownership and position restoration.</param>
     /// <param name="name">The diagnostic and resulting shape name.</param>
     /// <returns>The decoded shape and exact extent consumed within the candidate.</returns>
-    internal static OmShape Parse(BorrowedBinaryReader payload, string name) => ParseCore(payload, name, false, default);
+    internal static OmShape Parse(BorrowedBinaryReader payload, string name) => ParseCore(payload, name, false, payload.CancellationToken);
 
     /// <summary>Shares field decoding while limiting complete source retention and validation to the opt-in reader.</summary>
     private static OmShape ParseCore(BorrowedBinaryReader payload, string name, bool retainSource,

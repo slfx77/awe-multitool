@@ -57,8 +57,10 @@ public sealed class OmtTextureEncodingTests
         var retained = OmtTextureSource.Open(fixture.Source.Path);
         using (retained)
         {
+#pragma warning disable CA1859 // Exercise the retained source through the production texture interface.
             ITextureSource source = retained;
             fromRetained = source.Encode(fixture.Reference, token);
+#pragma warning restore CA1859
         }
         Assert.Throws<ObjectDisposedException>(() => retained.Encode(fixture.Reference, token));
 

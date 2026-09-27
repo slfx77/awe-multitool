@@ -23,8 +23,9 @@ internal sealed class ArchivePreviewRequest
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(preparedPath);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumPreviewPixels);
-        if (maximumImageBytes is { } imageBytes)
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(imageBytes, nameof(maximumImageBytes));
+        if (maximumImageBytes is <= 0)
+            throw new ArgumentOutOfRangeException(nameof(maximumImageBytes),
+                "The encoded-image limit must be positive.");
         PreparedPath = preparedPath;
         MaximumPreviewPixels = maximumPreviewPixels;
         InspectNativeMedia = inspectNativeMedia;

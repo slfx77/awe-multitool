@@ -9,7 +9,8 @@ checks below do not validate the registered-reader change.
 Implementation `716063e4fa5fd4562e31f723c6b72b2a2e2652af` replaces the registered
 `GrannyModelSourceTextures` resolver's whole-sibling byte cache with one retained
 stream and one cached canvas catalog per resolver. The Shared pin is unchanged
-at `f5db6e9`. Seekable sibling OMT occurrences remain on the exact already-retained
+at `f5db6e9`. Final runtime correction `bf67a08` waits safely on the asynchronous
+hash and preserves combined retirement failures. Seekable sibling OMT occurrences remain on the exact already-retained
 asset source; the resolver does not reopen a physical path. Conversion decodes
 the selected canvas through `BorrowedBinaryReader.Slice` and the existing OMT
 texture encoder. Inspection copies only selected encoded leaves into independent
@@ -38,7 +39,7 @@ with the existing aggregate 512 MiB decoded-RGBA admission unchanged. Inspection
 retains its aggregate 128 MiB copied-image budget, 4,096 distinct image limit and
 65,536-entry sibling catalog limit. Seekable and staged enclosing containers are
 not rejected merely for exceeding the old 128 MiB byte-cache limit. Exact sibling
-matching, ambiguous duplicate-name failures, original canvas ordinals, and the
+matching, legacy chunk-ID name suffixes, remaining ambiguous-name failures, original canvas ordinals, and the
 first largest canvas on a size tie retain their existing behavior. Granny 1's
 explicitly allowed single-texture fallback remains separate from Granny 2's
 exact-match policy.
@@ -50,19 +51,59 @@ Cancellation reaches staging, hashing, catalog selection and bounded leaf-copy
 loops. Disposal leaves returned image data, native provenance and diagnostics
 independent of the retired stream.
 
-Nine new test cases are implemented but **unrun**: large seekable siblings with
-small selected leaves in both inspection/conversion orders; full original hash
-identity and bounded allocation; known-length nonseekable staging and cleanup;
-truncated and malformed admission cleanup; seekable/nonseekable cancellation;
-duplicate-name and stable-largest selection; and unknown-length nonseekable
-compatibility. Existing Granny companion test scopes were updated to dispose
-their resolver.
+The nine new streaming cases pass within the 53 final companion/source-reader
+checks at `bf67a08`. They cover virtual 129 MiB inputs and incoming stream origins,
+exact selected pixels/payloads/occurrences, full original hashes, catalog reuse,
+bounded allocation, known-length temporary-file retirement, failure/cancellation,
+duplicate labels/IDs, stable-largest selection and unknown-length compatibility.
+The initial duplicate fixture expected ambiguity before the established extraction
+name suffixes. Correction `d51ff35` uses repeated IDs so the test exercises actual
+remaining ambiguity; production selection rules were not changed.
 
-`GrannyCompanionStreamAweBuild01` timed out at the default 4 GiB memory admission
-gate before compilation, with approximately 2.4 GiB free physical memory. It
-provides no compile or test result. No tests or GUI checks ran for this slice;
-build and focused-test verification remain outstanding. The receipt is under
-canonical Shared `TestOutput/archive-waveform-20260914/`.
+## Sequential OMT model inputs — September 27, 2026
+
+`5565e0a` repairs the registered OMT reader's assumption that every asset input can
+seek. InstallShield supplies sequential streams for both stored and compressed
+records. The reader now stages its existing borrowed input through Shared
+`PreparedMediaFile`, then passes the seekable staged cursor to its existing parser.
+It preserves the original context for shape selection, source occurrence, units,
+inspection/conversion purpose, native detail, complete SHA-256 and coverage.
+The reader never reopens or disposes the caller's input, source or cache. It
+retires its own staged stream/file on success, failure and cancellation, retaining
+both primary and cleanup errors when necessary. Seekable input still restores its
+incoming position.
+
+Sequential inputs require a known extent within the strict parser's 8-byte through
+signed-32-bit limit, checked before staging. Unknown lengths remain explicitly
+unsupported. Staging uses bounded memory but adds a complete temporary-file write
+and read; this does not make full native-detail retention unbounded.
+
+Twelve direct cases compare inspection/conversion and metadata/full-detail
+results with seekable input, reject absent/invalid/mismatched lengths, preserve
+original failures and exercise cancellation without taking borrowed ownership.
+A separate actual `ModelWorkflow.InfoAsync` case reads compressed and uncompressed
+cabinet records with duplicate filenames and different pixels. It checks exact
+record identity, selected shape/census, original canvas hashes, retired operation
+handles and continued source usability. All thirteen pass at `d51ff35`.
+
+## Current scoped validation
+
+- `GrannyCompanionStreamAweBuild04`: portable Release at **bf67a08 / f5db6e9**,
+  14 existing warnings, zero errors and no changed-file diagnostic.
+- `GrannyCompanionStreamAweTests02`: **143 broader Granny/OMT/model workflow
+  cases pass** at `d51ff35`; two explicit corpus/Blender cases excluded.
+- `GrannyCompanionStreamAweTests03`: **53 affected companion/source-reader
+  cases pass** after the final hash/retirement correction at `bf67a08`.
+- `GrannyCompanionStreamAweGui01`: Windows GUI Release at `bf67a08`, compiled
+  successfully; no application launch or native visual acceptance is claimed.
+
+Receipts remain under canonical Shared `TestOutput/archive-waveform-20260914/`.
+Build01 stopped at memory admission before compilation; Build02 passed but its
+first test run exposed two missing unit-option inputs and the duplicate-name
+fixture assumption (140 passed, three failed, two excluded). Corrected fixtures
+and final diagnostics are retained in subsequent commits/receipts. All runs kept
+the default 4 GiB gate, isolated compilation and existing restore assets. These
+results do not establish clean restore/publish, private-corpus or platform parity.
 
 ## Historical preview-helper implementation and evidence
 

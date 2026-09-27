@@ -68,7 +68,7 @@ internal sealed class GrannySiblingTextureSource : IDisposable
             owner.Length = stream.Length - owner._origin;
             if (owner._origin < 0 || owner.Length < 0)
                 throw new InvalidDataException("The sibling source position is outside its payload.");
-            owner.Sha256 = Convert.ToHexStringLower(SHA256.HashDataAsync(stream, cancellationToken).GetAwaiter().GetResult());
+            owner.Sha256 = Convert.ToHexStringLower(SHA256.HashDataAsync(stream, cancellationToken).AsTask().GetAwaiter().GetResult());
             stream.Position = owner._origin;
             cancellationToken.ThrowIfCancellationRequested();
             return owner;
@@ -109,8 +109,7 @@ internal sealed class GrannySiblingTextureSource : IDisposable
         }
         catch (Exception cleanupFailure)
         {
-            if (failure is not null) throw new AggregateException(failure, cleanupFailure);
-            throw;
+            failure = failure is null ? cleanupFailure : new AggregateException(failure, cleanupFailure);
         }
         if (failure is not null) ExceptionDispatchInfo.Capture(failure).Throw();
     }

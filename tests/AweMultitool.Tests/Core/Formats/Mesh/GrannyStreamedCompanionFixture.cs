@@ -156,6 +156,9 @@ internal sealed class GrannyStreamedCompanionFixture : IAssetSource
             return count;
         }
 
+        /// <summary>Preserves the span implementation's accounting for array callers.</summary>
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
         /// <summary>Copies the intersection of a retained segment with the current requested range.</summary>
         private void CopySegment(byte[] segment, long offset, Span<byte> destination)
         {
@@ -165,9 +168,6 @@ internal sealed class GrannyStreamedCompanionFixture : IAssetSource
             segment.AsSpan(checked((int)(start - offset)), checked((int)(end - start)))
                 .CopyTo(destination[checked((int)(start - _position))..]);
         }
-
-        /// <summary>Preserves the span implementation's accounting for array callers.</summary>
-        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
 
         /// <summary>Completes nonseekable staging reads without an additional whole-input allocation.</summary>
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)

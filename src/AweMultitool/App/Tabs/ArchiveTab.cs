@@ -171,6 +171,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _previewMode.SelectedIndex = 0;
         _previewMode.SelectionChanged += OnPreviewModeChanged;
         _contents.Failed += OnContentFailed;
+        _image.ChannelConversionFailed += OnContentFailed;
         _preview.Children.Add(_previewMode);
         Grid.SetRow(_previewStatus, 1);
         _preview.Children.Add(_previewStatus);
@@ -280,8 +281,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             Track(PreviewAsync(entry));
     }
 
-    /// <summary>Reports shared content-reader failures through the existing application diagnostics.</summary>
-    /// <param name="sender">The retained shared text/hex view.</param><param name="error">The observed read or retirement failure.</param>
+    /// <summary>Reports shared image or text/hex preview failures through the existing application diagnostics.</summary>
+    /// <param name="sender">The retained shared preview.</param><param name="error">The current conversion, read or retirement failure.</param>
     private void OnContentFailed(object? sender, Exception error)
     {
         if (!_disposed) _workflowContext?.Window.ReportFailure(nameof(ArchiveTab), error);
@@ -631,6 +632,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                 }
                 _image.Visibility = Visibility.Collapsed;
                 _image.Clear();
+                Track(_image.ChannelUpdate);
                 UiText.SetValue(_previewStatus, TextBlock.TextProperty, string.Empty);
             }
         }
@@ -742,7 +744,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             }
             else if (result.Image is { } image)
             {
-                _image.SetSource(BitmapHelper.CreateFromRgba(image.Width, image.Height, image.Rgba));
+                _image.SetSource(new DecodedImage(image.Width, image.Height, image.Rgba));
                 _image.Visibility = Visibility.Visible;
                 UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.ImageReady", image.Width, image.Height);
             }
@@ -911,6 +913,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _gallery.ThumbnailRequested -= OnThumbnailRequested;
         _previewMode.SelectionChanged -= OnPreviewModeChanged;
         _contents.Failed -= OnContentFailed;
+        _image.ChannelConversionFailed -= OnContentFailed;
         if (_localization is not null) _localization.Language.Changed -= OnDisplayLanguageChanged;
         var toolbarDisposal = Task.WhenAll(_toolbar.DisposeAsync().AsTask(), _cacheActions.DisposeAsync().AsTask());
         RetireThumbnails();

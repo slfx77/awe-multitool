@@ -170,6 +170,14 @@ Direct portable callers that omit the new optional byte limit retain their previ
 admission. This is an intentional preview-admission change; it does not change archive reader limits
 or implement a new codec. Native GUI playback and source-replacement interaction above the former
 limit still require acceptance evidence.
+
+At `972825a` / Shared `96fd21c`, portable Release passes with 14 existing warnings
+and no changed-file diagnostic. All 189 selected cases pass in
+`ArchiveMediaOmtAweTests02`, including the 10 new media/image admission cases.
+The large WAVE/unknown-media fixtures use sparse files; the latter checks delivery
+to the native admission callback, not actual Windows codec playback. Source-sized
+temporary storage remains necessary. Receipts are under canonical Shared
+`TestOutput/archive-waveform-20260914/`.
 Image previews additionally admit at most 16,777,216 pixels. OMT canvas preview and artwork inspect
 headers before allocation and require edges at most 8192 pixels, at most 64 MiB combined raw scanline
 surface plus RGBA output, and at most 256 declared palette entries. These are bounded preview

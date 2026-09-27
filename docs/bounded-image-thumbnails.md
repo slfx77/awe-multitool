@@ -92,7 +92,15 @@ interpretation (`HasSoftAlpha` remains false), PNG pixels remain unchanged and
 borrowed source ownership/cursor rules remain intact. Focused tests cover actual
 PNG output, span/stream/retained-source equivalence, canceled reads and retry.
 Shared `96fd21c` passes Release with 45 recorded warnings and no changed-file
-diagnostic; all 13 binary-reader cases pass. AWE integration checks are pending.
+diagnostic; all 13 binary-reader cases pass. AWE `972825a`, pin `96fd21c`, passes
+portable Release with 14 existing warnings and no changed-file diagnostic.
+`ArchiveMediaOmtAweTests02` passes all 189 selected cases, including OMT encoding,
+shape cancellation, larger-media admission and archive/source ownership. The
+initial 150-case pass at `502e025` exposed three new build diagnostics; `972825a`
+corrects them, including forwarding the borrowed token into shape parsing.
+Receipts `ArchiveMediaOmtAweBuild02` and `ArchiveMediaOmtAweTests02` are in the
+existing canonical output directory. Windows compilation follows image-channel
+adoption; native interaction and broader corpus/release gates remain open.
 
 ## Thumbnail policies
 

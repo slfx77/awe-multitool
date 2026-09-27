@@ -10,8 +10,10 @@ using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Models.Sources;
+using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Core.Formats.Mesh.Sources;
 
@@ -344,29 +346,23 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
     /// <summary>Gets the normalized virtual parent including its separator.</summary>
     private static string DirectoryName(string path) => path.LastIndexOf('/') is var index && index >= 0 ? path[..(index + 1)] : string.Empty;
 
-    /// <summary>Decodes one original loose image through AWE's maintained decoder and PNG writer under explicit pixel admission.</summary>
+    /// <summary>Retains loose-image interpretation while sharing cancellable PNG encoding and alpha analysis under explicit pixel admission.</summary>
     private ModelTexture FromLoose(ModelSourceItem item, string stem)
     {
         var bytes = Read(item);
         var (width, height) = DdsFile.IsDds(bytes)
             ? DdsDimensions(bytes, item.Reference.Path)
-            : OrdinaryDimensions(bytes);
+            : OrdinaryDimensions(bytes, token);
         ReservePixels(width, height);
         token.ThrowIfCancellationRequested();
         var image = LooseImageFile.Decode(bytes, item.Reference.Path, token);
         token.ThrowIfCancellationRequested();
-        var any = false;
-        var soft = false;
-        for (var offset = 3; offset < image.Rgba.Length; offset += 4)
-        {
-            if ((offset & 65535) == 3) token.ThrowIfCancellationRequested();
-            any |= image.Rgba[offset] < 255;
-            soft |= image.Rgba[offset] is > 0 and < 255;
-        }
-        var png = ImageWriter.IsPng(bytes) ? bytes : ImageWriter.WritePngToMemory(image.Width, image.Height, image.Rgba);
+        var alpha = ImageAlphaAnalyzer.Analyze(image.Rgba, token);
+        var png = ImageWriter.IsPng(bytes) ? bytes :
+            PngExporter.Encode(new DecodedImage(image.Width, image.Height, image.Rgba), token);
         token.ThrowIfCancellationRequested();
         return new ModelTexture { Name = stem, PngBytes = png, Width = image.Width, Height = image.Height,
-            HasTransparency = any, HasSoftAlpha = soft };
+            HasTransparency = alpha.HasTransparency, HasSoftAlpha = alpha.HasSoftAlpha };
     }
 
     /// <summary>Reads declared DDS dimensions without entering its pixel decoder.</summary>
@@ -376,10 +372,11 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
         return (info.Width, info.Height);
     }
 
-    /// <summary>Reads declared ordinary-image dimensions without entering its pixel decoder.</summary>
-    private static (int Width, int Height) OrdinaryDimensions(byte[] bytes)
+    /// <summary>Reads declared ordinary-image dimensions with source cancellation before pixel admission.</summary>
+    private static (int Width, int Height) OrdinaryDimensions(byte[] bytes, CancellationToken cancellationToken)
     {
-        var info = SixLabors.ImageSharp.Image.Identify(bytes);
+        using var input = new MemoryStream(bytes, writable: false);
+        var info = SixLabors.ImageSharp.Image.IdentifyAsync(input, cancellationToken).GetAwaiter().GetResult();
         return (info.Width, info.Height);
     }
 

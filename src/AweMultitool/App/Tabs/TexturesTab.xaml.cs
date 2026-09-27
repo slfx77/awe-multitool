@@ -1,4 +1,5 @@
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Playback;
 using Slfx77.Multitool.WinUI.Workflows;
@@ -82,6 +83,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         SearchToolbar.SettingsFailed += OnViewSettingsFailed;
         SearchToolbar.SearchChanged += Filter_TextChanged;
         ThumbnailCacheActions.Failed += OnThumbnailCacheFailed;
+        Preview.ChannelConversionFailed += OnImageConversionFailed;
 
         Loaded += OnLoaded;
         _constructed = true;
@@ -138,6 +140,9 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         }
 
         _disposed = true;
+        Preview.ChannelConversionFailed -= OnImageConversionFailed;
+        Preview.Clear();
+        _selectedImage = null;
         ResetTextureChecks();
         // Start each independent drain even if the other owner fails synchronously.
         _exportDisposal = _export is null ? Task.CompletedTask : StartRetirement(_export.DisposeAsync);
@@ -170,7 +175,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         // Also retire the source if an unrelated synchronous control cleanup failed first.
         RetireSource();
         var retirement = Task.WhenAll(_viewModeDisposal ?? Task.CompletedTask, _exportDisposal ?? Task.CompletedTask,
-            _containerDisposal ?? Task.CompletedTask, _sourceRetirement);
+            _containerDisposal ?? Task.CompletedTask, _sourceRetirement, Preview.ChannelUpdate);
         await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (retirement.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
         try { SearchToolbar.SettingsFailed -= OnViewSettingsFailed; }
@@ -227,6 +232,14 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     private void OnThumbnailCacheFailed(object? sender, Exception error)
     {
         if (!_disposed) Workflow.Window.ReportFailure(nameof(TexturesTab), error);
+    }
+
+    /// <summary>Reports failure of the current shared channel conversion through this pane's existing diagnostics.</summary>
+    /// <param name="sender">The retained image preview control.</param>
+    /// <param name="error">The current conversion failure; obsolete requests are suppressed by the control.</param>
+    private void OnImageConversionFailed(object? sender, Exception error)
+    {
+        if (!_disposed) _workflowContext?.Window.ReportFailure(nameof(TexturesTab), error);
     }
 
     // Every async void handler below is wrapped: an exception escaping one has no caller to observe
@@ -607,7 +620,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         // Kept as straight RGBA: the export writer wants it that way, and premultiplying is only for
         // what goes on screen.
         _selectedImage = image;
-        Preview.SetSource(BitmapHelper.CreateFromRgba(image.Width, image.Height, image.Rgba));
+        Preview.SetSource(new DecodedImage(image.Width, image.Height, image.Rgba));
         UpdateDetails(reference, image, snapshot);
     }
 

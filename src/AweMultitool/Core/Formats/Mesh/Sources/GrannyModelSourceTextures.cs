@@ -9,6 +9,7 @@ using AweMultitool.Core.Formats.Images;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Models.Sources;
 
@@ -16,7 +17,7 @@ namespace AweMultitool.Core.Formats.Mesh.Sources;
 
 /// <summary>Adapts Granny's external-art precedence to retained asset sources, including virtual/archive occurrences.</summary>
 /// <remarks>No artist-machine path is opened. Embedded precedence remains in the existing generation-specific builder.</remarks>
-internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool allowSiblingFallback, CancellationToken token)
+internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool allowSiblingFallback, CancellationToken token) : IDisposable
 {
     /// <summary>The aggregate owned encoded-image limit, separate from the original companion read cache.</summary>
     internal const int MaximumInspectedImageBytes = AseModelReadCache.MaximumCompanionBytes;
@@ -26,6 +27,8 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
     private readonly Dictionary<string, IReadOnlyList<SceneImage>> _inspections = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(AssetReference Reference, int CanvasOrdinal), SceneImage> _inspectedImages = [];
     private IReadOnlyList<CanvasRef>? _siblingCanvases;
+    private GrannySiblingTextureSource? _siblingSource;
+    private bool _disposed;
     private long _inspectedImageBytes;
     private readonly Dictionary<string, ModelTexture?> _textures = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, ModelSourceItem[]>? _looseByStem;
@@ -38,6 +41,18 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
 
     /// <summary>Uses an exact sibling canvas, then loose art, then the explicitly allowed single-texture sibling fallback.</summary>
     internal ModelTexture? Resolve(string name)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        try { return ResolveCore(name); }
+        catch (Exception failure)
+        {
+            DisposeAfterFailure(failure);
+            throw;
+        }
+    }
+
+    /// <summary>Resolves appearance while its outer scope retires any retained sibling on failure.</summary>
+    private ModelTexture? ResolveCore(string name)
     {
         token.ThrowIfCancellationRequested();
         var stem = GrannyTextureLibrary.SourceStem(name);
@@ -78,11 +93,24 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
     /// <param name="name">The source texture reference; only the existing normalized basename policy is used.</param>
     /// <returns>Owned images ordered as exact sibling canvas, loose occurrences, then permitted largest sibling canvas.</returns>
     /// <remarks>Malformed image headers remain encoded candidates with unknown metadata and an explicit diagnostic.
-    /// Alpha interpretation and decoder success remain unresolved. Cached results retain no source or stream.</remarks>
+    /// Alpha interpretation and decoder success remain unresolved. Returned images own their bytes;
+    /// the resolver keeps its sibling stream until this scope retires.</remarks>
     /// <exception cref="NotSupportedException">A name, catalog, candidate, or encoded-byte budget is exceeded.</exception>
     /// <exception cref="InvalidDataException">A matching source path or canvas name is ambiguous.</exception>
     /// <exception cref="OperationCanceledException">The read's cancellation token was canceled.</exception>
     internal IReadOnlyList<SceneImage> Inspect(string name)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        try { return InspectCore(name); }
+        catch (Exception failure)
+        {
+            DisposeAfterFailure(failure);
+            throw;
+        }
+    }
+
+    /// <summary>Collects encoded candidates while its outer scope owns sibling retirement on failure.</summary>
+    private IReadOnlyList<SceneImage> InspectCore(string name)
     {
         token.ThrowIfCancellationRequested();
         var stem = GrannyTextureLibrary.SourceStem(name);
@@ -97,6 +125,8 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
             if (sibling is not null)
             {
                 _siblingCanvases ??= ReadSiblingCanvases(sibling);
+                if (_siblingCanvases.Count > 65536)
+                    throw new NotSupportedException("Granny sibling canvas catalog exceeds 65,536 entries.");
                 for (var ordinal = 0; ordinal < _siblingCanvases.Count; ordinal++)
                 {
                     token.ThrowIfCancellationRequested();
@@ -130,11 +160,30 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
     /// <summary>Indexes the retained sibling once through the existing metadata-only canvas catalog.</summary>
     private IReadOnlyList<CanvasRef> ReadSiblingCanvases(ModelSourceItem item)
     {
-        using var input = new MemoryStream(Read(item), writable: false);
-        var canvases = CanvasCatalog.ReadLive(item.Reference.Path, input, token);
-        if (canvases.Count > 65536) throw new NotSupportedException("Granny sibling canvas catalog exceeds 65,536 entries.");
+        var source = SiblingSource(item);
+        var canvases = CanvasCatalog.ReadLive(item.Reference.Path, source.Rewind(), token);
         token.ThrowIfCancellationRequested();
         return canvases;
+    }
+
+    /// <summary>Retains one exact source stream and records the unchanged complete-companion digest once.</summary>
+    /// <remarks>The compatibility digest reads the entire sibling once with bounded working memory;
+    /// subsequent cataloging and decoding use ranges. Only unknown-length forward-only inputs need
+    /// the existing bounded whole-input fallback, whose bytes still consume the companion cache budget.</remarks>
+    private GrannySiblingTextureSource SiblingSource(ModelSourceItem item)
+    {
+        if (_siblingSource is not null) return _siblingSource;
+        var source = GrannySiblingTextureSource.Open(item,
+            checked(AseModelReadCache.MaximumCompanionBytes - (int)_retainedBytes), token);
+        _siblingSource = source;
+        _retainedBytes += source.RetainedBytes;
+        NativeStates.Add(new SceneNativeState(new(SceneElementKind.Document), "awt.granny.companion", 1,
+            new JsonObject { ["path"] = item.Reference.Path, ["sourceId"] = item.Reference.SourceId,
+                ["occurrence"] = item.Reference.OccurrenceId, ["length"] = source.Length,
+                ["sha256"] = source.Sha256,
+                ["retention"] = "Original consumed companion identity and digest; image interpretation uses the existing Granny appearance rules." }.ToJsonString(),
+            new SceneSourceLocation(item.Reference.ToString(), assetReference: item.Reference)));
+        return source;
     }
 
     /// <summary>Owns one loose occurrence without converting its bytes or asserting decoded opacity.</summary>
@@ -165,7 +214,16 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
         RequireImageSlot();
         var canvas = _siblingCanvases![ordinal];
         RequireImageBytes(canvas.Length);
-        var payload = Read(item).AsSpan(canvas.Offset, canvas.Length);
+        var reader = new BorrowedBinaryReader(SiblingSource(item).Rewind(), token).Slice(canvas.Offset, canvas.Length);
+        var payload = new byte[canvas.Length];
+        for (var offset = 0; offset < payload.Length;)
+        {
+            token.ThrowIfCancellationRequested();
+            var count = Math.Min(65536, payload.Length - offset);
+            reader.Read(offset, payload.AsSpan(offset, count));
+            offset += count;
+        }
+        token.ThrowIfCancellationRequested();
         var metadata = GrannyEncodedImageMetadata.Canvas(payload, canvas.Info);
         return RetainImage(key, canvas.Name, metadata, payload,
             new SceneSourceLocation(item.Reference.ToString(),
@@ -328,17 +386,27 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
     /// <summary>Retains the existing exact-canvas and optional largest-canvas interpretation on a borrowed source occurrence.</summary>
     private ModelTexture? FromContainer(ModelSourceItem item, string stem, bool fallback)
     {
-        var bytes = Read(item);
-        using var input = new MemoryStream(bytes, writable: false);
-        var canvases = CanvasCatalog.ReadLive(item.Reference.Path, input, token);
-        var matches = canvases.Where(canvas => canvas.Name.Equals(stem, StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (matches.Length > 1) throw new InvalidDataException($"Texture canvas '{stem}' is ambiguous in {item.Reference}.");
-        var selected = matches.FirstOrDefault() ?? (fallback ? canvases.OrderByDescending(canvas => canvas.Length).FirstOrDefault() : null);
+        _siblingCanvases ??= ReadSiblingCanvases(item);
+        CanvasRef? exact = null;
+        CanvasRef? largest = null;
+        foreach (var canvas in _siblingCanvases)
+        {
+            token.ThrowIfCancellationRequested();
+            if (canvas.Name.Equals(stem, StringComparison.OrdinalIgnoreCase))
+            {
+                if (exact is not null) throw new InvalidDataException($"Texture canvas '{stem}' is ambiguous in {item.Reference}.");
+                exact = canvas;
+            }
+            if (largest is null || canvas.Length > largest.Length) largest = canvas;
+        }
+        var selected = exact ?? (fallback ? largest : null);
         if (selected is null) return null;
+        if (selected.Length > AseModelReadCache.MaximumCompanionBytes)
+            throw new NotSupportedException("Granny external canvas exceeds the 128 MiB encoded-leaf budget.");
         if (selected.Info is { } info) ReservePixels(info.Width, info.Height);
         else throw new InvalidDataException($"Texture canvas '{selected.Name}' has no valid dimensions.");
-        using var payload = new MemoryStream(bytes, selected.Offset, selected.Length, writable: false);
-        var encoded = OmtTextureSource.Encode(payload, selected.Name, token);
+        var payload = new BorrowedBinaryReader(SiblingSource(item).Rewind(), token).Slice(selected.Offset, selected.Length);
+        var encoded = OmtTextureSource.Encode(payload, selected.Name);
         token.ThrowIfCancellationRequested();
         return CanvasTexture.From(encoded, selected.Name, selected.ChunkId);
     }
@@ -368,6 +436,21 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
                 ["retention"] = "Original consumed companion identity and digest; image interpretation uses the existing Granny appearance rules." }.ToJsonString(),
             new SceneSourceLocation(item.Reference.ToString(), assetReference: item.Reference)));
         return bytes;
+    }
+
+    /// <summary>Retires the sibling stream and any prepared file after synchronous companion work ends.</summary>
+    /// <remarks>Owned output, native provenance and diagnostics remain available after retirement.</remarks>
+    public void Dispose()
+    {
+        _disposed = true;
+        _siblingSource?.Dispose();
+    }
+
+    /// <summary>Retires owned input on failed admission, hashing, decoding or cancellation without hiding cleanup failures.</summary>
+    private void DisposeAfterFailure(Exception failure)
+    {
+        try { Dispose(); }
+        catch (Exception cleanupFailure) { throw new AggregateException(failure, cleanupFailure); }
     }
 
     /// <summary>Bounds unresolved companion and precedence reporting rather than silently dropping findings.</summary>

@@ -55,7 +55,7 @@ public sealed class Gr2ModelSourceReader : IModelSourceReader, IModelSourceForma
         var clips = own || animation is not null ? Gr2AnimationReader.Read(animation ?? source) : null;
         if (clips is { Count: 0 }) throw new InvalidDataException("The selected Granny 2 source contains no supported animation clips.");
         cancellationToken.ThrowIfCancellationRequested();
-        var textures = new GrannyModelSourceTextures(context, allowSiblingFallback: false, cancellationToken);
+        using var textures = new GrannyModelSourceTextures(context, allowSiblingFallback: false, cancellationToken);
         var name = Path.GetFileNameWithoutExtension(item.Reference.Path);
         var document = context.Purpose == ModelReadPurpose.Inspection
             ? Gr2ModelAppearanceBuilder.Inspect(source, name, textures.Inspect, clips,

@@ -58,7 +58,7 @@ public sealed class GrnModelSourceReader : IModelSourceReader, IModelSourceForma
         cancellationToken.ThrowIfCancellationRequested();
         var singleTexture = source.Body is { } body && GrnModelBuilder.TryReadModelTables(body,
             body.OfCode(0x0506).Count(), out var tables, cancellationToken) && tables.Textures.Length <= 1;
-        var textures = new GrannyModelSourceTextures(context, singleTexture, cancellationToken);
+        using var textures = new GrannyModelSourceTextures(context, singleTexture, cancellationToken);
         var name = Path.GetFileNameWithoutExtension(item.Reference.Path);
         ModelDocument? document;
         if (context.Purpose == ModelReadPurpose.Inspection)

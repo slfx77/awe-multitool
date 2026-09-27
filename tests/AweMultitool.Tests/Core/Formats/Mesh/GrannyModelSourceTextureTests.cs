@@ -32,7 +32,7 @@ public sealed class GrannyModelSourceTextureTests
             if (includeDirectPng || path != "png/art.png") source.Add(path, png);
         using var input = new MemoryStream();
         await using var cache = new AseModelReadCache();
-        var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
+        using var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
             TestContext.Current.CancellationToken);
         Assert.NotNull(textures.Resolve("C:\\artist\\art.bmp"));
         Assert.Equal(includeDirectPng ? "png/art.png" : "art.png", Assert.Single(source.Opened).Path);
@@ -55,7 +55,7 @@ public sealed class GrannyModelSourceTextureTests
         source.Add("png/face.png", png);
         using var input = new MemoryStream();
         await using var cache = new AseModelReadCache();
-        var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
+        using var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
             TestContext.Current.CancellationToken);
 
         Assert.Null(textures.Resolve("missing.bmp"));
@@ -87,7 +87,7 @@ public sealed class GrannyModelSourceTextureTests
         source.Add("png/other.png", png);
         using var input = new MemoryStream();
         await using var cache = new AseModelReadCache();
-        var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
+        using var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
             TestContext.Current.CancellationToken);
 
         Assert.NotNull(textures.Resolve("art.bmp"));
@@ -109,7 +109,7 @@ public sealed class GrannyModelSourceTextureTests
         source.Add("png/conflict.png", png, "second");
         using var input = new MemoryStream();
         await using var cache = new AseModelReadCache();
-        var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
+        using var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
             TestContext.Current.CancellationToken);
 
         Assert.NotNull(textures.Resolve("other.bmp"));
@@ -128,7 +128,7 @@ public sealed class GrannyModelSourceTextureTests
         for (var index = 0; index < 257; index++) source.Add($"art{index}/crowded.png", []);
         using var input = new MemoryStream();
         await using var cache = new AseModelReadCache();
-        var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
+        using var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
             TestContext.Current.CancellationToken);
 
         Assert.NotNull(textures.Resolve("other.bmp"));

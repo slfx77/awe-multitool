@@ -25,7 +25,7 @@ public sealed class GrannyEncodedCompanionTests
         var other = source.Add("art.png", fallback, "archive:19");
         using var input = new MemoryStream();
         await using var cache = new AseModelReadCache();
-        var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
+        using var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
             TestContext.Current.CancellationToken);
 
         var candidates = textures.Inspect("C:\\artist\\art.bmp");
@@ -60,7 +60,7 @@ public sealed class GrannyEncodedCompanionTests
         source.Add("art.png", original, "opaque-entry");
         using var input = new MemoryStream();
         await using var cache = new AseModelReadCache();
-        var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
+        using var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
             TestContext.Current.CancellationToken);
 
         var image = Assert.Single(textures.Inspect("art.bmp"));
@@ -86,7 +86,7 @@ public sealed class GrannyEncodedCompanionTests
         var alternate = source.Add("other.png", DdsHeader(), "bundle:29");
         using var input = new MemoryStream();
         await using var cache = new AseModelReadCache();
-        var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), true,
+        using var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), true,
             TestContext.Current.CancellationToken);
 
         var exact = textures.Inspect("artwork.bmp");
@@ -124,7 +124,7 @@ public sealed class GrannyEncodedCompanionTests
         source.Add("models/body.omt", CanvasContainer(("artwork", fixture.Payload), ("unrelated", new byte[128])));
         using var input = new MemoryStream();
         await using var cache = new AseModelReadCache();
-        var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), true,
+        using var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), true,
             TestContext.Current.CancellationToken);
 
         var image = Assert.Single(textures.Inspect("artwork.bmp"));
@@ -142,7 +142,7 @@ public sealed class GrannyEncodedCompanionTests
         source.Add("models/body.omt", OmtNativePreviewAdmissionTests.Container(malformed));
         using var input = new MemoryStream();
         await using var cache = new AseModelReadCache();
-        var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
+        using var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
             TestContext.Current.CancellationToken);
 
         var image = Assert.Single(textures.Inspect("artwork.bmp"));
@@ -162,7 +162,7 @@ public sealed class GrannyEncodedCompanionTests
         source.Add("art.png", DdsHeader(), "second");
         using var input = new MemoryStream();
         await using var cache = new AseModelReadCache();
-        var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
+        using var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
             TestContext.Current.CancellationToken);
 
         var missing = textures.Inspect("missing.bmp");
@@ -182,7 +182,7 @@ public sealed class GrannyEncodedCompanionTests
         for (var index = 0; index < 257; index++) source.Add($"folder{index}/art.png", []);
         using var input = new MemoryStream();
         await using var cache = new AseModelReadCache();
-        var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
+        using var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
             TestContext.Current.CancellationToken);
 
         Assert.Throws<NotSupportedException>(() => textures.Inspect("art.bmp"));
@@ -201,7 +201,7 @@ public sealed class GrannyEncodedCompanionTests
         source.Add("extra.dds", header);
         using var input = new MemoryStream();
         await using var cache = new AseModelReadCache();
-        var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
+        using var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false,
             TestContext.Current.CancellationToken);
 
         for (var group = 0; group < GrannyModelSourceTextures.MaximumInspectedImages / 256; group++)
@@ -222,7 +222,7 @@ public sealed class GrannyEncodedCompanionTests
         using var input = new MemoryStream();
         await using var cache = new AseModelReadCache();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false, cancellation.Token);
+        using var textures = new GrannyModelSourceTextures(new ModelReadContext(model, input, cache), false, cancellation.Token);
         Assert.Single(textures.Inspect("art.bmp"));
         await cancellation.CancelAsync();
         Assert.Throws<OperationCanceledException>(() => textures.Inspect("art.bmp"));

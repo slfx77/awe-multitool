@@ -144,7 +144,7 @@ public sealed class GameTextureLibrary
     ///     Resolves a bare <c>*BITMAP</c> reference. Only meaningful for meshes no class claims.
     /// </summary>
     /// <param name="bitmapReference">The source bitmap name or path.</param>
-    /// <param name="cancellationToken">Cancels discovery and checks around synchronous loose-image decoding.</param>
+    /// <param name="cancellationToken">Cancels discovery, loose-image decoding and PNG preparation.</param>
     public ModelTexture? Resolve(string? bitmapReference, CancellationToken cancellationToken = default)
     {
         CheckCancellation(cancellationToken);
@@ -178,7 +178,7 @@ public sealed class GameTextureLibrary
 
     /// <summary>Decodes the same first loose candidate without swallowing cancellation.</summary>
     /// <param name="stem">The lookup stem.</param>
-    /// <param name="cancellationToken">Cancels enumeration and checks around existing synchronous image decoding.</param>
+    /// <param name="cancellationToken">Cancels enumeration, source reads, image decoding and PNG preparation.</param>
     /// <returns>Decoded texture pixels or null for an absent/unreadable candidate.</returns>
     private ModelTexture? LoadLoose(string stem, CancellationToken cancellationToken)
     {
@@ -194,7 +194,7 @@ public sealed class GameTextureLibrary
             // Transparency is read rather than assumed. Every loose texture in the first game turns
             // out to be fully opaque, and marking one transparent costs it alpha testing, which
             // cannot anti-alias and leaves jagged edges wherever a mesh overlaps itself.
-            var texture = CanvasTexture.From(LooseImageFile.Encode(path, _content), stem);
+            var texture = CanvasTexture.From(LooseImageFile.Encode(path, _content, cancellationToken), stem);
             CheckCancellation(cancellationToken);
             return texture;
         }

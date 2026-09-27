@@ -39,9 +39,18 @@ public sealed class LooseTextureSource : ITextureSource
         return LooseImageFile.Decode(reference.SourcePath, cancellationToken);
     }
 
-    public EncodedTexture Encode(CanvasRef reference)
+    /// <summary>Prepares model artwork, preserving the original bytes of PNG input.</summary>
+    /// <param name="reference">The original loose-image occurrence.</param>
+    /// <returns>PNG artwork and measured alpha facts.</returns>
+    public EncodedTexture Encode(CanvasRef reference) => Encode(reference, CancellationToken.None);
+
+    /// <summary>Prepares artwork through shared PNG processing with cancellable loose-file reads.</summary>
+    /// <param name="reference">The original loose-image occurrence.</param>
+    /// <param name="cancellationToken">Cancels reads, decoding, PNG normalization and alpha analysis.</param>
+    /// <returns>PNG artwork with full dimensions and measured alpha facts.</returns>
+    public EncodedTexture Encode(CanvasRef reference, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(reference);
-        return LooseImageFile.Encode(reference.SourcePath);
+        return LooseImageFile.Encode(reference.SourcePath, null, cancellationToken);
     }
 }

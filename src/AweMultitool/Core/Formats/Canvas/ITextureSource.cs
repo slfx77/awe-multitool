@@ -13,7 +13,7 @@ namespace AweMultitool.Core.Formats.Canvas;
 ///         this line is written once.
 ///     </para>
 ///     <para>
-///         <see cref="Encode" /> sits beside <see cref="Decode(CanvasRef)" /> rather than on top of it, so that a loose
+///         <see cref="Encode(CanvasRef)" /> sits beside <see cref="Decode(CanvasRef)" /> rather than on top of it, so that a loose
 ///         PNG is never decoded and re-encoded on its way into a glTF. Neither is expressed in terms of the
 ///         other: each store takes its own cheapest route to each answer.
 ///     </para>
@@ -31,6 +31,12 @@ public interface ITextureSource
 
     /// <summary>Produces PNG bytes, re-encoding only when the store does not already hold one.</summary>
     EncodedTexture Encode(CanvasRef reference);
+
+    /// <summary>Prepares PNG artwork with cancellation during source reads and supported image processing.</summary>
+    /// <param name="reference">The original image occurrence.</param>
+    /// <param name="cancellationToken">Cancels preparation without publishing an obsolete result.</param>
+    /// <returns>Owned PNG bytes and measured image facts.</returns>
+    EncodedTexture Encode(CanvasRef reference, CancellationToken cancellationToken);
 
     /// <summary>Whether this source can answer for <paramref name="reference" />.</summary>
     bool Owns(CanvasRef reference);

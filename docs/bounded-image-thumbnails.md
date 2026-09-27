@@ -41,6 +41,26 @@ byte/path overload compatibility assertion remains, with one narrowly scoped
 analyzer suppression. Builds reuse existing restore assets and the default
 4 GiB admission gate; no new native interaction or release acceptance is claimed.
 
+## Cancellable model-texture preparation
+
+Loose model-texture PNG preparation now forwards cancellation through the same
+`ITextureSource.Encode` seam for loose and container inputs. ASE and Granny
+material resolvers pass their request token into the loose adapter. Source reads
+use Shared's existing 64 KiB read loop and record the same bytes in the existing
+fingerprint transcript before interpretation. The returned model image still
+owns its complete encoded PNG; this does not claim streaming model-image output.
+
+Shared `PngExporter` owns cancellable normalization, preserving exact input PNG
+bytes and the existing multi-frame and metadata behavior for other formats.
+`ImageAlphaAnalyzer` owns the RGBA and encoded-image scans used for opaque,
+cutout and soft-alpha facts. These facts describe the root frame, as before;
+full animation decoding remains distinct from the static first-frame API.
+AWE's DDS parser remains application-owned and its decoded pixels use the same
+shared alpha analysis and PNG exporter. The two former local alpha scans are
+removed. This preparation change does not change renderer blend policy.
+
+Validation of this component is pending.
+
 ## Thumbnail policies
 
 Textures and Archive use Shared `ImageThumbnailDecoder` for ordinary-image

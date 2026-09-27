@@ -175,43 +175,55 @@ public static class LooseImageFile
     /// <summary>PNG bytes, passed through untouched when the file already is one.</summary>
     /// <param name="path">The source image whose exact bytes are decoded.</param>
     /// <param name="content">Optional same-read fingerprint, borrowed without retention.</param>
-    public static EncodedTexture Encode(string path, SourceReadFingerprint? content = null)
+    public static EncodedTexture Encode(string path, SourceReadFingerprint? content = null) =>
+        Encode(path, content, CancellationToken.None);
+
+    /// <summary>Prepares model artwork with cancellable reads, PNG normalization and pixel-alpha analysis.</summary>
+    /// <param name="path">The source image, sniffed by content and opened once.</param>
+    /// <param name="content">Optional same-read fingerprint retained by the caller.</param>
+    /// <param name="cancellationToken">Cancels before opening, between reads and during image processing.</param>
+    /// <returns>Original PNG bytes or normalized PNG with full dimensions and first-frame alpha facts.</returns>
+    /// <remarks>Encoded bytes are retained because the model image result owns its complete PNG. Existing
+    /// multi-frame normalization and PNG metadata passthrough are preserved; thumbnail policy is not applied.</remarks>
+    /// <exception cref="OperationCanceledException">The request or fingerprint lifetime is canceled.</exception>
+    public static EncodedTexture Encode(string path, SourceReadFingerprint? content,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(path);
-        var name = Path.GetFileName(path);
-        var bytes = SourceFileRead.ReadAllBytes(path, content);
+        cancellationToken.ThrowIfCancellationRequested();
+        var bytes = SourceFileRead.ReadAllBytes(path, Array.MaxLength, content, cancellationToken);
+        var result = EncodeBytes(bytes, Path.GetFileName(path), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        content?.ThrowIfCancellationRequested();
+        return result;
+    }
 
-        if (ImageWriter.IsPng(bytes))
-        {
-            var identified = Image.Identify(bytes);
-
-            // A PNG whose header rules out alpha needs no decode at all, which is every one of the
-            // 128 loose textures the first game ships.
-            if (!ImageWriter.PngDeclaresAlpha(bytes))
-            {
-                return new EncodedTexture(bytes, identified.Width, identified.Height, false, false);
-            }
-
-            var (any, soft) = MeasureAlpha(bytes);
-            return new EncodedTexture(bytes, identified.Width, identified.Height, any, soft);
-        }
-
+    /// <summary>Retains DDS interpretation and delegates ordinary normalization and alpha facts to Shared.</summary>
+    /// <param name="bytes">Encoded source bytes borrowed without mutation.</param>
+    /// <param name="name">The source label used in DDS diagnostics.</param>
+    /// <param name="token">Cancels metadata, decoding, normalization and alpha analysis.</param>
+    /// <returns>PNG artwork with original dimensions and measured root-frame transparency.</returns>
+    private static EncodedTexture EncodeBytes(byte[] bytes, string name, CancellationToken token)
+    {
+        using var source = new MemoryStream(bytes, writable: false);
         if (DdsFile.IsDds(bytes))
         {
-            var surface = DdsFile.Parse(bytes, name);
-
-            // Measured on the decoded pixels, which are already in hand — passing them to the
-            // encoded-bytes overload would hand raw RGBA to an image decoder.
-            var (any, soft) = MeasureDecodedAlpha(surface.Rgba);
+            var surface = DdsFile.Parse(source, name, token);
+            var alpha = ImageAlphaAnalyzer.Analyze(surface.Rgba, token);
             return new EncodedTexture(
-                ImageWriter.WritePngToMemory(surface.Width, surface.Height, surface.Rgba),
-                surface.Width, surface.Height, any, soft);
+                PngExporter.Encode(new Slfx77.Multitool.Core.Media.DecodedImage(
+                    surface.Width, surface.Height, surface.Rgba), token),
+                surface.Width, surface.Height, alpha.HasTransparency, alpha.HasSoftAlpha);
         }
 
-        var png = ImageWriter.EnsurePng(bytes);
-        var source = Image.Identify(bytes);
-        var measured = MeasureAlpha(png);
-        return new EncodedTexture(png, source.Width, source.Height, measured.Any, measured.Soft);
+        var info = Image.IdentifyAsync(source, token).GetAwaiter().GetResult();
+        token.ThrowIfCancellationRequested();
+        if (ImageWriter.IsPng(bytes) && !ImageWriter.PngDeclaresAlpha(bytes))
+            return new EncodedTexture(bytes, info.Width, info.Height, false, false);
+
+        var png = PngExporter.EnsurePng(bytes, token);
+        var facts = ImageAlphaAnalyzer.AnalyzeEncoded(png, token);
+        return new EncodedTexture(png, info.Width, info.Height, facts.HasTransparency, facts.HasSoftAlpha);
     }
 
     /// <summary>
@@ -233,55 +245,4 @@ public static class LooseImageFile
                    or ArgumentException or OverflowException or IndexOutOfRangeException;
     }
 
-    /// <summary>One pass answering both alpha questions at once.</summary>
-    private static (bool Any, bool Soft) MeasureAlpha(byte[] encoded)
-    {
-        using var image = Image.Load<Rgba32>(encoded);
-        var any = false;
-        var soft = false;
-
-        image.ProcessPixelRows(accessor =>
-        {
-            for (var y = 0; y < accessor.Height && !soft; y++)
-            {
-                foreach (ref var pixel in accessor.GetRowSpan(y))
-                {
-                    if (pixel.A == 255)
-                    {
-                        continue;
-                    }
-
-                    any = true;
-                    if (pixel.A != 0)
-                    {
-                        soft = true;
-                        break;
-                    }
-                }
-            }
-        });
-
-        return (any, soft);
-    }
-
-    /// <summary>The same measurement over decoded pixels already in hand.</summary>
-    private static (bool Any, bool Soft) MeasureDecodedAlpha(ReadOnlySpan<byte> rgba)
-    {
-        var any = false;
-        for (var i = 3; i < rgba.Length; i += 4)
-        {
-            if (rgba[i] == 255)
-            {
-                continue;
-            }
-
-            any = true;
-            if (rgba[i] != 0)
-            {
-                return (true, true);
-            }
-        }
-
-        return (any, false);
-    }
 }

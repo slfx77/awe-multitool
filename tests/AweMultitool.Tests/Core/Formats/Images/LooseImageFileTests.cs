@@ -22,7 +22,7 @@ public sealed class LooseImageFileTests
             Assert.Equal(TransparencyKind.AlphaChannel, info.Transparency);
             Assert.True(info.HasTransparency);
             Assert.Equal(alpha, LooseImageFile.Decode(path).Rgba[3]);
-            Assert.Equal(alpha != byte.MaxValue, LooseImageFile.Encode(path).HasTransparency);
+            Assert.Equal(alpha != byte.MaxValue, LooseImageFile.Encode(path, null, TestContext.Current.CancellationToken).HasTransparency);
         });
     }
 
@@ -53,7 +53,7 @@ public sealed class LooseImageFileTests
             Assert.True(info.HasTransparency);
             Assert.Equal(TransparencyKind.AlphaChannel, info.Transparency);
             Assert.Equal(alpha, LooseImageFile.Decode(path).Rgba[3]);
-            Assert.Equal(alpha != byte.MaxValue, LooseImageFile.Encode(path).HasTransparency);
+            Assert.Equal(alpha != byte.MaxValue, LooseImageFile.Encode(path, null, TestContext.Current.CancellationToken).HasTransparency);
         });
     }
 
@@ -105,7 +105,7 @@ public sealed class LooseImageFileTests
             Assert.Equal(expected, info.Transparency);
             Assert.Equal(expected != TransparencyKind.None, info.HasTransparency);
             Assert.Equal(255, LooseImageFile.Decode(path).Rgba[3]);
-            Assert.False(LooseImageFile.Encode(path).HasTransparency);
+            Assert.False(LooseImageFile.Encode(path, null, TestContext.Current.CancellationToken).HasTransparency);
         });
     }
 

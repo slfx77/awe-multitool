@@ -92,7 +92,7 @@ public sealed class GrannyTextureLibrary
 
                 try
                 {
-                    var texture = CanvasTexture.From(LooseImageFile.Encode(loosePath, _content), stem);
+                    var texture = CanvasTexture.From(LooseImageFile.Encode(loosePath, _content, cancellationToken), stem);
                     CheckCancellation(cancellationToken);
                     return texture;
                 }

@@ -50,9 +50,7 @@ public sealed class TextureSourceCache : ITextureSource, IDisposable, IAsyncDisp
     {
         cancellationToken.ThrowIfCancellationRequested();
         var source = SourceFor(reference);
-        var encoded = source is OmtTextureSource container
-            ? container.Encode(reference, cancellationToken)
-            : source.Encode(reference);
+        var encoded = source.Encode(reference, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return encoded;
     }

@@ -175,7 +175,7 @@ public sealed class CanvasCatalogTests(TestPaths paths)
         foreach (var item in loose.Live)
         {
             var original = File.ReadAllBytes(item.SourcePath);
-            if (LooseTextureSource.Instance.Encode(item).Png.AsSpan().SequenceEqual(original))
+            if (LooseTextureSource.Instance.Encode(item, TestContext.Current.CancellationToken).Png.AsSpan().SequenceEqual(original))
             {
                 passedThrough++;
             }

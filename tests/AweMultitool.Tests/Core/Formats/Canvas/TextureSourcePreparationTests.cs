@@ -29,7 +29,7 @@ public sealed class TextureSourcePreparationTests : IDisposable
         File.Move(source.Path, retiredPath);
         await File.WriteAllBytesAsync(source.Path, Container((416, Canvas(0x99), true)), TestContext.Current.CancellationToken);
 
-        var image = prepared.Source.Decode(item);
+        var image = prepared.Source.Decode(item, TestContext.Current.CancellationToken);
 
         Assert.Equal(0x42, image.Rgba[0]);
         Assert.Equal(192, Assert.Single(Assert.IsType<OmtTextureSource>(prepared.Source)
@@ -53,7 +53,7 @@ public sealed class TextureSourcePreparationTests : IDisposable
         Assert.Equal([200, 32], recovered.Items.Select(item => item.Offset));
         Assert.Equal([CanvasOrigin.LiveChunk, CanvasOrigin.Recovered], recovered.Items.Select(item => item.Origin));
         Assert.All(recovered.Items, item => Assert.False(item.IsDuplicateOfLiveChunk));
-        Assert.Equal(0x11, recovered.Source.Decode(recovered.Items[1]).Rgba[0]);
+        Assert.Equal(0x11, recovered.Source.Decode(recovered.Items[1], TestContext.Current.CancellationToken).Rgba[0]);
     }
 
     /// <summary>Unsupported mixed-asset recovery failures propagate and close the partially prepared input.</summary>
@@ -122,7 +122,7 @@ public sealed class TextureSourcePreparationTests : IDisposable
         Assert.Same(current, adopted);
         AssertRetired(stale);
         AssertExclusiveAccess(staleSource.Path);
-        Assert.Equal(0x22, current.Source.Decode(Assert.Single(current.Items)).Rgba[0]);
+        Assert.Equal(0x22, current.Source.Decode(Assert.Single(current.Items), TestContext.Current.CancellationToken).Rgba[0]);
     }
 
     /// <summary>A factory completing successfully after cancellation cannot transfer its still-open input to the view.</summary>

@@ -28,7 +28,7 @@ public sealed class LooseImageThumbnailProducerTests
         };
         using var fixture = new LooseImageThumbnailFixture(payload);
         var source = LooseTextureSource.Instance;
-        var expected = CanvasThumbnailer.Fit(source.Decode(fixture.Reference), cellPixels, cancellationToken: TestContext.Current.CancellationToken);
+        var expected = CanvasThumbnailer.Fit(source.Decode(fixture.Reference, TestContext.Current.CancellationToken), cellPixels, cancellationToken: TestContext.Current.CancellationToken);
         var token = TestContext.Current.CancellationToken;
         var first = new LooseImageThumbnailProducer(source, new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory))
             .Produce(fixture.Reference, cellPixels, token);
@@ -160,7 +160,7 @@ public sealed class LooseImageThumbnailProducerTests
         Assert.Equal(1, decodes);
         Assert.Equal(original, first.Pixels.ToArray());
         Assert.Equal(original, regenerated.Pixels.ToArray());
-        Assert.Equal(LooseImageFile.Decode(fixture.SourcePath).Rgba, original);
+        Assert.Equal(LooseImageFile.Decode(fixture.SourcePath, TestContext.Current.CancellationToken).Rgba, original);
     }
 
     /// <summary>Unavailable or deliberately disabled persistence leaves the original image decoder usable.</summary>
@@ -179,7 +179,7 @@ public sealed class LooseImageThumbnailProducerTests
         }
         var result = new LooseImageThumbnailProducer(LooseTextureSource.Instance, cache)
             .Produce(fixture.Reference, 1, TestContext.Current.CancellationToken);
-        var expected = CanvasThumbnailer.Fit(LooseImageFile.Decode(fixture.SourcePath), 1, cancellationToken: TestContext.Current.CancellationToken);
+        var expected = CanvasThumbnailer.Fit(LooseImageFile.Decode(fixture.SourcePath, TestContext.Current.CancellationToken), 1, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(expected.Rgba, result.Pixels.ToArray());
         Assert.False(Directory.Exists(fixture.CacheDirectory));

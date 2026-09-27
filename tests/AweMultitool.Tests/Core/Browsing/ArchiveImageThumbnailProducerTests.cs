@@ -72,7 +72,7 @@ public sealed class ArchiveImageThumbnailProducerTests
         using var fixture = new CabinetFixture(("image.png", payload, false));
         var directory = Path.Combine(fixture.Root, "cache");
         var token = TestContext.Current.CancellationToken;
-        var expected = CanvasThumbnailer.Fit(LooseImageFile.Decode(payload), cellPixels, cancellationToken: TestContext.Current.CancellationToken);
+        var expected = CanvasThumbnailer.Fit(LooseImageFile.Decode(payload, "image", TestContext.Current.CancellationToken), cellPixels, cancellationToken: TestContext.Current.CancellationToken);
         await using (var source = new InstallShieldAssetSource(fixture.Header))
         {
             var first = new ArchiveImageThumbnailProducer(source, new ApplicationThumbnailCache("AweMultitool", directory))

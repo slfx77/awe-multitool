@@ -9,7 +9,7 @@ namespace AweMultitool.Tests.Core.Formats.Images;
 /// <summary>Checks file-stream image decoding against the existing byte decoder without relying on filename extensions.</summary>
 public sealed class LooseImageStreamTests
 {
-    /// <summary>Preserves BMP and JPEG metadata and decoded pixels under misleading suffixes, releasing every file cursor.</summary>
+    /// <summary>Preserves BMP and JPEG pixels through the legacy byte and file overloads, releasing every file cursor.</summary>
     /// <param name="jpeg">Whether to use a JPEG under a DDS suffix or a BMP under a generation-three image suffix.</param>
     [Theory]
     [InlineData(false)]
@@ -18,7 +18,9 @@ public sealed class LooseImageStreamTests
     {
         var payload = jpeg ? CreateJpeg() : CabinetThumbnailImages.Bmp(31);
         var name = jpeg ? "texture.dds" : "texture.sbg";
+#pragma warning disable xUnit1051 // This compatibility regression intentionally exercises the legacy overload without a token.
         var expected = LooseImageFile.Decode(payload, name);
+#pragma warning restore xUnit1051
         WithFile(payload, name, path =>
         {
             var info = Assert.IsType<CanvasInfo>(LooseImageFile.Identify(path));
@@ -39,14 +41,14 @@ public sealed class LooseImageStreamTests
     public void MalformedFilePreservesBufferedFailureAndReleasesItsStream()
     {
         var payload = CabinetThumbnailImages.Bmp()[..30];
-        var expectedFailure = Record.Exception(() => LooseImageFile.Decode(payload, "truncated.png"));
+        var expectedFailure = Record.Exception(() => LooseImageFile.Decode(payload, "truncated.png", TestContext.Current.CancellationToken));
         Assert.NotNull(expectedFailure);
         WithFile(payload, "truncated.png", path =>
         {
             Assert.Null(LooseImageFile.Identify(path));
             AssertFileRetainedAndUnlocked(path, payload);
 
-            var actualFailure = Record.Exception(() => LooseImageFile.Decode(path));
+            var actualFailure = Record.Exception(() => LooseImageFile.Decode(path, TestContext.Current.CancellationToken));
 
             Assert.Equal(expectedFailure.GetType(), actualFailure?.GetType());
             AssertFileRetainedAndUnlocked(path, payload);

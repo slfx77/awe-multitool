@@ -240,11 +240,11 @@ public sealed class DdsStreamingTests
     public void LooseFileDecodeFailureReleasesCursor()
     {
         var bytes = CabinetThumbnailImages.Dds()[..130];
-        var expected = Record.Exception(() => LooseImageFile.Decode(bytes, "surface.png"));
+        var expected = Record.Exception(() => LooseImageFile.Decode(bytes, "surface.png", TestContext.Current.CancellationToken));
         Assert.NotNull(expected);
         WithFile(bytes, path =>
         {
-            var actual = Record.Exception(() => LooseImageFile.Decode(path));
+            var actual = Record.Exception(() => LooseImageFile.Decode(path, TestContext.Current.CancellationToken));
             Assert.Equal(expected.GetType(), actual?.GetType());
         });
     }

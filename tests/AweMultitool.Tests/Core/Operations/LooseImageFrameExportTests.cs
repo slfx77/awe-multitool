@@ -41,7 +41,7 @@ public sealed class LooseImageFrameExportTests
             destination = Path.Combine(output, "loose", "ui", "portrait.png");
         }
 
-        using (var exported = Image.Load<Rgba32>(destination))
+        using (var exported = await Image.LoadAsync<Rgba32>(destination, TestContext.Current.CancellationToken))
         {
             Assert.Equal((1, 1, 1), (exported.Width, exported.Height, exported.Frames.Count));
             Assert.Equal(new Rgba32(255, 0, 0, 255), exported[0, 0]);

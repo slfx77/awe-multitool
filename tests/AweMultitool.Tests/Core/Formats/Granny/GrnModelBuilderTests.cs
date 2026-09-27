@@ -222,7 +222,7 @@ public sealed class GrnModelBuilderTests
         Assert.True(texture.HasTransparency);
         Assert.True(texture.HasSoftAlpha);
 
-        var decoded = LooseImageFile.Decode(texture.PngBytes, "corners.png");
+        var decoded = LooseImageFile.Decode(texture.PngBytes, "corners.png", TestContext.Current.CancellationToken);
         Assert.Equal(2, decoded.Width);
         Assert.Equal(2, decoded.Height);
         Assert.Equal(rgba, decoded.Rgba);

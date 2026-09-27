@@ -22,7 +22,24 @@ passthrough keep their separate existing behavior.
 
 The integration tests exercise actual path, byte, interface/cache and export
 routes, including malformed later animation frames, full-size images wider than
-thumbnail policy, cancellation and exact PNG output. Validation is pending.
+thumbnail policy, cancellation and exact PNG output.
+
+Shared runtime `d78cacb`; AWE runtime `caaf214`, tested checkpoint `88bae11`,
+exact Shared pin `d78cacb`. `ImageFrameSharedBuild01` passes with 102 existing
+warnings and no changed-file diagnostic; `ImageFrameSharedTests01` passes all
+29 decoder cases. Final `ImageFrameAweBuild02` passes portable Release with
+14 existing warnings and no changed-file diagnostic. `ImageFrameAweTests02`
+passes all 222 selected image, thumbnail, texture export, scene-map and Granny
+reader/builder cases. `ImageFrameAweGui01` passes Windows GUI Release with
+zero warnings/errors; compiled, not launched. These receipts are beside the
+previous runs in canonical Shared `TestOutput/archive-waveform-20260914/`.
+
+The first AWE run passed 202 selected cases. Its new cancellation-overload
+warnings in older tests were corrected at `88bae11`; the final selection also
+includes the two Granny test classes affected by that correction. The legacy
+byte/path overload compatibility assertion remains, with one narrowly scoped
+analyzer suppression. Builds reuse existing restore assets and the default
+4 GiB admission gate; no new native interaction or release acceptance is claimed.
 
 ## Thumbnail policies
 

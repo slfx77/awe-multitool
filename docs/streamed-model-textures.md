@@ -150,3 +150,19 @@ Sparse synthetic containers exercise allocation, exact selected pixels, cache
 identity, fingerprint invalidation and handle retirement. These scoped checks
 do not claim a complete performance benchmark, full corpus sweep, clean publish
 or actual native interaction.
+
+## Cabinet conversion and packaging acceptance — September 27
+
+`OmtCabinetModelExportTests` now exercises the real Shared conversion and package
+operations using compressed/uncompressed InstallShield occurrences. Three duplicate
+original names retain collision-safe paths; a malformed middle record preserves
+both successful GLBs. The tests independently read output geometry, unit transforms,
+material-bound texture pixels, Blender manifest/binary entries and exact original
+source bytes after cleanup. All three cases pass at AWE `23cab48` / Shared `b2ccb51`
+in `FirstFrameAweTests03`. Blender is not launched by these package checks.
+
+The initial filename-order assumption and later production memory stop remain
+recorded in `FirstFrameAweTests01/02`; neither changed production sorting or admission.
+See [bounded image thumbnails](bounded-image-thumbnails.md#verified-checkpoints)
+for build and source boundaries. Native interaction and private-corpus/rendered
+fidelity remain separate acceptance work.

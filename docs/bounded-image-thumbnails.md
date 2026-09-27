@@ -30,3 +30,27 @@ with malformed later GIF frames and oversized metadata without backing pixels.
 Existing producer tests cover pixel parity, cache invalidation and source
 ownership. Shared tests cover decoding cancellation and borrowed cursors. These
 checks are separate from native UI and private-corpus acceptance.
+
+## Verified checkpoints
+
+Shared implementation `b2ccb51`; AWE runtime `2293dc3`, verified application
+checkpoint `23cab48`, exact submodule pin `b2ccb51`. Receipts are in canonical
+Shared `TestOutput/archive-waveform-20260914/`:
+
+| Receipt | Result |
+| --- | --- |
+| `FirstFrameSharedBuild02` / `FirstFrameSharedTests02` | Release build, 102 existing warnings; all 35 decoder/fitter checks pass; no new-file diagnostic |
+| `FirstFrameAweBuild04` | Portable Release passes at `23cab48`, 14 existing warnings; no changed-file diagnostic |
+| `FirstFrameAweTests01` | At `2293dc3`, 67 pass including all selected thumbnail and sequential-reader cases; one new export fixture had the wrong filename-order assumption |
+| `FirstFrameAweTests02` | At `efa0dd1`, 21 pass, including DDS/OmCv and both package cases; the GLB case stopped at the production memory gate |
+| `FirstFrameAweTests03` | At `23cab48`, all three actual cabinet GLB/package cases pass after memory recovered; no admission override |
+| `FirstFrameAweGui01` | Windows GUI Release at `23cab48` passes, zero warnings/errors; compiled, not launched |
+
+The export fixture now gives its valid/corrupt/valid records the same original
+filename and asserts their ordered occurrence paths, preserving Shared's existing
+filename sorting. The initial AWE build also found a missing test namespace and
+changed-file analyzer diagnostics; these are corrected. The initial Shared
+cleanup warning is corrected in `b2ccb51`. Earlier receipts retain those outcomes.
+All runs use the default 4 GiB admission and isolated compilation; builds reuse
+existing restore assets. No clean restore, publish, native interaction or broader
+private-corpus acceptance is inferred from these checks.

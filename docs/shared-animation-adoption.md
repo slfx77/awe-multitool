@@ -1,6 +1,60 @@
 # Shared animation and native rendering adoption
 
-## Current matrix clock adoption
+## Current takeover adoption and waveform cleanup
+
+AWE **0c6adb7** pins exact Shared
+**f5db6e9d75b6d3c8c3f5187ef424847e47c8998f**. This includes Bethesda's coordinated
+**9c2e84f** takeover and narrow cancellation/diagnostic fixes. The original
+property-animation work is preserved in **c3ffc93**, completed in **add3684**,
+and integrated with Squad conversion, clock repairs, native normals/readback,
+explicit skin approximations, billboard phase 1 and display-space blending.
+Framework changes are in canonical Shared; this checkout consumes its pinned code.
+
+No consumer code used the retired `blend-graph` / `blend-out-of-bound` reasons,
+constructed Blender manifests directly, or assumed a fixed package version.
+Existing ASE/OMT/Granny readers still call shared operations and writers.
+The new `renderState.blend.display` recipe needs no AWE-side schema copy.
+These findings establish compatibility; they do not add property/Squad producers
+or new game-format fidelity to AWE's readers.
+
+AWE **6d3f5fe** removes its unused byte-array PCM waveform admission/parser.
+Production already used the file factory and Shared `PcmWaveReader`. The retained
+loop regression now checks the production path's complete sample order, frame
+count, EOF and unchanged prepared-file bytes. No playback clock or UI owner changed.
+
+Executed at **0c6adb7 / f5db6e9**, with existing restore assets, default 4 GiB
+admission, isolated compilation and one build node:
+
+- `TakeoverAweBuild02`: portable Release passes, 37 recorded warnings and zero errors.
+- `TakeoverAweTests02`: **256 focused model/export/CLI/Granny/PCM-file cases pass**,
+  zero failures or skips, including the migrated loop regression.
+- `TakeoverAweGui01`: Windows GUI Release passes, zero warnings/errors; compiled,
+  not launched.
+
+Initial **b19149d / 9c2e84f** passed portable build and 227 model cases. Its four
+additional diagnostics were repaired in canonical Shared: XML markup, a small
+allocation and cancellation forwarding. At **0e69a1a** (runtime **f5db6e9**),
+`TakeoverCleanupBlenderBuild01` passes with eight recorded warnings and
+`TakeoverCleanupBlenderTests01` passes **116 affected display/package/clock/property
+cases**. Remaining Shared warnings include existing source-generator diagnostics,
+two test assertion-order warnings and a cached vulnerability-fetch failure.
+Receipts are under canonical Shared `TestOutput/archive-waveform-20260914/`.
+No full Shared or Blender integration suite was repeated for these narrow fixes;
+Bethesda's earlier evidence retains its original source scope.
+
+The GLB and Blender writers remain independent. Report conversion losses with
+bounds, close clip gaps without dropping clips, approximate display-space blending,
+retain derived playback windows and near-unit weight handling, and add no feature
+flags. Bethesda retains phase-2 billboard work. D1, clock Part B tau, signed-lane
+allowance and PREMUL decisions remain with the owner.
+
+Actual new-pin GUI interaction, additional corpus/rendered parity, clean recursive
+restore/publish and Linux/macOS acceptance remain open. All six milestones and
+TB1–TB6 remain in scope. No other consumer pin, public push, new worktree or backup
+was created by this adoption pass.
+
+
+## Preceding matrix clock adoption
 
 Adoption **05adb60** pins Shared **f94ecde2206fbc866725e934ebba33f175747fad**.
 Native Blender export now retains the supported matrix selectors and full affine

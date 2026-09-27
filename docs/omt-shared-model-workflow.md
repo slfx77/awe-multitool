@@ -58,8 +58,10 @@ lighting interpolation are not claimed as reproduced behavior. Nonfinite opacity
 and unknown render flags fail closed. Other shapes and unrecognized chunks,
 including animation, remain visible in complete source coverage.
 
-Readers use one borrowed seekable container and bounded slices; no second path
-owner or whole-container staging is introduced. Geometry admits at most 512 MiB
+Seekable inputs use one borrowed container and bounded slices. Known-length
+sequential inputs, including compressed and uncompressed InstallShield records,
+use Shared temporary-file staging without closing or reopening the borrowed
+source cursor. Unknown-length sequential inputs remain explicitly unsupported. Geometry admits at most 512 MiB
 estimated working data and 32,768 polygons, with a 64-million-comparison convexity
 limit. Material variants cap at 4096; original/derived image totals cap at
 128/256 MiB. Per-image processing and shared native/census budgets remain enforced.

@@ -34,13 +34,14 @@ public sealed class OmtCabinetModelExportTests
             OmtNativePreviewAdmissionTests.Container(changed)];
         const string originalPath = "models/repeated.omt";
         using var cabinet = new CabinetFixture((originalPath, payloads[0], false),
-            ("models/broken.omt", payloads[1], true), (originalPath, payloads[2], true));
+            (originalPath, payloads[1], true), (originalPath, payloads[2], true));
         await using var source = new InstallShieldAssetSource(cabinet.Header);
         var inputs = await InputsAsync(source, token);
-        Assert.Equal(originalPath, source.Catalog[0].OriginalPath);
-        Assert.Equal(originalPath, source.Catalog[2].OriginalPath);
+        Assert.All(source.Catalog, entry => Assert.Equal(originalPath, entry.OriginalPath));
         Assert.NotEqual(inputs[0].Source.Reference, inputs[2].Source.Reference);
         Assert.NotEqual(inputs[0].RelativePath, inputs[2].RelativePath);
+        Assert.Equal(new[] { "models/repeated.entry-00000000.omt", "models/repeated.entry-00000001.omt",
+            "models/repeated.entry-00000002.omt" }, inputs.Select(input => input.RelativePath));
         var request = ModelWorkflow.CreateConversionRequest(inputs, output.Root, new ModelConvertOptions("glb", 2),
             .01, omtShapeOrdinal: 1, cancellationToken: token);
 

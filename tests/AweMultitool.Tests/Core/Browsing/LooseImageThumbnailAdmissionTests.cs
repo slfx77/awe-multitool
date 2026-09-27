@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using AweMultitool.Core.Browsing;
-using AweMultitool.Core.Formats.Images;
+using AweMultitool.Core.Formats.Canvas;
 using Slfx77.Multitool.Core.Caching;
 
 namespace AweMultitool.Tests.Core.Browsing;

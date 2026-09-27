@@ -188,7 +188,7 @@ public sealed class LooseImageThumbnailProducer
     /// <param name="cellPixels">The existing fitting edge.</param>
     /// <param name="cancellationToken">Cancels metadata, pixel decoding and fitting.</param>
     /// <returns>Owned fitted pixels without a persistent payload snapshot.</returns>
-    private DecodedImage FitUncached(CanvasRef reference, int cellPixels, CancellationToken cancellationToken)
+    private static DecodedImage FitUncached(CanvasRef reference, int cellPixels, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var input = File.OpenRead(reference.SourcePath);

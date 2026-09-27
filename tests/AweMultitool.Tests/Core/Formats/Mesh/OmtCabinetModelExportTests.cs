@@ -116,7 +116,7 @@ public sealed class OmtCabinetModelExportTests
         Assert.Null(result.UnretiredInput);
         Assert.Null(result.UnretiredCache);
         Assert.Null(result.CleanupFailure);
-        using var archive = ZipFile.OpenRead(destination);
+        using var archive = await ZipFile.OpenReadAsync(destination, token);
         using var manifest = JsonDocument.Parse(await EntryBytesAsync(archive, "manifest.json", token));
         var root = manifest.RootElement;
         Assert.Equal("awt.omt", root.GetProperty("sourceFormat").GetString());

@@ -18,6 +18,8 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Exercises production conversion and packaging of sequential cabinet models with exact record ownership.</summary>
 public sealed class OmtCabinetModelExportTests
 {
+    private static readonly string[] ExpectedDuplicatePaths =
+        ["models/repeated.entry-00000000.omt", "models/repeated.entry-00000001.omt", "models/repeated.entry-00000002.omt"];
     /// <summary>Duplicate original names produce distinct GLBs, and an invalid middle record does not discard either success.</summary>
     /// <returns>Completion after independently reading exported geometry and pixels and reopening all original records.</returns>
     [Fact]
@@ -40,8 +42,7 @@ public sealed class OmtCabinetModelExportTests
         Assert.All(source.Catalog, entry => Assert.Equal(originalPath, entry.OriginalPath));
         Assert.NotEqual(inputs[0].Source.Reference, inputs[2].Source.Reference);
         Assert.NotEqual(inputs[0].RelativePath, inputs[2].RelativePath);
-        Assert.Equal(new[] { "models/repeated.entry-00000000.omt", "models/repeated.entry-00000001.omt",
-            "models/repeated.entry-00000002.omt" }, inputs.Select(input => input.RelativePath));
+        Assert.Equal(ExpectedDuplicatePaths, inputs.Select(input => input.RelativePath));
         var request = ModelWorkflow.CreateConversionRequest(inputs, output.Root, new ModelConvertOptions("glb", 2),
             .01, omtShapeOrdinal: 1, cancellationToken: token);
 

@@ -26,7 +26,7 @@ namespace AweMultitool;
 /// <summary>Browses exact archive records and loose files with retained selection, shared previews and captured exports.</summary>
 public sealed class ArchiveTab : UserControl, IAsyncDisposable
 {
-    private const long MaximumPreviewBytes = 64L * 1024 * 1024;
+    private const long MaximumPreviewImageBytes = 64L * 1024 * 1024;
     private const long MaximumPreviewPixels = 16L * 1024 * 1024;
     private readonly BrowserFilterController<ArchiveGalleryItem> _filter =
         new(static item => new[] { item.Entry.OriginalPath, item.Entry.Reference.Path, item.Entry.ExportPath,
@@ -689,13 +689,14 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                     UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.ContentsReady");
                 return;
             }
-            if (!entry.CanRead || entry.Length > MaximumPreviewBytes)
+            if (!entry.CanRead)
             { UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.PreviewLimit"); return; }
             UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.Loading");
             materialized = await ArchiveEntryMaterialization.CreateAsync(source, entry.Reference, token);
             var preparedPath = materialized.FilePath;
             var result = await AweOperations.PrepareArchivePreviewAsync(
-                new ArchivePreviewRequest(preparedPath, MaximumPreviewPixels, PrepareMediaAsync), token);
+                new ArchivePreviewRequest(preparedPath, MaximumPreviewPixels, PrepareMediaAsync,
+                    maximumImageBytes: MaximumPreviewImageBytes), token);
             token.ThrowIfCancellationRequested();
             if (_disposed || version != _previewVersion || !ReferenceEquals(selection, _selection) ||
                 !_workspace!.Session.IsCurrent(snapshot)) return;

@@ -151,11 +151,25 @@ implemented.
 
 ## Bounds, source changes and cancellation
 
-The existing 256 MiB stored/decoded source-record limit remains unchanged and applies to Contents
-admission as well as original reads. Contents does not inherit the smaller 64 MiB media/image
-preview-original limit: an admitted larger record can be inspected without materializing it. Records
-beyond the source limit remain cataloged but are not opened by either mode. The media/image Preview
-limit remains 64 MiB.
+The existing 256 MiB stored/decoded archive source-record limit remains unchanged and applies to
+Contents admission, media preview and original reads. Larger archive records remain cataloged but
+are not opened. Loose-file readability remains governed by the folder source rather than the
+archive record limit. Contents can inspect readable entries without materializing them.
+
+The former blanket 64 MiB media/image preview limit is now an **encoded-image limit only**.
+Readable WAVE, audio and video inputs above 64 MiB reach the existing Windows-first media admission
+and codec fallback. Original inputs are still copied to an owned temporary file with a bounded
+64 KiB auxiliary buffer, exact-length verification, cancellation and source leases. This bounds
+copying memory, not disk use: preparation retains the complete original file until playback and
+dependent readers retire. Source replacement and canceled preparation keep the existing cleanup.
+
+The GUI passes the 64 MiB limit into the portable preview request. OmCv canvases and recognized
+ordinary/DDS images are rejected above that encoded limit before pixel decoding. Unknown image
+formats still reach the existing native media inspector rather than being classified by filename.
+Direct portable callers that omit the new optional byte limit retain their previous pixel-only
+admission. This is an intentional preview-admission change; it does not change archive reader limits
+or implement a new codec. Native GUI playback and source-replacement interaction above the former
+limit still require acceptance evidence.
 Image previews additionally admit at most 16,777,216 pixels. OMT canvas preview and artwork inspect
 headers before allocation and require edges at most 8192 pixels, at most 64 MiB combined raw scanline
 surface plus RGBA output, and at most 256 declared palette entries. These are bounded preview
@@ -242,7 +256,7 @@ Shared Core Release and **24/24** reader/formatting cases pass. AWE portable Rel
 **7/7** archive/workspace cases (three new reader-adapter cases plus four existing workspace cases),
 and Windows GUI Release pass at those exact commits, with zero failures, skips or errors.
 The actual adapters cover duplicate OMT occurrences, source replacement, range reads beyond the
-64 MiB media allowance, and compressed cabinet replay/search across buffer boundaries.
+then-current 64 MiB media allowance, and compressed cabinet replay/search across buffer boundaries.
 
 The Windows build retains 13 existing warnings. Portable builds emitted 44 Shared and 47 AWE
 warnings, including existing SharpGLTF/source-generator/analyzer diagnostics and unavailable NuGet

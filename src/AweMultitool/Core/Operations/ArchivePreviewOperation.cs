@@ -53,6 +53,7 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
         if (OmCvDecoder.IsCanvas(header))
         {
             using var canvasStream = File.OpenRead(preparedPath);
+            EnforceImageByteLimit(request, canvasStream.Length, token);
             if (!OmCvDecoder.TryReadInfo(canvasStream, out var canvas, token))
                 throw new LocalizedPreviewException("Archive.NoPreview");
             if (!ArchiveCanvasAdmission.Fits(canvas, request.MaximumPreviewPixels))
@@ -79,6 +80,7 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
                 throw new LocalizedPreviewException("Archive.NoPreview");
             return new ArchivePreviewResult(false, null, null, metadata);
         }
+        EnforceImageByteLimit(request, imageStream.Length, token);
         if (admitted == false)
             throw new LocalizedPreviewException("Archive.PixelLimit");
         token.ThrowIfCancellationRequested();
@@ -96,6 +98,19 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
         }
         token.ThrowIfCancellationRequested();
         return new ArchivePreviewResult(false, image, null);
+    }
+
+    /// <summary>Applies encoded-byte admission only after the source is recognized as an image or canvas.</summary>
+    /// <param name="request">The borrowed prepared file and optional image-specific byte policy.</param>
+    /// <param name="length">The current prepared-file length, measured without reading its complete contents.</param>
+    /// <param name="token">Cancels admission before any image pixels are decoded.</param>
+    /// <exception cref="LocalizedPreviewException">The encoded image exceeds the caller's explicit byte limit.</exception>
+    /// <exception cref="OperationCanceledException">The preview request was canceled.</exception>
+    private static void EnforceImageByteLimit(ArchivePreviewRequest request, long length, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (request.MaximumImageBytes is { } maximum && length > maximum)
+            throw new LocalizedPreviewException("Archive.ImageByteLimit");
     }
 
     /// <summary>Admits dimensions without decoding pixels, preserving unknown-format fallback to native media.</summary>

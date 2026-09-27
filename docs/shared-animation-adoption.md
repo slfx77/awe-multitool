@@ -15,8 +15,15 @@ mounted lifecycle case, with all sources and graphics leases retired. This is
 synthetic Shared renderer evidence, not new AWE reader or private-corpus parity.
 Blender extended billboard lowering and game-specific mode adapters remain open.
 
-Consumer portable/model/Windows compilation checks for this pin are pending.
-No AWE command, reader or runtime source was changed in this adoption.
+Tested adoption **761a9a0** passes portable Release (37 existing warnings), all
+**227** selected model-operation/CLI/Granny cases, and Windows GUI Release with
+zero warnings/errors. The GUI build includes the pinned Direct3D12 project and
+copies its renderer into the application output; the AWE GUI was not launched.
+Receipts: canonical Shared `TestOutput/archive-waveform-20260914/`
+`TypedBillboardAweBuild01`, `TypedBillboardAweTests01`, `TypedBillboardAweGui01`.
+Default 4 GiB admission, isolated compilation and one node; existing restore
+assets, no clean-publish or platform claim. All handles are terminal. No AWE
+command, reader or runtime source was changed in this adoption.
 
 ## Clock, image alpha and billboard foundation adoption
 

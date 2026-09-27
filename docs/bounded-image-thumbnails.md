@@ -31,6 +31,23 @@ Existing producer tests cover pixel parity, cache invalidation and source
 ownership. Shared tests cover decoding cancellation and borrowed cursors. These
 checks are separate from native UI and private-corpus acceptance.
 
+## Full Archive and Files image previews
+
+The registered `ArchivePreviewOperation`, also used by the loose Files pane, now
+uses the same Shared decoder for full-size ordinary-image previews. It enforces
+the caller's pixel-area limit before decoding, limits animation to its displayed
+first frame and propagates cancellation into decoder reads and pixel copies.
+It does not apply thumbnail resizing or the 8192-pixel thumbnail edge limit.
+DDS keeps AWE's interpretation with cancellable parsing; OmCv, WAVE and native
+media admission retain their existing paths. The prepared file remains owned by
+the caller, and unknown-image inspection closes its cursor before native media
+preparation can take ownership. Source-byte limits and export behavior are unchanged.
+
+`ArchiveImagePreviewTests` adds nine cases for animated and malformed-later-frame
+GIF input, dimension admission before absent pixels, wide full-resolution images,
+malformed admitted pixels, pre-cancellation and DDS. Each terminal path checks
+the caller's original file bytes and exclusive reopening. Validation is pending.
+
 ## Verified checkpoints
 
 Shared implementation `b2ccb51`; AWE runtime `2293dc3`, verified application

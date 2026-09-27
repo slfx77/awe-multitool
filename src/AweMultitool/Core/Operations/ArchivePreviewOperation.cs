@@ -1,8 +1,10 @@
 using AweMultitool.Core.Formats.Audio;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
+using System.Runtime.InteropServices;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Core.Operations;
 
@@ -13,7 +15,7 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
 {
     /// <summary>Inspects the prepared file and decodes admitted image pixels away from the caller's thread.</summary>
     /// <param name="request">The borrowed immutable file and caller-selected pixel limit.</param>
-    /// <param name="cancellationToken">Cancels file inspection, streamed canvas reads and results after synchronous image decoding.</param>
+    /// <param name="cancellationToken">Cancels file inspection, canvas/DDS reads, ordinary first-frame decoding and publication.</param>
     /// <returns>Decoded pixels or admitted track metadata, with an optional independent WAVE waveform factory.</returns>
     /// <exception cref="ArgumentNullException">The request is null.</exception>
     /// <exception cref="IOException">The prepared file cannot be read.</exception>
@@ -27,9 +29,9 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
         return Task.Run(() => PrepareAsync(request, cancellationToken), cancellationToken);
     }
 
-    /// <summary>Sniffs the prepared bytes, retaining legacy native WAVE admission and existing image decoders.</summary>
+    /// <summary>Sniffs prepared bytes and uses shared bounded first-frame decoding with AWE canvas/DDS adapters.</summary>
     /// <param name="request">The immutable file borrowed throughout inspection and decoding.</param>
-    /// <param name="token">The preview lifetime, checked during metadata and canvas reads and around synchronous decoding.</param>
+    /// <param name="token">The preview lifetime, checked throughout metadata reads, image decoding and publication.</param>
     /// <returns>A preview result without transferring or changing ownership of the prepared file.</returns>
     private static async Task<ArchivePreviewResult> PrepareAsync(ArchivePreviewRequest request, CancellationToken token)
     {
@@ -60,9 +62,14 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
             return new ArchivePreviewResult(false, pixels, null);
         }
 
-        var info = LooseImageFile.Identify(preparedPath);
-        if (info is null)
+        using var imageStream = File.OpenRead(preparedPath);
+        var isDds = DdsFile.IsDds(header);
+        var maximumPixels = (int)Math.Min(request.MaximumPreviewPixels, Array.MaxLength / 4);
+        var admitted = TryAdmitImage(imageStream, isDds, preparedPath, maximumPixels, token);
+        if (admitted is null)
         {
+            // Platform preparation may transfer the file to an owning player. Release this probe first.
+            imageStream.Dispose();
             if (request.InspectNativeMedia is not { } inspect)
                 throw new LocalizedPreviewException("Archive.NoPreview");
             token.ThrowIfCancellationRequested();
@@ -72,11 +79,50 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
                 throw new LocalizedPreviewException("Archive.NoPreview");
             return new ArchivePreviewResult(false, null, null, metadata);
         }
-        if (info.Width <= 0 || info.Height <= 0 || (long)info.Width * info.Height > request.MaximumPreviewPixels)
+        if (admitted == false)
             throw new LocalizedPreviewException("Archive.PixelLimit");
         token.ThrowIfCancellationRequested();
-        var image = LooseImageFile.Decode(preparedPath);
+        CanvasImage image;
+        if (isDds)
+            image = DdsFile.Parse(imageStream, Path.GetFileName(preparedPath), token);
+        else
+        {
+            // This decoder returns full-size pixels; thumbnail resizing is a separate shared operation.
+            var decoded = ImageThumbnailDecoder.Decode(imageStream, maximumPixels, int.MaxValue, token);
+            var rgba = MemoryMarshal.TryGetArray(decoded.Pixels, out var buffer) &&
+                buffer.Offset == 0 && buffer.Count == buffer.Array!.Length
+                ? buffer.Array! : decoded.Pixels.ToArray();
+            image = new CanvasImage(decoded.Width, decoded.Height, 32, rgba);
+        }
         token.ThrowIfCancellationRequested();
         return new ArchivePreviewResult(false, image, null);
+    }
+
+    /// <summary>Admits dimensions without decoding pixels, preserving unknown-format fallback to native media.</summary>
+    /// <param name="input">Borrowed prepared image at its first byte; its cursor is restored before returning.</param>
+    /// <param name="isDds">Whether the already sniffed signature requires AWE's DDS interpretation.</param>
+    /// <param name="path">The prepared filename, used only for DDS diagnostics.</param>
+    /// <param name="maximumPixels">The caller's limit capped to a representable managed RGBA array.</param>
+    /// <param name="token">Cancels metadata reads and prevents publication after source retirement.</param>
+    /// <returns>True for admitted dimensions, false for oversized dimensions, or null for unreadable image metadata.</returns>
+    private static bool? TryAdmitImage(Stream input, bool isDds, string path, int maximumPixels,
+        CancellationToken token)
+    {
+        try
+        {
+            if (!isDds) return ImageThumbnailDecoder.Fits(input, maximumPixels, int.MaxValue, token);
+            Span<byte> header = stackalloc byte[128];
+            token.ThrowIfCancellationRequested();
+            var count = input.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
+            token.ThrowIfCancellationRequested();
+            var info = DdsFile.ReadInfo(header[..count], Path.GetFileName(path));
+            return ImageThumbnailDecoder.FitsDimensions(info.Width, info.Height, maximumPixels, int.MaxValue);
+        }
+        catch (Exception error) when (LooseImageFile.IsDecodeFailure(error))
+        {
+            token.ThrowIfCancellationRequested();
+            return null;
+        }
+        finally { input.Position = 0; }
     }
 }

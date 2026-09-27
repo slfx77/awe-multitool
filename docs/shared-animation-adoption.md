@@ -1,5 +1,28 @@
 # Shared animation and native rendering adoption
 
+## Clock, image alpha and billboard foundation adoption
+
+AWE pins exact canonical Shared **1ce22298fd21420a20c5f2b2a558584d72f5a0af**.
+This includes the verified signed-skin allowance, clock Part B, per-use Blender
+PREMUL/CHANNEL_PACKED image ownership, and extended billboard declarations with
+an ideal Core evaluator. The clock converter merges exactly matching certified
+affine continuations, avoiding redundant tiny keys beside authored curve corners
+while preserving real loop jumps, perceptible steps and error certificates.
+
+AWE delegates package generation and result formatting to Shared and has no
+package-version assumptions or runtime use of retired blend reason codes. Extended
+facing declarations use package version 5 with explicit evaluationVersion 2/3/4;
+existing declarations retain their existing version. No application adapter or
+command contract changed. Actual extended billboard rendering remains incomplete
+and its export limitations stay explicit. This is foundation adoption, not new
+AWE reader/renderer fidelity.
+
+Shared's focused Core, GLB, Blender and importer checks pass. AWE portable build,
+model-operation tests and Windows GUI compilation for this pin are pending.
+No new GUI interaction, rendered comparison, clean publish or platform result is
+claimed. Bethesda's paused checkout and pin are unchanged.
+
+
 ## Scale-relative signed-skin adoption
 
 AWE adopts exact Shared **e50a1d9d827e2a8c036c64dd67c1d6b1973e1c5a**, implemented in canonical Shared.

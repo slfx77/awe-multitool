@@ -69,7 +69,7 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
         if (admitted is null)
         {
             // Platform preparation may transfer the file to an owning player. Release this probe first.
-            imageStream.Dispose();
+            await imageStream.DisposeAsync().ConfigureAwait(false);
             if (request.InspectNativeMedia is not { } inspect)
                 throw new LocalizedPreviewException("Archive.NoPreview");
             token.ThrowIfCancellationRequested();
@@ -91,7 +91,7 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
             var decoded = ImageThumbnailDecoder.Decode(imageStream, maximumPixels, int.MaxValue, token);
             var rgba = MemoryMarshal.TryGetArray(decoded.Pixels, out var buffer) &&
                 buffer.Offset == 0 && buffer.Count == buffer.Array!.Length
-                ? buffer.Array! : decoded.Pixels.ToArray();
+                ? buffer.Array : decoded.Pixels.ToArray();
             image = new CanvasImage(decoded.Width, decoded.Height, 32, rgba);
         }
         token.ThrowIfCancellationRequested();

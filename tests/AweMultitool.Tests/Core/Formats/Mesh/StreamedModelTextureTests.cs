@@ -127,7 +127,7 @@ public sealed class StreamedModelTextureTests
 
         Assert.Equal("skin_8", resolved.Name);
         Assert.Equal(8, resolved.SourceChunkId);
-        Assert.Equal(OmtTextureSource.Encode(secondPixels).Png, resolved.PngBytes);
+        Assert.Equal(OmtTextureSource.Encode(secondPixels, "canvas", TestContext.Current.CancellationToken).Png, resolved.PngBytes);
         AssertExclusiveAccess(fixture.FilePath);
     }
 
@@ -152,7 +152,7 @@ public sealed class StreamedModelTextureTests
         var resolved = Assert.IsType<ModelTexture>(library.ResolveForMesh(
             MeshStem + ".ase", "skin.bmp", cancellationToken: TestContext.Current.CancellationToken));
 
-        Assert.Equal(OmtTextureSource.Encode(artwork.Payload).Png, resolved.PngBytes);
+        Assert.Equal(OmtTextureSource.Encode(artwork.Payload, "canvas", TestContext.Current.CancellationToken).Png, resolved.PngBytes);
         AssertExclusiveAccess(unanchored);
         AssertExclusiveAccess(Path.Combine(fixture.Root, "b-match.omt"));
         AssertExclusiveAccess(Path.Combine(fixture.Root, "0-malformed.omt"));
@@ -178,8 +178,8 @@ public sealed class StreamedModelTextureTests
         var second = Assert.IsType<ModelTexture>(library.ResolveForMesh(
             MeshStem + "_other.ase", "skin.bmp", cancellationToken: token));
 
-        Assert.Equal(OmtTextureSource.Encode(artwork.Payload).Png, first.PngBytes);
-        Assert.Equal(OmtTextureSource.Encode(secondPixels).Png, second.PngBytes);
+        Assert.Equal(OmtTextureSource.Encode(artwork.Payload, "canvas", TestContext.Current.CancellationToken).Png, first.PngBytes);
+        Assert.Equal(OmtTextureSource.Encode(secondPixels, "canvas", TestContext.Current.CancellationToken).Png, second.PngBytes);
         Assert.NotEqual(first.PngBytes, second.PngBytes);
         Assert.Same(first, library.ResolveForMesh(MeshStem + ".ase", "skin.bmp", cancellationToken: token));
         Assert.Same(second, library.ResolveForMesh(MeshStem + "_other.ase", "skin.bmp", cancellationToken: token));
@@ -204,14 +204,14 @@ public sealed class StreamedModelTextureTests
 
         var exact = Assert.IsType<ModelTexture>(Resolve(fixture, granny: true, allowFallback: true));
         Assert.Equal(CanvasId, exact.SourceChunkId);
-        Assert.Equal(OmtTextureSource.Encode(artwork.Payload).Png, exact.PngBytes);
+        Assert.Equal(OmtTextureSource.Encode(artwork.Payload, "canvas", TestContext.Current.CancellationToken).Png, exact.PngBytes);
         var fromLoose = Assert.IsType<ModelTexture>(Resolve(fixture, granny: true, textureName: "stale.bmp", allowFallback: true));
         Assert.Equal((1, 1, -1), (fromLoose.Width, fromLoose.Height, fromLoose.SourceChunkId));
         Assert.Null(Resolve(fixture, granny: true, textureName: "missing.bmp"));
         var fallback = Assert.IsType<ModelTexture>(Resolve(fixture, granny: true, textureName: "missing.bmp", allowFallback: true));
         Assert.Equal("largest", fallback.Name);
         Assert.Equal(8, fallback.SourceChunkId);
-        Assert.Equal(OmtTextureSource.Encode(largerPixels).Png, fallback.PngBytes);
+        Assert.Equal(OmtTextureSource.Encode(largerPixels, "canvas", TestContext.Current.CancellationToken).Png, fallback.PngBytes);
         AssertExclusiveAccess(fixture.FilePath);
     }
 

@@ -1,4 +1,5 @@
-using AweMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Images;
 using AweMultitool.Core.Formats.Images;
 using Slfx77.Multitool.Core.IO;
 
@@ -113,7 +114,7 @@ public sealed class OmtTextureSource : ITextureSource, IDisposable, IAsyncDispos
 
     /// <summary>Decodes with cancellation and encodes pixels without retaining source bytes.</summary>
     /// <param name="reference">The canvas occurrence to encode.</param>
-    /// <param name="cancellationToken">Cancels decoding and checks cancellation around PNG encoding.</param>
+    /// <param name="cancellationToken">Cancels decoding, shared PNG encoding and alpha analysis.</param>
     /// <returns>PNG bytes and decoded image facts.</returns>
     public EncodedTexture Encode(CanvasRef reference, CancellationToken cancellationToken)
     {
@@ -121,7 +122,7 @@ public sealed class OmtTextureSource : ITextureSource, IDisposable, IAsyncDispos
         using var stream = OpenRange(reference.Offset, reference.Length, cancellationToken);
         var image = OmCvDecoder.Decode(stream, reference.Name, out _, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        var encoded = EncodeImage(image);
+        var encoded = EncodeImage(image, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return encoded;
     }
@@ -140,12 +141,21 @@ public sealed class OmtTextureSource : ITextureSource, IDisposable, IAsyncDispos
     /// <param name="name">The diagnostic canvas name.</param>
     /// <returns>PNG pixels and binary alpha classification identical to the streaming source.</returns>
     public static EncodedTexture Encode(ReadOnlySpan<byte> payload, string name = "canvas") =>
-        Encode(new BorrowedBinaryReader(payload), name);
+        Encode(payload, name, CancellationToken.None);
+
+    /// <summary>Decodes borrowed canvas bytes and prepares PNG pixels through one cancellation lifetime.</summary>
+    /// <param name="payload">The original encoded canvas, borrowed without mutation.</param>
+    /// <param name="name">The canvas label used in decoder diagnostics.</param>
+    /// <param name="cancellationToken">Cancels decoding, shared PNG encoding and alpha analysis.</param>
+    /// <returns>Independent PNG bytes, dimensions and the existing binary alpha classification.</returns>
+    /// <exception cref="OperationCanceledException">The request is canceled before a result is returned.</exception>
+    public static EncodedTexture Encode(ReadOnlySpan<byte> payload, string name, CancellationToken cancellationToken) =>
+        Encode(new BorrowedBinaryReader(payload, cancellationToken), name);
 
     /// <summary>Encodes a borrowed canvas stream without buffering its complete encoded payload.</summary>
     /// <param name="stream">The readable, seekable stream at the canvas; its incoming position is restored.</param>
     /// <param name="name">The source canvas label used in diagnostics.</param>
-    /// <param name="cancellationToken">Cancels reads and decoding, and checks around PNG encoding.</param>
+    /// <param name="cancellationToken">Cancels reads, decoding, shared PNG encoding and alpha analysis.</param>
     /// <returns>Owned PNG pixels with the same binary alpha classification as the span path.</returns>
     /// <remarks>The stream remains open. The caller closes any source and fingerprint ownership.</remarks>
     public static EncodedTexture Encode(Stream stream, string name = "canvas", CancellationToken cancellationToken = default)
@@ -164,7 +174,7 @@ public sealed class OmtTextureSource : ITextureSource, IDisposable, IAsyncDispos
     {
         var image = OmCvDecoder.Decode(payload, name, out _);
         payload.CheckCancellation();
-        var encoded = EncodeImage(image);
+        var encoded = EncodeImage(image, payload.CancellationToken);
         payload.CheckCancellation();
         return encoded;
     }
@@ -205,23 +215,14 @@ public sealed class OmtTextureSource : ITextureSource, IDisposable, IAsyncDispos
         ArgumentOutOfRangeException.ThrowIfGreaterThan(reference.Length, Length - reference.Offset);
     }
 
-    /// <summary>Encodes pixels with binary color-key alpha rather than gradient transparency.</summary>
-    /// <param name="image">The decoded straight RGBA pixels.</param>
-    /// <returns>PNG data and dimensions and alpha facts.</returns>
-    private static EncodedTexture EncodeImage(CanvasImage image) => new(
-        ImageWriter.WritePngToMemory(image.Width, image.Height, image.Rgba),
-        image.Width, image.Height, HasZeroAlpha(image.Rgba), false);
-
-    /// <summary>Finds a nonopaque alpha channel without allocating another image.</summary>
-    /// <param name="rgba">Straight RGBA pixels.</param>
-    /// <returns>Whether any pixel is nonopaque.</returns>
-    private static bool HasZeroAlpha(ReadOnlySpan<byte> rgba)
+    /// <summary>Encodes pixels and measures transparency through Shared while retaining OmCv's binary alpha policy.</summary>
+    /// <param name="image">The decoded straight RGBA pixels, borrowed unchanged during encoding.</param>
+    /// <param name="cancellationToken">Cancels PNG compression and the bounded alpha scan.</param>
+    /// <returns>PNG artwork and dimensions; OmCv continues to report no soft-alpha interpretation.</returns>
+    private static EncodedTexture EncodeImage(CanvasImage image, CancellationToken cancellationToken)
     {
-        for (var i = 3; i < rgba.Length; i += 4)
-        {
-            if (rgba[i] != 255)
-                return true;
-        }
-        return false;
+        var png = PngExporter.Encode(new DecodedImage(image.Width, image.Height, image.Rgba), cancellationToken);
+        var alpha = ImageAlphaAnalyzer.Analyze(image.Rgba, cancellationToken);
+        return new EncodedTexture(png, image.Width, image.Height, alpha.HasTransparency, false);
     }
 }

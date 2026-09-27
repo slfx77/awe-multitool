@@ -77,6 +77,23 @@ isolated compilation and existing restore assets. This closes cancellable loose
 model-texture preparation, not complete OMT encoder cancellation, native workflow
 interaction, broader corpus, clean restore/publish or platform acceptance.
 
+## OMT PNG cancellation
+
+`OmtTextureSource` now passes its reader's original cancellation token into
+Shared PNG encoding and shared alpha analysis. This covers retained occurrences,
+borrowed streams and the new cancellable span overload; the prior span API
+remains callable. Shared `BorrowedBinaryReader` exposes the captured token and
+preserves it in nested span views as it already did for stream views. Canvas
+model adapters and registered Granny companions therefore retain cancellation
+through PNG compression without inventing another source or lifetime owner.
+
+The local `HasZeroAlpha` scan is removed. OmCv keeps its existing binary-alpha
+interpretation (`HasSoftAlpha` remains false), PNG pixels remain unchanged and
+borrowed source ownership/cursor rules remain intact. Focused tests cover actual
+PNG output, span/stream/retained-source equivalence, canceled reads and retry.
+Shared `96fd21c` passes Release with 45 recorded warnings and no changed-file
+diagnostic; all 13 binary-reader cases pass. AWE integration checks are pending.
+
 ## Thumbnail policies
 
 Textures and Archive use Shared `ImageThumbnailDecoder` for ordinary-image

@@ -15,7 +15,7 @@ public sealed class OmtTextureSourceLifetimeTests
         await File.WriteAllBytesAsync(fixture.Source.Path, fixture.Container, cancellationToken);
         await using var source = OmtTextureSource.Open(fixture.Source.Path);
         var expected = fixture.Source.Decode(fixture.Reference, cancellationToken);
-        var encoded = OmtTextureSource.Encode(fixture.Payload, fixture.Reference.Name);
+        var encoded = OmtTextureSource.Encode(fixture.Payload, fixture.Reference.Name, cancellationToken);
         await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => Task.Run(() =>
         {
             for (var attempt = 0; attempt < 10; attempt++)

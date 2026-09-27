@@ -24,7 +24,7 @@ public static class CanvasTexture
     /// <summary>Decodes a borrowed canvas leaf and preserves its original model texture identity.</summary>
     /// <param name="payload">The already bounded readable, seekable leaf at the canvas signature.</param>
     /// <param name="entry">The original canvas occurrence supplying its name and chunk identifier.</param>
-    /// <param name="cancellationToken">Cancels reading and decoding, with checks around PNG encoding.</param>
+    /// <param name="cancellationToken">Cancels reading, decoding, PNG encoding and alpha analysis.</param>
     /// <returns>An independently owned PNG-backed texture with the existing alpha classification.</returns>
     /// <remarks>The incoming stream position is restored and the stream remains open.</remarks>
     public static ModelTexture Create(Stream payload, ArchiveEntry entry, CancellationToken cancellationToken = default)

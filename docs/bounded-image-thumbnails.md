@@ -59,7 +59,23 @@ AWE's DDS parser remains application-owned and its decoded pixels use the same
 shared alpha analysis and PNG exporter. The two former local alpha scans are
 removed. This preparation change does not change renderer blend policy.
 
-Validation of this component is pending.
+Shared runtime `df41387`; AWE implementation and tested source `82fa52f`, exact
+Shared pin `df41387`. `TexturePngSharedBuild01` passes with 102 existing warnings
+and no changed-file diagnostic; `TexturePngSharedTests01` passes all 23 PNG/alpha
+cases, including cancellation during real decoder reads and encoder writes.
+`TexturePngAweBuild01` passes portable Release with 37 existing warnings and no
+changed-file diagnostic. `TexturePngAweTests01` passes 170 selected cases; six
+explicit CanvasCatalog corpus cases and the explicit Biologist texture case were
+excluded, and remain outside this acceptance. The 12 new application cases cover
+actual direct, texture-interface/cache, ASE and Granny resolver routes, metadata,
+alpha classification, fingerprints, cancellation and complete animated output.
+`TexturePngAweGui01` passes Windows GUI Release with zero warnings/errors;
+compiled, not launched. All handles are terminal.
+
+Receipts use the same canonical Shared output directory, default 4 GiB admission,
+isolated compilation and existing restore assets. This closes cancellable loose
+model-texture preparation, not complete OMT encoder cancellation, native workflow
+interaction, broader corpus, clean restore/publish or platform acceptance.
 
 ## Thumbnail policies
 

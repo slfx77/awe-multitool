@@ -1,5 +1,25 @@
 # Shared animation and native rendering adoption
 
+## Scale-relative signed-skin adoption
+
+AWE adopts exact Shared **e50a1d9d827e2a8c036c64dd67c1d6b1973e1c5a**, implemented in canonical Shared.
+Both exporters compare animated signed-lane displacement with 2^-11 of the model's
+rendered rest extent. GLB uses its default scene and triangle indices; Blender uses
+its shown layers and authored polygon corners where present. Hidden geometry and
+unused stored positions cannot inflate the allowance. Static displacement rules,
+source weights, output geometry, and measured-error reporting remain intact.
+
+Shared checks pass: Core **17**, GLB **25**, and Blender **62** selected cases.
+The final Core and Blender builds have no changed-file diagnostics. Prepared
+Bethesda source is preserved in **c246bcc**, with compatibility/framing repairs in
+**b4f83c8** and test cleanup in **e50a1d9**. D1's confirmed blend policy wording is
+also included. The original paused worktrees remain unchanged.
+
+This pin's AWE build and model-operation regressions are pending. The previous
+native image-channel GUI build remains scoped to **7575c69 / 35fd68f**; no new GUI
+interaction, private-corpus, clean-publish or platform acceptance is claimed.
+
+
 ## Current takeover adoption and waveform cleanup
 
 AWE **0c6adb7** pins exact Shared

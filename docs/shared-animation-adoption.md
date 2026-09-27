@@ -15,9 +15,13 @@ Bethesda source is preserved in **c246bcc**, with compatibility/framing repairs 
 **b4f83c8** and test cleanup in **e50a1d9**. D1's confirmed blend policy wording is
 also included. The original paused worktrees remain unchanged.
 
-This pin's AWE build and model-operation regressions are pending. The previous
-native image-channel GUI build remains scoped to **7575c69 / 35fd68f**; no new GUI
-interaction, private-corpus, clean-publish or platform acceptance is claimed.
+AWE source **f928978** passes portable Release with 14 existing warnings
+(`SignedAllowanceAweBuild02`). The first build was interrupted without a result;
+its partial log is preserved. `SignedAllowanceAweTests01` timed out before executing
+at the default 4 GiB admission floor (about 2.2 GiB free). Model-operation tests and
+GUI compilation remain pending. The previous native image-channel GUI build is
+scoped to **7575c69 / 35fd68f**; no new GUI interaction, private-corpus, clean-publish
+or platform acceptance is claimed. All handles are terminal; no limit was lowered.
 
 
 ## Current takeover adoption and waveform cleanup

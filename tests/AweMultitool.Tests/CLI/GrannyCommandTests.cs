@@ -1,6 +1,8 @@
 using System.CommandLine;
+using System.Security.Cryptography;
 using AweMultitool.CLI;
 using AweMultitool.Core.BinaryIO;
+using AweMultitool.Core.Formats.Images;
 using Spectre.Console;
 
 namespace AweMultitool.Tests.CLI;
@@ -216,8 +218,9 @@ public sealed class GrannyCommandTests(TestPaths paths)
         }
     }
 
+    /// <summary>Supported Bink textures export through the CLI with the pixels verified by the native corpus comparison.</summary>
     [CorpusFact]
-    public void ProprietaryGranny2BinkIsCountedAndSkippedWithoutFailure()
+    public void ManagedGranny2BinkExportsPinnedPixelsWithoutBeingCountedAsSkipped()
     {
         var build = paths.Build(AweGame.ScoobyDoo2);
         Assert.SkipUnless(build is not null, "Scooby-Doo 2 is not staged.");
@@ -238,12 +241,18 @@ public sealed class GrannyCommandTests(TestPaths paths)
                 TestContext.Current.CancellationToken));
 
             Assert.True(result.ExitCode == 0, result.Output);
-            Assert.Empty(Directory.Exists(textures)
-                ? Directory.GetFiles(textures, "*.png", SearchOption.AllDirectories)
-                : []);
+            Assert.Equal("4e4a5abe475ff2da45372e45a0c4e320781fe29c07880631723cce40ac8a23f8",
+                Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(model!))));
+            var expected = Path.Combine(textures, "snack_model", "1-snack.png");
+            Assert.Equal([expected], Directory.GetFiles(textures, "*.png", SearchOption.AllDirectories));
+            var pixels = LooseImageFile.Decode(File.ReadAllBytes(expected), expected);
+            Assert.Equal(64, pixels.Width);
+            Assert.Equal(64, pixels.Height);
+            Assert.Equal("a3ddb9a42683a405ff1da6a1508bdee01664f55d2c8a8287d0c948dcfc035d8a",
+                Convert.ToHexStringLower(SHA256.HashData(pixels.Rgba)));
             var summary = CompactOutput(result.Output);
-            Assert.Contains("0 texture(s) exported", summary);
-            Assert.Contains("1 proprietary Bink skipped", summary);
+            Assert.Contains("1 texture(s) exported", summary);
+            Assert.Contains("0 proprietary Bink skipped", summary);
         }
         finally
         {

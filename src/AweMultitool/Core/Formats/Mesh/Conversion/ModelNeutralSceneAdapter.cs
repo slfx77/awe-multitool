@@ -54,7 +54,8 @@ internal static class ModelNeutralSceneAdapter
     /// <remarks>Multiple explicit source scenes use AWE's ordered union. Without explicit scenes, rigid
     /// export starts from source node order and skinned export starts from topological roots. Standard transform channels sort
     /// paired source keys and retain the last value at each timestamp. Stale triangle tuples are excluded
-    /// with source mappings and complete retained attributes; empty prepared PNG bindings retain their
+    /// with source mappings and complete retained attributes; nonfinite normals under explicit unlit materials
+    /// use disclosed storage placeholders without changing geometry or claiming recovered directions. Empty prepared PNG bindings retain their
     /// historical untextured fallback with source-index provenance. Duplicate standard skeletal names use the
     /// historical merge policy. Native source adaptation retains authored geometry, scenes and independent
     /// clip identities; full-matrix key semantics are unchanged.</remarks>
@@ -131,7 +132,8 @@ internal static class ModelNeutralSceneAdapter
                 unsupportedReason = null;
                 return true;
             }
-            var timed = AweExportMorphTiming.Prepare(recovered, cancellationToken, morphClockSource ?? document,
+            var normals = AweExportNormalRecovery.Prepare(recovered, cancellationToken);
+            var timed = AweExportMorphTiming.Prepare(normals, cancellationToken, morphClockSource ?? document,
                 forceLegacyClockLookup: legacyRigidExport || legacyAnimationNodes is not null ||
                     AweExportMaterialFallback.RequiresLegacyClockLookup(recovered, cancellationToken));
             document = AweExportTextures.Prepare(timed, cancellationToken);

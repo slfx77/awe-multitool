@@ -46,9 +46,12 @@ public sealed partial class ArchiveTab
         UiText.Bind(_modelAnimationMode, AutomationProperties.NameProperty, "Archive.Animation.Label");
         UiText.Bind(_modelAnimationSearch, AutomationProperties.NameProperty, "Archive.Animation.Search");
         UiText.Bind(_modelAnimationSearch, AutoSuggestBox.PlaceholderTextProperty, "Archive.Animation.Search");
+        UiText.Bind(_modelAnimationSearch, AutomationProperties.HelpTextProperty, "Archive.Animation.ChooseNote");
+        UiText.Bind(_modelAnimationSearch, ToolTipService.ToolTipProperty, "Archive.Animation.ChooseNote");
         foreach (var key in new[] { "Models.Animation.BindPose", "Archive.Animation.Own", "Archive.Animation.Other" })
         {
             var item = new ComboBoxItem();
+            AutomationProperties.SetAutomationId(item, key);
             _modelAnimationMode.Items.Add(item);
             // BindChoice is installed after the existing window localization owner is available.
             item.Tag = key;
@@ -124,7 +127,8 @@ public sealed partial class ArchiveTab
             !ReferenceEquals(entry, _focused) || _modelAnimationSnapshot is not { } snapshot ||
             !ReferenceEquals(snapshot, CurrentSelectionSnapshot())) return;
         var external = _modelAnimationMode.SelectedIndex == 2;
-        _modelAnimationSearch.Visibility = _modelAnimationHint.Visibility = external ? Visibility.Visible : Visibility.Collapsed;
+        _modelAnimationSearch.Visibility = external ? Visibility.Visible : Visibility.Collapsed;
+        _modelAnimationHint.Visibility = Visibility.Collapsed;
         _modelAnimationSearch.IsSuggestionListOpen = false;
         if (external)
         {
@@ -166,16 +170,20 @@ public sealed partial class ArchiveTab
                     !ReferenceEquals(snapshot, CurrentSelectionSnapshot()) || _modelAnimationSearch.Text != query ||
                     _modelAnimationMode.SelectedIndex != 2) return;
                 _modelAnimationSearch.ItemsSource = candidates.Take(50).Select(static candidate => new ArchiveAnimationCandidate(candidate)).ToArray();
-                UiText.Bind(_modelAnimationHint, TextBlock.TextProperty, candidates.Count > 50
-                    ? "Archive.Animation.Refine" : "Archive.Animation.ChooseNote");
+                _modelAnimationHint.Visibility = candidates.Count > 50 ? Visibility.Visible : Visibility.Collapsed;
+                UiText.Bind(_modelAnimationHint, TextBlock.TextProperty, "Archive.Animation.Refine");
             }, snapshot.CancellationToken);
         }
-        catch (OperationCanceledException) when (snapshot.CancellationToken.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (snapshot.CancellationToken.IsCancellationRequested)
+        {
+            // Retired source results have no remaining presentation owner.
+        }
         catch (Exception failure)
         {
             if (_disposed || !ReferenceEquals(snapshot, CurrentSelectionSnapshot()) ||
                 !ReferenceEquals(entry, _modelAnimationEntry) || _modelAnimationSearch.Text != query) return;
             _modelAnimationSearch.ItemsSource = null;
+            _modelAnimationHint.Visibility = Visibility.Visible;
             UiText.SetValue(_modelAnimationHint, TextBlock.TextProperty, failure.Message);
         }
     }
@@ -186,7 +194,11 @@ public sealed partial class ArchiveTab
     {
         if (_disposed || _settingModelAnimation || _modelAnimationMode.SelectedIndex != 2) return;
         if (args.ChosenSuggestion is ArchiveAnimationCandidate candidate) ApplyModelAnimationSource(candidate.Entry);
-        else UiText.Bind(_modelAnimationHint, TextBlock.TextProperty, "Archive.Animation.SelectSuggestion");
+        else
+        {
+            _modelAnimationHint.Visibility = Visibility.Visible;
+            UiText.Bind(_modelAnimationHint, TextBlock.TextProperty, "Archive.Animation.SelectSuggestion");
+        }
     }
 
     /// <summary>Snapshots exact source/occurrence options before starting the normal cancellable preview operation.</summary>
@@ -200,11 +212,19 @@ public sealed partial class ArchiveTab
         {
             _modelReaderOptions = ArchiveModelAnimationOptions.FromSource(catalog, source.Reference, snapshot.CancellationToken);
             _modelAnimationSource = source;
+            _modelAnimationHint.Visibility = Visibility.Collapsed;
             _modelAnimationSearch.IsSuggestionListOpen = false;
             Track(PreviewAsync(entry, preserveModelCamera: true));
         }
-        catch (OperationCanceledException) when (snapshot.CancellationToken.IsCancellationRequested) { }
-        catch (Exception failure) { UiText.SetValue(_modelAnimationHint, TextBlock.TextProperty, failure.Message); }
+        catch (OperationCanceledException) when (snapshot.CancellationToken.IsCancellationRequested)
+        {
+            // Source replacement cancels this choice before a preview can adopt it.
+        }
+        catch (Exception failure)
+        {
+            _modelAnimationHint.Visibility = Visibility.Visible;
+            UiText.SetValue(_modelAnimationHint, TextBlock.TextProperty, failure.Message);
+        }
     }
 
     /// <summary>Closes transient source controls when their owning preview is hidden or retired.</summary>

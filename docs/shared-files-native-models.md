@@ -1,6 +1,38 @@
 # Shared native model previews in Files
 
-Current runtime: `84817aaebebb2aace5039d1de0080237162d5e4e`; exact Shared pin:
+Current animation-source runtime: `5d4bc82144252d4c96dfbd596e1b89e0ecdbddd8`;
+exact Shared pin: `8b0ff66a5ef6d018a3e5763d89cc8c995178e466`.
+
+Files now offers bind pose, this file's animations, or an explicitly selected
+source record for prepared Granny 1/2 models. The native source search lists
+authored paths with original occurrence indices, keeping duplicate names distinct.
+Search uses Shared's latest-only worker over bounded metadata; typing does not
+open a candidate. The existing Granny readers validate selected bytes and clips.
+Root-relative options retain the exact selected occurrence instead of guessing a
+neighboring file with the same name.
+
+These controls feed the existing portable preview operation and Shared native
+animation transport. They reuse source leases, cancellation and scene retirement,
+retain the camera during same-model animation changes, and reset source options
+when the focused record or source generation changes. Live localization binds the
+retained controls, including unopened choices. Checked original exports and
+thumbnail preparation remain independent of the preview's animation choice.
+
+Implementation `3083cb4` passes portable Release and **59/59** focused cases,
+including 16 new animation-option cases. Its 15 warnings include one new CA2012
+warning corrected by `5d4bc82`; the other 14 are in unchanged tests. Locked Windows
+Release at `5d4bc82` passes with zero errors and two S108 empty-catch warnings
+still requiring cleanup. Actual GUI interaction is in progress and is **not yet
+accepted**. The launch receipt identifies the seven-assembly payload and the
+small cabinet fixture with distinct malformed and valid duplicate clip records.
+
+Receipts: canonical Shared
+`TestOutput/archive-waveform-20260914/FilesAnimationAweBuild01`,
+`FilesAnimationAweTests01` and `FilesAnimationAweGui01`.
+Chooser GUI/lifecycle acceptance, private-game fidelity, wider callable reviews
+and the remaining migration/platform/release gates stay open.
+
+Previous thumbnail runtime: `84817aaebebb2aace5039d1de0080237162d5e4e`; exact Shared pin:
 `8b0ff66a5ef6d018a3e5763d89cc8c995178e466`.
 
 Files now supplies static native thumbnails for admitted OMT, ASE, Granny and
@@ -29,9 +61,11 @@ The earlier check/mode/selection evidence remains tied to its original payload.
 
 Receipts: canonical Shared `TestOutput/archive-waveform-20260914/FilesModelThumbnail*`.
 `Gui02` records seven assembly hashes, cache file hashes, launches and interactions.
-PID27256 is open on the cabinet gallery. Earlier GUI processes closed normally.
+PID27256 subsequently closed normally before the animation-source build above.
 Initial repaired compiler/analyzer/fixture findings and the cache failure remain
-recorded. Files Granny clip selection, private-game fidelity, wider lifecycle/GUI,
+recorded. At that checkpoint Files Granny clip selection remained unimplemented;
+the current increment above adds the chooser with GUI acceptance still pending.
+Private-game fidelity, wider lifecycle/GUI,
 callable reviews and remaining migration/platform/release gates stay open.
 
 Previous companion-preview runtime: `ddc3400067d05ca8c166ef83476e1ab78ef30f51`; exact Shared pin:
@@ -58,9 +92,11 @@ interface omission, OMT duplicate-name lookup defect and fixture setup failures
 remain recorded alongside repairs. PID56976 closed normally; PID58268 is open on
 the second duplicate, first checked, Properties collapsed. All handles are terminal.
 
-Files Granny previews use bind pose; explicit animations remain selectable in
+At this companion-preview checkpoint, Files Granny previews used bind pose;
+explicit animations remained selectable in
 Models, and the portable operation accepts exact clip options. Files model
-thumbnails, a Files clip chooser, private-game parity, wider GUI/lifecycle checks,
+thumbnails and a Files clip chooser were still outstanding and are addressed by
+the later increments above. Private-game parity, wider GUI/lifecycle checks,
 current callable reviews and full migration/release gates remain outstanding.
 Implementation details: canonical Shared `docs/awe-files-native-models.md`.
 

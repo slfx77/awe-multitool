@@ -207,7 +207,15 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _image.ChannelConversionFailed += OnContentFailed;
         _image.MipLevelChanged += OnImageSubresourceChanged;
         _image.FrameChanged += OnImageSubresourceChanged;
-        _preview.Children.Add(_previewMode);
+        var previewHeader = new Grid { ColumnSpacing = 8 };
+        previewHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        previewHeader.ColumnDefinitions.Add(new ColumnDefinition());
+        _previewMode.VerticalAlignment = VerticalAlignment.Top;
+        previewHeader.Children.Add(_previewMode);
+        InitializeModelAnimationControls();
+        Grid.SetColumn(_modelAnimationPanel, 1);
+        previewHeader.Children.Add(_modelAnimationPanel);
+        _preview.Children.Add(previewHeader);
         var imageStatus = new StackPanel { Spacing = 4 };
         imageStatus.Children.Add(_previewStatus);
         imageStatus.Children.Add(_imageDiagnostic);
@@ -216,8 +224,6 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _preview.Children.Add(imageStatus);
         AutomationProperties.SetAutomationId(_playback, "Archive.Playback");
         Grid.SetRow(_playback, 2); _preview.Children.Add(_playback);
-        InitializeModelAnimationControls();
-        Grid.SetRow(_modelAnimationPanel, 2); _preview.Children.Add(_modelAnimationPanel);
         Grid.SetRow(_image, 3); _preview.Children.Add(_image);
         Grid.SetRow(_contents, 3); _preview.Children.Add(_contents);
         Grid.SetRow(_nativeModelHost, 3); _preview.Children.Add(_nativeModelHost);

@@ -120,7 +120,8 @@ public sealed class AseModelSourceAppearanceTests
         Assert.Equal(ImageFrameInspectionStatus.MemoryLimit, census.Status);
         await using var source = new AseSourceAppearanceFixture();
         var original = source.Add("game/ase/__fixture.ASE", AseSourceAppearanceFixture.Ase(true, "face.bmp"));
-        source.Add("game/png/face.gif", bytes);
+        // The game's lookup admits PNG names; decoding still identifies the original bytes by content.
+        source.Add("game/png/face.png", bytes);
 
         var failure = await Assert.ThrowsAsync<NotSupportedException>(() => PrepareAsync(source, original));
 

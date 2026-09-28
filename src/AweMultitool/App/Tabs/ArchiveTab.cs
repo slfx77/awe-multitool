@@ -62,6 +62,15 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private Task _thumbnailRetirement = Task.CompletedTask;
     private readonly TextBlock _summary = new() { TextWrapping = TextWrapping.Wrap };
     private readonly StructuredDetailsView _details = new();
+    private readonly Expander _detailsPanel = new()
+    {
+        IsExpanded = true, HorizontalAlignment = HorizontalAlignment.Stretch,
+        HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        VerticalContentAlignment = VerticalAlignment.Stretch
+    };
+    private bool? _showingAssets;
+    private bool _assetsDetailsExpanded;
+    private bool _dataDetailsExpanded = true;
     private readonly TextBlock _previewStatus = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _imageDiagnostic = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
     private readonly TextBlock _exportStatus = new() { TextWrapping = TextWrapping.Wrap };
@@ -158,6 +167,9 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         root.Children.Add(_toolbar);
         AutomationProperties.SetAutomationId(_summary, "Archive.Summary");
         AutomationProperties.SetAutomationId(_details, "Archive.Details");
+        AutomationProperties.SetAutomationId(_detailsPanel, "Archive.DetailsPanel");
+        UiText.Bind(_detailsPanel, Expander.HeaderProperty, "Fact.Properties");
+        UiText.Bind(_detailsPanel, AutomationProperties.NameProperty, "Fact.Properties");
         AutomationProperties.SetAutomationId(_previewStatus, "Archive.PreviewStatus");
         AutomationProperties.SetAutomationId(_exportStatus, "Archive.ExportStatus");
         Grid.SetRow(_summary, 1); root.Children.Add(_summary);
@@ -171,7 +183,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         var right = new Grid { RowSpacing = 8 };
         right.RowDefinitions.Add(_detailsRow);
         right.RowDefinitions.Add(_previewRow);
-        right.Children.Add(_details);
+        _detailsPanel.Content = _details;
+        right.Children.Add(_detailsPanel);
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -311,15 +324,23 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Switches metadata/preview presentation without changing the catalog or selected export identities.</summary>
-    /// <param name="view">The existing Assets destination displays media beside the retained metadata; Data uses the full inspector height.</param>
+    /// <param name="view">Assets keeps properties in a compact native expander; Data defaults to the expanded full-height inspector.</param>
+    /// <remarks>Each destination retains its expansion choice for this pane's lifetime. Expanding properties never retires the central preview.</remarks>
     public void ShowView(string view)
     {
-        var visibility = view == "assets" ? Visibility.Visible : Visibility.Collapsed;
-        if (_preview.Visibility == visibility) return;
+        var showAssets = view == "assets";
+        if (_showingAssets == showAssets) return;
+        if (_showingAssets is true) _assetsDetailsExpanded = _detailsPanel.IsExpanded;
+        else if (_showingAssets is false) _dataDetailsExpanded = _detailsPanel.IsExpanded;
+        _showingAssets = showAssets;
+        var visibility = showAssets ? Visibility.Visible : Visibility.Collapsed;
         _preview.Visibility = visibility;
+        _detailsPanel.IsExpanded = showAssets ? _assetsDetailsExpanded : _dataDetailsExpanded;
+        _detailsRow.Height = showAssets ? GridLength.Auto : new GridLength(2, GridUnitType.Star);
+        _details.MaxHeight = showAssets ? 160 : double.PositiveInfinity;
         _previewRow.Height = visibility == Visibility.Visible
             ? new GridLength(3, GridUnitType.Star) : GridLength.Auto;
-        if (view != "assets") ClearPreview(preserveContents: true);
+        if (!showAssets) ClearPreview(preserveContents: true);
         else if (_focused is { } entry)
         {
             if (_previewMode.SelectedIndex == 1 && ReferenceEquals(_contentEntry, entry))

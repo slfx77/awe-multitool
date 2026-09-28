@@ -19,7 +19,7 @@ Shared's independent 26-placement GPU fixture submits two draws and matches its
 two-placement reference byte for byte; picking retains occurrence 24. This is
 synthetic shared-renderer evidence, not a private AWE level benchmark.
 
-Receipts and eight assembly hashes are under canonical Shared
+Receipts and seven assembly hashes are under canonical Shared
 `TestOutput/archive-waveform-20260914/FrustumAweGui01/`. Shared policy, retained
 limits and GPU receipts are in `docs/native-frustum-culling.md` in canonical Shared.
 Private level performance, camera-dependent culling, wider lifecycle acceptance

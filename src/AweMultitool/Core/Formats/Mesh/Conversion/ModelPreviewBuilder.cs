@@ -19,9 +19,9 @@ internal static class ModelPreviewBuilder
     /// <param name="textures">Borrowed source-bound game texture resolver.</param>
     /// <param name="grannyTextures">Borrowed source-bound Granny texture resolver.</param>
     /// <param name="companions">Borrowed ASE companion index used to select the existing texture donor.</param>
-    /// <param name="cancellationToken">Source/request cancellation checked around parsing and during shared GLB import.</param>
+    /// <param name="cancellationToken">Source/request cancellation checked around parsing, between GLB reads and during shared import.</param>
     /// <returns>Owned in-memory model data or validated direct GLB bytes, with the original writer deferred.</returns>
-    /// <exception cref="InvalidDataException">A parser rejects the source or the GLB header is invalid.</exception>
+    /// <exception cref="InvalidDataException">A parser rejects the source, the GLB header is invalid, or native input exceeds its budget.</exception>
     /// <exception cref="InvalidOperationException">The requested model source is unsupported.</exception>
     /// <exception cref="OperationCanceledException">The request is canceled before publication.</exception>
     internal static ModelPreviewPreparation Prepare(ModelPreviewRequest request,
@@ -146,7 +146,7 @@ internal static class ModelPreviewBuilder
                 return GrannyModelLoader.LoadPrepared(path, grannyTextures, request.AnimateOwnAnimation,
                     request.AnimationPath, content, cancellationToken) ?? new ModelPreviewPreparation(null, 1);
             case ModelSource.Glb:
-                var sourceGlb = SourceFileRead.ReadAllBytes(path, content);
+                var sourceGlb = GlbSourceRead.Read(path, request.PrepareNativeGlb, content, cancellationToken);
                 ValidateGlb(sourceGlb, path);
                 cancellationToken.ThrowIfCancellationRequested();
                 return request.PrepareNativeGlb

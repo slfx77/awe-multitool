@@ -701,7 +701,7 @@ public static class CaptureCommand
                 return Failure("--animate and --animation select source animations and cannot be used with a GLB.");
             }
 
-            var glb = File.ReadAllBytes(input);
+            var glb = GlbSourceRead.Read(input, prepareNativeGlb, null, cancellationToken);
             if (ValidateGlbHeader(glb) is { } error)
             {
                 return Failure($"{Path.GetFileName(input)}: {error}");

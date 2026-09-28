@@ -61,7 +61,7 @@ public sealed partial class AudioTab
             foreach (var item in group.Items) item.RefreshExportCheck();
         }
         var count = current ? _checks!.SelectedCount : 0;
-        ExportCheckedButton.IsEnabled = count > 0;
+        ExportCheckedButton.IsEnabled = count > 0 && !_exportActions.IsBusy;
         ClearChecksButton.IsEnabled = current && _all.Count > 0;
         if (count == 0) UiText.Bind(CheckedSummary, TextBlock.TextProperty, "AudioBrowser.NoChecked");
         else UiText.Bind(CheckedSummary, TextBlock.TextProperty, "AudioBrowser.CheckedCount", count);
@@ -97,20 +97,20 @@ public sealed partial class AudioTab
     /// <param name="args">The native command activation.</param>
     private async void ExportChecked_Click(object sender, RoutedEventArgs args)
     {
+        if (_disposed || Workflow.IsClosing || _exportActions.IsBusy) return;
         var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
             if (!HasCurrentChecks) return;
-            await using var lease = _folder?.AcquireCurrent();
-            if (lease is null || !ReferenceEquals(lease.Snapshot, _checks!.Snapshot)) return;
-            var items = _checks.CaptureSelected();
-            await ExportAsync(items, lease.Snapshot);
+            var checks = _checks!;
+            var items = checks.CaptureSelected();
+            await RunAudioExportAsync(items, status, checks.Snapshot);
         }
         catch (OperationCanceledException) when (!HasCurrentChecks)
         {
             // The retired catalog no longer owns status or an admissible checked export.
             return;
         }
-        catch (Exception error) { status.ReportFailure(nameof(AudioTab), error); }
+        catch (Exception error) when (!_disposed) { status.ReportFailure(nameof(AudioTab), error); }
     }
 }

@@ -84,7 +84,7 @@ public sealed partial class TexturesTab
                 current && row.Source is not null);
         foreach (var item in _items) item.RefreshExportCheck();
         var count = current ? _checks!.SelectedCount : 0;
-        ExportCheckedButton.IsEnabled = count > 0;
+        RefreshExportAvailability();
         CheckVisibleButton.IsEnabled = current && _galleryCheckSource is not null && _gallery.Count > 0;
         ClearChecksButton.IsEnabled = current && _catalogue.Count > 0;
         if (count == 0) UiText.Bind(CheckedSummary, TextBlock.TextProperty, "CanvasBrowser.NoChecked");
@@ -143,9 +143,9 @@ public sealed partial class TexturesTab
     /// <param name="args">The native activation event.</param>
     private async void ExportChecked_Click(object sender, RoutedEventArgs args)
     {
-        if (!HasCurrentChecks) return;
+        if (!HasCurrentChecks || Workflow.IsClosing || _exportActions.IsBusy) return;
         var status = Workflow.CaptureCurrentSourceStatus();
-        try { await ExportAsync(_checks!.CaptureSelected()); }
+        try { await RunTextureExportAsync(_checks!.CaptureSelected()); }
         catch (OperationCanceledException) when (!HasCurrentChecks) { ResetTextureChecks(); }
         catch (Exception error) { status.ReportFailure(nameof(TexturesTab), error); }
     }

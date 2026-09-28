@@ -30,6 +30,7 @@ using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Images;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.Media.Blender.Operations;
 using Slfx77.Multitool.WinUI.Operations;
 
@@ -86,6 +87,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
     private WindowWorkflowContext? _workflowContext;
     private ExportJobPresenter<ModelExportJobRequest, bool>? _export;
+    private readonly ExclusiveWorkflowOperation _exportActions;
+    private readonly ExclusiveWorkflowOperation _destinationActions;
+    private bool _preparedExportAvailable;
     private long _exportRequestRevision;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
@@ -136,6 +140,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <summary>Creates one shared hierarchy projection and binds the retained list/gallery to it.</summary>
     public ModelsTab()
     {
+        _exportActions = new(static () => { }, RefreshExportAvailability, ReportExportCommandFailure);
+        _destinationActions = new(static () => { }, static () => { }, ReportExportCommandFailure);
         _modelFilter = new BrowserFilterController<ModelThumbnailTile>(ModelSearchFields, KnownModelChildren,
             static tile => tile.Row is ContainerEntry { IsExpanded: true });
         InitializeComponent();
@@ -182,6 +188,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _thumbnailLanguage.Changed += ModelThumbnailLanguageChanged;
         Workspace.Initialize(context.Window.Localization,
             "Gui.ModelsTab.Models.Text", "Gui.ModelsTab.DetailsPanelItem.Text", "Models");
+        RefreshExportAvailability();
     }
 
     // Every async void handler below is wrapped: an exception escaping one has no caller to observe
@@ -350,8 +357,27 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Drains conversion and native retirement while the containing window is still mounted.</summary>
-    public ValueTask DisposeAsync() => new(_disposeTask ??= DisposeCoreAsync());
+    /// <summary>Publishes shutdown before callbacks can reenter and drains conversion while the window remains mounted.</summary>
+    /// <returns>The same complete retirement for repeated or reentrant calls.</returns>
+    public ValueTask DisposeAsync()
+    {
+        if (_disposeTask is not null) return new ValueTask(_disposeTask);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _disposeTask = completion.Task;
+        _disposed = true;
+        _ = CompleteDisposalAsync(completion);
+        return new ValueTask(_disposeTask);
+    }
+
+    /// <summary>Settles the public retirement marker for both aggregated cleanup failures and unexpected exceptions.</summary>
+    /// <param name="completion">The marker published before cancellation or borrowed controls can reenter.</param>
+    /// <returns>Completion after the original cleanup outcome has been transferred.</returns>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        try { await DisposeCoreAsync(); completion.TrySetResult(); }
+        catch (OperationCanceledException error) { completion.TrySetCanceled(error.CancellationToken); }
+        catch (Exception error) { completion.TrySetException(error); }
+    }
 
     /// <summary>Reports successful native retirement independently of conversion or browser cleanup failures.</summary>
     internal bool NativeResourcesRetired { get; private set; }
@@ -361,8 +387,22 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <remarks>Panel disposal retains content and never disposes borrowed window or localization services.</remarks>
     private async Task DisposeCoreAsync()
     {
-        _disposed = true;
-        RetireSourceChecks();
+        List<Exception> failures = [];
+        Task exportActions = Task.CompletedTask;
+        try { exportActions = _exportActions.DisposeAsync().AsTask(); }
+        catch (Exception exception) { failures.Add(exception); }
+        Task destinationActions = Task.CompletedTask;
+        try { destinationActions = _destinationActions.DisposeAsync().AsTask(); }
+        catch (Exception exception) { failures.Add(exception); }
+        CollectCleanupFailure(() => _export?.Cancel(), failures);
+        CollectCleanupFailure(RetireSourceChecks, failures);
+        CollectCleanupFailure(_scanJob.Cancel, failures);
+        CollectCleanupFailure(CancelPreview, failures);
+        var actions = Task.WhenAll(exportActions, destinationActions);
+        await actions.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (actions.Exception is { } actionFailures) failures.AddRange(actionFailures.InnerExceptions);
+        else if (actions.IsCanceled) failures.Add(new TaskCanceledException(actions));
+
         ResetModelChecks();
         ++_thumbnailSerial;
         ModelList.SelectionChanged -= ModelList_SelectionChanged;
@@ -384,9 +424,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         SourceCheckResultView.Dispose();
         _folder?.Dispose();
         var scanRetirement = _scanJob.DisposeAsync().AsTask();
-        CancelPreview();
         ResetPresentedCamera();
-        List<Exception> failures = [];
         Task cacheRetirement;
         try { cacheRetirement = ThumbnailCacheActions.DisposeAsync().AsTask(); }
         catch (Exception exception) { failures.Add(exception); cacheRetirement = Task.CompletedTask; }
@@ -425,6 +463,15 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         try { ModelViewer.Dispose(); }
         catch (Exception exception) { failures.Add(exception); }
         if (failures.Count != 0) throw new AggregateException("Models preview cleanup failed.", failures);
+    }
+
+    /// <summary>Preserves an independent cancellation or cleanup failure while later owners still retire.</summary>
+    /// <param name="cleanup">The synchronous owner callback to attempt.</param>
+    /// <param name="failures">The failures returned after retirement completes.</param>
+    private static void CollectCleanupFailure(Action cleanup, List<Exception> failures)
+    {
+        try { cleanup(); }
+        catch (Exception exception) { failures.Add(exception); }
     }
 
     /// <summary>Opens a shared source while retaining pane authority for picker failures.</summary>
@@ -544,7 +591,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             FolderText.Visibility = Visibility.Visible;
             SearchToolbar.Query = "";
             ApplyFilter();
-            ExportAllButton.IsEnabled = true;
+            RefreshExportAvailability();
             _selectingModelSource = true;
             try
             {
@@ -614,7 +661,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         InitializeModelChecks(_modelSourceCancellation);
         BeginModelThumbnails(scan.Root, _modelSourceCancellation);
         ApplyFilter();
-        ExportAllButton.IsEnabled = scan.Entries.OfType<ModelEntry>().Any();
+        RefreshExportAvailability();
 
         status.SetStatusResource("Status.ModelsTabxaml.4", scan.Entries.OfType<ModelEntry>().Count(), scan.Entries.OfType<ContainerEntry>().Count());
     }
@@ -1807,14 +1854,25 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="enabled">Whether the current prepared preview supports the existing export path.</param>
     private void SetExportEnabled(bool enabled)
     {
-        ExportGlbButton.IsEnabled = enabled;
-        ExportTexturesButton.IsEnabled = enabled && (_lastDocument is { Textures.Count: > 0 } ||
+        _preparedExportAvailable = enabled;
+        RefreshExportAvailability();
+    }
+
+    /// <summary>Combines current preview/source readiness with complete-action admission without changing focus or checks.</summary>
+    private void RefreshExportAvailability()
+    {
+        if (!_constructed || _disposed) return;
+        var idle = !_exportActions.IsBusy && _workflowContext is { IsClosing: false };
+        ExportGlbButton.IsEnabled = idle && _preparedExportAvailable;
+        ExportTexturesButton.IsEnabled = idle && _preparedExportAvailable && (_lastDocument is { Textures.Count: > 0 } ||
             _lastPreparation?.SharedScene is { Images.Count: > 0 });
+        ExportAllButton.IsEnabled = idle && _all.OfType<ModelEntry>().Any();
+        ExportCheckedButton.IsEnabled = idle && HasCurrentModelChecks && _modelChecks!.SelectedCount > 0;
         SourceConversionSection.Visibility = SupportsSourceConversion(SelectedRow as ModelEntry)
             ? Visibility.Visible : Visibility.Collapsed;
-        ConvertSourceButton.IsEnabled = SupportsSourceConversion(SelectedRow as ModelEntry);
-        DumpSourceButton.IsEnabled = SupportsSourceConversion(SelectedRow as ModelEntry);
-        PackageSourceButton.IsEnabled = SupportsSourceConversion(SelectedRow as ModelEntry);
+        ConvertSourceButton.IsEnabled = idle && SupportsSourceConversion(SelectedRow as ModelEntry);
+        DumpSourceButton.IsEnabled = idle && SupportsSourceConversion(SelectedRow as ModelEntry);
+        PackageSourceButton.IsEnabled = idle && SupportsSourceConversion(SelectedRow as ModelEntry);
         RefreshSourceCheckControls();
     }
 
@@ -1856,11 +1914,30 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <remarks>Source or preview replacement does not cancel an accepted export. The mounted window drains its complete task.</remarks>
     private void BeginExport(Func<IWindowWorkflowServices, Task> export)
     {
-        if (_disposed) return;
+        if (_disposed || Workflow.IsClosing || _exportActions.IsBusy) return;
         ++_exportRequestRevision;
         var status = Workflow.CaptureStatus(() => !_disposed);
-        ObserveDeferredPreview(TrackPreview(_ => export(status)), Volatile.Read(ref _previewCts), status);
+        _ = _exportActions.RunAsync(async () =>
+        {
+            // Capture the source, options and lease before refreshing native controls can reenter.
+            var execution = export(status);
+            Exception? presentationFailure = null;
+            try { RefreshExportAvailability(); }
+            catch (Exception error) { presentationFailure = error; }
+            try { await execution; }
+            catch (Exception error) when (presentationFailure is not null)
+            {
+                throw new AggregateException(presentationFailure, error);
+            }
+            if (presentationFailure is not null)
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(presentationFailure).Throw();
+        });
     }
+
+    /// <summary>Reports live admission or destination failures while Shared retains failures observed during retirement.</summary>
+    /// <param name="error">The original action or native presentation failure.</param>
+    private void ReportExportCommandFailure(Exception error) =>
+        Report(error, _workflowContext is { IsClosing: false } context ? context.CaptureStatus(() => !_disposed) : null);
 
     /// <summary>Starts a retained GLB export of the current prepared selection.</summary>
     /// <param name="sender">Export button.</param><param name="e">Click event.</param>
@@ -1994,7 +2071,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             ModelConvertTextFormatter.Write(report, completed, CancellationToken.None);
             SourceConversionReport.Text = report.ToString();
         }
-        catch (Exception error) { Report(error, status); }
+        catch (Exception error) when (!_disposed) { Report(error, status); }
     }
 
     /// <summary>Reports publication, skipped destinations and retirement failures as distinct package outcomes.</summary>
@@ -2073,7 +2150,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 Path.GetFileNameWithoutExtension(target));
             await RunModelExportAsync([new ModelExportJobRequest(request)]);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!_disposed)
         {
             Report(ex, status);
         }
@@ -2113,7 +2190,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 foreach (var failure in failures) Report(failure, status);
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!_disposed)
         {
             Report(ex, status);
         }
@@ -2134,7 +2211,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             var modelRoot = _modelRoot;
             await ExportModelsAsync(models, modelRoot, status);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!_disposed)
         {
             Report(ex, status);
         }
@@ -2191,19 +2268,11 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <summary>Chooses and retains a destination through the existing window without changing the Explore source.</summary>
     /// <param name="sender">The shared destination's browse command.</param>
     /// <param name="args">The native activation event.</param>
-    private void BrowseExportDestination_Click(object sender, RoutedEventArgs args)
+    private async void BrowseExportDestination_Click(object sender, RoutedEventArgs args)
     {
         if (_disposed || Workflow.IsClosing) return;
-        var status = Workflow.CaptureStatus(() => !_disposed);
-        ObserveDeferredPreview(TrackPreview(async _ =>
-        {
-            try
-            {
-                await ExportDestination.PickAsync(Workflow.Window.PickFolderAsync,
-                    () => !_disposed && !Workflow.IsClosing);
-            }
-            catch (Exception error) { Report(error, status); }
-        }), Volatile.Read(ref _previewCts), status);
+        await _destinationActions.RunAsync(() => ExportDestination.PickAsync(Workflow.Window.PickFolderAsync,
+            () => !_disposed && !Workflow.IsClosing));
     }
 
     /// <summary>Captures the editable export destination, using the existing picker only when the field is blank.</summary>

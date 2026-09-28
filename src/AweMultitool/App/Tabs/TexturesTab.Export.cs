@@ -1,7 +1,9 @@
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Operations;
+using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.WinUI.Operations;
+using Slfx77.Multitool.WinUI.Workflows;
 using Microsoft.UI.Xaml;
 
 namespace AweMultitool;
@@ -17,16 +19,12 @@ public sealed partial class TexturesTab
     /// <param name="e">The native activation event.</param>
     private async void BrowseExportDestination_Click(object sender, RoutedEventArgs e)
     {
-        var status = Workflow.CaptureStatus(() => !_disposed);
-        try
+        if (_disposed || _workflowContext is not { IsClosing: false } context) return;
+        await _destinationActions.RunAsync(async () =>
         {
-            await ExportDestination.PickAsync(Workflow.Window.PickFolderAsync,
-                () => !_disposed && !Workflow.IsClosing);
-        }
-        catch (Exception error)
-        {
-            status.ReportFailure(nameof(TexturesTab), error);
-        }
+            await ExportDestination.PickAsync(context.Window.PickFolderAsync,
+                () => !_disposed && !context.IsClosing);
+        });
     }
 
     /// <summary>Exports the selected image and attributes late failures to the source captured before the output picker.</summary>
@@ -34,6 +32,7 @@ public sealed partial class TexturesTab
     /// <param name="e">The native activation event.</param>
     private async void ExportSelected_Click(object sender, RoutedEventArgs e)
     {
+        if (_disposed || Workflow.IsClosing || _exportActions.IsBusy) return;
         var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
@@ -44,7 +43,7 @@ public sealed partial class TexturesTab
             }
 
             // Capture preview pixels before the picker, but serialize their write with every other export.
-            await ExportAsync([selected], _selectedImage);
+            await RunTextureExportAsync([selected], _selectedImage);
         }
         catch (Exception ex)
         {
@@ -57,10 +56,11 @@ public sealed partial class TexturesTab
     /// <param name="e">The native activation event.</param>
     private async void ExportShown_Click(object sender, RoutedEventArgs e)
     {
+        if (_disposed || Workflow.IsClosing || _exportActions.IsBusy) return;
         var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
-            await ExportAsync([.. _gallery.Select(item => item.Reference)]);
+            await RunTextureExportAsync([.. _gallery.Select(item => item.Reference)]);
         }
         catch (Exception ex)
         {
@@ -73,10 +73,11 @@ public sealed partial class TexturesTab
     /// <param name="e">The native activation event.</param>
     private async void ExportAll_Click(object sender, RoutedEventArgs e)
     {
+        if (_disposed || Workflow.IsClosing || _exportActions.IsBusy) return;
         var status = Workflow.CaptureCurrentSourceStatus();
         try
         {
-            await ExportAsync([.. _catalogue.SelectMany(source => source.Live)]);
+            await RunTextureExportAsync([.. _catalogue.SelectMany(source => source.Live)]);
         }
         catch (Exception ex)
         {
@@ -89,37 +90,91 @@ public sealed partial class TexturesTab
     /// <param name="e">The native activation event.</param>
     private void CancelExport_Click(object sender, RoutedEventArgs e) => _export?.Cancel();
 
-    /// <summary>Captures the output plan and runs it through the shared serialized owner.</summary>
+    /// <summary>Captures source authority before the shared owner can update controls or open the destination picker.</summary>
+    /// <param name="items">The original selected, shown, complete or checked occurrence snapshot.</param>
+    /// <param name="preparedImage">Optional captured first-frame, full-resolution preview pixels for one selected image.</param>
+    /// <returns>The complete command, including picking, processing, presentation and source cleanup.</returns>
+    private Task RunTextureExportAsync(IReadOnlyList<CanvasRef> items, CanvasImage? preparedImage = null)
+    {
+        if (items.Count == 0 || _exportActions.IsBusy || _disposed || _workflowContext is not { IsClosing: false } context ||
+            context.Workspace.Session.Current is not { } snapshot || !CanExportSource(snapshot)) return Task.CompletedTask;
+        var sourceRoot = context.Workspace.Folder;
+        var status = WindowWorkflowContext.CaptureStatus(context.CaptureSourceStatus(snapshot),
+            () => CanExportSource(snapshot));
+        return _exportActions.RunAsync(async () =>
+        {
+            try { await ExportAsync(items, preparedImage, snapshot, sourceRoot); }
+            catch (OperationCanceledException) { /* Explicit job cancellation preserves completed outputs. */ }
+            catch (Exception error) when (!_disposed) { status.ReportFailure(nameof(TexturesTab), error); }
+        });
+    }
+
+    /// <summary>Retains the source before resolving the output path and runs the captured plan through the existing presenter.</summary>
     /// <param name="items">The selected, visible or complete reference snapshot captured before the picker.</param>
     /// <param name="preparedImage">Optional preview pixels for the single selected image, retained across source replacement.</param>
+    /// <param name="snapshot">The exact catalog generation captured before command admission.</param>
+    /// <param name="sourceRoot">The captured root used to describe failures without consulting a replacement source.</param>
     /// <returns>Completion after writes retire and the current result has been presented.</returns>
     /// <remarks>Source replacement during the picker rejects admission; admitted exports retain their source and independent decoder through completion. Expected item failures retain their paths and errors while later items continue; cancellation and unexpected failures stop the shared job.</remarks>
-    private async Task ExportAsync(IReadOnlyList<CanvasRef> items, CanvasImage? preparedImage = null)
+    private async Task ExportAsync(IReadOnlyList<CanvasRef> items, CanvasImage? preparedImage,
+        BrowserSnapshot snapshot, string? sourceRoot)
     {
-        if (items.Count == 0) return;
-        await using var sourceLease = _folder?.AcquireCurrent();
-        if (sourceLease is null || sourceLease.Snapshot.CancellationToken != _sourceCancellation ||
-            sourceLease.Snapshot.CancellationToken.IsCancellationRequested) return;
-        var sourceRoot = Workflow.Workspace.Folder;
+        if (!CanExportSource(snapshot)) return;
+        await using var sourceLease = snapshot.AcquireLease();
         var folder = await ExportDestination.CaptureAsync(Workflow.Window.PickFolderAsync,
-            () => !_disposed && !Workflow.IsClosing);
-        if (folder is null || _disposed || Workflow.IsClosing || _folder?.IsCurrent(sourceLease.Snapshot) != true) return;
+            () => CanExportSource(snapshot));
+        if (folder is null || !CanExportSource(snapshot)) return;
 
         // Keep the batch's independent handle cache alive until the shared job has drained.
-        await using var cache = new TextureSourceCache();
-        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var ordered = items
-            .OrderBy(item => item.SourcePath, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(item => item.Offset)
-            .Select(item => new TextureExportRequest(item, folder, cache, taken, preparedImage, SkipExpectedFailures: false));
-        var request = new SequentialOperationRequest<TextureExportRequest, OperationAttempt<bool>>(ordered);
-        var export = _export ?? throw new InvalidOperationException("The texture export presenter has not been bound to its window.");
-        var presentation = await export.RunAsync(request,
-            RecoverableExportStatus.Create<TextureExportRequest, bool>(static written => written,
-                input => ExportInputName(input, sourceRoot)),
-            inputOwner: cache, cancellationToken: CancellationToken.None);
-        if (_disposed || Workflow.IsClosing) return;
-        presentation.ThrowIfUnreportedFailure();
+        TextureSourceCache? inputOwner = new();
+        try
+        {
+            var cache = inputOwner;
+            var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var ordered = items
+                .OrderBy(item => item.SourcePath, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(item => item.Offset)
+                .Select(item => new TextureExportRequest(item, folder, cache, taken, preparedImage, SkipExpectedFailures: false));
+            var request = new SequentialOperationRequest<TextureExportRequest, OperationAttempt<bool>>(ordered);
+            var export = _export ?? throw new InvalidOperationException("The texture export presenter has not been bound to its window.");
+            var execution = export.RunAsync(request,
+                RecoverableExportStatus.Create<TextureExportRequest, bool>(static written => written,
+                    input => ExportInputName(input, sourceRoot)),
+                inputOwner: inputOwner, cancellationToken: CancellationToken.None);
+            inputOwner = null;
+            var presentation = await execution;
+            presentation.ThrowIfUnreportedFailure();
+        }
+        finally
+        {
+            if (inputOwner is not null) await inputOwner.DisposeAsync();
+        }
+    }
+
+    /// <summary>Rejects obsolete catalog handles before or during destination resolution without canceling admitted exports.</summary>
+    /// <param name="snapshot">The original catalog generation captured before shared command admission.</param>
+    /// <returns>Whether this exact source can still admit a new export.</returns>
+    private bool CanExportSource(BrowserSnapshot snapshot) => !_disposed && !Workflow.IsClosing &&
+        snapshot.CancellationToken == _sourceCancellation && !snapshot.CancellationToken.IsCancellationRequested &&
+        _folder?.IsCurrent(snapshot) == true;
+
+    /// <summary>Serializes all export actions while leaving checks, browsing, filtering and preview selection independent.</summary>
+    private void RefreshExportAvailability()
+    {
+        if (!_constructed || _disposed || _workflowContext is null) return;
+        var available = !_exportActions.IsBusy && Workflow.Workspace.Session.Current is { } snapshot && CanExportSource(snapshot);
+        ExportSelectedButton.IsEnabled = available && _selected is not null;
+        ExportContainerButton.IsEnabled = available && _gallery.Count > 0;
+        ExportAllButton.IsEnabled = available && _catalogue.Any(source => source.Live.Count > 0);
+        ExportCheckedButton.IsEnabled = available && HasCurrentChecks && _checks!.SelectedCount > 0;
+    }
+
+    /// <summary>Reports live destination-picker and owner-callback errors; the owner retains failures during shutdown.</summary>
+    /// <param name="error">The original operation or callback failure.</param>
+    private void ReportExportCommandFailure(Exception error)
+    {
+        if (!_disposed && _workflowContext is { IsClosing: false } context)
+            context.Window.ReportFailure(nameof(TexturesTab), error);
     }
 
     /// <summary>Retains the captured input's path and container offset in each reported failure.</summary>

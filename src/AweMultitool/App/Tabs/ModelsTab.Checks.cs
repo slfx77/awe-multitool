@@ -127,7 +127,7 @@ public sealed partial class ModelsTab
         var current = HasCurrentModelChecks;
         foreach (var tile in _tiles.Values) tile.RefreshExportCheck();
         var count = current ? _modelChecks!.SelectedCount : 0;
-        ExportCheckedButton.IsEnabled = count > 0;
+        ExportCheckedButton.IsEnabled = !_exportActions.IsBusy && count > 0;
         CheckVisibleButton.IsEnabled = current && VisibleModelTiles.Any(tile => tile.Row is ModelEntry);
         ClearChecksButton.IsEnabled = current && _modelCheckRequests.Count > 0;
         if (count == 0) UiText.Bind(CheckedSummary, TextBlock.TextProperty, "Models.Checks.None");
@@ -186,7 +186,7 @@ public sealed partial class ModelsTab
             var root = _modelRoot;
             await ExportModelsAsync(requests, root, status);
         }
-        catch (OperationCanceledException) when (!HasCurrentModelChecks) { ResetModelChecks(); }
-        catch (Exception error) { Report(error, status); }
+        catch (OperationCanceledException) when (!HasCurrentModelChecks) { if (!_disposed) ResetModelChecks(); }
+        catch (Exception error) when (!_disposed) { Report(error, status); }
     }
 }

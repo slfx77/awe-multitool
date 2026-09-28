@@ -3,6 +3,7 @@ using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Playback;
+using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Workflows;
 using AweMultitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Browsing;
@@ -39,6 +40,8 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
 
     private readonly OwnedPreparation<ThumbnailLoader<CanvasRef>> _containerJob = new();
     private ExportJobPresenter<TextureExportRequest, OperationAttempt<bool>>? _export;
+    private readonly ExclusiveWorkflowOperation _exportActions;
+    private readonly ExclusiveWorkflowOperation _destinationActions;
     private readonly BrowserFilterController<CanvasGalleryItem> _filter =
         new(item => CanvasBrowserFilter.SearchFields(item.Reference, item.DisplayName));
     private readonly ReadOnlyObservableCollection<CanvasGalleryItem> _gallery;
@@ -65,10 +68,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     private ThumbnailLoader<CanvasRef>? _thumbnails;
     private ApplicationThumbnailCache? _thumbnailCache;
     private CanvasGalleryItem? _previewItem;
-    private Task? _viewModeDisposal;
-    private Task? _exportDisposal;
-    private Task? _containerDisposal;
-    private Task? _previewDisposal;
+    private Task? _disposal;
     private Task _sourceRetirement = Task.CompletedTask;
     private long _containerStatusRevision;
     private int _displayedMipLevel;
@@ -79,6 +79,8 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     /// <summary>Connects the existing image workflows to shared filtering, gallery presentation and search controls.</summary>
     public TexturesTab()
     {
+        _exportActions = new(RefreshExportAvailability, RefreshExportAvailability, ReportExportCommandFailure);
+        _destinationActions = new(static () => { }, static () => { }, ReportExportCommandFailure);
         _gallery = _filter.VisibleItems;
         InitializeComponent();
         SourceList.ItemsSource = _sources;
@@ -136,61 +138,89 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             "Gui.TexturesTab.Containers.Text", "Gui.TexturesTab.DetailsPanelItem.Text", "Textures");
         _displayLanguage = context.Window.Localization.Language;
         _displayLanguage.Changed += OnDisplayLanguageChanged;
+        RefreshExportAvailability();
     }
 
-    /// <summary>Detaches native observers, retires browser work, and starts draining exports and accepted view-preference writes.</summary>
+    /// <summary>Stops command admission and starts draining exports, browser work and accepted preference writes.</summary>
     /// <remarks>Call <see cref="DisposeAsync"/> before releasing the window's settings and localization owners. Shared workspace disposal does not dispose its retained preview content.</remarks>
-    public void Dispose()
-    {
-        if (_disposed)
-        {
-            return;
-        }
+    public void Dispose() => _ = DisposeAsync();
 
+    /// <summary>Publishes one retirement task before stopping admission, canceling work or invoking native callbacks.</summary>
+    /// <returns>The same complete shutdown task for repeated or reentrant calls, including original cleanup failures.</returns>
+    public ValueTask DisposeAsync()
+    {
+        if (_disposal is not null) return new ValueTask(_disposal);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _disposal = completion.Task;
         _disposed = true;
-        Preview.ChannelConversionFailed -= OnImageConversionFailed;
-        Preview.MipLevelChanged -= OnImageSubresourceChanged;
-        Preview.FrameChanged -= OnImageSubresourceChanged;
-        Preview.Clear();
-        _selectedImage = null;
-        ResetTextureChecks();
-        // Start each independent drain even if the other owner fails synchronously.
-        _exportDisposal = _export is null ? Task.CompletedTask : StartRetirement(_export.DisposeAsync);
-        ThumbnailCacheActions.Failed -= OnThumbnailCacheFailed;
-        _viewModeDisposal = Task.WhenAll(StartRetirement(SearchToolbar.DisposeAsync),
-            StartRetirement(ThumbnailCacheActions.DisposeAsync));
-        _containerDisposal = StartRetirement(_containerJob.DisposeAsync);
-        _previewDisposal = StartRetirement(_previewJob.DisposeAsync);
-        Loaded -= OnLoaded;
-        Workspace.Dispose();
-        Gallery.SelectionChanged -= Gallery_SelectionChanged;
-        SearchToolbar.SearchChanged -= Filter_TextChanged;
-        TextureGallery.ThumbnailRequested -= OnThumbnailRequested;
-        if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
-        _folder?.Dispose();
-        RetireSource();
-        _filter.Dispose();
-        TextureGallery.Dispose();
-        DetailsPane.Dispose();
+        _ = CompleteDisposalAsync(completion);
+        return new ValueTask(_disposal);
     }
 
-    /// <summary>Drains exports, preferences, preparation and retained reads before window services are released.</summary>
-    /// <returns>Completion after all owners retire, including their cleanup failures.</returns>
-    public async ValueTask DisposeAsync()
+    /// <summary>Settles the public shutdown marker even if an unexpected failure escapes the independent cleanup guards.</summary>
+    /// <param name="completion">The single retirement marker returned to every caller.</param>
+    /// <returns>Completion after successful retirement or preservation of its original failure.</returns>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        try { await DisposeCoreAsync(); completion.TrySetResult(); }
+        catch (Exception exception) { completion.TrySetException(exception); }
+    }
+
+    /// <summary>Cancels existing work, drains complete commands, then retires presenters and the original browser owners.</summary>
+    /// <returns>Completion after pickers, export callbacks, preparation, source reads and native cleanup finish.</returns>
+    /// <exception cref="AggregateException">One or more owners failed to retire; independent cleanup was still attempted.</exception>
+    private async Task DisposeCoreAsync()
     {
         List<Exception> failures = [];
-        try { Dispose(); }
-        catch (Exception exception) { failures.Add(exception); }
-        // Also retire the source if an unrelated synchronous control cleanup failed first.
-        RetireSource();
-        var retirement = Task.WhenAll(_viewModeDisposal ?? Task.CompletedTask, _exportDisposal ?? Task.CompletedTask,
-            _containerDisposal ?? StartRetirement(_containerJob.DisposeAsync),
-            _previewDisposal ?? StartRetirement(_previewJob.DisposeAsync), _sourceRetirement, Preview.ChannelUpdate);
+        var actions = Task.WhenAll(StartRetirement(_exportActions.DisposeAsync),
+            StartRetirement(_destinationActions.DisposeAsync));
+        TryRelease(() => _export?.Cancel(), failures);
+        TryRelease(_containerJob.Cancel, failures);
+        TryRelease(_previewJob.Cancel, failures);
+        await actions.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (actions.Exception is { } actionFailures) failures.AddRange(actionFailures.InnerExceptions);
+        else if (actions.IsCanceled) failures.Add(new TaskCanceledException(actions));
+
+        TryRelease(() => Preview.ChannelConversionFailed -= OnImageConversionFailed, failures);
+        TryRelease(() => Preview.MipLevelChanged -= OnImageSubresourceChanged, failures);
+        TryRelease(() => Preview.FrameChanged -= OnImageSubresourceChanged, failures);
+        TryRelease(Preview.Clear, failures);
+        _selectedImage = null;
+        TryRelease(ResetTextureChecks, failures);
+        var exportDisposal = _export is null ? Task.CompletedTask : StartRetirement(_export.DisposeAsync);
+        TryRelease(() => ThumbnailCacheActions.Failed -= OnThumbnailCacheFailed, failures);
+        var viewModeDisposal = Task.WhenAll(StartRetirement(SearchToolbar.DisposeAsync),
+            StartRetirement(ThumbnailCacheActions.DisposeAsync));
+        var containerDisposal = StartRetirement(_containerJob.DisposeAsync);
+        var previewDisposal = StartRetirement(_previewJob.DisposeAsync);
+        TryRelease(() => Loaded -= OnLoaded, failures);
+        TryRelease(Workspace.Dispose, failures);
+        TryRelease(() => Gallery.SelectionChanged -= Gallery_SelectionChanged, failures);
+        TryRelease(() => SearchToolbar.SearchChanged -= Filter_TextChanged, failures);
+        TryRelease(() => TextureGallery.ThumbnailRequested -= OnThumbnailRequested, failures);
+        if (_displayLanguage is { } language)
+            TryRelease(() => language.Changed -= OnDisplayLanguageChanged, failures);
+        TryRelease(() => _folder?.Dispose(), failures);
+        TryRelease(RetireSource, failures);
+        TryRelease(_filter.Dispose, failures);
+        TryRelease(TextureGallery.Dispose, failures);
+        TryRelease(DetailsPane.Dispose, failures);
+        var retirement = Task.WhenAll(viewModeDisposal, exportDisposal, containerDisposal, previewDisposal,
+            _sourceRetirement, Preview.ChannelUpdate);
         await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (retirement.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
-        try { SearchToolbar.SettingsFailed -= OnViewSettingsFailed; }
-        catch (Exception exception) { failures.Add(exception); }
+        else if (retirement.IsCanceled) failures.Add(new TaskCanceledException(retirement));
+        TryRelease(() => SearchToolbar.SettingsFailed -= OnViewSettingsFailed, failures);
         if (failures.Count != 0) throw new AggregateException("Texture pane retirement failed.", failures);
+    }
+
+    /// <summary>Preserves a cleanup failure while allowing later independent owners to retire.</summary>
+    /// <param name="release">The existing event detachment or synchronous release.</param>
+    /// <param name="failures">Original failures retained for the public retirement result.</param>
+    private static void TryRelease(Action release, List<Exception> failures)
+    {
+        try { release(); }
+        catch (Exception exception) { failures.Add(exception); }
     }
 
     /// <summary>Turns synchronous retirement failures into tasks so other independent owners still begin draining.</summary>
@@ -326,8 +356,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         _items.Clear();
         _filter.ReplaceItems(_items);
         DetailsPane.Clear();
-        ExportContainerButton.IsEnabled = false;
-        ExportSelectedButton.IsEnabled = false;
+        RefreshExportAvailability();
         Preview.SetPlaceholderKey("Viewer.IdleImage");
         status.SetStatusResource("Status.TexturesTabxaml.1");
 
@@ -527,7 +556,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             _selectedImage = null;
             Preview.Clear();
             DetailsPane.Clear();
-            ExportSelectedButton.IsEnabled = false;
+            RefreshExportAvailability();
             BindTextureChecks(source, result.Items, items);
             _items = items;
             _filter.ReplaceItems(_items);
@@ -592,7 +621,6 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         _filter.SetFilter(SearchToolbar.Query,
             item => CanvasBrowserFilter.Matches(item.Reference, depth, size, transparentOnly));
         if (_previewItem is { } selected && _gallery.Contains(selected)) Gallery.SelectedItem = selected;
-        ExportContainerButton.IsEnabled = _gallery.Count > 0;
         RefreshTextureChecks();
     }
 
@@ -630,12 +658,12 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             if (Gallery.SelectedItem is not CanvasGalleryItem item)
             {
                 _selected = null;
-                ExportSelectedButton.IsEnabled = false;
+                RefreshExportAvailability();
                 return;
             }
 
             _selected = item.Reference;
-            ExportSelectedButton.IsEnabled = true;
+            RefreshExportAvailability();
 
             var reference = item.Reference;
             var source = _source;

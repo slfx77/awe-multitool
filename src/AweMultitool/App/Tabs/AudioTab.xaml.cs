@@ -14,6 +14,7 @@ using Slfx77.Multitool.WinUI.Playback;
 using Slfx77.Multitool.Core.Playback;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Workflows;
 
 namespace AweMultitool;
 
@@ -36,6 +37,8 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     private static readonly TimeSpan LoopPreviewLength = TimeSpan.FromMinutes(5);
 
     private ExportJobPresenter<AudioExportRequest, OperationAttempt<bool>>? _export;
+    private readonly ExclusiveWorkflowOperation _exportActions;
+    private readonly ExclusiveWorkflowOperation _destinationActions;
     private readonly NativeMediaSession _media;
     private readonly MediaWaveformCacheOptions? _waveformCacheOptions = Diagnostics.AudioWaveformProbe.CreateCacheOptions();
     private readonly List<Task> _pending = [];
@@ -74,6 +77,8 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     /// <summary>Creates the retained sound catalog, domain details and shared native player owner.</summary>
     public AudioTab()
     {
+        _exportActions = new(RefreshAudioExportAvailability, RefreshAudioExportAvailability, ReportAudioExportCommandFailure);
+        _destinationActions = new(static () => { }, static () => { }, ReportAudioExportCommandFailure);
         _groups = new BrowserFilterController<ThumbnailGroup>(GroupSearchFields);
         ((INotifyCollectionChanged)_groups.VisibleItems).CollectionChanged += OnProjectionChanged;
         InitializeComponent();
@@ -172,16 +177,29 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         if (_disposeTask is not null) return new ValueTask(_disposeTask);
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _disposeTask = completion.Task;
-        _ = DisposeCoreAsync(completion);
+        _disposed = true;
+        _ = CompleteDisposalAsync(completion);
         return new ValueTask(_disposeTask);
     }
 
-    /// <summary>Drains independent owners and preserves cleanup failures without skipping later resources.</summary>
+    /// <summary>Settles the published shutdown task even if cleanup fails outside its per-owner failure boundaries.</summary>
     /// <param name="completion">The shutdown marker already visible to reentrant callers.</param>
-    /// <returns>Completion after every attempted retirement and native detachment has settled.</returns>
-    private async Task DisposeCoreAsync(TaskCompletionSource completion)
+    /// <returns>Completion after success, cancellation or the original cleanup failure reaches the public task.</returns>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
     {
-        _disposed = true;
+        try
+        {
+            await DisposeCoreAsync();
+            completion.TrySetResult();
+        }
+        catch (OperationCanceledException error) { completion.TrySetCanceled(error.CancellationToken); }
+        catch (Exception error) { completion.TrySetException(error); }
+    }
+
+    /// <summary>Drains independent owners and preserves cleanup failures without skipping later resources.</summary>
+    /// <returns>Completion after every attempted retirement and native detachment has settled.</returns>
+    private async Task DisposeCoreAsync()
+    {
         List<Exception> failures = [];
         List<Task> retirements = [];
 
@@ -199,14 +217,29 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             catch (Exception failure) { failures.Add(failure); }
         }
 
+        Task exportActions = Task.CompletedTask;
+        try { exportActions = _exportActions.DisposeAsync().AsTask(); }
+        catch (Exception failure) { failures.Add(failure); }
+        Task destinationActions = Task.CompletedTask;
+        try { destinationActions = _destinationActions.DisposeAsync().AsTask(); }
+        catch (Exception failure) { failures.Add(failure); }
+        Detach(() => _export?.Cancel());
+        Detach(_scanJob.Cancel);
+        Detach(_selectionJob.Cancel);
+        foreach (var group in _all) Detach(() => group.RecoveryCancellation?.Cancel());
+        Retire(_media.DisposeAsync);
+        Retire(_selectionJob.DisposeAsync);
+        Retire(RetireAudioThumbnails);
+        Detach(RetireSelectedAudio);
+        var actions = Task.WhenAll(exportActions, destinationActions);
+        await actions.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (actions.Exception is { } actionFailures) failures.AddRange(actionFailures.InnerExceptions);
+        else if (actions.IsCanceled) failures.Add(new TaskCanceledException(actions));
+
         try
         {
             Retire(() => _export?.DisposeAsync() ?? ValueTask.CompletedTask);
             Retire(SearchToolbar.DisposeAsync);
-            Retire(_media.DisposeAsync);
-            Retire(_selectionJob.DisposeAsync);
-            Retire(RetireAudioThumbnails);
-            RetireSelectedAudio();
             Loaded -= OnLoaded;
             _media.Failed -= OnPlayerFailed;
             SoundList.SelectionChanged -= SoundList_SelectionChanged;
@@ -215,7 +248,6 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             SearchToolbar.SearchChanged -= Filter_TextChanged;
             if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
             Detach(Workspace.Dispose);
-            foreach (var group in _all) Detach(() => group.RecoveryCancellation?.Cancel());
             Detach(() => _folder?.Dispose());
             Retire(_scanJob.DisposeAsync);
         }
@@ -246,8 +278,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             Detach(_recoverySlot.Dispose);
         }
         catch (Exception failure) { failures.Add(failure); }
-        if (failures.Count == 0) completion.TrySetResult();
-        else completion.TrySetException(new AggregateException("Audio workflow cleanup failed.", failures));
+        if (failures.Count > 0) throw new AggregateException("Audio workflow cleanup failed.", failures);
     }
 
     /// <summary>Retains asynchronous read, preparation and cleanup work until window teardown drains it.</summary>
@@ -371,7 +402,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         ApplyFilter(replaceGroups: true);
         RefreshAudioChecks();
         var total = catalogue.Sum(source => source.Live.Count);
-        ExportAllButton.IsEnabled = total > 0;
+        RefreshAudioExportAvailability();
         status.SetStatusResource("AudioBrowser.CatalogStatus", total, catalogue.Count);
     }
 

@@ -101,7 +101,7 @@
                                             <ToolTip>
                                                 <StackPanel Spacing="4" MaxWidth="560">
                                                     <TextBlock Text="{x:Bind Path}" TextWrapping="Wrap" />
-                                                    <TextBlock DataContextChanged="GridMetadata_DataContextChanged" TextWrapping="Wrap" />
+                                                    <TextBlock DataContext="{x:Bind}" DataContextChanged="GridMetadata_DataContextChanged" TextWrapping="Wrap" />
                                                 </StackPanel>
                                             </ToolTip>
                                         </ToolTipService.ToolTip>

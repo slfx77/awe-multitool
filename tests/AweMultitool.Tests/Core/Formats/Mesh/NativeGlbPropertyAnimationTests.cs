@@ -29,7 +29,7 @@ public sealed class NativeGlbPropertyAnimationTests
             var path = Path.Combine(directory, "animated.glb");
             var writer = new ModelGlbWriter();
             var environment = await writer.PreflightAsync(new Dictionary<string, string>(), token);
-            var plan = Assert.IsType<ModelGlbPlan>(writer.Plan(Source(), environment, new(), token));
+            var plan = writer.Plan(Source(), environment, new(), token);
             Assert.True(plan.IsSupported, string.Join("; ", plan.Limitations));
             Assert.Equal(ModelItemOutcome.Converted, (await writer.WriteAsync(new(plan, path), token)).Outcome);
             var bytes = await File.ReadAllBytesAsync(path, token);

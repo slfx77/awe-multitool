@@ -44,6 +44,9 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <browsing:BrowserFilterToolbar x:Name="SearchToolbar" Grid.Row="0" Margin="8,0,8,8">
+                        <browsing:BrowserFilterToolbar.Filters>
+                            <browsing:BrowserTypeFilterControl x:Name="ModelTypeFilters" />
+                        </browsing:BrowserFilterToolbar.Filters>
                         <browsing:BrowserFilterToolbar.Actions>
                             <browsing:ThumbnailCacheControl x:Name="ThumbnailCacheActions" />
                         </browsing:BrowserFilterToolbar.Actions>

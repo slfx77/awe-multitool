@@ -138,6 +138,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ModelList.SelectionChanged += ModelList_SelectionChanged;
         ModelGallery.ThumbnailRequested += ModelThumbnailRequested;
         SearchToolbar.SearchChanged += Filter_TextChanged;
+        _modelTypes.Changed += OnModelTypesChanged;
         SearchToolbar.SettingsFailed += ModelViewSettingsFailed;
         ModelViewer.SetIdlePromptKey("Viewer.IdleModel");
 
@@ -161,6 +162,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         ModelViewer.BindWindowServices(context.Window);
         _workflowContext = context;
+        ModelTypeFilters.Initialize(_modelTypes, context.Window.Localization, "Models.Filter.Types");
         ThumbnailCacheActions.Failed += OnThumbnailCacheFailed;
         if (_thumbnailCache is { } cache)
             ThumbnailCacheActions.Initialize(cache, context.Window.Localization, "Models.ThumbnailCache.Clear");
@@ -297,10 +299,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                     Summary = ""
                 };
                 _all.Add(entry);
+                RefreshModelTypes();
                 InitializeModelChecks(_modelSourceCancellation);
             }
         }
         SearchToolbar.Query = "";
+        _modelTypes.SetSelected(entry.Source.ToString(), true);
         ApplyFilter();
         _selectingModelSource = true;
         try { SelectedRow = entry; PopulateAnimations(); }
@@ -352,6 +356,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ResetModelChecks();
         ++_thumbnailSerial;
         ModelList.SelectionChanged -= ModelList_SelectionChanged;
+        _modelTypes.Changed -= OnModelTypesChanged;
+        ModelTypeFilters.Dispose();
         _modelFilter.Dispose();
         ModelGallery.ThumbnailRequested -= ModelThumbnailRequested;
         SearchToolbar.SearchChanged -= Filter_TextChanged;
@@ -518,6 +524,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         {
             if (_disposed || Workflow.IsClosing) return;
             _all = [current];
+            RefreshModelTypes();
             InitializeModelChecks(CancellationToken.None);
             BeginModelThumbnails(Path.GetDirectoryName(current.Path)!, CancellationToken.None);
             FolderText.Text = filePath;
@@ -586,6 +593,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private void ShowCatalogue(ModelScanResult scan, IWindowWorkflowServices status)
     {
         _all = scan.Entries;
+        RefreshModelTypes();
         _textures = new GameTextureLibrary(scan.Root);
         _grannyTextures = new GrannyTextureLibrary(scan.Root);
         _companions = scan.Companions;
@@ -606,6 +614,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ++_thumbnailSerial;
         var thumbnails = RetireModelThumbnails();
         _all = [];
+        RefreshModelTypes();
         _textures = null;
         _grannyTextures = null;
         _companions = null;
@@ -945,11 +954,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <remarks>Search examines retained directory metadata; filtering and expansion never reopen source files.</remarks>
     private void ApplyFilter()
     {
+        if (!_constructed || _disposed) return;
         _updatingModelProjection = true;
         try
         {
             _modelFilter.ReplaceItems(_all.Select(GetThumbnailTile));
-            _modelFilter.SetFilter(SearchToolbar.Query);
+            _modelFilter.SetFilter(SearchToolbar.Query, ModelKindVisible);
             ModelList.SelectedItem = _selectedRow is not null &&
                 VisibleModelTiles.Contains(GetThumbnailTile(_selectedRow)) ? GetThumbnailTile(_selectedRow) : null;
         }

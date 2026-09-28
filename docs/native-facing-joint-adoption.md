@@ -21,7 +21,12 @@ Windows gallery payload passes 16 real GPU cases plus mounted source retirement:
 geometry and alternating pose buffers. This does not substitute for AWE GUI or
 corpus acceptance.
 
-AWE portable build, focused contract regressions and Windows GUI build are pending.
+AWE source a4e34c0 passes portable Release (37 existing warnings, none in changed
+files), all 161 selected native-admission/preparation/thumbnail/export/CLI cases,
+and Windows GUI Release with zero warnings/errors. Receipts are
+FacingSkinAweBuild01, FacingSkinAweTests01 and FacingSkinAweGui01. The GUI payload
+hashes are retained beside its build receipt. This component compiled the AWE GUI;
+it did not launch or claim interactive game-source parity.
 No CLI options, output fields, game readers, browser fallbacks or export algorithms
 are changed by this adoption. Broader application migration and release gates remain
 open. Receipts live under canonical Shared TestOutput/archive-waveform-20260914.

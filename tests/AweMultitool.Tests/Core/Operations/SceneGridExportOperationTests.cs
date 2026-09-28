@@ -31,12 +31,12 @@ public sealed class SceneGridExportOperationTests
         Assert.All(result.Outputs, output => Assert.Equal(SceneGridExportKind.WalkGrid, output.Kind));
         Assert.Equal(["room.grid0.png", "room.grid1.png"],
             result.Outputs.Select(output => Path.GetFileName(output.Destination)));
-        using var first = Image.Load<Rgba32>(result.Outputs[0].Destination);
+        using var first = await Image.LoadAsync<Rgba32>(result.Outputs[0].Destination, TestContext.Current.CancellationToken);
         Assert.Equal(new Rgba32(0x4c, 0xaf, 0x50, 255), first[0, 0]);
         Assert.Equal(new Rgba32(0xff, 0xc1, 0x07, 255), first[1, 0]);
         Assert.Equal(new Rgba32(0, 0, 0, 0), first[0, 1]);
         Assert.Equal(new Rgba32(0, 0, 0, 255), first[1, 1]);
-        using var second = Image.Load<Rgba32>(result.Outputs[1].Destination);
+        using var second = await Image.LoadAsync<Rgba32>(result.Outputs[1].Destination, TestContext.Current.CancellationToken);
         Assert.Equal(new Rgba32(0xf4, 0x43, 0x36, 255), second[0, 0]);
         Assert.Equal(new Rgba32(0x21, 0x96, 0xf3, 255), second[1, 0]);
     }
@@ -60,7 +60,7 @@ public sealed class SceneGridExportOperationTests
         Assert.Equal([0, 5000, 5028], result.Outputs.Select(output => output.RecordOffset));
         Assert.Equal(result.Outputs[0].Destination, result.Outputs[2].Destination);
         Assert.Equal(2, Directory.GetFiles(directory.Root).Length);
-        using var map = Image.Load<Rgba32>(result.Outputs[2].Destination);
+        using var map = await Image.LoadAsync<Rgba32>(result.Outputs[2].Destination, TestContext.Current.CancellationToken);
         Assert.Equal((2, 1), (map.Width, map.Height));
         Assert.Equal(new Rgba32(0x21, 0x96, 0xf3, 255), map[0, 0]);
         Assert.Equal(new Rgba32(0, 0, 0, 255), map[1, 0]);
@@ -101,10 +101,10 @@ public sealed class SceneGridExportOperationTests
         var result = await AweOperations.ExportSceneGridsAsync(request, TestContext.Current.CancellationToken);
         Assert.Single(result.Outputs);
         if (owned)
-            Assert.Throws<ObjectDisposedException>(() => source.OpenRead(0, source.Length));
+            Assert.Throws<ObjectDisposedException>(() => source.OpenRead(0, source.Length, TestContext.Current.CancellationToken));
         else
         {
-            using var cursor = source.OpenRead(0, source.Length);
+            using var cursor = source.OpenRead(0, source.Length, TestContext.Current.CancellationToken);
             Assert.Equal(source.Length, cursor.Length);
         }
     }
@@ -129,7 +129,7 @@ public sealed class SceneGridExportOperationTests
             new(scene, directory.Root, "room") { Attempting = attempts.Add }, TestContext.Current.CancellationToken));
         Assert.True(error is IOException or UnauthorizedAccessException, error?.ToString());
         Assert.Equal([SceneGridExportKind.WalkGrid, SceneGridExportKind.WalkGrid], attempts);
-        using var first = Image.Load<Rgba32>(Path.Combine(directory.Root, "room.grid0.png"));
+        using var first = await Image.LoadAsync<Rgba32>(Path.Combine(directory.Root, "room.grid0.png"), TestContext.Current.CancellationToken);
         Assert.Equal(new Rgba32(0x4c, 0xaf, 0x50, 255), first[0, 0]);
         Assert.Equal("unchanged", await File.ReadAllTextAsync(sentinel, TestContext.Current.CancellationToken));
         Assert.Equal(2, Directory.GetFileSystemEntries(directory.Root).Length);
@@ -150,7 +150,7 @@ public sealed class SceneGridExportOperationTests
             new(scene, directory.Root, "room") { Attempting = attempts.Add }, cancellation.Token));
         Assert.Equal(SceneGridExportKind.WalkGrid, Assert.Single(attempts));
         Assert.Equal("room.grid0.png", Path.GetFileName(Assert.Single(Directory.GetFiles(directory.Root))));
-        using var first = Image.Load<Rgba32>(Path.Combine(directory.Root, "room.grid0.png"));
+        using var first = await Image.LoadAsync<Rgba32>(Path.Combine(directory.Root, "room.grid0.png"), TestContext.Current.CancellationToken);
         Assert.Equal(new Rgba32(0x4c, 0xaf, 0x50, 255), first[0, 0]);
     }
 
@@ -170,7 +170,7 @@ public sealed class SceneGridExportOperationTests
         }, directory.Root, "room");
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => AweOperations.ExportSceneGridsAsync(request, cancellation.Token));
-        Assert.Throws<ObjectDisposedException>(() => source.OpenRead(0, source.Length));
+        Assert.Throws<ObjectDisposedException>(() => source.OpenRead(0, source.Length, TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(directory.Root));
     }
 
@@ -181,7 +181,7 @@ public sealed class SceneGridExportOperationTests
     {
         using var directory = new ModelExportTestDirectory();
         using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         var opened = false;
         var request = SceneGridExportRequest.FromSource(_ =>
         {

@@ -32,7 +32,8 @@ internal sealed class SceneGridExportOperation : IExecutableOperation<SceneGridE
         if (request.Scene is { } borrowed)
             return await WriteDocumentAsync(borrowed, request, cancellationToken).ConfigureAwait(false);
 
-        await using var owned = await request.OpenScene!(cancellationToken).ConfigureAwait(false);
+        var openScene = request.OpenScene ?? throw new InvalidOperationException("The scene export request has no input.");
+        await using var owned = await openScene(cancellationToken).ConfigureAwait(false);
         ArgumentNullException.ThrowIfNull(owned);
         return await WriteDocumentAsync(owned, request, cancellationToken).ConfigureAwait(false);
     }

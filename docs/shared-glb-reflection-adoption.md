@@ -1,6 +1,40 @@
 # Shared GLB reflection adoption
 
-## Current follow-up
+## Current source-scale follow-up
+
+September 28, 2026. AWE runtime `ea371acd245936bdf525f19265f5675a92bbc14d`
+pins canonical Shared `33f64e8793067b4c566f9a2bd5fc41568a2f973f`.
+The implementation landed in Shared `853b6f1`; `33f64e8` changes only a Blender
+test assertion. No application source or consumer submodule source was edited.
+
+Shared retains an optional reader-declared pre-facing rest-world billboard
+scalar, including signed zero, separately from its matrix. GLB and Blender use
+the same fidelity classifications and retain clips. GLB scalar evidence may use
+the existing version-two exact-text reference table; Blender adds metadata
+without a package-version bump. Native admission rejects declared nonpositive
+scalars and missing sampled-scale separation before replacing the working preview.
+Absent declarations preserve previous behavior.
+
+Locked portable Release and **82/82 selected export/CLI checks** pass, with
+37 existing upstream/test warnings, zero errors and no skipped cases.
+Separate Shared checks pass: Core 64, Media 47 and Blender 87. Receipts are in
+canonical Shared `TestOutput/archive-waveform-20260914/BillboardSourceScale*`.
+
+Locked Windows Release passes with **zero warnings/errors**. The actual rebuilt
+app opens five archive records and renders native `models/own.grn`, with zero
+export checks selected and its two explicit preview warnings visible. PID43552
+closed normally; PID32520 remains open in Assets. Seven payload hashes and the
+interaction receipt identify this build in `BillboardSourceScaleAweGui01`.
+An initial monitor-capture failure recovered after reselecting the window. This
+startup check does not establish nonpositive-scale engine parity. Only this
+documentation changed during the build; runtime source and pin were committed.
+
+BMT's reader still needs to supply the per-occurrence scalar. Negative/zero
+engine-facing behavior and sampled signed-scale animation are not implemented
+by this retention/admission change. See Shared `docs/billboard-source-scale.md`
+for exact schemas, bounds and the remaining adapter work.
+
+## Previous evidence and orientation follow-up
 
 September 28, 2026. Tested AWE runtime `71040de` pins canonical Shared
 `a1103ec21a29f7b32ddac1c00a7c56de7979758d`. Repeated long GLB billboard evidence

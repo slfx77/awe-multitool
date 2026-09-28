@@ -54,7 +54,7 @@ internal sealed class ArchiveModelThumbnailSource : IAsyncDisposable
             layers = new SceneAnimationLayer[timeline.Clips.Count];
             timeline.Sample(0, layers, token);
         }
-        var capture = ModelPortraitCapture.CreateRequest(pixels, pixels, scene, prepared.Animation?.ClipIndex,
+        var capture = ModelPortraitCapture.CreateRequest(pixels, pixels, scene, layers is null ? prepared.Animation?.ClipIndex : null,
             portrait: null, animationLayers: layers);
         var key = ArchiveModelThumbnailIdentity.Create(request, prepared, sceneIndex, pixels);
         var image = await _capture.GetAsync(key, captureToken => AcquireAsync(scene, sceneIndex, captureToken), capture, token)

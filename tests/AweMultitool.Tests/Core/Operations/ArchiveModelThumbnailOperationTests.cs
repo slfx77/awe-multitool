@@ -34,8 +34,8 @@ public sealed class ArchiveModelThumbnailOperationTests
         var entry = source.Add("models", name, [0]);
         Assert.Equal(expected, ArchiveModelThumbnailOperation.CanRequestThumbnail(entry));
         Assert.Empty(source.Opened);
-        entry.Descriptor.Size = ArchiveCatalogEntry.MaximumEntryBytes + 1;
-        Assert.False(ArchiveModelThumbnailOperation.CanRequestThumbnail(entry));
+        var oversized = source.Add("models", name, [0], ArchiveCatalogEntry.MaximumEntryBytes + 1);
+        Assert.False(ArchiveModelThumbnailOperation.CanRequestThumbnail(oversized));
     }
 
     /// <summary>Duplicate authored names retain original record identities in both prepared scenes and persistent artwork keys.</summary>
@@ -265,8 +265,7 @@ public sealed class ArchiveModelThumbnailOperationTests
     public async Task GlbMetadataByteLimitRejectsBeforeOpening()
     {
         await using var source = new ArchiveModelTestSource();
-        var entry = source.Add("models", "too-large.glb", new byte[12]);
-        entry.Descriptor.Size = (long)new SceneGlbImportLimits().MaximumInputBytes + 1;
+        var entry = source.Add("models", "too-large.glb", new byte[12], (long)new SceneGlbImportLimits().MaximumInputBytes + 1);
         var request = new ArchiveModelPreviewRequest(AssetBrowserCatalog.FromArchive(source), entry.Reference);
         await Assert.ThrowsAsync<NotSupportedException>(() => PrepareAsync(request, TestContext.Current.CancellationToken));
         Assert.Empty(source.Opened);
@@ -285,8 +284,7 @@ public sealed class ArchiveModelThumbnailOperationTests
         var extended = new byte[bytes.Length + 1];
         bytes.CopyTo(extended, 0);
         await using var source = new ArchiveModelTestSource { ForwardOnly = forwardOnly };
-        var entry = source.Add("models", "changed.glb", extended);
-        entry.Descriptor.Size = bytes.Length;
+        var entry = source.Add("models", "changed.glb", extended, bytes.Length);
         var request = new ArchiveModelPreviewRequest(AssetBrowserCatalog.FromArchive(source), entry.Reference);
         await Assert.ThrowsAsync<IOException>(() => PrepareAsync(request, token));
         Assert.Equal(0, source.ActiveStreams);

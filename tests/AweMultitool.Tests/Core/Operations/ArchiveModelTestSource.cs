@@ -44,12 +44,13 @@ internal sealed class ArchiveModelTestSource : IArchiveAssetSource
     /// <param name="directory">Original directory, including deliberate unsafe-path cases.</param>
     /// <param name="name">Original leaf label, including duplicate names.</param>
     /// <param name="bytes">Fixture-owned payload consumed only after an exact record is opened.</param>
+    /// <param name="declaredLength">Optional captured metadata length, independent of actual bytes for admission tests.</param>
     /// <returns>The occurrence retained by the real browser catalog.</returns>
-    internal ArchiveCatalogEntry Add(string directory, string name, byte[] bytes)
+    internal ArchiveCatalogEntry Add(string directory, string name, byte[] bytes, long? declaredLength = null)
     {
         var ordinal = _catalog.Count;
         var reference = new AssetReference(Id, "records/" + ordinal.ToString("D8", CultureInfo.InvariantCulture));
-        var descriptor = new ArchiveEntry { Directory = directory, Name = name, Size = bytes.Length };
+        var descriptor = new ArchiveEntry { Directory = directory, Name = name, Size = declaredLength ?? bytes.Length };
         var entry = new ArchiveCatalogEntry(ordinal, reference, descriptor,
             "export/" + ordinal.ToString(CultureInfo.InvariantCulture) + ".bin", false);
         _catalog.Add(entry);

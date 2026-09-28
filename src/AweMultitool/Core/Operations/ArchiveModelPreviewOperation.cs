@@ -49,7 +49,7 @@ internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<Archiv
         {
             if (request.ReaderOptions.Count != 0)
                 throw new ArgumentException("OMT shape previews do not accept external model reader options.", nameof(request));
-            return PrepareOmt(request, omt, token, observeRead);
+            return PrepareOmt(request, omt, observeRead, token);
         }
         if (request.IncludeCollision)
             throw new ArgumentException("Collision selection applies only to OMT shape previews.", nameof(request));
@@ -107,8 +107,8 @@ internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<Archiv
     /// <param name="token">The source and preview lifetime passed through every bounded parser.</param>
     /// <param name="observeRead">Optional stream ownership wrapper recording exact original occurrence reads.</param>
     /// <returns>A source-independent preparation retaining the original occurrence identity and parsed metadata.</returns>
-    private static ModelPreviewPreparation PrepareOmt(ArchiveModelPreviewRequest request, OmtAssetSource source, CancellationToken token,
-        Func<AssetReference, Stream, Stream>? observeRead)
+    private static ModelPreviewPreparation PrepareOmt(ArchiveModelPreviewRequest request, OmtAssetSource source,
+        Func<AssetReference, Stream, Stream>? observeRead, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var selected = source.GetEntry(request.Reference);

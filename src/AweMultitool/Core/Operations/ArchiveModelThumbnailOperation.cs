@@ -52,25 +52,28 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
         using var fingerprint = new SourceReadFingerprint(token);
         var canPersist = true;
 
-        /// <summary>Transfers each seekable cursor to the same-read observer; forward-only decoding remains usable without persistence.</summary>
-        /// <param name="reference">Exact original identity, including duplicate occurrence and resource language.</param>
-        /// <param name="input">Caller-owned opened stream, transferred to the returned wrapper.</param>
-        /// <returns>The owning observed stream, or the unchanged forward-only cursor.</returns>
-        Stream Observe(AssetReference reference, Stream input)
-        {
-            if (!input.CanSeek) { canPersist = false; return input; }
-            return fingerprint.ObserveReads(JsonSerializer.Serialize(reference), input);
-        }
-
         ModelPreviewPreparation model;
         if (entry.OmtEntry is null && Path.GetExtension(entry.OriginalPath).Equals(".glb", StringComparison.OrdinalIgnoreCase))
             model = await PrepareGlbAsync(request, entry, fingerprint, token).ConfigureAwait(false);
         else
-            model = await ArchiveModelPreviewOperation.PrepareAsync(request, token, Observe).ConfigureAwait(false);
+            model = await ArchiveModelPreviewOperation.PrepareAsync(request, token,
+                (reference, input) => Observe(fingerprint, ref canPersist, reference, input)).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         var hash = fingerprint.Complete();
         return ModelThumbnailPreparation.Create(model, canPersist ? hash : null, null, null,
             explicitAnimation: model.SharedScene?.Animations.Count > 0);
+    }
+
+    /// <summary>Transfers each seekable cursor to the same-read observer; forward-only decoding remains usable without persistence.</summary>
+    /// <param name="fingerprint">Serialized observation of all decoder input streams for this preparation.</param>
+    /// <param name="canPersist">Cleared when an input cannot support exact stream-read observation.</param>
+    /// <param name="reference">Exact original identity, including duplicate occurrence and resource language.</param>
+    /// <param name="input">Caller-owned opened stream, transferred to the returned wrapper.</param>
+    /// <returns>The owning observed stream, or the unchanged forward-only cursor.</returns>
+    private static Stream Observe(SourceReadFingerprint fingerprint, ref bool canPersist, AssetReference reference, Stream input)
+    {
+        if (!input.CanSeek) { canPersist = false; return input; }
+        return fingerprint.ObserveReads(JsonSerializer.Serialize(reference), input);
     }
 
     /// <summary>Reads one exact self-contained GLB once within the same Files and Shared import budgets as preview.</summary>

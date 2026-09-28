@@ -23,6 +23,9 @@ internal sealed class ArchiveThumbnailStringCatalog(IStringCatalog application, 
     /// <summary>Selects shared model/media captions explicitly while preserving the existing Files catalog.</summary>
     /// <param name="key">The invariant key emitted by the artwork producer or Files metadata adapter.</param>
     /// <returns>The borrowed catalog for this key, without reading sources or replacing artwork.</returns>
-    private IStringCatalog Catalog(string key) => key.StartsWith("Models.Thumbnail.", StringComparison.Ordinal)
-        ? _models : key == "Playback.Tracks.Unsupported" ? shared : application;
+    private IStringCatalog Catalog(string key)
+    {
+        if (key.StartsWith("Models.Thumbnail.", StringComparison.Ordinal)) return _models;
+        return key == "Playback.Tracks.Unsupported" ? shared : application;
+    }
 }

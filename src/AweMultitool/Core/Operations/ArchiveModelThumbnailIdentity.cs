@@ -24,8 +24,8 @@ internal static class ArchiveModelThumbnailIdentity
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(prepared);
-        if (sceneIndex < 0) throw new ArgumentOutOfRangeException(nameof(sceneIndex));
-        if (pixels <= 0) throw new ArgumentOutOfRangeException(nameof(pixels));
+        ArgumentOutOfRangeException.ThrowIfNegative(sceneIndex);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pixels);
         if (prepared.ContentHash is not { Length: 32 }) return null;
         string[] fields = [Recipe, NativeModelPreviewAdmission.Profile, request.Source.Source.Id,
             request.Source.CatalogFingerprint, request.Reference.SourceId, request.Reference.Path,

@@ -18,6 +18,27 @@ Receipts are in canonical Shared at
 `TestOutput/archive-waveform-20260914/BoundedGlbAweBuild01`,
 `BoundedGlbAweTests01` and `BoundedGlbAweGui01`; the last includes payload hashes.
 Shared's corresponding Release and 120 import/admission/bounded-read cases also
-pass. Raw deferred exports still allocate their complete source buffer; streaming
-that path is a subsequent processing task. This does not complete AWE migration
-or the six-milestone program.
+pass. Deferred raw export streaming is implemented by the subsequent checkpoint
+below. This does not complete AWE migration or the six-milestone program.
+
+## Streamed deferred exports
+
+Adoption **f357737** pins Shared **d30f97b0e5bc92ed33bc4eef86f7fa91fd926678**.
+Deferred raw-GLB requests bypass in-memory model preparation and reuse Shared's
+bounded staged stream publisher. They retain one source handle through copying
+and publication, preserve the original header-only admission and zero triangle
+count, and support output back to the same source path. The same header check is
+reused by preview preparation. Prepared/native requests keep their existing
+encoding policy and source-owned data.
+
+Portable Release passes with 37 existing warnings and none in changed files;
+all **76** selected tests pass. Thirteen new cases cover exact opaque bytes,
+same-file export, replacement refusal, malformed-header rejection before output
+creation, released handles and a 16 MiB source. Existing job checks retain partial
+success and relative failure paths. Shared Release and **38** selected cases also
+pass, including input ownership, read limits, cancellation and stage cleanup.
+
+Windows GUI Release passes with **zero warnings/errors**. Compiled, not launched
+for this component. Exact receipts and payload hashes are in canonical Shared's
+`TestOutput/archive-waveform-20260914/StreamGlbAweBuild01`,
+`StreamGlbAweTests01` and `StreamGlbAweGui01`.

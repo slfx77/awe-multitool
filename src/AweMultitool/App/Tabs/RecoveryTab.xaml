@@ -6,6 +6,7 @@
     xmlns:local="using:AweMultitool"
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
+    xmlns:tables="using:Slfx77.Multitool.WinUI.Tables"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
     <Grid Padding="16" RowSpacing="12">
         <Grid.RowDefinitions>
@@ -84,19 +85,122 @@
                     </Grid.RowDefinitions>
                     <browsing:BrowserFilterToolbar x:Name="SearchToolbar" Margin="12,0"
                                                    AutomationProperties.AutomationId="Recovery.Search" />
-                    <ListView x:Name="ResultList" Grid.Row="1" SelectionMode="Single"
-                              SelectionChanged="ResultList_SelectionChanged"
-                              AutomationProperties.AutomationId="Recovery.Results">
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="local:RecoveryAssetRow">
-                                <browsing:BrowserRowView Title="{x:Bind DisplayName}" TitleTrimming="None"
-                                    Summary="{x:Bind MetadataSummary, Mode=OneWay}" Badge="{x:Bind Badge, Mode=OneWay}"
-                                    AutomationProperties.AutomationId="{x:Bind AutomationId}"
-                                    AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}"
-                                    ToolTipService.ToolTip="{x:Bind AccessibleName, Mode=OneWay}" />
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
+                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled"
+                                  VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled"
+                                  HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                        <Grid x:Name="ResultTableHost" MinWidth="1000" Margin="8,0,8,8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Grid x:Name="ResultTableHeader" Padding="12,4"
+                                  Background="{ThemeResource CardBackgroundBrush}" CornerRadius="4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="180" MinWidth="80" />
+                                    <ColumnDefinition Width="90" MinWidth="64" />
+                                    <ColumnDefinition Width="112" MinWidth="64" />
+                                    <ColumnDefinition Width="112" MinWidth="64" />
+                                    <ColumnDefinition Width="140" MinWidth="64" />
+                                    <ColumnDefinition Width="140" MinWidth="64" />
+                                    <ColumnDefinition Width="*" MinWidth="100" />
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="4,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        tables:FileTableBehavior.SortProperty="DisplayName"
+                                        AutomationProperties.AutomationId="Recovery.Results.Sort.Name"
+                                        local:UiText.Resources="Content=Recovery.Table.Name;AutomationName=Recovery.Table.Name" />
+                                <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="4,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        tables:FileTableBehavior.SortProperty="KindSortKey"
+                                        AutomationProperties.AutomationId="Recovery.Results.Sort.Kind"
+                                        local:UiText.Resources="Content=Recovery.Kind;AutomationName=Recovery.Kind" />
+                                <Button Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="4,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        tables:FileTableBehavior.SortProperty="Offset"
+                                        AutomationProperties.AutomationId="Recovery.Results.Sort.Offset"
+                                        local:UiText.Resources="Content=Recovery.Offset;AutomationName=Recovery.Offset" />
+                                <Button Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="4,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        tables:FileTableBehavior.SortProperty="Length"
+                                        AutomationProperties.AutomationId="Recovery.Results.Sort.Length"
+                                        local:UiText.Resources="Content=Recovery.Length;AutomationName=Recovery.Length" />
+                                <Button Grid.Column="4" Background="Transparent" BorderThickness="0" Padding="4,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        tables:FileTableBehavior.SortProperty="OriginSortKey"
+                                        AutomationProperties.AutomationId="Recovery.Results.Sort.Origin"
+                                        local:UiText.Resources="Content=Recovery.Origin;AutomationName=Recovery.Origin" />
+                                <Button Grid.Column="5" Background="Transparent" BorderThickness="0" Padding="4,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        tables:FileTableBehavior.SortProperty="StatusSortKey"
+                                        AutomationProperties.AutomationId="Recovery.Results.Sort.Status"
+                                        local:UiText.Resources="Content=Recovery.Table.Status;AutomationName=Recovery.Table.Status" />
+                                <Button Grid.Column="6" Background="Transparent" BorderThickness="0" Padding="4,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        tables:FileTableBehavior.SortProperty="SourcePath"
+                                        AutomationProperties.AutomationId="Recovery.Results.Sort.Source"
+                                        local:UiText.Resources="Content=Recovery.SourcePath;AutomationName=Recovery.SourcePath" />
+                            </Grid>
+                            <ListView x:Name="ResultList" Grid.Row="1" SelectionMode="Single"
+                                      HorizontalContentAlignment="Stretch"
+                                      ScrollViewer.HorizontalScrollMode="Disabled"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                      SelectionChanged="ResultList_SelectionChanged"
+                                      AutomationProperties.AutomationId="Recovery.Results">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="Padding" Value="12,6" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="local:RecoveryAssetRow">
+                                        <Grid tables:FileTableBehavior.IsRow="True"
+                                              AutomationProperties.AutomationId="{x:Bind AutomationId}"
+                                              AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}"
+                                              ToolTipService.ToolTip="{x:Bind AccessibleName, Mode=OneWay}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="180" />
+                                                <ColumnDefinition Width="90" />
+                                                <ColumnDefinition Width="112" />
+                                                <ColumnDefinition Width="112" />
+                                                <ColumnDefinition Width="140" />
+                                                <ColumnDefinition Width="140" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Margin="4,0" VerticalAlignment="Center"
+                                                       Text="{x:Bind DisplayName}" TextTrimming="CharacterEllipsis"
+                                                       AutomationProperties.Name="{x:Bind DisplayName}"
+                                                       ToolTipService.ToolTip="{x:Bind DisplayName}" />
+                                            <TextBlock Grid.Column="1" Margin="4,0" VerticalAlignment="Center"
+                                                       Text="{x:Bind KindText, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                                                       AutomationProperties.Name="{x:Bind KindText, Mode=OneWay}"
+                                                       ToolTipService.ToolTip="{x:Bind KindText, Mode=OneWay}" />
+                                            <TextBlock Grid.Column="2" Margin="4,0" VerticalAlignment="Center"
+                                                       Text="{x:Bind OffsetText, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                                                       AutomationProperties.Name="{x:Bind OffsetText, Mode=OneWay}"
+                                                       ToolTipService.ToolTip="{x:Bind OffsetText, Mode=OneWay}" />
+                                            <TextBlock Grid.Column="3" Margin="4,0" VerticalAlignment="Center"
+                                                       Text="{x:Bind LengthText, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                                                       AutomationProperties.Name="{x:Bind LengthText, Mode=OneWay}"
+                                                       ToolTipService.ToolTip="{x:Bind LengthText, Mode=OneWay}" />
+                                            <TextBlock Grid.Column="4" Margin="4,0" VerticalAlignment="Center"
+                                                       Text="{x:Bind OriginText, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                                                       AutomationProperties.Name="{x:Bind OriginText, Mode=OneWay}"
+                                                       ToolTipService.ToolTip="{x:Bind OriginText, Mode=OneWay}" />
+                                            <TextBlock Grid.Column="5" Margin="4,0" VerticalAlignment="Center"
+                                                       Text="{x:Bind Badge, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                                                       AutomationProperties.Name="{x:Bind Badge, Mode=OneWay}"
+                                                       ToolTipService.ToolTip="{x:Bind AccessibleName, Mode=OneWay}" />
+                                            <TextBlock Grid.Column="6" Margin="4,0" VerticalAlignment="Center"
+                                                       Text="{x:Bind SourcePath}" TextTrimming="CharacterEllipsis"
+                                                       AutomationProperties.Name="{x:Bind SourcePath}"
+                                                       ToolTipService.ToolTip="{x:Bind SourcePath}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </Grid>
+                    </ScrollViewer>
                 </Grid>
             </layout:BrowserWorkspace.BrowserContent>
             <layout:BrowserWorkspace.PreviewContent>

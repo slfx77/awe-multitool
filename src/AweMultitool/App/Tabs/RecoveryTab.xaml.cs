@@ -2,10 +2,10 @@ using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Operations;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Playback;
 using Slfx77.Multitool.WinUI.Operations;
+using Slfx77.Multitool.WinUI.Tables;
 
 namespace AweMultitool;
 
@@ -14,7 +14,6 @@ namespace AweMultitool;
 /// changes retain the current findings and job; scanning never creates output or starts playback.</remarks>
 public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
 {
-    private readonly BrowserFilterController<RecoveryAssetRow> _filter = new(static row => row.SearchFields);
     private readonly OwnedPreparation<CarveScanResult> _scanPreparation = new();
     private readonly List<Exception> _retirementFailures = [];
     private WindowWorkflowContext? _context;
@@ -32,7 +31,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
     public RecoveryTab()
     {
         InitializeComponent();
-        ResultList.ItemsSource = _filter.VisibleItems;
+        InitializeResultTable();
         SearchToolbar.SearchChanged += OnSearchChanged;
     }
 
@@ -126,9 +125,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
             _scanResult = null;
             if (previous is not null) await previous.DisposeAsync();
             if (_disposed || _context!.IsClosing) return;
-            _rows = [];
-            _selected = null;
-            _filter.ReplaceItems(_rows);
+            ReplaceResultRows([]);
             DetailsPane.Clear();
             _export?.ClearPresentation();
             CancelScanButton.Visibility = Visibility.Visible;
@@ -148,9 +145,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
                     rows.Add(new RecoveryAssetRow(source, asset, rows.Count, catalog));
             foreach (var failure in result.Failures)
                 rows.Add(new RecoveryAssetRow(failure.SourcePath, failure.Error.Message, rows.Count, catalog));
-            _rows = rows;
-            _filter.ReplaceItems(rows);
-            ApplySearch();
+            ReplaceResultRows(rows);
             UiText.Bind(LocalStatus, TextBlock.TextProperty, "Recovery.ScanComplete",
                 result.Sources.Sum(source => source.Assets.Count), result.Sources.Count, result.Failures.Count,
                 result.Sources.Sum(source => source.DuplicateCount), result.Sources.Sum(source => source.SilentCount),
@@ -292,13 +287,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
     private void ApplySearch()
     {
         if (_disposed) return;
-        _projecting = true;
-        try
-        {
-            _filter.SetFilter(SearchToolbar.Query);
-            ResultList.SelectedItem = _selected is not null && _filter.VisibleItems.Contains(_selected) ? _selected : null;
-        }
-        finally { _projecting = false; }
+        UpdateResultProjection(ApplyResultTableFilter);
     }
 
     /// <summary>Applies only the metadata query; no source is reopened or rescanned.</summary>
@@ -309,8 +298,10 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
     /// <param name="sender">The retained native result list.</param><param name="e">The selection notification.</param>
     private void ResultList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_disposed || _projecting) return;
-        _selected = ResultList.SelectedItem as RecoveryAssetRow;
+        if (_disposed || _projecting || FileTableBehavior.GetIsUpdating(ResultTableHost)) return;
+        var selectedRow = ResultList.SelectedItem as RecoveryAssetRow;
+        if (ReferenceEquals(_selected, selectedRow)) return;
+        _selected = selectedRow;
         if (_selected is { } selected) DetailsPane.SetDocument(selected.CreateDetails());
         else DetailsPane.Clear();
         RefreshAvailability();
@@ -365,7 +356,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         }
         try { await SearchToolbar.DisposeAsync(); }
         catch (Exception error) { failures.Add(error); }
-        Release(_filter.Dispose, failures);
+        Release(RetireResultTable, failures);
         Release(DetailsPane.Dispose, failures);
         Release(Workspace.Dispose, failures);
         _rows = [];

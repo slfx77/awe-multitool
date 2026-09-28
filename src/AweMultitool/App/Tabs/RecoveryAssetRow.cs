@@ -58,6 +58,31 @@ public sealed class RecoveryAssetRow : ListRow
     public string SourcePath { get; }
     /// <summary>A stable native row identifier independent of localized display text.</summary>
     public string AutomationId { get; }
+    /// <summary>The captured byte offset for numeric sorting; source failures have no asset offset.</summary>
+    public int? Offset => Asset?.Offset;
+    /// <summary>The captured payload length for numeric sorting; source failures have no payload length.</summary>
+    public int? Length => Asset?.Length;
+    /// <summary>The invariant source kind used for sorting independently of display language.</summary>
+    public string KindSortKey => Asset?.Kind.ToString() ?? string.Empty;
+    /// <summary>The invariant recovery provenance used for sorting independently of display language.</summary>
+    public string OriginSortKey => Asset?.Origin.ToString() ?? string.Empty;
+    /// <summary>Groups failures, unique, duplicate, silent and duplicate-silent rows without sorting translated labels.</summary>
+    public int StatusSortKey => Asset switch
+    {
+        null => -1,
+        { IsDuplicate: true, IsSilent: true } => 3,
+        { IsDuplicate: true } => 1,
+        { IsSilent: true } => 2,
+        _ => 0
+    };
+    /// <summary>The localized asset kind, or an explicit absence for a failed source.</summary>
+    public string KindText => _catalog.GetString(Asset is { } asset ? "Recovery.Kind." + asset.Kind : "Recovery.Table.NotApplicable");
+    /// <summary>The original hexadecimal byte offset, or an explicit absence for a failed source.</summary>
+    public string OffsetText => Asset is { } asset ? $"0x{asset.Offset:X8}" : _catalog.GetString("Recovery.Table.NotApplicable");
+    /// <summary>The payload byte count in the current display language, or an explicit absence for a failed source.</summary>
+    public string LengthText => Asset is { } asset ? _catalog.Format("Recovery.Bytes", asset.Length) : _catalog.GetString("Recovery.Table.NotApplicable");
+    /// <summary>The localized scan provenance, or an explicit absence for a failed source.</summary>
+    public string OriginText => _catalog.GetString(Asset is { } asset ? OriginKey(asset) : "Recovery.Table.NotApplicable");
     /// <summary>Readable metadata exposes kind, offset, byte length, provenance and the original source.</summary>
     public string MetadataSummary => Asset is not { } asset ? SourcePath + Environment.NewLine + _error :
         SourcePath + Environment.NewLine + _catalog.Format("Recovery.RowSummary",
@@ -85,6 +110,10 @@ public sealed class RecoveryAssetRow : ListRow
     internal void SetDisplayCatalog(IStringCatalog catalog)
     {
         _catalog = catalog;
+        OnPropertyChanged(nameof(KindText));
+        OnPropertyChanged(nameof(OffsetText));
+        OnPropertyChanged(nameof(LengthText));
+        OnPropertyChanged(nameof(OriginText));
         OnPropertyChanged(nameof(MetadataSummary));
         OnPropertyChanged(nameof(Badge));
         OnPropertyChanged(nameof(AccessibleName));

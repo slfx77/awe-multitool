@@ -90,7 +90,8 @@ public sealed class AseModelSourceReader : IModelSourceReader, IModelSourceForma
             original.Materials, original.Images, original.Samplers, original.Animations, original.DefaultSceneIndex,
             sourceIdentity: item.Reference.ToString(), extrasJson: original.ExtrasJson, skins: original.Skins,
             diagnostics: Diagnostics(original, donor),
-            units: units, sourceBasis: original.SourceBasis, nativeStates: native, layerSets: original.LayerSets)
+            units: units, sourceBasis: original.SourceBasis, nativeStates: native, layerSets: original.LayerSets,
+            palettes: original.Palettes, cameras: original.Cameras)
         { SourceProvenance = new SceneSourceProvenance(item.Reference.Path, Convert.ToHexStringLower(SHA256.HashData(bytes))) };
         var typedTimingIdentity = original.Animations.Count > 0 ? frameRate?.Identity : null;
         var coverage = new ModelSourceCoverage(item.Reference,

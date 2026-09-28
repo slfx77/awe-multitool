@@ -157,7 +157,7 @@ internal static class GrannyModelSourceRead
         var document = new ModelDocument(format, original.Name, original.Scenes, original.Nodes, original.Meshes,
             original.Materials, original.Images, original.Samplers, original.Animations, original.DefaultSceneIndex,
             context.Item.Reference.ToString(), original.ExtrasJson, original.Skins, diagnostics, units, original.SourceBasis,
-            native, original.LayerSets)
+            native, original.LayerSets, original.Palettes, original.Cameras)
         { SourceProvenance = new SceneSourceProvenance(context.Item.Reference.Path, Convert.ToHexStringLower(SHA256.HashData(bytes))) };
         SceneValidation.ValidateStructure(document, token);
         var coverage = new ModelSourceCoverage(context.Item.Reference,

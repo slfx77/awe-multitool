@@ -69,9 +69,11 @@ internal static class AweExportSceneUnion
                 changedEdges.Add(new JsonObject { ["node"] = index, ["children"] = Indices(node.Children, cancellationToken) });
                 nodes[index] = node.LocalTrs is { } trs
                     ? new SceneNode(node.Name, trs, children[index], node.MeshIndex, node.ExtrasJson,
-                        node.SkinIndex, node.Presentation, node.MorphWeights)
+                        node.SkinIndex, node.Presentation, node.MorphWeights, node.CameraIndex)
+                    { Visible = node.Visible, Role = node.Role, Billboard = node.Billboard, RestPoseProvenance = node.RestPoseProvenance }
                     : new SceneNode(node.Name, node.LocalTransform, children[index], node.MeshIndex, node.ExtrasJson,
-                        node.SkinIndex, node.Presentation, node.MorphWeights);
+                        node.SkinIndex, node.Presentation, node.MorphWeights, node.CameraIndex)
+                    { Visible = node.Visible, Role = node.Role, Billboard = node.Billboard, RestPoseProvenance = node.RestPoseProvenance };
             }
         }
         var sourceScenes = new JsonArray();
@@ -91,7 +93,10 @@ internal static class AweExportSceneUnion
         return new ModelDocument(source.SourceFormat, source.Name,
             [new SceneDefinition(source.Name, roots, SceneJson.Serialize(unionMetadata))], nodes, source.Meshes,
             source.Materials, source.Images, source.Samplers, source.Animations, sourceIdentity: source.SourceIdentity,
-            extrasJson: source.ExtrasJson, skins: source.Skins, diagnostics: source.Diagnostics);
+            extrasJson: source.ExtrasJson, skins: source.Skins, diagnostics: source.Diagnostics, units: source.Units,
+            sourceBasis: source.SourceBasis, nativeStates: source.NativeStates, layerSets: source.LayerSets,
+            palettes: source.Palettes, cameras: source.Cameras)
+        { SourceProvenance = source.SourceProvenance, ReflectedFaces = source.ReflectedFaces };
     }
 
     /// <summary>Traverses one subtree in authored child order with an O(depth) explicit stack.</summary>

@@ -76,10 +76,10 @@ internal static class AweGlbMetadataAdapter
             presentation ??= node.Presentation;
             nodes[index] = !matrixTarget && node.LocalTrs is { } trs
                 ? new SceneNode(node.Name, trs, node.Children, node.MeshIndex, node.ExtrasJson, node.SkinIndex,
-                    presentation, node.MorphWeights)
+                    presentation, node.MorphWeights, node.CameraIndex)
                 { Visible = node.Visible, Role = node.Role, Billboard = node.Billboard, RestPoseProvenance = node.RestPoseProvenance }
                 : new SceneNode(node.Name, node.LocalTransform, node.Children, node.MeshIndex, node.ExtrasJson,
-                    node.SkinIndex, presentation, node.MorphWeights)
+                    node.SkinIndex, presentation, node.MorphWeights, node.CameraIndex)
                 { Visible = node.Visible, Role = node.Role, Billboard = node.Billboard, RestPoseProvenance = node.RestPoseProvenance };
             changed = true;
         }
@@ -109,8 +109,8 @@ internal static class AweGlbMetadataAdapter
         var result = new ModelDocument(imported.SourceFormat, imported.Name, imported.Scenes, nodes, imported.Meshes,
             materials, imported.Images, imported.Samplers, animations, imported.DefaultSceneIndex,
             imported.SourceIdentity, imported.ExtrasJson, imported.Skins, imported.Diagnostics, imported.Units,
-            imported.SourceBasis, imported.NativeStates, imported.LayerSets, imported.Palettes)
-        { SourceProvenance = imported.SourceProvenance };
+            imported.SourceBasis, imported.NativeStates, imported.LayerSets, imported.Palettes, imported.Cameras)
+        { SourceProvenance = imported.SourceProvenance, ReflectedFaces = imported.ReflectedFaces };
         SceneValidation.ValidatePose(result, token);
         token.ThrowIfCancellationRequested();
         return result;

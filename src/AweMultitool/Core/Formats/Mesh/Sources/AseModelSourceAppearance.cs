@@ -60,7 +60,7 @@ internal static class AseModelSourceAppearance
             appearance.Meshes, appearance.Materials, appearance.Images, appearance.Samplers, appearance.Animations,
             appearance.DefaultSceneIndex, sourceIdentity: item.Reference.ToString(), extrasJson: appearance.ExtrasJson,
             skins: appearance.Skins, diagnostics: diagnostics, units: appearance.Units, sourceBasis: appearance.SourceBasis,
-            nativeStates: native, layerSets: appearance.LayerSets)
+            nativeStates: native, layerSets: appearance.LayerSets, palettes: appearance.Palettes, cameras: appearance.Cameras)
         {
             SourceProvenance = new SceneSourceProvenance(item.Reference.Path, Convert.ToHexStringLower(SHA256.HashData(bytes))),
             ReflectedFaces = appearance.ReflectedFaces

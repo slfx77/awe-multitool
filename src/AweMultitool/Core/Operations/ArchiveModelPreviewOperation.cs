@@ -88,7 +88,7 @@ internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<Archiv
         var identified = new ModelDocument(scene.SourceFormat, scene.Name, scene.Scenes, scene.Nodes, scene.Meshes,
             scene.Materials, scene.Images, scene.Samplers, scene.Animations, scene.DefaultSceneIndex,
             JsonSerializer.Serialize(request.Reference), scene.ExtrasJson, scene.Skins, diagnostics, scene.Units,
-            scene.SourceBasis, scene.NativeStates, scene.LayerSets)
+            scene.SourceBasis, scene.NativeStates, scene.LayerSets, scene.Palettes, scene.Cameras)
         { SourceProvenance = scene.SourceProvenance, ReflectedFaces = scene.ReflectedFaces };
         var frames = 0;
         foreach (var animation in identified.Animations)

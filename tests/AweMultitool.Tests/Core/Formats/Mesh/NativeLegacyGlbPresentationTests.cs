@@ -21,12 +21,13 @@ public sealed class NativeLegacyGlbPresentationTests
         var rest = new SceneRestPoseProvenance(SceneValueProvenance.Authored, evidence: "original transform");
         var billboard = new SceneBillboard(null, null, null, Vector3.Zero, Vector3.Zero, rawMode: 17);
         var node = matrix
-            ? new SceneNode("original", Matrix4x4.Identity)
+            ? new SceneNode("original", Matrix4x4.Identity, cameraIndex: 0)
                 { Visible = false, Role = SceneNodeRole.Transform, Billboard = billboard, RestPoseProvenance = rest }
-            : new SceneNode("original", new SceneTrs(Vector3.Zero, Quaternion.Identity, Vector3.One))
+            : new SceneNode("original", new SceneTrs(Vector3.Zero, Quaternion.Identity, Vector3.One), cameraIndex: 0)
                 { Visible = false, Role = SceneNodeRole.Transform, Billboard = billboard, RestPoseProvenance = rest };
         var provenance = new SceneSourceProvenance("source/model.glb", new string('a', 64));
-        var imported = new ModelDocument("glTF2", "retained state", [new SceneDefinition("scene", [0])], [node], [])
+        var camera = new SceneCamera("authored", perspective: new ScenePerspectiveCamera(.7, .1));
+        var imported = new ModelDocument("glTF2", "retained state", [new SceneDefinition("scene", [0])], [node], [], cameras: [camera])
             { SourceProvenance = provenance };
         var fixture = LegacyDecorationFixture();
         fixture.Root["nodes"] = JsonNode.Parse("""[{"extras":{"sky":false}}]""");
@@ -39,6 +40,8 @@ public sealed class NativeLegacyGlbPresentationTests
         Assert.Same(billboard, restored.Billboard);
         Assert.Same(rest, restored.RestPoseProvenance);
         Assert.Same(provenance, result.SourceProvenance);
+        Assert.Same(camera, Assert.Single(result.Cameras));
+        Assert.Equal(0, restored.CameraIndex);
         Assert.Equal(node.LocalTrs, restored.LocalTrs);
         Assert.Equal(node.LocalTransform, restored.LocalTransform);
     }

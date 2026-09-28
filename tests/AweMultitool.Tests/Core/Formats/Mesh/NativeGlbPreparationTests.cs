@@ -15,6 +15,48 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Checks direct GLB adoption, native identity and unchanged original export bytes at the application seam.</summary>
 public sealed class NativeGlbPreparationTests
 {
+    /// <summary>Camera-bearing GLBs retain authored lenses and animated node bindings while using the existing native viewing camera.</summary>
+    /// <param name="unusualLens">Whether the source includes a valid negative orthographic magnification and infinite perspective far plane.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AuthoredCamerasAdmitNativePreviewAndRetainOriginalExports(bool unusualLens)
+    {
+        var bytes = RewriteJson(Fixture(), json =>
+        {
+            json["cameras"] = JsonNode.Parse("""
+                [{"name":"same","type":"perspective","perspective":{"yfov":0.75,"znear":0.125,"zfar":400,"extras":{"lens":"perspective"}}},
+                 {"name":"same","type":"orthographic","orthographic":{"xmag":4,"ymag":3,"znear":0,"zfar":200}}]
+                """);
+            json["nodes"]![0]!["camera"] = 0;
+            // Forces the application's legacy metadata decoration to copy the camera-bearing animated node.
+            json["nodes"]![0]!["extras"] = new JsonObject { ["sky"] = false };
+            if (unusualLens)
+            {
+                json["cameras"]![0]!["perspective"]!.AsObject().Remove("zfar");
+                json["cameras"]![1]!["orthographic"]!["xmag"] = -4;
+            }
+        });
+        var token = TestContext.Current.CancellationToken;
+        var prepared = ModelPreviewPreparation.FromGlb(bytes, "camera-bearing model", "fixture:cameras.glb", token);
+        Assert.Null(prepared.NativeUnsupportedReason);
+        var scene = Assert.IsType<ModelDocument>(prepared.SharedScene);
+        Assert.Equal(2, scene.Cameras.Count);
+        Assert.Equal(scene.Cameras[0].Name, scene.Cameras[1].Name);
+        Assert.Equal(0, scene.Nodes[0].CameraIndex);
+        var perspective = Assert.IsType<ScenePerspectiveCamera>(scene.Cameras[0].Perspective);
+        Assert.Equal(.75, perspective.VerticalFieldOfViewRadians);
+        Assert.Null(perspective.AspectRatio);
+        Assert.Equal(unusualLens ? null : (double?)400, perspective.FarPlane);
+        Assert.Contains("perspective", perspective.ExtrasJson!, StringComparison.Ordinal);
+        Assert.Equal(unusualLens ? -4d : 4d, scene.Cameras[1].Orthographic!.XMagnitude);
+        Assert.Single(scene.Animations);
+        Assert.True(NativeGlbAdmission.TryAdmit(scene, null, true, out var reason, token), reason);
+        Assert.True(NativeGlbAdmission.TryAdmit(scene, State(scene.DefaultSceneIndex, 0), false, out reason, token), reason);
+        Assert.Same(bytes, prepared.GetExportGlb(token).Glb);
+        Assert.Equal(1, prepared.Triangles);
+    }
+
     /// <summary>Absent authored normals retain flat shading, skinning and source identity through native preparation and exact-byte export.</summary>
     /// <param name="throughFileBuilder">Whether the application reads the GLB file or adopts its already retained bytes.</param>
     [Theory]

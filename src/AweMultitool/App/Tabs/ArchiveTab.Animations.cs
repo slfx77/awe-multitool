@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 
@@ -30,6 +31,7 @@ public sealed partial class ArchiveTab
     private IReadOnlyDictionary<string, string> _modelReaderOptions = NoModelAnimationOptions;
     private NativeSceneCameraState? _modelAnimationCamera;
     private bool _settingModelAnimation;
+    private readonly LatestOnlyJob _modelAnimationSearchJob = new(maximumConcurrency: 1);
 
     /// <summary>Creates contextual native source controls; shared transport still owns clip selection and playback.</summary>
     private void InitializeModelAnimationControls()
@@ -76,6 +78,7 @@ public sealed partial class ArchiveTab
     private void SetModelAnimationContext(ArchiveCatalogEntry? entry, BrowserSnapshot? snapshot)
     {
         if (ReferenceEquals(entry, _modelAnimationEntry) && ReferenceEquals(snapshot, _modelAnimationSnapshot)) return;
+        _modelAnimationSearchJob.Cancel();
         _modelAnimationEntry = entry;
         _modelAnimationSnapshot = snapshot;
         _modelAnimationSource = null;
@@ -144,20 +147,34 @@ public sealed partial class ArchiveTab
 
     /// <summary>Supplies at most fifty original occurrences with an explicit truncated-result hint.</summary>
     private void RefreshModelAnimationSuggestions()
+        => Track(UpdateModelAnimationSuggestionsAsync());
+
+    /// <summary>Searches bounded source metadata on the shared latest-only worker and rejects stale text or source results.</summary>
+    /// <returns>Completion after the current result is published or obsolete work is canceled.</returns>
+    private async Task UpdateModelAnimationSuggestionsAsync()
     {
         if (_source is not { } source || _modelAnimationFormat is not { } format ||
             _modelAnimationSnapshot is not { } snapshot || !ReferenceEquals(snapshot, CurrentSelectionSnapshot())) return;
+        var query = _modelAnimationSearch.Text;
+        var entry = _modelAnimationEntry;
         try
         {
-            var candidates = ArchiveModelAnimationOptions.FindCandidates(source, format,
-                _modelAnimationSearch.Text, 51, snapshot.CancellationToken);
-            _modelAnimationSearch.ItemsSource = candidates.Take(50).Select(static entry => new ArchiveAnimationCandidate(entry)).ToArray();
-            UiText.Bind(_modelAnimationHint, TextBlock.TextProperty, candidates.Count > 50
-                ? "Archive.Animation.Refine" : "Archive.Animation.ChooseNote");
+            await _modelAnimationSearchJob.RunAsync(token =>
+                ArchiveModelAnimationOptions.FindCandidates(source, format, query, 51, token), candidates =>
+            {
+                if (_disposed || !ReferenceEquals(source, _source) || !ReferenceEquals(entry, _modelAnimationEntry) ||
+                    !ReferenceEquals(snapshot, CurrentSelectionSnapshot()) || _modelAnimationSearch.Text != query ||
+                    _modelAnimationMode.SelectedIndex != 2) return;
+                _modelAnimationSearch.ItemsSource = candidates.Take(50).Select(static candidate => new ArchiveAnimationCandidate(candidate)).ToArray();
+                UiText.Bind(_modelAnimationHint, TextBlock.TextProperty, candidates.Count > 50
+                    ? "Archive.Animation.Refine" : "Archive.Animation.ChooseNote");
+            }, snapshot.CancellationToken);
         }
         catch (OperationCanceledException) when (snapshot.CancellationToken.IsCancellationRequested) { }
         catch (Exception failure)
         {
+            if (_disposed || !ReferenceEquals(snapshot, CurrentSelectionSnapshot()) ||
+                !ReferenceEquals(entry, _modelAnimationEntry) || _modelAnimationSearch.Text != query) return;
             _modelAnimationSearch.ItemsSource = null;
             UiText.SetValue(_modelAnimationHint, TextBlock.TextProperty, failure.Message);
         }
@@ -193,6 +210,7 @@ public sealed partial class ArchiveTab
     /// <summary>Closes transient source controls when their owning preview is hidden or retired.</summary>
     private void DismissModelAnimationControls()
     {
+        _modelAnimationSearchJob.Cancel();
         _modelAnimationSearch.IsSuggestionListOpen = false;
         _modelAnimationMode.IsDropDownOpen = false;
         _modelAnimationPanel.Visibility = Visibility.Collapsed;

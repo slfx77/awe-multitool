@@ -185,6 +185,7 @@ public sealed partial class ArchiveTab
         _modelAnimationMode.SelectionChanged -= OnModelAnimationModeChanged;
         _modelAnimationSearch.TextChanged -= OnModelAnimationSearchChanged;
         _modelAnimationSearch.QuerySubmitted -= OnModelAnimationSubmitted;
+        await _modelAnimationSearchJob.DisposeAsync();
         SetModelAnimationContext(null, null);
         if (_nativeModelPresenter is { } presenter)
         {

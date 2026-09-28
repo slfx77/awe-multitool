@@ -47,7 +47,7 @@ public static class ArchiveModelAnimationOptions
         finally
         {
             // Disposing the metadata projection performs no I/O and never retires the borrowed source.
-            projection.DisposeAsync().GetAwaiter().GetResult();
+            projection.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }
     }
 

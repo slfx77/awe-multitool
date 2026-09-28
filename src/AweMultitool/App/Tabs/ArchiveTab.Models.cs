@@ -50,10 +50,11 @@ public sealed partial class ArchiveTab
     /// <param name="entry">The exact original file or archive occurrence.</param>
     /// <param name="snapshot">The original browser source, separately retained by the native presenter on adoption.</param>
     /// <param name="version">The preview revision captured before materialization and import.</param>
+    /// <param name="camera">The captured same-model camera for animation changes, or null for normal initial framing.</param>
     /// <param name="token">The source and selected-preview cancellation lifetime.</param>
     /// <returns>Completion after native admission; the caller still owns its materialized input.</returns>
     private async Task ShowModelPreviewAsync(ModelPreviewPreparation preparation, ArchiveCatalogEntry entry,
-        BrowserSnapshot snapshot, int version, CancellationToken token)
+        BrowserSnapshot snapshot, int version, NativeSceneCameraState? camera, CancellationToken token)
     {
         await _modelClearing;
         token.ThrowIfCancellationRequested();
@@ -71,13 +72,14 @@ public sealed partial class ArchiveTab
             return;
         }
         _modelDocument = scene;
+        ShowModelAnimationControls(scene.SourceFormat);
         _modelSnapshot = snapshot;
         _modelEntry = entry;
         _modelPreviewVersion = version;
         _nativeModelHost.Visibility = Visibility.Visible;
         presenter.SetPresentationActive(_modelActivity.IsActive);
-        var adopted = await presenter.TryShowAsync(scene, snapshot, preserveCamera: false, eyeHeight: null,
-            retainedCamera: null, captureCommand: null, mapCoordinates: null,
+        var adopted = await presenter.TryShowAsync(scene, snapshot, preserveCamera: camera is not null, eyeHeight: null,
+            retainedCamera: camera, captureCommand: null, mapCoordinates: null,
             animationTimeline: preparation.AnimationTimeline, cancellationToken: token);
         token.ThrowIfCancellationRequested();
         if (!IsModelPreviewCurrent(entry, snapshot, version) || !ReferenceEquals(_modelDocument, scene)) return;
@@ -108,7 +110,12 @@ public sealed partial class ArchiveTab
         !snapshot.CancellationToken.IsCancellationRequested;
 
     /// <summary>Stops native animation when the retained viewport or any containing pane leaves presentation.</summary>
-    private void OnModelPresentationInactive() => _nativeModelPresenter?.SetPresentationActive(false);
+    private void OnModelPresentationInactive()
+    {
+        _modelAnimationSearch.IsSuggestionListOpen = false;
+        _modelAnimationMode.IsDropDownOpen = false;
+        _nativeModelPresenter?.SetPresentationActive(false);
+    }
 
     /// <summary>Restores the retained viewport without replaying stopped animation or rebuilding the scene.</summary>
     private void OnModelPresentationActive()
@@ -149,6 +156,7 @@ public sealed partial class ArchiveTab
     /// <summary>Revokes the selected model immediately, then drains native work before its shared source lease is released.</summary>
     private void ClearModelPreview()
     {
+        DismissModelAnimationControls();
         _modelDocument = null;
         _modelSnapshot = null;
         _modelEntry = null;
@@ -174,6 +182,10 @@ public sealed partial class ArchiveTab
     private async ValueTask DisposeModelPreviewAsync()
     {
         if (NativeResourcesRetired) return;
+        _modelAnimationMode.SelectionChanged -= OnModelAnimationModeChanged;
+        _modelAnimationSearch.TextChanged -= OnModelAnimationSearchChanged;
+        _modelAnimationSearch.QuerySubmitted -= OnModelAnimationSubmitted;
+        SetModelAnimationContext(null, null);
         if (_nativeModelPresenter is { } presenter)
         {
             presenter.SharedPresentationFailed -= OnModelPresentationFailed;

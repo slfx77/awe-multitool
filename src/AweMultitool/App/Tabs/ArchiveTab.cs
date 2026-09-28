@@ -216,6 +216,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _preview.Children.Add(imageStatus);
         AutomationProperties.SetAutomationId(_playback, "Archive.Playback");
         Grid.SetRow(_playback, 2); _preview.Children.Add(_playback);
+        InitializeModelAnimationControls();
+        Grid.SetRow(_modelAnimationPanel, 2); _preview.Children.Add(_modelAnimationPanel);
         Grid.SetRow(_image, 3); _preview.Children.Add(_image);
         Grid.SetRow(_contents, 3); _preview.Children.Add(_contents);
         Grid.SetRow(_nativeModelHost, 3); _preview.Children.Add(_nativeModelHost);
@@ -269,6 +271,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _workflowContext = context;
         _workspace = workspace;
         _localization = localization;
+        BindModelAnimationControls();
         localization.BindChoice(_mediaMode, "Archive.View.Preview");
         localization.BindChoice(_contentsMode, "Archive.View.Contents");
         _browserWorkspace.Initialize(localization, "Fact.Records", null, "Archive");
@@ -399,6 +402,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private void SetCatalog(AssetBrowserCatalog? catalog)
     {
         RetireThumbnails();
+        SetModelAnimationContext(null, null);
         ClearPreview();
         if (_selection is not null) _selection.Changed -= OnChecksChanged;
         _selection = null;
@@ -833,11 +837,15 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
 
     /// <summary>Prepares an image, model or Windows-first media input under the shared session and original source lease.</summary>
     /// <param name="entry">The exact focused archive record; checks remain independent from preview.</param>
-    private async Task PreviewAsync(ArchiveCatalogEntry entry)
+    /// <param name="preserveModelCamera">Retains the native camera when explicit animation options recompose this same model.</param>
+    private async Task PreviewAsync(ArchiveCatalogEntry entry, bool preserveModelCamera = false)
     {
         var selection = _selection;
         var snapshot = CurrentSelectionSnapshot();
         if (selection is null || snapshot is null || !selection.ContainsNode(entry)) return;
+        SetModelAnimationContext(entry, snapshot);
+        var modelCamera = CaptureModelAnimationCamera(preserveModelCamera);
+        var modelOptions = _modelReaderOptions;
         var mediaDecoders = Workflow.MediaDecoders;
         ClearPreview();
         var version = _previewVersion;
@@ -883,9 +891,9 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             if (ArchiveAssetTypeHints.RequiresModelCompanions(entry))
             {
                 var sourceModel = await AweOperations.PrepareArchiveModelPreviewAsync(
-                    new ArchiveModelPreviewRequest(source, entry.Reference), token);
+                    new ArchiveModelPreviewRequest(source, entry.Reference, readerOptions: modelOptions), token);
                 token.ThrowIfCancellationRequested();
-                await ShowModelPreviewAsync(sourceModel, entry, snapshot, version, token);
+                await ShowModelPreviewAsync(sourceModel, entry, snapshot, version, modelCamera, token);
                 return;
             }
             materialized = await ArchiveEntryMaterialization.CreateAsync(source, entry.Reference, token);
@@ -902,7 +910,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
                 !_workspace!.Session.IsCurrent(snapshot)) return;
             if (result.Model is { } model)
             {
-                await ShowModelPreviewAsync(model, entry, snapshot, version, token);
+                await ShowModelPreviewAsync(model, entry, snapshot, version, modelCamera, token);
             }
             else if (result.MediaMetadata is { } inspectedMetadata)
             {
@@ -967,6 +975,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             if (!_disposed && version == _previewVersion)
             {
                 ClearModelPreview();
+                ShowModelAnimationControls(_modelAnimationFormat);
                 _contentEntry = null;
                 UiText.SetValue(_previewStatus, TextBlock.TextProperty, ex.Message);
             }

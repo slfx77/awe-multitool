@@ -86,6 +86,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private readonly ComboBoxItem _mediaMode = new();
     private readonly ComboBoxItem _contentsMode = new();
     private readonly Grid _preview = new() { RowSpacing = 8 };
+    private readonly RowDefinition _detailsRow = new() { Height = new GridLength(2, GridUnitType.Star) };
     private readonly RowDefinition _previewRow = new() { Height = new GridLength(3, GridUnitType.Star) };
     private AssetCheckSelection<ArchiveCatalogEntry>? _selection;
     private readonly List<Task> _pending = [];
@@ -168,7 +169,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         AutomationProperties.SetAutomationId(_gallery.ItemsView, "Archive.Entries");
         _browserWorkspace.BrowserContent = _gallery;
         var right = new Grid { RowSpacing = 8 };
-        right.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star) });
+        right.RowDefinitions.Add(_detailsRow);
         right.RowDefinitions.Add(_previewRow);
         right.Children.Add(_details);
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -626,6 +627,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         if (CurrentSelectionSnapshot() is not { } snapshot || _selection?.ContainsNode(entry) != true ||
             ReferenceEquals(_focused, entry)) return;
         _focused = entry;
+        _details.UseSharedCatalog = false;
         _details.SetDocument(ArchiveDetailsPresentation.Create(entry, snapshot, snapshot.Generation),
             sourceCancellation: snapshot.CancellationToken);
         if (_preview.Visibility == Visibility.Visible) Track(PreviewAsync(entry));

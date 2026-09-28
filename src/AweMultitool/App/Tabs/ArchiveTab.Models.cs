@@ -74,6 +74,8 @@ public sealed partial class ArchiveTab
         _modelSnapshot = snapshot;
         _modelEntry = entry;
         _modelPreviewVersion = version;
+        _detailsRow.Height = GridLength.Auto;
+        _details.MaxHeight = 160;
         _nativeModelHost.Visibility = Visibility.Visible;
         presenter.SetPresentationActive(_modelActivity.IsActive);
         var adopted = await presenter.TryShowAsync(scene, snapshot, preserveCamera: false, eyeHeight: null,
@@ -140,6 +142,7 @@ public sealed partial class ArchiveTab
         if (_modelEntry is not { } entry || _modelSnapshot is not { } snapshot ||
             !IsModelPreviewCurrent(entry, snapshot, _modelPreviewVersion)) return;
         _modelSourceDetails = true;
+        _details.UseSharedCatalog = true;
         _details.SetDocument(document, sourceCancellation: token);
     }
 
@@ -150,6 +153,9 @@ public sealed partial class ArchiveTab
         _modelSnapshot = null;
         _modelEntry = null;
         _nativeModelHost.Visibility = Visibility.Collapsed;
+        _detailsRow.Height = new GridLength(2, GridUnitType.Star);
+        _details.MaxHeight = double.PositiveInfinity;
+        _details.UseSharedCatalog = false;
         if (_modelSourceDetails)
         {
             _modelSourceDetails = false;

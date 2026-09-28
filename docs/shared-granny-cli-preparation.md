@@ -18,24 +18,49 @@ This does not complete the plan's broader streaming requirement. Direct CLI
 conversion retains its existing representable-array ceiling, while interactive
 and explicit Granny 1 companion loading retain their 512 MiB ceiling.
 
+## Unlit export repair
+
+The shared-export adapter retains primitives whose explicit unlit material does
+not use their nonfinite source normals. Export-only preparation replaces those
+components with finite storage placeholders and records original Float32 bits,
+original vertex identities and the policy in primitive metadata. Triangle indices,
+positions, UVs, morphs and complete skin bindings remain intact, including
+unlit degenerate geometry. Existing finite normals are unchanged by preparation;
+subsequent normal normalization/smoothing retains the established export policy.
+
+The reported shading error bound is zero under the retained unlit material.
+No source direction is recovered for relighting. Lit primitives, missing explicit
+materials and native preview admission remain strict. Source buffers are never
+modified. A source metadata collision or cancellation cannot publish a partial
+prepared result.
+
 ## Verification checkpoint
 
-Initial implementation: `e54296d`; analyzer and synthetic-fixture corrections:
-`c615c03`. Exact Shared pin: `8b0ff66`.
+Initial extraction: `e54296d`; loader and fixture corrections: `c615c03`;
+export repair: `4afb2d2`; analyzer cleanup and tested runtime: `b39d65a`.
+Exact Shared pin remains `8b0ff66`; Shared runtime did not change.
 
-The locked portable build passes with 14 existing warnings and no errors. The
-first explicit corpus run passes 42/44 cases without skips. Its two failures
-expose earlier behavior outside preparation dispatch:
+- Locked portable Release passes with 14 existing test warnings and no errors.
+- The explicit focused run passes **82/82 cases with no skips** at `4afb2d2`.
+  It includes the unchanged cross-generation output-identity regression, staged
+  Granny sources, exact Bink texture pixels, partial outputs, animation selection,
+  complete skin influences and serialized normal provenance.
+- The nine affected normal-recovery cases pass after the behavior-neutral analyzer
+  cleanup at `b39d65a`. No new warnings remain.
+- Locked Windows Release passes with **zero warnings and errors**. The actual
+  application starts, opens the existing archive fixture and renders its native
+  Granny preview. PID41000 is left open in Assets with no export checks selected.
 
-- Managed Bink decoding already exports the snack texture. The previous test
-  expected it to be skipped; the replacement checks the exact fixture and decoded
-  RGBA hashes, dimensions, output identity and summary counts.
-- The unlit `ikp6` mesh contains 246 nonfinite normals. Direct invocation of the
-  pre-extraction parser/builder path also fails export. An export-only normal
-  placeholder policy is being integrated; geometry and source data remain intact.
+Initial failed checks are retained. The obsolete Bink-skip expectation predates
+this extraction: the existing managed decoder already handles the snack texture.
+The replacement test verifies its exact source and decoded RGBA hashes. The
+independent old-style parser/builder probe also reproduces the ikp6 export failure
+(246 nonfinite normals in its unlit first mesh), separately from operation dispatch.
 
 Receipts are in canonical Shared's
 `TestOutput/archive-waveform-20260914/GrannyOperationAwe*`, with the independent
-direct-preparation probe in `GrannyDirectPreparationProbe01.json`.
-Final repair checks and Windows startup remain pending at this checkpoint.
-The full AWE migration and six-milestone program remain incomplete.
+probe in `GrannyDirectPreparationProbe01.json`. The Windows launch records seven
+payload hashes. This scoped startup check does not repeat full interactive
+animation/lifecycle acceptance. Encoded payload streaming, private-game fidelity,
+current callable reviews, platform/release gates and the full six-milestone
+program remain open.

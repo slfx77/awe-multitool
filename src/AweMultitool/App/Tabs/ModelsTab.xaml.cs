@@ -89,6 +89,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private ExportJobPresenter<ModelExportJobRequest, bool>? _export;
     private readonly ExclusiveWorkflowOperation _exportActions;
     private readonly ExclusiveWorkflowOperation _destinationActions;
+    private readonly ExclusiveWorkflowOperation _sourceCheckActions;
     private bool _preparedExportAvailable;
     private long _exportRequestRevision;
 
@@ -142,6 +143,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         _exportActions = new(static () => { }, RefreshExportAvailability, ReportExportCommandFailure);
         _destinationActions = new(static () => { }, static () => { }, ReportExportCommandFailure);
+        _sourceCheckActions = new(static () => { }, RefreshSourceCheckControls, ReportExportCommandFailure);
         _modelFilter = new BrowserFilterController<ModelThumbnailTile>(ModelSearchFields, KnownModelChildren,
             static tile => tile.Row is ContainerEntry { IsExpanded: true });
         InitializeComponent();
@@ -394,11 +396,14 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         Task destinationActions = Task.CompletedTask;
         try { destinationActions = _destinationActions.DisposeAsync().AsTask(); }
         catch (Exception exception) { failures.Add(exception); }
+        Task sourceCheckActions = Task.CompletedTask;
+        try { sourceCheckActions = _sourceCheckActions.DisposeAsync().AsTask(); }
+        catch (Exception exception) { failures.Add(exception); }
         CollectCleanupFailure(() => _export?.Cancel(), failures);
         CollectCleanupFailure(RetireSourceChecks, failures);
         CollectCleanupFailure(_scanJob.Cancel, failures);
         CollectCleanupFailure(CancelPreview, failures);
-        var actions = Task.WhenAll(exportActions, destinationActions);
+        var actions = Task.WhenAll(exportActions, destinationActions, sourceCheckActions);
         await actions.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (actions.Exception is { } actionFailures) failures.AddRange(actionFailures.InnerExceptions);
         else if (actions.IsCanceled) failures.Add(new TaskCanceledException(actions));
@@ -1339,7 +1344,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         return TrackPreview(completion => ShowSelectedCoreAsync(propagateFailure, preserveCamera, completion));
     }
 
-    /// <summary>Publishes lifetime ownership before invoking preview or export callbacks that may synchronously raise further events.</summary>
+    /// <summary>Publishes lifetime ownership before invoking preview callbacks that may synchronously raise further events.</summary>
     /// <param name="start">Starts the work; its completion task is supplied only for dependent follow-up drainage.</param>
     /// <returns>The full operation, including its retained source-lease cleanup.</returns>
     private Task TrackPreview(Func<Task, Task> start)

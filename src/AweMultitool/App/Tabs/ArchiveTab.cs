@@ -23,6 +23,7 @@ using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Workflows;
 
 namespace AweMultitool;
 
@@ -119,7 +120,9 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private ArchiveCatalogEntry? _contentEntry;
     private CancellationTokenSource? _previewWork;
     private ExportJobPresenter<ArchiveExportItemRequest, ArchiveExportItemResult>? _exportJobs;
-    private ArchiveExportPickerState _exportPicker;
+    private readonly ExclusiveWorkflowOperation _exportActions;
+    private readonly ExclusiveWorkflowOperation _destinationActions;
+    private CancellationTokenSource? _exportCancellation;
     private bool _updatingSelection;
     private bool _disposed;
     private bool _playbackFailed;
@@ -145,6 +148,9 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     /// <summary>Creates one retained catalog and preview in the shared two-column workspace for Data and Assets.</summary>
     public ArchiveTab()
     {
+        // Capture source identities inside the admitted action before native updates can reenter.
+        _exportActions = new(static () => { }, RefreshExportControls, ReportExportFailure);
+        _destinationActions = new(static () => { }, static () => { }, ReportExportFailure);
         _media = new NativeMediaSession(_playback);
         _media.Failed += OnPlaybackFailed;
         var root = new Grid { Margin = new Thickness(16), RowSpacing = 8 };
@@ -240,7 +246,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             if (CurrentSelectionSnapshot() is not { } snapshot) return;
             _selection!.Clear(snapshot);
         });
-        ConfigureButton(_export, "Archive.Export", "Archive.Export", (_, _) => Track(ExportAsync()));
+        ConfigureButton(_export, "Archive.Export", "Archive.Export", Export_Click);
         ConfigureButton(_cancelExport, "Archive.CancelExport", "Archive.CancelExport", (_, _) => CancelExport());
         AutomationProperties.SetAutomationId(_exportProgress, "Archive.ExportProgress");
         _cancelExport.Visibility = Visibility.Collapsed;
@@ -664,7 +670,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     {
         var count = _selection?.SelectedCount ?? 0;
         UiText.Bind(_summary, TextBlock.TextProperty, "Archive.Counts", _filter.VisibleItems.Count, _source?.Catalog.Count ?? 0, count);
-        _export.IsEnabled = !_disposed && count > 0 && _exportPicker == ArchiveExportPickerState.Idle && _exportJobs?.IsRunning != true;
+        _export.IsEnabled = !_disposed && count > 0 && !_exportActions.IsBusy && _exportJobs?.IsRunning != true;
     }
 
     /// <summary>Shows original identity and its planned export destination before attempting any preview.</summary>
@@ -1013,15 +1019,32 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private async void ExportDestination_BrowseRequested(object sender, RoutedEventArgs e)
     {
         if (_disposed || _workflowContext is not { IsClosing: false } context) return;
-        try
-        {
-            await _exportDestination.PickAsync(() => context.Window.PickFolderAsync(),
-                () => !_disposed && !context.IsClosing);
-        }
-        catch (Exception error)
-        {
-            if (!_disposed && !context.IsClosing) context.Window.ReportFailure(nameof(ArchiveTab), error);
-        }
+        await _destinationActions.RunAsync(() => _exportDestination.PickAsync(
+            () => context.Window.PickFolderAsync(), () => !_disposed && !context.IsClosing));
+    }
+
+    /// <summary>Admits the complete captured export, including the optional picker and final input release.</summary>
+    /// <param name="sender">The export command.</param><param name="e">The native click notification.</param>
+    private async void Export_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_disposed) await _exportActions.RunAsync(ExportAsync);
+    }
+
+    /// <summary>Refreshes cancellation and admission without changing focused or checked records.</summary>
+    private void RefreshExportControls()
+    {
+        if (_disposed) return;
+        UpdateSelectionStatus();
+        var busy = _exportActions.IsBusy || _exportJobs?.IsRunning == true;
+        _cancelExport.IsEnabled = busy && _exportCancellation?.IsCancellationRequested != true;
+        _cancelExport.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Reports a live command failure; the shared owner retains failures during retirement.</summary>
+    /// <param name="error">The original picker, processing, presentation or input-release failure.</param>
+    private void ReportExportFailure(Exception error)
+    {
+        if (!_disposed) UiText.SetValue(_exportStatus, TextBlock.TextProperty, error.Message);
     }
 
     /// <summary>Captures archive identities before the picker and transfers their source lease to the shared typed export owner.</summary>
@@ -1030,23 +1053,23 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private async Task ExportAsync()
     {
         if (_disposed || _workflowContext is not { } context || context.IsClosing ||
-            _exportPicker != ArchiveExportPickerState.Idle || _exportJobs is not { IsRunning: false } export ||
+            _exportJobs is not { IsRunning: false } export ||
             _selection is not { SelectedCount: > 0 } selection) return;
         BrowserLease? lease = _workspace?.Session.AcquireCurrent();
+        using var cancellation = new CancellationTokenSource();
+        _exportCancellation = cancellation;
+        Exception? failure = null;
         try
         {
             var source = _source;
             if (lease is null || source is null || !ReferenceEquals(lease.Snapshot.Source, source.Source) ||
                 !ReferenceEquals(lease.Snapshot, selection.Snapshot)) return;
             var entries = selection.CaptureSelected(lease.Snapshot);
-            _exportPicker = ArchiveExportPickerState.Choosing;
-            UpdateSelectionStatus();
-            _cancelExport.IsEnabled = true;
-            _cancelExport.Visibility = Visibility.Visible;
+            RefreshExportControls();
             var output = await _exportDestination.CaptureAsync(() => context.Window.PickFolderAsync(),
                 () => !_disposed && !context.IsClosing);
             if (output is null || _disposed || context.IsClosing) return;
-            if (_exportPicker == ArchiveExportPickerState.Canceled)
+            if (cancellation.IsCancellationRequested)
             {
                 UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportCanceled");
                 return;
@@ -1056,7 +1079,6 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             var execution = export.RunAsync(request, ArchiveExportStatus.Create(source.DisplayName), inputOwner: lease,
                 cancellationToken: CancellationToken.None);
             lease = null;
-            _exportPicker = ArchiveExportPickerState.Idle;
             var presentation = await execution;
             // Typed per-file errors are already in the terminal caption. Processing, display,
             // cancellation and cleanup errors still require observation after owned retirement.
@@ -1064,21 +1086,16 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         }
         catch (Exception ex)
         {
-            if (!_disposed) UiText.SetValue(_exportStatus, TextBlock.TextProperty, ex.Message);
-            else System.Diagnostics.Trace.TraceWarning("Archive export retirement failed: {0}", ex);
+            failure = ex;
+            throw;
         }
         finally
         {
+            if (ReferenceEquals(_exportCancellation, cancellation)) _exportCancellation = null;
             try { if (lease is not null) await lease.DisposeAsync(); }
-            finally
+            catch (Exception cleanupFailure) when (failure is not null)
             {
-                _exportPicker = ArchiveExportPickerState.Idle;
-                if (!_disposed)
-                {
-                    _cancelExport.IsEnabled = export.IsRunning;
-                    if (!export.IsRunning) _cancelExport.Visibility = Visibility.Collapsed;
-                    UpdateSelectionStatus();
-                }
+                throw new AggregateException("Archive export and source retirement failed.", failure, cleanupFailure);
             }
         }
     }
@@ -1086,9 +1103,9 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     /// <summary>Cancels a pending destination choice or delegates admitted work cancellation to its shared owner.</summary>
     private void CancelExport()
     {
-        if (_exportPicker == ArchiveExportPickerState.Choosing)
-            _exportPicker = ArchiveExportPickerState.Canceled;
-        _exportJobs?.Cancel();
+        try { _exportCancellation?.Cancel(); }
+        finally { _exportJobs?.Cancel(); }
+        RefreshExportControls();
     }
 
     /// <summary>Reports platform playback failure beside the selected archive record.</summary>
@@ -1117,7 +1134,21 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     public ValueTask DisposeAsync()
     {
         if (_disposeTask is { IsFaulted: true } failed) return new ValueTask(RetryContentRetirementAsync(failed));
-        return new ValueTask(_disposeTask ??= DisposeCoreAsync());
+        if (_disposeTask is not null) return new ValueTask(_disposeTask);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _disposeTask = completion.Task;
+        _disposed = true;
+        _ = CompleteDisposalAsync(completion);
+        return new ValueTask(_disposeTask);
+    }
+
+    /// <summary>Settles the published shutdown marker after cleanup succeeds or preserves its original failures.</summary>
+    /// <param name="completion">The marker published before callbacks can request shutdown again.</param>
+    /// <returns>Completion after all independent owners have been given a retirement opportunity.</returns>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        try { await DisposeCoreAsync(); completion.TrySetResult(); }
+        catch (Exception error) { completion.TrySetException(error); }
     }
 
     /// <summary>Retries retained image and shared content owners after failed shutdown without repeating completed pane cleanup.</summary>
@@ -1142,19 +1173,23 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Drains preview and export cleanup even when cancellation callbacks fail.</summary>
+    /// <summary>Cancels existing work and drains complete actions before retiring their borrowed controls.</summary>
+    /// <returns>Completion after export pickers, source readers and native previews have retired.</returns>
+    /// <exception cref="AggregateException">Cleanup failed; independent owners were still given a retirement opportunity.</exception>
     private async Task DisposeCoreAsync()
     {
-        if (_disposed) return;
-        _disposed = true;
-        _catalogActivity.Dispose();
-        _modelActivity.Dispose();
-        SuspendCatalogDiscovery();
+        List<Exception> failures = [];
+        var actions = Task.WhenAll(StartRetirement(_exportActions.DisposeAsync),
+            StartRetirement(_destinationActions.DisposeAsync));
+        TryRelease(CancelExport, failures);
+        TryRelease(_catalogActivity.Dispose, failures);
+        TryRelease(_modelActivity.Dispose, failures);
+        TryRelease(SuspendCatalogDiscovery, failures);
         _toolbar.SearchChanged -= OnSearchChanged;
         _toolbar.SettingsFailed -= OnViewSettingsFailed;
         _cacheActions.Failed -= OnThumbnailCacheFailed;
         _assetTypes.Changed -= OnAssetTypesChanged;
-        _typeFilters.Dispose();
+        TryRelease(_typeFilters.Dispose, failures);
         _readableOnly.Checked -= OnFilterChanged;
         _readableOnly.Unchecked -= OnFilterChanged;
         _renamedOnly.Checked -= OnFilterChanged;
@@ -1167,78 +1202,61 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _image.ChannelConversionFailed -= OnContentFailed;
         _image.MipLevelChanged -= OnImageSubresourceChanged;
         _image.FrameChanged -= OnImageSubresourceChanged;
+        _exportDestination.BrowseRequested -= ExportDestination_BrowseRequested;
         if (_localization is not null) _localization.Language.Changed -= OnDisplayLanguageChanged;
-        var toolbarDisposal = Task.WhenAll(_toolbar.DisposeAsync().AsTask(), _cacheActions.DisposeAsync().AsTask());
-        RetireThumbnails();
+        var toolbarDisposal = Task.WhenAll(StartRetirement(_toolbar.DisposeAsync), StartRetirement(_cacheActions.DisposeAsync));
+        TryRelease(RetireThumbnails, failures);
         if (_workspace is not null) _workspace.Changed -= OnSourceChanged;
         if (_selection is not null) _selection.Changed -= OnChecksChanged;
         _media.Failed -= OnPlaybackFailed;
-        var imageSubresourceDisposal = _imageSubresourceJob.DisposeAsync().AsTask();
-        try
-        {
-            ClearPreview();
-        }
-        finally
-        {
-            var mediaDisposal = _media.DisposeAsync();
-            var contentDisposal = _contents.DisposeAsync();
-            var modelDisposal = DisposeModelPreviewAsync();
-            try
-            {
-                if (_exportPicker == ArchiveExportPickerState.Choosing)
-                    _exportPicker = ArchiveExportPickerState.Canceled;
-                var exportDisposal = _exportJobs?.DisposeAsync() ?? ValueTask.CompletedTask;
-                try { await Task.WhenAll(_pending.Append(_thumbnailRetirement).Append(imageSubresourceDisposal)); }
-                finally { await exportDisposal; }
-            }
-            finally
-            {
-                try
-                {
-                    try { await mediaDisposal; }
-                    finally
-                    {
-                        try { await contentDisposal; }
-                        finally { await modelDisposal; }
-                    }
-                }
-                finally
-                {
-                    try { _playback.Dispose(); }
-                    finally
-                    {
-                        try
-                        {
-                            try { _browserWorkspace.Dispose(); }
-                            finally
-                            {
-                                try { _details.Dispose(); }
-                                finally { await toolbarDisposal; }
-                            }
-                        }
-                        finally
-                        {
-                            try { _gallery.Dispose(); }
-                            finally
-                            {
-                                try { _filter.Dispose(); }
-                                finally
-                                {
-                                    _tiles.Clear();
-                                    _selection = null;
-                                    _focused = null;
-                                    _source = null;
-                                    _catalogSnapshot = null;
-                                    _workspace = null;
-                                    _thumbnailCache = null;
-                                    _localization = null;
-                                    _workflowContext = null;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        var imageSubresourceDisposal = StartRetirement(_imageSubresourceJob.DisposeAsync);
+        TryRelease(() => ClearPreview(), failures);
+        // Stop playback and decoding promptly, even if an uncancelable picker remains open.
+        var mediaDisposal = StartRetirement(_media.DisposeAsync);
+        var contentDisposal = StartRetirement(_contents.DisposeAsync);
+        var modelDisposal = StartRetirement(DisposeModelPreviewAsync);
+        await actions.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (actions.Exception is { } actionFailures) failures.AddRange(actionFailures.InnerExceptions);
+        else if (actions.IsCanceled) failures.Add(new TaskCanceledException(actions));
+
+        var exportDisposal = _exportJobs is null ? Task.CompletedTask : StartRetirement(_exportJobs.DisposeAsync);
+        var retirement = Task.WhenAll(_pending.Append(_thumbnailRetirement).Append(imageSubresourceDisposal)
+            .Append(exportDisposal).Append(mediaDisposal).Append(contentDisposal).Append(modelDisposal).Append(toolbarDisposal));
+        await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (retirement.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
+        else if (retirement.IsCanceled) failures.Add(new TaskCanceledException(retirement));
+        TryRelease(_playback.Dispose, failures);
+        TryRelease(_browserWorkspace.Dispose, failures);
+        TryRelease(_details.Dispose, failures);
+        TryRelease(_gallery.Dispose, failures);
+        TryRelease(_filter.Dispose, failures);
+        _tiles.Clear();
+        _selection = null;
+        _focused = null;
+        _source = null;
+        _catalogSnapshot = null;
+        _workspace = null;
+        _thumbnailCache = null;
+        _localization = null;
+        _workflowContext = null;
+        if (failures.Count != 0) throw new AggregateException("Archive pane retirement failed.", failures);
+    }
+
+    /// <summary>Keeps a synchronous cleanup failure while allowing later independent owners to retire.</summary>
+    /// <param name="release">The existing cancellation or release action.</param>
+    /// <param name="failures">Original failures retained for the public retirement result.</param>
+    private static void TryRelease(Action release, List<Exception> failures)
+    {
+        try { release(); }
+        catch (Exception error) { failures.Add(error); }
+    }
+
+    /// <summary>Represents synchronous and asynchronous retirement failures in the same drain.</summary>
+    /// <param name="retire">The existing owner's asynchronous retirement entry point.</param>
+    /// <returns>The full retirement task, or a faulted task if its entry point threw.</returns>
+    private static Task StartRetirement(Func<ValueTask> retire)
+    {
+        try { return retire().AsTask(); }
+        catch (Exception error) { return Task.FromException(error); }
     }
 }

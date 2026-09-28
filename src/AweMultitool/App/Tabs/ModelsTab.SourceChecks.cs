@@ -7,7 +7,6 @@ using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Inspection;
 using Slfx77.Multitool.Core.Models.Export;
 using Slfx77.Multitool.Core.Models.Inspection;
-using Slfx77.Multitool.WinUI.Workflows;
 
 namespace AweMultitool;
 
@@ -16,7 +15,6 @@ public sealed partial class ModelsTab
 {
     private CancellationTokenSource? _sourceCheckCancellation;
     private long _sourceCheckRevision;
-    private bool _sourceCheckBusy;
 
     /// <summary>Initializes one native result surface and lists the actual registered writer identifiers.</summary>
     private void InitializeSourceChecks()
@@ -46,18 +44,20 @@ public sealed partial class ModelsTab
     /// <summary>Admits checks from the original model identity even when renderer or prepared-preview conversion failed.</summary>
     private void RefreshSourceCheckControls()
     {
-        if (_disposed) return;
+        if (!_constructed || _disposed) return;
         var mode = (SourceCheckMode.SelectedItem as ComboBoxItem)?.Tag as string;
         var fidelity = mode == "fidelity";
+        var busy = _sourceCheckActions.IsBusy;
         SourceCheckWriterOptions.Visibility = fidelity ? Visibility.Visible : Visibility.Collapsed;
-        SourceCheckMode.IsEnabled = !_sourceCheckBusy;
-        SourceCheckUnits.IsEnabled = !_sourceCheckBusy;
-        SourceCheckWriter.IsEnabled = !_sourceCheckBusy;
-        SourceCheckScale.IsEnabled = !_sourceCheckBusy;
-        RunSourceCheckButton.IsEnabled = !_disposed && !_sourceCheckBusy && SupportsSourceConversion(SelectedRow as ModelEntry);
-        CancelSourceCheckButton.IsEnabled = !_disposed && _sourceCheckBusy &&
+        SourceCheckMode.IsEnabled = !busy;
+        SourceCheckUnits.IsEnabled = !busy;
+        SourceCheckWriter.IsEnabled = !busy;
+        SourceCheckScale.IsEnabled = !busy;
+        RunSourceCheckButton.IsEnabled = !busy && _workflowContext is { IsClosing: false } &&
+            SupportsSourceConversion(SelectedRow as ModelEntry);
+        CancelSourceCheckButton.IsEnabled = busy &&
             _sourceCheckCancellation is { IsCancellationRequested: false };
-        SourceCheckProgress.Visibility = _sourceCheckBusy ? Visibility.Visible : Visibility.Collapsed;
+        SourceCheckProgress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         if (!_disposed) UiText.Bind(SourceCheckHelp, TextBlock.TextProperty, mode switch
         {
             "validate" => "Models.SourceChecks.ValidateHelp",
@@ -76,21 +76,18 @@ public sealed partial class ModelsTab
         RefreshSourceCheckControls();
     }
 
-    /// <summary>Tracks the complete assessment and source cleanup in the pane's existing window-shutdown owner.</summary>
+    /// <summary>Admits one complete assessment and source cleanup independently of exports and native previews.</summary>
     /// <param name="sender">The run action.</param><param name="args">The native activation event.</param>
     private async void RunSourceCheck_Click(object sender, RoutedEventArgs args)
     {
-        if (_disposed || _sourceCheckBusy) return;
+        if (_disposed || Workflow.IsClosing || _sourceCheckActions.IsBusy) return;
         var status = CaptureSelectionStatus();
-        _sourceCheckBusy = true;
-        RefreshSourceCheckControls();
-        try { await TrackPreview(_ => RunSourceCheckAsync(status)); }
-        catch (Exception error) { Report(error, status); }
-        finally
+        await _sourceCheckActions.RunAsync(async () =>
         {
-            _sourceCheckBusy = false;
-            RefreshSourceCheckControls();
-        }
+            // Capture the selected source and options before presentation can raise selection events.
+            try { await RunSourceCheckAsync(); }
+            catch (Exception error) when (!_disposed) { Report(error, status); }
+        });
     }
 
     /// <summary>Requests cancellation while leaving input ownership with the tracked operation until cleanup completes.</summary>
@@ -102,10 +99,20 @@ public sealed partial class ModelsTab
         RefreshSourceCheckControls();
     }
 
-    /// <summary>Captures original source interpretation once, executes Shared and publishes only the current selection's metadata.</summary>
-    /// <param name="status">The exact catalog and selection authority captured when the user admitted the check.</param>
+    /// <summary>Retains processing and presentation failures until all source cleanup has completed.</summary>
     /// <returns>Completion after inspection, presentation metadata preparation and all input/cache/source retirement.</returns>
-    private async Task RunSourceCheckAsync(IWindowWorkflowServices status)
+    private async Task RunSourceCheckAsync()
+    {
+        Exception? failure = null;
+        try { await RunSourceCheckCoreAsync(error => failure = error); }
+        catch (Exception error) { failure = failure is null ? error : new AggregateException(failure, error); }
+        if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+
+    /// <summary>Captures original source interpretation once, executes Shared and publishes only the current selection's metadata.</summary>
+    /// <param name="retainFailure">Retains a processing or presentation failure before source cleanup can also fail.</param>
+    /// <returns>Completion after the selected input owners retire, including their cleanup errors.</returns>
+    private async Task RunSourceCheckCoreAsync(Action<Exception> retainFailure)
     {
         if (SelectedRow is not ModelEntry selected || !SupportsSourceConversion(selected)) return;
         var mode = (SourceCheckMode.SelectedItem as ComboBoxItem)?.Tag as string ?? "inspect";
@@ -147,14 +154,14 @@ public sealed partial class ModelsTab
             lease?.Snapshot.CancellationToken ?? CancellationToken.None);
         _sourceCheckCancellation = cancellation;
         var revision = ++_sourceCheckRevision;
-        SourceCheckResultView.Clear();
-        RefreshSourceCheckControls();
-        UiText.Bind(SourceCheckStatus, TextBlock.TextProperty, "Models.SourceChecks.Running", Path.GetFileName(path));
         ModelInfoResult? result = null;
         ModelInfoPresentation? presentation = null;
         Exception? failure = null;
         try
         {
+            SourceCheckResultView.Clear();
+            RefreshSourceCheckControls();
+            UiText.Bind(SourceCheckStatus, TextBlock.TextProperty, "Models.SourceChecks.Running", Path.GetFileName(path));
             var token = cancellation.Token;
             var request = mode switch
             {
@@ -190,35 +197,39 @@ public sealed partial class ModelsTab
             {
                 _sourceCheckCancellation = null;
             }
-            var current = !_disposed && revision == _sourceCheckRevision && ReferenceEquals(SelectedRow, selected) &&
-                (lease is null || _folder?.IsCurrent(lease.Snapshot) == true);
-            if (current)
+            try
             {
-                if (!cancellation.IsCancellationRequested && presentation is not null)
+                var current = !_disposed && revision == _sourceCheckRevision && ReferenceEquals(SelectedRow, selected) &&
+                    (lease is null || _folder?.IsCurrent(lease.Snapshot) == true);
+                if (current)
                 {
-                    try
+                    if (!cancellation.IsCancellationRequested && presentation is not null)
                     {
-                        SourceCheckResultView.SetPresentation(presentation,
-                            lease?.Snapshot.CancellationToken ?? CancellationToken.None);
+                        try
+                        {
+                            SourceCheckResultView.SetPresentation(presentation,
+                                lease?.Snapshot.CancellationToken ?? CancellationToken.None);
+                        }
+                        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+                        {
+                            // Source revocation is expected; obsolete metadata must not be published.
+                        }
+                        catch (Exception error)
+                        {
+                            failure = failure is null ? error : new AggregateException(failure, error);
+                        }
                     }
-                    catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-                    {
-                        // Source revocation is expected; obsolete metadata must not be published.
-                    }
-                    catch (Exception error)
-                    {
-                        failure = failure is null ? error : new AggregateException(failure, error);
-                    }
+                    var statusKey = "Models.SourceChecks.Completed";
+                    if (failure is not null) statusKey = "Models.SourceChecks.Failed";
+                    else if (cancellation.IsCancellationRequested || result?.Status == ModelInfoStatus.Canceled)
+                        statusKey = "Models.SourceChecks.Canceled";
+                    else if (result?.ExitCode != 0) statusKey = "Models.SourceChecks.CompletedWithIssues";
+                    UiText.Bind(SourceCheckStatus, TextBlock.TextProperty, statusKey);
                 }
-                var statusKey = "Models.SourceChecks.Completed";
-                if (failure is not null) statusKey = "Models.SourceChecks.Failed";
-                else if (cancellation.IsCancellationRequested || result?.Status == ModelInfoStatus.Canceled)
-                    statusKey = "Models.SourceChecks.Canceled";
-                else if (result?.ExitCode != 0) statusKey = "Models.SourceChecks.CompletedWithIssues";
-                UiText.Bind(SourceCheckStatus, TextBlock.TextProperty, statusKey);
+                RefreshSourceCheckControls();
             }
-            RefreshSourceCheckControls();
+            catch (Exception error) { failure = failure is null ? error : new AggregateException(failure, error); }
+            if (failure is not null) retainFailure(failure);
         }
-        if (failure is not null) Report(failure, status);
     }
 }

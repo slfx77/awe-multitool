@@ -49,9 +49,27 @@ a test stream's invalid `MemoryStream` inheritance; its retained receipt records
 the failure and stopped wait. The corrected sequential fixture uses composition
 and exposes early failures. Production code was unchanged by that repair.
 
-AWE now pins that exact Shared commit. Consumer validation is pending. The unchanged
+AWE runtime `0745764` pins that exact Shared commit. Portable Release passes
+with 37 existing warnings and none in changed files. The unchanged
 `WaveLoopStreamRendererTests`, `WaveLoopRendererTests` and
-`WavePcmFileSourceAdapterTests` remain the application compatibility checks;
-Shared's new loop-export checks cover the extracted implementation. Build and
-test receipts will be recorded after execution. This change does not complete
-broader GUI/media behavior, other consumer adoption or release acceptance.
+`WavePcmFileSourceAdapterTests` pass all **51** selected cases with no skips. The
+corpus cases include all 50 looped game sounds. Windows GUI Release passes with
+**zero warnings/errors**; six built DLL hashes are retained. All build/test
+handles are terminal. The GUI was compiled, not launched for this increment.
+
+Receipts in canonical Shared's `TestOutput/archive-waveform-20260914/`:
+
+| Receipt | Result |
+| --- | --- |
+| `SharedWaveLoopCoreBuild02` / `SharedWaveLoopCoreTests02` | Shared Release and 22 cases pass at d45e72f. |
+| `SharedWaveLoopAweBuild01` / `SharedWaveLoopAweTests01` | Consumer Release and 51 cases pass at 0745764. |
+| `SharedWaveLoopAweGui01` | Consumer Windows Release and actual payload hashes at 0745764. |
+
+The first Shared build and test-fixture failure are retained separately as
+`SharedWaveLoopCoreBuild01` / `SharedWaveLoopCoreTests01`. Tests were not weakened
+to resolve that fixture failure. No application regression tests changed.
+Actual loop playback, source replacement and pane/window retirement interaction,
+other consumers and release/platform acceptance remain open. Existing historical
+Media callable fingerprints do not certify the changed/new source; refreshed
+review coverage remains part of Milestone 6. This component does not complete the
+application migration or the broader six-milestone program.

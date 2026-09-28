@@ -1,12 +1,14 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Canvas;
 using Slfx77.Multitool.Media.Images;
+using Slfx77.Multitool.Core.Media;
 
 namespace AweMultitool.Core.Formats.Images;
 
 /// <summary>
-///     Reader for Microsoft DirectDraw Surface files, in the uncompressed mask-described layouts.
+///     Reads Microsoft DirectDraw Surface files with AWE's packed-mask interpretation and Shared's typed BC7 decoding.
 /// </summary>
 /// <remarks>
 ///     <para>Specification and evidence trail: <c>docs/formats/dds.md</c>.</para>
@@ -15,11 +17,9 @@ namespace AweMultitool.Core.Formats.Images;
 ///         here goes through <see cref="BigEndian" />.
 ///     </para>
 ///     <para>
-///         Only the uncompressed cases are implemented, because only those ship. All five files in the
-///         corpus are <i>Nighty Nightmare</i>'s colored spotlights, 256 x 220 with no mipmaps and an empty
-///         pixel-format code. Four are 32-bit with masks in B, G, R, A order; one, <c>LightBlak.dds</c>, is
-///         8-bit alpha only. A block-compressed file raises <see cref="NotSupportedException" /> naming its
-///         code rather than being guessed at.
+///         Existing uncompressed layouts retain their floor-scaled masks and white missing channels.
+///         DXGI BC7_UNORM and BC7_UNORM_SRGB delegate to Shared without linearizing sRGB samples.
+///         Other compressed or extended formats remain unsupported by this application adapter.
 ///     </para>
 ///     <para>
 ///         Channels are extracted through their masks rather than by a per-layout branch, so the two shapes
@@ -29,6 +29,7 @@ namespace AweMultitool.Core.Formats.Images;
 public static class DdsFile
 {
     private const int HeaderSize = 128;
+    private const int ExtendedHeaderSize = 148;
     private const int DeclaredHeaderSize = 124;
     private const int DeclaredPixelFormatSize = 32;
 
@@ -71,6 +72,12 @@ public static class DdsFile
     /// <exception cref="NotSupportedException">The source declares an unsupported DDS layout.</exception>
     public static DdsInfo ReadInfo(ReadOnlySpan<byte> payload, string name = "surface")
     {
+        if (IsTypedBc7(payload))
+        {
+            var info = DdsImageDecoder.InspectHeader(payload);
+            return new DdsInfo(info.Width, info.Height, info.BitsPerPixel, checked((int)info.DeclaredMipCount),
+                "DX10", info.HasAlphaChannel);
+        }
         var header = ReadHeader(payload, payload.Length, name);
         return new DdsInfo(
             header.Width, header.Height, header.BitsPerPixel, header.MipMapCount,
@@ -82,9 +89,14 @@ public static class DdsFile
     /// <param name="name">The source label included in format diagnostics.</param>
     /// <returns>The top mip level, preserving its declared source bit depth.</returns>
     /// <exception cref="InvalidDataException">The header is malformed or the pixels are short.</exception>
-    /// <exception cref="NotSupportedException">The surface is compressed, a cube map or a volume.</exception>
+    /// <exception cref="NotSupportedException">The surface uses an unimplemented layout, a cube map or a volume.</exception>
     public static CanvasImage Parse(ReadOnlySpan<byte> payload, string name = "surface")
     {
+        if (IsTypedBc7(payload))
+        {
+            var info = DdsImageDecoder.Inspect(payload);
+            return FromShared(DdsImageDecoder.Decode(payload, Array.MaxLength), info.BitsPerPixel);
+        }
         var header = ReadHeader(payload, payload.Length, name);
         var rgbaLength = ValidatePixelStorage(header, payload.Length, name);
         var rgba = new byte[rgbaLength];
@@ -110,7 +122,8 @@ public static class DdsFile
     /// Header pitch admission uses the bytes remaining at the initial position, matching the span reader.
     /// One tightly packed encoded row is buffered, bounded to 256 KiB by the dimension limit.
     /// Validated row padding is skipped through seeking, including when the declared pitch is very large.
-    /// Remaining mip levels and trailing data are neither read nor retained. Cancellation does not rewind the source.
+    /// BC7 uses Shared's bounded tiles. Remaining mip levels and trailing data are neither read nor retained.
+    /// Failed or canceled decoding does not promise cursor preservation.
     /// </remarks>
     /// <exception cref="ArgumentNullException">The source is null.</exception>
     /// <exception cref="NotSupportedException">The source cannot be read and sought, or the DDS layout is unsupported.</exception>
@@ -130,9 +143,21 @@ public static class DdsFile
             throw new InvalidDataException($"'{name}': the DDS start position is outside the stream.");
         var available = length - start;
         Require(0, HeaderSize, available, name, "surface header");
-        Span<byte> headerBytes = stackalloc byte[HeaderSize];
-        ReadExactly(stream, headerBytes, name, "surface header", cancellationToken);
-        var header = ReadHeader(headerBytes, available, name);
+        Span<byte> headerBytes = stackalloc byte[ExtendedHeaderSize];
+        ReadExactly(stream, headerBytes[..HeaderSize], name, "surface header", cancellationToken);
+        if (IsDx10(headerBytes[..HeaderSize]))
+        {
+            ReadExactly(stream, headerBytes[HeaderSize..], name, "extended surface header", cancellationToken);
+            if (IsTypedBc7(headerBytes))
+            {
+                var info = DdsImageDecoder.InspectHeader(headerBytes, cancellationToken);
+                stream.Position = start;
+                var decoded = DdsImageDecoder.Decode(stream, Array.MaxLength, cancellationToken);
+                stream.Position = checked(start + info.EncodedOffset + info.EncodedLength);
+                return FromShared(decoded, info.BitsPerPixel);
+            }
+        }
+        var header = ReadHeader(headerBytes[..HeaderSize], available, name);
         var rgbaLength = ValidatePixelStorage(header, available, name);
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -185,6 +210,12 @@ public static class DdsFile
         var chain = DdsImageDecoder.InspectMipChain(stream, cancellationToken);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(level, chain.Levels.Count);
         var selected = chain.Levels[level];
+        if (chain.FormatId is DdsImageFormatIds.Bc7Unorm or DdsImageFormatIds.Bc7Srgb)
+        {
+            var decoded = DdsImageDecoder.DecodeLevel(stream, level, Array.MaxLength, cancellationToken);
+            stream.Position = checked(start + selected.EncodedOffset + selected.EncodedLength);
+            return FromShared(decoded, chain.BitsPerPixel);
+        }
         var available = stream.Length - start;
         Span<byte> headerBytes = stackalloc byte[HeaderSize];
         ReadExactly(stream, headerBytes, name, "surface header", cancellationToken);
@@ -209,6 +240,29 @@ public static class DdsFile
         }
         cancellationToken.ThrowIfCancellationRequested();
         return new CanvasImage(selected.Width, selected.Height, header.BitsPerPixel, rgba);
+    }
+
+    /// <summary>Recognizes the extended-header marker without changing legacy flag or mask tolerance.</summary>
+    /// <param name="header">Borrowed bytes containing the fixed DDS header when present.</param>
+    /// <returns>Whether the source explicitly declares the DX10 extension.</returns>
+    private static bool IsDx10(ReadOnlySpan<byte> header) => IsDds(header) && header.Length >= HeaderSize &&
+        (LittleEndian.U32(header, 80) & FourCcPresent) != 0 && LittleEndian.TagEquals(header, 84, "DX10");
+
+    /// <summary>Selects only the two typed BC7 DXGI identities; typeless BC7 and BC6 remain outside this adapter.</summary>
+    /// <param name="header">Borrowed DDS bytes containing a DXGI identity when available.</param>
+    /// <returns>Whether Shared should validate and decode this newly supported layout.</returns>
+    private static bool IsTypedBc7(ReadOnlySpan<byte> header) => header.Length >= HeaderSize + 4 &&
+        IsDx10(header) && LittleEndian.U32(header, HeaderSize) is 98 or 99;
+
+    /// <summary>Transfers Shared's owned RGBA storage while preserving DDS source-depth metadata.</summary>
+    /// <param name="image">The independently decoded selected level.</param>
+    /// <param name="depth">Nominal source bits per texel, independent of the returned RGBA representation.</param>
+    /// <returns>An application canvas without another copy when the shared result owns a complete managed array.</returns>
+    private static CanvasImage FromShared(DecodedImage image, int depth)
+    {
+        var rgba = MemoryMarshal.TryGetArray(image.Pixels, out var buffer) &&
+            buffer.Offset == 0 && buffer.Count == buffer.Array!.Length ? buffer.Array : image.Pixels.ToArray();
+        return new CanvasImage(image.Width, image.Height, depth, rgba);
     }
 
     /// <summary>Checks top-mip extents and the managed RGBA allocation without overflowing intermediate products.</summary>
@@ -376,8 +430,7 @@ public static class DdsFile
         if ((pixelFlags & FourCcPresent) != 0)
         {
             throw new NotSupportedException(
-                $"'{name}': '{fourCc}' is a block-compressed or extended format, which is not " +
-                $"implemented. Every surface in this corpus is uncompressed.");
+                $"'{name}': '{fourCc}' is an unsupported block-compressed or extended format.");
         }
 
         if ((pixelFlags & (Yuv | Luminance)) != 0)

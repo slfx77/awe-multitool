@@ -103,12 +103,12 @@ public static class LooseImageFile
         try
         {
             using var stream = File.OpenRead(path);
-            Span<byte> header = stackalloc byte[128];
+            Span<byte> header = stackalloc byte[148];
             var read = stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
 
             if (DdsFile.IsDds(header[..read]))
             {
-                // Reported DDS metadata depends on the fixed header; pixel pitch is used only during decoding.
+                // DX10 metadata includes its extension; no DDS pixel payload is needed for identification.
                 var surface = DdsFile.ReadInfo(header[..read], Path.GetFileName(path));
                 return new CanvasInfo(
                     surface.Width, surface.Height, surface.Depth,

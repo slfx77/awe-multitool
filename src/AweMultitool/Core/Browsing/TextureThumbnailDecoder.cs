@@ -26,7 +26,7 @@ internal static class TextureThumbnailDecoder
         try
         {
             token.ThrowIfCancellationRequested();
-            Span<byte> header = stackalloc byte[128];
+            Span<byte> header = stackalloc byte[148];
             var count = input.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
             token.ThrowIfCancellationRequested();
             input.Position = origin;

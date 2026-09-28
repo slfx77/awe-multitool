@@ -165,7 +165,7 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
         try
         {
             if (!isDds) return ImageFrameDecoder.Fits(input, maximumPixels, int.MaxValue, token);
-            Span<byte> header = stackalloc byte[128];
+            Span<byte> header = stackalloc byte[148];
             token.ThrowIfCancellationRequested();
             var count = input.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
             token.ThrowIfCancellationRequested();

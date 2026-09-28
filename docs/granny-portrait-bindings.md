@@ -73,3 +73,12 @@ existing pose; a verified clip that cannot be prepared retains rest with the
 localized unavailable-idle notice. The existing one-clip and Granny 2 anatomy
 checks remain. The cache includes verified role/revision, clip path and fallback
 state; older full-body and default-pose entries cannot satisfy the new recipe.
+
+Verification at `6308128` passes 123 focused cases with no skips, including actual
+Negatron revision binding, LCP Files-versus-Models world-space idle vertices and
+duplicate-animation rest fallback. Diagnostic cleanup `e5656f3` passes the 43
+affected cases, no skips. Locked portable Release retains 14 existing warnings;
+Windows Release has zero warnings/errors. No changed-file diagnostics remain.
+Receipts: canonical Shared `TestOutput/archive-waveform-20260914/FilesIdleAwe*`.
+The GUI was built, not launched; actual Files portrait pixels, other actor profiles
+and complete migration/release acceptance remain open.

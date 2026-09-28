@@ -13,6 +13,8 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <remarks>Portable checks establish retained geometry and dispatch admission, not GPU execution or game-corpus parity.</remarks>
 public sealed class NativeGlbMeshQuantizationTests
 {
+    private static readonly int[] TriangleIndices = [0, 1, 2];
+
     /// <summary>Both source routes preserve accessor meaning and identity while registered export retains the original quantized bytes.</summary>
     /// <param name="thumbnail">Whether to invoke the actual thumbnail preparation route.</param>
     /// <returns>Completion after prepared export succeeds despite replacement of the original source file.</returns>
@@ -133,7 +135,7 @@ public sealed class NativeGlbMeshQuantizationTests
     private static void AssertGeometry(ModelDocument scene, CancellationToken token)
     {
         var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
-        Assert.Equal(new[] { 0, 1, 2 }, primitive.Indices);
+        Assert.Equal(TriangleIndices, primitive.Indices);
         Assert.Equal(new[] { new Vector3(-32768, 0, 0), new Vector3(32767, 0, 0), new Vector3(0, 16384, 0) },
             primitive.Vertices.Select(vertex => vertex.Position));
         Assert.All(primitive.Vertices, vertex => Assert.Equal(-Vector3.UnitZ, vertex.Normal));

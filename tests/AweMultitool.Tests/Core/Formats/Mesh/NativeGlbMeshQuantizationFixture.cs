@@ -41,7 +41,7 @@ internal static class NativeGlbMeshQuantizationFixture
               "asset":{"version":"2.0"},"scene":1,
               "extensionsUsed":["KHR_materials_unlit","KHR_mesh_quantization"],
               "extensionsRequired":["KHR_mesh_quantization"],
-              "scenes":[{"name":"empty","nodes":[]},{"name":"quantized","nodes":[0]}],
+              "scenes":[{"name":"empty"},{"name":"quantized","nodes":[0]}],
               "nodes":[{"name":"placed triangle","mesh":0,"translation":[2,3,4],
                         "scale":[0.000030517578125,0.00006103515625,1]}],
               "meshes":[{"name":"quantized mesh","primitives":[{

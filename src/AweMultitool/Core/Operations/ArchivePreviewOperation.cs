@@ -41,6 +41,8 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
         using (var probe = File.OpenRead(preparedPath))
             _ = await probe.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false,
                 cancellationToken: token).ConfigureAwait(false);
+        if (request.MipLevel != 0 && !DdsFile.IsDds(header))
+            throw new NotSupportedException("This preview does not expose authored DDS mip levels.");
         if (WaveFile.IsWave(header))
         {
             WaveFile wave;
@@ -85,8 +87,18 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
             throw new LocalizedPreviewException("Archive.PixelLimit");
         token.ThrowIfCancellationRequested();
         CanvasImage image;
+        DdsMipChainInfo? mips = null;
+        string? mipDiagnostic = null;
         if (isDds)
-            image = DdsFile.Parse(imageStream, Path.GetFileName(preparedPath), token);
+        {
+            image = DdsFile.ParseLevel(imageStream, request.MipLevel, Path.GetFileName(preparedPath), token);
+            imageStream.Position = 0;
+            try { mips = DdsImageDecoder.InspectMipChain(imageStream, token); }
+            catch (Exception error) when (request.MipLevel == 0 && LooseImageFile.IsDecodeFailure(error))
+            {
+                mipDiagnostic = error.Message;
+            }
+        }
         else
         {
             // This decoder returns full-size pixels; thumbnail resizing is a separate shared operation.
@@ -97,7 +109,10 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
             image = new CanvasImage(decoded.Width, decoded.Height, 32, rgba);
         }
         token.ThrowIfCancellationRequested();
-        return new ArchivePreviewResult(false, image, null);
+        return new ArchivePreviewResult(false, image, null)
+        {
+            Level = request.MipLevel, Mips = mips, MipDiagnostic = mipDiagnostic
+        };
     }
 
     /// <summary>Applies encoded-byte admission only after the source is recognized as an image or canvas.</summary>

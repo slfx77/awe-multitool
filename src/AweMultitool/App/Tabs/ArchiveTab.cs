@@ -59,6 +59,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private readonly TextBlock _summary = new() { TextWrapping = TextWrapping.Wrap };
     private readonly StructuredDetailsView _details = new();
     private readonly TextBlock _previewStatus = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _imageDiagnostic = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
     private readonly TextBlock _exportStatus = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Button _export = new();
     private readonly Button _cancelExport = new();
@@ -68,6 +69,12 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         IsAudioOnly = true, ShowAudioWaveform = true, Volume = 0.8, Visibility = Visibility.Collapsed
     };
     private readonly ImagePreviewControl _image = new() { Visibility = Visibility.Collapsed };
+    private readonly LatestOnlyJob _imageMipJob = new();
+    private readonly HashSet<ArchiveImagePreviewInput> _retiredImageInputs = [];
+    private ArchiveImagePreviewInput? _imageInput;
+    private int _imageMipRevision;
+    private int _displayedMipLevel;
+    private bool _restoringMipSelection;
     private readonly AssetContentView _contents = new() { Visibility = Visibility.Collapsed };
     private readonly ComboBox _previewMode = new() { MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Grid _preview = new() { RowSpacing = 8 };
@@ -172,9 +179,14 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _previewMode.SelectionChanged += OnPreviewModeChanged;
         _contents.Failed += OnContentFailed;
         _image.ChannelConversionFailed += OnContentFailed;
+        _image.MipLevelChanged += OnImageMipLevelChanged;
         _preview.Children.Add(_previewMode);
-        Grid.SetRow(_previewStatus, 1);
-        _preview.Children.Add(_previewStatus);
+        var imageStatus = new StackPanel { Spacing = 4 };
+        imageStatus.Children.Add(_previewStatus);
+        imageStatus.Children.Add(_imageDiagnostic);
+        AutomationProperties.SetAutomationId(_imageDiagnostic, "Archive.ImageMipDiagnostic");
+        Grid.SetRow(imageStatus, 1);
+        _preview.Children.Add(imageStatus);
         AutomationProperties.SetAutomationId(_playback, "Archive.Playback");
         Grid.SetRow(_playback, 2); _preview.Children.Add(_playback);
         Grid.SetRow(_image, 3); _preview.Children.Add(_image);
@@ -630,11 +642,102 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                     _contentEntry = null;
                     Track(_contents.ClearAsync());
                 }
-                _image.Visibility = Visibility.Collapsed;
-                _image.Clear();
-                Track(_image.ChannelUpdate);
-                UiText.SetValue(_previewStatus, TextBlock.TextProperty, string.Empty);
+                try { ClearImagePreview(); }
+                finally { UiText.SetValue(_previewStatus, TextBlock.TextProperty, string.Empty); }
             }
+        }
+    }
+
+    /// <summary>Cancels selected mip work and retires its input after all admitted readers drain.</summary>
+    private void ClearImagePreview()
+    {
+        _imageMipRevision++;
+        try { _imageMipJob.Cancel(); }
+        finally
+        {
+            var input = _imageInput;
+            _imageInput = null;
+            if (input is not null)
+            {
+                _retiredImageInputs.Add(input);
+                Track(RetireImageInputAsync(input));
+            }
+            _image.Visibility = Visibility.Collapsed;
+            _image.Clear();
+            Track(_image.ChannelUpdate);
+            _imageDiagnostic.Visibility = Visibility.Collapsed;
+            UiText.SetValue(_imageDiagnostic, TextBlock.TextProperty, string.Empty);
+        }
+    }
+
+    /// <summary>Retains failed prerequisite owners for shutdown retry without giving them publication rights.</summary>
+    /// <param name="input">The already detached materialized DDS and original source lease.</param>
+    private async Task RetireImageInputAsync(ArchiveImagePreviewInput input)
+    {
+        await input.DisposeAsync();
+        _retiredImageInputs.Remove(input);
+    }
+
+    /// <summary>Displays selected authored pixels and shared mip controls without changing original-entry export.</summary>
+    /// <param name="result">The decoded level and optional nonfatal strict-chain diagnostic.</param>
+    /// <param name="preserveViewport">Retains the current channel, zoom and pan during a mip change.</param>
+    private void ShowImagePreview(ArchivePreviewResult result, bool preserveViewport)
+    {
+        var image = result.Image ?? throw new InvalidOperationException("The archive image preview has no decoded pixels.");
+        _displayedMipLevel = result.Level;
+        _image.SetSource(new DecodedImage(image.Width, image.Height, image.Rgba), preserveViewport);
+        _image.SetMipLevels(result.Mips?.Levels.Select(level =>
+            new ImageMipOption(level.Level, level.Width, level.Height)) ?? [], result.Level);
+        _image.Visibility = Visibility.Visible;
+        UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.ImageReady", image.Width, image.Height);
+        if (result.MipDiagnostic is { } diagnostic)
+        {
+            UiText.Bind(_imageDiagnostic, TextBlock.TextProperty, "Archive.MipUnavailable", diagnostic);
+            _imageDiagnostic.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _imageDiagnostic.Visibility = Visibility.Collapsed;
+            UiText.SetValue(_imageDiagnostic, TextBlock.TextProperty, string.Empty);
+        }
+    }
+
+    /// <summary>Tracks a shared mip selection without tying preview focus to checked exports.</summary>
+    /// <param name="sender">The shared image control.</param><param name="level">The requested authored mip identity.</param>
+    private void OnImageMipLevelChanged(object? sender, int level)
+    {
+        if (_restoringMipSelection || _disposed || _imageInput is not { } input ||
+            CurrentSelectionSnapshot() is not { } snapshot) return;
+        Track(ChangeImageMipAsync(input, snapshot, level));
+    }
+
+    /// <summary>Publishes only the latest level from the current retained source and restores the displayed choice on failure.</summary>
+    /// <param name="input">The immutable DDS owner retained through all selected-level reads.</param>
+    /// <param name="snapshot">The existing source generation, used to reject obsolete results.</param>
+    /// <param name="level">The authored level requested by the user.</param>
+    private async Task ChangeImageMipAsync(ArchiveImagePreviewInput input, BrowserSnapshot snapshot, int level)
+    {
+        var revision = ++_imageMipRevision;
+        try
+        {
+            _image.SetLoading(true);
+            await _imageMipJob.RunOnContextAsync(token => input.ReadLevelAsync(level, token), result =>
+            {
+                if (!_disposed && revision == _imageMipRevision && ReferenceEquals(input, _imageInput) &&
+                    _workspace?.Session.IsCurrent(snapshot) == true && _image.SelectedMipLevel == level)
+                    ShowImagePreview(result, preserveViewport: true);
+            }, snapshot.CancellationToken);
+        }
+        catch (Exception error)
+        {
+            if (_disposed || revision != _imageMipRevision || !ReferenceEquals(input, _imageInput) ||
+                _workspace?.Session.IsCurrent(snapshot) != true) return;
+            _image.SetLoading(false);
+            _restoringMipSelection = true;
+            try { _image.SetMipLevel(_displayedMipLevel); }
+            finally { _restoringMipSelection = false; }
+            UiText.Bind(_imageDiagnostic, TextBlock.TextProperty, "Archive.MipUnavailable", error.Message);
+            _imageDiagnostic.Visibility = Visibility.Visible;
         }
     }
 
@@ -742,11 +845,17 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                     throw;
                 }
             }
-            else if (result.Image is { } image)
+            else if (result.Image is not null)
             {
-                _image.SetSource(new DecodedImage(image.Width, image.Height, image.Rgba));
-                _image.Visibility = Visibility.Visible;
-                UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.ImageReady", image.Width, image.Height);
+                if (result.Mips?.Levels.Count > 1)
+                {
+                    _imageInput = new ArchiveImagePreviewInput(new ArchivePreviewRequest(preparedPath,
+                            MaximumPreviewPixels, maximumImageBytes: MaximumPreviewImageBytes),
+                        new MediaInputOwner(materialized!, lease!), sourceCancellation: sourceToken);
+                    materialized = null;
+                    lease = null;
+                }
+                ShowImagePreview(result, preserveViewport: false);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { /* Replaced source or preview. */ }
@@ -876,20 +985,24 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Retires owned work, awaits temporary-file cleanup, and releases the player.</summary>
-    /// <returns>The retained shutdown operation. After failure, retries retained content-reader release and preserves the original diagnostic.</returns>
+    /// <returns>The retained shutdown operation. After failure, retries retained image/content input release and preserves the original diagnostic.</returns>
     public ValueTask DisposeAsync()
     {
         if (_disposeTask is { IsFaulted: true } failed) return new ValueTask(RetryContentRetirementAsync(failed));
         return new ValueTask(_disposeTask ??= DisposeCoreAsync());
     }
 
-    /// <summary>Retries the shared reader's retained owners after failed shutdown without repeating completed pane cleanup.</summary>
+    /// <summary>Retries retained image and shared content owners after failed shutdown without repeating completed pane cleanup.</summary>
     /// <param name="previous">The original failed shutdown, whose error remains observable after the retry.</param>
     /// <returns>Completion after another reader retirement attempt; the original failure is preserved.</returns>
     private async Task RetryContentRetirementAsync(Task previous)
     {
         try { await previous; }
-        finally { await _contents.DisposeAsync(); }
+        finally
+        {
+            try { await Task.WhenAll(_retiredImageInputs.ToArray().Select(RetireImageInputAsync)); }
+            finally { await _contents.DisposeAsync(); }
+        }
     }
 
     /// <summary>Drains preview and export cleanup even when cancellation callbacks fail.</summary>
@@ -914,13 +1027,18 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _previewMode.SelectionChanged -= OnPreviewModeChanged;
         _contents.Failed -= OnContentFailed;
         _image.ChannelConversionFailed -= OnContentFailed;
+        _image.MipLevelChanged -= OnImageMipLevelChanged;
         if (_localization is not null) _localization.Language.Changed -= OnDisplayLanguageChanged;
         var toolbarDisposal = Task.WhenAll(_toolbar.DisposeAsync().AsTask(), _cacheActions.DisposeAsync().AsTask());
         RetireThumbnails();
         if (_workspace is not null) _workspace.Changed -= OnSourceChanged;
         if (_selection is not null) _selection.Changed -= OnChecksChanged;
         _media.Failed -= OnPlaybackFailed;
-        try { ClearPreview(); }
+        try
+        {
+            try { ClearPreview(); }
+            finally { _imageMipJob.Dispose(); }
+        }
         finally
         {
             var mediaDisposal = _media.DisposeAsync();

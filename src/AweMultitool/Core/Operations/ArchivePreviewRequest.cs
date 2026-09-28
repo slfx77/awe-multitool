@@ -14,15 +14,17 @@ internal sealed class ArchivePreviewRequest
     /// when it is neither an existing WAVE nor a recognized image. The delegate must drain its readers before returning.</param>
     /// <param name="maximumImageBytes">Optional positive encoded-image limit. Null preserves direct callers' existing
     /// pixel-only image admission. The limit never applies to WAVE or inputs admitted by the native media inspector.</param>
+    /// <param name="mipLevel">Zero for the existing preview, or an explicitly selected authored DDS level.</param>
     /// <exception cref="ArgumentNullException">The prepared path is null.</exception>
     /// <exception cref="ArgumentException">The prepared path is empty or whitespace.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The pixel limit or supplied encoded-image limit is not positive.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The pixel limit or supplied encoded-image limit is not positive, or the mip level is negative.</exception>
     public ArchivePreviewRequest(string preparedPath, long maximumPreviewPixels,
         Func<string, CancellationToken, Task<MediaFileMetadata>>? inspectNativeMedia = null,
-        long? maximumImageBytes = null)
+        long? maximumImageBytes = null, int mipLevel = 0)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(preparedPath);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumPreviewPixels);
+        ArgumentOutOfRangeException.ThrowIfNegative(mipLevel);
         if (maximumImageBytes is <= 0)
             throw new ArgumentOutOfRangeException(nameof(maximumImageBytes),
                 "The encoded-image limit must be positive.");
@@ -30,6 +32,7 @@ internal sealed class ArchivePreviewRequest
         MaximumPreviewPixels = maximumPreviewPixels;
         InspectNativeMedia = inspectNativeMedia;
         MaximumImageBytes = maximumImageBytes;
+        MipLevel = mipLevel;
     }
 
     /// <summary>Gets the caller-owned prepared file; this request neither deletes nor rewrites it.</summary>
@@ -40,6 +43,9 @@ internal sealed class ArchivePreviewRequest
 
     /// <summary>Gets the optional encoded-image byte ceiling, independent of media input and decoded-pixel admission.</summary>
     public long? MaximumImageBytes { get; }
+
+    /// <summary>Gets the authored DDS preview level; exporting the original entry remains independent.</summary>
+    public int MipLevel { get; }
 
     /// <summary>Gets optional native admission without importing platform decoder implementations into portable processing.</summary>
     public Func<string, CancellationToken, Task<MediaFileMetadata>>? InspectNativeMedia { get; }

@@ -1,5 +1,6 @@
 using AweMultitool.Core.Formats.Canvas;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Core.Operations;
 
@@ -14,4 +15,14 @@ internal sealed record ArchivePreviewResult(
     bool Wave,
     CanvasImage? Image,
     Func<CancellationToken, ValueTask<IAudioSource>>? Waveform,
-    MediaFileMetadata? MediaMetadata = null);
+    MediaFileMetadata? MediaMetadata = null)
+{
+    /// <summary>Gets the actual authored DDS level represented by Image, or zero for ordinary previews.</summary>
+    internal int Level { get; init; }
+
+    /// <summary>Gets validated stored DDS extents; absent or rejected chains do not acquire generated levels.</summary>
+    internal DdsMipChainInfo? Mips { get; init; }
+
+    /// <summary>Gets a nonfatal strict-chain failure that leaves the tolerant top-level pixels available.</summary>
+    internal string? MipDiagnostic { get; init; }
+}

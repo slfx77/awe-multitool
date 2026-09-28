@@ -166,6 +166,7 @@
   "Archive.Loading": "Reading the selected original...",
   "Archive.WaveReady": "Original WAVE ready. Press Play to preview.",
   "Archive.ImageReady": "Original image · {0} × {1}",
+  "Archive.MipUnavailable": "Authored mip selection is unavailable: {0}",
   "Archive.ExportProgress": "{0}: exported {1} of {2} selected records · {3} failed",
   "Archive.ExportCanceled": "Export canceled. Completed original files were retained.",
   "Gui.ImagePreviewControl.Zoomtofit.Content": "Zoom to fit",

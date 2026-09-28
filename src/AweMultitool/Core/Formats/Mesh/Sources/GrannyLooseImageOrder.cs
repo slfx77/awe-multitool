@@ -18,14 +18,18 @@ internal static class GrannyLooseImageOrder
     }
 
     /// <summary>Orders an already bounded admitted catalog using the maintained physical walk's exact precedence.</summary>
-    internal static IReadOnlyList<ModelSourceItem> Order(IReadOnlyList<ModelSourceItem> items, CancellationToken token)
+    /// <param name="items">Source occurrences already admitted inside the optional root.</param>
+    /// <param name="token">Cancels metadata grouping and directory traversal.</param>
+    /// <param name="root">Optional normalized virtual directory prefix, including its trailing separator.</param>
+    internal static IReadOnlyList<ModelSourceItem> Order(IReadOnlyList<ModelSourceItem> items, CancellationToken token,
+        string root = "")
     {
         var files = new Dictionary<string, List<ModelSourceItem>>(StringComparer.Ordinal);
         var children = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
         foreach (var item in items)
         {
             token.ThrowIfCancellationRequested();
-            var path = item.Reference.Path;
+            var path = item.Reference.Path[root.Length..];
             var end = path.LastIndexOf('/');
             var folder = end < 0 ? string.Empty : path[..end];
             if (!files.TryGetValue(folder, out var group))
@@ -52,7 +56,7 @@ internal static class GrannyLooseImageOrder
         foreach (var pair in files) pair.Value.Sort(static (left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.Reference.Path, right.Reference.Path));
         foreach (var pair in files.Where(pair => pair.Key.Equals("png", StringComparison.OrdinalIgnoreCase))
                      .OrderBy(pair => pair.Key, StringComparer.Ordinal)) result.AddRange(pair.Value);
-        if (files.TryGetValue(string.Empty, out var root)) result.AddRange(root);
+        if (files.TryGetValue(string.Empty, out var rootFiles)) result.AddRange(rootFiles);
         var pending = new Stack<string>();
         pending.Push(string.Empty);
         while (pending.Count > 0)

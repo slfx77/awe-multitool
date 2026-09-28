@@ -25,7 +25,7 @@ internal static class AseModelAppearanceBuilder
     /// <returns>Shared geometry, ordinary materials, complete relative morph targets and explicit derivation metadata.</returns>
     /// <exception cref="InvalidDataException">Visible geometry has invalid indices or inconsistent point domains.</exception>
     /// <exception cref="NotSupportedException">Source retention, geometry, timing or boundary work exceeds the supported bounds.</exception>
-    internal static ModelDocument Build(AseScene scene, GameTextureLibrary? textures = null, AseScene? donor = null,
+    internal static ModelDocument Build(AseScene scene, IAseTextureLibrary? textures = null, AseScene? donor = null,
         CancellationToken cancellationToken = default) =>
         Build(scene, textures, donor, AseAppearanceOptions.None, cancellationToken);
 
@@ -36,7 +36,7 @@ internal static class AseModelAppearanceBuilder
     /// <param name="appearance">Immutable fallback and additive choices; game interpretation remains with the caller.</param>
     /// <param name="cancellationToken">Cancels geometry, material resolution and publication.</param>
     /// <returns>Owned Shared geometry and materials without constructing a legacy model.</returns>
-    internal static ModelDocument Build(AseScene scene, GameTextureLibrary? textures, AseScene? donor,
+    internal static ModelDocument Build(AseScene scene, IAseTextureLibrary? textures, AseScene? donor,
         AseAppearanceOptions appearance, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scene);

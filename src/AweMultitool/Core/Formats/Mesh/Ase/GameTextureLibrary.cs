@@ -26,7 +26,7 @@ namespace AweMultitool.Core.Formats.Mesh.Ase;
 ///         container's own copy of the object and therefore the game's own pairing.
 ///     </para>
 /// </remarks>
-public sealed class GameTextureLibrary
+public sealed class GameTextureLibrary : IAseTextureLibrary
 {
     private readonly Dictionary<string, ModelTexture> _cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(string Path, int Id, long Offset, long Length), ModelTexture> _containerTextures = [];

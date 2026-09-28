@@ -18,7 +18,7 @@ public sealed class AseAppearanceMaterials
     /// <summary>The aggregate cache-key and image-name text budget, measured in UTF-16 characters.</summary>
     public const int MaximumIdentityCharacters = 16 * 1024 * 1024;
 
-    private readonly GameTextureLibrary? _textures;
+    private readonly IAseTextureLibrary? _textures;
     private readonly CancellationToken _cancellationToken;
     private readonly List<SceneMaterial> _materials = [];
     private readonly ModelAppearanceImages _images = new();
@@ -32,7 +32,7 @@ public sealed class AseAppearanceMaterials
     /// <param name="cancellationToken">Cancels preparation, image registration and final UV traversal.</param>
     /// <remarks>Container lookup and decoding observe cancellation during reads; loose-image decoding remains
     /// synchronous with surrounding checks. The encoded-byte limit bounds retained output, not transient decoded pixels.</remarks>
-    public AseAppearanceMaterials(GameTextureLibrary? textures = null, CancellationToken cancellationToken = default)
+    public AseAppearanceMaterials(IAseTextureLibrary? textures = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         _textures = textures;

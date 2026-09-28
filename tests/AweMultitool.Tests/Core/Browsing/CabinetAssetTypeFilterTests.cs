@@ -6,6 +6,19 @@ namespace AweMultitool.Tests.Core.Browsing;
 /// <summary>Exercises filename-only type filtering with real cabinet identities and independent export checks.</summary>
 public sealed class CabinetAssetTypeFilterTests
 {
+    /// <summary>Model hints retain Granny entries and send only companion-dependent formats to source-aware preparation.</summary>
+    [Fact]
+    public async Task ModelHintsDoNotDiscardCompanionRequirementsOrReadPayloads()
+    {
+        using var fixture = new CabinetFixture(("actor.AsE", [1], false), ("actor.GrN", [2], false),
+            ("actor.gR2", [3], false), ("actor.GLB", [4], false), ("unknown", [5], false));
+        File.Delete(fixture.Volume);
+        await using var source = new InstallShieldAssetSource(fixture.Header);
+        Assert.Equal(4, ArchiveAssetTypeHints.CreateOptions(source.Catalog).Single(option => option.Id == "Model").Count);
+        Assert.All(source.Catalog.Take(3), entry => Assert.True(ArchiveAssetTypeHints.RequiresModelCompanions(entry)));
+        Assert.All(source.Catalog.Skip(3), entry => Assert.False(ArchiveAssetTypeHints.RequiresModelCompanions(entry)));
+    }
+
     /// <summary>Missing payloads and duplicate names do not prevent filtering or discard hidden export checks.</summary>
     [Fact]
     public async Task FilteringMissingPayloadsPreservesDuplicateExportIdentities()

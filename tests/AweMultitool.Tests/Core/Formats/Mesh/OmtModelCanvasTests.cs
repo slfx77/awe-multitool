@@ -62,12 +62,14 @@ public sealed class OmtModelCanvasTests
     }
 
     /// <summary>The writer-selected PNG has correct source colors and binary color-key alpha, with the original still owned separately.</summary>
-    [Fact]
-    public void ConversionCreatesDerivedRgbaWithoutReplacingOriginal()
+    [Theory]
+    [InlineData(ModelReadPurpose.Conversion)]
+    [InlineData(ModelReadPurpose.Preview)]
+    public void ConversionCreatesDerivedRgbaWithoutReplacingOriginal(ModelReadPurpose purpose)
     {
         var bytes = Canvas(32, 2, [[0, 0xff, 0, 0xff, 0, 0x12, 0x34, 0x56]], transparent: true, key: 0x00ff00ff);
         using var stream = new MemoryStream(bytes, writable: false);
-        var image = Read(stream, ModelReadPurpose.Conversion);
+        var image = Read(stream, purpose);
         var source = image.Source!;
         Assert.Equal(SceneImageOrigin.Derived, source.Origin);
         Assert.Equal(bytes, source.Original!.Content.ToArray());

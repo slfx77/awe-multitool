@@ -7,6 +7,16 @@ namespace AweMultitool.Core.Browsing;
 /// <remarks>These hints neither claim decoder support nor restrict exports. OMT remains a mixed-resource archive.</remarks>
 public static class ArchiveAssetTypeHints
 {
+    /// <summary>Identifies entries whose preview must retain companion access instead of materializing one isolated file.</summary>
+    /// <param name="entry">The original catalog occurrence, without reading or validating its bytes.</param>
+    /// <returns>Whether the existing model operation should probe this shape or filename hint.</returns>
+    internal static bool RequiresModelCompanions(ArchiveCatalogEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return entry.OmtEntry is { } omt ? omt.Type == OmtFile.ShapeType :
+            Path.GetExtension(entry.OriginalPath).ToUpperInvariant() is ".ASE" or ".GRN" or ".GR2";
+    }
+
     /// <summary>Counts every original record in the current catalog, including duplicate filenames.</summary>
     /// <param name="entries">The source's unchanged catalog objects, without filtered visibility or export checks.</param>
     /// <returns>Options for present kinds in ordinal identifier order, with common localization keys.</returns>
@@ -52,7 +62,7 @@ public static class ArchiveAssetTypeHints
             ".DDS" => "Texture",
             ".BMP" or ".PNG" or ".JPG" or ".JPEG" or ".GIF" or ".TIF" or ".TIFF" or
                 ".TGA" or ".WEBP" or ".PBM" or ".PGM" or ".PPM" or ".QOI" or ".SBG" or ".SBA" => "Image",
-            ".ASE" or ".GLB" => "Model",
+            ".ASE" or ".GRN" or ".GR2" or ".GLB" => "Model",
             ".CAB" or ".ZIP" or ".OMT" => "Archive",
             ".TXT" or ".INI" or ".CFG" or ".JSON" or ".XML" or ".CSV" or ".LOG" => "Text",
             _ => "Other"

@@ -11,9 +11,9 @@ public static class AseModelUnits
     /// <summary>The application reader option; shared writers do not interpret it.</summary>
     public const string OptionName = "source-meters-per-unit";
 
-    /// <summary>Retains unknown units for inspection and requires an explicit assumption for conversion.</summary>
+    /// <summary>Retains unknown units for inspection and preview, and requires an explicit assumption for conversion.</summary>
     /// <param name="context">The borrowed read purpose and immutable application options.</param>
-    /// <returns>Unknown inspection units or the caller's positive finite factor marked Assumed.</returns>
+    /// <returns>Unknown inspection or preview units, or the caller's positive finite factor marked Assumed.</returns>
     /// <exception cref="NotSupportedException">Conversion has no verified or explicitly supplied source scale.</exception>
     /// <exception cref="ArgumentException">The supplied invariant numeric factor is invalid.</exception>
     public static SceneUnits Resolve(ModelReadContext context)
@@ -21,7 +21,7 @@ public static class AseModelUnits
         ArgumentNullException.ThrowIfNull(context);
         if (!context.AppOptions.TryGetValue(OptionName, out var value))
         {
-            if (context.Purpose == ModelReadPurpose.Inspection) return SceneUnits.Unknown;
+            if (context.Purpose is ModelReadPurpose.Inspection or ModelReadPurpose.Preview) return SceneUnits.Unknown;
             throw new NotSupportedException("AWE model physical units are unresolved. Supply --source-meters-per-unit explicitly; --scale is an additional output multiplier.");
         }
         if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var factor) ||

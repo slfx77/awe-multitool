@@ -861,12 +861,12 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
                 Path.GetExtension(entry.OriginalPath).Equals(".glb", StringComparison.OrdinalIgnoreCase))
             { UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.ModelByteLimit"); return; }
             UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.Loading");
-            if (source.Source is OmtAssetSource omt && entry.OmtEntry?.Type == AweMultitool.Core.Formats.Omt.OmtFile.ShapeType)
+            if (ArchiveAssetTypeHints.RequiresModelCompanions(entry))
             {
-                var omtModel = await AweOperations.PrepareArchiveModelPreviewAsync(
-                    new ArchiveModelPreviewRequest(omt, entry.Reference), token);
+                var sourceModel = await AweOperations.PrepareArchiveModelPreviewAsync(
+                    new ArchiveModelPreviewRequest(source, entry.Reference), token);
                 token.ThrowIfCancellationRequested();
-                await ShowModelPreviewAsync(omtModel, entry, snapshot, version, token);
+                await ShowModelPreviewAsync(sourceModel, entry, snapshot, version, token);
                 return;
             }
             materialized = await ArchiveEntryMaterialization.CreateAsync(source, entry.Reference, token);

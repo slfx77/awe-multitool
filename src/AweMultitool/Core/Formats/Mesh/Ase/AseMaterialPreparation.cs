@@ -6,7 +6,7 @@ using Slfx77.Multitool.Core.Models;
 namespace AweMultitool.Core.Formats.Mesh.Ase;
 
 /// <summary>Captures the existing ASE presentation material recipe independently of the output document type.</summary>
-/// <remarks>Class and donor texture precedence remains in the borrowed GameTextureLibrary adapter.
+/// <remarks>Class and donor texture precedence remains in the borrowed texture-library adapter.
 /// This recipe describes recovered presentation; it does not change original-source conversion.</remarks>
 internal sealed class AseMaterialPreparation
 {
@@ -54,7 +54,7 @@ internal sealed class AseMaterialPreparation
     /// <returns>The immutable factor recipe and a temporary borrowed texture reference.</returns>
     /// <remarks>No background decoder is started here; loose-image decoding retains its existing synchronous implementation.</remarks>
     internal static AseMaterialPreparation Resolve(string meshFile, string surfaceFile, AseMaterial? material,
-        bool hasTexCoords, bool doubleSided, GameTextureLibrary? textures, CancellationToken cancellationToken = default)
+        bool hasTexCoords, bool doubleSided, IAseTextureLibrary? textures, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var texture = hasTexCoords ? textures?.ResolveForMesh(meshFile, material?.DiffuseBitmap, surfaceFile, cancellationToken) : null;

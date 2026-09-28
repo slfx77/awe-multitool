@@ -34,7 +34,7 @@ internal static class AweOperations
     private static readonly string[] AudioInputs = ["wav", "omt"];
     private static readonly string[] ArchiveInputs = ["hdr", "cab", "omt", "iso", "bin", "img", "cue"];
     private static readonly string[] ArchivePreviewInputs = ["cabinet-entry", "omt-entry"];
-    private static readonly string[] ArchiveModelPreviewInputs = ["omt-shape-entry"];
+    private static readonly string[] ArchiveModelPreviewInputs = ["omt-shape-entry", "ase", "grn", "gr2"];
     private static readonly string[] CarvedInputs = ["omt"];
     private static readonly string[] TextureInputs = ["image", "canvas"];
     private static readonly string[] SceneInputs = ["scene"];
@@ -113,8 +113,8 @@ internal static class AweOperations
         Registry.ExecuteAsync<ArchivePreviewRequest, ArchivePreviewResult>(
             ArchivePreviewId, request, cancellationToken);
 
-    /// <summary>Prepares an exact archived shape with its catalog-local material and image companions.</summary>
-    /// <param name="request">The borrowed catalog and exact shape occurrence, retained by the caller's source lease.</param>
+    /// <summary>Prepares an exact model occurrence with its catalog-local material, image and explicit animation companions.</summary>
+    /// <param name="request">The borrowed catalog, exact occurrence and reader options retained by the caller's source lease.</param>
     /// <param name="cancellationToken">Source replacement and selected-preview cancellation.</param>
     /// <returns>Owned normalized appearance using the existing Models preparation and native admission path.</returns>
     internal static Task<ModelPreviewPreparation> PrepareArchiveModelPreviewAsync(

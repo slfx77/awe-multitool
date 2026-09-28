@@ -209,7 +209,7 @@ public static class LooseImageFile
     /// <param name="name">The source label used in DDS diagnostics.</param>
     /// <param name="token">Cancels metadata, decoding, normalization and alpha analysis.</param>
     /// <returns>PNG artwork with original dimensions and measured root-frame transparency.</returns>
-    private static EncodedTexture EncodeBytes(byte[] bytes, string name, CancellationToken token)
+    internal static EncodedTexture EncodeBytes(byte[] bytes, string name, CancellationToken token)
     {
         using var source = new MemoryStream(bytes, writable: false);
         if (DdsFile.IsDds(bytes))
@@ -222,7 +222,7 @@ public static class LooseImageFile
                 surface.Width, surface.Height, alpha.HasTransparency, alpha.HasSoftAlpha);
         }
 
-        var info = Image.IdentifyAsync(source, token).GetAwaiter().GetResult();
+        var info = IdentifyFirstFrame(source, token);
         token.ThrowIfCancellationRequested();
         if (ImageWriter.IsPng(bytes) && !ImageWriter.PngDeclaresAlpha(bytes))
             return new EncodedTexture(bytes, info.Width, info.Height, false, false);
@@ -230,6 +230,20 @@ public static class LooseImageFile
         var png = PngExporter.EnsurePng(bytes, token);
         var facts = ImageAlphaAnalyzer.AnalyzeEncoded(png, token);
         return new EncodedTexture(png, info.Width, info.Height, facts.HasTransparency, facts.HasSoftAlpha);
+    }
+
+    /// <summary>Identifies root-frame dimensions without traversing animation metadata or allocating decoded pixels.</summary>
+    /// <param name="source">The caller-owned readable image stream at its first byte; the cursor is consumed.</param>
+    /// <param name="cancellationToken">Cancels metadata reads and prevents publication after cancellation.</param>
+    /// <returns>The same first-frame header facts used by loose-file metadata inspection.</returns>
+    /// <exception cref="ImageFormatException">The first image header is malformed or unsupported.</exception>
+    /// <exception cref="OperationCanceledException">The caller canceled metadata inspection.</exception>
+    internal static ImageInfo IdentifyFirstFrame(Stream source, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var info = Image.IdentifyAsync(HeaderOptions, source, cancellationToken).GetAwaiter().GetResult();
+        cancellationToken.ThrowIfCancellationRequested();
+        return info;
     }
 
     /// <summary>

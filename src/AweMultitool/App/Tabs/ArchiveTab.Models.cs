@@ -12,7 +12,7 @@ using Slfx77.Multitool.WinUI.Layout;
 
 namespace AweMultitool;
 
-/// <summary>Presents original GLBs and companion-resolved OMT shapes through the native scene owner used by Models and Levels.</summary>
+/// <summary>Presents original GLBs and companion-resolved models through the native scene owner used by Models and Levels.</summary>
 public sealed partial class ArchiveTab
 {
     private readonly NativeScenePreview _nativeModelHost = new()
@@ -85,7 +85,7 @@ public sealed partial class ArchiveTab
         {
             presenter.SetPresentationActive(_modelActivity.IsActive);
             UiText.Bind(_previewStatus, TextBlock.TextProperty,
-                entry.OmtEntry is null ? "Archive.ModelReady" : "Archive.PreparedModelReady");
+                ArchiveAssetTypeHints.RequiresModelCompanions(entry) ? "Archive.PreparedModelReady" : "Archive.ModelReady");
         }
         else
         {

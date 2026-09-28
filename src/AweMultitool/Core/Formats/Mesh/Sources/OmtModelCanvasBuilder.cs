@@ -69,10 +69,10 @@ public static class OmtModelCanvasBuilder
         // The decoder sees the same bytes that will be retained, even if the borrowed source later changes.
         using var retainedStream = new MemoryStream(encoded, writable: false);
         var retainedReader = new BorrowedBinaryReader(retainedStream, cancellationToken);
-        var layout = OmtModelCanvasLayout.Read(retainedReader, purpose == ModelReadPurpose.Conversion, cancellationToken);
+        var layout = OmtModelCanvasLayout.Read(retainedReader, purpose != ModelReadPurpose.Inspection, cancellationToken);
         var descriptor = SourceDescriptor(layout);
         SceneImageDerivation? derivation = null;
-        if (purpose == ModelReadPurpose.Conversion)
+        if (purpose != ModelReadPurpose.Inspection)
             derivation = Convert(retainedReader, layout, name, encoded.Length, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var original = new SceneImagePayload(layout.Container, encoded, MaximumEncodedBytes);

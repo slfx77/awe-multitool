@@ -24,3 +24,19 @@ camera fidelity and authored-camera selection UI were not tested or added here.
 Other fidelity checks remain active; this does not retire all browser paths.
 
 [Shared scope and results](../shared/Multitool.Shared/docs/authored-scene-cameras.md).
+
+## Camera source inspection
+
+Runtime `1af373b` adopts Shared `b8178f5`. Opening the picked node's source now
+shows its authored camera index/name, projection, exact lens values and separate
+camera/lens metadata. The interactive camera and export checks remain unchanged.
+Actual AWE interaction displays the fixture's perspective lens: 0.75 radians,
+near 0.125, far 400 and viewport-dependent aspect. The selected triangle stays
+highlighted. PID61952 closed normally and is absent.
+
+Shared's 43 focused camera/source-inspection cases and AWE's 43 capture cases pass.
+Locked Windows Release has zero warnings/errors; portable Release retains 40
+existing warnings. Receipts: `LegacyCaptureLensCore*`, `CaptureAdmissionAwe*` and
+`CameraInspectorAweGui01` in canonical Shared's existing evidence directory.
+Initial underlying/black capture and a monitor-capture error recovered after
+maximization; normal-size startup remains unresolved.

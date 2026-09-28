@@ -1,5 +1,31 @@
 # Authored scene-grid export
 
+## Shared destinations across asset workflows — September 28, 2026
+
+AWE `ead4c9c` pins canonical Shared `ac42ed0`. The shared `OutputFolderControl`
+now owns typed-path capture, optional picker admission, duplicate-request rejection,
+inner-input availability and late-result lifetime checks. Scenes removes its local
+picker controller. Audio, Textures, Models, Levels, Scripts, Gen4 and Files adopt
+the same control beside their existing export commands. Each field lasts for its
+pane instance; no global setting is added. Source generations, captured inputs,
+options and executable operations retain each workflow's existing policy. TSV
+save-file dialogs and independent recovery/setup inputs remain separate.
+
+The locked Windows Release build passes with 26 existing warnings, zero errors
+and no changed-file diagnostics. `ExportDestinationsAweGui01` identifies the
+committed source and seven actual payload hashes. The sole AWE launch, PID47928,
+exposes Scripts' native destination controls and verifies Textures' inline
+relative-path rejection, direct export without a picker, and destination/preview
+retention through navigation and live pseudo-localization. Independent readback
+matches all 64×64 RGBA pixels of `loose/png-fallback-green.png`; one output exists.
+Completion captions localize correctly. System-default language was restored and
+the process closed normally. Initial capture was occluded/black and recovered
+after activating/maximizing this same window; no relaunch occurred.
+
+Portable/CLI code is unchanged, so portable suites were not repeated. Optional
+picker cancellation/replacement and exports in the other adopted panes remain
+interaction gaps; this focused check does not establish full application acceptance.
+
 ## Editable destination and GUI export — September 28, 2026
 
 AWE `a1ae2fc` adopts canonical Shared `294f34d`'s `OutputFolderControl` in

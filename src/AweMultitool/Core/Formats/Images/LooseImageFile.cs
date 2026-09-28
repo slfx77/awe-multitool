@@ -189,16 +189,41 @@ public static class LooseImageFile
     /// <param name="content">Optional same-read fingerprint retained by the caller.</param>
     /// <param name="cancellationToken">Cancels before opening, between reads and during image processing.</param>
     /// <returns>Original PNG bytes or normalized PNG with full dimensions and first-frame alpha facts.</returns>
-    /// <remarks>Encoded bytes are retained because the model image result owns its complete PNG. Existing
-    /// multi-frame normalization and PNG metadata passthrough are preserved; thumbnail policy is not applied.</remarks>
+    /// <remarks>Only the result's complete PNG is retained; other encoded formats are decoded from the opened file.
+    /// PNG fingerprints retain the original complete-file transcript. Other formats record actual decoder reads,
+    /// including DDS's selected top mip, under Shared's observed-read transcript schema. Existing multi-frame
+    /// normalization and PNG metadata passthrough are preserved; thumbnail policy is not applied.</remarks>
     /// <exception cref="OperationCanceledException">The request or fingerprint lifetime is canceled.</exception>
     public static EncodedTexture Encode(string path, SourceReadFingerprint? content,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(path);
         cancellationToken.ThrowIfCancellationRequested();
-        var bytes = SourceFileRead.ReadAllBytes(path, Array.MaxLength, content, cancellationToken);
-        var result = EncodeBytes(bytes, Path.GetFileName(path), cancellationToken);
+        content?.ThrowIfCancellationRequested();
+        var fullPath = Path.GetFullPath(path);
+        using var input = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            bufferSize: 1, FileOptions.SequentialScan);
+        Span<byte> signature = stackalloc byte[8];
+        var read = input.ReadAtLeast(signature, signature.Length, throwOnEndOfStream: false);
+        cancellationToken.ThrowIfCancellationRequested();
+        content?.ThrowIfCancellationRequested();
+        input.Position = 0;
+        EncodedTexture result;
+        if (PngExporter.IsPng(signature[..read]))
+        {
+            var png = SourceFileRead.ReadRemainingBytes(input, fullPath, Array.MaxLength, content, cancellationToken);
+            result = EncodeBytes(png, Path.GetFileName(path), cancellationToken);
+        }
+        else
+        {
+            // Observe only the bytes actually consumed by the decoder. Disposal closes the transcript
+            // entry before callers can complete it, while the enclosing operation owns the file handle.
+            using var observed = content?.ObserveReads(fullPath, input, leaveOpen: true);
+            var source = observed ?? input;
+            result = DdsFile.IsDds(signature[..read])
+                ? EncodeDds(source, Path.GetFileName(path), cancellationToken)
+                : DescribePng(PngExporter.EnsurePng(source, cancellationToken), cancellationToken);
+        }
         cancellationToken.ThrowIfCancellationRequested();
         content?.ThrowIfCancellationRequested();
         return result;
@@ -213,14 +238,7 @@ public static class LooseImageFile
     {
         using var source = new MemoryStream(bytes, writable: false);
         if (DdsFile.IsDds(bytes))
-        {
-            var surface = DdsFile.Parse(source, name, token);
-            var alpha = ImageAlphaAnalyzer.Analyze(surface.Rgba, token);
-            return new EncodedTexture(
-                PngExporter.Encode(new Slfx77.Multitool.Core.Media.DecodedImage(
-                    surface.Width, surface.Height, surface.Rgba), token),
-                surface.Width, surface.Height, alpha.HasTransparency, alpha.HasSoftAlpha);
-        }
+            return EncodeDds(source, name, token);
 
         var info = IdentifyFirstFrame(source, token);
         token.ThrowIfCancellationRequested();
@@ -230,6 +248,33 @@ public static class LooseImageFile
         var png = PngExporter.EnsurePng(bytes, token);
         var facts = ImageAlphaAnalyzer.AnalyzeEncoded(png, token);
         return new EncodedTexture(png, info.Width, info.Height, facts.HasTransparency, facts.HasSoftAlpha);
+    }
+
+    /// <summary>Decodes the selected DDS surface without materializing its encoded source or later mip payloads.</summary>
+    /// <param name="source">Borrowed readable, seekable DDS input at its first byte.</param>
+    /// <param name="name">The source label used in DDS diagnostics.</param>
+    /// <param name="token">Cancels DDS reads, pixel interpretation, alpha analysis and PNG encoding.</param>
+    /// <returns>The owned top-mip PNG and measured pixel-alpha facts.</returns>
+    private static EncodedTexture EncodeDds(Stream source, string name, CancellationToken token)
+    {
+        var surface = DdsFile.Parse(source, name, token);
+        var alpha = ImageAlphaAnalyzer.Analyze(surface.Rgba, token);
+        return new EncodedTexture(
+            PngExporter.Encode(new Slfx77.Multitool.Core.Media.DecodedImage(
+                surface.Width, surface.Height, surface.Rgba), token),
+            surface.Width, surface.Height, alpha.HasTransparency, alpha.HasSoftAlpha);
+    }
+
+    /// <summary>Measures the complete normalized PNG's root frame without restricting its stored animation frames.</summary>
+    /// <param name="png">Owned complete PNG from Shared's full-frame normalization.</param>
+    /// <param name="token">Cancels metadata reads and pixel-alpha analysis.</param>
+    /// <returns>The same owned PNG with first-frame dimensions and transparency facts.</returns>
+    private static EncodedTexture DescribePng(byte[] png, CancellationToken token)
+    {
+        using var source = new MemoryStream(png, writable: false);
+        var info = IdentifyFirstFrame(source, token);
+        var alpha = ImageAlphaAnalyzer.AnalyzeEncoded(png, token);
+        return new EncodedTexture(png, info.Width, info.Height, alpha.HasTransparency, alpha.HasSoftAlpha);
     }
 
     /// <summary>Identifies root-frame dimensions without traversing animation metadata or allocating decoded pixels.</summary>

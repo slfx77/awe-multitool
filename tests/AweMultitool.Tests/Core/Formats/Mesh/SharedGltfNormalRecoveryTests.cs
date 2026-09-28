@@ -9,6 +9,7 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 public sealed class SharedGltfNormalRecoveryTests
 {
     private static readonly uint[] OriginalBits = [0x7FC01234, 0xFF800000, 0x80000000];
+    private static readonly string[] OriginalBitStrings = ["7FC01234", "FF800000", "80000000"];
 
     /// <summary>Rigid and fully influenced skins retain every triangle and attribute, including degenerate geometry.</summary>
     /// <param name="skinned">Whether every vertex carries five complete influences.</param>
@@ -199,7 +200,7 @@ public sealed class SharedGltfNormalRecoveryTests
         Assert.Equal(2, rows.Count);
         Assert.Equal(0, rows[0]!["sourceVertex"]!.GetValue<int>());
         Assert.Equal(3, rows[1]!["sourceVertex"]!.GetValue<int>());
-        Assert.Equal(new[] { "7FC01234", "FF800000", "80000000" },
+        Assert.Equal(OriginalBitStrings,
             rows[0]!["originalFloat32Bits"]!.AsArray().Select(static value => value!.GetValue<string>()));
     }
 

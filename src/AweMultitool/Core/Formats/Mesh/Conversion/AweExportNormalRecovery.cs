@@ -102,8 +102,11 @@ internal static class AweExportNormalRecovery
         {
             if ((index & 1023) == 0) token.ThrowIfCancellationRequested();
             var vertex = source.Vertices[index];
-            vertices[index] = vertex;
-            if (IsFinite(vertex.Normal)) continue;
+            if (IsFinite(vertex.Normal))
+            {
+                vertices[index] = vertex;
+                continue;
+            }
             vertices[index] = vertex with { Normal = Vector3.UnitZ };
             rows.Add(new JsonObject
             {

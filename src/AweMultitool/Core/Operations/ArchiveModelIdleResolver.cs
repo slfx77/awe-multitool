@@ -79,7 +79,7 @@ internal static class ArchiveModelIdleResolver
     /// <param name="path">An already normalized source-relative evidence path.</param>
     /// <param name="token">Cancellation during metadata traversal.</param>
     /// <returns>The unique entry, or null when absent or ambiguous.</returns>
-    private static async Task<AssetEntry?> FindUniqueAsync(IAssetSource source, string path, CancellationToken token)
+    private static async Task<AssetEntry?> FindUniqueAsync(ArchiveModelAssetSource source, string path, CancellationToken token)
     {
         AssetEntry? found = null;
         var separator = path.LastIndexOf('/');
@@ -100,7 +100,7 @@ internal static class ArchiveModelIdleResolver
     /// <param name="token">Cancellation between bounded reads and before publishing the digest.</param>
     /// <returns>The complete SHA-256 digest of the observed evidence.</returns>
     /// <exception cref="IOException">The source cannot supply exactly the captured revision length.</exception>
-    private static async Task<byte[]> HashAsync(IAssetSource source, AssetEntry entry, long length, CancellationToken token)
+    private static async Task<byte[]> HashAsync(ArchiveModelAssetSource source, AssetEntry entry, long length, CancellationToken token)
     {
         await using var input = await source.OpenReadAsync(entry.Reference, token).ConfigureAwait(false);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);

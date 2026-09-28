@@ -51,9 +51,9 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
         if (!entry.CanRead || entry.Length > ArchiveCatalogEntry.MaximumEntryBytes)
             throw new NotSupportedException("The model exceeds the 256 MiB Files preview input limit.");
         using var fingerprint = new SourceReadFingerprint(token);
-        /// <summary>Transfers exact model, animation and evidence reads into this preparation's bounded transcript.</summary>
-        Stream ObserveRead(AssetReference reference, Stream input) => Observe(fingerprint, request.Source, reference, input);
-        var idle = await ArchiveModelIdleResolver.ResolveAsync(request, ObserveRead, token).ConfigureAwait(false);
+        Func<AssetReference, Stream, Stream> observeRead =
+            (reference, input) => Observe(fingerprint, request.Source, reference, input);
+        var idle = await ArchiveModelIdleResolver.ResolveAsync(request, observeRead, token).ConfigureAwait(false);
         string? unavailableIdle = null;
 
         ModelPreviewPreparation model;
@@ -65,7 +65,7 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
                 request.IncludeCollision, GrannyConversionSelection.CaptureOptions(false, "./" + idle.AnimationPath, null));
             try
             {
-                model = await ArchiveModelPreviewOperation.PrepareAsync(selected, token, ObserveRead).ConfigureAwait(false);
+                model = await ArchiveModelPreviewOperation.PrepareAsync(selected, token, observeRead).ConfigureAwait(false);
                 if (idle is not null)
                 {
                     if (model.SharedScene is not { } actor || actor.Animations.Count != 1)
@@ -80,7 +80,7 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
                 token.ThrowIfCancellationRequested();
                 unavailableIdle = idle.AnimationPath;
                 idle = null;
-                model = await ArchiveModelPreviewOperation.PrepareAsync(request, token, ObserveRead).ConfigureAwait(false);
+                model = await ArchiveModelPreviewOperation.PrepareAsync(request, token, observeRead).ConfigureAwait(false);
             }
         }
         token.ThrowIfCancellationRequested();

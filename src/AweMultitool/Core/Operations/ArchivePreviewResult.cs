@@ -25,4 +25,13 @@ internal sealed record ArchivePreviewResult(
 
     /// <summary>Gets a nonfatal strict-chain failure that leaves the tolerant top-level pixels available.</summary>
     internal string? MipDiagnostic { get; init; }
+
+    /// <summary>Gets the explicitly decoded ordinary image frame, independent of DDS mip identity.</summary>
+    internal int FrameIndex { get; init; }
+
+    /// <summary>Gets the bounded stored-frame prefix admitted by Shared; DDS and canvases do not expose fabricated frames.</summary>
+    internal ImageFrameInspection? Frames { get; init; }
+
+    /// <summary>Gets a nonfatal discovery limitation or malformed-tail failure that preserves the displayed frame.</summary>
+    internal string? FrameDiagnostic { get; init; }
 }

@@ -29,6 +29,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
 {
     private const long MaximumPreviewImageBytes = 64L * 1024 * 1024;
     private const long MaximumPreviewPixels = 16L * 1024 * 1024;
+    private const int MaximumPreviewImageFrames = 256;
+    private const long MaximumPreviewDecodedFrameBytes = 256L * 1024 * 1024;
     private readonly BrowserFilterController<ArchiveGalleryItem> _filter =
         new(static item => new[] { item.Entry.OriginalPath, item.Entry.Reference.Path, item.Entry.ExportPath,
             item.Entry.OmtEntry?.Type ?? string.Empty, item.Entry.OmtEntry?.Id.ToString(CultureInfo.InvariantCulture) ?? string.Empty });
@@ -70,12 +72,14 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         IsAudioOnly = true, ShowAudioWaveform = true, Volume = 0.8, Visibility = Visibility.Collapsed
     };
     private readonly ImagePreviewControl _image = new() { Visibility = Visibility.Collapsed };
-    private readonly LatestOnlyJob _imageMipJob = new();
+    private readonly LatestOnlyJob _imageSubresourceJob = new();
     private readonly HashSet<ArchiveImagePreviewInput> _retiredImageInputs = [];
     private ArchiveImagePreviewInput? _imageInput;
-    private int _imageMipRevision;
+    private int _imageSubresourceRevision;
     private int _displayedMipLevel;
-    private bool _restoringMipSelection;
+    private int _displayedFrameIndex;
+    private bool _imageHasFrames;
+    private bool _restoringImageSelection;
     private readonly AssetContentView _contents = new() { Visibility = Visibility.Collapsed };
     private readonly ComboBox _previewMode = new() { MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Grid _preview = new() { RowSpacing = 8 };
@@ -180,7 +184,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _previewMode.SelectionChanged += OnPreviewModeChanged;
         _contents.Failed += OnContentFailed;
         _image.ChannelConversionFailed += OnContentFailed;
-        _image.MipLevelChanged += OnImageMipLevelChanged;
+        _image.MipLevelChanged += OnImageSubresourceChanged;
+        _image.FrameChanged += OnImageSubresourceChanged;
         _preview.Children.Add(_previewMode);
         var imageStatus = new StackPanel { Spacing = 4 };
         imageStatus.Children.Add(_previewStatus);
@@ -649,11 +654,11 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Cancels selected mip work and retires its input after all admitted readers drain.</summary>
+    /// <summary>Cancels selected frame/mip work and retires its input after all admitted readers drain.</summary>
     private void ClearImagePreview()
     {
-        _imageMipRevision++;
-        try { _imageMipJob.Cancel(); }
+        _imageSubresourceRevision++;
+        try { _imageSubresourceJob.Cancel(); }
         finally
         {
             var input = _imageInput;
@@ -664,6 +669,9 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                 Track(RetireImageInputAsync(input));
             }
             _image.Visibility = Visibility.Collapsed;
+            _imageHasFrames = false;
+            _displayedFrameIndex = 0;
+            _displayedMipLevel = 0;
             _image.Clear();
             Track(_image.ChannelUpdate);
             _imageDiagnostic.Visibility = Visibility.Collapsed;
@@ -672,28 +680,42 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Retains failed prerequisite owners for shutdown retry without giving them publication rights.</summary>
-    /// <param name="input">The already detached materialized DDS and original source lease.</param>
+    /// <param name="input">The already detached materialized image and original source lease.</param>
     private async Task RetireImageInputAsync(ArchiveImagePreviewInput input)
     {
         await input.DisposeAsync();
         _retiredImageInputs.Remove(input);
     }
 
-    /// <summary>Displays selected authored pixels and shared mip controls without changing original-entry export.</summary>
-    /// <param name="result">The decoded level and optional nonfatal strict-chain diagnostic.</param>
-    /// <param name="preserveViewport">Retains the current channel, zoom and pan during a mip change.</param>
+    /// <summary>Displays selected authored pixels and shared frame/mip controls without changing original-entry export.</summary>
+    /// <param name="result">The decoded subresource and optional nonfatal discovery diagnostic.</param>
+    /// <param name="preserveViewport">Retains the current channel, zoom and pan during an image subresource change.</param>
     private void ShowImagePreview(ArchivePreviewResult result, bool preserveViewport)
     {
         var image = result.Image ?? throw new InvalidOperationException("The archive image preview has no decoded pixels.");
         _displayedMipLevel = result.Level;
-        _image.SetSource(new DecodedImage(image.Width, image.Height, image.Rgba), preserveViewport);
-        _image.SetMipLevels(result.Mips?.Levels.Select(level =>
-            new ImageMipOption(level.Level, level.Width, level.Height)) ?? [], result.Level);
+        _displayedFrameIndex = result.FrameIndex;
+        _imageHasFrames = result.Frames?.FrameCount > 1;
+        _restoringImageSelection = true;
+        try
+        {
+            _image.SetSource(new DecodedImage(image.Width, image.Height, image.Rgba), preserveViewport);
+            _image.SetMipLevels(result.Mips?.Levels.Select(level =>
+                new ImageMipOption(level.Level, level.Width, level.Height)) ?? [], result.Level);
+            _image.SetFrames(Enumerable.Range(0, result.Frames?.FrameCount ?? 0)
+                .Select(index => new ImageFrameOption(index)), result.FrameIndex);
+        }
+        finally { _restoringImageSelection = false; }
         _image.Visibility = Visibility.Visible;
         UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.ImageReady", image.Width, image.Height);
         if (result.MipDiagnostic is { } diagnostic)
         {
             UiText.Bind(_imageDiagnostic, TextBlock.TextProperty, "Archive.MipUnavailable", diagnostic);
+            _imageDiagnostic.Visibility = Visibility.Visible;
+        }
+        else if (result.FrameDiagnostic is { } frameDiagnostic)
+        {
+            UiText.Bind(_imageDiagnostic, TextBlock.TextProperty, "Archive.FramesUnavailable", frameDiagnostic);
             _imageDiagnostic.Visibility = Visibility.Visible;
         }
         else
@@ -703,41 +725,48 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Tracks a shared mip selection without tying preview focus to checked exports.</summary>
-    /// <param name="sender">The shared image control.</param><param name="level">The requested authored mip identity.</param>
-    private void OnImageMipLevelChanged(object? sender, int level)
+    /// <summary>Captures both shared selectors into one latest-only request, independently of export checks.</summary>
+    /// <param name="sender">The shared image control.</param><param name="selection">The changed frame or mip identity.</param>
+    private void OnImageSubresourceChanged(object? sender, int selection)
     {
-        if (_restoringMipSelection || _disposed || _imageInput is not { } input ||
+        if (_restoringImageSelection || _disposed || _imageInput is not { } input ||
             CurrentSelectionSnapshot() is not { } snapshot) return;
-        Track(ChangeImageMipAsync(input, snapshot, level));
+        Track(ChangeImageSubresourceAsync(input, snapshot, _image.SelectedMipLevel, _image.SelectedFrameIndex));
     }
 
-    /// <summary>Publishes only the latest level from the current retained source and restores the displayed choice on failure.</summary>
-    /// <param name="input">The immutable DDS owner retained through all selected-level reads.</param>
+    /// <summary>Publishes only the latest combined choice and restores both displayed selectors on failure.</summary>
+    /// <param name="input">The immutable image owner retained through all selected-subresource reads.</param>
     /// <param name="snapshot">The existing source generation, used to reject obsolete results.</param>
     /// <param name="level">The authored level requested by the user.</param>
-    private async Task ChangeImageMipAsync(ArchiveImagePreviewInput input, BrowserSnapshot snapshot, int level)
+    /// <param name="frameIndex">The stored frame requested by the user.</param>
+    private async Task ChangeImageSubresourceAsync(ArchiveImagePreviewInput input, BrowserSnapshot snapshot, int level, int frameIndex)
     {
-        var revision = ++_imageMipRevision;
+        var revision = ++_imageSubresourceRevision;
         try
         {
             _image.SetLoading(true);
-            await _imageMipJob.RunOnContextAsync(token => input.ReadLevelAsync(level, token), result =>
+            await _imageSubresourceJob.RunOnContextAsync(token => input.ReadSubresourceAsync(level, frameIndex, token), result =>
             {
-                if (!_disposed && revision == _imageMipRevision && ReferenceEquals(input, _imageInput) &&
-                    _workspace?.Session.IsCurrent(snapshot) == true && _image.SelectedMipLevel == level)
+                if (!_disposed && revision == _imageSubresourceRevision && ReferenceEquals(input, _imageInput) &&
+                    _workspace?.Session.IsCurrent(snapshot) == true && _image.SelectedMipLevel == level &&
+                    _image.SelectedFrameIndex == frameIndex)
                     ShowImagePreview(result, preserveViewport: true);
             }, snapshot.CancellationToken);
         }
         catch (Exception error)
         {
-            if (_disposed || revision != _imageMipRevision || !ReferenceEquals(input, _imageInput) ||
+            if (_disposed || revision != _imageSubresourceRevision || !ReferenceEquals(input, _imageInput) ||
                 _workspace?.Session.IsCurrent(snapshot) != true) return;
             _image.SetLoading(false);
-            _restoringMipSelection = true;
-            try { _image.SetMipLevel(_displayedMipLevel); }
-            finally { _restoringMipSelection = false; }
-            UiText.Bind(_imageDiagnostic, TextBlock.TextProperty, "Archive.MipUnavailable", error.Message);
+            _restoringImageSelection = true;
+            try
+            {
+                if (_image.SelectedMipLevel != _displayedMipLevel) _image.SetMipLevel(_displayedMipLevel);
+                if (_image.SelectedFrameIndex != _displayedFrameIndex) _image.SetFrame(_displayedFrameIndex);
+            }
+            finally { _restoringImageSelection = false; }
+            UiText.Bind(_imageDiagnostic, TextBlock.TextProperty,
+                _imageHasFrames ? "Archive.FramesUnavailable" : "Archive.MipUnavailable", error.Message);
             _imageDiagnostic.Visibility = Visibility.Visible;
         }
     }
@@ -802,7 +831,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             var preparedPath = materialized.FilePath;
             var result = await AweOperations.PrepareArchivePreviewAsync(
                 new ArchivePreviewRequest(preparedPath, MaximumPreviewPixels, PrepareMediaAsync,
-                    maximumImageBytes: MaximumPreviewImageBytes), token);
+                    maximumImageBytes: MaximumPreviewImageBytes, maximumImageFrames: MaximumPreviewImageFrames,
+                    maximumDecodedFrameBytes: MaximumPreviewDecodedFrameBytes), token);
             token.ThrowIfCancellationRequested();
             if (_disposed || version != _previewVersion || !ReferenceEquals(selection, _selection) ||
                 !_workspace!.Session.IsCurrent(snapshot)) return;
@@ -848,10 +878,12 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             }
             else if (result.Image is not null)
             {
-                if (result.Mips?.Levels.Count > 1)
+                if (result.Mips?.Levels.Count > 1 || result.Frames?.FrameCount > 1)
                 {
                     _imageInput = new ArchiveImagePreviewInput(new ArchivePreviewRequest(preparedPath,
-                            MaximumPreviewPixels, maximumImageBytes: MaximumPreviewImageBytes),
+                            MaximumPreviewPixels, maximumImageBytes: MaximumPreviewImageBytes,
+                            maximumImageFrames: MaximumPreviewImageFrames,
+                            maximumDecodedFrameBytes: MaximumPreviewDecodedFrameBytes),
                         new MediaInputOwner(materialized, lease), sourceCancellation: sourceToken);
                     materialized = null;
                     lease = null;
@@ -1033,14 +1065,15 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _previewMode.SelectionChanged -= OnPreviewModeChanged;
         _contents.Failed -= OnContentFailed;
         _image.ChannelConversionFailed -= OnContentFailed;
-        _image.MipLevelChanged -= OnImageMipLevelChanged;
+        _image.MipLevelChanged -= OnImageSubresourceChanged;
+        _image.FrameChanged -= OnImageSubresourceChanged;
         if (_localization is not null) _localization.Language.Changed -= OnDisplayLanguageChanged;
         var toolbarDisposal = Task.WhenAll(_toolbar.DisposeAsync().AsTask(), _cacheActions.DisposeAsync().AsTask());
         RetireThumbnails();
         if (_workspace is not null) _workspace.Changed -= OnSourceChanged;
         if (_selection is not null) _selection.Changed -= OnChecksChanged;
         _media.Failed -= OnPlaybackFailed;
-        var imageMipDisposal = _imageMipJob.DisposeAsync().AsTask();
+        var imageSubresourceDisposal = _imageSubresourceJob.DisposeAsync().AsTask();
         try
         {
             ClearPreview();
@@ -1054,7 +1087,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                 if (_exportPicker == ArchiveExportPickerState.Choosing)
                     _exportPicker = ArchiveExportPickerState.Canceled;
                 var exportDisposal = _exportJobs?.DisposeAsync() ?? ValueTask.CompletedTask;
-                try { await Task.WhenAll(_pending.Append(_thumbnailRetirement).Append(imageMipDisposal)); }
+                try { await Task.WhenAll(_pending.Append(_thumbnailRetirement).Append(imageSubresourceDisposal)); }
                 finally { await exportDisposal; }
             }
             finally

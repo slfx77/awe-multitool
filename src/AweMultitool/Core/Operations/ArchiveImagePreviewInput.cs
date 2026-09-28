@@ -2,9 +2,9 @@ using Slfx77.Multitool.Core.Media;
 
 namespace AweMultitool.Core.Operations;
 
-/// <summary>Retains one materialized DDS and its source lease until every admitted mip decode has stopped.</summary>
+/// <summary>Retains one materialized image and its source lease until every admitted frame or mip decode has stopped.</summary>
 /// <remarks>The existing latest-only UI job chooses publication. This adapter admits one decoder at a time;
-/// canceled queued reads allocate no pixels. It keeps no decoded mip cache and never changes original-entry export bytes.</remarks>
+/// canceled queued reads allocate no pixels. It keeps no decoded subresource cache and never changes original-entry export bytes.</remarks>
 internal sealed class ArchiveImagePreviewInput : IAsyncDisposable
 {
     private readonly Lock _gate = new();
@@ -41,23 +41,35 @@ internal sealed class ArchiveImagePreviewInput : IAsyncDisposable
     /// <exception cref="ObjectDisposedException">Input retirement has started.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The requested level is negative.</exception>
     internal Task<ArchivePreviewResult> ReadLevelAsync(int level, CancellationToken cancellationToken)
+        => ReadSubresourceAsync(level, 0, cancellationToken);
+
+    /// <summary>Admits a combined frame/mip choice through the same serialized decoder and retirement barrier.</summary>
+    /// <param name="level">The nonnegative authored DDS level, or zero for an ordinary image.</param>
+    /// <param name="frameIndex">The nonnegative ordinary image frame, or zero for DDS.</param>
+    /// <param name="cancellationToken">The latest-only image-selection lifetime.</param>
+    /// <returns>Owned selected pixels after all reads stop, or the original failure.</returns>
+    /// <exception cref="ObjectDisposedException">Input retirement has started.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Either selection is negative.</exception>
+    internal Task<ArchivePreviewResult> ReadSubresourceAsync(int level, int frameIndex, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(level);
+        ArgumentOutOfRangeException.ThrowIfNegative(frameIndex);
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_closed, this);
             var completion = new TaskCompletionSource<ArchivePreviewResult>(TaskCreationOptions.RunContinuationsAsynchronously);
             _reads.RemoveAll(static read => read.IsCompleted);
             _reads.Add(completion.Task);
-            _ = ReadObservedAsync(level, completion, cancellationToken);
+            _ = ReadObservedAsync(level, frameIndex, completion, cancellationToken);
             return completion.Task;
         }
     }
 
     /// <summary>Contains synchronous and asynchronous decode failures after publishing the read's retirement barrier.</summary>
     /// <param name="level">Selected authored level.</param><param name="token">Selection cancellation.</param>
+    /// <param name="frameIndex">Selected ordinary frame from the same immutable source.</param>
     /// <param name="completion">Already retained operation completion.</param>
-    private async Task ReadObservedAsync(int level, TaskCompletionSource<ArchivePreviewResult> completion, CancellationToken token)
+    private async Task ReadObservedAsync(int level, int frameIndex, TaskCompletionSource<ArchivePreviewResult> completion, CancellationToken token)
     {
         try
         {
@@ -66,7 +78,8 @@ internal sealed class ArchiveImagePreviewInput : IAsyncDisposable
             {
                 linked.Token.ThrowIfCancellationRequested();
                 var request = new ArchivePreviewRequest(_request.PreparedPath, _request.MaximumPreviewPixels,
-                    maximumImageBytes: _request.MaximumImageBytes, mipLevel: level);
+                    maximumImageBytes: _request.MaximumImageBytes, mipLevel: level, frameIndex: frameIndex,
+                    maximumImageFrames: _request.MaximumImageFrames, maximumDecodedFrameBytes: _request.MaximumDecodedFrameBytes);
                 await _decode.WaitAsync(linked.Token).ConfigureAwait(false);
                 try
                 {

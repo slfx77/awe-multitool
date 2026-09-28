@@ -839,5 +839,6 @@
   "Scripts.Table.PlainText": "Text",
   "Recovery.Table.Name": "Name",
   "Recovery.Table.Status": "Status",
-  "Recovery.Table.NotApplicable": "Not applicable"
+  "Recovery.Table.NotApplicable": "Not applicable",
+  "Archive.FramesUnavailable": "Additional image frames are unavailable: {0}"
 }

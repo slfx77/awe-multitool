@@ -15,7 +15,7 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
 {
     /// <summary>Inspects the prepared file and decodes admitted image pixels away from the caller's thread.</summary>
     /// <param name="request">The borrowed immutable file and caller-selected pixel limit.</param>
-    /// <param name="cancellationToken">Cancels file inspection, canvas/DDS reads, ordinary first-frame decoding and publication.</param>
+    /// <param name="cancellationToken">Cancels file inspection, canvas/DDS reads, selected image-frame decoding and publication.</param>
     /// <returns>Decoded pixels or admitted track metadata, with an optional independent WAVE waveform factory.</returns>
     /// <exception cref="ArgumentNullException">The request is null.</exception>
     /// <exception cref="IOException">The prepared file cannot be read.</exception>
@@ -29,7 +29,7 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
         return Task.Run(() => PrepareAsync(request, cancellationToken), cancellationToken);
     }
 
-    /// <summary>Sniffs prepared bytes and uses shared bounded first-frame decoding with AWE canvas/DDS adapters.</summary>
+    /// <summary>Sniffs prepared bytes and uses shared bounded image decoding with AWE canvas/DDS adapters.</summary>
     /// <param name="request">The immutable file borrowed throughout inspection and decoding.</param>
     /// <param name="token">The preview lifetime, checked throughout metadata reads, image decoding and publication.</param>
     /// <returns>A preview result without transferring or changing ownership of the prepared file.</returns>
@@ -43,6 +43,8 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
                 cancellationToken: token).ConfigureAwait(false);
         if (request.MipLevel != 0 && !DdsFile.IsDds(header))
             throw new NotSupportedException("This preview does not expose authored DDS mip levels.");
+        if (request.FrameIndex != 0 && (DdsFile.IsDds(header) || OmCvDecoder.IsCanvas(header) || WaveFile.IsWave(header)))
+            throw new NotSupportedException("This preview does not expose ordinary image frames.");
         if (WaveFile.IsWave(header))
         {
             WaveFile wave;
@@ -71,6 +73,8 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
         var admitted = TryAdmitImage(imageStream, isDds, preparedPath, maximumPixels, token);
         if (admitted is null)
         {
+            if (request.FrameIndex != 0)
+                throw new NotSupportedException("This preview does not expose ordinary image frames.");
             // Platform preparation may transfer the file to an owning player. Release this probe first.
             await imageStream.DisposeAsync().ConfigureAwait(false);
             if (request.InspectNativeMedia is not { } inspect)
@@ -89,6 +93,8 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
         CanvasImage image;
         DdsMipChainInfo? mips = null;
         string? mipDiagnostic = null;
+        ImageFrameInspection? frames = null;
+        string? frameDiagnostic = null;
         if (isDds)
         {
             image = DdsFile.ParseLevel(imageStream, request.MipLevel, Path.GetFileName(preparedPath), token);
@@ -102,16 +108,34 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
         else
         {
             // This decoder returns full-size pixels; thumbnail resizing is a separate shared operation.
-            var decoded = ImageFrameDecoder.Decode(imageStream, maximumPixels, int.MaxValue, token);
+            var framePolicy = new ImageFramePolicy(maximumPixels, int.MaxValue,
+                request.MaximumImageFrames, request.MaximumDecodedFrameBytes);
+            // The established first-frame path deliberately tolerates malformed later data. Broader
+            // metadata discovery follows it and cannot invalidate already decoded first-frame pixels.
+            var decoded = request.FrameIndex == 0
+                ? ImageFrameDecoder.Decode(imageStream, maximumPixels, int.MaxValue, token)
+                : ImageFrameDecoder.DecodeFrame(imageStream, request.FrameIndex, framePolicy, token);
             var rgba = MemoryMarshal.TryGetArray(decoded.Pixels, out var buffer) &&
                 buffer.Offset == 0 && buffer.Count == buffer.Array!.Length
                 ? buffer.Array : decoded.Pixels.ToArray();
             image = new CanvasImage(decoded.Width, decoded.Height, 32, rgba);
+            try
+            {
+                frames = ImageFrameDecoder.InspectFrames(imageStream, framePolicy, token);
+                if (request.FrameIndex != 0 && request.FrameIndex >= frames.FrameCount)
+                    throw new InvalidDataException("The decoded frame is outside the subsequently admitted image-frame prefix.");
+                frameDiagnostic = frames.Diagnostic;
+            }
+            catch (Exception error) when (request.FrameIndex == 0 && LooseImageFile.IsDecodeFailure(error))
+            {
+                frameDiagnostic = error.Message;
+            }
         }
         token.ThrowIfCancellationRequested();
         return new ArchivePreviewResult(false, image, null)
         {
-            Level = request.MipLevel, Mips = mips, MipDiagnostic = mipDiagnostic
+            Level = request.MipLevel, Mips = mips, MipDiagnostic = mipDiagnostic,
+            FrameIndex = request.FrameIndex, Frames = frames, FrameDiagnostic = frameDiagnostic
         };
     }
 

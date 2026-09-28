@@ -15,16 +15,24 @@ internal sealed class ArchivePreviewRequest
     /// <param name="maximumImageBytes">Optional positive encoded-image limit. Null preserves direct callers' existing
     /// pixel-only image admission. The limit never applies to WAVE or inputs admitted by the native media inspector.</param>
     /// <param name="mipLevel">Zero for the existing preview, or an explicitly selected authored DDS level.</param>
+    /// <param name="frameIndex">Zero for the existing first-frame preview, or an explicitly selected stored image frame.</param>
+    /// <param name="maximumImageFrames">Positive metadata/frame-discovery ceiling for ordinary images.</param>
+    /// <param name="maximumDecodedFrameBytes">Positive decoded-prefix, scratch and returned-RGBA budget for ordinary frame
+    /// inspection and selection. The existing first-frame preview retains its independent per-image pixel limit.</param>
     /// <exception cref="ArgumentNullException">The prepared path is null.</exception>
     /// <exception cref="ArgumentException">The prepared path is empty or whitespace.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The pixel limit or supplied encoded-image limit is not positive, or the mip level is negative.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A limit is not positive, or a mip/frame index is negative.</exception>
     public ArchivePreviewRequest(string preparedPath, long maximumPreviewPixels,
         Func<string, CancellationToken, Task<MediaFileMetadata>>? inspectNativeMedia = null,
-        long? maximumImageBytes = null, int mipLevel = 0)
+        long? maximumImageBytes = null, int mipLevel = 0, int frameIndex = 0,
+        int maximumImageFrames = 256, long maximumDecodedFrameBytes = 256L * 1024 * 1024)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(preparedPath);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumPreviewPixels);
         ArgumentOutOfRangeException.ThrowIfNegative(mipLevel);
+        ArgumentOutOfRangeException.ThrowIfNegative(frameIndex);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumImageFrames);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumDecodedFrameBytes);
         if (maximumImageBytes is <= 0)
             throw new ArgumentOutOfRangeException(nameof(maximumImageBytes),
                 "The encoded-image limit must be positive.");
@@ -33,6 +41,9 @@ internal sealed class ArchivePreviewRequest
         InspectNativeMedia = inspectNativeMedia;
         MaximumImageBytes = maximumImageBytes;
         MipLevel = mipLevel;
+        FrameIndex = frameIndex;
+        MaximumImageFrames = maximumImageFrames;
+        MaximumDecodedFrameBytes = maximumDecodedFrameBytes;
     }
 
     /// <summary>Gets the caller-owned prepared file; this request neither deletes nor rewrites it.</summary>
@@ -46,6 +57,15 @@ internal sealed class ArchivePreviewRequest
 
     /// <summary>Gets the authored DDS preview level; exporting the original entry remains independent.</summary>
     public int MipLevel { get; }
+
+    /// <summary>Gets the explicitly selected ordinary image frame; original-entry exports remain independent.</summary>
+    public int FrameIndex { get; }
+
+    /// <summary>Gets the positive maximum frame count admitted by metadata discovery.</summary>
+    public int MaximumImageFrames { get; }
+
+    /// <summary>Gets the aggregate retained-frame, scratch and returned-RGBA byte budget for explicit frame selection.</summary>
+    public long MaximumDecodedFrameBytes { get; }
 
     /// <summary>Gets optional native admission without importing platform decoder implementations into portable processing.</summary>
     public Func<string, CancellationToken, Task<MediaFileMetadata>>? InspectNativeMedia { get; }

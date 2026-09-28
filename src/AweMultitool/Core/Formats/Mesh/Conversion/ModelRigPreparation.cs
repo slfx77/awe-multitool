@@ -46,7 +46,7 @@ internal static class ModelRigPreparation
         foreach (var name in names)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            array.Add(name);
+            array.Add(JsonValue.Create(name));
         }
         return new JsonObject { ["aweJointNames"] = array }.ToJsonString();
     }

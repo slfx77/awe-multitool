@@ -188,7 +188,8 @@ internal static class Gr2TextureInspection
         if (member.Definition.ElementCount > MaximumLayoutComponents)
             throw new NotSupportedException("Granny 2 pixel layouts exceed the 256-component inspection limit.");
         var result = new JsonArray();
-        for (var index = 0; index < member.Definition.ElementCount; index++) result.Add(member.ReadInt32(index));
+        for (var index = 0; index < member.Definition.ElementCount; index++)
+            result.Add(JsonValue.Create(member.ReadInt32(index)));
         return result;
     }
 

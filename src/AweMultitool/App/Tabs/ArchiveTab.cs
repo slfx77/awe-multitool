@@ -851,7 +851,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                 {
                     _imageInput = new ArchiveImagePreviewInput(new ArchivePreviewRequest(preparedPath,
                             MaximumPreviewPixels, maximumImageBytes: MaximumPreviewImageBytes),
-                        new MediaInputOwner(materialized!, lease!), sourceCancellation: sourceToken);
+                        new MediaInputOwner(materialized, lease), sourceCancellation: sourceToken);
                     materialized = null;
                     lease = null;
                 }
@@ -1000,7 +1000,12 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         try { await previous; }
         finally
         {
-            try { await Task.WhenAll(_retiredImageInputs.ToArray().Select(RetireImageInputAsync)); }
+            try
+            {
+                // A completed retry removes its owner synchronously; snapshot before starting any retry.
+                var retired = _retiredImageInputs.ToArray();
+                await Task.WhenAll(retired.Select(RetireImageInputAsync));
+            }
             finally { await _contents.DisposeAsync(); }
         }
     }

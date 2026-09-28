@@ -4,7 +4,9 @@ using Slfx77.Multitool.Core.Presentation;
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>Checks imported scene and animation behavior without round-tripping through an application model.</summary>
-/// <remarks>GPU material capability admission remains in the shared Windows renderer. Unsupported behavior is explicit.</remarks>
+/// <remarks>GPU material and reflected-face capability admission remains in the shared Windows renderer.
+/// Portable admission does not establish shader support or authored-front culling for skinned geometry.
+/// Unsupported pose or camera-presentation behavior is explicit.</remarks>
 internal static class NativeGlbAdmission
 {
     /// <summary>Checks the actual selected scene and either the copied clip or legacy capture's simultaneous clips.</summary>
@@ -49,7 +51,7 @@ internal static class NativeGlbAdmission
     }
 
     /// <summary>Admits source preparation and applies common validation, pose and framing checks.</summary>
-    /// <param name="scene">The immutable document; unresolved source materials require preparation before legacy pose evaluation.</param>
+    /// <param name="scene">The immutable document; unresolved source materials require preparation before native pose evaluation.</param>
     /// <param name="sceneIndex">An existing scene index, already resolved from explicit or default selection.</param>
     /// <param name="captureAllClips">Whether all authored clips must support simultaneous capture.</param>
     /// <param name="reason">The unsupported presentation reason, or null on admission.</param>
@@ -62,7 +64,7 @@ internal static class NativeGlbAdmission
         try
         {
             SceneValidation.RequirePreparedMaterials(scene, cancellationToken);
-            SceneValidation.Validate(scene, cancellationToken);
+            SceneValidation.ValidatePose(scene, cancellationToken);
             var presentation = new ScenePresentationWorkspace(scene, sceneIndex, cancellationToken);
             if (!presentation.HasPreviewGeometry)
             {

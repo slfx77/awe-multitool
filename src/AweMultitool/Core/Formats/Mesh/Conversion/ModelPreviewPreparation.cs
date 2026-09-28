@@ -66,14 +66,15 @@ internal sealed class ModelPreviewPreparation
     internal int Triangles => Volatile.Read(ref _triangles);
 
     /// <summary>Retains a directly prepared normalized shared scene while deferring GLB generation until it is requested.</summary>
-    /// <param name="scene">The immutable source-independent presentation, with ordinary materials and relative morph targets.</param>
+    /// <param name="scene">The immutable source-independent pose input, with prepared materials and relative morph targets.</param>
     /// <param name="frames">The existing selected animation's frame count.</param>
-    /// <param name="cancellationToken">Cancels strict presentation validation and triangle counting.</param>
-    /// <returns>A native-ready preparation whose browser and file requests share one successful lazy encoding.</returns>
+    /// <param name="cancellationToken">Cancels pre-facing pose validation and triangle counting.</param>
+    /// <returns>A retained pose input whose native renderer and lazy output requests apply their own capability admission.</returns>
     /// <exception cref="InvalidDataException">The scene still needs source-feature lowering or has invalid presentation domains.</exception>
     /// <exception cref="OperationCanceledException">The source or selection was replaced before preparation completed.</exception>
-    /// <remarks>No input stream, texture resolver or donor is retained for future work. Direct imported GLBs
-    /// use FromGlb instead so their exact source bytes remain authoritative.</remarks>
+    /// <remarks>No input stream, texture resolver or donor is retained for future work. Typed facing remains
+    /// in the source for native presentation; retaining it does not promise ordinary GLB compatibility.
+    /// Direct imported GLBs use FromGlb instead so their exact source bytes remain authoritative.</remarks>
     internal static ModelPreviewPreparation FromScene(ModelDocument scene, int frames, CancellationToken cancellationToken)
         => FromScene(scene, frames, null, cancellationToken);
 
@@ -83,12 +84,15 @@ internal sealed class ModelPreviewPreparation
     /// <param name="browserExport">Optional source-independent compatibility producer; file export never uses it.</param>
     /// <param name="cancellationToken">Cancels validation and publication.</param>
     /// <returns>Independent lazy browser and complete file output caches over the same prepared source.</returns>
-    /// <remarks>The compatibility producer must retain owned prepared parts only, never reopen paths or borrow a source lease.</remarks>
+    /// <remarks>The compatibility producer must retain owned prepared parts only, never reopen paths or borrow a source lease.
+    /// Native camera/skin and GPU admission remain separate. Shared GLB encoding still performs its writer-specific
+    /// validation and does not silently discard typed presentation that ordinary output cannot represent.</remarks>
     internal static ModelPreviewPreparation FromScene(ModelDocument scene, int frames,
         Func<CancellationToken, (byte[]? GlbBytes, int Triangles)>? browserExport, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scene);
-        SceneValidation.Validate(scene, cancellationToken);
+        SceneValidation.ValidatePose(scene, cancellationToken);
+        SceneValidation.RequirePreparedMaterials(scene, cancellationToken);
         return RetainScene(scene, frames, browserExport, cancellationToken);
     }
 

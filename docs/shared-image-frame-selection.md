@@ -25,10 +25,24 @@ files; all **60** selected preparation/details/mip/first-frame/export cases pass
 no skips. Windows Release passes with **zero warnings/errors**, and the actual
 application starts. Receipts and the eight payload hashes are under Shared
 `TestOutput/archive-waveform-20260914/TextureFramesAweBuild01`, `TextureFramesAweTests01`
-and `TextureFramesAweGui01`. The new frame-selector interaction is pending the
-owner's selection in the external Windows folder dialog; the application remains
-open. Current callable review hashes, wider source/lifecycle interaction and
-Linux/macOS acceptance remain open.
+and `TextureFramesAweGui01`. Actual interaction passes red/blue frame selection,
+one-based details, 100% zoom and Red-channel retention across frame changes,
+and navigation away/back with the source and preview retained. The thumbnail
+stays on frame one. Pan offset, failed selection restoration, rapid replacement,
+live language changes in this pane, current callable hashes and Linux/macOS remain
+open; the earlier Archive localization evidence is separate.
+
+The GUI also exposed an existing metadata defect: valid APNGs decoded but showed
+"Unreadable header" in the gallery. **7366156** limits `LooseImageFile.Identify`
+to first-frame metadata, retaining authored depth, transparency/palette declarations
+and signature-based format identification. Tested source **e49de8a** passes
+portable Release and all **19** affected metadata tests (including RGB24, RGBA32,
+RGBA64 APNG and the unchanged PNG/TGA metadata cases). Final locked Windows
+Release passes with **zero warnings/errors** and actual startup succeeds.
+`TextureFramesMetadataAweBuild01/Tests01/Gui01` retain those separate receipts and
+final payload hashes. The corrected GUI is left open as PID 5432 with no source
+loaded; the corrected metadata label was verified through portable tests, not a
+second folder-picker/GUI replay. No source, submodule or payload copies were made.
 
 ## Archive implementation
 

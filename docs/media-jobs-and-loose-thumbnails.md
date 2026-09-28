@@ -73,6 +73,18 @@ dialogue identity, borrowed archive input and independent sample cursors. Native
 format coverage requires actual playback checks; these portable tests do not
 establish Windows codec coverage.
 
+At AWE `1d941ed` / unchanged Shared `ac42ed0`, locked portable Release passes
+with 14 existing warnings, Windows Release with zero warnings, both zero errors.
+The focused run passes 130 cases; seven explicit corpus portrait cases were not
+run. No changed-file diagnostics were reported. The actual Audio PCM probe passes
+17 checks: 64,000 frames, non-silent envelope, cold generation, exact warm reuse
+in the injected cache directory, native clock advancement, navigation stop/reset,
+source replacement and complete window/input retirement. PID45576 exited zero.
+Receipts: canonical Shared `TestOutput/archive-waveform-20260914/DeferredPcmPortraitAwe*`.
+The historic probe identifier remains `awe-compressed-waveform`; this receipt
+explicitly records PCM format tag 1. Scripts/Files native waveform interaction,
+other native PCM formats and visual Files portraits remain acceptance gaps.
+
 ## Window codec registration
 
 At `f82da2f`, the window composes one immutable `DecodedMediaProviderChain` and

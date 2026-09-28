@@ -1,5 +1,8 @@
 # Model export checks
 
+Current complete-action ownership, shutdown ordering and focused native export
+evidence are recorded in [shared asset export ownership](shared-asset-export-ownership.md).
+
 Implementation: AWE `cceb71ad8acf0b162ac41bc786486e7e8b343a9f`, consuming exact
 Shared `d3e1a1ad01227c35b8976ebbf013d23ba89d3f86`.
 

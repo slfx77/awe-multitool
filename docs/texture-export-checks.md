@@ -1,5 +1,8 @@
 # Texture export checks
 
+Current complete-action ownership, shutdown ordering and focused native export
+evidence are recorded in [shared asset export ownership](shared-asset-export-ownership.md).
+
 Textures adds independent export checkboxes to its source groups and the shared
 image list/thumbnail gallery. Selecting an image still focuses its preview;
 checking it changes only export inclusion. The existing selected, visible and

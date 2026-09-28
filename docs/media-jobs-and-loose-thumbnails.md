@@ -1,5 +1,8 @@
 # Media exports and loose-image thumbnail caching
 
+Current complete-action ownership, shutdown ordering and focused native export
+evidence are recorded in [shared asset export ownership](shared-asset-export-ownership.md).
+
 Audio and Textures now use Shared's `RecoverableOperation`, typed export presenter
 and `RecoverableExportStatus`. Expected input or publication failures retain their
 original error and captured source path while later items continue. Container

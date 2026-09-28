@@ -45,7 +45,9 @@ public sealed class NativeGlbPngDepthTests
         Assert.Equal(1, prepared.Triangles);
         var scene = Assert.IsType<ModelDocument>(prepared.SharedScene);
         Assert.Equal(path, scene.SourceIdentity);
-        var material = Assert.Single(scene.Materials);
+        var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
+        Assert.NotNull(primitive.MaterialIndex);
+        var material = scene.Materials[primitive.MaterialIndex.Value];
         var binding = Assert.IsType<SceneTextureBinding>(normalMap ? material.NormalTexture : material.Texture);
         Assert.Equal(0, binding.ImageIndex);
         Assert.Equal(Convert.FromBase64String(Png16), Assert.Single(scene.Images).CopyContent());

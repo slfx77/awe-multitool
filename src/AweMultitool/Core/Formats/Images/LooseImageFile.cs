@@ -229,6 +229,33 @@ public static class LooseImageFile
         return result;
     }
 
+    /// <summary>Normalizes a borrowed retained-source image without copying non-PNG encoded input into memory.</summary>
+    /// <param name="source">A readable, seekable, stable complete image, positioned at its first byte.</param>
+    /// <param name="name">The source label used in DDS diagnostics.</param>
+    /// <param name="token">Cancels signature reads, normalization and pixel-alpha analysis.</param>
+    /// <returns>Owned complete PNG bytes and root-frame alpha facts; existing PNG bytes remain exact.</returns>
+    /// <remarks>The caller retains the source through completion and admits decoded image storage beforehand.
+    /// The cursor is consumed but left open. Complete output PNG bytes and decoded pixels still require memory.</remarks>
+    /// <exception cref="ArgumentException">The source cannot be read or sought, or does not begin at zero.</exception>
+    /// <exception cref="OperationCanceledException">The caller canceled preparation.</exception>
+    internal static EncodedTexture EncodeStream(Stream source, string name, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (!source.CanRead || !source.CanSeek || source.Position != 0)
+            throw new ArgumentException("Texture normalization requires a readable seekable image at its start.", nameof(source));
+        token.ThrowIfCancellationRequested();
+        Span<byte> signature = stackalloc byte[8];
+        var read = source.ReadAtLeast(signature, signature.Length, throwOnEndOfStream: false);
+        token.ThrowIfCancellationRequested();
+        source.Position = 0;
+        if (PngExporter.IsPng(signature[..read]))
+            return EncodeBytes(SourceFileRead.ReadRemainingBytes(source, name, Array.MaxLength,
+                cancellationToken: token), name, token);
+        return DdsFile.IsDds(signature[..read])
+            ? EncodeDds(source, name, token)
+            : DescribePng(PngExporter.EnsurePng(source, token), token);
+    }
+
     /// <summary>Retains DDS interpretation and delegates ordinary normalization and alpha facts to Shared.</summary>
     /// <param name="bytes">Encoded source bytes borrowed without mutation.</param>
     /// <param name="name">The source label used in DDS diagnostics.</param>

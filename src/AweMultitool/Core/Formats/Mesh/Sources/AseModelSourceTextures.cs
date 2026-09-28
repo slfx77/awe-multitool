@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Canvas;
@@ -17,7 +16,8 @@ namespace AweMultitool.Core.Formats.Mesh.Sources;
 
 /// <summary>Applies existing ASE texture precedence to bounded metadata and exact occurrences in a borrowed asset source.</summary>
 /// <remarks>One instance serves one synchronous appearance preparation. Artist paths supply a leaf stem only.
-/// Seekable containers are read through bounded metadata and selected-canvas views, without copying their bodies.</remarks>
+/// Seekable containers are read through bounded metadata and selected-canvas views, without copying their bodies.
+/// Loose images use bounded temporary snapshots so decoding and complete-input provenance refer to identical bytes.</remarks>
 internal sealed class AseModelSourceTextures(ModelSourceItem owner, CancellationToken token) : IAseTextureLibrary
 {
     private readonly Dictionary<string, ModelTexture?> _looseTextures = new(StringComparer.OrdinalIgnoreCase);
@@ -85,11 +85,12 @@ internal sealed class AseModelSourceTextures(ModelSourceItem owner, Cancellation
                 if (selected.Length > remaining)
                     throw new NotSupportedException("ASE prepared textures exceed the aggregate 128 MiB encoded-input budget.");
                 using var input = selected.OpenReadAsync(token).AsTask().GetAwaiter().GetResult();
-                var bytes = AseModelSourceReader.ReadBytes(input, remaining, token);
-                _encodedBytes += bytes.Length;
-                ReserveLoosePixels(bytes, selected.Reference.Path);
-                result = CanvasTexture.From(LooseImageFile.EncodeBytes(bytes, selected.Reference.Path, token), stem);
-                Remember(selected, null, bytes.Length, Convert.ToHexStringLower(SHA256.HashData(bytes)));
+                using var snapshot = SeekableInputSnapshot.Create(input, remaining, token);
+                _encodedBytes += snapshot.Length;
+                ReserveLoosePixels(snapshot.Stream, selected.Reference.Path);
+                snapshot.Stream.Position = 0;
+                result = CanvasTexture.From(LooseImageFile.EncodeStream(snapshot.Stream, selected.Reference.Path, token), stem);
+                Remember(selected, null, snapshot.Length, snapshot.Sha256);
             }
             catch (Exception failure) when (failure is not NotSupportedException && LooseImageFile.IsDecodeFailure(failure))
             {
@@ -151,7 +152,7 @@ internal sealed class AseModelSourceTextures(ModelSourceItem owner, Cancellation
             try
             {
                 using var input = AseSourceTextureInput.Open(container.Item, token);
-                var payload = new BorrowedBinaryReader(input, token).Slice(canvas.Offset, canvas.Size);
+                var payload = new BorrowedBinaryReader(input.Stream, token).Slice(canvas.Offset, canvas.Size);
                 if (!OmCvDecoder.TryReadInfo(payload, out var info))
                     throw new InvalidDataException("The selected ASE companion canvas has no valid image header.");
                 ReservePixels(info.Width, info.Height);
@@ -189,7 +190,7 @@ internal sealed class AseModelSourceTextures(ModelSourceItem owner, Cancellation
             try
             {
                 using var input = AseSourceTextureInput.Open(item, token);
-                directory = OmtFile.ReadOriginalNames(input, token).Entries;
+                directory = OmtFile.ReadOriginalNames(input.Stream, token).Entries;
             }
             catch (Exception failure) when (failure is IOException or InvalidDataException)
             {
@@ -261,16 +262,20 @@ internal sealed class AseModelSourceTextures(ModelSourceItem owner, Cancellation
     }
 
     /// <summary>Admits all frames consumed by the unchanged image encoder before any pixel buffers are allocated.</summary>
-    /// <param name="bytes">Bounded original image bytes.</param><param name="name">Diagnostic source path.</param>
-    private void ReserveLoosePixels(byte[] bytes, string name)
+    /// <param name="input">The caller-owned stable seekable snapshot at its first byte.</param><param name="name">Diagnostic source path.</param>
+    private void ReserveLoosePixels(Stream input, string name)
     {
-        if (DdsFile.IsDds(bytes))
+        Span<byte> header = stackalloc byte[148];
+        token.ThrowIfCancellationRequested();
+        var read = input.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
+        token.ThrowIfCancellationRequested();
+        input.Position = 0;
+        if (DdsFile.IsDds(header[..read]))
         {
-            var info = DdsFile.ReadInfo(bytes, name);
+            var info = DdsFile.ReadInfo(header[..read], name);
             ReservePixels(info.Width, info.Height);
             return;
         }
-        using var input = new MemoryStream(bytes, writable: false);
         var remaining = 512L * 1024 * 1024 - _decodedBytes;
         if (remaining <= 0)
             throw new NotSupportedException("ASE prepared textures exceed the aggregate 512 MiB decoded-pixel budget.");

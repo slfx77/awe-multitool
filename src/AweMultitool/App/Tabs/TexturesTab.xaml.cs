@@ -143,7 +143,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
 
     /// <summary>Stops command admission and starts draining exports, browser work and accepted preference writes.</summary>
     /// <remarks>Call <see cref="DisposeAsync"/> before releasing the window's settings and localization owners. Shared workspace disposal does not dispose its retained preview content.</remarks>
-    public void Dispose() => _ = DisposeAsync();
+    public void Dispose() => _ = DisposeAsync().AsTask();
 
     /// <summary>Publishes one retirement task before stopping admission, canceling work or invoking native callbacks.</summary>
     /// <returns>The same complete shutdown task for repeated or reentrant calls, including original cleanup failures.</returns>

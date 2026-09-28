@@ -16,6 +16,12 @@ internal sealed class CabinetFixture : IDisposable
 
     /// <summary>Writes uncompressed or independently DEFLATE-compressed records without the production table writer.</summary>
     internal CabinetFixture(params (string Name, byte[] Bytes, bool Compressed)[] records)
+        : this(CompressionLevel.Optimal, records) { }
+
+    /// <summary>Chooses an independent DEFLATE level, allowing deterministic same-size source mutation fixtures.</summary>
+    /// <param name="compressionLevel">Compression profile for records marked compressed; raw records remain unchanged.</param>
+    /// <param name="records">Original ordered names and independently authored payloads.</param>
+    internal CabinetFixture(CompressionLevel compressionLevel, params (string Name, byte[] Bytes, bool Compressed)[] records)
     {
         Directory.CreateDirectory(Root);
         const int descriptor = 0x20;
@@ -37,7 +43,7 @@ internal sealed class CabinetFixture : IDisposable
             Write32(header, position, (uint)(nextName - table));
             names[index].CopyTo(header, nextName);
             nextName += names[index].Length;
-            var stored = record.Compressed ? Compress(record.Bytes) : record.Bytes;
+            var stored = record.Compressed ? Compress(record.Bytes, compressionLevel) : record.Bytes;
             BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(position + 8), record.Compressed ? (ushort)4 : (ushort)0);
             Write32(header, position + 0x0A, (uint)record.Bytes.Length);
             Write32(header, position + 0x0E, (uint)stored.Length);
@@ -52,10 +58,12 @@ internal sealed class CabinetFixture : IDisposable
     private static void Write32(byte[] bytes, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
 
     /// <summary>Creates one length-prefixed raw-DEFLATE block.</summary>
-    private static byte[] Compress(byte[] bytes)
+    /// <param name="bytes">Original uncompressed record payload.</param>
+    /// <param name="compressionLevel">The independently selected DEFLATE compression profile.</param>
+    private static byte[] Compress(byte[] bytes, CompressionLevel compressionLevel)
     {
         using var block = new MemoryStream();
-        using (var compressor = new DeflateStream(block, CompressionLevel.Optimal, leaveOpen: true)) compressor.Write(bytes);
+        using (var compressor = new DeflateStream(block, compressionLevel, leaveOpen: true)) compressor.Write(bytes);
         var compressed = block.ToArray();
         var result = new byte[compressed.Length + 2];
         BinaryPrimitives.WriteUInt16LittleEndian(result, checked((ushort)compressed.Length));

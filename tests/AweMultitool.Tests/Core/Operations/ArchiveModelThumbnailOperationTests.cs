@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using System.Numerics;
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using AweMultitool.Core.Browsing;
@@ -7,6 +8,7 @@ using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Operations;
 using AweMultitool.Tests.Core.Formats.Granny;
 using AweMultitool.Tests.Core.Formats.Mesh;
+using AweMultitool.Tests.Core.Browsing;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Models;
@@ -326,19 +328,66 @@ public sealed class ArchiveModelThumbnailOperationTests
         Assert.Equal(bytes[0], original.ReadByte());
     }
 
-    /// <summary>Forward-only companion decoding stays available without claiming an exact seekable-read transcript for disk persistence.</summary>
+    /// <summary>Forward-only model decoding retains a bounded same-read identity suitable for persistent artwork.</summary>
     [Fact]
-    public async Task ForwardOnlyAsePreparationKeepsPreviewWithoutPersistentKey()
+    public async Task ForwardOnlyAsePreparationKeepsPreviewAndPersistentKey()
     {
         await using var source = new ArchiveModelTestSource { ForwardOnly = true };
         var entry = source.Add("ase", "__fixture.ase", Encoding.UTF8.GetBytes(AseSourceAppearanceFixture.Ase(true)));
         var request = new ArchiveModelPreviewRequest(AssetBrowserCatalog.FromArchive(source), entry.Reference);
         var result = await PrepareAsync(request, TestContext.Current.CancellationToken);
         Assert.Equal(1, result.Model.Triangles);
-        Assert.Null(result.ContentHash);
-        Assert.Null(Key(request, result));
+        Assert.NotNull(result.ContentHash);
+        Assert.NotNull(Key(request, result));
         Assert.Equal(0, source.ActiveStreams);
         Assert.False(source.Disposed);
+    }
+
+    /// <summary>Real compressed cabinet streams retain stable persistent keys and invalidate same-length companion-only changes.</summary>
+    [Fact]
+    public async Task CompressedCabinetCompanionsPersistAndInvalidateSameLengthChanges()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var model = Encoding.UTF8.GetBytes(AseSourceAppearanceFixture.Ase(true, "face.bmp"));
+        var firstArt = Bitmap(new Rgba32(41, 131, 211, 255));
+        var secondArt = Bitmap(new Rgba32(199, 23, 71, 255));
+        Assert.Equal(firstArt.Length, secondArt.Length);
+        using var fixture = new CabinetFixture(CompressionLevel.NoCompression,
+            ("ase/__fixture.ase", model, true), ("png/face.png", firstArt, true));
+        using var changed = new CabinetFixture(CompressionLevel.NoCompression,
+            ("ase/__fixture.ase", model, true), ("png/face.png", secondArt, true));
+        var originalHeader = await File.ReadAllBytesAsync(fixture.Header, token);
+        Assert.Equal(originalHeader, await File.ReadAllBytesAsync(changed.Header, token));
+        Assert.Equal(new FileInfo(fixture.Volume).Length, new FileInfo(changed.Volume).Length);
+        ModelThumbnailPreparation first;
+        string? firstKey;
+        string catalogFingerprint;
+        await using (var source = new InstallShieldAssetSource(fixture.Header))
+        {
+            Assert.All(source.Catalog, entry => Assert.True(entry.IsCompressed));
+            await using (var cursor = await source.OpenReadAsync(source.Catalog[0].Reference, token))
+                Assert.False(cursor.CanSeek);
+            var request = new ArchiveModelPreviewRequest(AssetBrowserCatalog.FromArchive(source), source.Catalog[0].Reference);
+            first = await PrepareAsync(request, token);
+            firstKey = Key(request, first);
+            Assert.NotNull(first.ContentHash);
+            Assert.NotNull(firstKey);
+            var repeat = await PrepareAsync(request, token);
+            Assert.Equal(first.ContentHash, repeat.ContentHash);
+            Assert.Equal(firstKey, Key(request, repeat));
+            catalogFingerprint = source.CatalogFingerprint;
+        }
+        await File.WriteAllBytesAsync(fixture.Volume, await File.ReadAllBytesAsync(changed.Volume, token), token);
+        await using var refreshed = new InstallShieldAssetSource(fixture.Header);
+        Assert.Equal(catalogFingerprint, refreshed.CatalogFingerprint);
+        var updatedRequest = new ArchiveModelPreviewRequest(AssetBrowserCatalog.FromArchive(refreshed), refreshed.Catalog[0].Reference);
+        var updated = await PrepareAsync(updatedRequest, token);
+        Assert.NotNull(updated.ContentHash);
+        Assert.NotNull(Key(updatedRequest, updated));
+        Assert.NotEqual(first.ContentHash, updated.ContentHash);
+        Assert.NotEqual(firstKey, Key(updatedRequest, updated));
+        AssertColor(first, new Rgba32(41, 131, 211, 255));
+        AssertColor(updated, new Rgba32(199, 23, 71, 255));
     }
 
     /// <summary>Identity includes output dimensions, authored scene, exact content and options while oversized or unavailable fingerprints disable persistence.</summary>

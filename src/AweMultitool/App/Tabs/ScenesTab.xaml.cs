@@ -1,6 +1,7 @@
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.WinUI.Browsing;
+using Slfx77.Multitool.WinUI.Tables;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Presentation;
@@ -46,7 +47,6 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     private readonly Dictionary<string, int> _layerOffsets = new(StringComparer.Ordinal);
     private readonly LatestOnlyJob _renderJob = new();
     private readonly LatestOnlyJob _scanJob = new();
-    private readonly BrowserFilterController<SceneBrowserItem> _sceneFilter = new(SceneBrowserItem.SearchFields);
     private readonly BrowserTypeFilterSelection _sceneTypes = new();
     private bool _updatingSceneProjection;
 
@@ -82,7 +82,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         InitializeComponent();
         RefreshSceneTypes();
         _sceneTypes.Changed += SceneTypes_Changed;
-        FileList.ItemsSource = _sceneFilter.VisibleItems;
+        InitializeSceneTable();
         SearchToolbar.SearchChanged += SceneSearch_Changed;
         SceneLayerSelection.UserSelectionChanged += Layers_UserSelectionChanged;
         MapInspectionHost.Content = Preview.InspectionPanel;
@@ -151,7 +151,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         catch (Exception exception) { toolbarRetirement = Task.FromException(exception); }
         TryDetach(SceneTypeFilters.Dispose, failures);
         TryDetach(SceneLayerSelection.Dispose, failures);
-        TryDetach(_sceneFilter.Dispose, failures);
+        TryDetach(RetireSceneTable, failures);
         _entries = [];
         _chapters = [];
         _browserItems = [];
@@ -300,7 +300,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         _updatingSceneProjection = true;
         try
         {
-            _sceneFilter.ReplaceItems([]);
+            FileTableBehavior.SetSource(SceneTableHost, Array.Empty<SceneBrowserItem>());
             RefreshSceneTypes();
             SynchronizeSceneSelection();
         }
@@ -339,7 +339,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         try
         {
             RefreshSceneTypes();
-            _sceneFilter.ReplaceItems(_browserItems);
+            FileTableBehavior.SetSource(SceneTableHost, _browserItems);
             SynchronizeSceneSelection();
         }
         finally { _updatingSceneProjection = false; }
@@ -361,8 +361,9 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         _updatingSceneProjection = true;
         try
         {
-            FileList.SelectedItem = _selectedBrowserItem is not null && _sceneFilter.VisibleItems.Contains(_selectedBrowserItem)
+            var retained = _selectedBrowserItem is not null && FileList.Items.Contains(_selectedBrowserItem)
                 ? _selectedBrowserItem : null;
+            if (!ReferenceEquals(FileList.SelectedItem, retained)) FileList.SelectedItem = retained;
         }
         finally { _updatingSceneProjection = updating; }
     }
@@ -375,7 +376,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         _updatingSceneProjection = true;
         try
         {
-            _sceneFilter.SetFilter(SearchToolbar.Query, SceneGenerationVisible);
+            ApplySceneTableFilter();
             SynchronizeSceneSelection();
         }
         finally { _updatingSceneProjection = updating; }
@@ -418,36 +419,12 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     /// <param name="sender">The retained shared type selection.</param><param name="args">The committed option or selection notification.</param>
     private void SceneTypes_Changed(object? sender, EventArgs args) => ApplySceneFilter();
 
-    /// <summary>Binds metadata captions for a realized or recycled row through the existing shared localization owner.</summary>
-    /// <param name="sender">The shared row whose summary follows the current display language.</param>
-    /// <param name="args">The new original scene occurrence, or null when its container is retired.</param>
-    private void SceneSummary_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
-    {
-        if (_disposed || args.NewValue is not SceneBrowserItem item)
-        {
-            UiText.SetValue(sender, BrowserRowView.SummaryProperty, string.Empty);
-            return;
-        }
-        if (item.Chapter is { } chapter)
-        {
-            UiText.Bind(sender, BrowserRowView.SummaryProperty, "Scenes.ChapterSummary",
-                chapter.Chapter.Scenes.Count, item.RelativePath);
-            return;
-        }
-        var entry = item.Scene!;
-        var directory = Path.GetDirectoryName(entry.RelativePath);
-        if (string.IsNullOrEmpty(directory))
-            UiText.Bind(sender, BrowserRowView.SummaryProperty, "Scene.BrowserGeneration", (int)entry.Generation);
-        else
-            UiText.Bind(sender, BrowserRowView.SummaryProperty, "Scene.BrowserGenerationDirectory", (int)entry.Generation, directory);
-    }
-
     /// <summary>Prepares the selected scene through its existing render owner and captures source authority before awaiting.</summary>
     /// <param name="sender">The retained scene list.</param>
     /// <param name="e">The native selection change.</param>
     private async void FileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!_constructed || _updatingSceneProjection || _sceneFilter.IsUpdating || _disposed || Workflow.IsClosing)
+        if (!_constructed || _updatingSceneProjection || FileTableBehavior.GetIsUpdating(SceneTableHost) || _disposed || Workflow.IsClosing)
         {
             return;
         }

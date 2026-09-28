@@ -9,6 +9,7 @@
     xmlns:maps="using:Slfx77.Multitool.WinUI.Maps"
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
+    xmlns:tables="using:Slfx77.Multitool.WinUI.Tables"
     xmlns:loc="using:AweMultitool">
 
     <Grid Padding="16">
@@ -48,25 +49,77 @@
                             <browsing:BrowserTypeFilterControl x:Name="GridTypeFilters" />
                         </browsing:BrowserFilterToolbar.Filters>
                     </browsing:BrowserFilterToolbar>
-                    <ListView x:Name="FileList" Grid.Row="1"
-                              AutomationProperties.AutomationId="Gen4.Files"
-                              SelectionMode="Single"
-                              SelectionChanged="FileList_SelectionChanged">
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="catalog:Gen4LevelEntry">
-                                <browsing:BrowserRowView Title="{x:Bind DisplayName}" SummaryTrimming="CharacterEllipsis"
-                                    DataContextChanged="GridSummary_DataContextChanged"
-                                    AutomationProperties.Name="{x:Bind DisplayName}"
-                                    AutomationProperties.HelpText="{x:Bind RelativePath}">
-                                    <ToolTipService.ToolTip>
-                                        <ToolTip>
-                                            <TextBlock Text="{x:Bind Path}" TextWrapping="Wrap" MaxWidth="560" />
-                                        </ToolTip>
-                                    </ToolTipService.ToolTip>
-                                </browsing:BrowserRowView>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
+                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled"
+                                  VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled"
+                                  HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                    <Grid x:Name="GridTableHost" MinWidth="520" Margin="8,0,8,8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid x:Name="GridTableHeader" Padding="12,4" Background="{ThemeResource CardBackgroundBrush}" CornerRadius="4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="160" MinWidth="80" />
+                                <ColumnDefinition Width="140" MinWidth="80" />
+                                <ColumnDefinition Width="*" MinWidth="120" />
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="GridNameHeader" Grid.Column="0" Background="Transparent" BorderThickness="0"
+                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="4,6"
+                                    tables:FileTableBehavior.SortProperty="DisplayName"
+                                    AutomationProperties.AutomationId="Gen4.Files.Sort.Name" />
+                            <Button x:Name="GridKindHeader" Grid.Column="1" Background="Transparent" BorderThickness="0"
+                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="4,6"
+                                    tables:FileTableBehavior.SortProperty="HasWalkGrid"
+                                    AutomationProperties.AutomationId="Gen4.Files.Sort.Kind" />
+                            <Button x:Name="GridPathHeader" Grid.Column="2" Background="Transparent" BorderThickness="0"
+                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="4,6"
+                                    tables:FileTableBehavior.SortProperty="RelativePath"
+                                    AutomationProperties.AutomationId="Gen4.Files.Sort.Path" />
+                        </Grid>
+                        <ListView x:Name="FileList" Grid.Row="1"
+                                  AutomationProperties.AutomationId="Gen4.Files"
+                                  SelectionMode="Single" HorizontalContentAlignment="Stretch"
+                                  ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  SelectionChanged="FileList_SelectionChanged">
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="Padding" Value="12,6" />
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="catalog:Gen4LevelEntry">
+                                    <Grid tables:FileTableBehavior.IsRow="True"
+                                          AutomationProperties.Name="{x:Bind DisplayName}"
+                                          AutomationProperties.HelpText="{x:Bind RelativePath}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="160" />
+                                            <ColumnDefinition Width="140" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <ToolTipService.ToolTip>
+                                            <ToolTip>
+                                                <StackPanel Spacing="4" MaxWidth="560">
+                                                    <TextBlock Text="{x:Bind Path}" TextWrapping="Wrap" />
+                                                    <TextBlock DataContextChanged="GridMetadata_DataContextChanged" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </ToolTip>
+                                        </ToolTipService.ToolTip>
+                                        <browsing:BrowserRowView Grid.Column="0" Margin="4,0"
+                                            Title="{x:Bind DisplayName}" SummaryTrimming="CharacterEllipsis" RowPadding="0"
+                                            DataContextChanged="GridSummary_DataContextChanged"
+                                            AutomationProperties.Name="{x:Bind DisplayName}" />
+                                        <TextBlock Grid.Column="1" Margin="4,0" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" DataContextChanged="GridKind_DataContextChanged" />
+                                        <TextBlock Grid.Column="2" Margin="4,0" Text="{x:Bind RelativePath}"
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                   AutomationProperties.Name="{x:Bind RelativePath}" ToolTipService.ToolTip="{x:Bind Path}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </Grid>
+                    </ScrollViewer>
                 </Grid>
             </layout:BrowserWorkspace.BrowserContent>
 

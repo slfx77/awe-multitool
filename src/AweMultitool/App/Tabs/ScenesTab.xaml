@@ -6,6 +6,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:catalog="using:AweMultitool.Core.Browsing"
+    xmlns:tables="using:Slfx77.Multitool.WinUI.Tables"
     xmlns:maps="using:Slfx77.Multitool.WinUI.Maps"
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
@@ -43,28 +44,84 @@
                             <browsing:BrowserTypeFilterControl x:Name="SceneTypeFilters" />
                         </browsing:BrowserFilterToolbar.Filters>
                     </browsing:BrowserFilterToolbar>
-                    <ListView x:Name="FileList" Grid.Row="1"
-                              AutomationProperties.AutomationId="Scenes.Files"
-                              SelectionMode="Single"
-                              SelectionChanged="FileList_SelectionChanged">
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="catalog:SceneBrowserItem">
-                                <browsing:BrowserRowView Title="{x:Bind Stem}"
-                                    DataContextChanged="SceneSummary_DataContextChanged"
-                                    AutomationProperties.Name="{x:Bind Stem}"
-                                    AutomationProperties.HelpText="{x:Bind RelativePath}">
-                                    <ToolTipService.ToolTip>
-                                        <ToolTip>
-                                            <StackPanel Spacing="4" MaxWidth="560">
-                                                <TextBlock Text="{x:Bind Path}" TextWrapping="Wrap" />
-                                                <TextBlock Text="{x:Bind ArtContainer}" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </ToolTip>
-                                    </ToolTipService.ToolTip>
-                                </browsing:BrowserRowView>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
+                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled"
+                                  VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled"
+                                  HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                        <Grid x:Name="SceneTableHost" MinWidth="520" Margin="8,0,8,8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Grid x:Name="SceneTableHeader" Padding="12,4"
+                                  Background="{ThemeResource CardBackgroundBrush}" CornerRadius="4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="160" MinWidth="80" />
+                                    <ColumnDefinition Width="140" MinWidth="80" />
+                                    <ColumnDefinition Width="*" MinWidth="120" />
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="4,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        tables:FileTableBehavior.SortProperty="Stem"
+                                        AutomationProperties.AutomationId="Scenes.Files.Sort.Name"
+                                        loc:UiText.Resources="Content=Catalog.Table.Name;AutomationName=Catalog.Table.Name" />
+                                <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="4,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        tables:FileTableBehavior.SortProperty="Scene.Generation"
+                                        AutomationProperties.AutomationId="Scenes.Files.Sort.Kind"
+                                        loc:UiText.Resources="Content=Catalog.Table.Kind;AutomationName=Catalog.Table.Kind" />
+                                <Button Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="4,6"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        tables:FileTableBehavior.SortProperty="RelativePath"
+                                        AutomationProperties.AutomationId="Scenes.Files.Sort.Path"
+                                        loc:UiText.Resources="Content=Catalog.Table.Path;AutomationName=Catalog.Table.Path" />
+                            </Grid>
+                            <ListView x:Name="FileList" Grid.Row="1" SelectionMode="Single"
+                                      HorizontalContentAlignment="Stretch"
+                                      ScrollViewer.HorizontalScrollMode="Disabled"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                      AutomationProperties.AutomationId="Scenes.Files"
+                                      SelectionChanged="FileList_SelectionChanged">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="Padding" Value="12,6" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="catalog:SceneBrowserItem">
+                                        <Grid tables:FileTableBehavior.IsRow="True"
+                                              AutomationProperties.Name="{x:Bind Stem}"
+                                              AutomationProperties.HelpText="{x:Bind RelativePath}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="160" />
+                                                <ColumnDefinition Width="140" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <ToolTipService.ToolTip>
+                                                <ToolTip>
+                                                    <StackPanel Spacing="4" MaxWidth="560">
+                                                        <TextBlock Text="{x:Bind Path}" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{x:Bind ArtContainer}" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                </ToolTip>
+                                            </ToolTipService.ToolTip>
+                                            <TextBlock Grid.Column="0" Margin="4,0" VerticalAlignment="Center"
+                                                       Text="{x:Bind Stem}" TextTrimming="CharacterEllipsis"
+                                                       AutomationProperties.Name="{x:Bind Stem}"
+                                                       ToolTipService.ToolTip="{x:Bind Stem}" />
+                                            <TextBlock Grid.Column="1" Margin="4,0" VerticalAlignment="Center"
+                                                       DataContextChanged="SceneKind_DataContextChanged"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="2" Margin="4,0" VerticalAlignment="Center"
+                                                       Text="{x:Bind RelativePath}" TextTrimming="CharacterEllipsis"
+                                                       AutomationProperties.Name="{x:Bind RelativePath}"
+                                                       ToolTipService.ToolTip="{x:Bind RelativePath}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </Grid>
+                    </ScrollViewer>
                     <Expander x:Name="FileFailures" Grid.Row="2" Visibility="Collapsed"
                               HorizontalAlignment="Stretch" MaxHeight="220"
                               AutomationProperties.AutomationId="Scenes.ChapterFailures"

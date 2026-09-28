@@ -10,6 +10,7 @@ using AweMultitool.Core.Presentation.Maps;
 using Slfx77.Multitool.WinUI.Operations;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Slfx77.Multitool.WinUI.Tables;
 
 namespace AweMultitool;
 
@@ -35,7 +36,6 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
     private long _exportRevision;
     private bool _exportUiActive;
     private readonly LatestOnlyJob _renderJob = new();
-    private readonly BrowserFilterController<Gen4LevelEntry> _gridFilter = new(GridSearchFields);
     private readonly BrowserTypeFilterSelection _gridTypes = new();
     private bool _updatingGridProjection;
     private readonly LatestOnlyJob _scanJob = new();
@@ -54,7 +54,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         InitializeComponent();
         RefreshGridTypes(0, 0);
         _gridTypes.Changed += OnGridTypesChanged;
-        FileList.ItemsSource = _gridFilter.VisibleItems;
+        InitializeGridTable();
         SearchToolbar.SearchChanged += GridSearch_Changed;
         MapInspectionHost.Content = Preview.InspectionPanel;
         _mapVisibilityToken = RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
@@ -130,7 +130,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         Detach(GridTypeFilters.Dispose);
         if (_workflowContext is { } context)
             Detach(() => context.Workspace.Changed -= OnSourceChanged);
-        Detach(_gridFilter.Dispose);
+        Detach(RetireGridTable);
         _entries = [];
         _selected = null;
         _root = null;
@@ -261,7 +261,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         _selected = null;
         _root = null;
         _entries = [];
-        _gridFilter.ReplaceItems(_entries);
+        ReplaceGridSource(_entries);
         RefreshGridTypes(0, 0);
         ExportSelectedButton.IsEnabled = false;
         ExportAllButton.IsEnabled = false;
@@ -284,8 +284,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         try
         {
             RefreshGridTypes(entries.Count, marked);
-            _gridFilter.ReplaceItems(entries);
-            SynchronizeGridSelection();
+            ReplaceGridSource(entries);
         }
         finally { _updatingGridProjection = false; }
 
@@ -309,8 +308,9 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         _updatingGridProjection = true;
         try
         {
-            FileList.SelectedItem = _selected is not null &&
-                _gridFilter.VisibleItems.Any(entry => ReferenceEquals(entry, _selected)) ? _selected : null;
+            var retained = _selected is not null &&
+                FileList.Items.Any(entry => ReferenceEquals(entry, _selected)) ? _selected : null;
+            if (!ReferenceEquals(FileList.SelectedItem, retained)) FileList.SelectedItem = retained;
         }
         finally { _updatingGridProjection = updating; }
     }
@@ -319,13 +319,14 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
     private void ApplyGridFilter()
     {
         if (!_constructed || _disposed) return;
+        var updating = _updatingGridProjection;
         _updatingGridProjection = true;
         try
         {
-            _gridFilter.SetFilter(SearchToolbar.Query, GridKindVisible);
+            ApplyGridTableFilter();
             SynchronizeGridSelection();
         }
-        finally { _updatingGridProjection = false; }
+        finally { _updatingGridProjection = updating; }
     }
 
     /// <summary>Refreshes both category counts without resetting decisions or reopening source files.</summary>
@@ -371,12 +372,13 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
     /// <param name="e">The native selection change.</param>
     private async void FileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!_constructed || _updatingGridProjection || _gridFilter.IsUpdating || _disposed)
+        if (!_constructed || _updatingGridProjection || FileTableBehavior.GetIsUpdating(GridTableHost) || _disposed)
         {
             return;
         }
 
         var requested = FileList.SelectedItem as Gen4LevelEntry;
+        if (ReferenceEquals(_selected, requested)) return;
         await Track(() => ShowSelectedAsync(requested));
     }
 

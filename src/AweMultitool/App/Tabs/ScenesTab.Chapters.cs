@@ -36,7 +36,7 @@ public sealed partial class ScenesTab
             !presentation.TryResolveScene(target, out var scene) || scene is null) return;
         var row = _browserItems.FirstOrDefault(item => ReferenceEquals(item.Scene, scene));
         if (row is null) return;
-        if (!_sceneFilter.VisibleItems.Contains(row))
+        if (!FileList.Items.Contains(row))
         {
             SearchToolbar.Query = string.Empty;
             _sceneTypes.SetSelected(scene.Generation.ToString(), true);

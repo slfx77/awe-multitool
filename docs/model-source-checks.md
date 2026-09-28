@@ -1,5 +1,9 @@
 # Model source checks
 
+Current complete-action ownership and actual source-inspection evidence at `092c29c`
+are recorded in [Files and Models ownership](shared-files-and-model-check-ownership.md).
+The earlier baseline below retains its original validation scope.
+
 Models > Source checks uses the same Shared inspection operation
 as the portable commands. Choose an assessment for the focused original model;
 checked batch exports and successful preview preparation are independent.

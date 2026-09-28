@@ -1040,10 +1040,10 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         if (_workspace is not null) _workspace.Changed -= OnSourceChanged;
         if (_selection is not null) _selection.Changed -= OnChecksChanged;
         _media.Failed -= OnPlaybackFailed;
+        var imageMipDisposal = _imageMipJob.DisposeAsync().AsTask();
         try
         {
-            try { ClearPreview(); }
-            finally { _imageMipJob.Dispose(); }
+            ClearPreview();
         }
         finally
         {
@@ -1054,7 +1054,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                 if (_exportPicker == ArchiveExportPickerState.Choosing)
                     _exportPicker = ArchiveExportPickerState.Canceled;
                 var exportDisposal = _exportJobs?.DisposeAsync() ?? ValueTask.CompletedTask;
-                try { await Task.WhenAll(_pending.Append(_thumbnailRetirement).Append(_imageMipJob.DisposeAsync().AsTask())); }
+                try { await Task.WhenAll(_pending.Append(_thumbnailRetirement).Append(imageMipDisposal)); }
                 finally { await exportDisposal; }
             }
             finally

@@ -382,7 +382,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         SourceCheckResultView.Failed -= SourceCheckPresentationFailed;
         SourceCheckResultView.Dispose();
         _folder?.Dispose();
-        _scanJob.Dispose();
+        var scanRetirement = _scanJob.DisposeAsync().AsTask();
         CancelPreview();
         ResetPresentedCamera();
         List<Exception> failures = [];
@@ -394,7 +394,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         catch (Exception exception) { failures.Add(exception); exportRetirement = Task.CompletedTask; }
         try { await exportRetirement; }
         catch (Exception exception) { failures.Add(exception); }
-        try { await _scanJob.DisposeAsync(); }
+        try { await scanRetirement; }
         catch (Exception exception) { failures.Add(exception); }
         try { await thumbnailRetirement; }
         catch (Exception exception) { failures.Add(exception); }
@@ -1678,7 +1678,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="browserCameraRevision">The still-present browser camera generation, or -1 to frame a fresh view.</param>
     private async Task ResumePreparedBrowserAsync(ModelPreviewPreparation result, ModelEntry entry, string path,
         CancellationTokenSource cts, BrowserSnapshot? snapshot, bool propagateFailure, IWindowWorkflowServices status,
-        CancellationToken token, long browserCameraRevision)
+        long browserCameraRevision, CancellationToken token)
     {
         if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
         await using var lease = snapshot?.AcquireLease();
@@ -1698,7 +1698,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         CancellationToken token, long browserCameraRevision = -1)
     {
         if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
-        Func<Task> resume = () => ResumePreparedBrowserAsync(result, entry, path, cts, snapshot, propagateFailure, status, token, browserCameraRevision);
+        Func<Task> resume = () => ResumePreparedBrowserAsync(result, entry, path, cts, snapshot, propagateFailure, status, browserCameraRevision, token);
         if (!_presentationActive) { _resumeBrowserPreview = resume; return; }
         var (glb, triangles) = await Task.Run(() => result.GetGlb(token), token);
         token.ThrowIfCancellationRequested();

@@ -84,6 +84,8 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
             throw new InvalidOperationException("The pane is already bound to another workflow owner.");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
+        foreach (var item in ExportFormatBox.Items.OfType<ComboBoxItem>())
+            context.Window.Localization.BindChoice(item, "Export.SceneFormat." + (string)item.Tag);
         ExportDestination.Initialize(context.Window.Localization, "Gen4.Export.Destination");
         SearchToolbar.InitializeSearch(context.Window.Localization);
         GridTypeFilters.Initialize(_gridTypes, context.Window.Localization, "Gen4.Filter.Kinds");

@@ -1,7 +1,8 @@
 # Verified LCP NPC idle thumbnail
 
-The Models gallery prepares the measured Biologist with the engine's initial
-`idle1` as a repeatable cached portrait pose. This is one supported profile, not
+The Models and Files galleries prepare the measured Biologist and NewsReporter
+with the engine's initial `idle1` as a repeatable cached portrait pose. These are
+two supported profiles, not
 coverage of every Granny 2 actor or a simulation of current gameplay state.
 Explicit animation selection remains authoritative. CLI capture defaults remain
 unchanged.
@@ -39,13 +40,23 @@ At offset 5,942 it declares NPCX v43 with source
 ANIM has field count eight, so this owner has no override tuples. The engine
 path rule therefore requests `Models\biologist\biologist_idle1.gr2`.
 
+The same revision's `scenes/L3C_jellyCon/JC_report.sb5` is 18,127 bytes,
+SHA-256 `5689e2628e133395abd14a17652a101e131e1c1006a3c6c4f07b7b7f3068db91`.
+It declares one NPCX v43 at offset 8,069 with source
+`Models\NewsReporter\reporter_model.GR2`. MODL at 12,573 is followed by ANIM v8
+at 12,589 (32 bytes, no overrides), WALK at 12,621 and IDLE at 12,627. The same
+measured engine substitution requests `Models\NewsReporter\reporter_idle1.GR2`.
+The production parser consumes the complete current scene before admission.
+Animation SHA-256: `e4fa9174e0b83e9537cc04a4e9466e49d9dbb586c9e8187e59ce7acf59bde08d`.
+
 ## Runtime admission and ownership
 
-`Gr2ModelIdleBinding` admits only that measured model occurrence, the exact local
+`Gr2ModelIdleBinding` admits only those measured model occurrences, the exact local
 executable revision and a complete local scene containing one matching NPCX v43
 followed by MODL/ANIM/WALK/IDLE with ANIM count eight. It parses current scene
 semantics instead of trusting the historical scene hash. The prepared animated
-model must also satisfy the existing measured Winthorp anatomy profile.
+model must also satisfy the corresponding measured Winthorp or Reporter anatomy
+profile. Each profile retains its own model, scene, clip and provenance identity.
 
 Executable reads are capped at 860,160 bytes; scene reads at 512 KiB. Both use
 Shared's same-read fingerprint and bounded reads. The scene memory parser honors
@@ -54,9 +65,9 @@ existing fingerprint, source lease, decoder and worker behavior. No global scene
 scan or decoded model is retained by the resolver.
 
 `ModelIdleBinding` carries application evidence through the existing thumbnail
-pipeline for both GAM registrations and the new profile. Shared still owns pose
+pipeline for both GAM registrations and the measured NPC profiles. Shared still owns pose
 evaluation, offscreen capture, cache scheduling and lifetime. The cache recipe
-changes to v14. Missing/corrupt/incompatible optional clips keep usable rest
+is v15 for Models and v4 for Files. Missing/corrupt/incompatible optional clips keep usable rest
 geometry and display the unavailable source; explicit clip failures still fail.
 Changed revisions, incomplete/ambiguous scene declarations and animation override
 tuples do not authorize an automatic idle. Other Granny 2 profiles remain open.
@@ -86,3 +97,14 @@ implementation commit. No game process or native window was launched.
 Actual native gallery interaction, broader actor profiles and full TB4 acceptance
 remain open. The existing cached capture/rendering path is reused; passing
 geometry and build checks does not establish new native interaction acceptance.
+
+The Reporter extension at AWE `f34af8f` / Shared `b42af50` passes all 171 focused
+AWE cases, including actual executable hashing, complete scene parsing, clip
+reading, automatic-versus-explicit geometry, Models-versus-Files pose parity,
+temporary missing/corrupt clips, duplicate source evidence and same-length scene
+changes. Existing Biologist checks remain and pass. Shared's 64 anatomy/framing
+checks pass. Locked Windows Release has zero warnings/errors; portable Release
+has 40 existing warnings and no changed-file diagnostics. The native CLI capture
+of the explicit verified Reporter idle succeeds with the shared face crop.
+See [the portrait image and scope](granny-portrait-bindings.md). Receipts:
+`ReporterPortraitAwe*`, `PortraitMouthCore*`, `ReporterNativePortraitCapture01`.

@@ -6,12 +6,12 @@ posed landmarks and indexed region geometry, and `PortraitFraming` provides the
 orthographic isometric camera. No live viewport is stored in a tile.
 
 Granny 1 retains its authored head, eyelid, lip, neck and shoulder mapping. Its
-extended hair exclusion remains unchanged. Granny 2 currently admits only the
-measured Winthorp rig used by the Biologist model in the September 16, 2005 PC
-Lights Camera Pants corpus. This is an application profile, not a meaning assigned
-to numbered bones in the Granny format.
+extended hair exclusion remains unchanged. Granny 2 admits the measured Winthorp
+rig used by Biologist and the NewsReporter rig in the September 16, 2005 PC Lights
+Camera Pants corpus. These are application profiles, not meanings assigned to
+numbered bones in the Granny format.
 
-The profile requires the complete 33-name authored joint hierarchy, one skin and
+The Biologist profile requires the complete 33-name authored joint hierarchy, one skin and
 one reachable instance of each of `[MESH] Winthorp`, `Hat`, `Glasses`, `L_Eyebrow`
 and `R_Eyebrow`. Accessory geometry must have positive influences from only the
 expected joint. Palette and node order may change; generated display labels and
@@ -40,9 +40,27 @@ The source dump and independent calculation are recorded in canonical Shared's
 `TestOutput/archive-waveform-20260914/Gr2PortraitAnatomy02/`, with dump SHA-256
 `45690327ddfaa65337b645d357f6601422548d8a2bf79288111961bf3bc8b727`.
 
+NewsReporter requires its complete 42-name nearest-joint hierarchy, one skin,
+one reachable `reporter` mesh instance, valid indexed skin weights and positive
+indexed influence from each measured eye and mouth control. The same admission
+machinery serves both profiles; neither filenames nor vertex counts establish
+anatomy. `Bip01 Head` supplies the head subtree, with the neck, clavicles and
+upper arms included in the region. `Box09`/`Box08` supply the left/right eyes;
+`Box05`/`Box04` are paired mouth-side controls whose midpoint supplies the mouth
+center through Shared's explicit `FromMouthCorners` factory. They are not labeled
+upper/lower lips, and their pivots are not literal surface corners. The existing
+Biologist lip binding is unchanged.
+
+Reporter rest measurements give face anchor `(0.00378561, 182.12881, 22.303108)`
+and outward direction approximately `(0, 0.00517889, 0.9999866)` in source units.
+Model SHA-256: `5075c22256bb07187ac2fdbb7b12f9bd950a12b2bd79dfd029b06f034288aa28`.
+`ReporterPortraitInspection01` contains the independent float32 hierarchy and
+weighted-region measurements; `ReporterNativeFaceCapture01` confirms their
+textured facial roles using the earlier built payload.
+
 A crop does not establish that an animation is idle. The gallery retains its
 registered-idle, explicit-first-clip and rest-pose distinctions. It also resolves
-the measured LCP Biologist's initial NPC `idle1` through exact executable revision,
+the measured LCP Biologist and Reporter's initial NPC `idle1` through exact executable revision,
 the local scene's unique NPCX declaration with no animation overrides, and this
 anatomy profile. Both evidence files enter the same-read thumbnail fingerprint.
 The initial pose is a repeatable representative; gameplay transitions and other
@@ -61,7 +79,7 @@ The thumbnail recipe is versioned to invalidate older full-body crops. Cache bud
 source and companion fingerprints, source leases and cancellation remain unchanged.
 
 Files resolves the same verified Granny anatomy before native capture. Its
-version-3 recipe also selects verified idles from the retained catalog: Negatron’s
+version-4 recipe also selects verified idles from the retained catalog: Negatron’s
 registered Granny 1 model membership, or the measured LCP actor’s executable and
 NPC scene evidence. Matching uses source-relative paths and rejects duplicate
 evidence or animation occurrences; it never opens a physical neighbor outside
@@ -80,5 +98,24 @@ duplicate-animation rest fallback. Diagnostic cleanup `e5656f3` passes the 43
 affected cases, no skips. Locked portable Release retains 14 existing warnings;
 Windows Release has zero warnings/errors. No changed-file diagnostics remain.
 Receipts: canonical Shared `TestOutput/archive-waveform-20260914/FilesIdleAwe*`.
-The GUI was built, not launched; actual Files portrait pixels, other actor profiles
-and complete migration/release acceptance remain open.
+That GUI was built, not launched; its actual Files portrait interaction remains
+open.
+
+Reporter integration at AWE `f34af8f`, Shared pin `b42af50`, passes 64 focused
+Shared cases and 171 AWE cases, including the private corpus, with no skips.
+Both Models and Files select the verified idle; their world-space animated
+vertices agree, explicit clips retain priority, and changed/missing/ambiguous
+evidence invalidates the cached result. Models recipe v15 and Files recipe v4
+also invalidate older full-body artwork when a clip was selected explicitly.
+Portable Release has 40 existing warnings and zero errors, with no changed-file
+diagnostics; Windows Release has zero warnings/errors.
+
+The exact Windows payload's `capture --renderer native --portrait --animation
+reporter_idle1.GR2 --animation-time 0` succeeds. Its 512-square image shows the
+face-centered orthographic isometric idle pose with hair and headset retained;
+the process exits zero and retires. Image SHA-256:
+`140114dc557b25a415b10a214a4de8b3678bf414ae435d8d8b732e2bd220e581`.
+Receipts: `ReporterPortraitAwe*`, `PortraitMouthCore*` and
+`ReporterNativePortraitCapture01` under canonical Shared's existing TestOutput
+directory. This verifies the native portrait pipeline, not new interactive
+gallery acceptance, all actor profiles or complete migration/release readiness.

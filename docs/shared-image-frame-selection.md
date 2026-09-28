@@ -54,11 +54,24 @@ displayed pixels into an export or change export order.
 
 ## Validation
 
-Build and test execution are pending. `ArchivePreviewFrameTests` adds focused
-coverage for distinct stored pixels and unchanged bytes, malformed later metadata,
-frame-count and decoded-storage limits, DDS isolation, and latest-only coordination
-between frame and existing mip requests. Existing mip retirement checks remain
-unchanged and exercise the same input drain.
+Application implementation **9d9e8b9** pins Shared **69850e5**. Shared passes
+Release and **76** focused frame/thumbnail cases; AWE passes portable Release and
+**117** selected consumer cases, with no skips. The builds retain 106 Shared and
+37 AWE existing warnings, none in changed files. Receipts are in canonical Shared
+`TestOutput/archive-waveform-20260914/ImageFramesSharedBuild02`, `SharedTests02`,
+`AweBuild01` and `AweTests01` (each uses the `ImageFrames` prefix).
+
+`ArchivePreviewFrameTests` covers distinct pixels and unchanged bytes, malformed
+later metadata, frame-count/storage limits, DDS isolation and latest-only
+coordination. Existing first-frame, mip retirement and thumbnail tests pass
+unchanged. Shared additionally verifies source origins, TIFF pointer masking,
+composited frames and direct reads without whole-source staging. The initial
+Shared failure and its corrected WebP layout boundary remain in the receipts.
+
+`ImageFramesAweGui01` did not complete: running AWE PID 40592 locks six Shared DLLs
+at output copy (MSB3021/MSB3027). No successful GUI payload or new payload hashes
+are claimed. Closing that instance and rerunning the build is the next acceptance
+step; no force-close, payload copy or publication was performed.
 
 GUI interaction has not been verified. No desktop interaction was performed for
 this increment. Frame selection and failure restoration, rapid replacement,

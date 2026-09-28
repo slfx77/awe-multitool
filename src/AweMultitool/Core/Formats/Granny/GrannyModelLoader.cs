@@ -204,23 +204,33 @@ public static class GrannyModelLoader
     /// <summary>Uses the existing legacy Granny 1 composition over already parsed sources.</summary>
     private static LegacyModelDocument? BuildGranny1(GrannyFile model, GrannyFile? animation, string path,
         GrannyTextureLibrary textures, bool animate, string? animationPath, CancellationToken cancellationToken,
-        bool includeSourceIdentity = true) => animation is null
-        ? GrnModelBuilder.Build(model, Path.GetFileNameWithoutExtension(path), name => textures.Resolve(path, name, cancellationToken),
-            animate, sourceIdentity: includeSourceIdentity ? Path.GetFullPath(path) : null)
-        : GrnModelBuilder.Build(model, animation, Path.GetFileNameWithoutExtension(path),
-            name => textures.Resolve(path, name, cancellationToken), sourceIdentity: includeSourceIdentity ? Path.GetFullPath(path) : null,
-            animationSourceIdentity: includeSourceIdentity ? Path.GetFullPath(animationPath!) : null);
+        bool includeSourceIdentity = true)
+    {
+        var sourceIdentity = includeSourceIdentity ? Path.GetFullPath(path) : null;
+        if (animation is null)
+            return GrnModelBuilder.Build(model, Path.GetFileNameWithoutExtension(path),
+                name => textures.Resolve(path, name, cancellationToken), animate, sourceIdentity: sourceIdentity);
+        var animationSourceIdentity = includeSourceIdentity ? Path.GetFullPath(animationPath!) : null;
+        return GrnModelBuilder.Build(model, animation, Path.GetFileNameWithoutExtension(path),
+            name => textures.Resolve(path, name, cancellationToken), sourceIdentity: sourceIdentity,
+            animationSourceIdentity: animationSourceIdentity);
+    }
 
     /// <summary>Preserves Granny 2 composition and texture fallback for both legacy and preview callers.</summary>
     private static LegacyModelDocument? BuildGranny2(Gr2TypeTree model, Gr2TypeTree? animation, string path,
         GrannyTextureLibrary textures, string? animationPath, CancellationToken cancellationToken,
-        bool includeSourceIdentity = true) => animation is null
-        ? Gr2ModelBuilder.Build(model, Path.GetFileNameWithoutExtension(path),
-            name => textures.Resolve(path, name, false, cancellationToken), sourceIdentity: includeSourceIdentity ? Path.GetFullPath(path) : null,
-            cancellationToken: cancellationToken)
-        : Gr2ModelBuilder.Build(model, animation, Path.GetFileNameWithoutExtension(path),
-            name => textures.Resolve(path, name, false, cancellationToken), sourceIdentity: includeSourceIdentity ? Path.GetFullPath(path) : null,
-            animationSourceIdentity: includeSourceIdentity ? Path.GetFullPath(animationPath!) : null, cancellationToken: cancellationToken);
+        bool includeSourceIdentity = true)
+    {
+        var sourceIdentity = includeSourceIdentity ? Path.GetFullPath(path) : null;
+        if (animation is null)
+            return Gr2ModelBuilder.Build(model, Path.GetFileNameWithoutExtension(path),
+                name => textures.Resolve(path, name, false, cancellationToken), sourceIdentity: sourceIdentity,
+                cancellationToken: cancellationToken);
+        var animationSourceIdentity = includeSourceIdentity ? Path.GetFullPath(animationPath!) : null;
+        return Gr2ModelBuilder.Build(model, animation, Path.GetFileNameWithoutExtension(path),
+            name => textures.Resolve(path, name, false, cancellationToken), sourceIdentity: sourceIdentity,
+            animationSourceIdentity: animationSourceIdentity, cancellationToken: cancellationToken);
+    }
 
     /// <summary>Reports selected animation channels from either direct Shared or retained legacy preparation.</summary>
     private static bool HasPreparedAnimationChannels(ModelPreviewPreparation prepared) => prepared.SharedScene is { } scene

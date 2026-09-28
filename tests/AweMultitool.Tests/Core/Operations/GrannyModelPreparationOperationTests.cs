@@ -43,7 +43,7 @@ public sealed class GrannyModelPreparationOperationTests
         using var directory = CreateDirectory();
         var model = Path.Combine(directory.Root, "actor.gr2");
         await File.WriteAllBytesAsync(model, GrannyModelSourceFixture.Encode(
-            Gr2BindShearFixture.Create(true, Matrix4x4.Identity)), TestContext.Current.CancellationToken);
+            Gr2BindShearFixture.Create(true, Matrix4x4.Identity, includeEmptyTextures: true)), TestContext.Current.CancellationToken);
         var expected = new IOException("The independent texture destination is unavailable.");
         var calls = 0;
         var request = new GrannyModelPreparationRequest(model, new GrannyTextureLibrary(directory.Root),
@@ -65,7 +65,7 @@ public sealed class GrannyModelPreparationOperationTests
         using var directory = CreateDirectory();
         var model = Path.Combine(directory.Root, "actor.gr2");
         await File.WriteAllBytesAsync(model, GrannyModelSourceFixture.Encode(
-            Gr2BindShearFixture.Create(true, Matrix4x4.Identity)), TestContext.Current.CancellationToken);
+            Gr2BindShearFixture.Create(true, Matrix4x4.Identity, includeEmptyTextures: true)), TestContext.Current.CancellationToken);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var observed = false;
         var request = new GrannyModelPreparationRequest(model, new GrannyTextureLibrary(directory.Root),

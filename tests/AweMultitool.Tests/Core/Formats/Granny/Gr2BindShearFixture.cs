@@ -20,12 +20,15 @@ internal sealed class Gr2BindShearFixture
     /// <param name="modelPlacement">Optional exact placement, overriding the legacy shear option.</param>
     /// <param name="placementFlags">Authored model placement component flags, including intentionally suppressed components.</param>
     /// <param name="multipleRoots">Whether Bone_28 is an independent skeleton root instead of a child of Bone_00.</param>
+    /// <param name="includeEmptyTextures">Whether the root exposes an authored empty texture array for conversion extraction.</param>
     /// <returns>A parsed reflected model tree accepted by the production builder.</returns>
     internal static Gr2TypeTree Create(bool skinned, Matrix4x4 storedInverse, bool shearedPlacement = false,
-        bool singularBind = false, Matrix4x4? modelPlacement = null, uint placementFlags = 7, bool multipleRoots = false)
+        bool singularBind = false, Matrix4x4? modelPlacement = null, uint placementFlags = 7, bool multipleRoots = false,
+        bool includeEmptyTextures = false)
     {
         var fixture = new Gr2BindShearFixture();
         fixture.WriteTypes(skinned);
+        if (includeEmptyTextures) fixture.Member(32, Gr2MemberType.ArrayOfReferences, "Textures", 96);
         fixture.WriteObjects(skinned, storedInverse, shearedPlacement, singularBind, modelPlacement, placementFlags, multipleRoots);
         return fixture.Parse();
     }

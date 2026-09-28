@@ -1,6 +1,6 @@
 # Shared native model previews in Files
 
-Current animation-source runtime: `5d4bc82144252d4c96dfbd596e1b89e0ecdbddd8`;
+Current animation-source runtime: `60a9403c86fc7602dc36899add8c7ab6549369e3`;
 exact Shared pin: `8b0ff66a5ef6d018a3e5763d89cc8c995178e466`.
 
 Files now offers bind pose, this file's animations, or an explicitly selected
@@ -21,16 +21,26 @@ thumbnail preparation remain independent of the preview's animation choice.
 Implementation `3083cb4` passes portable Release and **59/59** focused cases,
 including 16 new animation-option cases. Its 15 warnings include one new CA2012
 warning corrected by `5d4bc82`; the other 14 are in unchanged tests. Locked Windows
-Release at `5d4bc82` passes with zero errors and two S108 empty-catch warnings
-still requiring cleanup. Actual GUI interaction is in progress and is **not yet
-accepted**. The launch receipt identifies the seven-assembly payload and the
-small cabinet fixture with distinct malformed and valid duplicate clip records.
+Release at `5d4bc82` passes with two new S108 warnings; `60a9403` adds the
+cancellation rationale and compacts source controls into the Preview toolbar.
+Guidance moves to an accessible tooltip; actionable messages remain inline.
+Final locked Windows Release passes with **zero warnings and errors**.
+
+Actual Gui01 checks the own one-second matrix clip and seeking, distinguishes the
+malformed and valid root `idle.gr2` occurrences from their neighboring duplicate,
+shows an explicit failure for record 2, then recovers through valid record 4.
+The shared two-second external clip visibly changes at zero, midpoint and end;
+its native slider uses normalized 0..1000 positions. Gui02 verifies the compact
+header, accessible help, stable choice IDs and Tab/Up/Enter selection. Data/Assets
+navigation retains the chosen source and returns stopped at zero. Export checks
+remain independent. Each launch records seven payload hashes for its actual build.
 
 Receipts: canonical Shared
 `TestOutput/archive-waveform-20260914/FilesAnimationAweBuild01`,
-`FilesAnimationAweTests01` and `FilesAnimationAweGui01`.
-Chooser GUI/lifecycle acceptance, private-game fidelity, wider callable reviews
-and the remaining migration/platform/release gates stay open.
+`FilesAnimationAweTests01` and `FilesAnimationAweGui01/02`.
+AWE PID43936 remains open for review; PID55000 closed normally before the rebuild.
+Private-game fidelity, numeric rendered-pose/camera oracles, in-flight replacement,
+live localization, narrow layouts/DPI and migration/platform/release gates remain.
 
 Previous thumbnail runtime: `84817aaebebb2aace5039d1de0080237162d5e4e`; exact Shared pin:
 `8b0ff66a5ef6d018a3e5763d89cc8c995178e466`.

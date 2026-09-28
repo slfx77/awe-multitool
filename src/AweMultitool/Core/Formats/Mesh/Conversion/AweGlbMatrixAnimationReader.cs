@@ -83,7 +83,9 @@ internal static class AweGlbMatrixAnimationReader
                     CurveDuration(track, interpolation)));
             }
             var restored = new SceneAnimation(name, standard?.MorphTracks ?? [], standard?.ExtrasJson,
-                standard?.TransformTracks, matrices, duration, standard?.TransformBases);
+                standard?.TransformTracks, matrices, duration, standard?.TransformBases, standard?.Clock,
+                standard?.Timing, standard?.Events, standard?.SourcePolicy, standard?.EulerRotationTracks,
+                standard?.PropertyTracks, standard?.MorphTargetTracks);
             if (standardIndex is { } targetIndex) result[targetIndex] = restored;
             else result.Add(restored);
         }

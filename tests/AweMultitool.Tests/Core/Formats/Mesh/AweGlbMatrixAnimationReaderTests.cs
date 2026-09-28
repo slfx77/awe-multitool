@@ -8,6 +8,35 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Checks legacy identity and raw-accessor semantics independently of the retained browser.</summary>
 public sealed class AweGlbMatrixAnimationReaderTests
 {
+    /// <summary>Attaching legacy matrix data preserves imported pointer curves and independent timing declarations.</summary>
+    [Fact]
+    public void MatrixAttachmentRetainsPropertyChannelsAndClockMetadata()
+    {
+        var fixture = new AweGlbMatrixFixture();
+        var original = AweGlbMatrixFixture.Imported();
+        var property = new ScenePropertyTrack(new ScenePropertyTarget(ScenePropertyKind.NodeVisibility, 0),
+            new SceneCurve(1, [0, 1], [0, 1], SceneInterpolation.Step));
+        var clock = new SceneAnimationClock(1, 0, 0, 1, SceneAnimationCycle.Clamp);
+        var timing = new SceneAnimationTiming(30, provenance: SceneValueProvenance.Authored);
+        var sourcePolicy = new SceneAnimationSourcePolicy(1, evidence: "fixture");
+        var marker = new SceneAnimationEvent(.25f, "visible");
+        var standard = new SceneAnimation("move", [], transformTracks: original.Animations[0].TransformTracks,
+            durationSeconds: 1, clock: clock, timing: timing, events: [marker], sourcePolicy: sourcePolicy,
+            propertyTracks: [property]);
+        var imported = new ModelDocument(original.SourceFormat, original.Name, original.Scenes, original.Nodes,
+            original.Meshes, animations: [standard]);
+
+        var restored = Assert.Single(Read(fixture, imported));
+
+        Assert.Single(restored.MatrixTracks);
+        Assert.Same(property, Assert.Single(restored.PropertyTracks));
+        Assert.Same(clock, restored.Clock);
+        Assert.Same(timing, restored.Timing);
+        Assert.Same(sourcePolicy, restored.SourcePolicy);
+        Assert.Same(marker, Assert.Single(restored.Events));
+        Assert.Same(standard.TransformTracks[0], restored.TransformTracks[0]);
+    }
+
     /// <summary>Legacy-only quadratic metadata preserves its curve interval independently from playback duration.</summary>
     /// <param name="curveDuration">The explicit terminal interval, including the zero fallback.</param>
     [Theory]

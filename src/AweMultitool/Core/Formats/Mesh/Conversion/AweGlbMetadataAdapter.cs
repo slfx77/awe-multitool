@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Globalization;
+using System.Numerics;
 using System.Text.Json;
 using Slfx77.Multitool.Core.Models;
 
@@ -76,8 +77,10 @@ internal static class AweGlbMetadataAdapter
             nodes[index] = !matrixTarget && node.LocalTrs is { } trs
                 ? new SceneNode(node.Name, trs, node.Children, node.MeshIndex, node.ExtrasJson, node.SkinIndex,
                     presentation, node.MorphWeights)
+                { Visible = node.Visible, Role = node.Role, Billboard = node.Billboard, RestPoseProvenance = node.RestPoseProvenance }
                 : new SceneNode(node.Name, node.LocalTransform, node.Children, node.MeshIndex, node.ExtrasJson,
-                    node.SkinIndex, presentation, node.MorphWeights);
+                    node.SkinIndex, presentation, node.MorphWeights)
+                { Visible = node.Visible, Role = node.Role, Billboard = node.Billboard, RestPoseProvenance = node.RestPoseProvenance };
             changed = true;
         }
         var materials = imported.Materials.ToArray();
@@ -105,8 +108,10 @@ internal static class AweGlbMetadataAdapter
         }
         var result = new ModelDocument(imported.SourceFormat, imported.Name, imported.Scenes, nodes, imported.Meshes,
             materials, imported.Images, imported.Samplers, animations, imported.DefaultSceneIndex,
-            imported.SourceIdentity, imported.ExtrasJson, imported.Skins, imported.Diagnostics);
-        SceneValidation.Validate(result, token);
+            imported.SourceIdentity, imported.ExtrasJson, imported.Skins, imported.Diagnostics, imported.Units,
+            imported.SourceBasis, imported.NativeStates, imported.LayerSets, imported.Palettes)
+        { SourceProvenance = imported.SourceProvenance };
+        SceneValidation.ValidatePose(result, token);
         token.ThrowIfCancellationRequested();
         return result;
     }
@@ -194,10 +199,12 @@ internal static class AweGlbMetadataAdapter
         return found;
     }
 
-    /// <summary>Restores legacy source-alpha/one addition while preserving every ordinary glTF material field.</summary>
+    /// <summary>Restores legacy source-alpha/one addition while preserving portable factors and exact animated layer identity.</summary>
     /// <param name="source">The shared importer's complete material, including independent lighting-map bindings.</param>
-    /// <returns>An immutable material with only its explicit alpha mode replaced.</returns>
-    private static SceneMaterial WithAdditiveBlend(SceneMaterial source) => new(source.Name, source.BaseColor,
+    /// <returns>An immutable material with its alpha mode and corresponding source alpha declarations replaced together.</returns>
+    private static SceneMaterial WithAdditiveBlend(SceneMaterial source) => source.Source is { } declared
+        ? SceneMaterial.FromSource(source.Name, declared, AdditiveState(source.RenderState), source.ExtrasJson)
+        : new(source.Name, source.BaseColor,
         source.Texture, SceneAlphaMode.Additive, source.AlphaCutoff, source.DoubleSided, source.Unlit, source.ExtrasJson)
     {
         LightingModel = source.LightingModel, NormalTexture = source.NormalTexture, NormalScale = source.NormalScale,
@@ -205,6 +212,23 @@ internal static class AweGlbMetadataAdapter
         RoughnessFactor = source.RoughnessFactor, SpecularTexture = source.SpecularTexture, SpecularFactor = source.SpecularFactor,
         SpecularColorTexture = source.SpecularColorTexture, SpecularColorFactor = source.SpecularColorFactor,
         OcclusionTexture = source.OcclusionTexture, OcclusionStrength = source.OcclusionStrength,
-        EmissiveTexture = source.EmissiveTexture, EmissiveFactor = source.EmissiveFactor
+        EmissiveTexture = source.EmissiveTexture, EmissiveFactor = source.EmissiveFactor,
+        EmissiveStrength = source.EmissiveStrength, IndexOfRefraction = source.IndexOfRefraction,
+        TransmissionFactor = source.TransmissionFactor, TransmissionTexture = source.TransmissionTexture,
+        Source = source.Source, RenderState = AdditiveState(source.RenderState)
     };
+
+    /// <summary>Updates declared source alpha algebra without losing unrelated original raster declarations.</summary>
+    /// <param name="state">Existing prepared source state, or null for an ordinary portable material.</param>
+    /// <returns>Source-alpha/one RGB and one/one alpha blending, retaining the original independent raster fields.</returns>
+    private static SceneRenderState? AdditiveState(SceneRenderState? state)
+    {
+        if (state is null) return null;
+        var color = new SceneBlendEquation(new SceneBlendTerm(Vector4.Zero, Vector4.One, SceneBlendInput.SourceAlpha),
+            SceneBlendTerm.One);
+        var alpha = new SceneBlendEquation(SceneBlendTerm.One, SceneBlendTerm.One);
+        return new SceneRenderState(new SceneBlendState(color, alpha),
+            new SceneAlphaTest(SceneCompareFunction.Always, 0, enabled: false), state.Depth, state.Stencil,
+            state.Cull, state.FrontFace, state.DrawOrder, state.VertexColorUse, state.ViewAngleOpacity);
+    }
 }

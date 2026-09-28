@@ -10,6 +10,119 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Checks legacy-only metadata on real exported geometry through AWE's native preparation boundary.</summary>
 public sealed class NativeLegacyGlbPresentationTests
 {
+    /// <summary>A legacy tag never erases independently imported visibility, facing declarations or source provenance.</summary>
+    /// <param name="matrix">Whether the original node retains a raw matrix instead of authored TRS components.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LegacyNodeDecorationPreservesTypedNodeAndDocumentState(bool matrix)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var rest = new SceneRestPoseProvenance(SceneValueProvenance.Authored, evidence: "original transform");
+        var billboard = new SceneBillboard(null, null, null, Vector3.Zero, Vector3.Zero, rawMode: 17);
+        var node = matrix
+            ? new SceneNode("original", Matrix4x4.Identity)
+                { Visible = false, Role = SceneNodeRole.Transform, Billboard = billboard, RestPoseProvenance = rest }
+            : new SceneNode("original", new SceneTrs(Vector3.Zero, Quaternion.Identity, Vector3.One))
+                { Visible = false, Role = SceneNodeRole.Transform, Billboard = billboard, RestPoseProvenance = rest };
+        var provenance = new SceneSourceProvenance("source/model.glb", new string('a', 64));
+        var imported = new ModelDocument("glTF2", "retained state", [new SceneDefinition("scene", [0])], [node], [])
+            { SourceProvenance = provenance };
+        var fixture = LegacyDecorationFixture();
+        fixture.Root["nodes"] = JsonNode.Parse("""[{"extras":{"sky":false}}]""");
+
+        var result = AweGlbMetadataAdapter.Apply(imported, fixture.Glb(), token);
+        var restored = Assert.Single(result.Nodes);
+
+        Assert.False(restored.Visible);
+        Assert.Equal(SceneNodeRole.Transform, restored.Role);
+        Assert.Same(billboard, restored.Billboard);
+        Assert.Same(rest, restored.RestPoseProvenance);
+        Assert.Same(provenance, result.SourceProvenance);
+        Assert.Equal(node.LocalTrs, restored.LocalTrs);
+        Assert.Equal(node.LocalTransform, restored.LocalTransform);
+    }
+
+    /// <summary>Legacy additive presentation keeps complete PBR factors and source UV identities when pointer tracks exist.</summary>
+    /// <param name="sourceLayers">Whether the imported material carries exact source-layer identities for UV animation.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LegacyAdditiveDecorationPreservesPropertyMaterials(bool sourceLayers)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var binding = new SceneTextureBinding(0, 0);
+        var material = PropertyMaterial(binding, sourceLayers);
+        var property = new ScenePropertyTrack(new ScenePropertyTarget(
+            sourceLayers ? ScenePropertyKind.LayerOffsetU : ScenePropertyKind.MaterialAlpha, 0, sourceLayers ? 0 : -1),
+            new SceneCurve(1, [0, 1], [0, 1]));
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==");
+        var imported = new ModelDocument("glTF2", "pointer material", [new SceneDefinition("scene", [0])],
+            [new SceneNode("original", Matrix4x4.Identity)], [], [material], [new SceneImage("pixel", png)],
+            [new SceneSampler(SceneTextureWrap.Repeat, SceneTextureWrap.Repeat)],
+            [new SceneAnimation("appearance", [], propertyTracks: [property], durationSeconds: 1)]);
+        var fixture = LegacyDecorationFixture();
+        fixture.Root["nodes"] = JsonNode.Parse("""[{}]""");
+        fixture.Root["materials"] = JsonNode.Parse("""[{"extras":{"blend":"add"}}]""");
+
+        var result = AweGlbMetadataAdapter.Apply(imported, fixture.Glb(), token);
+        var restored = Assert.Single(result.Materials);
+
+        Assert.Equal(SceneAlphaMode.Additive, restored.AlphaMode);
+        Assert.Same(property, Assert.Single(Assert.Single(result.Animations).PropertyTracks));
+        Assert.Equal(material.Texture, restored.Texture);
+        Assert.Equal(material.IndexOfRefraction, restored.IndexOfRefraction);
+        Assert.Equal(material.TransmissionFactor, restored.TransmissionFactor);
+        Assert.Equal(material.TransmissionTexture, restored.TransmissionTexture);
+        Assert.Equal(material.EmissiveFactor, restored.EmissiveFactor);
+        Assert.Equal(material.EmissiveStrength, restored.EmissiveStrength);
+        Assert.Equal(material.SpecularColorFactor, restored.SpecularColorFactor);
+        Assert.Same(material.Source, restored.Source);
+        if (sourceLayers)
+        {
+            Assert.Same(material.Layers[0], restored.Layers[0]);
+            Assert.Equal(material.RenderState!.Cull, restored.RenderState!.Cull);
+            Assert.Equal(material.RenderState.FrontFace, restored.RenderState.FrontFace);
+            Assert.True(SceneMaterialAlphaSummary.Derive(restored.RenderState).IsExact);
+            Assert.Equal(SceneAlphaMode.Additive, SceneMaterialAlphaSummary.Derive(restored.RenderState).Mode);
+        }
+        else Assert.Null(restored.RenderState);
+    }
+
+    /// <summary>Creates admitted ordinary or layer-backed material state independently of the metadata adapter.</summary>
+    /// <param name="binding">The fixture's exact image and sampler occurrence.</param>
+    /// <param name="sourceLayers">Whether to retain the source modulation program used by UV animation.</param>
+    /// <returns>An immutable prepared material with nondefault lighting factors.</returns>
+    private static SceneMaterial PropertyMaterial(SceneTextureBinding binding, bool sourceLayers)
+    {
+        if (!sourceLayers) return new SceneMaterial("ordinary", Vector4.One, binding, unlit: false)
+        {
+            LightingModel = SceneLightingModel.MetallicRoughness, IndexOfRefraction = 1.33f,
+            TransmissionFactor = .4f, TransmissionTexture = binding, EmissiveFactor = new Vector3(.25f),
+            EmissiveStrength = 2, SpecularColorFactor = new Vector3(.5f)
+        };
+        var equation = new SceneBlendEquation(new SceneBlendTerm(Vector4.Zero, Vector4.One, SceneBlendInput.DestinationColor),
+            SceneBlendTerm.Zero, clamp: false);
+        var layer = new SceneTextureLayer(SceneTextureLayerRole.BaseColor, binding, SceneTextureSwizzle.Identity,
+            equation, equation, Vector4.One, Vector4.One);
+        var replace = new SceneBlendEquation(SceneBlendTerm.One, SceneBlendTerm.Zero);
+        var state = new SceneRenderState(new SceneBlendState(replace, replace, enabled: false),
+            new SceneAlphaTest(SceneCompareFunction.GreaterEqual, .25), cull: SceneCullMode.None,
+            frontFace: SceneFaceWinding.CounterClockwise);
+        return SceneMaterial.FromSource("animated UV", new SceneMaterialSource(Vector4.One, false,
+            SceneLightingModel.MetallicRoughness, [layer], specularColor: new Vector3(.5f),
+            emissiveColor: new Vector3(.25f), emissiveMultiplier: 2, indexOfRefraction: 1.33f), state);
+    }
+
+    /// <summary>Supplies a complete independent GLB frame while allowing tests to isolate legacy decorations from matrix restoration.</summary>
+    /// <returns>A fixture retaining its original buffers with legacy matrix declarations removed.</returns>
+    private static AweGlbMatrixFixture LegacyDecorationFixture()
+    {
+        var fixture = new AweGlbMatrixFixture();
+        fixture.Root.Remove("extras");
+        return fixture;
+    }
+
     /// <summary>Legacy effects become typed presentation while original viewer/export bytes and duplicate placement identities survive.</summary>
     /// <param name="throughFileBuilder">Whether preparation enters through the production file reader or its direct GLB seam.</param>
     [Theory]

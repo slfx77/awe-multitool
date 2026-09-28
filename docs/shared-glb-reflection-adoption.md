@@ -1,5 +1,32 @@
 # Shared GLB reflection adoption
 
+## Current follow-up
+
+September 28, 2026. Tested AWE runtime `71040de` pins canonical Shared
+`a1103ec21a29f7b32ddac1c00a7c56de7979758d`. Repeated long GLB billboard evidence
+uses a version-two exact-text reference table, and Blender omits reflection-only
+normal losses for proven positive rigid instances. Both writers use the Core
+transform-orientation proof; unsupported curve/deformation/facing cases remain
+explicit. No Blender package version, application CLI contract, game reader or
+GUI implementation changes. AWE has no parser of the changed GLB carrier.
+
+Locked portable Release and **82/82 selected export/CLI checks** pass with no
+skips; 37 existing upstream/test warnings remain. Locked Windows Release has
+**zero warnings/errors**. The rebuilt app opens the five-record archive and
+renders native `own.grn`, with zero export checks selected. PID11596 closed
+normally; rebuilt PID43552 remains open in Assets. Seven payload hashes and the
+interaction result are recorded in canonical Shared
+`TestOutput/archive-waveform-20260914/ReflectionEvidenceAwe*`.
+
+Shared's separate checks pass: Media 46, Core 12 and Blender 91. The synthetic
+200-node billboard carrier shrinks from 896,730 to 70,120 UTF-8 bytes without
+changing evidence or source-node identities. This is storage/export evidence,
+not BMT corpus or rendered-reflection parity. The corresponding Shared document
+is `docs/reflection-and-billboard-evidence.md`; it documents reference resolution
+and conservative qualification limits. Other application pins remain unchanged.
+
+## Previous winding-lowering checkpoint
+
 September 28, 2026. AWE runtime `d105ecc` pins canonical Shared
 `6d0b57a693a6d437a00ac0821998bdf16c786a48` through its recorded submodule.
 Shared owns the actual exporter implementation; no submodule source was edited.

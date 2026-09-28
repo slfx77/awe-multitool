@@ -109,7 +109,8 @@ public sealed class AseRgba16DdsConversionTests
             var row = Assert.Single(item.GetProperty("fidelity").GetProperty("rows").EnumerateArray(),
                 candidate => candidate.GetProperty("reasonCode").GetString() == "image.unsupported");
             Assert.Equal("Image", row.GetProperty("target").GetProperty("kind").GetString());
-            Assert.Equal("Unsupported", row.GetProperty("outcome").GetString());
+            Assert.Equal("Degraded", row.GetProperty("outcome").GetString());
+            Assert.Equal(JsonValueKind.Null, row.GetProperty("bounds").ValueKind);
         }
         await fixture.AssertUnchangedAsync(token);
     }

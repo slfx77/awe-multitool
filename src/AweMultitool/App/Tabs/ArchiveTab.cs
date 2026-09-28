@@ -25,12 +25,13 @@ using Slfx77.Multitool.Core.Operations;
 namespace AweMultitool;
 
 /// <summary>Browses exact archive records and loose files with retained selection, shared previews and captured exports.</summary>
-public sealed class ArchiveTab : UserControl, IAsyncDisposable
+public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
 {
     private const long MaximumPreviewImageBytes = 64L * 1024 * 1024;
     private const long MaximumPreviewPixels = 16L * 1024 * 1024;
     private const int MaximumPreviewImageFrames = 256;
     private const long MaximumPreviewDecodedFrameBytes = 256L * 1024 * 1024;
+    private const long MaximumPreviewModelBytes = 256L * 1024 * 1024;
     private readonly BrowserFilterController<ArchiveGalleryItem> _filter =
         new(static item => new[] { item.Entry.OriginalPath, item.Entry.Reference.Path, item.Entry.ExportPath,
             item.Entry.OmtEntry?.Type ?? string.Empty, item.Entry.OmtEntry?.Id.ToString(CultureInfo.InvariantCulture) ?? string.Empty });
@@ -195,6 +196,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         Grid.SetRow(_playback, 2); _preview.Children.Add(_playback);
         Grid.SetRow(_image, 3); _preview.Children.Add(_image);
         Grid.SetRow(_contents, 3); _preview.Children.Add(_contents);
+        Grid.SetRow(_nativeModelHost, 3); _preview.Children.Add(_nativeModelHost);
         Grid.SetRow(_preview, 1); right.Children.Add(_preview);
         right.Margin = new Thickness(12);
         _browserWorkspace.PreviewContent = right;
@@ -221,6 +223,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         Grid.SetRow(footer, 3); root.Children.Add(footer);
         Content = root;
         _catalogActivity = new PresentationActivity(this, SuspendCatalogDiscovery, EnsureFolderCatalog);
+        _modelActivity = new PresentationActivity(_nativeModelHost, OnModelPresentationInactive, OnModelPresentationActive);
     }
 
     /// <summary>Binds retained presentation to its existing window source, localization and workflow preference owners.</summary>
@@ -649,7 +652,11 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                     Track(_contents.ClearAsync());
                 }
                 try { ClearImagePreview(); }
-                finally { UiText.SetValue(_previewStatus, TextBlock.TextProperty, string.Empty); }
+                finally
+                {
+                    try { ClearModelPreview(); }
+                    finally { UiText.SetValue(_previewStatus, TextBlock.TextProperty, string.Empty); }
+                }
             }
         }
     }
@@ -781,7 +788,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Prepares a bounded image or Windows-first media input under the shared session and original source lease.</summary>
+    /// <summary>Prepares an image, model or Windows-first media input under the shared session and original source lease.</summary>
     /// <param name="entry">The exact focused archive record; checks remain independent from preview.</param>
     private async Task PreviewAsync(ArchiveCatalogEntry entry)
     {
@@ -826,17 +833,27 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
             }
             if (!entry.CanRead)
             { UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.PreviewLimit"); return; }
+            if (entry.Length > MaximumPreviewModelBytes &&
+                Path.GetExtension(entry.OriginalPath).Equals(".glb", StringComparison.OrdinalIgnoreCase))
+            { UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.ModelByteLimit"); return; }
             UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.Loading");
             materialized = await ArchiveEntryMaterialization.CreateAsync(source, entry.Reference, token);
             var preparedPath = materialized.FilePath;
             var result = await AweOperations.PrepareArchivePreviewAsync(
                 new ArchivePreviewRequest(preparedPath, MaximumPreviewPixels, PrepareMediaAsync,
                     maximumImageBytes: MaximumPreviewImageBytes, maximumImageFrames: MaximumPreviewImageFrames,
-                    maximumDecodedFrameBytes: MaximumPreviewDecodedFrameBytes), token);
+                    maximumDecodedFrameBytes: MaximumPreviewDecodedFrameBytes,
+                    displayName: Path.GetFileName(entry.OriginalPath),
+                    sourceIdentity: System.Text.Json.JsonSerializer.Serialize(entry.Reference),
+                    maximumModelBytes: MaximumPreviewModelBytes), token);
             token.ThrowIfCancellationRequested();
             if (_disposed || version != _previewVersion || !ReferenceEquals(selection, _selection) ||
                 !_workspace!.Session.IsCurrent(snapshot)) return;
-            if (result.MediaMetadata is { } inspectedMetadata)
+            if (result.Model is { } model)
+            {
+                await ShowModelPreviewAsync(model, entry, snapshot, version, token);
+            }
+            else if (result.MediaMetadata is { } inspectedMetadata)
             {
                 // WAVE inspection intentionally keeps its existing reader and independent waveform factory.
                 // Other media has already prepared the actual owning input through the inspector callback.
@@ -898,6 +915,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         {
             if (!_disposed && version == _previewVersion)
             {
+                ClearModelPreview();
                 _contentEntry = null;
                 UiText.SetValue(_previewStatus, TextBlock.TextProperty, ex.Message);
             }
@@ -1039,7 +1057,11 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                 var retired = _retiredImageInputs.ToArray();
                 await Task.WhenAll(retired.Select(RetireImageInputAsync));
             }
-            finally { await _contents.DisposeAsync(); }
+            finally
+            {
+                try { await _contents.DisposeAsync(); }
+                finally { await DisposeModelPreviewAsync(); }
+            }
         }
     }
 
@@ -1049,6 +1071,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         if (_disposed) return;
         _disposed = true;
         _catalogActivity.Dispose();
+        _modelActivity.Dispose();
         SuspendCatalogDiscovery();
         _toolbar.SearchChanged -= OnSearchChanged;
         _toolbar.SettingsFailed -= OnViewSettingsFailed;
@@ -1082,6 +1105,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         {
             var mediaDisposal = _media.DisposeAsync();
             var contentDisposal = _contents.DisposeAsync();
+            var modelDisposal = DisposeModelPreviewAsync();
             try
             {
                 if (_exportPicker == ArchiveExportPickerState.Choosing)
@@ -1095,7 +1119,11 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                 try
                 {
                     try { await mediaDisposal; }
-                    finally { await contentDisposal; }
+                    finally
+                    {
+                        try { await contentDisposal; }
+                        finally { await modelDisposal; }
+                    }
                 }
                 finally
                 {

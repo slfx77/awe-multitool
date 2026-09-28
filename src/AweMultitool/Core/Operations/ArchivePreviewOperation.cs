@@ -1,14 +1,16 @@
 using AweMultitool.Core.Formats.Audio;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
+using AweMultitool.Core.Formats.Mesh.Conversion;
 using System.Runtime.InteropServices;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Images;
+using Slfx77.Multitool.Media.Models.Import;
 
 namespace AweMultitool.Core.Operations;
 
-/// <summary>Prepares a materialized archive entry through existing image/WAVE readers and optional native media admission.</summary>
+/// <summary>Prepares a materialized archive entry through existing GLB/image/WAVE readers and optional native media admission.</summary>
 /// <remarks>The caller retains the immutable prepared file. Metadata cursors close before completion;
 /// optional waveform readers open independently and remain owned by their consumers.</remarks>
 internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePreviewRequest, ArchivePreviewResult>
@@ -16,10 +18,10 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
     /// <summary>Inspects the prepared file and decodes admitted image pixels away from the caller's thread.</summary>
     /// <param name="request">The borrowed immutable file and caller-selected pixel limit.</param>
     /// <param name="cancellationToken">Cancels file inspection, canvas/DDS reads, selected image-frame decoding and publication.</param>
-    /// <returns>Decoded pixels or admitted track metadata, with an optional independent WAVE waveform factory.</returns>
+    /// <returns>An owned GLB preparation, decoded pixels or admitted track metadata with an optional WAVE waveform factory.</returns>
     /// <exception cref="ArgumentNullException">The request is null.</exception>
     /// <exception cref="IOException">The prepared file cannot be read.</exception>
-    /// <exception cref="InvalidDataException">The sniffed WAVE lacks readable required metadata.</exception>
+    /// <exception cref="InvalidDataException">The GLB is malformed or over budget, or WAVE metadata is unreadable.</exception>
     /// <exception cref="LocalizedPreviewException">The image is unsupported or exceeds the caller's pixel limit or bounded canvas storage policy.</exception>
     /// <exception cref="OperationCanceledException">The preview lifetime was canceled.</exception>
     public Task<ArchivePreviewResult> ExecuteAsync(
@@ -29,7 +31,7 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
         return Task.Run(() => PrepareAsync(request, cancellationToken), cancellationToken);
     }
 
-    /// <summary>Sniffs prepared bytes and uses shared bounded image decoding with AWE canvas/DDS adapters.</summary>
+    /// <summary>Sniffs prepared bytes and uses the existing bounded model, image and media preparation paths.</summary>
     /// <param name="request">The immutable file borrowed throughout inspection and decoding.</param>
     /// <param name="token">The preview lifetime, checked throughout metadata reads, image decoding and publication.</param>
     /// <returns>A preview result without transferring or changing ownership of the prepared file.</returns>
@@ -45,6 +47,20 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
             throw new NotSupportedException("This preview does not expose authored DDS mip levels.");
         if (request.FrameIndex != 0 && (DdsFile.IsDds(header) || OmCvDecoder.IsCanvas(header) || WaveFile.IsWave(header)))
             throw new NotSupportedException("This preview does not expose ordinary image frames.");
+        if (header.AsSpan(0, 4).SequenceEqual("glTF"u8))
+        {
+            if (request.FrameIndex != 0)
+                throw new NotSupportedException("This model preview does not expose ordinary image frames.");
+            using var modelStream = File.OpenRead(preparedPath);
+            var maximumBytes = Math.Min(request.MaximumModelBytes, new SceneGlbImportLimits().MaximumInputBytes);
+            if (modelStream.Length > maximumBytes)
+                throw new InvalidDataException("GLB preview exceeds its encoded byte limit.");
+            var bytes = new byte[checked((int)modelStream.Length)];
+            await modelStream.ReadExactlyAsync(bytes, token).ConfigureAwait(false);
+            var model = ModelPreviewPreparation.FromGlb(bytes, request.DisplayName, request.SourceIdentity, token);
+            token.ThrowIfCancellationRequested();
+            return new ArchivePreviewResult(false, null, null) { Model = model };
+        }
         if (WaveFile.IsWave(header))
         {
             WaveFile wave;

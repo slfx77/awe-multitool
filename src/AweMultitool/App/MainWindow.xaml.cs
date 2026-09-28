@@ -115,7 +115,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
         _lifetime = new Slfx77.Multitool.WinUI.Shell.WindowLifetime(this, ApplicationFrame,
             DisposeCoreAsync, static exception => System.Diagnostics.Trace.TraceError("Window cleanup failed: {0}", exception),
-            () => ModelsTabContent.NativeResourcesRetired && LevelsTabContent.NativeResourcesRetired && _nativeGraphics is null);
+            () => ModelsTabContent.NativeResourcesRetired && LevelsTabContent.NativeResourcesRetired &&
+                ArchiveTabContent.NativeResourcesRetired && _nativeGraphics is null);
         WindowRoot.Loaded += OnLoaded;
     }
 
@@ -343,6 +344,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         _nativeGraphics = new Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics();
         ModelsTabContent.EnableNativePreview(_nativeGraphics, parity?.LevelOptions is null ? _parityTrace : null);
         LevelsTabContent.EnableNativePreview(_nativeGraphics, parity?.LevelOptions is not null ? _parityTrace : null);
+        ArchiveTabContent.EnableNativePreview(_nativeGraphics);
     }
 
     /// <summary>Mounts shared Explore destinations once in native left navigation and retains every preview control.</summary>
@@ -680,7 +682,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         await ReleaseAsync(ScenesTabContent, failures);
         await ReleaseAsync(Gen4TabContent, failures);
         await ReleaseAsync(ModelsTabContent, failures);
-        if (ModelsTabContent.NativeResourcesRetired && LevelsTabContent.NativeResourcesRetired)
+        if (ModelsTabContent.NativeResourcesRetired && LevelsTabContent.NativeResourcesRetired &&
+            ArchiveTabContent.NativeResourcesRetired)
         {
             try
             {

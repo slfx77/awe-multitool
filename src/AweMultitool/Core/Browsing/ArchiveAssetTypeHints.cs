@@ -52,7 +52,7 @@ public static class ArchiveAssetTypeHints
             ".DDS" => "Texture",
             ".BMP" or ".PNG" or ".JPG" or ".JPEG" or ".GIF" or ".TIF" or ".TIFF" or
                 ".TGA" or ".WEBP" or ".PBM" or ".PGM" or ".PPM" or ".QOI" or ".SBG" or ".SBA" => "Image",
-            ".ASE" => "Model",
+            ".ASE" or ".GLB" => "Model",
             ".CAB" or ".ZIP" or ".OMT" => "Archive",
             ".TXT" or ".INI" or ".CFG" or ".JSON" or ".XML" or ".CSV" or ".LOG" => "Text",
             _ => "Other"

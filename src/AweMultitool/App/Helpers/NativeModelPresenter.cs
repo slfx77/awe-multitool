@@ -71,11 +71,11 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <summary>Feeds a retained shared scene into native presentation with model camera defaults.</summary>
     /// <param name="scene">The complete directly prepared or imported shared scene.</param>
     /// <param name="snapshot">The existing browser source, or null for an independent file.</param>
-    /// <param name="captureCommand">The exact source recipe for copied native state replay.</param>
+    /// <param name="captureCommand">The exact source recipe, or null when native state has no replayable source command.</param>
     /// <param name="cancellationToken">Source and selected-row lifetime.</param>
     /// <returns>Whether native binding succeeded; ImportedUnsupportedReason distinguishes capability rejection from resource failure.</returns>
     internal Task<bool> TryShowAsync(ModelDocument scene, BrowserSnapshot? snapshot,
-        NativeCaptureCommand captureCommand, CancellationToken cancellationToken)
+        NativeCaptureCommand? captureCommand, CancellationToken cancellationToken)
         => TryShowAsync(scene, snapshot, false, null, null, captureCommand, null, cancellationToken);
 
     /// <summary>Admits a shared scene with the same camera, map and source lifetime used by assembled levels.</summary>
@@ -84,13 +84,13 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <param name="preserveCamera">Whether this same source's recomposition retains its camera.</param>
     /// <param name="eyeHeight">Optional world-space walk height; null retains model defaults.</param>
     /// <param name="retainedCamera">The camera captured before canceling the previous preparation.</param>
-    /// <param name="captureCommand">The exact source and occurrence recipe for capture replay.</param>
+    /// <param name="captureCommand">The exact source and occurrence recipe, or null to omit capture replay.</param>
     /// <param name="mapCoordinates">Optional world coordinates used by the overview and scene variants.</param>
     /// <param name="cancellationToken">The selection and source lifetime.</param>
     /// <returns>Whether binding succeeded; capability rejection remains distinct from a resource failure.</returns>
     internal Task<bool> TryShowAsync(ModelDocument scene, BrowserSnapshot? snapshot,
         bool preserveCamera, float? eyeHeight, NativeSceneCameraState? retainedCamera,
-        NativeCaptureCommand captureCommand, MapCoordinateSpace? mapCoordinates, CancellationToken cancellationToken)
+        NativeCaptureCommand? captureCommand, MapCoordinateSpace? mapCoordinates, CancellationToken cancellationToken)
         => TryShowAsync(scene, snapshot, preserveCamera, eyeHeight, retainedCamera, captureCommand,
             mapCoordinates, null, cancellationToken);
 
@@ -100,7 +100,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <param name="preserveCamera">Whether recomposition of the same source retains its camera.</param>
     /// <param name="eyeHeight">Optional world-space walk height; null retains model defaults.</param>
     /// <param name="retainedCamera">The camera captured before canceling the previous preparation.</param>
-    /// <param name="captureCommand">The exact source and occurrence recipe for capture replay.</param>
+    /// <param name="captureCommand">The exact source and occurrence recipe, or null to omit capture replay.</param>
     /// <param name="mapCoordinates">Optional world coordinates retained across scene selection.</param>
     /// <param name="animationTimeline">The immutable policy for this exact document, or null for existing single-clip controls.</param>
     /// <param name="cancellationToken">The selection and source lifetime.</param>
@@ -108,7 +108,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <exception cref="ArgumentException">The timeline belongs to another document.</exception>
     internal Task<bool> TryShowAsync(ModelDocument scene, BrowserSnapshot? snapshot,
         bool preserveCamera, float? eyeHeight, NativeSceneCameraState? retainedCamera,
-        NativeCaptureCommand captureCommand, MapCoordinateSpace? mapCoordinates,
+        NativeCaptureCommand? captureCommand, MapCoordinateSpace? mapCoordinates,
         SceneAnimationTimeline? animationTimeline, CancellationToken cancellationToken) =>
         TryShowAsync(scene, snapshot, preserveCamera, eyeHeight, retainedCamera, captureCommand,
             mapCoordinates, animationTimeline, null, cancellationToken);
@@ -116,7 +116,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <summary>Retains exact composed placement mappings for navigation to original source node records.</summary>
     /// <param name="scene">The prepared immutable document.</param><param name="snapshot">Its retained browser source.</param>
     /// <param name="preserveCamera">Whether recomposition retains the camera.</param><param name="eyeHeight">Optional walk height.</param>
-    /// <param name="retainedCamera">Previously captured camera.</param><param name="captureCommand">Exact capture recipe.</param>
+    /// <param name="retainedCamera">Previously captured camera.</param><param name="captureCommand">Exact capture recipe, or null when unavailable.</param>
     /// <param name="mapCoordinates">Optional world coordinates.</param><param name="animationTimeline">This document's clock policy.</param>
     /// <param name="composition">Original placement mappings for this exact document, or null for an uncomposed source.</param>
     /// <param name="cancellationToken">The source and selection lifetime retained by inspection.</param>
@@ -124,7 +124,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <exception cref="ArgumentException">A timeline or composition belongs to another document.</exception>
     internal Task<bool> TryShowAsync(ModelDocument scene, BrowserSnapshot? snapshot,
         bool preserveCamera, float? eyeHeight, NativeSceneCameraState? retainedCamera,
-        NativeCaptureCommand captureCommand, MapCoordinateSpace? mapCoordinates,
+        NativeCaptureCommand? captureCommand, MapCoordinateSpace? mapCoordinates,
         SceneAnimationTimeline? animationTimeline, ModelCompositionResult? composition, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scene);
@@ -264,14 +264,14 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <param name="scene">The complete directly prepared or imported document.</param>
     /// <param name="sceneIndex">The requested scene ordinal; duplicate labels do not affect selection.</param>
     /// <param name="snapshot">The existing borrowed browser snapshot retained by shared native input.</param>
-    /// <param name="captureCommand">The immutable original source recipe used with the selected capture state.</param>
+    /// <param name="captureCommand">The immutable source recipe, or null when command replay is unavailable.</param>
     /// <param name="mapCoordinates">Optional world coordinates retained across authored scene selection.</param>
     /// <param name="animationTimeline">The exact document's independent timing policy, or null for existing single-clip presentation.</param>
     /// <param name="cancellationToken">Shared preparation and source lifetime.</param>
     /// <returns>The selected scene's bounds, source identity, capture recipe and repeatable admission callback.</returns>
     /// <exception cref="NotSupportedException">The requested roots or materials cannot be rendered faithfully.</exception>
     private async Task<NativeScenePresentation> PrepareSharedSceneAsync(ModelDocument scene, int sceneIndex,
-        BrowserSnapshot? snapshot, NativeCaptureCommand captureCommand, MapCoordinateSpace? mapCoordinates,
+        BrowserSnapshot? snapshot, NativeCaptureCommand? captureCommand, MapCoordinateSpace? mapCoordinates,
         SceneAnimationTimeline? animationTimeline, CancellationToken cancellationToken)
     {
         var bounds = await Task.Run(() =>
@@ -292,7 +292,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         return new NativeScenePresentation(scene, bounds, scene, NativeModelPreviewAdmission.Frame, sceneIndex)
         {
             ResolveVisualWalls = true,
-            CreateCaptureCommand = captureCommand.Format,
+            CreateCaptureCommand = captureCommand is null ? null : captureCommand.Format,
             MapCoordinates = mapCoordinates,
             AnimationTimeline = animationTimeline,
             PrepareSceneAsync = (index, token) => PrepareSharedSceneAsync(scene, index, snapshot, captureCommand,

@@ -1,10 +1,11 @@
 using AweMultitool.Core.Formats.Canvas;
+using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Core.Operations;
 
-/// <summary>Returns decoded image pixels or admitted media metadata with an optional independent WAVE waveform factory.</summary>
+/// <summary>Returns an owned model, decoded image pixels or admitted media metadata with an optional WAVE waveform factory.</summary>
 /// <param name="Wave">Whether the prepared file was admitted for native WAVE playback.</param>
 /// <param name="Image">The decoded image pixels, or null for WAVE playback.</param>
 /// <param name="Waveform">A factory over the borrowed immutable file, or null when waveform decoding is unavailable.</param>
@@ -17,6 +18,9 @@ internal sealed record ArchivePreviewResult(
     Func<CancellationToken, ValueTask<IAudioSource>>? Waveform,
     MediaFileMetadata? MediaMetadata = null)
 {
+    /// <summary>Gets a source-independent GLB preparation with exact inspection identity or an explicit unsupported-feature reason.</summary>
+    internal ModelPreviewPreparation? Model { get; init; }
+
     /// <summary>Gets the actual authored DDS level represented by Image, or zero for ordinary previews.</summary>
     internal int Level { get; init; }
 

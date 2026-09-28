@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Mesh.Ase;
@@ -147,7 +146,7 @@ internal static class ModelPreviewBuilder
                     request.AnimationPath, content, cancellationToken) ?? new ModelPreviewPreparation(null, 1);
             case ModelSource.Glb:
                 var sourceGlb = GlbSourceRead.Read(path, request.PrepareNativeGlb, content, cancellationToken);
-                ValidateGlb(sourceGlb, path);
+                GlbSourceRead.ValidateHeader(sourceGlb, sourceGlb.Length, path);
                 cancellationToken.ThrowIfCancellationRequested();
                 return request.PrepareNativeGlb
                     ? ModelPreviewPreparation.FromGlb(sourceGlb, request.DisplayName, path, cancellationToken)
@@ -171,17 +170,4 @@ internal static class ModelPreviewBuilder
         return source.Entries[ordinal];
     }
 
-    /// <summary>Checks the existing glTF 2 binary header contract before retaining original bytes.</summary>
-    /// <param name="data">Complete source bytes, without rewriting chunks or padding.</param>
-    /// <param name="path">The source path used only to identify a rejected file.</param>
-    /// <exception cref="InvalidDataException">The header, version or declared length is invalid.</exception>
-    private static void ValidateGlb(byte[] data, string path)
-    {
-        const uint Magic = 0x46546c67;
-        if (data.Length < 12 ||
-            BinaryPrimitives.ReadUInt32LittleEndian(data) != Magic ||
-            BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4)) != 2 ||
-            BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(8)) != data.Length)
-            throw new InvalidDataException($"{Path.GetFileName(path)} is not a valid glTF 2 binary.");
-    }
 }

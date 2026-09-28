@@ -1,3 +1,4 @@
+using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.Core.Browsing;
@@ -141,7 +142,8 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         Detach(SummaryDetails.Dispose);
         try
         {
-            var drain = Task.WhenAll(_pending.Append(exportRetirement).Append(toolbarRetirement));
+            var drain = Task.WhenAll(_pending.Append(exportRetirement).Append(toolbarRetirement)
+                .Append(_scanJob.DisposeAsync().AsTask()).Append(_renderJob.DisposeAsync().AsTask()));
             await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
             if (drain.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
             else if (drain.IsCanceled) failures.Add(new TaskCanceledException(drain));

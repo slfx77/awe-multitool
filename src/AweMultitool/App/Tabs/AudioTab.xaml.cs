@@ -1,3 +1,4 @@
+using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.WinUI.Browsing;
 using System.Collections.Specialized;
 using Slfx77.Multitool.Core.Settings;
@@ -211,7 +212,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             Detach(Workspace.Dispose);
             foreach (var group in _all) Detach(() => group.RecoveryCancellation?.Cancel());
             Detach(() => _folder?.Dispose());
-            Detach(_scanJob.Dispose);
+            Retire(_scanJob.DisposeAsync);
         }
         catch (Exception failure) { failures.Add(failure); }
 

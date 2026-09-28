@@ -1,3 +1,4 @@
+using Slfx77.Multitool.Core.Concurrency;
 using System.Globalization;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Layout;
@@ -1053,7 +1054,7 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
                 if (_exportPicker == ArchiveExportPickerState.Choosing)
                     _exportPicker = ArchiveExportPickerState.Canceled;
                 var exportDisposal = _exportJobs?.DisposeAsync() ?? ValueTask.CompletedTask;
-                try { await Task.WhenAll(_pending.Append(_thumbnailRetirement)); }
+                try { await Task.WhenAll(_pending.Append(_thumbnailRetirement).Append(_imageMipJob.DisposeAsync().AsTask())); }
                 finally { await exportDisposal; }
             }
             finally

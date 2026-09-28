@@ -1,3 +1,4 @@
+using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
@@ -41,7 +42,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     private readonly BrowserFilterController<CanvasGalleryItem> _filter =
         new(item => CanvasBrowserFilter.SearchFields(item.Reference, item.DisplayName));
     private readonly ReadOnlyObservableCollection<CanvasGalleryItem> _gallery;
-    private readonly LatestOnlyJob _previewJob = new();
+    private readonly LatestOnlyJob _previewJob = new(maximumConcurrency: 1);
 
     private readonly ObservableCollection<ListRow> _sources = [];
 
@@ -68,6 +69,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     private Task? _viewModeDisposal;
     private Task? _exportDisposal;
     private Task? _containerDisposal;
+    private Task? _previewDisposal;
     private Task _sourceRetirement = Task.CompletedTask;
     private long _containerStatusRevision;
     private int _displayedMipLevel;
@@ -155,6 +157,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         _viewModeDisposal = Task.WhenAll(StartRetirement(SearchToolbar.DisposeAsync),
             StartRetirement(ThumbnailCacheActions.DisposeAsync));
         _containerDisposal = StartRetirement(_containerJob.DisposeAsync);
+        _previewDisposal = StartRetirement(_previewJob.DisposeAsync);
         Loaded -= OnLoaded;
         Workspace.Dispose();
         Gallery.SelectionChanged -= Gallery_SelectionChanged;
@@ -162,7 +165,6 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         TextureGallery.ThumbnailRequested -= OnThumbnailRequested;
         if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
         _folder?.Dispose();
-        _previewJob.Dispose();
         try { _thumbnails?.Dispose(); }
         finally { RetireSource(); }
         _filter.Dispose();
@@ -180,7 +182,8 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         // Also retire the source if an unrelated synchronous control cleanup failed first.
         RetireSource();
         var retirement = Task.WhenAll(_viewModeDisposal ?? Task.CompletedTask, _exportDisposal ?? Task.CompletedTask,
-            _containerDisposal ?? Task.CompletedTask, _sourceRetirement, Preview.ChannelUpdate);
+            _containerDisposal ?? Task.CompletedTask,
+            _previewDisposal ?? StartRetirement(_previewJob.DisposeAsync), _sourceRetirement, Preview.ChannelUpdate);
         await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (retirement.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
         try { SearchToolbar.SettingsFailed -= OnViewSettingsFailed; }
@@ -605,19 +608,40 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
                 return;
             }
 
-            await using var lease = _folder?.AcquireCurrent();
-            if (lease is null || lease.Snapshot.CancellationToken != _sourceCancellation) return;
-            var snapshot = lease.Snapshot;
+            var sourceCancellation = _sourceCancellation;
             Preview.SetLoading(true);
-            await _previewJob.RunAsync(
-                token => TexturePreviewPreparation.Read(source, reference, 0, token),
-                result => ShowPreview(reference, result, snapshot, preserveViewport: false), snapshot.CancellationToken);
+            await _previewJob.RunOnContextAsync(
+                token => PreparePreviewAsync(source, reference, 0, sourceCancellation, token),
+                result => ShowPreview(reference, result.Preview, result.Snapshot, preserveViewport: false),
+                sourceCancellation);
         }
         catch (Exception ex)
         {
+            if (_disposed || !ReferenceEquals(_previewItem, focused)) return;
             Preview.SetLoading(false);
             status.ReportFailure(nameof(TexturesTab), ex);
         }
+    }
+
+    /// <summary>Acquires a source only after bounded preparation admission and releases it before the job signals completion.</summary>
+    /// <param name="source">The texture adapter captured with this selection.</param>
+    /// <param name="reference">The immutable occurrence to decode.</param>
+    /// <param name="level">The requested authored mip, or zero for an ordinary image.</param>
+    /// <param name="sourceCancellation">The source generation that owns the adapter and selection.</param>
+    /// <param name="cancellationToken">The scheduler's linked selection and shutdown lifetime.</param>
+    /// <returns>Independent pixels and their source identity after all read and lease cleanup finishes.</returns>
+    /// <exception cref="OperationCanceledException">The source retired or preparation was superseded.</exception>
+    private async Task<(TexturePreviewPreparation Preview, BrowserSnapshot Snapshot)> PreparePreviewAsync(
+        ITextureSource source, CanvasRef reference, int level, CancellationToken sourceCancellation,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await using var lease = _folder?.AcquireCurrent();
+        if (lease is null || lease.Snapshot.CancellationToken != sourceCancellation)
+            throw new OperationCanceledException(cancellationToken);
+        var result = await Task.Run(() => TexturePreviewPreparation.Read(source, reference, level, cancellationToken),
+            cancellationToken);
+        return (result, lease.Snapshot);
     }
 
     /// <summary>Publishes actual selected-level pixels while retaining full-resolution export semantics.</summary>
@@ -654,18 +678,18 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         BrowserSnapshot? snapshot = null;
         try
         {
-            await using var lease = _folder?.AcquireCurrent();
-            if (lease is null || lease.Snapshot.CancellationToken != _sourceCancellation) return;
-            var currentSnapshot = lease.Snapshot;
-            snapshot = currentSnapshot;
+            var sourceCancellation = _sourceCancellation;
             Preview.SetLoading(true);
-            await _previewJob.RunAsync(
-                token => TexturePreviewPreparation.Read(source, reference, level, token),
-                result =>
+            await _previewJob.RunOnContextAsync(async token =>
+                {
+                    var result = await PreparePreviewAsync(source, reference, level, sourceCancellation, token);
+                    snapshot = result.Snapshot;
+                    return result;
+                }, result =>
                 {
                     if (revision == _previewMipRevision && Preview.SelectedMipLevel == level)
-                        ShowPreview(reference, result, currentSnapshot, preserveViewport: true);
-                }, currentSnapshot.CancellationToken);
+                        ShowPreview(reference, result.Preview, result.Snapshot, preserveViewport: true);
+                }, sourceCancellation);
         }
         catch (Exception error)
         {

@@ -1,3 +1,4 @@
+using Slfx77.Multitool.Core.Concurrency;
 using System.Buffers.Binary;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Operations;

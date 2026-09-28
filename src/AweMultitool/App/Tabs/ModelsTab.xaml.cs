@@ -24,6 +24,7 @@ using Slfx77.Multitool.Core.Models.Export;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Browsing;
@@ -124,6 +125,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private Func<Task>? _resumeBrowserPreview;
     private long _browserFallbackSerial;
     private bool _browserFallbackLoading;
+    private ModelEntry? _presentedEntry;
+    private BrowserSnapshot? _presentedSnapshot;
+    private bool _presentedNatively;
+    private NativeSceneCameraState? _recompositionCamera;
+    private long _browserCameraRevision;
+    private bool _browserCameraAvailable;
     private readonly List<Exception> _previewDiagnosticFailures = [];
 
     /// <summary>Creates one shared hierarchy projection and binds the retained list/gallery to it.</summary>
@@ -329,6 +336,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         {
             ++_browserFallbackSerial;
             _browserFallbackLoading = false;
+            ++_browserCameraRevision;
+            _browserCameraAvailable = false;
             var owner = Volatile.Read(ref _previewCts);
             ObserveDeferredPreview(TrackPreview(_ => ModelViewer.ClearAsync()), owner);
         }
@@ -375,6 +384,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _folder?.Dispose();
         _scanJob.Dispose();
         CancelPreview();
+        ResetPresentedCamera();
         List<Exception> failures = [];
         Task cacheRetirement;
         try { cacheRetirement = ThumbnailCacheActions.DisposeAsync().AsTask(); }
@@ -383,6 +393,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         try { exportRetirement = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
         catch (Exception exception) { failures.Add(exception); exportRetirement = Task.CompletedTask; }
         try { await exportRetirement; }
+        catch (Exception exception) { failures.Add(exception); }
+        try { await _scanJob.DisposeAsync(); }
         catch (Exception exception) { failures.Add(exception); }
         try { await thumbnailRetirement; }
         catch (Exception exception) { failures.Add(exception); }
@@ -638,10 +650,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>
-    ///     Invalidates selection-derived output synchronously; clearing the browser and native viewers is
-    ///     asynchronous. Callers may therefore yield without leaving the previous model exportable.
+    ///     Invalidates selection-derived output synchronously before optionally clearing both viewers.
+    ///     Same-model recomposition keeps the presented view without leaving its old export available.
     /// </summary>
-    private Task ClearPreviewAndExportAsync()
+    /// <param name="preserveCamera">Keeps a previously admitted same-model view while its replacement is prepared.</param>
+    /// <returns>Viewer retirement, or completed work when only prepared output is invalidated.</returns>
+    private Task ClearPreviewAndExportAsync(bool preserveCamera = false)
     {
         _lastPreparation = null;
         _lastDetailsRequest = null;
@@ -656,9 +670,36 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ModelViewer.SetLoading(false);
         ModelViewer.SetError(null);
         ModelViewer.SetInfo("");
+        if (preserveCamera) return Task.CompletedTask;
+        ResetPresentedCamera();
         NativeModelHost.Visibility = Visibility.Collapsed;
         ModelViewer.Visibility = Visibility.Visible;
         return Task.WhenAll(ModelViewer.ClearAsync(), _nativePresenter?.ClearAsync() ?? Task.CompletedTask);
+    }
+
+    /// <summary>Retires camera identity whenever the source or model is cleared, without retaining a source lease.</summary>
+    private void ResetPresentedCamera()
+    {
+        _presentedEntry = null;
+        _presentedSnapshot = null;
+        _presentedNatively = false;
+        _recompositionCamera = null;
+        ++_browserCameraRevision;
+        _browserCameraAvailable = false;
+    }
+
+    /// <summary>Records a successfully adopted model so only recompositions of its exact source may retain the view.</summary>
+    /// <param name="entry">The current model occurrence, independent of checked export selection.</param>
+    /// <param name="snapshot">The exact source generation, or null for an independently opened model.</param>
+    /// <param name="native">Whether the native presenter owns the newly adopted view.</param>
+    private void RememberPresentedCamera(ModelEntry entry, BrowserSnapshot? snapshot, bool native)
+    {
+        _presentedEntry = entry;
+        _presentedSnapshot = snapshot;
+        _presentedNatively = native;
+        _recompositionCamera = native ? _nativePresenter?.CaptureCameraState() : null;
+        _browserCameraAvailable = !native;
+        if (native) ++_browserCameraRevision;
     }
 
     private static ModelScanResult Scan(string openedRoot, CancellationToken cancellationToken)
@@ -1041,7 +1082,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         {
             if (!_updatingAnimations && !_selectingModelSource && !_disposed)
             {
-                var preview = ShowSelectedAsync();
+                var preview = ShowSelectedAsync(preserveCamera: true);
                 status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
                 await preview;
             }
@@ -1061,7 +1102,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         {
             if (_constructed && SelectedRow is ModelEntry)
             {
-                var preview = ShowSelectedAsync();
+                var preview = ShowSelectedAsync(preserveCamera: true);
                 status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
                 await preview;
             }
@@ -1190,7 +1231,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
             entry.ExplicitAnimationPath = filePath;
             PopulateAnimations(selectExplicit: true);
-            var preview = ShowSelectedAsync();
+            var preview = ShowSelectedAsync(preserveCamera: true);
             status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
             await preview;
         }
@@ -1214,7 +1255,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
             entry.ExplicitAnimationPath = null;
             PopulateAnimations();
-            var preview = ShowSelectedAsync();
+            var preview = ShowSelectedAsync(preserveCamera: true);
             status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
             await preview;
         }
@@ -1226,9 +1267,11 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
     /// <summary>Tracks actual conversion tasks so native window shutdown can drain their source leases.</summary>
     /// <param name="propagateFailure">Only the initial developer-route fixture rethrows load failures to ordered startup cleanup.</param>
-    private Task ShowSelectedAsync(bool propagateFailure = false)
+    /// <param name="preserveCamera">Retains the view only when an option recomposes the same model and source generation.</param>
+    /// <returns>The complete presentation operation, including source-lease release.</returns>
+    private Task ShowSelectedAsync(bool propagateFailure = false, bool preserveCamera = false)
     {
-        return TrackPreview(completion => ShowSelectedCoreAsync(propagateFailure, completion));
+        return TrackPreview(completion => ShowSelectedCoreAsync(propagateFailure, preserveCamera, completion));
     }
 
     /// <summary>Publishes lifetime ownership before invoking preview or export callbacks that may synchronously raise further events.</summary>
@@ -1312,8 +1355,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
     /// <summary>Prepares one current selection for native admission, retaining its exact Explore snapshot through any deferred fallback conversion.</summary>
     /// <param name="propagateFailure">Whether invalid or unreadable fixture data must fail developer-route startup after resetting preview output.</param>
+    /// <param name="preserveCamera">Whether this request recomposes an already presented model's animation or collision options.</param>
     /// <param name="completion">This selection's complete tracked lifetime, awaited by any delayed native failure fallback.</param>
-    private async Task ShowSelectedCoreAsync(bool propagateFailure, Task completion)
+    /// <returns>Preparation and current-request publication, including the retained source lifetime.</returns>
+    private async Task ShowSelectedCoreAsync(bool propagateFailure, bool preserveCamera, Task completion)
     {
         if (_disposed) return;
         RetireSourceChecks();
@@ -1330,15 +1375,26 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         await using var sourceLease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
         if (_modelRoot is not null && (sourceLease is null ||
             sourceLease.Snapshot.CancellationToken != _modelSourceCancellation)) return;
+        var sourceSnapshot = sourceLease?.Snapshot;
+        preserveCamera &= ReferenceEquals(_presentedEntry, entry) &&
+            ReferenceEquals(_presentedSnapshot, sourceSnapshot) &&
+            (sourceSnapshot is null || (!sourceSnapshot.CancellationToken.IsCancellationRequested &&
+                                       _folder?.IsCurrent(sourceSnapshot) == true));
+        // Capture before cancellation retires native input. A second option change during preparation
+        // falls back to this same-model capture instead of framing an intermediate or canceled scene.
+        var retainedCamera = preserveCamera && _presentedNatively
+            ? _nativePresenter?.CaptureCameraState() ?? _recompositionCamera : null;
+        _recompositionCamera = retainedCamera;
+        var browserCameraRevision = preserveCamera && !_presentedNatively && _browserCameraAvailable
+            ? _browserCameraRevision : -1;
         var cts = sourceLease is null ? new CancellationTokenSource() :
             CancellationTokenSource.CreateLinkedTokenSource(sourceLease.Snapshot.CancellationToken);
         var token = cts.Token;
         var previous = Interlocked.Exchange(ref _previewCts, cts);
         var status = CapturePreviewStatus(cts);
 
-        // Clear every artifact from the prior selection before cancellation or viewer setup can
-        // yield. In particular, an export click during conversion must never receive the old GLB.
-        var clearTask = ClearPreviewAndExportAsync();
+        // Retire prepared exports before yielding, while keeping the view for a same-model option change.
+        var clearTask = ClearPreviewAndExportAsync(preserveCamera);
         DetailsPane.SetDocument(new StructuredDocument(DetailsDomain(entry), entry.PresentationLabel),
             sourceCancellation: token);
         ModelViewer.SetLoading(true);
@@ -1460,13 +1516,16 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 NativeModelHost.Visibility = Visibility.Visible;
                 ModelViewer.Visibility = Visibility.Collapsed;
                 var adopted = await _nativePresenter.TryShowAsync(importedScene, sourceLease?.Snapshot,
-                    preserveCamera: false, eyeHeight: null, retainedCamera: null,
+                    preserveCamera: retainedCamera is not null, eyeHeight: null, retainedCamera,
                     new NativeCaptureCommand(captureSource, captureOptions), mapCoordinates: null,
                     result.AnimationTimeline, token);
                 token.ThrowIfCancellationRequested();
-                if (!ReferenceEquals(Volatile.Read(ref _previewCts), cts)) return;
+                if (!IsCurrentPreparation(result, entry, cts, sourceSnapshot, token)) return;
                 if (adopted)
                 {
+                    RememberPresentedCamera(entry, sourceSnapshot, native: true);
+                    await ModelViewer.ClearAsync();
+                    if (!IsCurrentPreparation(result, entry, cts, sourceSnapshot, token)) return;
                     _nativePresenter.SetPresentationActive(_presentationActive && Visibility == Visibility.Visible);
                     status.SetStatusResource("NativeModels.Loaded", entry.DisplayName);
                     return;
@@ -1475,7 +1534,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 if (_nativePresenter.ImportedUnsupportedReason is not { } unsupported)
                     throw new InvalidDataException("The native renderer could not prepare the shared model. See diagnostics for the native failure.");
                 _parityTrace?.Record("native-fallback", new { reason = unsupported, source = result.SourceGlbSha256.IsEmpty ? "shared-model-admission" : "glb-admission" });
-                await ShowPreparedBrowserAsync(result, entry, path, cts, sourceLease?.Snapshot, propagateFailure, status, token);
+                await ShowPreparedBrowserAsync(result, entry, path, cts, sourceLease?.Snapshot, propagateFailure, status, token, browserCameraRevision);
                 return;
             }
             if (_nativePresenter is not null && result.Document is { } nativeDocument)
@@ -1489,10 +1548,14 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 try
                 {
                     if (await _nativePresenter.TryShowAsync(nativeDocument, snapshot,
+                            preserveCamera: retainedCamera is not null, eyeHeight: null, retainedCamera,
                             new NativeCaptureCommand(captureSource, captureOptions), token))
                     {
                         token.ThrowIfCancellationRequested();
-                        if (!ReferenceEquals(Volatile.Read(ref _previewCts), cts)) return;
+                        if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
+                        RememberPresentedCamera(entry, sourceSnapshot, native: true);
+                        await ModelViewer.ClearAsync();
+                        if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
                         _nativePresenter.SetPresentationActive(_presentationActive && Visibility == Visibility.Visible);
                         status.SetStatusResource("NativeModels.Loaded", entry.DisplayName);
                         return;
@@ -1507,11 +1570,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                     await _nativePresenter.ClearAsync();
                 }
                 token.ThrowIfCancellationRequested();
+                if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
                 NativeModelHost.Visibility = Visibility.Collapsed;
                 ModelViewer.Visibility = Visibility.Visible;
             }
             _nativeFailureFallback = null;
-            await ShowPreparedBrowserAsync(result, entry, path, cts, sourceLease?.Snapshot, propagateFailure, status, token);
+            await ShowPreparedBrowserAsync(result, entry, path, cts, sourceLease?.Snapshot, propagateFailure, status, token, browserCameraRevision);
         }
         catch (OperationCanceledException exception)
         {
@@ -1531,11 +1595,11 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             }
 
             ModelViewer.SetLoading(false);
-            if (entry.Source == ModelSource.Glb)
-            {
-                NativeModelHost.Visibility = Visibility.Collapsed;
-                ModelViewer.Visibility = Visibility.Visible;
-            }
+            ResetPresentedCamera();
+            _nativeFailureFallback = null;
+            _resumeBrowserPreview = null;
+            NativeModelHost.Visibility = Visibility.Collapsed;
+            ModelViewer.Visibility = Visibility.Visible;
             ModelViewer.SetError($"{entry.DisplayName}: {ex.Message}");
             ModelViewer.SetInfo("");
             // A native renderer failure does not invalidate an already imported GLB's original export bytes.
@@ -1544,6 +1608,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             ModelViewer.CaptureSource = null;
             ModelViewer.CaptureOptions = null;
             SetExportEnabled(_lastPreparation?.HasContent == true);
+            await Task.WhenAll(ModelViewer.ClearAsync(), _nativePresenter?.ClearAsync() ?? Task.CompletedTask);
             if (propagateFailure) throw;
         }
     }
@@ -1610,12 +1675,14 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="propagateFailure">Whether missing geometry is a developer-route failure.</param>
     /// <returns>The resumed presentation and its source-lease cleanup.</returns>
     /// <param name="status">The original preview status authority retained through native fallback and inactive deferral.</param>
+    /// <param name="browserCameraRevision">The still-present browser camera generation, or -1 to frame a fresh view.</param>
     private async Task ResumePreparedBrowserAsync(ModelPreviewPreparation result, ModelEntry entry, string path,
-        CancellationTokenSource cts, BrowserSnapshot? snapshot, bool propagateFailure, IWindowWorkflowServices status, CancellationToken token)
+        CancellationTokenSource cts, BrowserSnapshot? snapshot, bool propagateFailure, IWindowWorkflowServices status,
+        CancellationToken token, long browserCameraRevision)
     {
         if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
         await using var lease = snapshot?.AcquireLease();
-        await ShowPreparedBrowserAsync(result, entry, path, cts, snapshot, propagateFailure, status, token);
+        await ShowPreparedBrowserAsync(result, entry, path, cts, snapshot, propagateFailure, status, token, browserCameraRevision);
     }
 
     /// <summary>Publishes a prepared browser fallback only while its pane is active, preserving source and request guards.</summary>
@@ -1625,11 +1692,13 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="propagateFailure">Whether missing geometry should fail explicit parity startup.</param>
     /// <returns>Completed loading or inactive deferral; the caller retains its lease throughout.</returns>
     /// <param name="status">The original preview status authority retained through native fallback and inactive deferral.</param>
+    /// <param name="browserCameraRevision">The same-model browser camera generation; -1 frames a new model or native-to-browser fallback.</param>
     private async Task ShowPreparedBrowserAsync(ModelPreviewPreparation result, ModelEntry entry, string path,
-        CancellationTokenSource cts, BrowserSnapshot? snapshot, bool propagateFailure, IWindowWorkflowServices status, CancellationToken token)
+        CancellationTokenSource cts, BrowserSnapshot? snapshot, bool propagateFailure, IWindowWorkflowServices status,
+        CancellationToken token, long browserCameraRevision = -1)
     {
         if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
-        Func<Task> resume = () => ResumePreparedBrowserAsync(result, entry, path, cts, snapshot, propagateFailure, status, token);
+        Func<Task> resume = () => ResumePreparedBrowserAsync(result, entry, path, cts, snapshot, propagateFailure, status, token, browserCameraRevision);
         if (!_presentationActive) { _resumeBrowserPreview = resume; return; }
         var (glb, triangles) = await Task.Run(() => result.GetGlb(token), token);
         token.ThrowIfCancellationRequested();
@@ -1646,6 +1715,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             ModelViewer.CaptureOptions = null;
             ModelViewer.SetError(reason);
             ModelViewer.SetInfo("");
+            ResetPresentedCamera();
             await ModelViewer.ClearAsync(reason);
             if (propagateFailure) throw new InvalidDataException(reason);
             return;
@@ -1666,11 +1736,14 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         var serial = ++_browserFallbackSerial;
         _browserFallbackLoading = true;
         _resumeBrowserPreview = resume;
-        try { await ModelViewer.LoadGlbAsync(glb, isLevel: false, preserveCamera: false, status: status); }
+        var preserveCamera = browserCameraRevision == _browserCameraRevision && _browserCameraAvailable &&
+            !_presentedNatively && ReferenceEquals(_presentedEntry, entry) && ReferenceEquals(_presentedSnapshot, snapshot);
+        try { await ModelViewer.LoadGlbAsync(glb, isLevel: false, preserveCamera, status: status); }
         finally { if (serial == _browserFallbackSerial) _browserFallbackLoading = false; }
         if (serial != _browserFallbackSerial || !IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
         if (!_presentationActive) return;
         _resumeBrowserPreview = null;
+        RememberPresentedCamera(entry, snapshot, native: false);
         status.SetStatusResource("Status.ModelsTabxaml.5", entry.DisplayName);
     }
 

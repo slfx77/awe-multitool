@@ -1,6 +1,7 @@
 # Shared native model previews in Files
 
-Initial compact-presentation checkpoint: **0864de2**, exact Shared pin **db89d21**.
+Current runtime: `902fc7cb8799096e0d03215651407c878f898a58`; exact Shared pin:
+`47aac1fbde7f2a704e8092337f21980e098d4630`.
 The warning InfoBar keeps its summary and count visible while a native **Details**
 flyout exposes all selectable, scrollable diagnostic text. Leaving the pane,
 replacing/canceling the source or disposing the control dismisses the flyout;
@@ -11,11 +12,26 @@ Assets starts collapsed, Data starts expanded, and explicit **Open source** open
 the relevant properties. Collapse does not replace the source, selection, camera
 or playback owners. Restarting restores the defaults.
 
-`CompactSceneAweGui01` Windows Release passes with 23 existing warnings and no
-errors. The actual GUI exposed centered Data properties and clipped flyout text.
-The follow-up stretches the Expander and adopts Shared **47aac1f**, which lets the
-root-bounded warning content determine its presenter's width. Final build and GUI
-validation remain pending. Earlier results describe their original checkpoints.
+`CompactSceneAweGui02` locked Windows Release passes with 23 existing warnings
+and no errors. Actual GUI checks confirm expanded Data properties fill the
+available height and Assets starts collapsed. Complete warning text wraps without
+clipping; mouse and Enter open Details and Escape dismisses it. Stock light-dismiss
+consumes the first outside click, with the next click navigating to Data. No
+warning remains there; returning to Assets retains its collapsed state and the
+same OMT occurrence.
+
+Rasterized picking selects `records/00000001`. **Open source** expands properties;
+collapsing the header preserves that exact pick and highlight while recovering
+viewport space. The header used a coordinate click because the UIA Expander
+target landed in its content. PID56976 remains open in Assets, properties collapsed,
+with the second shape picked. No portable rerun was needed for these UI-only changes.
+
+Receipts `CompactSceneAweGui01/02` are under canonical Shared's
+`TestOutput/archive-waveform-20260914`. Initial GUI findings at `0864de2` remain
+recorded: centered Data properties and clipped flyout text. The final Expander
+stretch and root-bounded flyout width repair those issues. Narrow-window/DPI, long
+localization and source-retirement dismissal checks remain open. Earlier results
+below describe their original checkpoints.
 
 ## OMT integration checkpoint
 
@@ -29,9 +45,10 @@ ambiguous companions fail explicitly. No container copy or second renderer.
 Locked portable Release passes with 14 unchanged-file warnings; all 56 focused
 cases pass. Windows Release passes with zero warnings/errors. Actual Files OMT
 rendering, separate same-name picks, localized source properties and independent
-export checks pass. PID29616 remains open on the second shape, with the first
-checked for export. Existing OMT warnings still consume too much viewport space;
-responsive layout remains open. The separate Models source-detail catalog fix
+export checks pass. That interaction left PID29616 on the second shape with the
+first checked for export; it subsequently closed normally. The OMT warning and
+metadata crowded the viewport at this checkpoint; the compact presentation above
+repairs the observed layout. The separate Models source-detail catalog fix
 compiled but was not exercised in this Files interaction.
 
 Receipts in canonical Shared: `TestOutput/archive-waveform-20260914/`
@@ -73,5 +90,5 @@ separate both tested runtime checkpoints.
 Still open: ASE/Granny companion-aware Files previews, model thumbnails, animated
 GLB/language/decode-replacement GUI evidence, private-game parity, wider native
 fidelity and release/platform gates. Models source-node catalog selection is
-repaired at the current checkpoint above. Full AWE
+repaired at the OMT checkpoint above. Full AWE
 migration and the six-milestone/TB1–TB6 program remain incomplete.

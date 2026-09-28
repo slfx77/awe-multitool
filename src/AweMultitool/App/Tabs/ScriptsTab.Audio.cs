@@ -227,7 +227,7 @@ public sealed partial class ScriptsTab
         _selectedFile = null;
         _selectedItem = null;
         _files = [];
-        try { _itemFilter.Dispose(); }
+        try { RetireItemTable(); }
         catch (Exception ex) { failures.Add(ex); }
         try { Workspace.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }

@@ -9,6 +9,7 @@ using AweMultitool.Core.Formats.Script;
 using AweMultitool.Core.Operations;
 using AweMultitool.Core.Presentation.Scripts;
 using Slfx77.Multitool.WinUI.Operations;
+using Slfx77.Multitool.WinUI.Tables;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -38,7 +39,6 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     private ListRow? _selectedFile;
     private ListRow? _selectedItem;
     private bool _updatingFileProjection;
-    private readonly BrowserFilterController<ListRow> _itemFilter = new(ItemSearchFields);
     private bool _updatingItemProjection;
     private readonly CancellationTokenSource _scriptsLifetime = new();
     private readonly PresentationActivity _detailsActivity;
@@ -68,7 +68,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         FileList.ItemsSource = _fileFilter.VisibleItems;
         FileSearchToolbar.SearchChanged += FileSearch_Changed;
         FilterBox.SearchChanged += Filter_SearchChanged;
-        ItemList.ItemsSource = _itemFilter.VisibleItems;
+        InitializeItemTable();
 
         Loaded += OnLoaded;
         _constructed = true;
@@ -88,6 +88,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             throw new InvalidOperationException("The pane is already bound to another workflow owner.");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
+        SetItemTableKind(ScriptItemTableKind.TableLine);
         ContentsView.Initialize(context.Window.Localization, "Scripts.Contents");
         ContentsView.Failed += OnScriptContentsFailed;
         FileSearchToolbar.InitializeSearch(context.Window.Localization);
@@ -439,7 +440,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Builds original entity rows and publishes them through the retained shared filter before showing the new file summary.</summary>
+    /// <summary>Builds original entity rows and publishes them through the retained shared table before showing the new file summary.</summary>
     /// <param name="entry">The selected parsed level, retained for indexed reference navigation.</param>
     private void ShowLevel(GamScriptLevel entry)
     {
@@ -448,6 +449,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _currentTable = null;
         _lineRows = [];
         UiText.Bind(ItemsTitle, TextBlock.TextProperty, "Scripts.Objects");
+        SetItemTableKind(ScriptItemTableKind.Entity);
         BackButton.IsEnabled = _back.Count > 0;
 
         var table = GamClassTable.ForFile(entry.Path);
@@ -459,6 +461,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             {
                 Index = i,
                 Entity = entity,
+                Columns = ScriptItemTableProjection.ForEntity(i, entity, table.Find(entity.ClassCode)?.Class),
                 DisplayName = entity.Tag,
                 Summary = $"#{i} · {entity.ClassCode} · {table.Find(entity.ClassCode)?.Class ?? "unregistered"}"
             });
@@ -477,6 +480,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _currentTable = row;
         _objectRows = [];
         UiText.Bind(ItemsTitle, TextBlock.TextProperty, "Scripts.Lines");
+        SetItemTableKind(ScriptItemTableKind.TableLine);
 
         // Back retraces entity chains; pressing it while reading a table would silently discard
         // the table for a .gam level. The stack survives — returning to a level re-enables it.
@@ -488,6 +492,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             _lineRows.Add(new ScriptLineRow
             {
                 Line = line,
+                Columns = ScriptItemTableProjection.ForLine(line),
                 DisplayName = line.Text.Length == 0 ? "(empty)" : line.Text,
                 Summary = $"line {line.Index}"
             });
@@ -509,6 +514,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         BackButton.IsEnabled = false;
         UiText.Bind(ItemsTitle, TextBlock.TextProperty,
             row.Source.Definition is not null ? "Scripts.Gen4.AuthoredRows" : "Scripts.Gen4.ParsedRows");
+        SetItemTableKind(row.Source.Definition is not null ? ScriptItemTableKind.Definition : ScriptItemTableKind.Script);
         var rows = new List<Gen4TextItemRow>();
         if (row.Source.Definition is { } definition)
         {
@@ -517,7 +523,8 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
                 var property = definition.Entries[index];
                 rows.Add(new Gen4TextItemRow
                 {
-                    Source = row.Source, Index = index, DisplayName = property.Key, Summary = property.Value
+                    Source = row.Source, Index = index, DisplayName = property.Key, Summary = property.Value,
+                    Columns = ScriptItemTableProjection.ForDefinition(index, property.Key, property.Value, definition.Resolved[property.Key])
                 });
             }
         }
@@ -526,7 +533,8 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             for (var index = 0; index < script.Lines.Count; index++)
                 rows.Add(new Gen4TextItemRow
                 {
-                    Source = row.Source, Index = index, DisplayName = script.Lines[index].Raw, Summary = string.Empty
+                    Source = row.Source, Index = index, DisplayName = script.Lines[index].Raw, Summary = string.Empty,
+                    Columns = ScriptItemTableProjection.ForScript(index, script.Lines[index])
                 });
         }
         ReplaceItemSource(rows);
@@ -546,17 +554,6 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             UiText.SetValue(sender, BrowserRowView.SummaryProperty, (args.NewValue as ListRow)?.Summary ?? string.Empty);
     }
 
-    /// <summary>Localizes parsed row indices without treating them as physical line numbers or changing search fields.</summary>
-    /// <param name="sender">The retained shared item-row control.</param>
-    /// <param name="args">The original parsed item, or null when recycled.</param>
-    private void ItemSummary_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
-    {
-        if (!_disposed && args.NewValue is Gen4TextItemRow { Source.Script: not null } text)
-            UiText.Bind(sender, BrowserRowView.SummaryProperty, "Scripts.Gen4.ItemTitle", text.Index);
-        else
-            UiText.SetValue(sender, BrowserRowView.SummaryProperty, (args.NewValue as ListRow)?.Summary ?? string.Empty);
-    }
-
     /// <summary>Applies the literal query to the existing item source without rebuilding script or dialogue rows.</summary>
     /// <param name="sender">The shared item-search toolbar.</param><param name="e">Its query-change notification.</param>
     private void Filter_SearchChanged(object? sender, EventArgs e)
@@ -568,9 +565,9 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Changes item visibility without retiring the focused entity, dialogue line or active native player.</summary>
-    private void ApplyFilter() => UpdateItemProjection(() => _itemFilter.SetFilter(FilterBox.Query));
+    private void ApplyFilter() => UpdateItemProjection(ApplyItemTableFilter);
 
-    /// <summary>Supplies game-specific fields to the shared literal search implementation.</summary>
+    /// <summary>Supplies the existing game-specific fields to the native table's literal search predicate.</summary>
     /// <param name="row">The original entity or displayed line row.</param>
     /// <returns>Lazy fields in their original short-circuit order, without line index or summary metadata.</returns>
     private static IEnumerable<string> ItemSearchFields(ListRow row) => row switch
@@ -587,32 +584,34 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         UpdateItemProjection(() =>
         {
             _selectedItem = null;
-            if (!string.Equals(_itemFilter.Query, FilterBox.Query, StringComparison.Ordinal))
-                _itemFilter.SetFilter(FilterBox.Query);
-            _itemFilter.ReplaceItems(rows);
+            ApplyItemTableFilter();
+            FileTableBehavior.SetSource(ItemTableHost, rows.Cast<ScriptItemRow>().ToList());
         });
 
     /// <summary>Suppresses transient native selection callbacks while the shared projection resets and the original eligible row is restored.</summary>
-    /// <param name="update">A synchronous shared filter mutation; it must not change the source or navigation owner.</param>
+    /// <param name="update">A synchronous shared row-source or filter mutation, or an empty action to restore selection after publication.</param>
     /// <remarks>Restoration compares original row objects, so equal labels from another source never inherit details or playback.</remarks>
     private void UpdateItemProjection(Action update)
     {
+        var wasUpdating = _updatingItemProjection;
         _updatingItemProjection = true;
         try
         {
             update();
-            var retained = _selectedItem is not null && _itemFilter.VisibleItems.Contains(_selectedItem) ? _selectedItem : null;
+            var retained = _selectedItem is not null && ItemList.Items.Contains(_selectedItem) ? _selectedItem : null;
             if (!ReferenceEquals(ItemList.SelectedItem, retained)) ItemList.SelectedItem = retained;
         }
-        finally { _updatingItemProjection = false; }
+        finally { _updatingItemProjection = wasUpdating; }
     }
 
     /// <summary>Updates details for deliberate selection changes after any shared projection and selection restoration settle.</summary>
     /// <param name="sender">The retained object/line list.</param><param name="e">Its native selection notification.</param>
     private void ItemList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_disposed || _updatingItemProjection || _itemFilter.IsUpdating) return;
-        _selectedItem = ItemList.SelectedItem as ListRow;
+        if (_disposed || _updatingItemProjection || FileTableBehavior.GetIsUpdating(ItemTableHost)) return;
+        var selected = ItemList.SelectedItem as ListRow;
+        if (ReferenceEquals(_selectedItem, selected)) return;
+        _selectedItem = selected;
         try
         {
             switch (_selectedItem)
@@ -697,7 +696,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         }
 
         var target = _objectRows[index];
-        if (!_itemFilter.VisibleItems.Contains(target))
+        if (!ItemList.Items.Contains(target))
         {
             // Explicit navigation reveals the target before selecting it in the retained native list.
             FilterBox.Query = "";

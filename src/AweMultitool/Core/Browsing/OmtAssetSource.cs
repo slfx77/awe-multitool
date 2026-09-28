@@ -70,6 +70,8 @@ public sealed class OmtAssetSource : IArchiveAssetSource
 
     /// <summary>The canonical original container path used for source refresh and filesystem identity checks.</summary>
     public string SourcePath { get; }
+    /// <summary>The container extent captured with this catalog, independent of subsequent pathname changes.</summary>
+    public long Length => _stamp.Length;
     /// <summary>SHA-256 of the binary container length, original eight-byte header and complete original trailing directory.</summary>
     public string CatalogFingerprint { get; }
     /// <summary>The strictly admitted revision; this adapter currently supports revision two only.</summary>

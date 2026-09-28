@@ -1,4 +1,5 @@
 using AweMultitool.Core.Install;
+using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Operations;
 
 namespace AweMultitool.Core.Operations;
@@ -13,6 +14,7 @@ internal static class AweOperations
     private const string DialogueAudioId = "dialogue.prepare-audio";
     private const string AudioPreviewId = "audio.prepare-preview";
     private const string ArchivePreviewId = "archive.prepare-preview";
+    private const string ArchiveModelPreviewId = "archive.prepare-model-preview";
     private const string ArchiveExtractionId = "archive.extract";
     private const string CarvedAssetExportId = "archive.export-recovered";
     private const string CarveScanId = "archive.scan-recovered";
@@ -32,6 +34,7 @@ internal static class AweOperations
     private static readonly string[] AudioInputs = ["wav", "omt"];
     private static readonly string[] ArchiveInputs = ["hdr", "cab", "omt", "iso", "bin", "img", "cue"];
     private static readonly string[] ArchivePreviewInputs = ["cabinet-entry", "omt-entry"];
+    private static readonly string[] ArchiveModelPreviewInputs = ["omt-shape-entry"];
     private static readonly string[] CarvedInputs = ["omt"];
     private static readonly string[] TextureInputs = ["image", "canvas"];
     private static readonly string[] SceneInputs = ["scene"];
@@ -109,6 +112,15 @@ internal static class AweOperations
         ArchivePreviewRequest request, CancellationToken cancellationToken = default) =>
         Registry.ExecuteAsync<ArchivePreviewRequest, ArchivePreviewResult>(
             ArchivePreviewId, request, cancellationToken);
+
+    /// <summary>Prepares an exact archived shape with its catalog-local material and image companions.</summary>
+    /// <param name="request">The borrowed catalog and exact shape occurrence, retained by the caller's source lease.</param>
+    /// <param name="cancellationToken">Source replacement and selected-preview cancellation.</param>
+    /// <returns>Owned normalized appearance using the existing Models preparation and native admission path.</returns>
+    internal static Task<ModelPreviewPreparation> PrepareArchiveModelPreviewAsync(
+        ArchiveModelPreviewRequest request, CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<ArchiveModelPreviewRequest, ModelPreviewPreparation>(
+            ArchiveModelPreviewId, request, cancellationToken);
 
     /// <summary>Prepares one captured sound through the registered bounded portable operation.</summary>
     /// <param name="reference">The exact source range retained by the caller's browser lease.</param>
@@ -203,6 +215,9 @@ internal static class AweOperations
         registry.Register<ArchivePreviewRequest, ArchivePreviewResult>(
             new OperationCapability(ArchivePreviewId, "Archive.Loading", ArchivePreviewInputs, PortablePlatforms, []),
             new ArchivePreviewOperation());
+        registry.Register<ArchiveModelPreviewRequest, ModelPreviewPreparation>(
+            new OperationCapability(ArchiveModelPreviewId, "Archive.Loading", ArchiveModelPreviewInputs, PortablePlatforms, []),
+            new ArchiveModelPreviewOperation());
         registry.Register<CarvedAssetExportRequest, bool>(
             new OperationCapability(CarvedAssetExportId, "Archive.Export", CarvedInputs, PortablePlatforms, []),
             new CarvedAssetExportOperation());

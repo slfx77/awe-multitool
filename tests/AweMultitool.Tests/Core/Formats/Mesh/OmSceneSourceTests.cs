@@ -30,6 +30,9 @@ public sealed class OmSceneSourceTests
         var actual = OmSceneBuilder.BuildScene(source, "scene", includeCollision, path, token);
 
         AssertDocumentsEqual(expected, actual);
+        using var borrowed = OmSceneSource.Borrow(path, bytes.Length, source.Entries,
+            (entry, cancellationToken) => source.OpenRead(entry, cancellationToken), token);
+        AssertDocumentsEqual(expected, OmSceneBuilder.BuildScene(borrowed, "scene", includeCollision, path, token));
         Assert.Equal(includeCollision ? 4 : 2, actual.TriangleCount);
         Assert.Single(actual.Textures);
         Assert.Equal(Path.GetFullPath(path), source.Path);

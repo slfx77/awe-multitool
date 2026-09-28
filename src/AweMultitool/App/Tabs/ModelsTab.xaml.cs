@@ -638,6 +638,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         var clearTask = ClearPreviewAndExportAsync();
 
         DetailsPane.Clear();
+        DetailsPane.UseSharedCatalog = false;
         PopulateAnimations();
         return Task.WhenAll(clearTask, thumbnails);
     }
@@ -1366,6 +1367,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         {
             CancelPreview();
             DetailsPane.Clear();
+            DetailsPane.UseSharedCatalog = false;
             await ClearPreviewAndExportAsync();
             return;
         }
@@ -1395,6 +1397,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
         // Retire prepared exports before yielding, while keeping the view for a same-model option change.
         var clearTask = ClearPreviewAndExportAsync(preserveCamera);
+        DetailsPane.UseSharedCatalog = false;
         DetailsPane.SetDocument(new StructuredDocument(DetailsDomain(entry), entry.PresentationLabel),
             sourceCancellation: token);
         ModelViewer.SetLoading(true);
@@ -1758,6 +1761,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         var request = _lastDetailsRequest ?? new ModelPreviewRequest(entry.Source, path, entry.DisplayName, entry.ChunkId, OmtDirectoryOrdinal: entry.OmtDirectoryOrdinal);
         var unsupported = result.NativeUnsupportedReason ??
             (ReferenceEquals(_lastPreparation, result) ? _nativePresenter?.ImportedUnsupportedReason : null);
+        DetailsPane.UseSharedCatalog = false;
         DetailsPane.SetDocument(ModelDetailsPresentation.Create(DetailsDomain(entry), request, result,
             entry.EngineClass, entry.CharacterBinding, unsupported),
             sourceCancellation: Volatile.Read(ref _previewCts)?.Token ?? CancellationToken.None);
@@ -1770,6 +1774,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         if (_disposed || Workflow.IsClosing) return;
         cancellationToken.ThrowIfCancellationRequested();
+        DetailsPane.UseSharedCatalog = true;
         DetailsPane.SetDocument(document, sourceCancellation: cancellationToken);
         PanelSelector.SelectedItem = DetailsPanelItem;
         Workspace.InspectorPanel.SetCollapsed(false);

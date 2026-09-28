@@ -12,7 +12,7 @@ using Slfx77.Multitool.WinUI.Layout;
 
 namespace AweMultitool;
 
-/// <summary>Presents self-contained original models through the same native scene owner used by Models and Levels.</summary>
+/// <summary>Presents original GLBs and companion-resolved OMT shapes through the native scene owner used by Models and Levels.</summary>
 public sealed partial class ArchiveTab
 {
     private readonly NativeScenePreview _nativeModelHost = new()
@@ -45,8 +45,8 @@ public sealed partial class ArchiveTab
         _nativeModelPresenter.SetPresentationActive(_modelActivity.IsActive);
     }
 
-    /// <summary>Adopts one current normalized GLB without a temporary-path capture recipe or a second export implementation.</summary>
-    /// <param name="preparation">The original GLB import, including an explicit unsupported-capability reason.</param>
+    /// <summary>Adopts one current normalized model without a temporary-path capture recipe or a second export implementation.</summary>
+    /// <param name="preparation">The completed model appearance, including an explicit unsupported-capability reason.</param>
     /// <param name="entry">The exact original file or archive occurrence.</param>
     /// <param name="snapshot">The original browser source, separately retained by the native presenter on adoption.</param>
     /// <param name="version">The preview revision captured before materialization and import.</param>
@@ -86,7 +86,8 @@ public sealed partial class ArchiveTab
         if (adopted)
         {
             presenter.SetPresentationActive(_modelActivity.IsActive);
-            UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.ModelReady");
+            UiText.Bind(_previewStatus, TextBlock.TextProperty,
+                entry.OmtEntry is null ? "Archive.ModelReady" : "Archive.PreparedModelReady");
         }
         else
         {

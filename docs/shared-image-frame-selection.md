@@ -1,4 +1,36 @@
-# Archive image-frame selection
+# Shared image-frame selection
+
+## Textures adoption — September 28, 2026
+
+AWE **da84538**, exact Shared **0a5dd2d**, also adopts frame selection in the
+Textures pane. `TexturePreviewPreparation` delegates loose-image discovery and
+indexed replay to Shared through one file handle. The existing latest-only job
+serializes frame and mip requests; publication checks the source generation,
+occurrence and both selected identities. Failed selections restore the displayed
+choices. Language changes retain the view, and subresource changes retain zoom,
+pan and channels. Details show a one-based frame number; an incomplete census
+never presents its admitted prefix as the total.
+
+The selector admits at most 256 frames and 256 MiB of prefix/scratch/result RGBA.
+Textures retains its existing managed-array limit for the first frame, distinct
+from Archive's policy below. Malformed or limited additional-frame discovery
+leaves that initial preview usable. DDS mips and OMT canvases keep their existing
+interpretation. The loose-image index and material lookup precedence are unchanged;
+for example, APNG carried in an already admitted `.png` exposes frame choices.
+Selected PNG export remains the full-resolution **first frame**, including when
+a later frame is displayed. Gallery thumbnails likewise stay static.
+
+Locked portable Release passes with 14 existing warnings and none in changed
+files; all **60** selected preparation/details/mip/first-frame/export cases pass,
+no skips. Windows Release passes with **zero warnings/errors**, and the actual
+application starts. Receipts and the eight payload hashes are under Shared
+`TestOutput/archive-waveform-20260914/TextureFramesAweBuild01`, `TextureFramesAweTests01`
+and `TextureFramesAweGui01`. The new frame-selector interaction is pending the
+owner's selection in the external Windows folder dialog; the application remains
+open. Current callable review hashes, wider source/lifecycle interaction and
+Linux/macOS acceptance remain open.
+
+## Archive implementation
 
 The Archive/Files image preview now exposes an explicit frame selector for ordinary
 images with more than one admitted stored frame. Shared owns frame discovery,
@@ -68,13 +100,12 @@ unchanged. Shared additionally verifies source origins, TIFF pointer masking,
 composited frames and direct reads without whole-source staging. The initial
 Shared failure and its corrected WebP layout boundary remain in the receipts.
 
-`ImageFramesAweGui01` did not complete: running AWE PID 40592 locks six Shared DLLs
+The historical `ImageFramesAweGui01` did not complete: running AWE PID 40592 locked six Shared DLLs
 at output copy (MSB3021/MSB3027). No successful GUI payload or new payload hashes
-are claimed. Closing that instance and rerunning the build is the next acceptance
-step; no force-close, payload copy or publication was performed.
-
-GUI interaction has not been verified. No desktop interaction was performed for
-this increment. Frame selection and failure restoration, rapid replacement,
-viewport retention, localization, source replacement and window retirement still
-require interaction evidence. This component does not complete broader media,
-consumer migration or release acceptance.
+are claimed for that attempt. The later owner-authorized GUI pass at AWE
+`45bd444` / Shared `0a5dd2d` passed locked Windows Release, actual GIF/APNG frame
+selection, keyboard selection and live pseudo-localization retaining the selected
+frame. Canonical Shared `docs/awt-image-native-gui-20260928.md` records that exact
+payload and scope. Failure restoration, rapid replacement and wider lifecycle
+coverage remain. These components do not complete broader media, consumer
+migration or release acceptance.

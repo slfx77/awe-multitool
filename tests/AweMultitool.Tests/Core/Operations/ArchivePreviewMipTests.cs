@@ -104,11 +104,11 @@ public sealed class ArchivePreviewMipTests
             Assert.False(retirement.IsCompleted);
             Assert.Empty(released);
             Assert.True(File.Exists(fixture.PreparedPath));
-            Assert.Throws<ObjectDisposedException>(() => input.ReadLevelAsync(0, TestContext.Current.CancellationToken));
+            await Assert.ThrowsAsync<ObjectDisposedException>(() => input.ReadLevelAsync(0, TestContext.Current.CancellationToken));
             release.SetResult();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);
             await retirement;
-            Assert.Equal(new[] { "file", "source" }, released);
+            Assert.Collection(released, item => Assert.Equal("file", item), item => Assert.Equal("source", item));
             Assert.False(File.Exists(fixture.PreparedPath));
         }
         finally { release.TrySetResult(); }
@@ -151,7 +151,7 @@ public sealed class ArchivePreviewMipTests
         finally { release.TrySetResult(); }
         await Task.WhenAll(old, replacement);
         Assert.True(replacementStarted.Task.IsCompletedSuccessfully);
-        Assert.Equal(new[] { 1 }, applied);
+        Assert.Equal(1, Assert.Single(applied));
     }
 
     /// <summary>Builds a two-level masked DDS from the established header fixture with independent red and translucent blue-gray pixels.</summary>

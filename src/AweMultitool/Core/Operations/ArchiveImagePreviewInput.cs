@@ -111,8 +111,8 @@ internal sealed class ArchiveImagePreviewInput : IAsyncDisposable
             try { await _lifetime.CancelAsync().ConfigureAwait(false); }
             finally
             {
-                try { await Task.WhenAll(reads).ConfigureAwait(false); }
-                catch (Exception) { /* Read callers observe their decode failure; every reader has now stopped. */ }
+                // Each caller observes its decode failure; retirement waits for every reader before release.
+                await Task.WhenAll(reads).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 await _owner.DisposeAsync().ConfigureAwait(false);
             }
             _decode.Dispose();

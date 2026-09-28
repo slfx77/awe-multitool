@@ -4,6 +4,7 @@ using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
@@ -20,9 +21,13 @@ public sealed class ArchiveImageThumbnailProducerTests
     [InlineData("nested/animation.APNG")]
     public async Task AnimatedPngNamesRequestFirstFrameArtwork(string path)
     {
-        using var animation = Image.Load<Rgba32>(CabinetThumbnailImages.Png());
+        using var animation = new Image<Rgba32>(2, 1);
+        animation[0, 0] = new Rgba32(0, 255, 0, 255);
+        animation[1, 0] = new Rgba32(255, 0, 0, 128);
         using var later = new Image<Rgba32>(2, 1, new Rgba32(0, 0, 255, 255));
         animation.Frames.AddFrame(later.Frames.RootFrame);
+        animation.Metadata.GetPngMetadata().AnimateRootFrame = true;
+        foreach (var frame in animation.Frames) frame.Metadata.GetPngMetadata().BlendMethod = PngBlendMethod.Source;
         using var encoded = new MemoryStream();
         animation.SaveAsPng(encoded);
         var payload = encoded.ToArray();

@@ -23,14 +23,24 @@ public sealed class Gr2IdleThumbnailTests(TestPaths paths) : IDisposable
     }
 
     /// <summary>The registered NPC defaults to the same complete animated geometry as explicit selection and keeps source edits out of cache hits.</summary>
-    [CorpusFact]
-    public async Task VerifiedNpcUsesItsIdleAndRetiresChangedEvidence()
+    /// <param name="relativeModel">The measured installation-relative model identity.</param>
+    /// <param name="idleFile">The engine-selected sibling clip filename.</param>
+    /// <param name="relativeScene">The authored NPC scene supplying default-idle evidence.</param>
+    /// <param name="profile">The expected measured provenance identity.</param>
+    /// <param name="displayName">The existing workflow's model label.</param>
+    [CorpusTheory]
+    [InlineData("Models/biologist/biologist_model.GR2", "biologist_idle1.GR2",
+        "scenes/L3D_jellyfields/JF_prof.sb5", Gr2ModelIdleBinding.Profile, "Biologist")]
+    [InlineData("Models/NewsReporter/reporter_model.GR2", "reporter_idle1.GR2",
+        "scenes/L3C_jellyCon/JC_report.sb5", "lcp-newsreporter-default-idle1-v1", "Reporter")]
+    public async Task VerifiedNpcUsesItsIdleAndRetiresChangedEvidence(string relativeModel, string idleFile,
+        string relativeScene, string profile, string displayName)
     {
         var token = TestContext.Current.CancellationToken;
         var build = paths.Build(AweGame.LightsCameraPants);
         Assert.SkipUnless(build is not null, "The measured LCP installation is not staged.");
-        foreach (var relative in new[] { "sb_lcp.exe", "Models/biologist/biologist_model.GR2",
-                     "Models/biologist/biologist_idle1.GR2", "scenes/L3D_jellyfields/JF_prof.sb5" })
+        var relativeClip = relativeModel[..(relativeModel.LastIndexOf('/') + 1)] + idleFile;
+        foreach (var relative in new[] { "sb_lcp.exe", relativeModel, relativeClip, relativeScene })
         {
             var original = build.File(relative);
             Assert.SkipUnless(original is not null, "The measured NPC model, idle or revision evidence is unavailable.");
@@ -40,13 +50,13 @@ public sealed class Gr2IdleThumbnailTests(TestPaths paths) : IDisposable
             await using var output = File.Create(destination);
             await input.CopyToAsync(output, token);
         }
-        var model = Path.Combine(_root, "Models", "biologist", "biologist_model.GR2");
-        var clip = Path.Combine(Path.GetDirectoryName(model)!, "biologist_idle1.GR2");
-        var request = new ModelPreviewRequest(ModelSource.Granny2, model, "Biologist");
+        var model = Path.Combine(_root, relativeModel.Replace('/', Path.DirectorySeparatorChar));
+        var clip = Path.Combine(Path.GetDirectoryName(model)!, idleFile);
+        var request = new ModelPreviewRequest(ModelSource.Granny2, model, displayName);
         var automatic = ModelPreviewBuilder.PrepareThumbnail(request, _root, token);
         var binding = Assert.IsType<ModelIdleBinding>(automatic.IdleBinding);
         Assert.Equal(clip, binding.AnimationPath);
-        Assert.Equal(Gr2ModelIdleBinding.Profile, binding.OwnerIdentity);
+        Assert.Equal(profile, binding.OwnerIdentity);
         Assert.Equal(Gr2ModelIdleBinding.ExecutableRevision, binding.ExecutableSha256);
         Assert.Null(automatic.UnavailableIdlePath);
         Assert.Equal(0, Assert.IsType<ModelThumbnailAnimation>(automatic.Animation).ClipIndex);
@@ -86,11 +96,11 @@ public sealed class Gr2IdleThumbnailTests(TestPaths paths) : IDisposable
         await File.WriteAllBytesAsync(clip, clipBytes, token);
 
         // A same-length declaration change with its timestamp restored must invalidate the role and artwork.
-        var scenePath = Path.Combine(_root, "scenes", "L3D_jellyfields", "JF_prof.sb5");
+        var scenePath = Path.Combine(_root, relativeScene.Replace('/', Path.DirectorySeparatorChar));
         var sceneBytes = await File.ReadAllBytesAsync(scenePath, token);
         using var scene = SceneFile.Parse(sceneBytes, scenePath, token);
         var owner = Assert.Single(scene.Records, record => record.Code == "NPCX" &&
-            record.Name.Equals("Models\\biologist\\biologist_model.GR2", StringComparison.OrdinalIgnoreCase));
+            record.Name.Replace('\\', '/').Equals(relativeModel, StringComparison.OrdinalIgnoreCase));
         var stamp = File.GetLastWriteTimeUtc(scenePath);
         sceneBytes[owner.Offset + 6] = (byte)'X';
         await File.WriteAllBytesAsync(scenePath, sceneBytes, token);

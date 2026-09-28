@@ -19,7 +19,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
 {
     private const int MaximumPixels = 2048;
     /// <summary>Versions application import, default-scene selection, framing and fixed appearance; shared capture versions renderer pixels.</summary>
-    private const string Recipe = "awt-native-model-thumbnail-shared-face-gr2-default-idle-v14";
+    private const string Recipe = "awt-native-model-thumbnail-shared-face-gr2-default-idle-v15";
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
     private readonly string _root;
     private readonly BrowserSnapshot? _snapshot;
@@ -194,7 +194,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 ModelSource.Granny2 => AweMultitool.Core.Formats.Mesh.Sources.Gr2ModelAppearanceBuilder.Profile,
                 _ => ""
             },
-            "time:0;transparent;light:+Y,1;ambient:1;selected:first-source-clip;anatomy:gr1-authored-or-gr2-winthorp-v1;fallback:front:-Z,up:+Y,full-model"];
+            "time:0;transparent;light:+Y,1;ambient:1;selected:first-source-clip;anatomy:gr1-authored-or-gr2-winthorp-reporter-v2;fallback:front:-Z,up:+Y,full-model"];
         try
         {
             long length = 128;

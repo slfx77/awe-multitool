@@ -16,9 +16,14 @@ internal static class Gr2ModelIdleBinding
     internal const string Profile = "lcp-winthorp-default-idle1-v1";
     internal const string ExecutableRevision = "c2c0d2c87ac55971c60a2741f83cabd7336c3737b512f651377d2a9aaa4d6742";
     internal const int ExecutableLength = 860_160;
-    private const string ScenePath = "scenes/L3D_jellyfields/JF_prof.sb5";
-    private const string ModelPath = "Models/biologist/biologist_model.GR2";
     internal const int MaximumSceneBytes = 512 * 1024;
+    private static readonly Gr2NpcIdleProfile[] Profiles =
+    [
+        new(Profile, "Models/biologist/biologist_model.GR2",
+            "scenes/L3D_jellyfields/JF_prof.sb5", "biologist_idle1.GR2"),
+        new("lcp-newsreporter-default-idle1-v1", "Models/NewsReporter/reporter_model.GR2",
+            "scenes/L3C_jellyCon/JC_report.sb5", "reporter_idle1.GR2")
+    ];
 
     /// <summary>Reads bounded local revision evidence before admitting the measured engine-default clip.</summary>
     /// <param name="modelPath">The selected original model occurrence within its installation.</param>
@@ -30,7 +35,7 @@ internal static class Gr2ModelIdleBinding
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         cancellationToken.ThrowIfCancellationRequested();
-        var executable = ExecutableForModel(modelPath);
+        var executable = ExecutableForModel(modelPath, out var profile);
         if (executable is null) return null;
         try
         {
@@ -39,7 +44,7 @@ internal static class Gr2ModelIdleBinding
             var digest = SHA256.HashData(bytes);
             cancellationToken.ThrowIfCancellationRequested();
             if (!HasVerifiedRevision(digest)) return null;
-            var scenePath = Path.Combine(Path.GetDirectoryName(executable)!, ScenePath.Replace('/', Path.DirectorySeparatorChar));
+            var scenePath = Path.Combine(Path.GetDirectoryName(executable)!, profile.ScenePath.Replace('/', Path.DirectorySeparatorChar));
             var evidence = SourceFileRead.ReadAllBytes(scenePath, MaximumSceneBytes, content, cancellationToken);
             using var scene = SceneFile.Parse(evidence, scenePath, cancellationToken);
             return Match(modelPath, digest, scene, cancellationToken);
@@ -63,11 +68,11 @@ internal static class Gr2ModelIdleBinding
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ArgumentNullException.ThrowIfNull(scene);
         cancellationToken.ThrowIfCancellationRequested();
-        if (ExecutableForModel(modelPath) is null || !HasVerifiedRevision(executableSha256) ||
-            !HasDefaultNpcRole(scene, cancellationToken))
+        if (ExecutableForModel(modelPath, out var profile) is null || !HasVerifiedRevision(executableSha256) ||
+            !HasDefaultNpcRole(scene, profile, cancellationToken))
             return null;
-        var animation = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(modelPath))!, "biologist_idle1.GR2");
-        return CreateBinding(animation);
+        var animation = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(modelPath))!, profile.AnimationFile);
+        return CreateBinding(animation, profile);
     }
 
     /// <summary>Locates measured evidence inside the selected model's own source-relative installation prefix.</summary>
@@ -80,12 +85,9 @@ internal static class Gr2ModelIdleBinding
         executablePath = string.Empty;
         scenePath = string.Empty;
         if (!SourceRelativeFilePath.TryNormalize(relativeModelPath, out var path) ||
-            !path.EndsWith(ModelPath, StringComparison.OrdinalIgnoreCase)) return false;
-        var prefixLength = path.Length - ModelPath.Length;
-        if (prefixLength > 0 && path[prefixLength - 1] != '/') return false;
-        var prefix = path[..prefixLength];
+            !TrySelectProfile(path, out var profile, out var prefix)) return false;
         executablePath = prefix + "sb_lcp.exe";
-        scenePath = prefix + ScenePath;
+        scenePath = prefix + profile.ScenePath;
         return true;
     }
 
@@ -100,19 +102,20 @@ internal static class Gr2ModelIdleBinding
     {
         ArgumentNullException.ThrowIfNull(scene);
         cancellationToken.ThrowIfCancellationRequested();
-        if (!TryGetSourceEvidence(relativeModelPath, out _, out _) || !HasVerifiedRevision(executableSha256) ||
-            !HasDefaultNpcRole(scene, cancellationToken)) return null;
-        SourceRelativeFilePath.TryNormalize(relativeModelPath, out var path);
-        return CreateBinding(path[..(path.LastIndexOf('/') + 1)] + "biologist_idle1.GR2");
+        if (!SourceRelativeFilePath.TryNormalize(relativeModelPath, out var path) ||
+            !TrySelectProfile(path, out var profile, out _) || !HasVerifiedRevision(executableSha256) ||
+            !HasDefaultNpcRole(scene, profile, cancellationToken)) return null;
+        return CreateBinding(path[..(path.LastIndexOf('/') + 1)] + profile.AnimationFile, profile);
     }
 
     /// <summary>Retains the same measured role and display evidence for either path representation.</summary>
     /// <param name="animation">The caller's exact physical or source-relative sibling animation.</param>
+    /// <param name="profile">The measured actor identity and engine-selected clip name.</param>
     /// <returns>The deterministic idle and original engine provenance.</returns>
-    private static ModelIdleBinding CreateBinding(string animation)
+    private static ModelIdleBinding CreateBinding(string animation, Gr2NpcIdleProfile profile)
     {
-        return new ModelIdleBinding(animation, Profile, ExecutableRevision,
-            DocumentText.Resource("Models.Thumbnail.EngineDefaultIdle", "idle1", "biologist_idle1.GR2", ExecutableRevision));
+        return new ModelIdleBinding(animation, profile.Identity, ExecutableRevision,
+            DocumentText.Resource("Models.Thumbnail.EngineDefaultIdle", "idle1", profile.AnimationFile, ExecutableRevision));
     }
 
     /// <summary>Checks the complete observed digest without treating a prefix or filename as revision evidence.</summary>
@@ -123,18 +126,19 @@ internal static class Gr2ModelIdleBinding
 
     /// <summary>Requires one complete NPC declaration with the measured inheritance chain and no animation override tuples.</summary>
     /// <param name="scene">The exact parsed bytes recorded in the artwork fingerprint.</param>
+    /// <param name="profile">The measured source and local scene whose declaration is required.</param>
     /// <param name="cancellationToken">Cancels the bounded record walk.</param>
     /// <returns>Whether this source has one unambiguous default NPC idle role in the measured scene.</returns>
-    private static bool HasDefaultNpcRole(SceneDocument scene, CancellationToken cancellationToken)
+    private static bool HasDefaultNpcRole(SceneDocument scene, Gr2NpcIdleProfile profile, CancellationToken cancellationToken)
     {
         if (!scene.IsComplete || scene.Generation != SceneGeneration.Generation3 ||
-            !string.Equals(scene.SelfPath.Replace('\\', '/'), ScenePath, StringComparison.OrdinalIgnoreCase)) return false;
+            !string.Equals(scene.SelfPath.Replace('\\', '/'), profile.ScenePath, StringComparison.OrdinalIgnoreCase)) return false;
         var found = false;
         for (var index = 0; index < scene.Records.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var record = scene.Records[index];
-            if (!string.Equals(record.Name.Replace('\\', '/'), ModelPath, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!string.Equals(record.Name.Replace('\\', '/'), profile.ModelPath, StringComparison.OrdinalIgnoreCase)) continue;
             if (found || record.Code != "NPCX" || record.Version != 43 || index + 4 >= scene.Records.Count) return false;
             var animation = scene.Records[index + 2];
             if (scene.Records[index + 1].Code != "MODL" || animation.Code != "ANIM" ||
@@ -147,14 +151,33 @@ internal static class Gr2ModelIdleBinding
 
     /// <summary>Locates revision evidence only for the exact measured NPC source inside its own Models directory.</summary>
     /// <param name="modelPath">The original selected source path.</param>
+    /// <param name="profile">The measured profile on success; unspecified for an unsupported path.</param>
     /// <returns>The installation-local executable path, or null for unsupported source occurrences.</returns>
-    private static string? ExecutableForModel(string modelPath)
+    private static string? ExecutableForModel(string modelPath, out Gr2NpcIdleProfile profile)
     {
-        var model = new FileInfo(Path.GetFullPath(modelPath));
-        if (model.Directory is not { } actor || actor.Parent is not { } models || models.Parent is not { } install ||
-            !string.Equals(model.Name, "biologist_model.GR2", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(actor.Name, "biologist", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(models.Name, "Models", StringComparison.OrdinalIgnoreCase)) return null;
-        return Path.Combine(install.FullName, "sb_lcp.exe");
+        var path = Path.GetFullPath(modelPath).Replace('\\', '/');
+        return TrySelectProfile(path, out profile, out var prefix)
+            ? Path.GetFullPath(Path.Combine(prefix, "sb_lcp.exe")) : null;
+    }
+
+    /// <summary>Matches a complete measured path suffix while preserving the caller's installation boundary.</summary>
+    /// <param name="path">A normalized physical or source-relative path using forward slashes.</param>
+    /// <param name="profile">The exact measured actor profile on success; unspecified otherwise.</param>
+    /// <param name="prefix">The original installation prefix, including its trailing slash when present.</param>
+    /// <returns>Whether a complete model suffix follows a path boundary, without matching partial directory names.</returns>
+    private static bool TrySelectProfile(string path, out Gr2NpcIdleProfile profile, out string prefix)
+    {
+        foreach (var candidate in Profiles)
+        {
+            if (!path.EndsWith(candidate.ModelPath, StringComparison.OrdinalIgnoreCase)) continue;
+            var prefixLength = path.Length - candidate.ModelPath.Length;
+            if (prefixLength > 0 && path[prefixLength - 1] != '/') continue;
+            profile = candidate;
+            prefix = path[..prefixLength];
+            return true;
+        }
+        profile = null!;
+        prefix = string.Empty;
+        return false;
     }
 }

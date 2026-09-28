@@ -19,7 +19,6 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
     private const string ModelName = "biologist_model.GR2";
     private const string SceneDirectory = "scenes/L3D_jellyfields";
     private const string SceneName = "JF_prof.sb5";
-    private const string IdlePath = ModelDirectory + "/biologist_idle1.GR2";
 
     /// <summary>Missing or ambiguous executable evidence cannot authorize an idle or cause speculative payload reads.</summary>
     /// <param name="duplicate">Whether two original records declare the required executable path.</param>
@@ -198,8 +197,18 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
     }
 
     /// <summary>Real measured executable and scene bytes authorize a source-relative idle; duplicate scene evidence remains ambiguous.</summary>
-    [CorpusFact]
-    public async Task VerifiedArchiveIdleMatchesModelsPoseAndRejectsDuplicateScene()
+    /// <param name="modelDirectory">The actor's source-relative model directory.</param>
+    /// <param name="modelName">The original selected model name.</param>
+    /// <param name="clipName">The measured engine-default animation name.</param>
+    /// <param name="sceneDirectory">The source-relative declaration directory.</param>
+    /// <param name="sceneName">The scene that declares the default NPC role.</param>
+    /// <param name="profile">The expected measured idle identity.</param>
+    [CorpusTheory]
+    [InlineData(ModelDirectory, ModelName, "biologist_idle1.GR2", SceneDirectory, SceneName, Gr2ModelIdleBinding.Profile)]
+    [InlineData("Models/NewsReporter", "reporter_model.GR2", "reporter_idle1.GR2", "scenes/L3C_jellyCon", "JC_report.sb5",
+        "lcp-newsreporter-default-idle1-v1")]
+    public async Task VerifiedArchiveIdleMatchesModelsPoseAndRejectsDuplicateScene(string modelDirectory, string modelName,
+        string clipName, string sceneDirectory, string sceneName, string profile)
     {
         var build = paths.Build(AweGame.LightsCameraPants);
         Assert.SkipUnless(build is not null, "The measured LCP installation is not staged.");
@@ -208,22 +217,23 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
         ArchiveCatalogEntry? selected = null;
         byte[]? sceneEvidence = null;
         byte[]? idleBytes = null;
-        foreach (var relative in new[] { "sb_lcp.exe", ModelDirectory + "/" + ModelName, IdlePath,
-                     SceneDirectory + "/" + SceneName })
+        var idlePath = modelDirectory + "/" + clipName;
+        foreach (var relative in new[] { "sb_lcp.exe", modelDirectory + "/" + modelName, idlePath,
+                     sceneDirectory + "/" + sceneName })
         {
             var path = build.File(relative);
             Assert.SkipUnless(path is not null, "The measured executable, model, idle or scene is unavailable.");
             var bytes = await File.ReadAllBytesAsync(path, token);
             var entry = source.Add(Path.GetDirectoryName(relative)!.Replace('\\', '/'), Path.GetFileName(relative), bytes);
-            if (relative == ModelDirectory + "/" + ModelName) selected = entry;
-            if (relative == SceneDirectory + "/" + SceneName) sceneEvidence = bytes;
-            if (relative == IdlePath) idleBytes = bytes;
+            if (relative == modelDirectory + "/" + modelName) selected = entry;
+            if (relative == sceneDirectory + "/" + sceneName) sceneEvidence = bytes;
+            if (relative == idlePath) idleBytes = bytes;
         }
         var request = new ArchiveModelPreviewRequest(AssetBrowserCatalog.FromArchive(source), selected!.Reference);
         var binding = Assert.IsType<ModelIdleBinding>(await ArchiveModelIdleResolver.ResolveAsync(request, null, token));
-        Assert.Equal(IdlePath, binding.AnimationPath.Replace('\\', '/'));
+        Assert.Equal(idlePath, binding.AnimationPath.Replace('\\', '/'));
         Assert.False(Path.IsPathFullyQualified(binding.AnimationPath));
-        Assert.Equal(Gr2ModelIdleBinding.Profile, binding.OwnerIdentity);
+        Assert.Equal(profile, binding.OwnerIdentity);
         Assert.Equal(Gr2ModelIdleBinding.ExecutableRevision, binding.ExecutableSha256);
         var artwork = await new ArchiveModelThumbnailOperation().ExecuteAsync(request, token);
         var artworkBinding = Assert.IsType<ModelIdleBinding>(artwork.IdleBinding);
@@ -234,21 +244,21 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
         Assert.NotNull(artwork.ContentHash);
         Assert.Equal(0, Assert.IsType<ModelThumbnailAnimation>(artwork.Animation).ClipIndex);
         var models = ModelPreviewBuilder.PrepareThumbnail(new(ModelSource.Granny2,
-            build.File(ModelDirectory + "/" + ModelName)!, "Biologist"), build.InstalledDir, token);
+            build.File(modelDirectory + "/" + modelName)!, profile), build.InstalledDir, token);
         Assert.NotNull(models.IdleBinding);
         Assert.Equal(Positions(Assert.IsType<ModelDocument>(models.Model.SharedScene), token),
             Positions(Assert.IsType<ModelDocument>(artwork.Model.SharedScene), token));
         Assert.Equal(0, source.ActiveStreams);
         Assert.False(source.Disposed);
-        source.Add(ModelDirectory, "biologist_idle1.GR2", idleBytes!);
+        source.Add(modelDirectory, clipName, idleBytes!);
         var ambiguousClip = await new ArchiveModelThumbnailOperation().ExecuteAsync(request, token);
         Assert.Null(ambiguousClip.IdleBinding);
-        Assert.Equal(IdlePath, ambiguousClip.UnavailableIdlePath);
+        Assert.Equal(idlePath, ambiguousClip.UnavailableIdlePath);
         Assert.Null(ambiguousClip.Animation);
         Assert.Empty(Assert.IsType<ModelDocument>(ambiguousClip.Model.SharedScene).Animations);
         Assert.NotEqual(artwork.ContentHash, ambiguousClip.ContentHash);
         Assert.Equal(0, source.ActiveStreams);
-        source.Add(SceneDirectory, SceneName, sceneEvidence!);
+        source.Add(sceneDirectory, sceneName, sceneEvidence!);
         Assert.Null(await ArchiveModelIdleResolver.ResolveAsync(request, null, token));
         Assert.Equal(0, source.ActiveStreams);
     }

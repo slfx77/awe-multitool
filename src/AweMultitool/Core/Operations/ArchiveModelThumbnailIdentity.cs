@@ -10,7 +10,7 @@ namespace AweMultitool.Core.Operations;
 internal static class ArchiveModelThumbnailIdentity
 {
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
-    private const string Recipe = "awt-files-model:portrait-source-verified-idle-v3";
+    private const string Recipe = "awt-files-model:portrait-source-verified-idle-v4";
 
     /// <summary>Hashes bounded, length-delimited source, occurrence, appearance and rendering inputs without localized labels.</summary>
     /// <param name="request">Exact retained source catalog, original occurrence and model interpretation options.</param>
@@ -34,7 +34,7 @@ internal static class ArchiveModelThumbnailIdentity
             GrnModelAppearanceBuilder.Profile, Gr2ModelAppearanceBuilder.Profile,
             prepared.IdleBinding?.AnimationPath ?? "", prepared.IdleBinding?.OwnerIdentity ?? "",
             prepared.IdleBinding?.ExecutableSha256 ?? "", prepared.UnavailableIdlePath ?? "",
-            "time:0;transparent;light:+Y,1;ambient:1;selected:first-source-clip;anatomy:gr1-authored-or-gr2-winthorp-v1;fallback:front:-Z,up:+Y,full-model"];
+            "time:0;transparent;light:+Y,1;ambient:1;selected:first-source-clip;anatomy:gr1-authored-or-gr2-winthorp-reporter-v2;fallback:front:-Z,up:+Y,full-model"];
         try
         {
             long length = 128;

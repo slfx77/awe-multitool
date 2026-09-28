@@ -5,34 +5,14 @@ using Slfx77.Multitool.Core.Presentation;
 
 namespace AweMultitool.Core.Formats.Granny;
 
-/// <summary>Recognizes the measured Lights, Camera, Pants! Biologist/Winthorp rig for native portraits.</summary>
-/// <remarks>Numbered bones have meaning only within this complete source profile: the exact 33 authored
-/// names, nearest-joint hierarchy, five mesh identities and four accessory influence assignments must agree.
-/// The measured facial landmarks are Bone_12 (head), Bone_20/Bone_19 (left/right eyebrow), and
-/// Bone_15/Bone_13 (upper/lower lip). No filename, generated node suffix or universal numbered-bone
-/// convention supplies anatomy. Unsupported or ambiguous rigs retain their caller's ordinary framing.</remarks>
+/// <summary>Recognizes the measured Lights, Camera, Pants! Biologist and Reporter rigs for native portraits.</summary>
+/// <remarks>Each profile requires its complete authored palette, nearest-joint hierarchy, unique mesh identities
+/// and measured indexed influence conditions. Numbered controls have meaning only inside those complete profiles.
+/// Biologist retains its lip landmarks; Reporter's independently measured and rendered mouth-side controls supply
+/// a paired midpoint. No filename, generated node suffix or universal numbered-bone convention supplies anatomy.
+/// Unsupported or ambiguous rigs retain their caller's ordinary framing.</remarks>
 internal static class Gr2PortraitBinding
 {
-    private static readonly (string Name, string? Parent)[] BiologistHierarchy =
-    [
-        ("Bone_00", null), ("Bone_01", "Bone_00"), ("Bone_02", "Bone_01"),
-        ("Bone_03", "Bone_02"), ("Bone_04", "Bone_03"), ("Bone_05", "Bone_04"), ("Bone_06", "Bone_05"),
-        ("Bone_07", "Bone_02"), ("Bone_08", "Bone_07"), ("Bone_09", "Bone_08"), ("Bone_10", "Bone_09"),
-        ("Bone_31", "Bone_02"), ("Bone_11", "Bone_02"), ("Bone_12", "Bone_11"),
-        ("Bone_20", "Bone_12"), ("Bone_19", "Bone_12"), ("Bone_18", "Bone_12"), ("Bone_17", "Bone_12"),
-        ("Bone_13", "Bone_12"), ("Bone_14", "Bone_13"), ("Bone_15", "Bone_13"), ("Bone_16", "Bone_13"),
-        ("Bone_21", "Bone_11"), ("Bone_22", "Bone_21"), ("Bone_23", "Bone_22"),
-        ("Bone_24", "Bone_23"), ("Bone_25", "Bone_24"), ("Bone_26", "Bone_11"),
-        ("Bone_27", "Bone_26"), ("Bone_28", "Bone_27"), ("Bone28", "Bone_28"),
-        ("Bone_29", "Bone_28"), ("Bone_30", "Bone_29")
-    ];
-
-    private static readonly (string Mesh, string? Joint)[] BiologistMeshes =
-    [
-        ("[MESH] Winthorp", null), ("Hat", "Bone_17"), ("Glasses", "Bone_18"),
-        ("R_Eyebrow", "Bone_19"), ("L_Eyebrow", "Bone_20")
-    ];
-
     /// <summary>Resolves one complete verified profile using source palette identities and actual scene indices.</summary>
     /// <param name="scene">The immutable normalized Granny 2 scene borrowed by a successful binding.</param>
     /// <param name="cancellationToken">Cancels profile admission, hierarchy traversal and indexed influence checks.</param>
@@ -43,12 +23,13 @@ internal static class Gr2PortraitBinding
     {
         ArgumentNullException.ThrowIfNull(scene);
         cancellationToken.ThrowIfCancellationRequested();
-        if (scene.SourceFormat != "Granny2" || scene.Skins.Count != 1 || scene.Scenes.Count != 1 ||
-            scene.Meshes.Count != BiologistMeshes.Length || !TryJoints(scene, out var joints, cancellationToken)) return null;
+        if (scene.SourceFormat != "Granny2" || scene.Skins.Count != 1 || scene.Scenes.Count != 1) return null;
+        var profile = Gr2PortraitProfile.Find(scene.Skins[0].JointNodeIndices.Count, scene.Meshes.Count);
+        if (profile is null || !TryJoints(scene, profile, out var joints, cancellationToken)) return null;
         var parents = Parents(scene, cancellationToken);
         if (parents is null) return null;
         var jointNodes = joints.Values.ToHashSet();
-        foreach (var (name, parentName) in BiologistHierarchy)
+        foreach (var (name, parentName) in profile.Hierarchy)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var parent = parents[joints[name]];
@@ -61,29 +42,34 @@ internal static class Gr2PortraitBinding
         }
         var reachable = Descendants(scene, scene.Scenes[0].RootNodeIndices, cancellationToken);
         if (reachable is null || jointNodes.Any(node => !reachable.Contains(node)) ||
-            !MatchesMeshes(scene, joints, reachable, cancellationToken)) return null;
+            !MatchesMeshes(scene, profile, joints, reachable, cancellationToken)) return null;
 
-        var region = Descendants(scene, [joints["Bone_12"]], cancellationToken)!;
-        foreach (var name in new[] { "Bone_11", "Bone_21", "Bone_22", "Bone_26", "Bone_27" })
+        var region = Descendants(scene, [joints[profile.Head]], cancellationToken)!;
+        foreach (var name in profile.AdditionalRegion)
             region.Add(joints[name]);
         cancellationToken.ThrowIfCancellationRequested();
-        return new PortraitAnatomyBinding(scene, joints["Bone_12"], joints["Bone_20"], joints["Bone_19"],
-            joints["Bone_15"], joints["Bone_13"], region.Order().ToArray());
+        return profile.UsesMouthCorners
+            ? PortraitAnatomyBinding.FromMouthCorners(scene, joints[profile.Head], joints[profile.LeftEye], joints[profile.RightEye],
+                joints[profile.FirstMouth], joints[profile.SecondMouth], region.Order().ToArray())
+            : new PortraitAnatomyBinding(scene, joints[profile.Head], joints[profile.LeftEye], joints[profile.RightEye],
+                joints[profile.FirstMouth], joints[profile.SecondMouth], region.Order().ToArray());
     }
 
     /// <summary>Accepts only the complete exact authored palette, retaining no generated scene labels.</summary>
     /// <param name="scene">The candidate single-skin scene.</param>
+    /// <param name="profile">The complete measured authored identities required for this source shape.</param>
     /// <param name="joints">A unique authored-name to global-node map only when the entire palette agrees.</param>
     /// <param name="cancellationToken">Cancels bounded authored-name inspection.</param>
     /// <returns>Whether every measured source identity occurs exactly once at a distinct valid node.</returns>
-    private static bool TryJoints(ModelDocument scene, out Dictionary<string, int> joints, CancellationToken cancellationToken)
+    private static bool TryJoints(ModelDocument scene, Gr2PortraitProfile profile, out Dictionary<string, int> joints,
+        CancellationToken cancellationToken)
     {
         joints = new Dictionary<string, int>(StringComparer.Ordinal);
         var skin = scene.Skins[0];
-        if (skin.JointNodeIndices.Count != BiologistHierarchy.Length || skin.ExtrasJson is not { } extras) return false;
+        if (skin.JointNodeIndices.Count != profile.Hierarchy.Count || skin.ExtrasJson is not { } extras) return false;
         using var metadata = JsonDocument.Parse(extras);
         if (!metadata.RootElement.TryGetProperty("aweJointNames", out var names) ||
-            names.ValueKind != JsonValueKind.Array || names.GetArrayLength() != BiologistHierarchy.Length) return false;
+            names.ValueKind != JsonValueKind.Array || names.GetArrayLength() != profile.Hierarchy.Count) return false;
         var nodes = new HashSet<int>();
         var index = 0;
         foreach (var value in names.EnumerateArray())
@@ -93,17 +79,18 @@ internal static class Gr2PortraitBinding
             if (value.ValueKind != JsonValueKind.String || value.GetString() is not { } name ||
                 (uint)node >= (uint)scene.Nodes.Count || !nodes.Add(node) || !joints.TryAdd(name, node)) return false;
         }
-        foreach (var (name, _) in BiologistHierarchy)
+        foreach (var (name, _) in profile.Hierarchy)
             if (!joints.ContainsKey(name)) return false;
         return true;
     }
 
     /// <summary>Requires each measured mesh once, bound to the same rig, with its authored accessory influences.</summary>
+    /// <param name="profile">The exact mesh identities and required positive facial controls.</param>
     /// <param name="scene">The complete candidate scene.</param><param name="joints">Resolved global joint identities.</param>
     /// <param name="reachable">Nodes instantiated by the scene rather than merely retained in its document.</param>
     /// <param name="cancellationToken">Cancels instance and indexed influence traversal.</param>
     /// <returns>Whether mesh identities, instances and indexed accessory weights agree with the measured source.</returns>
-    private static bool MatchesMeshes(ModelDocument scene, Dictionary<string, int> joints, HashSet<int> reachable,
+    private static bool MatchesMeshes(ModelDocument scene, Gr2PortraitProfile profile, Dictionary<string, int> joints, HashSet<int> reachable,
         CancellationToken cancellationToken)
     {
         var meshIndices = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -118,24 +105,27 @@ internal static class Gr2PortraitBinding
             if ((uint)mesh >= (uint)instances.Length || node.SkinIndex != 0 || !reachable.Contains(index) ||
                 ++instances[mesh] != 1) return false;
         }
-        foreach (var (name, joint) in BiologistMeshes)
+        var missingInfluences = profile.RequiredInfluences.Select(name => joints[name]).ToHashSet();
+        foreach (var (name, joint) in profile.Meshes)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!meshIndices.TryGetValue(name, out var index) || instances[index] != 1) return false;
             var mesh = scene.Meshes[index];
             if (mesh.Primitives.Count == 0) return false;
             if (mesh.Primitives.Any(primitive =>
-                    !MatchesInfluences(primitive, scene.Skins[0], joint is null ? null : joints[joint], cancellationToken))) return false;
+                    !MatchesInfluences(primitive, scene.Skins[0], joint is null ? null : joints[joint],
+                        missingInfluences, cancellationToken))) return false;
         }
-        return true;
+        return missingInfluences.Count == 0;
     }
 
     /// <summary>Checks every indexed vertex's positive palette lanes without depending on vertex counts or lane order.</summary>
     /// <param name="primitive">The original indexed source primitive.</param><param name="skin">Its unique bound palette.</param>
     /// <param name="requiredJoint">The measured accessory joint, or null for the body whose influences may use the whole rig.</param>
+    /// <param name="missingInfluences">Required controls removed only when an indexed vertex has a valid positive lane.</param>
     /// <param name="cancellationToken">Cancels before a primitive and periodically during index and lane traversal.</param>
     /// <returns>Whether every indexed vertex has valid positive influences and each accessory follows its measured joint.</returns>
-    private static bool MatchesInfluences(ScenePrimitive primitive, SceneSkin skin, int? requiredJoint,
+    private static bool MatchesInfluences(ScenePrimitive primitive, SceneSkin skin, int? requiredJoint, HashSet<int> missingInfluences,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -159,6 +149,7 @@ internal static class Gr2PortraitBinding
                 var paletteIndex = influences.JointIndices[offset + lane];
                 if ((uint)paletteIndex >= (uint)skin.JointNodeIndices.Count ||
                     requiredJoint is { } expected && skin.JointNodeIndices[paletteIndex] != expected) return false;
+                missingInfluences.Remove(skin.JointNodeIndices[paletteIndex]);
                 positive = true;
             }
             if (!positive) return false;

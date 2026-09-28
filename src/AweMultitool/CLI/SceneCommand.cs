@@ -3,8 +3,6 @@ using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Scene;
 using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.IO;
-using Slfx77.Multitool.Core.Media;
-using Slfx77.Multitool.Media.Images;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -545,7 +543,7 @@ public static class SceneCommand
             }
         }
 
-        /// <summary>Exports authored walk grids and tile maps in record order through the shared PNG publisher.</summary>
+        /// <summary>Delegates authored grid export while retaining the command's source-relative layout and counters.</summary>
         /// <param name="scene">The scene retained until every grid read and write settles.</param>
         /// <param name="file">The original path used for relative output names.</param>
         /// <param name="cancellationToken">Cancellation between source records, pixel conversion and publication.</param>
@@ -553,93 +551,14 @@ public static class SceneCommand
         {
             var stem = Path.GetFileNameWithoutExtension(file);
             var directory = Path.GetDirectoryName(Destination(file, grid!, ".png"))!;
-            var index = 0;
-
-            foreach (var record in scene.Records)
+            AweOperations.ExportSceneGridsAsync(new SceneGridExportRequest(scene, directory, stem)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (string.Equals(record.Code, "GRID", StringComparison.Ordinal))
+                Attempting = kind =>
                 {
-                    WriteWalkGrid(record, directory, stem, ref index, cancellationToken);
+                    if (kind == SceneGridExportKind.WalkGrid) Grids++;
+                    else TileMaps++;
                 }
-                else if (SceneTileMap.TryParse(record) is { } map)
-                {
-                    TileMaps++;
-                    WritePng(
-                        Path.Combine(directory, $"{stem}.tilemap.png"),
-                        map.Width, map.Height, map.Cells, cancellationToken);
-                }
-            }
-        }
-
-        /// <summary>Preserves malformed/default grid skips and the original authored-grid numbering.</summary>
-        /// <param name="record">The captured walk-grid occurrence.</param>
-        /// <param name="directory">The planned output directory.</param>
-        /// <param name="stem">The original input filename without its extension.</param>
-        /// <param name="index">The next authored-grid suffix.</param>
-        /// <param name="cancellationToken">Cancellation before parsing, conversion and publication.</param>
-        private void WriteWalkGrid(SceneRecord record, string directory, string stem, ref int index,
-            CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            SceneWalkGrid parsed;
-            try
-            {
-                parsed = SceneWalkGrid.Parse(record);
-            }
-            catch (InvalidDataException)
-            {
-                return;
-            }
-
-            // The second grid in every generation-2 scene is the unauthored default, and writing
-            // 394 copies of the same four-by-four square of zeroes helps nobody.
-            if (parsed.IsDefault)
-            {
-                return;
-            }
-
-            Grids++;
-            WritePng(
-                Path.Combine(directory, $"{stem}.grid{index++}.png"),
-                parsed.Side, parsed.Side, parsed.Cells, cancellationToken);
-        }
-
-        /// <summary>Maps cells to the established RGBA palette and publishes only a complete encoded PNG.</summary>
-        /// <param name="path">The exact output destination.</param>
-        /// <param name="width">The authored grid width in cells.</param>
-        /// <param name="height">The authored grid height in cells.</param>
-        /// <param name="cells">The original row-major cell values.</param>
-        /// <param name="cancellationToken">Cancellation during pixel generation, encoding and pre-publication work.</param>
-        private static void WritePng(string path, int width, int height, IReadOnlyList<byte> cells,
-            CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var rgba = new byte[width * height * 4];
-            for (var i = 0; i < cells.Count && i < width * height; i++)
-            {
-                if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
-                var (r, g, b) = Palette(cells[i]);
-                rgba[i * 4 + 0] = r;
-                rgba[i * 4 + 1] = g;
-                rgba[i * 4 + 2] = b;
-                rgba[i * 4 + 3] = cells[i] == 0 ? (byte)0 : (byte)255;
-            }
-
-            PngExporter.SavePngAsync(new DecodedImage(width, height, rgba), path,
-                cancellationToken: cancellationToken).GetAwaiter().GetResult();
-        }
-
-        private static (byte R, byte G, byte B) Palette(byte cell)
-        {
-            return cell switch
-            {
-                1 => (0x4C, 0xAF, 0x50),
-                2 => (0xFF, 0xC1, 0x07),
-                3 => (0xF4, 0x43, 0x36),
-                4 => (0x21, 0x96, 0xF3),
-                _ => (0x00, 0x00, 0x00)
-            };
+            }, cancellationToken).GetAwaiter().GetResult();
         }
 
         private string Destination(string file, string root, string extension)

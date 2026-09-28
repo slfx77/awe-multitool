@@ -26,6 +26,7 @@ internal static class AweOperations
     private const string TextureExportId = "image.export-png";
     private const string SceneExportId = "scene.export-png";
     private const string GridExportId = "map.gen4.export-png";
+    private const string SceneGridExportId = "map.scene.export-png";
     private const string EntityRecordExportId = "entity.export-records";
     private const string SceneRecordExportId = "scene.export-records";
     private const string ScriptExportId = "script.export";
@@ -87,6 +88,15 @@ internal static class AweOperations
     internal static Task<bool> ExportScriptTsvAsync(ScriptTableTsvRequest request,
         CancellationToken cancellationToken = default) =>
         Registry.ExecuteAsync<ScriptTableTsvRequest, bool>(ScriptTableTsvId, request, cancellationToken);
+
+    /// <summary>Publishes authored walk grids and tile maps through the shared GUI and CLI operation.</summary>
+    /// <param name="request">The retained scene or source-bound opener and exact destination family.</param>
+    /// <param name="cancellationToken">The export lifetime, independent of preview selection.</param>
+    /// <returns>Ordered completed publications; failures leave earlier completed outputs intact.</returns>
+    internal static Task<SceneGridExportResult> ExportSceneGridsAsync(SceneGridExportRequest request,
+        CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<SceneGridExportRequest, SceneGridExportResult>(
+            SceneGridExportId, request, cancellationToken);
 
     /// <summary>Runs the independent game setup or restore operation used by native controls and the fix command.</summary>
     /// <param name="request">The captured game folder, options and optional ordered outcome observer.</param>
@@ -239,6 +249,9 @@ internal static class AweOperations
         registry.Register<Gen4GridExportRequest, bool>(
             new OperationCapability(GridExportId, "Operation.Export", GridInputs, PortablePlatforms, []),
             new Gen4GridExportOperation());
+        registry.Register<SceneGridExportRequest, SceneGridExportResult>(
+            new OperationCapability(SceneGridExportId, "Operation.Export", SceneInputs, PortablePlatforms, []),
+            new SceneGridExportOperation());
         registry.Register<EntityRecordExportRequest, bool>(
             new OperationCapability(EntityRecordExportId, "Operation.Export", EntityRecordInputs, PortablePlatforms, []),
             new EntityRecordExportOperation());

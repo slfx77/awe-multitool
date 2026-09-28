@@ -8,7 +8,8 @@ internal sealed class SceneExportRequest
     /// <summary>Freezes the layer choices and admits preview reuse only for the exact source occurrence and choices.</summary>
     /// <param name="entry">The captured scene occurrence, not a later UI selection.</param>
     /// <param name="root">The captured install root used to resolve companion art.</param>
-    /// <param name="destination">The exact output path, or chosen GUI output root when relative layout is requested.</param>
+    /// <param name="destination">The exact output path, or chosen GUI output root when relative layout is requested.
+    /// Grids use the resolved PNG path's directory and stem to name their separate output files.</param>
     /// <param name="options">The layer and depth choices to freeze.</param>
     /// <param name="prepared">Optional borrowed preview, retained until this request completes.</param>
     /// <param name="requireDrawableArt">PNG batch/CLI exports omit scenes with no resolved art; metadata always retains the scene.</param>

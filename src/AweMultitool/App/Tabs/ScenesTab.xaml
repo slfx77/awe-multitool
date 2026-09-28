@@ -203,6 +203,9 @@
                                 <ComboBoxItem Tag="Json" loc:UiText.Resources="AutomationName=Export.SceneFormat.Json">
                                     <TextBlock loc:UiText.Resources="Text=Export.SceneFormat.Json" />
                                 </ComboBoxItem>
+                                <ComboBoxItem Tag="Grids" loc:UiText.Resources="AutomationName=Export.SceneFormat.Grids">
+                                    <TextBlock loc:UiText.Resources="Text=Export.SceneFormat.Grids" />
+                                </ComboBoxItem>
                             </ComboBox>
                             <TextBlock x:Name="ChapterExportHelp" Visibility="Collapsed" TextWrapping="Wrap"
                                        loc:UiText.Resources="Text=Scenes.ChapterExportHelp" />

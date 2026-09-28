@@ -11,5 +11,8 @@ internal enum SceneExportFormat
     Text,
 
     /// <summary>The established JSON metadata representation used by scene and level CLI exports.</summary>
-    Json
+    Json,
+
+    /// <summary>Authored walk grids and camera tile maps as separate PNG files, independent of visible art layers.</summary>
+    Grids
 }

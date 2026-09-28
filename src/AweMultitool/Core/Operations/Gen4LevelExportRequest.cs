@@ -15,7 +15,8 @@ internal sealed class Gen4LevelExportRequest
         ArgumentException.ThrowIfNullOrEmpty(sourcePath);
         ArgumentException.ThrowIfNullOrEmpty(outputRoot);
         ArgumentException.ThrowIfNullOrEmpty(relativePath);
-        if (!Enum.IsDefined(format)) throw new ArgumentOutOfRangeException(nameof(format));
+        if (format is not (SceneExportFormat.Png or SceneExportFormat.Text or SceneExportFormat.Json))
+            throw new ArgumentOutOfRangeException(nameof(format));
         SourcePath = sourcePath;
         OutputRoot = outputRoot;
         RelativePath = relativePath;

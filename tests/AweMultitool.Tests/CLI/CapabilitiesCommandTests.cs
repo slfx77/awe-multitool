@@ -13,7 +13,7 @@ public sealed class CapabilitiesCommandTests
         "archive.export-recovered", "archive.extract", "archive.prepare-model-preview", "archive.prepare-model-thumbnail", "archive.prepare-preview", "archive.scan-recovered",
         "asset.export-original", "asset.export-original.batch", "audio.export-wav",
         "audio.prepare-preview", "dialogue.prepare-audio", "entity.export-records", "game.setup", "image.export-png",
-        "level.export-glb", "map.gen4.export-png", "model.export-glb", "model.export-texture",
+        "level.export-glb", "map.gen4.export-png", "map.scene.export-png", "model.export-glb", "model.export-texture",
         "model.granny.prepare-animation", "model.granny.prepare-conversion",
         "scene.export-png", "scene.export-records", "script.export", "script.export-tsv"
     ];

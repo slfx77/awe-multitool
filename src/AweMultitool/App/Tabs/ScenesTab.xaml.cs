@@ -109,6 +109,8 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
             throw new InvalidOperationException("The pane is already bound to another workflow owner.");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
+        foreach (var item in ExportFormat.Items.OfType<ComboBoxItem>())
+            context.Window.Localization.BindChoice(item, "Export.SceneFormat." + (string)item.Tag);
         SearchToolbar.InitializeSearch(context.Window.Localization);
         SceneTypeFilters.Initialize(_sceneTypes, context.Window.Localization, "Scenes.Filter.Kinds");
         SceneLayerSelection.EmptyMessage = DocumentText.Resource("Scene.Select");

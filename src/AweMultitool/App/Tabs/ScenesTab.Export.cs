@@ -35,7 +35,10 @@ public sealed partial class ScenesTab
                 : new SceneBrowserExportRequest(selected.Chapter!, root, folder);
             if (await RunExportAsync([request], batch: false, snapshot, revision) && CanExportSource(snapshot, revision))
             {
-                status.SetStatusResource("Scene.ExportWritten", Path.GetFileName(request.Destination));
+                if (format == SceneExportFormat.Grids && selected.Scene is not null)
+                    status.SetStatusResource("Scene.ExportGridsWritten", Path.GetFileName(request.SourcePath));
+                else
+                    status.SetStatusResource("Scene.ExportWritten", Path.GetFileName(request.Destination));
             }
         }
         catch (Exception exception)
@@ -80,6 +83,7 @@ public sealed partial class ScenesTab
     {
         "Text" => SceneExportFormat.Text,
         "Json" => SceneExportFormat.Json,
+        "Grids" => SceneExportFormat.Grids,
         _ => SceneExportFormat.Png
     };
 

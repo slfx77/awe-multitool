@@ -8,6 +8,7 @@ using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Tests.Core.Browsing;
 
@@ -31,7 +32,14 @@ public sealed class ArchiveImageThumbnailProducerTests
         using var encoded = new MemoryStream();
         animation.SaveAsPng(encoded);
         var payload = encoded.ToArray();
-        Assert.Equal(2, Image.Identify(payload).FrameMetadataCollection.Count);
+        using var inspection = new MemoryStream(payload, writable: false);
+        var policy = new ImageFramePolicy(2, 2, 2, 32);
+        var token = TestContext.Current.CancellationToken;
+        var frames = ImageFrameDecoder.InspectFrames(inspection, policy, token);
+        Assert.True(frames.IsComplete);
+        Assert.Equal(2, frames.FrameCount);
+        Assert.Equal<byte>([0, 0, 255, 255, 0, 0, 255, 255],
+            ImageFrameDecoder.DecodeFrame(inspection, 1, policy, token).Pixels.ToArray());
         using var fixture = new CabinetFixture((path, payload, false));
         await using var source = new InstallShieldAssetSource(fixture.Header);
         var entry = Assert.Single(source.Catalog);

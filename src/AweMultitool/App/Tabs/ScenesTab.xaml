@@ -11,6 +11,7 @@
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:presentation="using:Slfx77.Multitool.WinUI.Presentation"
+    xmlns:operations="using:Slfx77.Multitool.WinUI.Operations"
     xmlns:loc="using:AweMultitool">
 
     <Grid Padding="16">
@@ -209,14 +210,19 @@
                             </ComboBox>
                             <TextBlock x:Name="ChapterExportHelp" Visibility="Collapsed" TextWrapping="Wrap"
                                        loc:UiText.Resources="Text=Scenes.ChapterExportHelp" />
+                            <operations:OutputFolderControl x:Name="ExportDestination"
+                                BrowseRequested="BrowseExportDestination_Click" />
                             <Button x:Name="ExportSelectedButton"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
+                                    AutomationProperties.AutomationId="Scenes.Export.Selected"
                                     Click="ExportSelected_Click" Style="{StaticResource AccentButtonStyle}" loc:UiText.Resources="Content=Gui.ScenesTab.ExportSelectedButton.Content" />
                             <Button x:Name="ExportAllButton"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
+                                    AutomationProperties.AutomationId="Scenes.Export.All"
                                     Click="ExportAll_Click" loc:UiText.Resources="Content=Gui.ScenesTab.ExportAllButton.Content" />
                             <Button x:Name="CancelExportButton"
                                     HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                    AutomationProperties.AutomationId="Scenes.Export.Cancel"
                                     Click="CancelExport_Click" loc:UiText.Resources="Content=Gui.ScenesTab.CancelExportButton.Content" />
                             <ProgressBar x:Name="ExportProgress" Visibility="Collapsed" />
                             <TextBlock x:Name="ExportStatus"

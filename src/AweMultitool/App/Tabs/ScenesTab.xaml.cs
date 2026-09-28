@@ -111,6 +111,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         _workflowContext = context;
         foreach (var item in ExportFormat.Items.OfType<ComboBoxItem>())
             context.Window.Localization.BindChoice(item, "Export.SceneFormat." + (string)item.Tag);
+        ExportDestination.Initialize(context.Window.Localization, "Scenes.Export.Destination");
         SearchToolbar.InitializeSearch(context.Window.Localization);
         SceneTypeFilters.Initialize(_sceneTypes, context.Window.Localization, "Scenes.Filter.Kinds");
         SceneLayerSelection.EmptyMessage = DocumentText.Resource("Scene.Select");

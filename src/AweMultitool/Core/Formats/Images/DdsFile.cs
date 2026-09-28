@@ -183,7 +183,7 @@ public static class DdsFile
 
         var start = stream.Position;
         var chain = DdsImageDecoder.InspectMipChain(stream, cancellationToken);
-        if (level >= chain.Levels.Count) throw new ArgumentOutOfRangeException(nameof(level));
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(level, chain.Levels.Count);
         var selected = chain.Levels[level];
         var available = stream.Length - start;
         Span<byte> headerBytes = stackalloc byte[HeaderSize];

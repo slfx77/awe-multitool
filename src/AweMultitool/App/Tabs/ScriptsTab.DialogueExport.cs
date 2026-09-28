@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Operations;
 using Slfx77.Multitool.WinUI.Workflows;
 
@@ -16,28 +17,26 @@ public sealed partial class ScriptsTab
     private DialogueAudioCandidate? _dialogueExportCandidate;
     private BrowserSnapshot? _dialogueExportSnapshot;
     private bool _dialogueExportRowVisible;
-    private bool _voiceExportBusy;
+    private readonly ExclusiveWorkflowOperation _voiceExportActions;
 
     /// <summary>Captures the current unique binding before any native picker can change the selected row.</summary>
     /// <param name="sender">The matched-row export command.</param><param name="e">The native activation event.</param>
     private async void ExportDialogue_Click(object sender, RoutedEventArgs e)
     {
-        if (_disposed || Workflow.IsClosing || _voiceExportBusy || _dialogueExportCandidate is not { } candidate ||
+        if (_disposed || Workflow.IsClosing || _voiceExportActions.IsBusy || _dialogueExportCandidate is not { } candidate ||
             _dialogueExportSnapshot is not { } snapshot) return;
-        await ObserveScriptCommandAsync(() => ExportDialogueAsync(candidate, snapshot));
+        await RunScriptExportAsync(_voiceExportActions, revision => ExportDialogueAsync(candidate, snapshot, revision));
     }
 
     /// <summary>Writes the captured voice through the registered verified-byte operation, refusing existing output.</summary>
     /// <param name="candidate">The exact identity, length and digest accepted by the selected row's resolver.</param>
     /// <param name="snapshot">The source generation that owns the binding and original voice.</param>
+    /// <param name="revision">The source revision captured before shared admission updates native controls.</param>
     /// <returns>Completion after picker, shared publication, result disposal and source-lease retirement.</returns>
-    private async Task ExportDialogueAsync(DialogueAudioCandidate candidate, BrowserSnapshot snapshot)
+    private async Task ExportDialogueAsync(DialogueAudioCandidate candidate, BrowserSnapshot snapshot, long revision)
     {
         if (!Workflow.Window.SupportsSaveFilePicker) return;
-        var revision = _scriptExportRevision;
         var status = Workflow.CaptureCurrentSourceStatus();
-        _voiceExportBusy = true;
-        RefreshDialogueExportAvailability();
         try
         {
             await using var lease = _folder?.AcquireCurrent();
@@ -68,12 +67,7 @@ public sealed partial class ScriptsTab
             }
         }
         catch (OperationCanceledException) { /* Replacement and shutdown retire only this job, leaving published output intact. */ }
-        catch (Exception error) { ReportScriptExportFailure(error, status, revision, DialogueExportStatus); }
-        finally
-        {
-            _voiceExportBusy = false;
-            RefreshDialogueExportAvailability();
-        }
+        catch (Exception error) when (!_disposed) { ReportScriptExportFailure(error, status, revision, DialogueExportStatus); }
     }
 
     /// <summary>Clears row admission while leaving an already captured export independent of selection or playback changes.</summary>
@@ -82,7 +76,7 @@ public sealed partial class ScriptsTab
         _dialogueExportCandidate = null;
         _dialogueExportSnapshot = null;
         _dialogueExportRowVisible = false;
-        if (!_voiceExportBusy) _voiceExport?.ClearPresentation();
+        if (!_voiceExportActions.IsBusy) _voiceExport?.ClearPresentation();
         RefreshDialogueExportAvailability();
     }
 
@@ -90,8 +84,8 @@ public sealed partial class ScriptsTab
     private void RefreshDialogueExportAvailability()
     {
         if (!_constructed || _disposed || _workflowContext is null) return;
-        DialogueExportPanel.Visibility = _dialogueExportRowVisible || _voiceExportBusy ? Visibility.Visible : Visibility.Collapsed;
-        ExportDialogueButton.IsEnabled = !_voiceExportBusy && _dialogueExportCandidate is not null &&
+        DialogueExportPanel.Visibility = _dialogueExportRowVisible || _voiceExportActions.IsBusy ? Visibility.Visible : Visibility.Collapsed;
+        ExportDialogueButton.IsEnabled = !_voiceExportActions.IsBusy && _dialogueExportCandidate is not null &&
             Workflow.Window.SupportsSaveFilePicker && _dialogueExportSnapshot is { } snapshot &&
             CanExportScriptSource(snapshot, _scriptExportRevision);
     }

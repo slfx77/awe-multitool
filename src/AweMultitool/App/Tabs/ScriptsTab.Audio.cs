@@ -234,8 +234,6 @@ public sealed partial class ScriptsTab
         catch (Exception ex) { failures.Add(ex); }
         try { _folder?.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }
-        try { await _scriptsLifetime.CancelAsync(); }
-        catch (Exception ex) { failures.Add(ex); }
         try { if (_dialogueWork is { } work) await work.CancelAsync(); }
         catch (Exception ex) { failures.Add(ex); }
         try { await DialoguePreview.DisposeAsync(); }
@@ -245,8 +243,6 @@ public sealed partial class ScriptsTab
         {
             // Pane lifetime cancellation is expected while an owned source scan drains.
         }
-        catch (Exception ex) { failures.Add(ex); }
-        try { _scriptsLifetime.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }
         if (failures.Count > 0) throw new AggregateException("Dialogue preview teardown failed.", failures);
     }

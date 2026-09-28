@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Operations;
 using Slfx77.Multitool.WinUI.Workflows;
 
@@ -13,7 +14,8 @@ namespace AweMultitool;
 public sealed partial class ScriptsTab
 {
     private ExportJobPresenter<ScriptTableTsvRequest, bool>? _tsvExport;
-    private bool _scriptExportBusy;
+    private readonly ExclusiveWorkflowOperation _scriptExportActions;
+    private readonly ExclusiveWorkflowOperation _destinationActions;
     private long _scriptExportRevision;
 
     /// <summary>Retains an explicitly chosen output folder without starting an export.</summary>
@@ -21,7 +23,7 @@ public sealed partial class ScriptsTab
     private async void ExportDestination_BrowseRequested(object sender, RoutedEventArgs e)
     {
         if (_disposed || _workflowContext is not { IsClosing: false } context) return;
-        await ObserveScriptCommandAsync(async () =>
+        await _destinationActions.RunAsync(async () =>
         {
             await ExportDestination.PickAsync(() => context.Window.PickFolderAsync(),
                 () => !_disposed && !context.IsClosing);
@@ -32,12 +34,13 @@ public sealed partial class ScriptsTab
     /// <param name="sender">The selected-file command.</param><param name="e">The native activation event.</param>
     private async void ExportSelected_Click(object sender, RoutedEventArgs e)
     {
-        if (_disposed || Workflow.IsClosing || _scriptExportBusy) return;
-        await ObserveScriptCommandAsync(() => _selectedFile switch
+        if (_disposed || Workflow.IsClosing || _scriptExportActions.IsBusy) return;
+        var selected = _selectedFile;
+        await RunScriptExportAsync(_scriptExportActions, revision => selected switch
         {
-            ScriptFileRow file => ExportAsync([file.Entry], [], []),
-            ScriptTableRow table => ExportAsync([], [table], []),
-            Gen4TextFileRow text => ExportAsync([], [], [text]),
+            ScriptFileRow file => ExportAsync([file.Entry], [], [], revision),
+            ScriptTableRow table => ExportAsync([], [table], [], revision),
+            Gen4TextFileRow text => ExportAsync([], [], [text], revision),
             _ => Task.CompletedTask
         });
     }
@@ -46,40 +49,42 @@ public sealed partial class ScriptsTab
     /// <param name="sender">The all-files command.</param><param name="e">The native activation event.</param>
     private async void ExportAll_Click(object sender, RoutedEventArgs e)
     {
-        if (_disposed || Workflow.IsClosing || _scriptExportBusy) return;
-        await ObserveScriptCommandAsync(() => ExportAsync(_catalog?.Levels.ToArray() ?? [],
-            _files.OfType<ScriptTableRow>().ToArray(), _files.OfType<Gen4TextFileRow>().ToArray()));
+        if (_disposed || Workflow.IsClosing || _scriptExportActions.IsBusy) return;
+        var levels = _catalog?.Levels.ToArray() ?? [];
+        var tables = _files.OfType<ScriptTableRow>().ToArray();
+        var texts = _files.OfType<Gen4TextFileRow>().ToArray();
+        await RunScriptExportAsync(_scriptExportActions, revision => ExportAsync(levels, tables, texts, revision));
     }
 
     /// <summary>Captures one original table for TSV without changing ordinary selected-file export.</summary>
     /// <param name="sender">The selected-table TSV command.</param><param name="e">The activation event.</param>
     private async void ExportSelectedTsv_Click(object sender, RoutedEventArgs e)
     {
-        if (_disposed || Workflow.IsClosing || _scriptExportBusy || _selectedFile is not ScriptTableRow table) return;
-        await ObserveScriptCommandAsync(() => ExportTsvAsync([table], Path.GetFileNameWithoutExtension(table.Path) + ".tsv"));
+        if (_disposed || Workflow.IsClosing || _scriptExportActions.IsBusy || _selectedFile is not ScriptTableRow table) return;
+        await RunScriptExportAsync(_scriptExportActions,
+            revision => ExportTsvAsync([table], Path.GetFileNameWithoutExtension(table.Path) + ".tsv", revision));
     }
 
     /// <summary>Captures all decoded tables without treating levels or Gen4 scripts as table rows.</summary>
     /// <param name="sender">The all-table TSV command.</param><param name="e">The activation event.</param>
     private async void ExportAllTsv_Click(object sender, RoutedEventArgs e)
     {
-        if (_disposed || Workflow.IsClosing || _scriptExportBusy) return;
-        await ObserveScriptCommandAsync(() => ExportTsvAsync(_files.OfType<ScriptTableRow>().ToArray(), "scripts.tsv"));
+        if (_disposed || Workflow.IsClosing || _scriptExportActions.IsBusy) return;
+        var tables = _files.OfType<ScriptTableRow>().ToArray();
+        await RunScriptExportAsync(_scriptExportActions, revision => ExportTsvAsync(tables, "scripts.tsv", revision));
     }
 
     /// <summary>Retains the initiating source across destination picking and per-file publication, independent of preview changes.</summary>
     /// <param name="levels">Captured parsed levels in catalog order.</param>
     /// <param name="tables">Captured parsed tables in file-list order.</param>
     /// <param name="texts">Captured Gen4 definitions and scripts in original path order.</param>
+    /// <param name="revision">The source revision captured before shared admission updates native controls.</param>
     /// <returns>Completion after picking, publication and lease retirement.</returns>
     private async Task ExportAsync(GamScriptLevel[] levels, ScriptTableRow[] tables,
-        Gen4TextFileRow[] texts)
+        Gen4TextFileRow[] texts, long revision)
     {
         if (levels.Length + tables.Length + texts.Length == 0) return;
-        var revision = _scriptExportRevision;
         var status = Workflow.CaptureCurrentSourceStatus();
-        _scriptExportBusy = true;
-        RefreshScriptExportAvailability();
         try
         {
             await using var lease = _folder?.AcquireCurrent();
@@ -108,25 +113,18 @@ public sealed partial class ScriptsTab
                 status.SetStatusResource("Scripts.ExportCatalogWritten", levels.Length, tables.Length, texts.Length, folder);
         }
         catch (OperationCanceledException) { /* Source retirement or explicit job cancellation preserves completed outputs. */ }
-        catch (Exception error) { ReportScriptExportFailure(error, status, revision, ExportStatus); }
-        finally
-        {
-            _scriptExportBusy = false;
-            RefreshScriptExportAvailability();
-        }
+        catch (Exception error) when (!_disposed) { ReportScriptExportFailure(error, status, revision, ExportStatus); }
     }
 
     /// <summary>Streams captured table rows to atomic TSV output without constructing a merged string or byte buffer.</summary>
     /// <param name="tables">Original table references in the requested order.</param>
     /// <param name="suggestedName">A filename suggestion unrelated to later selection changes.</param>
+    /// <param name="revision">The source revision captured before shared admission updates native controls.</param>
     /// <returns>Completion after the native picker and shared write release their retained source lease.</returns>
-    private async Task ExportTsvAsync(ScriptTableRow[] tables, string suggestedName)
+    private async Task ExportTsvAsync(ScriptTableRow[] tables, string suggestedName, long revision)
     {
         if (tables.Length == 0 || !Workflow.Window.SupportsSaveFilePicker) return;
-        var revision = _scriptExportRevision;
         var status = Workflow.CaptureCurrentSourceStatus();
-        _scriptExportBusy = true;
-        RefreshScriptExportAvailability();
         try
         {
             await using var lease = _folder?.AcquireCurrent();
@@ -152,12 +150,7 @@ public sealed partial class ScriptsTab
             }
         }
         catch (OperationCanceledException) { /* The native picker or original source was canceled. */ }
-        catch (Exception error) { ReportScriptExportFailure(error, status, revision, ExportStatus); }
-        finally
-        {
-            _scriptExportBusy = false;
-            RefreshScriptExportAvailability();
-        }
+        catch (Exception error) when (!_disposed) { ReportScriptExportFailure(error, status, revision, ExportStatus); }
     }
 
     /// <summary>Rejects obsolete source admission and results while allowing preview changes after capture.</summary>
@@ -172,11 +165,11 @@ public sealed partial class ScriptsTab
     private void RefreshScriptExportAvailability()
     {
         if (!_constructed || _disposed || _workflowContext is null) return;
-        var available = !_scriptExportBusy && _dialogueRowsSnapshot is { } snapshot &&
+        var available = !_scriptExportActions.IsBusy && _dialogueRowsSnapshot is { } snapshot &&
             CanExportScriptSource(snapshot, _scriptExportRevision);
         ExportSelectedButton.IsEnabled = available && _selectedFile is not null;
         ExportAllButton.IsEnabled = available && _files.Count > 0;
-        TableExportFormat.IsEnabled = !_scriptExportBusy;
+        TableExportFormat.IsEnabled = !_scriptExportActions.IsBusy;
         ExportSelectedTsvButton.IsEnabled = available && Workflow.Window.SupportsSaveFilePicker && _selectedFile is ScriptTableRow;
         ExportAllTsvButton.IsEnabled = available && Workflow.Window.SupportsSaveFilePicker && _files.OfType<ScriptTableRow>().Any();
     }
@@ -193,20 +186,23 @@ public sealed partial class ScriptsTab
         _voiceExport?.ClearPresentation();
     }
 
-    /// <summary>Publishes a pending marker before a native picker can reenter teardown, then observes command failures.</summary>
-    /// <param name="command">A source-owning picker and job workflow whose inputs are captured synchronously.</param>
-    /// <returns>Completion after its already-published shutdown marker is retired.</returns>
-    private async Task ObserveScriptCommandAsync(Func<Task> command)
+    /// <summary>Captures source authority before the shared owner can update controls or start a native picker.</summary>
+    /// <param name="owner">The independent file/TSV or voice workflow owner.</param>
+    /// <param name="command">The captured source operation, including its picker, result adoption and lease retirement.</param>
+    /// <returns>The shared owner's complete action and presentation lifetime.</returns>
+    private Task RunScriptExportAsync(ExclusiveWorkflowOperation owner, Func<long, Task> command)
     {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        TrackDialogue(completion.Task);
-        try { await command(); }
-        catch (Exception error)
-        {
-            System.Diagnostics.Trace.TraceWarning("Script export ownership failed: {0}", error);
-            if (!_disposed && !Workflow.IsClosing) Workflow.Window.ReportFailure(nameof(ScriptsTab), error);
-        }
-        finally { completion.TrySetResult(); }
+        var revision = _scriptExportRevision;
+        return owner.RunAsync(() => command(revision));
+    }
+
+    /// <summary>Reports live picker or presentation failures; the shared owner retains failures after retirement.</summary>
+    /// <param name="error">The original admitted-action or presentation failure.</param>
+    private void ReportScriptCommandFailure(Exception error)
+    {
+        System.Diagnostics.Trace.TraceWarning("Script export ownership failed: {0}", error);
+        if (!_disposed && _workflowContext is { IsClosing: false } context)
+            context.Window.ReportFailure(nameof(ScriptsTab), error);
     }
 
     /// <summary>Reports an original-source failure without restoring a retired status panel.</summary>
@@ -222,18 +218,39 @@ public sealed partial class ScriptsTab
         status.ReportFailure(nameof(ScriptsTab), error);
     }
 
-    /// <summary>Starts every export owner's retirement before awaiting any failure.</summary>
-    /// <returns>Completion after file, TSV and voice jobs have all drained.</returns>
+    /// <summary>Stops admission and cancels jobs before draining complete actions and then disposing their borrowed presenters.</summary>
+    /// <returns>Completion after admitted pickers, file/TSV and voice callbacks, jobs and retained inputs have all drained.</returns>
+    /// <exception cref="AggregateException">An action, cancellation or presenter cleanup failed; every owner was still retired.</exception>
     private async Task DisposeScriptExportsAsync()
     {
         List<Task> pending = [];
+        try { pending.Add(_scriptExportActions.DisposeAsync().AsTask()); }
+        catch (Exception error) { pending.Add(Task.FromException(error)); }
+        try { pending.Add(_voiceExportActions.DisposeAsync().AsTask()); }
+        catch (Exception error) { pending.Add(Task.FromException(error)); }
+        try { pending.Add(_destinationActions.DisposeAsync().AsTask()); }
+        catch (Exception error) { pending.Add(Task.FromException(error)); }
+        try { _export?.Cancel(); }
+        catch (Exception error) { pending.Add(Task.FromException(error)); }
+        try { _tsvExport?.Cancel(); }
+        catch (Exception error) { pending.Add(Task.FromException(error)); }
+        try { _voiceExport?.Cancel(); }
+        catch (Exception error) { pending.Add(Task.FromException(error)); }
+        var actions = Task.WhenAll(pending);
+        await actions.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        pending.Clear();
+        pending.Add(actions);
         try { if (_export is not null) pending.Add(_export.DisposeAsync().AsTask()); }
         catch (Exception error) { pending.Add(Task.FromException(error)); }
         try { if (_tsvExport is not null) pending.Add(_tsvExport.DisposeAsync().AsTask()); }
         catch (Exception error) { pending.Add(Task.FromException(error)); }
         try { if (_voiceExport is not null) pending.Add(_voiceExport.DisposeAsync().AsTask()); }
         catch (Exception error) { pending.Add(Task.FromException(error)); }
-        await Task.WhenAll(pending);
+        var retirement = Task.WhenAll(pending);
+        await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (retirement.Exception is { } failures)
+            throw new AggregateException("Script export teardown failed.", failures.InnerExceptions);
+        if (retirement.IsCanceled) throw new OperationCanceledException("Script export teardown was canceled.");
     }
 
     /// <summary>Identifies failed inputs by captured source paths rather than the current selection.</summary>

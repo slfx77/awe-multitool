@@ -10,6 +10,26 @@ Every native export retains its initiating source lease before opening the desti
 
 Shared progress and cancellation remain live-localized. Ordinary file and merged-table writes share one serialized export status area; voice export has independent progress beside its playback controls. Voice export does not start or stop playback.
 
+## Shared command ownership
+
+Scripts uses the existing shared `ExclusiveWorkflowOperation` for complete
+picker-to-publication actions. File and TSV export share one owner because they
+share status controls; matched-voice export has a separate owner. Destination
+browsing has independent admission. The pane no longer maintains local busy flags
+or manually publishes export-completion markers into its dialogue tracker.
+
+Selection and catalog revision are captured before admission callbacks update
+controls. Existing source checks, leases, output writers and job cancellation
+remain in their application adapters. On shutdown the pane starts lifetime
+cancellation, stops admission and drains admitted callbacks before disposing job
+presenters. Its lifetime token source remains alive until export, Contents and
+dialogue drains finish. Failures from independent retirement paths remain observable.
+
+This is GUI ownership wiring only; CLI processing and serialized outputs are
+unchanged. Portable operation tests cannot establish this pane's adoption because
+`App/` is excluded from the portable target. Actual Windows compilation and scoped
+GUI interaction are recorded after the implementation checkpoint.
+
 ## Original file contents
 
 Source **d17a7e4**, unchanged Shared pin **dacc2315fb48d97e8894c2b38f62da0c73b751e0**,

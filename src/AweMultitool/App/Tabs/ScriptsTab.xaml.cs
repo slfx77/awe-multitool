@@ -58,6 +58,9 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     /// <summary>Creates retained script details and the shared owner for verified dialogue audio.</summary>
     public ScriptsTab()
     {
+        _scriptExportActions = new(RefreshScriptExportAvailability, RefreshScriptExportAvailability, ReportScriptCommandFailure);
+        _voiceExportActions = new(RefreshDialogueExportAvailability, RefreshDialogueExportAvailability, ReportScriptCommandFailure);
+        _destinationActions = new(static () => { }, static () => { }, ReportScriptCommandFailure);
         InitializeComponent();
         RefreshFileTypes();
         _fileTypes.Changed += FileTypes_Changed;
@@ -131,18 +134,24 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     private async Task DisposeWorkflowAsync(TaskCompletionSource completion)
     {
         _disposed = true;
+        Task cancellation;
         Task exports;
         Task dialogue;
         Task contents;
+        try { cancellation = _scriptsLifetime.CancelAsync(); }
+        catch (Exception exception) { cancellation = Task.FromException(exception); }
         try { exports = DisposeScriptExportsAsync(); }
         catch (Exception exception) { exports = Task.FromException(exception); }
         try { contents = DisposeScriptContentsAsync(); }
         catch (Exception exception) { contents = Task.FromException(exception); }
         try { dialogue = DisposeDialogueAudioAsync(); }
         catch (Exception exception) { dialogue = Task.FromException(exception); }
-        var drain = Task.WhenAll(exports, dialogue, contents);
+        var drain = Task.WhenAll(cancellation, exports, dialogue, contents);
         await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
-        if (drain.Exception is { } failures) completion.TrySetException(failures.InnerExceptions);
+        List<Exception> failures = drain.Exception?.InnerExceptions.ToList() ?? [];
+        try { _scriptsLifetime.Dispose(); }
+        catch (Exception exception) { failures.Add(exception); }
+        if (failures.Count > 0) completion.TrySetException(failures);
         else if (drain.IsCanceled) completion.TrySetCanceled(CancellationToken.None);
         else completion.TrySetResult();
     }

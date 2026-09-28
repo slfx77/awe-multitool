@@ -82,6 +82,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
     private bool _restoringImageSelection;
     private readonly AssetContentView _contents = new() { Visibility = Visibility.Collapsed };
     private readonly ComboBox _previewMode = new() { MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly ComboBoxItem _mediaMode = new();
+    private readonly ComboBoxItem _contentsMode = new();
     private readonly Grid _preview = new() { RowSpacing = 8 };
     private readonly RowDefinition _previewRow = new() { Height = new GridLength(3, GridUnitType.Star) };
     private AssetCheckSelection<ArchiveCatalogEntry>? _selection;
@@ -172,14 +174,10 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _preview.RowDefinitions.Add(new RowDefinition());
-        var mediaMode = new ComboBoxItem();
-        var contentsMode = new ComboBoxItem();
-        UiText.Bind(mediaMode, ContentControl.ContentProperty, "Archive.View.Preview");
-        UiText.Bind(contentsMode, ContentControl.ContentProperty, "Archive.View.Contents");
         UiText.Bind(_previewMode, AutomationProperties.NameProperty, "Archive.View.Label");
         AutomationProperties.SetAutomationId(_previewMode, "Archive.PreviewMode");
-        _previewMode.Items.Add(mediaMode);
-        _previewMode.Items.Add(contentsMode);
+        _previewMode.Items.Add(_mediaMode);
+        _previewMode.Items.Add(_contentsMode);
         _previewMode.SelectedIndex = 0;
         _previewMode.SelectionChanged += OnPreviewModeChanged;
         _contents.Failed += OnContentFailed;
@@ -246,6 +244,8 @@ public sealed class ArchiveTab : UserControl, IAsyncDisposable
         _workflowContext = context;
         _workspace = workspace;
         _localization = localization;
+        localization.BindChoice(_mediaMode, "Archive.View.Preview");
+        localization.BindChoice(_contentsMode, "Archive.View.Contents");
         _browserWorkspace.Initialize(localization, "Fact.Records", null, "Archive");
         _exportJobs = new ExportJobPresenter<ArchiveExportItemRequest, ArchiveExportItemResult>(
             new ArchiveExportItemOperation(), _exportProgress, _exportStatus, _cancelExport, localization,

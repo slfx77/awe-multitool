@@ -13,6 +13,33 @@ namespace AweMultitool.Tests.Core.Browsing;
 /// <summary>Exercises real archive reads, first-frame pixels, persistent identities and thumbnail admission boundaries.</summary>
 public sealed class ArchiveImageThumbnailProducerTests
 {
+    /// <summary>Animated-PNG suffixes schedule the existing content decoder and show only the first frame's authored pixels.</summary>
+    /// <param name="path">A lower- or upper-case animated PNG name used only as a scheduling hint.</param>
+    [Theory]
+    [InlineData("nested/animation.apng")]
+    [InlineData("nested/animation.APNG")]
+    public async Task AnimatedPngNamesRequestFirstFrameArtwork(string path)
+    {
+        using var animation = Image.Load<Rgba32>(CabinetThumbnailImages.Png());
+        using var later = new Image<Rgba32>(2, 1, new Rgba32(0, 0, 255, 255));
+        animation.Frames.AddFrame(later.Frames.RootFrame);
+        using var encoded = new MemoryStream();
+        animation.SaveAsPng(encoded);
+        var payload = encoded.ToArray();
+        Assert.Equal(2, Image.Identify(payload).FrameMetadataCollection.Count);
+        using var fixture = new CabinetFixture((path, payload, false));
+        await using var source = new InstallShieldAssetSource(fixture.Header);
+        var entry = Assert.Single(source.Catalog);
+
+        Assert.True(ArchiveImageThumbnailProducer.CanRequestThumbnail(entry));
+        var image = new ArchiveImageThumbnailProducer(source, null).Produce(entry.Reference, 2,
+            TestContext.Current.CancellationToken);
+
+        Assert.NotNull(image);
+        Assert.Equal((2, 1), (image.Width, image.Height));
+        Assert.Equal<byte>([0, 255, 0, 255, 255, 0, 0, 128], image.Pixels.ToArray());
+    }
+
     /// <summary>Actual bytes select the image decoder, including compressed PNG and a BMP mislabeled as PNG.</summary>
     [Fact]
     public async Task BmpPngAndDdsDecodeActualPixelsWithoutExtensionAuthority()

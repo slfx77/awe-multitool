@@ -88,7 +88,7 @@ public sealed class ArchiveImageThumbnailProducer
         if (!FitsRecordPolicy(entry)) return false;
         if (entry.OmtEntry?.Type == OmtFile.CanvasType) return true;
         return Path.GetExtension(entry.OriginalPath).ToUpperInvariant() is
-            ".BMP" or ".PNG" or ".JPG" or ".JPEG" or ".GIF" or ".TIF" or ".TIFF" or
+            ".BMP" or ".PNG" or ".APNG" or ".JPG" or ".JPEG" or ".GIF" or ".TIF" or ".TIFF" or
             ".TGA" or ".DDS" or ".WEBP" or ".PBM" or ".PGM" or ".PPM" or ".QOI" or ".SBG" or ".SBA";
     }
 

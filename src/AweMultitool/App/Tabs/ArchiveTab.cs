@@ -1052,13 +1052,23 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     /// <remarks>Source navigation does not cancel the captured export. Expected per-file failures remain typed results.</remarks>
     private async Task ExportAsync()
     {
+        Exception? failure = null;
+        try { await ExportCoreAsync(error => failure = error); }
+        catch (Exception error) { failure = failure is null ? error : new AggregateException(failure, error); }
+        if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+
+    /// <summary>Runs the captured export while preserving its processing failure before untransferred input cleanup.</summary>
+    /// <param name="retainFailure">Retains an original processing or presentation failure if cleanup also fails.</param>
+    /// <returns>Completion after the destination, job and source release finish.</returns>
+    private async Task ExportCoreAsync(Action<Exception> retainFailure)
+    {
         if (_disposed || _workflowContext is not { } context || context.IsClosing ||
             _exportJobs is not { IsRunning: false } export ||
             _selection is not { SelectedCount: > 0 } selection) return;
         BrowserLease? lease = _workspace?.Session.AcquireCurrent();
         using var cancellation = new CancellationTokenSource();
         _exportCancellation = cancellation;
-        Exception? failure = null;
         try
         {
             var source = _source;
@@ -1084,19 +1094,11 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             // cancellation and cleanup errors still require observation after owned retirement.
             presentation.ThrowIfUnreportedFailure();
         }
-        catch (Exception ex)
-        {
-            failure = ex;
-            throw;
-        }
+        catch (Exception error) { retainFailure(error); }
         finally
         {
             if (ReferenceEquals(_exportCancellation, cancellation)) _exportCancellation = null;
-            try { if (lease is not null) await lease.DisposeAsync(); }
-            catch (Exception cleanupFailure) when (failure is not null)
-            {
-                throw new AggregateException("Archive export and source retirement failed.", failure, cleanupFailure);
-            }
+            if (lease is not null) await lease.DisposeAsync();
         }
     }
 

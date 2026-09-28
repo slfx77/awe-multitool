@@ -1,12 +1,54 @@
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats.Png;
+using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Tests.Core.Formats.Images;
 
 /// <summary>Checks declared image metadata separately from decoded pixel transparency.</summary>
 public sealed class LooseImageFileTests
 {
+    /// <summary>APNG metadata describes authored channels without traversing later frames or losing source bit depth.</summary>
+    /// <param name="colorType">The declared PNG channel layout, independent of the in-memory fixture pixel type.</param>
+    /// <param name="bitDepth">The authored number of bits per stored channel.</param>
+    /// <param name="expectedDepth">The expected total source bits per pixel.</param>
+    /// <param name="expectedTransparency">The declared source transparency mechanism.</param>
+    /// <param name="animateRoot">Whether the default PNG image belongs to the animation.</param>
+    [Theory]
+    [InlineData(PngColorType.Rgb, PngBitDepth.Bit8, 24, TransparencyKind.None, true)]
+    [InlineData(PngColorType.RgbWithAlpha, PngBitDepth.Bit8, 32, TransparencyKind.AlphaChannel, true)]
+    [InlineData(PngColorType.RgbWithAlpha, PngBitDepth.Bit16, 64, TransparencyKind.AlphaChannel, false)]
+    public void AnimatedPngKeepsDeclaredHeaderFacts(PngColorType colorType, PngBitDepth bitDepth,
+        int expectedDepth, TransparencyKind expectedTransparency, bool animateRoot)
+    {
+        using var image = new Image<Rgba32>(2, 1, new Rgba32(31, 47, 59, 255));
+        using var later = new Image<Rgba32>(2, 1, new Rgba32(0, 0, 255, 128));
+        image.Frames.AddFrame(later.Frames.RootFrame);
+        image.Metadata.GetPngMetadata().AnimateRootFrame = animateRoot;
+        foreach (var frame in image.Frames) frame.Metadata.GetPngMetadata().BlendMethod = PngBlendMethod.Source;
+        using var encoded = new MemoryStream();
+        image.SaveAsPng(encoded, new PngEncoder { ColorType = colorType, BitDepth = bitDepth });
+        encoded.Position = 0;
+        var frames = ImageFrameDecoder.InspectFrames(encoded, new ImageFramePolicy(2, 2, 2, 32),
+            TestContext.Current.CancellationToken);
+        Assert.Equal(2, frames.FrameCount);
+        Assert.True(frames.IsComplete);
+
+        WithFile(encoded.ToArray(), "animation.sba", path =>
+        {
+            var info = Assert.IsType<CanvasInfo>(LooseImageFile.Identify(path));
+            Assert.Equal((2, 1, expectedDepth), (info.Width, info.Height, info.Depth));
+            Assert.Equal(expectedTransparency, info.Transparency);
+            // The opaque default frame must still report declared alpha in the RGBA cases.
+            Assert.Equal(255, LooseImageFile.Decode(path, TestContext.Current.CancellationToken).Rgba[3]);
+            using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            Assert.Equal(encoded.Length, exclusive.Length);
+        });
+    }
+
     /// <summary>Preserves explicit TGA alpha bits for transparent, intermediate, and opaque pixels.</summary>
     /// <param name="alpha">The authored pixel alpha; all fixtures still declare an alpha channel.</param>
     [Theory]

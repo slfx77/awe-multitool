@@ -2,6 +2,7 @@ using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Canvas;
 using System.Runtime.InteropServices;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Formats.Tga;
 using SixLabors.ImageSharp.PixelFormats;
@@ -26,6 +27,8 @@ namespace AweMultitool.Core.Formats.Images;
 /// </remarks>
 public static class LooseImageFile
 {
+    private static readonly DecoderOptions HeaderOptions = new() { MaxFrames = 1 };
+
     /// <summary>Decodes a file to straight RGBA without staging its complete encoded payload.</summary>
     /// <param name="path">The source file; its contents determine the format regardless of its extension.</param>
     /// <returns>Owned decoded pixels; DDS retains its declared source bit depth.</returns>
@@ -95,6 +98,9 @@ public static class LooseImageFile
     /// </summary>
     /// <param name="path">The source file, identified by its contents.</param>
     /// <returns>Declared dimensions, source bit depth and transparency mechanism, without decoded pixels.</returns>
+    /// <remarks>Only the first frame is identified. Format metadata remains enabled for declared bit depth,
+    /// PNG transparency keys and palettes, and TGA alpha bits. This probe does not determine an animation's
+    /// total frame count or require later frames to be traversable.</remarks>
     /// <exception cref="ArgumentNullException">The path is null.</exception>
     public static CanvasInfo? Identify(string path)
     {
@@ -116,7 +122,7 @@ public static class LooseImageFile
             }
 
             stream.Position = 0;
-            var identified = Image.Identify(stream);
+            var identified = Image.Identify(HeaderOptions, stream);
             var alpha = identified.PixelType.AlphaRepresentation;
             // Some decoders expose declared alpha only in their format metadata.
             // CanvasInfo records that header mechanism, not whether decoded pixels actually use it.

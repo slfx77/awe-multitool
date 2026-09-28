@@ -27,8 +27,18 @@ dialogue drains finish. Failures from independent retirement paths remain observ
 
 This is GUI ownership wiring only; CLI processing and serialized outputs are
 unchanged. Portable operation tests cannot establish this pane's adoption because
-`App/` is excluded from the portable target. Actual Windows compilation and scoped
-GUI interaction are recorded after the implementation checkpoint.
+`App/` is excluded from the portable target. AWE `90e1d29`, unchanged Shared pin `2efa1a6`, passes locked Windows Release
+with zero warnings or errors. Actual GUI export of two fixture tables preserves
+exact UTF-8 text and the nested relative output path. Status reports two of two
+exports, and file/TSV/format controls become available again. The window closes
+normally; PID 46528 is absent. The initial black capture recovered after maximizing,
+with no cause established.
+
+Receipts: canonical Shared `TestOutput/archive-waveform-20260914/` under
+`ScriptsOwnersAweGuiBuild01` and `ScriptsOwnersAweGui01`. No new portable tests were
+added: they would not execute this WinUI wiring. Source replacement during picking,
+shutdown with a pending picker, and independent voice-export interaction remain
+explicit GUI acceptance gaps.
 
 ## Original file contents
 

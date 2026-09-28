@@ -13,8 +13,25 @@ Previously the selected/all export handlers awaited destination capture outside
 the pane's pending-work list. Shutdown now stops admission, requests cancellation,
 drains complete actions and only then retires their presenters and borrowed
 controls. Existing scan/render tracking, writers, relative paths and CLI behavior
-are unchanged. Compilation and scoped application acceptance follow the source
-checkpoint; pending-picker replacement/shutdown still need actual GUI evidence.
+are unchanged.
+
+AWE `fdbd029`, unchanged Shared pin `2efa1a6`, passes locked Windows Release
+with zero warnings or errors. Actual Gen4 export publishes the marked 512×512 PNG
+at its source-relative path, skips the empty-grid fixture and matches every expected
+RGBA pixel. Export controls recover and status reports one of one output. PID 42100
+closes normally. The check exposed a blank unopened format caption.
+
+AWE `8865a1c` fixes that caption with Shared's existing `BindChoice`, also used by
+Scenes. Its final locked Windows Release again has zero warnings or errors. A fresh
+normal interactive launch paints correctly without maximizing; the Gen4 Export
+inspector shows "PNG image" before opening the dropdown. PID 61948 closes normally.
+No export rerun was needed for the two-line caption-only change.
+
+Receipts: canonical Shared `TestOutput/archive-waveform-20260914/Gen4Owners*`.
+Earlier hidden launches' black captures/input-geometry recovery remain recorded;
+the normal launch did not reproduce them. No new portable tests were added because
+this change affects WinUI-only wiring. Pending-picker replacement/shutdown and
+live language-change interaction remain explicit acceptance gaps.
 
 ## Shared destinations across asset workflows — September 28, 2026
 

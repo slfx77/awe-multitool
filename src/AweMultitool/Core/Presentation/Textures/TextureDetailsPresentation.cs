@@ -14,11 +14,15 @@ internal static class TextureDetailsPresentation
     /// <param name="generation">The nonnegative source generation, independent of filenames and chunk IDs.</param>
     /// <param name="mipLevel">Optional authored DDS level represented by the displayed pixels.</param>
     /// <param name="mipDiagnostic">An optional strict-chain rejection, independent of a successful top-level decode.</param>
+    /// <param name="frameIndex">The displayed zero-based source frame, absent for single-frame images.</param>
+    /// <param name="frameCount">The inspected total, absent when discovery only admitted a bounded prefix.</param>
+    /// <param name="frameDiagnostic">A bounded discovery rejection that preserves the first-frame preview.</param>
     /// <returns>An immutable, live-localizable document that borrows identity markers without retaining decoded pixels.</returns>
     /// <remarks>Absent header or OMT fields remain absent. Palette kind exactly <c>none</c> is omitted, as is a
     /// nonpositive stored size. Separate equal-looking occurrences always receive separate inspection bindings.</remarks>
     internal static StructuredDocument Create(CanvasRef reference, CanvasImage image, object sourceIdentity, long generation,
-        int? mipLevel = null, string? mipDiagnostic = null)
+        int? mipLevel = null, string? mipDiagnostic = null, int? frameIndex = null, int? frameCount = null,
+        string? frameDiagnostic = null)
     {
         ArgumentNullException.ThrowIfNull(reference);
         ArgumentNullException.ThrowIfNull(image);
@@ -41,6 +45,10 @@ internal static class TextureDetailsPresentation
         facts.Add(Fact("Fact.Dimensions", DocumentText.Resource("Textures.Details.Dimensions", image.Width, image.Height)));
         if (mipLevel is { } level)
             facts.Add(Fact("Textures.Details.MipLevel", DocumentText.Resource("Textures.Details.Number", level)));
+        if (frameIndex is { } frame)
+            facts.Add(Fact("Textures.Details.Frame", frameCount is { } count
+                ? DocumentText.Resource("Textures.Details.FramePosition", frame + 1, count)
+                : DocumentText.Resource("Textures.Details.Number", frame + 1)));
         if (reference.Info is { } info) AddFormatFacts(facts, info);
         if (reference.Length > 0)
             facts.Add(Fact("Fact.Storedbytes", DocumentText.Resource("Textures.Details.Count", reference.Length)));
@@ -49,6 +57,8 @@ internal static class TextureDetailsPresentation
         var note = reference.Origin == CanvasOrigin.Recovered ? DocumentText.Resource("Textures.Details.RecoveredNote") : null;
         if (mipDiagnostic is not null)
             note = DocumentText.Resource("Textures.Details.MipUnavailable", DocumentText.Raw(mipDiagnostic));
+        else if (frameDiagnostic is not null)
+            note = DocumentText.Resource("Textures.Details.FramesUnavailable", DocumentText.Raw(frameDiagnostic));
         return new StructuredDocument(domain, DocumentText.Raw(reference.Name), new InspectionTarget(domain, 0), facts: facts,
             note: note);
     }

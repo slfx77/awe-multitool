@@ -13,9 +13,13 @@ public sealed partial class TexturesTab
     /// <param name="snapshot">The current source captured before decoding and checked before publication.</param>
     /// <param name="mipLevel">The authored DDS level, absent for formats without an admitted chain.</param>
     /// <param name="mipDiagnostic">A strict-chain inspection failure that does not invalidate the displayed top level.</param>
+    /// <param name="frameIndex">The displayed zero-based frame identity, absent for single-frame images.</param>
+    /// <param name="frameCount">The inspected total, absent when discovery only admitted a bounded prefix.</param>
+    /// <param name="frameDiagnostic">A frame discovery failure that leaves the first-frame preview usable.</param>
     private void UpdateDetails(CanvasRef reference, CanvasImage image, BrowserSnapshot snapshot,
-        int? mipLevel = null, string? mipDiagnostic = null) =>
+        int? mipLevel = null, string? mipDiagnostic = null, int? frameIndex = null, int? frameCount = null,
+        string? frameDiagnostic = null) =>
         DetailsPane.SetDocument(TextureDetailsPresentation.Create(reference, image, snapshot, snapshot.Generation,
-                mipLevel, mipDiagnostic),
+                mipLevel, mipDiagnostic, frameIndex, frameCount, frameDiagnostic),
             sourceCancellation: snapshot.CancellationToken);
 }

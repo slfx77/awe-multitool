@@ -73,8 +73,9 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     private Task _sourceRetirement = Task.CompletedTask;
     private long _containerStatusRevision;
     private int _displayedMipLevel;
-    private long _previewMipRevision;
-    private bool _restoringMipSelection;
+    private int _displayedFrameIndex;
+    private long _previewImageRevision;
+    private bool _restoringImageSelection;
 
     /// <summary>Connects the existing image workflows to shared filtering, gallery presentation and search controls.</summary>
     public TexturesTab()
@@ -89,7 +90,8 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         SearchToolbar.SearchChanged += Filter_TextChanged;
         ThumbnailCacheActions.Failed += OnThumbnailCacheFailed;
         Preview.ChannelConversionFailed += OnImageConversionFailed;
-        Preview.MipLevelChanged += OnMipLevelChanged;
+        Preview.MipLevelChanged += OnImageSubresourceChanged;
+        Preview.FrameChanged += OnImageSubresourceChanged;
 
         Loaded += OnLoaded;
         _constructed = true;
@@ -147,7 +149,8 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
 
         _disposed = true;
         Preview.ChannelConversionFailed -= OnImageConversionFailed;
-        Preview.MipLevelChanged -= OnMipLevelChanged;
+        Preview.MipLevelChanged -= OnImageSubresourceChanged;
+        Preview.FrameChanged -= OnImageSubresourceChanged;
         Preview.Clear();
         _selectedImage = null;
         ResetTextureChecks();
@@ -318,8 +321,9 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         _sourceCancellation = cancellationToken;
         _containerJob.Cancel();
         _previewJob.Cancel();
-        _previewMipRevision++;
+        _previewImageRevision++;
         _displayedMipLevel = 0;
+        _displayedFrameIndex = 0;
 #pragma warning disable S6966 // Drain before source release without yielding within the UI's source-reset boundary.
         _thumbnails?.ClearSession();
 #pragma warning restore S6966
@@ -464,8 +468,9 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         var looseThumbnails = thumbnailSource is LooseTextureSource loose
             ? new LooseImageThumbnailProducer(loose, _thumbnailCache) : null;
         _previewJob.Cancel();
-        _previewMipRevision++;
+        _previewImageRevision++;
         _displayedMipLevel = 0;
+        _displayedFrameIndex = 0;
         try
         {
             // Retire old thumbnail workers before releasing their source, and start the new
@@ -586,8 +591,9 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         {
             _previewItem = focused;
             _previewJob.Cancel();
-            _previewMipRevision++;
+            _previewImageRevision++;
             _displayedMipLevel = 0;
+            _displayedFrameIndex = 0;
             _selectedImage = null;
             Preview.Clear();
             DetailsPane.Clear();
@@ -611,7 +617,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             var sourceCancellation = _sourceCancellation;
             Preview.SetLoading(true);
             await _previewJob.RunOnContextAsync(
-                token => PreparePreviewAsync(source, reference, 0, sourceCancellation, token),
+                token => PreparePreviewAsync(source, reference, 0, 0, sourceCancellation, token),
                 result => ShowPreview(reference, result.Preview, result.Snapshot, preserveViewport: false),
                 sourceCancellation);
         }
@@ -627,54 +633,67 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     /// <param name="source">The texture adapter captured with this selection.</param>
     /// <param name="reference">The immutable occurrence to decode.</param>
     /// <param name="level">The requested authored mip, or zero for an ordinary image.</param>
+    /// <param name="frameIndex">The requested stored frame, or zero for a DDS or container canvas.</param>
     /// <param name="sourceCancellation">The source generation that owns the adapter and selection.</param>
     /// <param name="cancellationToken">The scheduler's linked selection and shutdown lifetime.</param>
     /// <returns>Independent pixels and their source identity after all read and lease cleanup finishes.</returns>
     /// <exception cref="OperationCanceledException">The source retired or preparation was superseded.</exception>
     private async Task<(TexturePreviewPreparation Preview, BrowserSnapshot Snapshot)> PreparePreviewAsync(
-        ITextureSource source, CanvasRef reference, int level, CancellationToken sourceCancellation,
+        ITextureSource source, CanvasRef reference, int level, int frameIndex, CancellationToken sourceCancellation,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         await using var lease = _folder?.AcquireCurrent();
         if (lease is null || lease.Snapshot.CancellationToken != sourceCancellation)
             throw new OperationCanceledException(cancellationToken);
-        var result = await Task.Run(() => TexturePreviewPreparation.Read(source, reference, level, cancellationToken),
+        var result = await Task.Run(() => TexturePreviewPreparation.Read(source, reference, level, frameIndex, cancellationToken),
             cancellationToken);
         return (result, lease.Snapshot);
     }
 
-    /// <summary>Publishes actual selected-level pixels while retaining full-resolution export semantics.</summary>
+    /// <summary>Publishes selected frame or mip pixels while retaining first-frame, full-resolution export semantics.</summary>
     /// <param name="reference">The source occurrence admitted by the current preview job.</param>
-    /// <param name="result">The decoded image, authored mip choices and optional nonfatal chain diagnostic.</param>
+    /// <param name="result">The decoded image, bounded frame or mip choices and optional nonfatal discovery diagnostic.</param>
     /// <param name="snapshot">The source retained for this decode, used to reject obsolete publication.</param>
-    /// <param name="preserveViewport">Whether this is a mip change within the retained preview occurrence.</param>
+    /// <param name="preserveViewport">Whether this is a frame or mip change within the retained preview occurrence.</param>
     private void ShowPreview(CanvasRef reference, TexturePreviewPreparation result, BrowserSnapshot snapshot,
         bool preserveViewport)
     {
         if (_disposed || _folder?.IsCurrent(snapshot) != true || snapshot.CancellationToken.IsCancellationRequested ||
             !ReferenceEquals(_selected, reference)) return;
         var image = result.Image;
-        // Lower mips are preview choices. A selected export still decodes the source's full-resolution image.
-        _selectedImage = result.Level == 0 ? image : null;
+        // Subresources are preview choices. Export keeps the source's full-resolution first frame.
+        _selectedImage = result.Level == 0 && result.FrameIndex == 0 ? image : null;
         _displayedMipLevel = result.Level;
-        Preview.SetSource(new DecodedImage(image.Width, image.Height, image.Rgba), preserveViewport);
-        Preview.SetMipLevels(result.Mips?.Levels.Select(level =>
-            new ImageMipOption(level.Level, level.Width, level.Height)) ?? [], result.Level);
-        UpdateDetails(reference, image, snapshot, result.Mips is null ? null : result.Level, result.MipDiagnostic);
+        _displayedFrameIndex = result.FrameIndex;
+        _restoringImageSelection = true;
+        try
+        {
+            Preview.SetSource(new DecodedImage(image.Width, image.Height, image.Rgba), preserveViewport);
+            Preview.SetMipLevels(result.Mips?.Levels.Select(level =>
+                new ImageMipOption(level.Level, level.Width, level.Height)) ?? [], result.Level);
+            Preview.SetFrames(Enumerable.Range(0, result.Frames?.FrameCount ?? 0)
+                .Select(index => new ImageFrameOption(index)), result.FrameIndex);
+        }
+        finally { _restoringImageSelection = false; }
+        UpdateDetails(reference, image, snapshot, result.Mips is null ? null : result.Level, result.MipDiagnostic,
+            result.Frames?.FrameCount > 1 ? result.FrameIndex : null,
+            result.Frames is { IsComplete: true } frames ? frames.FrameCount : null, result.FrameDiagnostic);
     }
 
-    /// <summary>Decodes a requested authored mip through the existing latest-only owner and retained source lease.</summary>
+    /// <summary>Serializes both subresource selectors through the existing latest-only job and source lease.</summary>
     /// <param name="sender">The shared native image preview.</param>
-    /// <param name="level">The requested authored level; rapid changes supersede earlier decodes.</param>
-    private async void OnMipLevelChanged(object? sender, int level)
+    /// <param name="selection">The changed frame or mip identity; both current choices are captured together.</param>
+    private async void OnImageSubresourceChanged(object? sender, int selection)
     {
-        if (_restoringMipSelection || _disposed || !_constructed || _selected is not { } reference || _source is not { } source)
+        if (_restoringImageSelection || _disposed || !_constructed || _selected is not { } reference || _source is not { } source)
             return;
-        var revision = ++_previewMipRevision;
+        var level = Preview.SelectedMipLevel;
+        var frameIndex = Preview.SelectedFrameIndex;
+        var revision = ++_previewImageRevision;
         _previewJob.Cancel();
         var status = WindowWorkflowContext.CaptureStatus(Workflow.CaptureCurrentSourceStatus(),
-            () => !_disposed && revision == _previewMipRevision && ReferenceEquals(_selected, reference));
+            () => !_disposed && revision == _previewImageRevision && ReferenceEquals(_selected, reference));
         BrowserSnapshot? snapshot = null;
         try
         {
@@ -682,23 +701,28 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             Preview.SetLoading(true);
             await _previewJob.RunOnContextAsync(async token =>
                 {
-                    var result = await PreparePreviewAsync(source, reference, level, sourceCancellation, token);
+                    var result = await PreparePreviewAsync(source, reference, level, frameIndex, sourceCancellation, token);
                     snapshot = result.Snapshot;
                     return result;
                 }, result =>
                 {
-                    if (revision == _previewMipRevision && Preview.SelectedMipLevel == level)
+                    if (revision == _previewImageRevision && Preview.SelectedMipLevel == level &&
+                        Preview.SelectedFrameIndex == frameIndex)
                         ShowPreview(reference, result.Preview, result.Snapshot, preserveViewport: true);
                 }, sourceCancellation);
         }
         catch (Exception error)
         {
-            if (_disposed || revision != _previewMipRevision || !ReferenceEquals(_selected, reference) ||
+            if (_disposed || revision != _previewImageRevision || !ReferenceEquals(_selected, reference) ||
                 snapshot is not null && _folder?.IsCurrent(snapshot) != true) return;
             Preview.SetLoading(false);
-            _restoringMipSelection = true;
-            try { Preview.SetMipLevel(_displayedMipLevel); }
-            finally { _restoringMipSelection = false; }
+            _restoringImageSelection = true;
+            try
+            {
+                if (Preview.SelectedMipLevel != _displayedMipLevel) Preview.SetMipLevel(_displayedMipLevel);
+                if (Preview.SelectedFrameIndex != _displayedFrameIndex) Preview.SetFrame(_displayedFrameIndex);
+            }
+            finally { _restoringImageSelection = false; }
             status.ReportFailure(nameof(TexturesTab), error);
         }
     }

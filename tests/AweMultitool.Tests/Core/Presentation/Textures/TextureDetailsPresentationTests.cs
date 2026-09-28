@@ -194,6 +194,48 @@ public sealed class TextureDetailsPresentationTests
         Assert.Equal(0, first.Target.OccurrenceIndex);
     }
 
+    /// <summary>A later displayed frame has one-based, live-localizable metadata without changing the source identity.</summary>
+    [Fact]
+    public void SelectedFrameFactsRetainOccurrenceAndLocalize()
+    {
+        var reference = Reference();
+        var source = new object();
+        var pixels = new byte[] { 0, 0, 255, 255 };
+        var document = TextureDetailsPresentation.Create(reference, new CanvasImage(1, 1, 32, pixels), source, 6,
+            frameIndex: 1, frameCount: 3);
+        var facts = Values(document.Facts);
+        Assert.Equal("2 of 3", facts["Frame"]);
+        Assert.DoesNotContain("Mip level", facts.Keys);
+        var frame = document.Facts.Single(property => property.Name.Resolve(Strings()) == "Frame");
+        Assert.NotEqual(frame.Value.Resolve(Strings()), frame.Value.Resolve(Strings(pseudo: true)));
+        Assert.Same(source, document.Domain.SourceIdentity);
+        Assert.Same(reference, document.Domain.CatalogIdentity);
+        Assert.Equal(6, document.Domain.SourceGeneration);
+        Assert.Equal(new byte[] { 0, 0, 255, 255 }, pixels);
+    }
+
+    /// <summary>A selected frame in a bounded prefix does not misrepresent that prefix as the total count.</summary>
+    [Fact]
+    public void PartialDiscoveryOmitsUnknownTotal()
+    {
+        var document = TextureDetailsPresentation.Create(Reference(), new CanvasImage(1, 1, 32, new byte[4]),
+            new object(), 1, frameIndex: 1, frameDiagnostic: "Frame limit reached");
+        Assert.Equal("2", Values(document.Facts)["Frame"]);
+        Assert.Contains("Frame limit reached", document.Note!.Resolve(Strings()), StringComparison.Ordinal);
+    }
+
+    /// <summary>A rejected census is visible beside a usable first frame without inventing a known frame count.</summary>
+    [Fact]
+    public void FrameDiscoveryFailureKeepsRawDiagnosticAndOmitsFrameFact()
+    {
+        const string diagnostic = "Frame limit {256}: malformed tail";
+        var document = TextureDetailsPresentation.Create(Reference(), new CanvasImage(1, 1, 32, new byte[4]),
+            new object(), 1, frameDiagnostic: diagnostic);
+        Assert.DoesNotContain("Frame", Values(document.Facts).Keys);
+        Assert.Equal("Additional image frames are unavailable: " + diagnostic, document.Note!.Resolve(Strings()));
+        Assert.Contains(diagnostic, document.Note.Resolve(Strings(pseudo: true)), StringComparison.Ordinal);
+    }
+
     /// <summary>Creates a source-independent occurrence with raw braces that must never be interpreted as resource placeholders.</summary>
     private static CanvasRef Reference() => new()
     {

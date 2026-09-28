@@ -88,6 +88,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             throw new InvalidOperationException("The pane is already bound to another workflow owner.");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
+        ExportDestination.Initialize(context.Window.Localization, "Scripts.Export.Destination");
         SetItemTableKind(ScriptItemTableKind.TableLine);
         ContentsView.Initialize(context.Window.Localization, "Scripts.Contents");
         ContentsView.Failed += OnScriptContentsFailed;

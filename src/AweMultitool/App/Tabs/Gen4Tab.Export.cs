@@ -10,6 +10,25 @@ namespace AweMultitool;
 
 public sealed partial class Gen4Tab
 {
+    /// <summary>Retains an explicitly chosen output folder without starting an export.</summary>
+    /// <param name="sender">The shared destination input.</param><param name="e">The browse command.</param>
+    private async void ExportDestination_BrowseRequested(object sender, RoutedEventArgs e)
+    {
+        if (_disposed || _workflowContext is not { IsClosing: false } context) return;
+        try
+        {
+            await Track(async () =>
+            {
+                await ExportDestination.PickAsync(() => context.Window.PickFolderAsync(),
+                    () => !_disposed && !context.IsClosing);
+            });
+        }
+        catch (Exception error)
+        {
+            if (!_disposed && !context.IsClosing) context.Window.ReportFailure(nameof(Gen4Tab), error);
+        }
+    }
+
     /// <summary>Captures a selected level, format and source before opening the export destination picker.</summary>
     /// <param name="sender">The existing workflow export action.</param>
     /// <param name="e">The native activation event.</param>
@@ -27,7 +46,8 @@ public sealed partial class Gen4Tab
                 return;
             }
 
-            var folder = await Workflow.Window.PickFolderAsync();
+            var folder = await ExportDestination.CaptureAsync(() => Workflow.Window.PickFolderAsync(),
+                () => CanExportSource(snapshot, generation));
             if (folder is not null && CanExportSource(snapshot, generation))
             {
                 await ExportAsync([entry], folder, format, snapshot, generation, status);
@@ -57,7 +77,8 @@ public sealed partial class Gen4Tab
                 return;
             }
 
-            var folder = await Workflow.Window.PickFolderAsync();
+            var folder = await ExportDestination.CaptureAsync(() => Workflow.Window.PickFolderAsync(),
+                () => CanExportSource(snapshot, generation));
             if (folder is not null && CanExportSource(snapshot, generation))
             {
                 await ExportAsync(entries, folder, format, snapshot, generation, status);

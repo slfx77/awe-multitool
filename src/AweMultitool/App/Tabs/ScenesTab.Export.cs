@@ -11,8 +11,6 @@ namespace AweMultitool;
 /// <summary>Admits selected and complete-catalog scene exports through one shared native job presenter.</summary>
 public sealed partial class ScenesTab
 {
-    private bool _pickingExportFolder;
-
     /// <summary>Captures one source generation, scene, format and layers before resolving the typed or picked destination.</summary>
     /// <param name="sender">The existing selected-scene command.</param>
     /// <param name="e">The native activation event.</param>
@@ -83,44 +81,21 @@ public sealed partial class ScenesTab
     /// <returns>A validated absolute path, or null for invalid input, dismissal or workflow retirement.</returns>
     /// <remarks>The caller captures its source and options before awaiting and checks their generation afterward.
     /// This method neither starts an export nor creates the destination directory.</remarks>
-    private async Task<string?> CaptureExportFolderAsync()
-    {
-        if (!ExportDestination.TryCapturePath(out var path)) return null;
-        return path ?? await PickExportFolderAsync();
-    }
+    private Task<string?> CaptureExportFolderAsync() =>
+        ExportDestination.CaptureAsync(Workflow.Window.PickFolderAsync, () => !_disposed && !Workflow.IsClosing);
 
     /// <summary>Lets the user fill the same editable field through the window's optional stock folder picker.</summary>
     /// <param name="sender">The shared destination control's Browse button.</param>
     /// <param name="e">The native button activation.</param>
     private async void BrowseExportDestination_Click(object sender, RoutedEventArgs e)
     {
-        try { await PickExportFolderAsync(); }
+        try
+        {
+            await ExportDestination.PickAsync(Workflow.Window.PickFolderAsync, () => !_disposed && !Workflow.IsClosing);
+        }
         catch (Exception exception)
         {
             if (!_disposed && !Workflow.IsClosing) Workflow.Window.ReportFailure(nameof(ScenesTab), exception);
-        }
-    }
-
-    /// <summary>Serializes optional picking and retains the accepted path for this pane's lifetime.</summary>
-    /// <returns>The selected path, or null when already picking, dismissed or retired.</returns>
-    /// <remarks>Editing is disabled only while picking. Navigation and language changes retain the field;
-    /// no global setting is written and no output directory is created.</remarks>
-    private async Task<string?> PickExportFolderAsync()
-    {
-        if (_disposed || Workflow.IsClosing || _pickingExportFolder) return null;
-        _pickingExportFolder = true;
-        ExportDestination.IsEnabled = false;
-        try
-        {
-            var folder = await Workflow.Window.PickFolderAsync();
-            if (_disposed || Workflow.IsClosing || folder is null) return null;
-            ExportDestination.Path = folder;
-            return folder;
-        }
-        finally
-        {
-            _pickingExportFolder = false;
-            if (!_disposed) ExportDestination.IsEnabled = true;
         }
     }
 

@@ -8,6 +8,7 @@
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:playback="using:Slfx77.Multitool.WinUI.Playback"
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
+    xmlns:operations="using:Slfx77.Multitool.WinUI.Operations"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
 
     <Grid Padding="16">
@@ -121,6 +122,8 @@
                                        Style="{StaticResource CaptionTextBlockStyle}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                        TextWrapping="Wrap" loc:UiText.Resources="Text=Gui.AudioTab.SoundsarecompleteRIFFfilessotheyarewrittenoutunc.Text" />
+                            <operations:OutputFolderControl x:Name="ExportDestination"
+                                BrowseRequested="BrowseExportDestination_Click" />
                             <Button x:Name="ExportSelectedButton"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportSelected_Click" Style="{StaticResource AccentButtonStyle}" loc:UiText.Resources="Content=Gui.AudioTab.ExportSelectedButton.Content" />

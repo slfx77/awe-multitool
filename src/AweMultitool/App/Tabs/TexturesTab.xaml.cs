@@ -125,6 +125,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             }
         }
         _workflowContext = context;
+        ExportDestination.Initialize(context.Window.Localization, "Textures.Export.Destination");
         if (_thumbnailCache is { } cache)
             ThumbnailCacheActions.Initialize(cache, localization, "Textures.ThumbnailCache.Clear");
         _export = new ExportJobPresenter<TextureExportRequest, OperationAttempt<bool>>(

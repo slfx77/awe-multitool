@@ -8,6 +8,7 @@
     xmlns:images="using:Slfx77.Multitool.WinUI.Images"
     xmlns:controls="using:Slfx77.Multitool.WinUI.Controls"
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
+    xmlns:operations="using:Slfx77.Multitool.WinUI.Operations"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:loc="using:AweMultitool"
     xmlns:local="using:AweMultitool">
@@ -131,6 +132,8 @@
                                        Style="{StaticResource CaptionTextBlockStyle}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                        TextWrapping="Wrap" loc:UiText.Resources="Text=Gui.TexturesTab.WrittenasPNGonefolderpercontainer.Text" />
+                            <operations:OutputFolderControl x:Name="ExportDestination"
+                                BrowseRequested="BrowseExportDestination_Click" />
                             <TextBlock x:Name="CheckedSummary" TextWrapping="Wrap"
                                        AutomationProperties.AutomationId="Textures.CheckedSummary"
                                        loc:UiText.Resources="Text=CanvasBrowser.NoChecked" />

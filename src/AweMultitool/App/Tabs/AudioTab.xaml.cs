@@ -107,6 +107,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             throw new InvalidOperationException("The pane is already bound to another workflow owner.");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
+        ExportDestination.Initialize(context.Window.Localization, "Audio.Export.Destination");
         _export = new ExportJobPresenter<AudioExportRequest, OperationAttempt<bool>>(
             new RecoverableOperation<AudioExportRequest, bool>(new AudioExportOperation(),
                 static error => error is IOException or UnauthorizedAccessException or InvalidDataException),

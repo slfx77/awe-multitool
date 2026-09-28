@@ -9,6 +9,7 @@
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
+    xmlns:operations="using:Slfx77.Multitool.WinUI.Operations"
     xmlns:tables="using:Slfx77.Multitool.WinUI.Tables"
     xmlns:playback="using:Slfx77.Multitool.WinUI.Playback">
 
@@ -238,6 +239,8 @@
                                 <ComboBoxItem x:Name="TableTextItem" loc:UiText.Resources="Content=Scripts.Export.TableText" />
                                 <ComboBoxItem x:Name="TableJsonItem" loc:UiText.Resources="Content=Scripts.Export.TableJson" />
                             </ComboBox>
+                            <operations:OutputFolderControl x:Name="ExportDestination"
+                                                            BrowseRequested="ExportDestination_BrowseRequested" />
                             <Button x:Name="ExportSelectedButton"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     AutomationProperties.AutomationId="Scripts.Export.Selected"

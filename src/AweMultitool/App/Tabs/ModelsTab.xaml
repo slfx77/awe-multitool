@@ -200,6 +200,8 @@
                             <TextBlock x:Name="CheckedSummary" TextWrapping="Wrap"
                                        AutomationProperties.AutomationId="Models.CheckedSummary"
                                        loc:UiText.Resources="Text=Models.Checks.None" />
+                            <operations:OutputFolderControl x:Name="ExportDestination"
+                                BrowseRequested="BrowseExportDestination_Click" />
                             <Button x:Name="ExportCheckedButton" IsEnabled="False" HorizontalAlignment="Stretch"
                                     AutomationProperties.AutomationId="Models.ExportChecked" Click="ExportChecked_Click"
                                     loc:UiText.Resources="Content=Models.Checks.Export" />

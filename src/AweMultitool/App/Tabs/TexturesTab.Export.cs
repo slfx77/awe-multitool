@@ -12,6 +12,23 @@ namespace AweMultitool;
 /// </summary>
 public sealed partial class TexturesTab
 {
+    /// <summary>Updates the retained destination through the shared picker owner while this pane remains usable.</summary>
+    /// <param name="sender">The shared destination's native browse command.</param>
+    /// <param name="e">The native activation event.</param>
+    private async void BrowseExportDestination_Click(object sender, RoutedEventArgs e)
+    {
+        var status = Workflow.CaptureStatus(() => !_disposed);
+        try
+        {
+            await ExportDestination.PickAsync(Workflow.Window.PickFolderAsync,
+                () => !_disposed && !Workflow.IsClosing);
+        }
+        catch (Exception error)
+        {
+            status.ReportFailure(nameof(TexturesTab), error);
+        }
+    }
+
     /// <summary>Exports the selected image and attributes late failures to the source captured before the output picker.</summary>
     /// <param name="sender">The existing workflow export action.</param>
     /// <param name="e">The native activation event.</param>
@@ -84,7 +101,8 @@ public sealed partial class TexturesTab
         if (sourceLease is null || sourceLease.Snapshot.CancellationToken != _sourceCancellation ||
             sourceLease.Snapshot.CancellationToken.IsCancellationRequested) return;
         var sourceRoot = Workflow.Workspace.Folder;
-        var folder = await Workflow.Window.PickFolderAsync();
+        var folder = await ExportDestination.CaptureAsync(Workflow.Window.PickFolderAsync,
+            () => !_disposed && !Workflow.IsClosing);
         if (folder is null || _disposed || Workflow.IsClosing || _folder?.IsCurrent(sourceLease.Snapshot) != true) return;
 
         // Keep the batch's independent handle cache alive until the shared job has drained.

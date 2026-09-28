@@ -175,6 +175,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             ThumbnailCacheActions.Initialize(cache, context.Window.Localization, "Models.ThumbnailCache.Clear");
         _export = new ExportJobPresenter<ModelExportJobRequest, bool>(new ModelExportJobOperation(),
             ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization, static written => written);
+        ExportDestination.Initialize(context.Window.Localization, "Models.Export.Destination");
         SourceConversionOptions.Initialize(ModelWorkflow.CreateWriters(), context.Window.Localization, "Models.SourceConversion");
         InitializeSourceChecks();
         _thumbnailLanguage = context.Window.Localization.Language;
@@ -2187,13 +2188,29 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="sender">The native cancel command.</param><param name="e">The click event.</param>
     private void CancelExport_Click(object sender, RoutedEventArgs e) => _export?.Cancel();
 
-    /// <summary>Chooses an export directory without replacing the Explore source.</summary>
-    /// <returns>The selected path, or null on dismissal or after this owner starts closing.</returns>
-    private async Task<string?> PickFolderAsync()
+    /// <summary>Chooses and retains a destination through the existing window without changing the Explore source.</summary>
+    /// <param name="sender">The shared destination's browse command.</param>
+    /// <param name="args">The native activation event.</param>
+    private void BrowseExportDestination_Click(object sender, RoutedEventArgs args)
     {
-        var folder = await Workflow.Window.PickFolderAsync();
-        return _disposed || Workflow.IsClosing ? null : folder;
+        if (_disposed || Workflow.IsClosing) return;
+        var status = Workflow.CaptureStatus(() => !_disposed);
+        ObserveDeferredPreview(TrackPreview(async _ =>
+        {
+            try
+            {
+                await ExportDestination.PickAsync(Workflow.Window.PickFolderAsync,
+                    () => !_disposed && !Workflow.IsClosing);
+            }
+            catch (Exception error) { Report(error, status); }
+        }), Volatile.Read(ref _previewCts), status);
     }
+
+    /// <summary>Captures the editable export destination, using the existing picker only when the field is blank.</summary>
+    /// <returns>The valid destination, or null for invalid input, picker dismissal or owner shutdown.</returns>
+    /// <remarks>Accepted exports retain their captured source and do not follow later preview or source changes.</remarks>
+    private Task<string?> PickFolderAsync() => ExportDestination.CaptureAsync(Workflow.Window.PickFolderAsync,
+        () => !_disposed && !Workflow.IsClosing);
 
     private sealed record ModelScanResult(
         string Root,

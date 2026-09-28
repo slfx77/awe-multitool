@@ -9,6 +9,7 @@
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
+    xmlns:operations="using:Slfx77.Multitool.WinUI.Operations"
     xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes">
 
     <Grid Padding="16">
@@ -118,6 +119,8 @@
                             <TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=Levels.Export.Help" />
                             <TextBlock x:Name="ExportSelection" TextWrapping="Wrap"
                                        AutomationProperties.AutomationId="Levels.Export.Selection" />
+                            <operations:OutputFolderControl x:Name="ExportDestination"
+                                BrowseRequested="BrowseExportDestination_Click" />
                             <CheckBox x:Name="PreserveSceneExportBox" IsChecked="True"
                                       AutomationProperties.AutomationId="Levels.Export.PreserveScene"
                                       loc:UiText.Resources="AutomationName=Levels.Export.PreserveScene;ToolTip=Levels.Export.PreserveSceneHelp">

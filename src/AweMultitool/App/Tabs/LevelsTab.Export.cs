@@ -26,6 +26,7 @@ public sealed partial class LevelsTab
         _levelExport = new ExportJobPresenter<LevelExportRequest, LevelExportResult>(new LevelExportOperation(),
             ExportProgress, ExportStatus, CancelExportButton, context.Window.Localization,
             static result => result.OutputPath is not null);
+        ExportDestination.Initialize(context.Window.Localization, "Levels.Export.Destination");
         PanelSelector.SelectedItem = DetailsPanelItem;
         RefreshLevelExportAvailability();
     }
@@ -60,6 +61,17 @@ public sealed partial class LevelsTab
         ObserveDeferred(TrackPreview(_ => ExportSelectedLevelAsync(revision, status)), status);
     }
 
+    /// <summary>Retains destination picking under pane shutdown without replacing the current source or preview.</summary>
+    /// <param name="sender">The shared destination's browse command.</param>
+    /// <param name="args">The native activation event.</param>
+    private void BrowseExportDestination_Click(object sender, RoutedEventArgs args)
+    {
+        if (_disposed || Workflow.IsClosing) return;
+        var status = Workflow.CaptureStatus(() => !_disposed);
+        ObserveDeferred(TrackPreview(_ => ExportDestination.PickAsync(Workflow.Window.PickFolderAsync,
+            () => !_disposed && !Workflow.IsClosing)), status);
+    }
+
     /// <summary>Retains the initiating snapshot through picking, assembly, writing and final lease cleanup.</summary>
     /// <param name="revision">The exact admitted export identity, invalidated only by reload or shutdown.</param>
     /// <param name="status">The pane's captured publication authority, narrowed to the initiating source below.</param>
@@ -91,7 +103,8 @@ public sealed partial class LevelsTab
             int? shapeId = selected.Kind == ContainerKind.Prop ? selected.ShapeId : null;
             var shapeOrdinal = selected.ShapeOrdinal;
             var name = selected.DisplayName;
-            var folder = await Workflow.Window.PickFolderAsync();
+            var folder = await ExportDestination.CaptureAsync(Workflow.Window.PickFolderAsync,
+                () => CanExportLevelSource(snapshot, revision));
             if (folder is null || !CanExportLevelSource(snapshot, revision)) return;
             LevelExportSummary? assembled = null;
             var request = new LevelExportRequest(path, scenario, options, folder, stem,

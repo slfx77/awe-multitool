@@ -16,6 +16,18 @@ public sealed partial class ScriptsTab
     private bool _scriptExportBusy;
     private long _scriptExportRevision;
 
+    /// <summary>Retains an explicitly chosen output folder without starting an export.</summary>
+    /// <param name="sender">The shared destination input.</param><param name="e">The browse command.</param>
+    private async void ExportDestination_BrowseRequested(object sender, RoutedEventArgs e)
+    {
+        if (_disposed || _workflowContext is not { IsClosing: false } context) return;
+        await ObserveScriptCommandAsync(async () =>
+        {
+            await ExportDestination.PickAsync(() => context.Window.PickFolderAsync(),
+                () => !_disposed && !context.IsClosing);
+        });
+    }
+
     /// <summary>Captures the selected file independently of the filtered object or dialogue-line selection.</summary>
     /// <param name="sender">The selected-file command.</param><param name="e">The native activation event.</param>
     private async void ExportSelected_Click(object sender, RoutedEventArgs e)
@@ -77,7 +89,8 @@ public sealed partial class ScriptsTab
             using var work = CancellationTokenSource.CreateLinkedTokenSource(snapshot.CancellationToken, _scriptsLifetime.Token);
             var root = _root;
             var asJson = ReferenceEquals(TableExportFormat.SelectedItem, TableJsonItem);
-            var folder = await Workflow.Window.PickFolderAsync();
+            var folder = await ExportDestination.CaptureAsync(() => Workflow.Window.PickFolderAsync(),
+                () => CanExportScriptSource(snapshot, revision));
             if (folder is null || !CanExportScriptSource(snapshot, revision)) return;
             var export = _export ?? throw new InvalidOperationException("The script export presenter is not bound to a window.");
             var requests = levels.Select(entry => new ScriptExportRequest(entry.Level, folder, root, entry.Path))

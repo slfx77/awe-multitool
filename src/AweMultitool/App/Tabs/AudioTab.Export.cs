@@ -14,6 +14,23 @@ namespace AweMultitool;
 /// </summary>
 public sealed partial class AudioTab
 {
+    /// <summary>Updates the retained destination through the shared picker owner while this pane remains usable.</summary>
+    /// <param name="sender">The shared destination's native browse command.</param>
+    /// <param name="e">The native activation event.</param>
+    private async void BrowseExportDestination_Click(object sender, RoutedEventArgs e)
+    {
+        var status = Workflow.CaptureStatus(() => !_disposed);
+        try
+        {
+            await ExportDestination.PickAsync(Workflow.Window.PickFolderAsync,
+                () => !_disposed && !Workflow.IsClosing);
+        }
+        catch (Exception error)
+        {
+            status.ReportFailure(nameof(AudioTab), error);
+        }
+    }
+
     /// <summary>Enables selection-dependent sound export actions together.</summary>
     /// <param name="enabled">Whether the current sound can be exported.</param>
     private void SetExportEnabled(bool enabled)
@@ -113,7 +130,8 @@ public sealed partial class AudioTab
         // old-root export cannot begin after a shared-folder change while the picker was visible.
         var rootGeneration = Volatile.Read(ref _rootGeneration);
         var sourceRoot = Workflow.Workspace.Folder;
-        var folder = await Workflow.Window.PickFolderAsync();
+        var folder = await ExportDestination.CaptureAsync(Workflow.Window.PickFolderAsync,
+            () => !_disposed && !Workflow.IsClosing);
         if (folder is null || _disposed || Workflow.IsClosing || rootGeneration != Volatile.Read(ref _rootGeneration) ||
             _folder?.IsCurrent(sourceLease.Snapshot) != true ||
             checkedSnapshot is not null && _folder?.IsCurrent(checkedSnapshot) != true)

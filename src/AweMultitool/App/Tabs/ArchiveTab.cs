@@ -80,6 +80,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private readonly TextBlock _previewStatus = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _imageDiagnostic = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
     private readonly TextBlock _exportStatus = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly OutputFolderControl _exportDestination = new();
     private readonly Button _export = new();
     private readonly Button _cancelExport = new();
     private readonly ProgressBar _exportProgress = new() { Visibility = Visibility.Collapsed };
@@ -245,6 +246,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _cancelExport.Visibility = Visibility.Collapsed;
         _export.IsEnabled = _cancelExport.IsEnabled = false;
         actions.Children.Add(select); actions.Children.Add(clear); actions.Children.Add(_export); actions.Children.Add(_cancelExport);
+        _exportDestination.BrowseRequested += ExportDestination_BrowseRequested;
+        footer.Children.Add(_exportDestination);
         footer.Children.Add(actions); footer.Children.Add(_exportProgress); footer.Children.Add(_exportStatus);
         UiText.Bind(_scope, TextBlock.TextProperty, "Archive.Scope");
         footer.Children.Add(_scope);
@@ -275,6 +278,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _workflowContext = context;
         _workspace = workspace;
         _localization = localization;
+        _exportDestination.Initialize(localization, "Archive.Export.Destination");
         BindModelAnimationControls();
         localization.BindChoice(_mediaMode, "Archive.View.Preview");
         localization.BindChoice(_contentsMode, "Archive.View.Contents");
@@ -1006,6 +1010,22 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         }
     }
 
+    /// <summary>Retains an explicitly chosen output folder without starting an export.</summary>
+    /// <param name="sender">The shared destination input.</param><param name="e">The browse command.</param>
+    private async void ExportDestination_BrowseRequested(object sender, RoutedEventArgs e)
+    {
+        if (_disposed || _workflowContext is not { IsClosing: false } context) return;
+        try
+        {
+            await _exportDestination.PickAsync(() => context.Window.PickFolderAsync(),
+                () => !_disposed && !context.IsClosing);
+        }
+        catch (Exception error)
+        {
+            if (!_disposed && !context.IsClosing) context.Window.ReportFailure(nameof(ArchiveTab), error);
+        }
+    }
+
     /// <summary>Captures archive identities before the picker and transfers their source lease to the shared typed export owner.</summary>
     /// <returns>Completion after picker dismissal or the admitted job and its source retirement.</returns>
     /// <remarks>Source navigation does not cancel the captured export. Expected per-file failures remain typed results.</remarks>
@@ -1025,7 +1045,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             UpdateSelectionStatus();
             _cancelExport.IsEnabled = true;
             _cancelExport.Visibility = Visibility.Visible;
-            var output = await context.Window.PickFolderAsync();
+            var output = await _exportDestination.CaptureAsync(() => context.Window.PickFolderAsync(),
+                () => !_disposed && !context.IsClosing);
             if (output is null || _disposed || context.IsClosing) return;
             if (_exportPicker == ArchiveExportPickerState.Canceled)
             {

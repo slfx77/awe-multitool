@@ -6,11 +6,11 @@ using Slfx77.Multitool.Core.Caching;
 
 namespace AweMultitool.Core.Operations;
 
-/// <summary>Builds portable artwork identities from the exact Files preparation and explicit full-model recipe.</summary>
+/// <summary>Builds portable artwork identities from exact Files preparation and the shared portrait or full-model fallback recipe.</summary>
 internal static class ArchiveModelThumbnailIdentity
 {
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
-    private const string Recipe = "awt-files-model:full-model-isometric-at-first-clip-zero-v1";
+    private const string Recipe = "awt-files-model:portrait-isometric-at-first-clip-zero-v2";
 
     /// <summary>Hashes bounded, length-delimited source, occurrence, appearance and rendering inputs without localized labels.</summary>
     /// <param name="request">Exact retained source catalog, original occurrence and model interpretation options.</param>
@@ -32,7 +32,7 @@ internal static class ArchiveModelThumbnailIdentity
             request.Reference.OccurrenceId ?? "", "companions:same-read-v1",
             AseModelAppearanceBuilder.Profile, OmtModelAppearanceBuilder.Profile,
             GrnModelAppearanceBuilder.Profile, Gr2ModelAppearanceBuilder.Profile,
-            "time:0;transparent;light:+Y,1;ambient:1;selected:first-source-clip;framing:full-model;front:-Z;up:+Y"];
+            "time:0;transparent;light:+Y,1;ambient:1;selected:first-source-clip;anatomy:gr1-authored-or-gr2-winthorp-v1;fallback:front:-Z,up:+Y,full-model"];
         try
         {
             long length = 128;

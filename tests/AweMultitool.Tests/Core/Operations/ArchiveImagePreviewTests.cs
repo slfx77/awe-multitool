@@ -29,7 +29,6 @@ public sealed class ArchiveImagePreviewTests
         Assert.Equal((1, 1, 32), (image.Width, image.Height, image.Depth));
         Assert.Equal(new byte[] { 255, 0, 0, 255 }, image.Rgba);
         Assert.False(result.Wave);
-        Assert.Null(result.Waveform);
         Assert.Null(result.MediaMetadata);
         await AssertFileRetainedAndUnlockedAsync(fixture.PreparedPath, payload);
     }

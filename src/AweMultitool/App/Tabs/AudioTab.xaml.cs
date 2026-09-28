@@ -782,7 +782,6 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
                         }, ".wav", WaveLoopRenderer.GetRenderedLength(wave, repeats), token);
                         path = rendered.FilePath;
                     }
-                    var waveformSource = await WavePcmSourceAdapter.TryCreateFileFactoryAsync(path, token);
                     token.ThrowIfCancellationRequested();
                     var originalName = Path.GetFileName(reference.Origin == AudioOrigin.LooseFile ? reference.SourcePath : reference.Name);
                     if (string.IsNullOrWhiteSpace(originalName)) originalName = Path.GetFileName(path);
@@ -795,18 +794,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
                     rendered = null;
                     originalLease = null;
                     lease = null;
-                    var prepared = await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, mediaDecoders, _waveformCacheOptions, token);
-                    try
-                    {
-                        if (waveformSource is not null)
-                            prepared.WithWaveformSource(waveformSource, WavePcmSourceAdapter.CreateCacheRequest(path));
-                        return prepared;
-                    }
-                    catch
-                    {
-                        await prepared.DisposeAsync();
-                        throw;
-                    }
+                    return await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, mediaDecoders, _waveformCacheOptions, token);
                 }
                 finally
                 {

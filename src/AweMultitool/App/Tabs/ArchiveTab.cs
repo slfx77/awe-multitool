@@ -916,7 +916,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             }
             else if (result.MediaMetadata is { } inspectedMetadata)
             {
-                // WAVE inspection intentionally keeps its existing reader and independent waveform factory.
+                // WAVE inspection intentionally keeps its existing metadata reader.
                 // Other media has already prepared the actual owning input through the inspector callback.
                 if (preparedMedia is null) await PrepareMediaAsync(preparedPath, token);
                 token.ThrowIfCancellationRequested();
@@ -926,8 +926,6 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
                 if (_tiles.TryGetValue(entry, out var tile)) tile.SetPreviewMetadata(metadata);
                 try
                 {
-                    if (result.Waveform is { } waveform)
-                        preparedMedia!.WithWaveformSource(waveform, WavePcmSourceAdapter.CreateCacheRequest(preparedPath));
                     _playback.IsAudioOnly = metadata.VideoTrackCount == 0;
                     var playbackMetadata = preparedMedia!.MediaMetadata ?? metadata;
                     _playback.ShowAudioWaveform = _playback.IsAudioOnly && playbackMetadata.AudioTrackCount > 0;

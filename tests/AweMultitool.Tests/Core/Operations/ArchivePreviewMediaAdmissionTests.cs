@@ -4,6 +4,7 @@ using AweMultitool.Core.Operations;
 using AweMultitool.Tests.Core.Browsing;
 using AweMultitool.Tests.Core.Formats.Audio;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Audio;
 
 namespace AweMultitool.Tests.Core.Operations;
 
@@ -15,7 +16,7 @@ public sealed class ArchivePreviewMediaAdmissionTests
     /// <summary>A WAVE larger than the former GUI cap retains portable timing and an independent bounded PCM cursor.</summary>
     /// <returns>Completion after metadata and initial samples are read and all borrowed file cursors have closed.</returns>
     [Fact]
-    public async Task LargeWaveBypassesImageByteLimitAndKeepsItsWaveformFactory()
+    public async Task LargeWaveBypassesImageByteLimitAndRetainsInputForBoundedPcm()
     {
         const int sampleBytes = (int)ImageByteLimit + 2;
         var prefix = WavePcmFixture.Create([128, 255]);
@@ -34,8 +35,8 @@ public sealed class ArchivePreviewMediaAdmissionTests
         Assert.Equal(TimeSpan.FromSeconds(sampleBytes / 1000d), metadata.Duration);
         Assert.Equal(1, metadata.AudioTrackCount);
         Assert.Equal(0, metadata.VideoTrackCount);
-        var factory = Assert.IsType<Func<CancellationToken, ValueTask<IAudioSource>>>(result.Waveform);
-        await using (var source = await factory(token))
+        await using (var input = File.OpenRead(fixture.PreparedPath))
+        await using (var source = await PcmWaveReader.OpenAsync(input, leaveOpen: true, cancellationToken: token))
         {
             var samples = new float[2];
             Assert.Equal(2, await source.ReadAsync(samples, token));

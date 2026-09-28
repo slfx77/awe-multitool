@@ -33,7 +33,6 @@ public sealed class ArchiveCanvasPreviewTests
             static (_, _) => throw new InvalidOperationException("Canvas bytes must not reach native media admission.")),
             TestContext.Current.CancellationToken);
         Assert.False(result.Wave);
-        Assert.Null(result.Waveform);
         Assert.Null(result.MediaMetadata);
         var image = Assert.IsType<CanvasImage>(result.Image);
         Assert.Equal((3, 2, 32), (image.Width, image.Height, image.Depth));

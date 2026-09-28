@@ -12,13 +12,13 @@ namespace AweMultitool.Core.Operations;
 
 /// <summary>Prepares a materialized archive entry through existing GLB/image/WAVE readers and optional native media admission.</summary>
 /// <remarks>The caller retains the immutable prepared file. Metadata cursors close before completion;
-/// optional waveform readers open independently and remain owned by their consumers.</remarks>
+/// Shared's playback preparation independently owns optional waveform analysis.</remarks>
 internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePreviewRequest, ArchivePreviewResult>
 {
     /// <summary>Inspects the prepared file and decodes admitted image pixels away from the caller's thread.</summary>
     /// <param name="request">The borrowed immutable file and caller-selected pixel limit.</param>
     /// <param name="cancellationToken">Cancels file inspection, canvas/DDS reads, selected image-frame decoding and publication.</param>
-    /// <returns>An owned GLB preparation, decoded pixels or admitted track metadata with an optional WAVE waveform factory.</returns>
+    /// <returns>An owned GLB preparation, decoded pixels or admitted track metadata without opening sample decoders.</returns>
     /// <exception cref="ArgumentNullException">The request is null.</exception>
     /// <exception cref="IOException">The prepared file cannot be read.</exception>
     /// <exception cref="InvalidDataException">The GLB is malformed or over budget, or WAVE metadata is unreadable.</exception>
@@ -59,15 +59,14 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
             await modelStream.ReadExactlyAsync(bytes, token).ConfigureAwait(false);
             var model = ModelPreviewPreparation.FromGlb(bytes, request.DisplayName, request.SourceIdentity, token);
             token.ThrowIfCancellationRequested();
-            return new ArchivePreviewResult(false, null, null) { Model = model };
+            return new ArchivePreviewResult(false, null) { Model = model };
         }
         if (WaveFile.IsWave(header))
         {
             WaveFile wave;
             using (var metadata = File.OpenRead(preparedPath)) wave = WaveFile.Read(metadata, token);
-            var waveform = await WavePcmSourceAdapter.TryCreateFileFactoryAsync(preparedPath, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
-            return new ArchivePreviewResult(true, null, waveform, new MediaFileMetadata(wave.DisplayDuration, 1, 0));
+            return new ArchivePreviewResult(true, null, new MediaFileMetadata(wave.DisplayDuration, 1, 0));
         }
 
         if (OmCvDecoder.IsCanvas(header))
@@ -80,7 +79,7 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
                 throw new LocalizedPreviewException("Archive.PixelLimit");
             var pixels = OmCvDecoder.Decode(canvasStream, Path.GetFileName(preparedPath), out _, token);
             token.ThrowIfCancellationRequested();
-            return new ArchivePreviewResult(false, pixels, null);
+            return new ArchivePreviewResult(false, pixels);
         }
 
         using var imageStream = File.OpenRead(preparedPath);
@@ -100,7 +99,7 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
             token.ThrowIfCancellationRequested();
             if (metadata is null || metadata.AudioTrackCount == 0 && metadata.VideoTrackCount == 0)
                 throw new LocalizedPreviewException("Archive.NoPreview");
-            return new ArchivePreviewResult(false, null, null, metadata);
+            return new ArchivePreviewResult(false, null, metadata);
         }
         EnforceImageByteLimit(request, imageStream.Length, token);
         if (admitted == false)
@@ -148,7 +147,7 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
             }
         }
         token.ThrowIfCancellationRequested();
-        return new ArchivePreviewResult(false, image, null)
+        return new ArchivePreviewResult(false, image)
         {
             Level = request.MipLevel, Mips = mips, MipDiagnostic = mipDiagnostic,
             FrameIndex = request.FrameIndex, Frames = frames, FrameDiagnostic = frameDiagnostic

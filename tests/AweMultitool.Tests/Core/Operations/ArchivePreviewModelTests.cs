@@ -44,7 +44,6 @@ public sealed class ArchivePreviewModelTests
         Assert.Equal(Enumerable.Range(0, 3), primitive.Indices);
         Assert.False(result.Wave);
         Assert.Null(result.Image);
-        Assert.Null(result.Waveform);
         Assert.Null(result.MediaMetadata);
         Assert.Null(result.Mips);
         Assert.Null(result.Frames);

@@ -5,6 +5,7 @@ using AweMultitool.Core.Formats.Audio;
 using AweMultitool.Core.Formats.Script;
 using AweMultitool.Core.Operations;
 using AweMultitool.Tests.Helpers;
+using Slfx77.Multitool.Media.Audio;
 
 namespace AweMultitool.Tests.Core.Operations;
 
@@ -166,11 +167,13 @@ public sealed class DialogueAudioOperationTests
         var token = TestContext.Current.CancellationToken;
         var candidate = WriteCandidate(directory.Root, WaveTestData.Create(0x40));
         await using var prepared = await AweOperations.PrepareDialogueAudioAsync(new(candidate), token);
-        var factory = await WavePcmSourceAdapter.TryCreateFileFactoryAsync(prepared.FilePath, token);
-        Assert.NotNull(factory);
         await File.WriteAllBytesAsync(candidate.Audio.SourcePath, WaveTestData.Create(0xC0), token);
-        await using var first = await factory(token);
-        await using var second = await factory(token);
+        await using var firstInput = File.OpenRead(prepared.FilePath);
+        await using var secondInput = File.OpenRead(prepared.FilePath);
+        await using var first = await PcmWaveReader.OpenAsync(firstInput,
+            leaveOpen: true, cancellationToken: token);
+        await using var second = await PcmWaveReader.OpenAsync(secondInput,
+            leaveOpen: true, cancellationToken: token);
         var sample = new float[1];
         var samples = new float[4];
 

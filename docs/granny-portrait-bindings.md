@@ -1,7 +1,7 @@
 # Granny portrait bindings
 
-The Models gallery and `capture --portrait` use the same native offscreen capture
-recipe. AWE resolves the source anatomy; Shared `PortraitAnatomyBinding` measures
+The Models and Files galleries and `capture --portrait` use the same native offscreen
+capture recipe. AWE resolves the source anatomy; Shared `PortraitAnatomyBinding` measures
 posed landmarks and indexed region geometry, and `PortraitFraming` provides the
 orthographic isometric camera. No live viewport is stored in a tile.
 
@@ -59,3 +59,9 @@ exports retain their original metadata behavior.
 
 The thumbnail recipe is versioned to invalidate older full-body crops. Cache budget,
 source and companion fingerprints, source leases and cancellation remain unchanged.
+
+Files now resolves the same verified Granny anatomy before native capture. Its
+version-2 recipe invalidates earlier full-body artwork and its tooltip describes
+the actual portrait or full-model fallback. Files retains its existing source-default
+pose and animation timeline; Models’ game-specific idle discovery is not implied
+by adopting its anatomy binding.

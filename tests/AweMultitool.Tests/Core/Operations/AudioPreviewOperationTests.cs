@@ -2,6 +2,7 @@ using AweMultitool.Core.Formats.Audio;
 using AweMultitool.Core.Operations;
 using AweMultitool.Tests.Core.Formats.Audio;
 using Slfx77.Multitool.Core.Playback;
+using Slfx77.Multitool.Media.Audio;
 
 namespace AweMultitool.Tests.Core.Operations;
 
@@ -49,10 +50,10 @@ public sealed class AudioPreviewOperationTests : IDisposable
         var reference = await WriteSourceAsync(WavePcmFixture.Create([0, 128, 192]), AudioOrigin.LooseFile);
         await using var selected = await AweOperations.PrepareAudioPreviewAsync(reference, token);
         await using var playbackLease = selected.File.AcquireLease();
-        var factory = await WavePcmSourceAdapter.TryCreateFileFactoryAsync(selected.File.FilePath, token);
-        Assert.NotNull(factory);
-        await using (var first = await factory(token))
-        await using (var second = await factory(token))
+        await using (var firstInput = File.OpenRead(selected.File.FilePath))
+        await using (var secondInput = File.OpenRead(selected.File.FilePath))
+        await using (var first = await PcmWaveReader.OpenAsync(firstInput, leaveOpen: true, cancellationToken: token))
+        await using (var second = await PcmWaveReader.OpenAsync(secondInput, leaveOpen: true, cancellationToken: token))
         {
             await selected.DisposeAsync();
             var sample = new float[1];
@@ -94,7 +95,7 @@ public sealed class AudioPreviewOperationTests : IDisposable
         Assert.False(File.Exists(result.File.FilePath));
     }
 
-    /// <summary>Unsupported waveform codecs preserve original bytes and metadata for the native player.</summary>
+    /// <summary>Encoded WAVE preparation preserves original bytes and metadata without requiring portable PCM admission.</summary>
     [Fact]
     public async Task EncodedWaveStillPreparesWithoutInventingPcm()
     {
@@ -103,7 +104,6 @@ public sealed class AudioPreviewOperationTests : IDisposable
         var reference = await WriteSourceAsync(payload, AudioOrigin.LiveChunk);
         await using var selected = await AweOperations.PrepareAudioPreviewAsync(reference, token);
         Assert.Equal(WaveFormatTag.MsAdpcm, selected.Wave.Format.Tag);
-        Assert.Null(await WavePcmSourceAdapter.TryCreateFileFactoryAsync(selected.File.FilePath, token));
         Assert.Equal(payload, await File.ReadAllBytesAsync(selected.File.FilePath, token));
     }
 

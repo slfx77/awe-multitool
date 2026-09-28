@@ -9,7 +9,7 @@ namespace AweMultitool.Diagnostics;
 
 /// <summary>Runs an explicit native consumer check through AWE's retained Audio and Textures panes.</summary>
 /// <remarks>Set AWEMULTITOOL_AUDIO_WAVEFORM_PROBE to an absolute JSON receipt path and launch with a folder
-/// containing cached-tone.wav: a four-second, 16-kHz mono MP3-in-WAVE fixture. The check creates a unique
+/// containing cached-tone.wav: a four-second, 16-kHz mono PCM or MP3-in-WAVE fixture. The check creates a unique
 /// report-adjacent cache and empty source folder; it never copies input media or clears existing application caches.</remarks>
 internal static class AudioWaveformProbe
 {
@@ -70,7 +70,11 @@ internal static class AudioWaveformProbe
             await WaitAsync(() => audio.WaveformProbeSession.Player?.PlaybackSession is
                 { PlaybackState: MediaPlaybackState.Playing, Position: var position } && position > TimeSpan.Zero,
                 "cold native playback", audio, token);
-            Require(audio.WaveformProbeFormatTag == 0x55, "compressed-mp3-wave-selected", checks);
+            var formatTag = audio.WaveformProbeFormatTag ??
+                throw new InvalidOperationException("The selected fixture has no WAVE format metadata.");
+            observations["waveFormatTag"] = formatTag.ToString(CultureInfo.InvariantCulture);
+            Require(formatTag is 1 or 3 or 0x55,
+                formatTag == 0x55 ? "compressed-mp3-wave-selected" : "pcm-wave-selected", checks);
             coldPath = audio.WaveformProbePreparedPath ?? throw new InvalidOperationException("The selected source has no prepared input.");
             observations["coldPreparedPath"] = coldPath;
             Require(File.Exists(coldPath), "native-playback-retains-prepared-input", checks);

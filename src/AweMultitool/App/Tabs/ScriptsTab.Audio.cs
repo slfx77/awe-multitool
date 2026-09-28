@@ -128,7 +128,7 @@ public sealed partial class ScriptsTab
         => !_disposed && _detailsActivity.IsActive && version == _dialogueVersion && ReferenceEquals(snapshot, _dialogueRowsSnapshot) &&
            _folder?.IsCurrent(snapshot) == true;
 
-    /// <summary>Transfers a verified voice and source lease through Windows-first playback, retaining its optimized PCM waveform when available.</summary>
+    /// <summary>Transfers a verified voice and source lease through Windows-first playback and its deferred shared waveform preparation.</summary>
     /// <param name="candidate">The single voice identity and hash accepted by the game-specific resolver.</param>
     /// <param name="snapshot">The source whose table selected this voice.</param>
     /// <param name="version">The selected row revision.</param>
@@ -146,7 +146,6 @@ public sealed partial class ScriptsTab
             if (lease is null || !ReferenceEquals(lease.Snapshot, snapshot) || !IsDialogueCurrent(version, snapshot))
                 throw new OperationCanceledException("The dialogue source or row was replaced.", cancellationToken);
             prepared = await AweOperations.PrepareDialogueAudioAsync(new(candidate), cancellationToken);
-            var waveform = await WavePcmSourceAdapter.TryCreateFileFactoryAsync(prepared.FilePath, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (!IsDialogueCurrent(version, snapshot))
                 throw new OperationCanceledException("The dialogue source or row was replaced.", cancellationToken);
@@ -165,8 +164,6 @@ public sealed partial class ScriptsTab
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!IsDialogueCurrent(version, snapshot))
                     throw new OperationCanceledException("The dialogue source or row was replaced.", cancellationToken);
-                if (waveform is not null)
-                    input.WithWaveformSource(waveform, WavePcmSourceAdapter.CreateCacheRequest(path));
                 return input;
             }
             catch

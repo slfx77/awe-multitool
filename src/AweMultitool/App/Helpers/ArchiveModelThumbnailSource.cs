@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using AweMultitool.Core.Browsing;
+using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
@@ -32,7 +33,7 @@ internal sealed class ArchiveModelThumbnailSource : IAsyncDisposable
         _capture = new NativeSceneThumbnailProducer(cache);
     }
 
-    /// <summary>Prepares and captures one source-default scene, including exact companion reads in its cache identity.</summary>
+    /// <summary>Captures a source-default scene using verified portrait anatomy when available and exact companion reads in its cache identity.</summary>
     /// <param name="reference">The original loose file or archive occurrence.</param>
     /// <param name="pixels">The gallery's admitted square output extent.</param>
     /// <param name="token">The worker lifetime linked to source replacement.</param>
@@ -54,8 +55,9 @@ internal sealed class ArchiveModelThumbnailSource : IAsyncDisposable
             layers = new SceneAnimationLayer[timeline.Clips.Count];
             timeline.Sample(0, layers, token);
         }
+        var portrait = ModelPortraitBinding.TryCreate(scene, token);
         var capture = ModelPortraitCapture.CreateRequest(pixels, pixels, scene, layers is null ? prepared.Animation?.ClipIndex : null,
-            portrait: null, animationLayers: layers);
+            portrait, animationLayers: layers);
         var key = ArchiveModelThumbnailIdentity.Create(request, prepared, sceneIndex, pixels);
         var image = await _capture.GetAsync(key, captureToken => AcquireAsync(scene, sceneIndex, captureToken), capture, token)
             .ConfigureAwait(false);
@@ -63,7 +65,7 @@ internal sealed class ArchiveModelThumbnailSource : IAsyncDisposable
         IEnumerable<DocumentText> pose = layers is null ? prepared.PoseMessages()
             : [DocumentText.Resource("Archive.ModelThumbnailTimeline", layers.Length)];
         return new ThumbnailContent(image, pose
-            .Append(DocumentText.Resource("Models.Thumbnail.FullModelFraming"))
+            .Append(DocumentText.Resource(portrait is not null ? "Models.Thumbnail.FaceFraming" : "Models.Thumbnail.FullModelFraming"))
             .Concat(scene.Diagnostics.Select(static value => value.Message)));
     }
 

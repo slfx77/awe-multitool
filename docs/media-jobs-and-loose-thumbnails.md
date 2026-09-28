@@ -56,6 +56,23 @@ receipt remains historical; WindowsBuild02 supplies current build evidence at
 remain open. Receipts are in canonical Shared
 `TestOutput/archive-waveform-20260914/<RunName>/` using the run names above.
 
+## Deferred waveform preparation
+
+Audio, Scripts dialogue and Files use `WindowsFirstMediaInput` for both playback
+and optional analysis. Their eager PCM-header probes and `WithWaveformSource`
+overrides are removed. Shared opens an independent cursor for the selected native
+or decoded audio track after playback admission, honoring the injected cache
+directory and envelope options. Analysis no longer chooses a separate hard-coded
+AWE cache location. Game WAVE metadata, final loop bytes, prepared-input ownership
+and source-replacement guards remain application-owned.
+
+The obsolete PCM file-factory adapter is removed. Eight golden PCM/loop cases
+remain against Shared’s reader; 21 tests of the deleted factory admission/reopen
+API are retired. Existing operation tests still cover immutable prepared audio,
+dialogue identity, borrowed archive input and independent sample cursors. Native
+format coverage requires actual playback checks; these portable tests do not
+establish Windows codec coverage.
+
 ## Window codec registration
 
 At `f82da2f`, the window composes one immutable `DecodedMediaProviderChain` and

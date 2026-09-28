@@ -4,6 +4,7 @@ using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Operations;
 using AweMultitool.Tests.Core.Formats.Audio;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Audio;
 
 namespace AweMultitool.Tests.Core.Operations;
 
@@ -37,7 +38,6 @@ public sealed class ArchivePreviewOperationTests
         Assert.Equal(1, calls);
         Assert.False(result.Wave);
         Assert.Null(result.Image);
-        Assert.Null(result.Waveform);
         Assert.Same(expected, result.MediaMetadata);
         await AssertFileRetainedAndUnlockedAsync(fixture.PreparedPath, payload);
     }
@@ -122,13 +122,13 @@ public sealed class ArchivePreviewOperationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new ArchivePreviewRequest(path, -1));
     }
 
-    /// <summary>Preserves native WAVE admission when a compressed or extensible format has no shared PCM waveform decoder.</summary>
+    /// <summary>Preserves WAVE metadata admission without requiring a portable PCM decoder or opening platform playback.</summary>
     /// <param name="tag">The native format outside the shared PCM reader's supported subset.</param>
     /// <param name="bits">The sample width declared by the synthetic native payload.</param>
     [Theory]
     [InlineData(WaveFormatTag.MsAdpcm, 4)]
     [InlineData(WaveFormatTag.Extensible, 16)]
-    public async Task NativeWaveFormatsRemainAdmittedWithoutWaveform(WaveFormatTag tag, ushort bits)
+    public async Task NativeWaveFormatsRetainMetadataWithoutSampleDecoding(WaveFormatTag tag, ushort bits)
     {
         var token = TestContext.Current.CancellationToken;
         var payload = WavePcmFixture.Create([1, 2, 3, 4], tag, bits);
@@ -139,15 +139,14 @@ public sealed class ArchivePreviewOperationTests
 
         Assert.True(result.Wave);
         Assert.Null(result.Image);
-        Assert.Null(result.Waveform);
         Assert.Equal(1, Assert.IsType<MediaFileMetadata>(result.MediaMetadata).AudioTrackCount);
         Assert.Equal(WaveFile.Read(payload).DisplayDuration, result.MediaMetadata.Duration);
         await AssertFileRetainedAndUnlockedAsync(fixture.PreparedPath, payload);
     }
 
-    /// <summary>The returned waveform factory opens separate sample cursors after all preview inspection streams have closed.</summary>
+    /// <summary>Metadata inspection leaves the prepared file available to independent shared PCM readers.</summary>
     [Fact]
-    public async Task PcmWaveformFactoryHasIndependentOwnedCursors()
+    public async Task PcmMetadataRetainsInputForIndependentOwnedCursors()
     {
         var token = TestContext.Current.CancellationToken;
         var payload = WavePcmFixture.Create([0, 128, 192], surroundingChunks: true);
@@ -155,12 +154,12 @@ public sealed class ArchivePreviewOperationTests
         var result = await AweOperations.PrepareArchivePreviewAsync(new ArchivePreviewRequest(fixture.PreparedPath, 1), token);
         Assert.True(result.Wave);
         Assert.Null(result.Image);
-        var factory = result.Waveform;
-        Assert.NotNull(factory);
         await AssertFileRetainedAndUnlockedAsync(fixture.PreparedPath, payload);
 
-        await using (var first = await factory(token))
-        await using (var second = await factory(token))
+        await using (var firstInput = File.OpenRead(fixture.PreparedPath))
+        await using (var secondInput = File.OpenRead(fixture.PreparedPath))
+        await using (var first = await PcmWaveReader.OpenAsync(firstInput, leaveOpen: true, cancellationToken: token))
+        await using (var second = await PcmWaveReader.OpenAsync(secondInput, leaveOpen: true, cancellationToken: token))
         {
             var sample = new float[1];
             Assert.Equal(1, await first.ReadAsync(sample, token));
@@ -188,7 +187,6 @@ public sealed class ArchivePreviewOperationTests
 
         Assert.False(result.Wave);
         Assert.Null(result.MediaMetadata);
-        Assert.Null(result.Waveform);
         var image = Assert.IsType<CanvasImage>(result.Image);
         Assert.Equal((2, 2, 32), (image.Width, image.Height, image.Depth));
         Assert.Equal(ImagePixels, image.Rgba);

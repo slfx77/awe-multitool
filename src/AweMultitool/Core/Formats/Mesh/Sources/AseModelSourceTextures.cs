@@ -34,6 +34,18 @@ internal sealed class AseModelSourceTextures(ModelSourceItem owner, Cancellation
     internal List<SceneNativeState> NativeStates { get; } = [];
 
     /// <inheritdoc />
+    public ModelTexture? Resolve(string? bitmapReference, CancellationToken cancellationToken = default)
+    {
+        token.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
+        var stem = Stem(bitmapReference);
+        var result = stem is null ? null : LoadLoose(stem);
+        cancellationToken.ThrowIfCancellationRequested();
+        token.ThrowIfCancellationRequested();
+        return result;
+    }
+
+    /// <inheritdoc />
     public ModelTexture? ResolveForMesh(string aseFileNameOrPath, string? materialBitmap,
         string? surfaceFileNameOrPath = null, CancellationToken cancellationToken = default)
     {
@@ -203,12 +215,14 @@ internal sealed class AseModelSourceTextures(ModelSourceItem owner, Cancellation
         _catalog = ReadCatalogAsync().AsTask().GetAwaiter().GetResult();
         var directory = Parent(owner.Reference.Path);
         _root = Parent(directory.TrimEnd('/'));
-        for (var ancestor = directory; ; ancestor = Parent(ancestor.TrimEnd('/')))
+        var ancestor = directory;
+        while (true)
         {
             token.ThrowIfCancellationRequested();
             var png = ancestor + "png/";
             if (_catalog.Any(item => PrefixEquals(item.Reference.Path, png))) { _root = ancestor; break; }
             if (ancestor.Length == 0) break;
+            ancestor = Parent(ancestor.TrimEnd('/'));
         }
     }
 
@@ -236,11 +250,11 @@ internal sealed class AseModelSourceTextures(ModelSourceItem owner, Cancellation
     /// <param name="candidates">Admitted source occurrences.</param><param name="selected">The preferred pathname.</param>
     private void RequireUnambiguous(IEnumerable<ModelSourceItem> candidates, ModelSourceItem selected)
     {
-        foreach (var candidate in candidates)
+        foreach (var reference in candidates.Select(candidate => candidate.Reference))
         {
             token.ThrowIfCancellationRequested();
-            if (StringComparer.OrdinalIgnoreCase.Equals(candidate.Reference.Path, selected.Reference.Path) &&
-                candidate.Reference != selected.Reference)
+            if (StringComparer.OrdinalIgnoreCase.Equals(reference.Path, selected.Reference.Path) &&
+                reference != selected.Reference)
                 throw new InvalidDataException($"ASE texture companion '{selected.Reference.Path}' is ambiguous across source occurrences.");
         }
     }

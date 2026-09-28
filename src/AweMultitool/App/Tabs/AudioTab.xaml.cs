@@ -121,7 +121,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     /// <summary>Retires audio and artwork when the window replaces its source, retaining native volume.</summary>
     internal void StopPlayback()
     {
-        _ = RetireAudioThumbnails();
+        _ = RetireAudioThumbnails().AsTask();
         _selectionJob.Cancel();
         _selectedSnapshot = null;
         DetailsPane.Clear();
@@ -380,7 +380,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     private void ResetForRootChange()
     {
         Interlocked.Increment(ref _rootGeneration);
-        _ = RetireAudioThumbnails();
+        _ = RetireAudioThumbnails().AsTask();
         _selectionJob.Cancel();
         _export?.Cancel();
         _export?.ClearPresentation();

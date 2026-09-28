@@ -1,6 +1,6 @@
 # Shared sixteen-bit PNG textures
 
-AWE runtime `21a5200` pins Shared `efb7de1`. Admitted model textures retain
+AWE runtime `f15784a` pins Shared `603b72a`. Admitted model textures retain
 sixteen-bit PNG channel precision through the existing shared native preparation
 and renderer. AWE adds no separate decoder, shader or resource owner. Windows
 supplies RGB16, grayscale-alpha16 and RGBA16; the already pinned ImageSharp codec
@@ -14,9 +14,22 @@ ownership. Ordinary eight-bit inputs retain their existing path. Original encode
 PNG bytes remain unchanged; this avoids eight-bit quantization without claiming
 engine-wide losslessness. See the [Shared implementation and limits](../shared/Multitool.Shared/docs/native-png16-textures.md).
 
-The authored-mip DDS exporter still refuses greater-than-eight-bit samples.
+The shared authored-mip DDS exporter/importer now retains sixteen-bit channels
+through DX10 RGBA16 UNORM storage. Mixed-depth chains promote eight-bit values
+exactly; partial levels, transparent RGB and original PNG fallbacks survive.
+The separate ModelWriter direct-DDS16 image recipe remains unsupported.
 Animated PNG, ancillary color interpretation and other renderer/export limitations
 are unchanged. This adoption does not complete AWE migration or browser retirement.
+
+At `f15784a / 603b72a`, locked portable Release passes with 40 existing warnings,
+and Windows Release passes with zero warnings/errors. All 22 focused Models and
+thumbnail preparation, source-replacement/original-export and PNG/compressed-DDS
+compatibility cases pass, no skips. The independent RGBA16 fixture checks exact
+channel words, transparent RGB, a partial authored chain and the actual bound
+material. Float/typeless layouts and a truncated tail remain explicit failures.
+Receipts: `Rgba16DdsAweBuild01`, `Rgba16DdsAweTests01`,
+`Rgba16DdsAweGuiBuild01`. No new GUI/GPU check is claimed; the prior rendering
+evidence below retains its exact source.
 
 At `21a5200 / efb7de1`, current consumer evidence is:
 

@@ -20,10 +20,11 @@ internal static class ModelPortraitCapture
     /// <param name="clipIndex">An explicitly selected clip, or null for the rest pose.</param>
     /// <param name="portrait">An optional source-resolved facial and shoulder binding for that exact scene.</param>
     /// <param name="timeSeconds">The nonnegative selected clip time; thumbnail artwork uses zero.</param>
+    /// <param name="animationLayers">Optional source timeline sample; null retains the existing selected-clip behavior.</param>
     /// <returns>The complete pixel recipe, with explicit native payload limits.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The clip index or time is invalid.</exception>
     internal static NativeSceneCaptureRequest CreateRequest(int width, int height, ModelDocument scene, int? clipIndex,
-        PortraitAnatomyBinding? portrait, double timeSeconds = 0)
+        PortraitAnatomyBinding? portrait, double timeSeconds = 0, IReadOnlyList<SceneAnimationLayer>? animationLayers = null)
     {
         ArgumentNullException.ThrowIfNull(scene);
         if (clipIndex is { } selected && (uint)selected >= (uint)scene.Animations.Count)
@@ -37,6 +38,7 @@ internal static class ModelPortraitCapture
         {
             BackgroundAlpha = 0,
             ClipIndex = clipIndex,
+            AnimationLayers = animationLayers,
             TimeSeconds = timeSeconds,
             LoopClip = false,
             MeasureBounds = portrait is null ? null : (pose, token) =>

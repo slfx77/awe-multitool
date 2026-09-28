@@ -15,6 +15,7 @@ internal static class AweOperations
     private const string AudioPreviewId = "audio.prepare-preview";
     private const string ArchivePreviewId = "archive.prepare-preview";
     private const string ArchiveModelPreviewId = "archive.prepare-model-preview";
+    private const string ArchiveModelThumbnailId = "archive.prepare-model-thumbnail";
     private const string ArchiveExtractionId = "archive.extract";
     private const string CarvedAssetExportId = "archive.export-recovered";
     private const string CarveScanId = "archive.scan-recovered";
@@ -35,6 +36,7 @@ internal static class AweOperations
     private static readonly string[] ArchiveInputs = ["hdr", "cab", "omt", "iso", "bin", "img", "cue"];
     private static readonly string[] ArchivePreviewInputs = ["cabinet-entry", "omt-entry"];
     private static readonly string[] ArchiveModelPreviewInputs = ["omt-shape-entry", "ase", "grn", "gr2"];
+    private static readonly string[] ArchiveModelThumbnailInputs = ["omt-shape-entry", "ase", "grn", "gr2", "glb"];
     private static readonly string[] CarvedInputs = ["omt"];
     private static readonly string[] TextureInputs = ["image", "canvas"];
     private static readonly string[] SceneInputs = ["scene"];
@@ -121,6 +123,15 @@ internal static class AweOperations
         ArchiveModelPreviewRequest request, CancellationToken cancellationToken = default) =>
         Registry.ExecuteAsync<ArchiveModelPreviewRequest, ModelPreviewPreparation>(
             ArchiveModelPreviewId, request, cancellationToken);
+
+    /// <summary>Prepares native Files model artwork and a same-read fingerprint through the portable operation registry.</summary>
+    /// <param name="request">Original occurrence and companion catalog, retained under the caller's source lease.</param>
+    /// <param name="cancellationToken">Source replacement and artwork cancellation.</param>
+    /// <returns>Owned model preparation and bounded exact-read identity; rendering remains a separate native operation.</returns>
+    internal static Task<ModelThumbnailPreparation> PrepareArchiveModelThumbnailAsync(
+        ArchiveModelPreviewRequest request, CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<ArchiveModelPreviewRequest, ModelThumbnailPreparation>(
+            ArchiveModelThumbnailId, request, cancellationToken);
 
     /// <summary>Prepares one captured sound through the registered bounded portable operation.</summary>
     /// <param name="reference">The exact source range retained by the caller's browser lease.</param>
@@ -218,6 +229,9 @@ internal static class AweOperations
         registry.Register<ArchiveModelPreviewRequest, ModelPreviewPreparation>(
             new OperationCapability(ArchiveModelPreviewId, "Archive.Loading", ArchiveModelPreviewInputs, PortablePlatforms, []),
             new ArchiveModelPreviewOperation());
+        registry.Register<ArchiveModelPreviewRequest, ModelThumbnailPreparation>(
+            new OperationCapability(ArchiveModelThumbnailId, "Archive.Loading", ArchiveModelThumbnailInputs, PortablePlatforms, []),
+            new ArchiveModelThumbnailOperation());
         registry.Register<CarvedAssetExportRequest, bool>(
             new OperationCapability(CarvedAssetExportId, "Archive.Export", CarvedInputs, PortablePlatforms, []),
             new CarvedAssetExportOperation());

@@ -61,7 +61,7 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
     /// <summary>Marks safe export renaming without replacing the original record name.</summary>
     public override string Badge => Entry.HasConflictingPath ? _catalog.GetString("Archive.Renamed") : string.Empty;
 
-    /// <summary>Admits bounded image and media candidates; the worker still validates their actual bytes.</summary>
+    /// <summary>Admits bounded image, media and model candidates; the worker still validates their actual bytes.</summary>
     public override bool CanRequestThumbnail => ArchiveThumbnailProducer.CanRequestThumbnail(Entry);
 
     /// <summary>Shows an audio or file marker until actual artwork is available; this does not claim format decoding.</summary>
@@ -70,6 +70,7 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
         get
         {
             if (KnownMedia is { VideoTrackCount: > 0 }) return "\uE714";
+            if (KindId == "Model") return "\uE7F4";
             return _audio || KnownMedia is { AudioTrackCount: > 0 } ? "\uE8D6" : "\uE8A5";
         }
     }

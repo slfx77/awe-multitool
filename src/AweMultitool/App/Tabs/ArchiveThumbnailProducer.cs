@@ -1,6 +1,8 @@
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Audio;
+using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Documents;
@@ -11,17 +13,19 @@ using Slfx77.Multitool.WinUI.Playback;
 
 namespace AweMultitool;
 
-/// <summary>Adapts exact archive records to existing image thumbnails and shared Windows-first media metadata/poster processing.</summary>
+/// <summary>Adapts exact Files records to shared image, Windows-first media and native model thumbnail processing.</summary>
 /// <remarks>Runs only on a bounded thumbnail worker. The caller retains the archive lease until the worker drains;
-/// offscreen native inspection retires its own player without interactive tile playback. This adapter never
-/// dispatches UI updates or changes source selection.</remarks>
-internal sealed class ArchiveThumbnailProducer
+/// offscreen native inspection retires its own player without interactive tile playback. Dispose this
+/// producer after draining that worker and before releasing its lease. This adapter never dispatches UI
+/// updates or changes source selection.</remarks>
+internal sealed class ArchiveThumbnailProducer : IAsyncDisposable
 {
     internal const long MaximumMediaBytes = 64L * 1024 * 1024;
     private readonly AssetBrowserCatalog _source;
     private readonly ApplicationThumbnailCache _cache;
     private readonly ArchiveImageThumbnailProducer _images;
     private readonly DecodedMediaProviderChain _mediaDecoders;
+    private readonly ArchiveModelThumbnailSource _models;
 
     /// <summary>Borrows the current source and common per-application cache without starting decoder work.</summary>
     /// <param name="source">The exact source retained by the shared thumbnail loader's lease.</param>
@@ -34,8 +38,9 @@ internal sealed class ArchiveThumbnailProducer
     /// <param name="source">The completed catalog projection; the caller owns its underlying source.</param>
     /// <param name="cache">The window's existing bounded artwork cache.</param>
     /// <param name="mediaDecoders">The same codec chain used by the interactive native player.</param>
+    /// <param name="snapshot">The retained window source, used for independent native capture leases.</param>
     internal ArchiveThumbnailProducer(AssetBrowserCatalog source, ApplicationThumbnailCache cache,
-        DecodedMediaProviderChain mediaDecoders)
+        DecodedMediaProviderChain mediaDecoders, BrowserSnapshot? snapshot = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(cache);
@@ -44,12 +49,14 @@ internal sealed class ArchiveThumbnailProducer
         _cache = cache;
         _images = new ArchiveImageThumbnailProducer(source, cache);
         _mediaDecoders = mediaDecoders;
+        _models = new ArchiveModelThumbnailSource(source, cache, snapshot);
     }
 
     /// <summary>Uses filename hints only to schedule bounded candidates; actual bytes still determine decoding support.</summary>
     /// <param name="entry">The current exact archive record.</param>
-    /// <returns>Whether existing image admission or bounded audio/video metadata is worth requesting.</returns>
+    /// <returns>Whether existing image, media or model admission is worth requesting.</returns>
     internal static bool CanRequestThumbnail(ArchiveCatalogEntry entry) =>
+        ArchiveModelThumbnailOperation.CanRequestThumbnail(entry) ||
         ArchiveImageThumbnailProducer.CanRequestThumbnail(entry) ||
         entry.CanRead && entry.Length is > 0 and <= MaximumMediaBytes && entry.StoredLength is > 0 and <= MaximumMediaBytes &&
         ArchiveAssetTypeHints.GetKindId(entry) is "Audio" or "Video";
@@ -73,6 +80,16 @@ internal sealed class ArchiveThumbnailProducer
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cellPixels);
         var entry = _source.GetEntry(reference);
         if (cellPixels > VideoPoster.MaximumDimension || !CanRequestThumbnail(entry)) return null;
+        if (ArchiveModelThumbnailOperation.CanRequestThumbnail(entry))
+        {
+            try { return await _models.ProduceAsync(reference, cellPixels, token).ConfigureAwait(false); }
+            catch (Exception error) when (error is InvalidDataException or NotSupportedException or IOException)
+            {
+                token.ThrowIfCancellationRequested();
+                return new ThumbnailContent(null, [DocumentText.Resource("Archive.ModelUnavailable"),
+                    DocumentText.Raw(error.Message[..Math.Min(error.Message.Length, 2048)])]);
+            }
+        }
         if (ArchiveImageThumbnailProducer.CanRequestThumbnail(entry))
         {
             var image = _images.Produce(reference, cellPixels, token);
@@ -127,6 +144,10 @@ internal sealed class ArchiveThumbnailProducer
             if (prepared is not null) await prepared.DisposeAsync().ConfigureAwait(false);
         }
     }
+
+    /// <summary>Drains native model capture after the shared worker stops using this producer.</summary>
+    /// <returns>Completion after owned native resources retire; the caller still owns the source lease.</returns>
+    public ValueTask DisposeAsync() => _models.DisposeAsync();
 
     /// <summary>Preserves metadata and unsupported occurrences through bounded expressions resolved by the existing live catalog.</summary>
     /// <param name="posterFailure">A capture failure after successful media admission.</param>

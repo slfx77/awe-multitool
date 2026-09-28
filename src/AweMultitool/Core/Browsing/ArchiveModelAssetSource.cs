@@ -12,6 +12,7 @@ namespace AweMultitool.Core.Browsing;
 internal sealed class ArchiveModelAssetSource : IAssetSource
 {
     private readonly AssetBrowserCatalog _catalog;
+    private readonly Func<AssetReference, Stream, Stream>? _observeRead;
     private readonly Dictionary<AssetReference, ArchiveCatalogEntry> _originals = [];
     private readonly Dictionary<AssetReference, AssetEntry> _projected = [];
     private readonly List<AssetEntry> _entries = [];
@@ -20,11 +21,14 @@ internal sealed class ArchiveModelAssetSource : IAssetSource
     /// <summary>Indexes bounded safe authored paths without extracting or reading any payload.</summary>
     /// <param name="catalog">The borrowed source catalog, whose original references remain authoritative.</param>
     /// <param name="cancellationToken">Cancels metadata traversal before a partial view is published.</param>
+    /// <param name="observeRead">Optional owner of each admitted stream, recording bytes consumed by the same preparation.</param>
     /// <exception cref="NotSupportedException">Catalog size or retained path text exceeds the browser's limits.</exception>
-    internal ArchiveModelAssetSource(AssetBrowserCatalog catalog, CancellationToken cancellationToken)
+    internal ArchiveModelAssetSource(AssetBrowserCatalog catalog, CancellationToken cancellationToken,
+        Func<AssetReference, Stream, Stream>? observeRead = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         _catalog = catalog;
+        _observeRead = observeRead;
         if (catalog.Catalog.Count > AssetBrowserCatalog.MaximumFolderEntries)
             throw new NotSupportedException("The model companion catalog exceeds 100,000 entries.");
         Id = catalog.Source.Id + "#model-companions=" + catalog.CatalogFingerprint;
@@ -108,7 +112,7 @@ internal sealed class ArchiveModelAssetSource : IAssetSource
             cancellationToken.ThrowIfCancellationRequested();
             if (input.CanSeek && input.Length != original.Length)
                 throw new IOException("The model or companion length changed after catalog enumeration.");
-            return input;
+            return _observeRead is null ? input : _observeRead(original.Reference, input);
         }
         catch (Exception failure)
         {

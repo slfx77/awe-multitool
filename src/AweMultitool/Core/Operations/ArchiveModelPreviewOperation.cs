@@ -38,8 +38,10 @@ internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<Archiv
     /// <summary>Probes the exact selected bytes and keeps all companion resolution inside one borrowed catalog projection.</summary>
     /// <param name="request">Captured original identity and format choices.</param>
     /// <param name="token">The caller's source and selected-preview lifetime.</param>
+    /// <param name="observeRead">Optional stream ownership wrapper recording the exact primary and companion reads.</param>
     /// <returns>Owned scene preparation with original record identity and explicit source interpretation diagnostics.</returns>
-    private static async Task<ModelPreviewPreparation> PrepareAsync(ArchiveModelPreviewRequest request, CancellationToken token)
+    internal static async Task<ModelPreviewPreparation> PrepareAsync(ArchiveModelPreviewRequest request, CancellationToken token,
+        Func<AssetReference, Stream, Stream>? observeRead = null)
     {
         token.ThrowIfCancellationRequested();
         var selected = request.Source.GetEntry(request.Reference);
@@ -47,13 +49,13 @@ internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<Archiv
         {
             if (request.ReaderOptions.Count != 0)
                 throw new ArgumentException("OMT shape previews do not accept external model reader options.", nameof(request));
-            return PrepareOmt(request, omt, token);
+            return PrepareOmt(request, omt, token, observeRead);
         }
         if (request.IncludeCollision)
             throw new ArgumentException("Collision selection applies only to OMT shape previews.", nameof(request));
         if (!selected.CanRead || selected.Length > ArchiveCatalogEntry.MaximumEntryBytes)
             throw new NotSupportedException("The model exceeds the 256 MiB Files preview input limit.");
-        await using var source = new ArchiveModelAssetSource(request.Source, token);
+        await using var source = new ArchiveModelAssetSource(request.Source, token, observeRead);
         var item = source.GetItem(request.Reference);
         var candidate = await ModelSourceCandidate.CreateAsync(item, token).ConfigureAwait(false);
         var selection = ModelWorkflow.CreateReaders().Probe(candidate, token);
@@ -103,8 +105,10 @@ internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<Archiv
     /// <param name="request">The borrowed catalog and exact selected shape with the caller's visibility option.</param>
     /// <param name="source">The original OMT source, borrowed under the caller's lease.</param>
     /// <param name="token">The source and preview lifetime passed through every bounded parser.</param>
+    /// <param name="observeRead">Optional stream ownership wrapper recording exact original occurrence reads.</param>
     /// <returns>A source-independent preparation retaining the original occurrence identity and parsed metadata.</returns>
-    private static ModelPreviewPreparation PrepareOmt(ArchiveModelPreviewRequest request, OmtAssetSource source, CancellationToken token)
+    private static ModelPreviewPreparation PrepareOmt(ArchiveModelPreviewRequest request, OmtAssetSource source, CancellationToken token,
+        Func<AssetReference, Stream, Stream>? observeRead)
     {
         token.ThrowIfCancellationRequested();
         var selected = source.GetEntry(request.Reference);
@@ -126,7 +130,12 @@ internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<Archiv
         // The synchronous parser runs only on this worker. OmtAssetSource performs asynchronous
         // admission without a UI context; each returned range owns its handle and closes after parsing.
         using var borrowed = OmSceneSource.Borrow(source.Id, source.Length, entries,
-            (entry, readToken) => source.OpenReadAsync(references[entry], readToken).AsTask().GetAwaiter().GetResult(), token);
+            (entry, readToken) =>
+            {
+                var reference = references[entry];
+                var input = source.OpenReadAsync(reference, readToken).AsTask().GetAwaiter().GetResult();
+                return observeRead is null ? input : observeRead(reference, input);
+            }, token);
         var scene = OmtModelAppearanceBuilder.BuildShape(borrowed, selected.Descriptor,
             selected.OmtEntry.Name, request.IncludeCollision, JsonSerializer.Serialize(request.Reference), token);
         token.ThrowIfCancellationRequested();

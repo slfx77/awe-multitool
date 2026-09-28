@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: 0BSD
+using System.Text;
+using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Formats.Mesh.Sources;
+using Slfx77.Multitool.Core.Caching;
+
+namespace AweMultitool.Core.Operations;
+
+/// <summary>Builds portable artwork identities from the exact Files preparation and explicit full-model recipe.</summary>
+internal static class ArchiveModelThumbnailIdentity
+{
+    private static readonly UTF8Encoding IdentityEncoding = new(false, true);
+    private const string Recipe = "awt-files-model:full-model-isometric-at-first-clip-zero-v1";
+
+    /// <summary>Hashes bounded, length-delimited source, occurrence, appearance and rendering inputs without localized labels.</summary>
+    /// <param name="request">Exact retained source catalog, original occurrence and model interpretation options.</param>
+    /// <param name="prepared">The owned scene and same-read primary/companion fingerprint used for capture.</param>
+    /// <param name="sceneIndex">The authored scene selected for rendering.</param>
+    /// <param name="pixels">The square output size.</param>
+    /// <returns>A persistent key, or null when exact reads or strict bounded UTF-8 identity are unavailable.</returns>
+    /// <remarks>The native capture layer adds its renderer, lighting and layer revisions to this source identity.</remarks>
+    internal static ThumbnailCacheKey? Create(ArchiveModelPreviewRequest request, ModelThumbnailPreparation prepared,
+        int sceneIndex, int pixels)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(prepared);
+        if (sceneIndex < 0) throw new ArgumentOutOfRangeException(nameof(sceneIndex));
+        if (pixels <= 0) throw new ArgumentOutOfRangeException(nameof(pixels));
+        if (prepared.ContentHash is not { Length: 32 }) return null;
+        string[] fields = [Recipe, NativeModelPreviewAdmission.Profile, request.Source.Source.Id,
+            request.Source.CatalogFingerprint, request.Reference.SourceId, request.Reference.Path,
+            request.Reference.OccurrenceId ?? "", "companions:same-read-v1",
+            AseModelAppearanceBuilder.Profile, OmtModelAppearanceBuilder.Profile,
+            GrnModelAppearanceBuilder.Profile, Gr2ModelAppearanceBuilder.Profile,
+            "time:0;transparent;light:+Y,1;ambient:1;selected:first-source-clip;framing:full-model;front:-Z;up:+Y"];
+        try
+        {
+            long length = 128;
+            foreach (var field in fields)
+            {
+                if (field.Length > ThumbnailCacheKey.MaximumIdentityBytes) return null;
+                length += 5L + IdentityEncoding.GetByteCount(field);
+            }
+            foreach (var (name, value) in request.ReaderOptions)
+            {
+                if (name.Length > ThumbnailCacheKey.MaximumIdentityBytes || value.Length > ThumbnailCacheKey.MaximumIdentityBytes)
+                    return null;
+                length += 10L + IdentityEncoding.GetByteCount(name) + IdentityEncoding.GetByteCount(value);
+            }
+            if (length > ThumbnailCacheKey.MaximumIdentityBytes) return null;
+            using var identity = new MemoryStream((int)length);
+            using (var writer = new BinaryWriter(identity, IdentityEncoding, leaveOpen: true))
+            {
+                foreach (var field in fields) writer.Write(field);
+                writer.Write(request.Reference.OccurrenceId is not null);
+                writer.Write(request.IncludeCollision);
+                writer.Write(request.ReaderOptions.Count);
+                foreach (var pair in request.ReaderOptions.OrderBy(static pair => pair.Key, StringComparer.Ordinal))
+                { writer.Write(pair.Key); writer.Write(pair.Value); }
+                writer.Write(prepared.Animation is not null);
+                if (prepared.Animation is { } animation)
+                { writer.Write(animation.ClipIndex); writer.Write(animation.ClipCount); }
+                writer.Write(sceneIndex);
+                writer.Write(pixels);
+                writer.Write(prepared.ContentHash);
+            }
+            return new ThumbnailCacheKey(identity.GetBuffer().AsSpan(0, checked((int)identity.Length)));
+        }
+        catch (EncoderFallbackException) { return null; }
+    }
+}

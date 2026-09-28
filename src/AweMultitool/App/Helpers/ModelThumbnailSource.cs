@@ -118,7 +118,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     /// <param name="reason">The existing import, pose or material limitation, without translating or replacing its text.</param>
     /// <param name="token">Cancellation during normalized conversion and material/pose admission.</param>
     /// <returns>The original imported scene or faithfully adapted application scene; null means unsupported content.</returns>
-    private static ModelDocument? Admit(ModelPreviewPreparation prepared, out int sceneIndex, out string? reason,
+    internal static ModelDocument? Admit(ModelPreviewPreparation prepared, out int sceneIndex, out string? reason,
         CancellationToken token)
     {
         if (!NativeModelThumbnailAdmission.TryAdmit(prepared, out var scene, out sceneIndex, out reason, token)) return null;

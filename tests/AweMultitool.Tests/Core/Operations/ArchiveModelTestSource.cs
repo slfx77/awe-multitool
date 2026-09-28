@@ -35,6 +35,10 @@ internal sealed class ArchiveModelTestSource : IArchiveAssetSource
     internal int ActiveStreams { get; private set; }
     /// <summary>Whether the actual source owner has retired admission.</summary>
     internal bool Disposed { get; private set; }
+    /// <summary>Optional callback after opening a counted stream, used to cancel an admitted source read.</summary>
+    internal Action<AssetReference>? OnOpened { get; set; }
+    /// <summary>Whether fixture cursors expose forward-only capability while retaining bounded payload bytes.</summary>
+    internal bool ForwardOnly { get; set; }
 
     /// <summary>Adds original metadata without sanitizing the authored directory or filename.</summary>
     /// <param name="directory">Original directory, including deliberate unsafe-path cases.</param>
@@ -82,7 +86,9 @@ internal sealed class ArchiveModelTestSource : IArchiveAssetSource
         GetEntry(reference);
         Opened.Add(reference);
         ActiveStreams++;
-        return ValueTask.FromResult<Stream>(new ArchiveModelTestStream(_payloads[reference], () => ActiveStreams--));
+        var input = new ArchiveModelTestStream(_payloads[reference], () => ActiveStreams--, !ForwardOnly);
+        OnOpened?.Invoke(reference);
+        return ValueTask.FromResult<Stream>(input);
     }
 
     /// <summary>Retires only future opens; existing streams remain independently owned.</summary>

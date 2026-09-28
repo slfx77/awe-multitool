@@ -1,4 +1,5 @@
 {
+  "Archive.ModelThumbnailTimeline": "Source timeline: {0} animation layers, at 0 seconds.",
   "Export.SceneFormat.Label": "Format",
   "Export.SceneFormat.Png": "PNG image",
   "Export.SceneFormat.Text": "Decoded text",

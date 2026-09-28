@@ -10,6 +10,7 @@ using Slfx77.Multitool.WinUI.Operations;
 using Slfx77.Multitool.WinUI.Documents;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Operations;
+using AweMultitool.Core.Localization;
 using AweMultitool.Core.Presentation.Archives;
 using AweMultitool.Core.Formats.Audio;
 using Microsoft.UI.Xaml;
@@ -19,6 +20,7 @@ using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 
@@ -56,8 +58,13 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private WindowWorkflowContext Workflow => _workflowContext ??
         throw new InvalidOperationException("The archive pane has not been bound to its owning workflow.");
 
+    /// <summary>Resolves Files metadata and shared model pose captions in the owning window's current language.</summary>
+    private ArchiveThumbnailStringCatalog ThumbnailStrings => new(Workflow.Window.Localization.Language.Catalog,
+        SharedStrings.Create(Workflow.Window.Localization.Language.Culture, Workflow.Window.Localization.Language.IsPseudoLocalized));
+
     private ApplicationThumbnailCache? _thumbnailCache;
     private ThumbnailLoader<AssetReference>? _thumbnails;
+    private ArchiveThumbnailProducer? _thumbnailProducer;
     private BrowserLease? _thumbnailLease;
     private Task _thumbnailRetirement = Task.CompletedTask;
     private readonly TextBlock _summary = new() { TextWrapping = TextWrapping.Wrap };
@@ -306,7 +313,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private void OnDisplayLanguageChanged(object? sender, EventArgs args)
     {
         if (_disposed || _localization is null) return;
-        foreach (var tile in _tiles.Values) tile.SetDisplayCatalog(_localization.Language.Catalog);
+        var catalog = ThumbnailStrings;
+        foreach (var tile in _tiles.Values) tile.SetDisplayCatalog(catalog);
     }
 
     /// <summary>Switches only the focused preview implementation; checked exports and the source snapshot are retained.</summary>
@@ -408,12 +416,13 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         {
             _gallery.ItemsView.SelectedItem = null;
             _tiles.Clear();
+            var thumbnailStrings = _localization is null ? null : ThumbnailStrings;
             if (_selection is { } selection)
                 foreach (var entry in catalog!.Catalog)
                 {
                     var name = Path.GetFileName(entry.OriginalPath);
                     _tiles.Add(entry, new ArchiveGalleryItem(entry, selection, CurrentSelectionSnapshot,
-                        _localization!.Language.Catalog)
+                        thumbnailStrings!)
                     {
                         Reference = entry.Reference,
                         DisplayName = name.Length > 0 ? name : Path.GetFileName(entry.ExportPath)
@@ -586,21 +595,23 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             throw new InvalidOperationException("The thumbnail source is no longer the current catalog.");
         var lease = snapshot.AcquireLease();
         ThumbnailLoader<AssetReference>? loader = null;
+        ArchiveThumbnailProducer? producer = null;
         try
         {
             var scale = XamlRoot is { RasterizationScale: > 0 } root ? root.RasterizationScale : 1.0;
-            var producer = new ArchiveThumbnailProducer(source, _thumbnailCache!, Workflow.MediaDecoders);
+            producer = new ArchiveThumbnailProducer(source, _thumbnailCache!, Workflow.MediaDecoders, snapshot);
             loader = new ThumbnailLoader<AssetReference>(DispatcherQueue,
                 Math.Max(1, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale)), scale);
             // This new loader has no prior worker, so BeginSession has nothing to synchronously drain.
             loader.BeginContentSession(producer.Produce, snapshot.CancellationToken);
             _thumbnailLease = lease;
+            _thumbnailProducer = producer;
             _thumbnails = loader;
             return loader;
         }
         catch
         {
-            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, RetireThumbnailOwnerAsync(loader, lease));
+            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, RetireThumbnailOwnerAsync(loader, producer, lease));
             throw;
         }
     }
@@ -610,28 +621,36 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     {
         var loader = _thumbnails;
         var lease = _thumbnailLease;
+        var producer = _thumbnailProducer;
         _thumbnails = null;
+        _thumbnailProducer = null;
         _thumbnailLease = null;
-        if (loader is not null || lease is not null)
-            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, RetireThumbnailOwnerAsync(loader, lease));
+        if (loader is not null || producer is not null || lease is not null)
+            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, RetireThumbnailOwnerAsync(loader, producer, lease));
     }
 
     /// <summary>Releases source ownership only after the detached worker stops using its decoder and cache.</summary>
     /// <param name="loader">The detached shared worker, or null if construction failed before creating one.</param>
+    /// <param name="producer">The detached native capture owner, released only after worker completion.</param>
     /// <param name="lease">The source retained through worker completion.</param>
     /// <returns>Completion including independently preserved worker and source cleanup failures.</returns>
-    private static async Task RetireThumbnailOwnerAsync(ThumbnailLoader<AssetReference>? loader, BrowserLease? lease)
+    private static async Task RetireThumbnailOwnerAsync(ThumbnailLoader<AssetReference>? loader,
+        ArchiveThumbnailProducer? producer, BrowserLease? lease)
     {
-        Exception? failure = null;
+        List<Exception> failures = [];
         try { if (loader is not null) await loader.DisposeAsync(); }
-        catch (Exception error) { failure = error; }
-        try { if (lease is not null) await lease.DisposeAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        // A failed native retirement retains its capture-specific lease independently.
+        try { if (producer is not null) await producer.DisposeAsync(); }
         catch (Exception error)
         {
-            failure = failure is null ? error : new AggregateException(
-                "Archive thumbnail worker and source cleanup both failed.", failure, error);
+            error.Data["AweMultitool.ArchiveThumbnailRetirementOwner"] = producer;
+            failures.Add(error);
         }
-        if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+        try { if (lease is not null) await lease.DisposeAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        if (failures.Count > 0)
+            throw new AggregateException("Files thumbnail worker, capture or source retirement failed.", failures);
     }
 
     /// <summary>Shows selected counts independently of the current filter or focused preview row.</summary>

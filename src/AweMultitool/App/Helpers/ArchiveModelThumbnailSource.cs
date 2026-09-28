@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: 0BSD
+using AweMultitool.Core.Browsing;
+using AweMultitool.Core.Operations;
+using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
+using Slfx77.Multitool.WinUI.Images;
+
+namespace AweMultitool;
+
+/// <summary>Adapts exact Files models to the existing shared offscreen renderer and persistent artwork cache.</summary>
+/// <remarks>The caller's bounded worker serializes preparations and retains the catalog until disposal.
+/// No UI dispatcher, interactive camera, playback clock or export selection is used.</remarks>
+internal sealed class ArchiveModelThumbnailSource : IAsyncDisposable
+{
+    private readonly AssetBrowserCatalog _source;
+    private readonly BrowserSnapshot? _snapshot;
+    private readonly NativeSceneThumbnailProducer _capture;
+
+    /// <summary>Borrows the worker's catalog and source snapshot without opening a graphics device or reading files.</summary>
+    /// <param name="source">The exact catalog retained through worker and capture retirement.</param>
+    /// <param name="cache">The existing application cache with its shared 512 MiB budget.</param>
+    /// <param name="snapshot">The window snapshot, or null for an independently retained probe source.</param>
+    internal ArchiveModelThumbnailSource(AssetBrowserCatalog source, ApplicationThumbnailCache cache,
+        BrowserSnapshot? snapshot)
+    {
+        _source = source;
+        _snapshot = snapshot;
+        _capture = new NativeSceneThumbnailProducer(cache);
+    }
+
+    /// <summary>Prepares and captures one source-default scene, including exact companion reads in its cache identity.</summary>
+    /// <param name="reference">The original loose file or archive occurrence.</param>
+    /// <param name="pixels">The gallery's admitted square output extent.</param>
+    /// <param name="token">The worker lifetime linked to source replacement.</param>
+    /// <returns>Owned static pixels and current diagnostics, or explicit unsupported-content diagnostics.</returns>
+    internal async Task<ThumbnailContent> ProduceAsync(AssetReference reference, int pixels, CancellationToken token)
+    {
+        var request = new ArchiveModelPreviewRequest(_source, reference);
+        var prepared = await AweOperations.PrepareArchiveModelThumbnailAsync(request, token).ConfigureAwait(false);
+        var scene = ModelThumbnailSource.Admit(prepared.Model, out var sceneIndex, out var reason, token);
+        if (scene is null)
+        {
+            IEnumerable<DocumentText> messages = prepared.Model.SharedScene?.Diagnostics.Select(static value => value.Message) ?? [];
+            if (reason is not null) messages = messages.Prepend(DocumentText.Raw(reason));
+            return new ThumbnailContent(null, messages);
+        }
+        SceneAnimationLayer[]? layers = null;
+        if (prepared.Model.AnimationTimeline is { } timeline)
+        {
+            layers = new SceneAnimationLayer[timeline.Clips.Count];
+            timeline.Sample(0, layers, token);
+        }
+        var capture = ModelPortraitCapture.CreateRequest(pixels, pixels, scene, prepared.Animation?.ClipIndex,
+            portrait: null, animationLayers: layers);
+        var key = ArchiveModelThumbnailIdentity.Create(request, prepared, sceneIndex, pixels);
+        var image = await _capture.GetAsync(key, captureToken => AcquireAsync(scene, sceneIndex, captureToken), capture, token)
+            .ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        IEnumerable<DocumentText> pose = layers is null ? prepared.PoseMessages()
+            : [DocumentText.Resource("Archive.ModelThumbnailTimeline", layers.Length)];
+        return new ThumbnailContent(image, pose
+            .Append(DocumentText.Resource("Models.Thumbnail.FullModelFraming"))
+            .Concat(scene.Diagnostics.Select(static value => value.Message)));
+    }
+
+    /// <summary>Retains the source independently while the shared capture owns native work, including failed retirement.</summary>
+    /// <param name="scene">The fully owned normalized scene used for these pixels.</param>
+    /// <param name="sceneIndex">The unchanged source-default scene ordinal.</param>
+    /// <param name="token">The capture's current cancellation token.</param>
+    /// <returns>A native input that owns its newly acquired source lease.</returns>
+    private async Task<NativeSceneInput> AcquireAsync(ModelDocument scene, int sceneIndex, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        BrowserLease? lease = null;
+        try
+        {
+            lease = _snapshot?.AcquireLease();
+            token.ThrowIfCancellationRequested();
+            return new NativeSceneInput(scene, sceneIndex, lease);
+        }
+        catch (Exception failure)
+        {
+            if (lease is not null)
+            {
+                try { await lease.DisposeAsync().ConfigureAwait(false); }
+                catch (Exception cleanup)
+                {
+                    throw new AggregateException("Files thumbnail acquisition and source cleanup both failed.", failure, cleanup);
+                }
+            }
+            throw;
+        }
+    }
+
+    /// <summary>Drains and releases native capture after the caller has drained its thumbnail worker.</summary>
+    /// <returns>Completion after all capture resources retire; cleanup failures remain observable and retryable.</returns>
+    public ValueTask DisposeAsync() => _capture.DisposeAsync();
+}

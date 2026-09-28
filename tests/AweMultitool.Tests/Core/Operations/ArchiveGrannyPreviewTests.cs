@@ -23,6 +23,7 @@ public sealed class ArchiveGrannyPreviewTests
     {
         var token = TestContext.Current.CancellationToken;
         using var directory = new ModelExportTestDirectory();
+        Directory.CreateDirectory(directory.Root);
         var path = Path.Combine(directory.Root, "actor.gr2");
         await File.WriteAllBytesAsync(path, [11], token);
         await using var source = new FolderAssetSource(directory.Root);

@@ -8,6 +8,7 @@ using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Models.Sources;
+using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
@@ -71,7 +72,7 @@ public sealed class AseModelSourceAppearanceTests
         AssertBorrowedSource(source);
     }
 
-    /// <summary>A valid APNG is admitted from its first-frame dimensions and retains original artwork and root-frame alpha.</summary>
+    /// <summary>A valid APNG passes complete frame admission and retains original artwork and root-frame alpha.</summary>
     [Fact]
     public async Task AnimatedPngCompanionUsesFirstFrameMetadataAndPreservesOriginalBytes()
     {
@@ -82,7 +83,8 @@ public sealed class AseModelSourceAppearanceTests
         first.Metadata.GetPngMetadata().AnimateRootFrame = true;
         foreach (var frame in first.Frames) frame.Metadata.GetPngMetadata().BlendMethod = PngBlendMethod.Source;
         using var encoded = new MemoryStream();
-        first.SaveAsPng(encoded, new PngEncoder { ColorType = PngColorType.RgbWithAlpha, BitDepth = PngBitDepth.Bit8 });
+        await first.SaveAsPngAsync(encoded,
+            new PngEncoder { ColorType = PngColorType.RgbWithAlpha, BitDepth = PngBitDepth.Bit8 }, TestContext.Current.CancellationToken);
         var bytes = encoded.ToArray();
         await using var source = new AseSourceAppearanceFixture();
         var original = source.Add("game/ase/__fixture.ASE", AseSourceAppearanceFixture.Ase(true, "face.bmp"));
@@ -94,6 +96,36 @@ public sealed class AseModelSourceAppearanceTests
         Assert.Equal(bytes, Assert.Single(result.Images).CopyContent());
         Assert.Equal(SceneAlphaMode.Opaque, Assert.Single(result.Materials).AlphaMode);
         Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Code == "awt.ase.companion-unreadable");
+        AssertBorrowedSource(source);
+    }
+
+    /// <summary>A tiny encoded animation exceeding aggregate canvas storage is rejected before any frame pixels are decoded.</summary>
+    [Fact]
+    public async Task AnimatedTextureTotalExceedingBudgetIsRejectedBeforeDecode()
+    {
+        // Valid GIF metadata and two one-pixel LZW frames in a 4096-by-8193 logical canvas.
+        // One frame plus scratch/result canvases fits 512 MiB; two frames plus those canvases do not.
+        // GIF has no CRC, and these 50 bytes require no large fixture image or compressed payload.
+        byte[] bytes =
+        [
+            71, 73, 70, 56, 57, 97, 0, 16, 1, 32, 128, 0, 0, 255, 0, 0, 0, 0, 255,
+            44, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 68, 1, 0,
+            44, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 76, 1, 0, 59
+        ];
+        using var input = new MemoryStream(bytes, writable: false);
+        var census = ImageFrameDecoder.InspectFrames(input,
+            new ImageFramePolicy(Array.MaxLength / 4, int.MaxValue, 4096, 512L * 1024 * 1024),
+            TestContext.Current.CancellationToken);
+        Assert.Equal(1, census.FrameCount);
+        Assert.Equal(ImageFrameInspectionStatus.MemoryLimit, census.Status);
+        await using var source = new AseSourceAppearanceFixture();
+        var original = source.Add("game/ase/__fixture.ASE", AseSourceAppearanceFixture.Ase(true, "face.bmp"));
+        source.Add("game/png/face.gif", bytes);
+
+        var failure = await Assert.ThrowsAsync<NotSupportedException>(() => PrepareAsync(source, original));
+
+        Assert.StartsWith("ASE texture preparation requires a complete bounded frame layout:", failure.Message);
+        Assert.Contains("decoded-pixel storage budget", failure.Message, StringComparison.Ordinal);
         AssertBorrowedSource(source);
     }
 

@@ -11,6 +11,7 @@ using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Models.Sources;
+using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Core.Formats.Mesh.Sources;
 
@@ -188,7 +189,7 @@ internal sealed class AseModelSourceTextures(ModelSourceItem owner, Cancellation
             try
             {
                 using var input = AseSourceTextureInput.Open(item, token);
-                directory = OmtFile.Read(input, token).Entries;
+                directory = OmtFile.ReadOriginalNames(input, token).Entries;
             }
             catch (Exception failure) when (failure is IOException or InvalidDataException)
             {
@@ -259,7 +260,7 @@ internal sealed class AseModelSourceTextures(ModelSourceItem owner, Cancellation
         }
     }
 
-    /// <summary>Admits actual encoded image dimensions before the existing full-resolution preparation allocates pixel buffers.</summary>
+    /// <summary>Admits all frames consumed by the unchanged image encoder before any pixel buffers are allocated.</summary>
     /// <param name="bytes">Bounded original image bytes.</param><param name="name">Diagnostic source path.</param>
     private void ReserveLoosePixels(byte[] bytes, string name)
     {
@@ -270,8 +271,16 @@ internal sealed class AseModelSourceTextures(ModelSourceItem owner, Cancellation
             return;
         }
         using var input = new MemoryStream(bytes, writable: false);
-        var ordinary = LooseImageFile.IdentifyFirstFrame(input, token);
-        ReservePixels(ordinary.Width, ordinary.Height);
+        var remaining = 512L * 1024 * 1024 - _decodedBytes;
+        if (remaining <= 0)
+            throw new NotSupportedException("ASE prepared textures exceed the aggregate 512 MiB decoded-pixel budget.");
+        var frames = ImageFrameDecoder.InspectFrames(input,
+            new ImageFramePolicy(Array.MaxLength / 4, int.MaxValue, 4096, remaining), token);
+        if (!frames.IsComplete || frames.FrameCount == 0)
+            throw new NotSupportedException($"ASE texture preparation requires a complete bounded frame layout: {frames.Diagnostic}");
+        // Shared census admits the complete frame set plus two full canvases for decoder scratch and returned pixels.
+        // This is decoded pixel storage, not a claim that codec metadata or encoded PNG buffers use no additional memory.
+        _decodedBytes = checked(_decodedBytes + ((long)frames.FrameCount + 2) * frames.Width * frames.Height * 4);
     }
 
     /// <summary>Charges aggregate full-resolution RGBA allocation independently of encoded input and prepared PNG budgets.</summary>

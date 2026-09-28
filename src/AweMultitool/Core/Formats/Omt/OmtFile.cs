@@ -90,6 +90,22 @@ public static class OmtFile
         finally { source.Position = position; }
     }
 
+    /// <summary>Reads original binding names without applying extraction's duplicate-name suffixes.</summary>
+    /// <param name="source">Borrowed seekable container positioned at its first byte.</param>
+    /// <param name="cancellationToken">Cancels record traversal and bounded name reads.</param>
+    /// <returns>The legacy revision and range interpretation with bounded original binding names, allowing callers to reject ambiguity.</returns>
+    /// <remarks>Regular browsing and extraction retain their existing disambiguated paths. This adapter does not
+    /// claim the stricter revision-two source census. It applies that census's record and name budgets before
+    /// retaining metadata while keeping legacy revision and free-block interpretation.</remarks>
+    internal static OmtDirectory ReadOriginalNames(Stream source, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var reader = new BorrowedBinaryReader(source, cancellationToken);
+        var position = source.Position;
+        try { return ReadCore(reader, new OmtDirectorySourceCapture(cancellationToken), preserveOriginalNames: true); }
+        finally { source.Position = position; }
+    }
+
     /// <summary>Reads a complete revision-two source directory, retaining original occurrences and its raw record census.</summary>
     /// <param name="data">The borrowed complete container; payload bodies are not decoded or copied.</param>
     /// <param name="cancellationToken">Cancels record traversal and bounded name decoding.</param>
@@ -129,12 +145,15 @@ public static class OmtFile
 
     /// <summary>Parses one directory through bounded random reads without loading referenced asset payloads.</summary>
     /// <param name="reader">The borrowed span or stream with a container-relative origin.</param>
-    /// <param name="capture">Optional strict source census and budget; null preserves legacy parsing.</param>
+    /// <param name="capture">Optional metadata census and budget; null preserves unbounded legacy metadata retention.</param>
+    /// <param name="preserveOriginalNames">Retains texture-binding names and legacy revision interpretation while applying supplied metadata budgets.</param>
     /// <returns>The original ordered entries, disambiguated names and valid recovery ranges.</returns>
-    internal static OmtDirectory ReadCore(BorrowedBinaryReader reader, OmtDirectorySourceCapture? capture = null)
+    internal static OmtDirectory ReadCore(BorrowedBinaryReader reader, OmtDirectorySourceCapture? capture = null,
+        bool preserveOriginalNames = false)
     {
         capture?.CheckCancellation();
         reader.CheckCancellation();
+        var strictSource = capture is not null && !preserveOriginalNames;
         if (reader.Length > int.MaxValue)
             throw new InvalidDataException("OMT offsets exceed the supported signed 32-bit range.");
         var length = (int)reader.Length;
@@ -146,12 +165,12 @@ public static class OmtFile
         Span<byte> header = stackalloc byte[8];
         reader.Read(0, header);
         var version = GetVersion(header);
-        if (capture is not null && version != 2)
+        if (strictSource && version != 2)
             throw new NotSupportedException("Strict OMT source reading supports 0MF2 only; 0MFS and 0MF3 compression require separate source admission.");
         capture?.Record(OmtDirectoryRecordKind.Header, 0, 8);
         var directoryOffset = (int)ReadUInt32(reader, 4);
         var position = directoryOffset;
-        if (!BigEndian.IsRangeWithin(position, 4, length) || capture is not null && position < 8)
+        if (!BigEndian.IsRangeWithin(position, 4, length) || strictSource && position < 8)
         {
             throw new InvalidDataException(
                 $"OMT directory offset {position} lies outside the {length}-byte file.");
@@ -223,13 +242,13 @@ public static class OmtFile
         // Chunk names are not unique within a type — the database keys on the numeric id, not the
         // name. Extraction needs distinct paths, so suffix any repeat with its chunk id.
         capture?.CheckCancellation();
-        DisambiguateNames(entries);
+        if (!preserveOriginalNames) DisambiguateNames(entries);
         capture?.CheckCancellation();
 
         // The free-block list follows. Parsing it proves the directory was consumed exactly rather
         // than merely far enough, and its ranges are what the carver reads.
         var freeBlocks = new List<OmtFreeBlock>();
-        if (capture is not null && !BigEndian.IsRangeWithin(position, 4, length))
+        if (strictSource && !BigEndian.IsRangeWithin(position, 4, length))
             throw new InvalidDataException("The strict OMT directory is missing its free-block count.");
         if (BigEndian.IsRangeWithin(position, 4, length))
         {
@@ -252,7 +271,7 @@ public static class OmtFile
                 var offset = (int)ReadUInt32(reader, position);
                 var size = (int)ReadUInt32(reader, position + 4);
                 position += 8;
-                if (capture is not null && !BigEndian.IsRangeWithin(offset, size, length))
+                if (strictSource && !BigEndian.IsRangeWithin(offset, size, length))
                     throw new InvalidDataException("A strict OMT free-block extent lies outside its original container.");
                 capture?.Record(OmtDirectoryRecordKind.FreeBlock, position - 8, 8,
                     parent: freeCountOrdinal, freeBlock: f);
@@ -266,14 +285,14 @@ public static class OmtFile
             }
         }
 
-        if (capture is not null && position != length)
+        if (strictSource && position != length)
             throw new InvalidDataException("The strict OMT trailing directory does not consume the complete container extent.");
         capture?.CheckCancellation();
 
         return new OmtDirectory
         {
             Version = version,
-            IsStrictSourceRead = capture is not null,
+            IsStrictSourceRead = strictSource,
             SourceEntries = capture?.Entries ?? [],
             SourceCensus = capture?.Records ?? [],
             Entries = capture is null ? entries : entries.AsReadOnly(),

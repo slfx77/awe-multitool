@@ -1,6 +1,40 @@
 # Shared native model previews in Files
 
-Current runtime: `ddc3400067d05ca8c166ef83476e1ab78ef30f51`; exact Shared pin:
+Current runtime: `84817aaebebb2aace5039d1de0080237162d5e4e`; exact Shared pin:
+`8b0ff66a5ef6d018a3e5763d89cc8c995178e466`.
+
+Files now supplies static native thumbnails for admitted OMT, ASE, Granny and
+self-contained GLB models through the existing Shared producer and 512 MiB
+application cache. It reuses the retained source and existing model preparation,
+sampling the authored timeline or first clip at zero, otherwise the rest pose.
+Generic full-model framing does not invent an actor face anchor or idle binding.
+Exact source occurrences, companion reads, appearance recipes and capture settings
+participate in cache identity. Source replacement drains work and native capture
+before releasing its leases; checked exports remain independent of preview focus.
+
+The initial GUI rendered artwork but exposed disabled persistence for forward-only
+archive streams. Shared now hashes those actual decoder reads using captured
+lengths and logical offsets, without buffering the payload. Existing seekable
+fingerprints remain unchanged. The real compressed-cabinet regression verifies
+stable repeat keys and invalidation after a same-length companion-only mutation.
+
+Shared Release/52 focused cases and AWE portable Release/66 focused cases pass.
+The final analyzer cleanup also passes its 16 affected Shared cases. Final locked
+Windows Release passes with 23 existing warnings and zero errors. Actual GUI
+checks render all six cabinet model thumbnails, create six 96x96 disk entries,
+and retain byte-identical files after restart without alternate cache identities.
+Loose GLB and textured OMT artwork also render. A one-sided OMT fixture faces away
+from the default camera; collision-only content keeps its diagnostic fallback.
+The earlier check/mode/selection evidence remains tied to its original payload.
+
+Receipts: canonical Shared `TestOutput/archive-waveform-20260914/FilesModelThumbnail*`.
+`Gui02` records seven assembly hashes, cache file hashes, launches and interactions.
+PID27256 is open on the cabinet gallery. Earlier GUI processes closed normally.
+Initial repaired compiler/analyzer/fixture findings and the cache failure remain
+recorded. Files Granny clip selection, private-game fidelity, wider lifecycle/GUI,
+callable reviews and remaining migration/platform/release gates stay open.
+
+Previous companion-preview runtime: `ddc3400067d05ca8c166ef83476e1ab78ef30f51`; exact Shared pin:
 `7a2ec8218804d43b78c82dc5c4a5486c4a97b1d7`.
 
 Files now prepares ASE and Granny models with companions inside the retained

@@ -331,7 +331,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         await ShowSelectedAsync(propagateFailure: true);
     }
 
-    /// <summary>Stops both preview backends when leaving the pane and resumes deferred loading only on activation.</summary>
+    /// <summary>Stops both preview backends on departure and activates only the visible browser backend before resuming deferred loading.</summary>
     /// <param name="active">Whether Models is the selected application pane.</param>
     internal void SetPresentationActive(bool active)
     {
@@ -341,7 +341,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         DetailsPane.SetPresentationActive(active);
         SourceCheckResultView.SetPresentationActive(active);
         var presentationOwner = Volatile.Read(ref _previewCts);
-        ObserveDeferredPreview(TrackPreview(_ => ModelViewer.SetPresentationActiveAsync(active)), presentationOwner);
+        ObserveDeferredPreview(TrackPreview(_ => ModelViewer.SetPresentationActiveAsync(
+            active && ModelViewer.Visibility == Visibility.Visible)), presentationOwner);
         if (!active && _browserFallbackLoading)
         {
             ++_browserFallbackSerial;
@@ -1423,7 +1424,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ObserveDeferredPreview(TrackPreview(_ => fallback(document, snapshot, request, failure)), owner);
     }
 
-    /// <summary>Prepares one current selection for native admission, retaining its exact Explore snapshot through any deferred fallback conversion.</summary>
+    /// <summary>Prepares one current selection for native admission, deactivating the hidden browser and retaining its exact Explore snapshot through fallback.</summary>
     /// <param name="propagateFailure">Whether invalid or unreadable fixture data must fail developer-route startup after resetting preview output.</param>
     /// <param name="preserveCamera">Whether this request recomposes an already presented model's animation or collision options.</param>
     /// <param name="completion">This selection's complete tracked lifetime, awaited by any delayed native failure fallback.</param>
@@ -1587,6 +1588,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 _nativeFailureFallback = null;
                 NativeModelHost.Visibility = Visibility.Visible;
                 ModelViewer.Visibility = Visibility.Collapsed;
+                await ModelViewer.SetPresentationActiveAsync(false);
+                if (!IsCurrentPreparation(result, entry, cts, sourceSnapshot, token)) return;
                 var adopted = await _nativePresenter.TryShowAsync(importedScene, sourceLease?.Snapshot,
                     preserveCamera: retainedCamera is not null, eyeHeight: null, retainedCamera,
                     new NativeCaptureCommand(captureSource, captureOptions), mapCoordinates: null,
@@ -1617,6 +1620,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                         failedDocument, failedSource, request, failure, status, token);
                 NativeModelHost.Visibility = Visibility.Visible;
                 ModelViewer.Visibility = Visibility.Collapsed;
+                await ModelViewer.SetPresentationActiveAsync(false);
+                if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
                 try
                 {
                     if (await _nativePresenter.TryShowAsync(nativeDocument, snapshot,
@@ -1757,7 +1762,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         await ShowPreparedBrowserAsync(result, entry, path, cts, snapshot, propagateFailure, status, token, browserCameraRevision);
     }
 
-    /// <summary>Publishes a prepared browser fallback only while its pane is active, preserving source and request guards.</summary>
+    /// <summary>Restores browser presentation without restarting animation and publishes fallback only while its source and active pane remain current.</summary>
     /// <param name="result">Prepared document or direct GLB.</param><param name="entry">Exact selected row.</param>
     /// <param name="path">Captured source/clip path.</param><param name="cts">Original selection owner.</param>
     /// <param name="token">Captured linked token.</param><param name="snapshot">Caller-leased original source, when present.</param>
@@ -1802,6 +1807,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         else ModelViewer.SetInfoResource("Viewer.GlbInfo", glb.Length / 1024);
         _parityTrace?.Record("browser-fallback", new { source = entry.Source.ToString(), path });
         await ModelViewer.InitializeAsync();
+        token.ThrowIfCancellationRequested();
+        if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
+        if (!_presentationActive) { _resumeBrowserPreview = resume; return; }
+        await ModelViewer.SetPresentationActiveAsync(_presentationActive);
         token.ThrowIfCancellationRequested();
         if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
         if (!_presentationActive) { _resumeBrowserPreview = resume; return; }

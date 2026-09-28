@@ -53,3 +53,28 @@ errors, JSON-channel ownership and terminal cancellation reporting.
 and the actual checked-in two-triangle ASE fixture with both native-retention
 modes. The bounded fixture uses a deterministic memory observer; normal
 application admission policy remains unchanged.
+
+Run the inspection regressions against the built portable application's runtime
+configuration after building the application and tests:
+
+```powershell
+pwsh -NoProfile -File tools/scripts/test-model-inspection.ps1
+```
+
+The portable application disables implicit JSON reflection. The ordinary test
+host's default permits it, which previously concealed failures while retaining
+Granny 2 pixel-layout integers and authored joint names. These values now use
+explicit JSON primitive nodes; field names, values, ordering, budgets and output
+ownership are unchanged. The script uses the pinned Shared build coordinator,
+requires the actual reflection-disabled runtime configuration, and does not
+rewrite configuration files or enable reflection.
+
+At `23fd510` / Shared `3c89849`, all 71 selected unchanged tests pass under that
+configuration. Before repair, 19 of the 21 texture-inspection cases failed at
+`JsonArray.Add<int>`. The actual portable `mesh dump` of the LCP NewsReporter
+model now exits zero with a complete 448,050-byte JSON document. Its source
+SHA-256 is `5075c22256bb07187ac2fdbb7b12f9bd950a12b2bd79dfd029b06f034288aa28`;
+no game payload is distributed. Receipts are in canonical Shared's ignored
+`TestOutput/archive-waveform-20260914/GrannyDumpReflectionBaseline01`,
+`GrannyMetadataAweTests01` and `ReporterPortraitInspection01` directories.
+This verifies inspection, not a new anatomy profile or rendered portrait.

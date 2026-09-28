@@ -4,6 +4,15 @@ This increment follows native-preparation checkpoint `78e6805`. It corrects the
 retained fallback used by Models and Levels while richer native rendering and
 capture parity remain unfinished.
 
+Models also deactivates its retained browser before awaiting either native
+adoption path. Pane activation cannot reactivate that browser while it is hidden.
+If capability admission returns to the browser, the existing source/selection
+guards restore only current visible presentation, without restoring playback
+intent. This matches the existing Levels handoff. Source `23fd510` passes its
+locked Windows Release build with zero warnings/errors (`GrannyMetadataAweGuiBuild01`
+in canonical Shared's ignored receipts). This handoff fix has not received a new
+interactive backend-switch check.
+
 MainWindow gives both viewers the actual visible pane state. Settings, archive
 sources and background source/view changes cannot reactivate a hidden 3D pane.
 Models uses its existing tracked task owner; MainWindow publishes and drains the

@@ -1,6 +1,36 @@
 # Shared native model previews in Files
 
-Current runtime: `902fc7cb8799096e0d03215651407c878f898a58`; exact Shared pin:
+Current runtime: `ddc3400067d05ca8c166ef83476e1ab78ef30f51`; exact Shared pin:
+`7a2ec8218804d43b78c82dc5c4a5486c4a97b1d7`.
+
+Files now prepares ASE and Granny models with companions inside the retained
+folder/archive source. A borrowed metadata view maps authored paths to exact
+original archive records, including duplicates. Existing ASE donor/material and
+Granny geometry/skin readers feed the same Shared native presenter. Shared's new
+Preview purpose decodes pixels without inventing physical units or relaxing
+conversion rules. Original exports remain separate and unchanged.
+
+Portable Release and 180/180 focused cases pass (14 existing warnings; none in
+changed files). Locked Windows Release passes with zero warnings/errors. Actual
+GUI checks show source-local green ASE artwork and seeking, blue Granny 2 artwork
+with a rasterized original-record pick, and the white one-bone Granny 1 fixture.
+Same-name ASE occurrences render their distinct geometry and retain distinct pick
+identities. Checking the first for export does not change preview focus; selecting
+the second keeps that check. Source navigation shows the exact second record.
+
+Receipts: canonical Shared `TestOutput/archive-waveform-20260914/FilesCompanionAwe*`.
+`Gui01` retains seven payload hashes and interaction evidence. The original
+interface omission, OMT duplicate-name lookup defect and fixture setup failures
+remain recorded alongside repairs. PID56976 closed normally; PID58268 is open on
+the second duplicate, first checked, Properties collapsed. All handles are terminal.
+
+Files Granny previews use bind pose; explicit animations remain selectable in
+Models, and the portable operation accepts exact clip options. Files model
+thumbnails, a Files clip chooser, private-game parity, wider GUI/lifecycle checks,
+current callable reviews and full migration/release gates remain outstanding.
+Implementation details: canonical Shared `docs/awe-files-native-models.md`.
+
+Previous compact-layout runtime: `902fc7cb8799096e0d03215651407c878f898a58`; exact Shared pin:
 `47aac1fbde7f2a704e8092337f21980e098d4630`.
 The warning InfoBar keeps its summary and count visible while a native **Details**
 flyout exposes all selectable, scrollable diagnostic text. Leaving the pane,

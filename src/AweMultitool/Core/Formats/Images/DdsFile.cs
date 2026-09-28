@@ -1,6 +1,7 @@
 using System.Numerics;
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Canvas;
+using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Core.Formats.Images;
 
@@ -156,6 +157,60 @@ public static class DdsFile
         return new CanvasImage(header.Width, header.Height, header.BitsPerPixel, rgba);
     }
 
+    /// <summary>Decodes an authored DDS mip using shared storage admission and AWE's existing mask interpretation.</summary>
+    /// <param name="stream">Borrowed readable, seekable source positioned at the DDS header.</param>
+    /// <param name="level">Zero-based authored mip; zero retains the existing tolerant top-level decoder.</param>
+    /// <param name="name">The source label included in malformed-input diagnostics.</param>
+    /// <param name="cancellationToken">Cancels header inspection and bounded row reads and decoding.</param>
+    /// <returns>Owned pixels from the selected stored level, never resized or generated from another level.</returns>
+    /// <remarks>Lower levels require an unambiguous complete shared mip layout. Existing top-level decoding
+    /// remains available when strict chain inspection rejects malformed metadata or ambiguous row alignment.
+    /// Only one encoded row and the selected RGBA image are allocated; skipped mip payloads are never read.
+    /// The caller retains ownership of the stream, which advances past the selected level on success.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The requested level is negative or absent.</exception>
+    /// <exception cref="InvalidDataException">The selected surface or declared mip chain is malformed or truncated.</exception>
+    /// <exception cref="NotSupportedException">The source, layout, or lower-level row alignment is unsupported.</exception>
+    /// <exception cref="OperationCanceledException">The decode was canceled before a complete result was returned.</exception>
+    public static CanvasImage ParseLevel(Stream stream, int level, string name = "surface",
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentOutOfRangeException.ThrowIfNegative(level);
+        if (level == 0) return Parse(stream, name, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!stream.CanRead || !stream.CanSeek)
+            throw new NotSupportedException($"'{name}': DDS decoding requires a readable, seekable stream.");
+
+        var start = stream.Position;
+        var chain = DdsImageDecoder.InspectMipChain(stream, cancellationToken);
+        if (level >= chain.Levels.Count) throw new ArgumentOutOfRangeException(nameof(level));
+        var selected = chain.Levels[level];
+        var available = stream.Length - start;
+        Span<byte> headerBytes = stackalloc byte[HeaderSize];
+        ReadExactly(stream, headerBytes, name, "surface header", cancellationToken);
+        var header = ReadHeader(headerBytes, available, name);
+        var pixelCount = (long)selected.Width * selected.Height;
+        if (pixelCount > Array.MaxLength / 4)
+            throw new InvalidDataException($"'{name}': decoded surface pixels exceed the managed array limit.");
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var rgba = new byte[(int)(pixelCount * 4)];
+        var encodedRowLength = checked(selected.Width * (header.BitsPerPixel / 8));
+        var rowBuffer = new byte[encodedRowLength];
+        var decodedRowLength = selected.Width * 4;
+        stream.Position = checked(start + selected.EncodedOffset);
+        for (var y = 0; y < selected.Height; y++)
+        {
+            ReadExactly(stream, rowBuffer, name, $"mip {level} pixels", cancellationToken);
+            DecodeRow(rowBuffer, rgba.AsSpan(y * decodedRowLength, decodedRowLength), header,
+                cancellationToken, selected.Width);
+            var padding = selected.RowPitch - encodedRowLength;
+            if (padding > 0) stream.Seek(padding, SeekOrigin.Current);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return new CanvasImage(selected.Width, selected.Height, header.BitsPerPixel, rgba);
+    }
+
     /// <summary>Checks top-mip extents and the managed RGBA allocation without overflowing intermediate products.</summary>
     /// <param name="header">Validated dimensions, source depth and selected row pitch.</param>
     /// <param name="available">Source bytes available from the DDS header onward.</param>
@@ -198,14 +253,15 @@ public static class DdsFile
     /// <param name="destination">Exactly one destination RGBA row.</param>
     /// <param name="header">Source dimensions, bit depth and masks; sparse and overlapping masks retain their existing interpretation.</param>
     /// <param name="cancellationToken">Cancels at bounded pixel intervals without returning partial output.</param>
+    /// <param name="width">Optional selected mip width; omitted for the header's top level.</param>
     /// <exception cref="OperationCanceledException">Cancellation is requested during row decoding.</exception>
     private static void DecodeRow(ReadOnlySpan<byte> source, Span<byte> destination, DdsHeader header,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, int? width = null)
     {
         var bytesPerPixel = header.BitsPerPixel / 8;
         // Coverage-only textures modulate white; absent individual channels also retain the existing white default.
         var colorless = header.RedMask == 0 && header.GreenMask == 0 && header.BlueMask == 0;
-        for (var x = 0; x < header.Width; x++)
+        for (var x = 0; x < (width ?? header.Width); x++)
         {
             if ((x & 255) == 0) cancellationToken.ThrowIfCancellationRequested();
             var raw = ReadPixel(source, x * bytesPerPixel, bytesPerPixel);

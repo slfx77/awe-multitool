@@ -83,6 +83,32 @@ public sealed class TextureDetailsPresentationTests
         Assert.DoesNotContain("Container", facts.Keys);
     }
 
+    /// <summary>Mip metadata names the displayed authored level while dimensions and byte count follow its actual pixels.</summary>
+    [Fact]
+    public void SelectedMipDetailsUseDisplayedDimensions()
+    {
+        var reference = Reference() with { Info = new CanvasInfo(4, 4, 16, TransparencyKind.None) };
+        var document = TextureDetailsPresentation.Create(reference, new CanvasImage(2, 2, 16, new byte[16]),
+            new object(), 2, mipLevel: 1);
+        var facts = Values(document.Facts);
+
+        Assert.Equal("2 × 2", facts["Dimensions"]);
+        Assert.Equal("1", facts["Mip level"]);
+        Assert.Equal("16", facts["Decoded bytes"]);
+        Assert.Null(document.Note);
+    }
+
+    /// <summary>Rejected lower-level metadata remains a contextual diagnostic alongside a successfully decoded top image.</summary>
+    [Fact]
+    public void MipFailureIsReportedWithoutInventingLevels()
+    {
+        var document = TextureDetailsPresentation.Create(Reference(), new CanvasImage(4, 4, 16, new byte[64]),
+            new object(), 2, mipDiagnostic: "Stored rows are ambiguous.");
+
+        Assert.DoesNotContain("Mip level", Values(document.Facts).Keys);
+        Assert.Equal("Authored mip selection is unavailable: Stored rows are ambiguous.", document.Note?.Resolve(Strings()));
+    }
+
     /// <summary>Palette identifiers remain authored strings; only exact none suppresses the row, even when a count is present.</summary>
     /// <param name="kind">The authored OMT palette identifier.</param>
     /// <param name="shown">Whether the existing detail rule presents this identifier.</param>

@@ -12,10 +12,13 @@ internal static class TextureDetailsPresentation
     /// <param name="image">The decoded image actually shown in the preview.</param>
     /// <param name="sourceIdentity">The caller's existing source snapshot marker.</param>
     /// <param name="generation">The nonnegative source generation, independent of filenames and chunk IDs.</param>
+    /// <param name="mipLevel">Optional authored DDS level represented by the displayed pixels.</param>
+    /// <param name="mipDiagnostic">An optional strict-chain rejection, independent of a successful top-level decode.</param>
     /// <returns>An immutable, live-localizable document that borrows identity markers without retaining decoded pixels.</returns>
     /// <remarks>Absent header or OMT fields remain absent. Palette kind exactly <c>none</c> is omitted, as is a
     /// nonpositive stored size. Separate equal-looking occurrences always receive separate inspection bindings.</remarks>
-    internal static StructuredDocument Create(CanvasRef reference, CanvasImage image, object sourceIdentity, long generation)
+    internal static StructuredDocument Create(CanvasRef reference, CanvasImage image, object sourceIdentity, long generation,
+        int? mipLevel = null, string? mipDiagnostic = null)
     {
         ArgumentNullException.ThrowIfNull(reference);
         ArgumentNullException.ThrowIfNull(image);
@@ -36,13 +39,17 @@ internal static class TextureDetailsPresentation
         if (reference.ChunkId >= 0)
             facts.Add(Fact("Fact.Chunkid", DocumentText.Resource("Textures.Details.Number", reference.ChunkId)));
         facts.Add(Fact("Fact.Dimensions", DocumentText.Resource("Textures.Details.Dimensions", image.Width, image.Height)));
+        if (mipLevel is { } level)
+            facts.Add(Fact("Textures.Details.MipLevel", DocumentText.Resource("Textures.Details.Number", level)));
         if (reference.Info is { } info) AddFormatFacts(facts, info);
         if (reference.Length > 0)
             facts.Add(Fact("Fact.Storedbytes", DocumentText.Resource("Textures.Details.Count", reference.Length)));
         facts.Add(Fact("Fact.Decodedbytes", DocumentText.Resource("Textures.Details.Count", image.Rgba.Length)));
 
         return new StructuredDocument(domain, DocumentText.Raw(reference.Name), new InspectionTarget(domain, 0), facts: facts,
-            note: reference.Origin == CanvasOrigin.Recovered ? DocumentText.Resource("Textures.Details.RecoveredNote") : null);
+            note: mipDiagnostic is not null
+                ? DocumentText.Resource("Textures.Details.MipUnavailable", DocumentText.Raw(mipDiagnostic))
+                : reference.Origin == CanvasOrigin.Recovered ? DocumentText.Resource("Textures.Details.RecoveredNote") : null);
     }
 
     /// <summary>Copies declared depth/transparency and only those storage fields actually supplied by an OMT header.</summary>

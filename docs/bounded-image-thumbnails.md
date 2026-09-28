@@ -1,5 +1,24 @@
 # Bounded image thumbnails
 
+## Authored DDS mip previews
+
+Textures uses Shared's native mip selector and validated authored extents.
+Only stored loose DDS levels are offered; ordinary images and OMT canvases do
+not acquire generated levels. AWE retains its floor-scaled packed channels and
+white defaults for missing color. Lower levels use bounded row reads and the
+existing latest-only preview job/source lease. Invalid lower metadata leaves a
+valid historical top-level preview available, with a localized diagnostic in
+Details. Displayed dimensions and level describe the actual preview.
+
+Selecting a lower level preserves browser focus, checked export selection,
+channel and zoom. Selected, checked and batch exports still use full-resolution
+pixels; a preview choice does not change CLI/export semantics or thumbnail
+recipes. Failed level changes restore the previously displayed level choice.
+
+Shared runtime **2ef42eb**; application integration is being checked. Portable
+and Windows GUI results are recorded separately in Shared WORKING-STATE. Native
+keyboard/localization/source-replacement interaction has not yet been accepted.
+
 ## Shared ordinary-image decoding
 
 `ImageFrameDecoder` owns ordinary first-frame identification, decoding and pixel

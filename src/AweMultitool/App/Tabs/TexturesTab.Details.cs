@@ -11,7 +11,11 @@ public sealed partial class TexturesTab
     /// <param name="reference">The original selected source occurrence, independent of its display name.</param>
     /// <param name="image">The successfully decoded image also retained by the existing preview/export workflow.</param>
     /// <param name="snapshot">The current source captured before decoding and checked before publication.</param>
-    private void UpdateDetails(CanvasRef reference, CanvasImage image, BrowserSnapshot snapshot) =>
-        DetailsPane.SetDocument(TextureDetailsPresentation.Create(reference, image, snapshot, snapshot.Generation),
+    /// <param name="mipLevel">The authored DDS level, absent for formats without an admitted chain.</param>
+    /// <param name="mipDiagnostic">A strict-chain inspection failure that does not invalidate the displayed top level.</param>
+    private void UpdateDetails(CanvasRef reference, CanvasImage image, BrowserSnapshot snapshot,
+        int? mipLevel = null, string? mipDiagnostic = null) =>
+        DetailsPane.SetDocument(TextureDetailsPresentation.Create(reference, image, snapshot, snapshot.Generation,
+                mipLevel, mipDiagnostic),
             sourceCancellation: snapshot.CancellationToken);
 }

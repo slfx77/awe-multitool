@@ -15,7 +15,7 @@ internal sealed class DdsHeader
     /// <summary>Gets the validated number of source bytes per row, including applicable padding.</summary>
     public required int Pitch { get; init; }
 
-    /// <summary>Gets the declared mip count; the decoder reads only the top level.</summary>
+    /// <summary>Gets the declared mip count; strict shared chain inspection establishes lower-level extents.</summary>
     public required int MipMapCount { get; init; }
 
     /// <summary>Gets the declared format code, empty for supported mask-described surfaces.</summary>

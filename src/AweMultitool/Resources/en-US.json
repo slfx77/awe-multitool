@@ -501,6 +501,8 @@
   "Textures.Details.Number": "{0}",
   "Textures.Details.Count": "{0:N0}",
   "Textures.Details.Dimensions": "{0} × {1}",
+  "Textures.Details.MipLevel": "Mip level",
+  "Textures.Details.MipUnavailable": "Authored mip selection is unavailable: {0}",
   "Textures.Details.Depth": "{0}-bit",
   "Textures.Details.TransparencyKeyed": "keyed",
   "Textures.Details.TransparencyAlpha": "alpha channel",

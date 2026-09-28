@@ -34,7 +34,7 @@ internal sealed class AudioArtworkProducer
     /// <param name="reference">The indexed loose, live or recovered WAVE occurrence.</param>
     /// <returns>Whether artwork preparation fits the existing bounded thumbnail source policy.</returns>
     internal static bool CanRequestThumbnail(AudioRef reference) =>
-        reference.Info is not null && reference.Length is > 0 and <= ArchiveThumbnailProducer.MaximumMediaBytes;
+        reference.Info is not null && reference.Length > 0 && reference.Length <= ArchiveThumbnailProducer.MaximumMediaBytes;
 
     /// <summary>Runs asynchronous preparation on the existing shared worker without waiting for UI dispatch.</summary>
     /// <param name="reference">The exact occurrence captured in the retained catalog.</param>

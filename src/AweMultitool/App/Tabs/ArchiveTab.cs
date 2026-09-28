@@ -64,8 +64,6 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
 
     private ApplicationThumbnailCache? _thumbnailCache;
     private ThumbnailLoader<AssetReference>? _thumbnails;
-    private ArchiveThumbnailProducer? _thumbnailProducer;
-    private BrowserLease? _thumbnailLease;
     private Task _thumbnailRetirement = Task.CompletedTask;
     private readonly TextBlock _summary = new() { TextWrapping = TextWrapping.Wrap };
     private readonly StructuredDetailsView _details = new();
@@ -603,7 +601,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         if (!ReferenceEquals(snapshot, CurrentSelectionSnapshot()) || _source is not { } source ||
             !ReferenceEquals(snapshot.Source, source.Source))
             throw new InvalidOperationException("The thumbnail source is no longer the current catalog.");
-        var lease = snapshot.AcquireLease();
+        BrowserLease? lease = snapshot.AcquireLease();
         ThumbnailLoader<AssetReference>? loader = null;
         ArchiveThumbnailProducer? producer = null;
         try
@@ -611,17 +609,20 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             var scale = XamlRoot is { RasterizationScale: > 0 } root ? root.RasterizationScale : 1.0;
             producer = new ArchiveThumbnailProducer(source, _thumbnailCache!, Workflow.MediaDecoders, snapshot);
             loader = new ThumbnailLoader<AssetReference>(DispatcherQueue,
-                Math.Max(1, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale)), scale);
+                Math.Max(1, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale)), scale,
+                decoderOwner: producer, inputOwner: lease);
+            var decode = producer.Produce;
+            producer = null;
+            lease = null;
             // This new loader has no prior worker, so BeginSession has nothing to synchronously drain.
-            loader.BeginContentSession(producer.Produce, snapshot.CancellationToken);
-            _thumbnailLease = lease;
-            _thumbnailProducer = producer;
+            loader.BeginContentSession(decode, snapshot.CancellationToken);
             _thumbnails = loader;
             return loader;
         }
         catch
         {
-            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, RetireThumbnailOwnerAsync(loader, producer, lease));
+            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement,
+                loader?.DisposeAsync().AsTask() ?? RetireUnstartedThumbnailAsync(producer, lease));
             throw;
         }
     }
@@ -630,27 +631,18 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private void RetireThumbnails()
     {
         var loader = _thumbnails;
-        var lease = _thumbnailLease;
-        var producer = _thumbnailProducer;
         _thumbnails = null;
-        _thumbnailProducer = null;
-        _thumbnailLease = null;
-        if (loader is not null || producer is not null || lease is not null)
-            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, RetireThumbnailOwnerAsync(loader, producer, lease));
+        if (loader is not null)
+            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, loader.DisposeAsync().AsTask());
     }
 
-    /// <summary>Releases source ownership only after the detached worker stops using its decoder and cache.</summary>
-    /// <param name="loader">The detached shared worker, or null if construction failed before creating one.</param>
-    /// <param name="producer">The detached native capture owner, released only after worker completion.</param>
-    /// <param name="lease">The source retained through worker completion.</param>
-    /// <returns>Completion including independently preserved worker and source cleanup failures.</returns>
-    private static async Task RetireThumbnailOwnerAsync(ThumbnailLoader<AssetReference>? loader,
-        ArchiveThumbnailProducer? producer, BrowserLease? lease)
+    /// <summary>Releases application resources when construction failed before ownership reached the shared loader.</summary>
+    /// <param name="producer">An unstarted producer; no request or native capture has been admitted.</param>
+    /// <param name="lease">The source still owned by the failed construction.</param>
+    /// <returns>Completion retaining independent cleanup failures.</returns>
+    private static async Task RetireUnstartedThumbnailAsync(ArchiveThumbnailProducer? producer, BrowserLease? lease)
     {
         List<Exception> failures = [];
-        try { if (loader is not null) await loader.DisposeAsync(); }
-        catch (Exception error) { failures.Add(error); }
-        // A failed native retirement retains its capture-specific lease independently.
         try { if (producer is not null) await producer.DisposeAsync(); }
         catch (Exception error)
         {
@@ -660,7 +652,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         try { if (lease is not null) await lease.DisposeAsync(); }
         catch (Exception error) { failures.Add(error); }
         if (failures.Count > 0)
-            throw new AggregateException("Files thumbnail worker, capture or source retirement failed.", failures);
+            throw new AggregateException("Unstarted Files thumbnail resources could not be released.", failures);
     }
 
     /// <summary>Shows selected counts independently of the current filter or focused preview row.</summary>

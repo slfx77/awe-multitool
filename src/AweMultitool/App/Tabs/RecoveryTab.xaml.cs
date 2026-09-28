@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Playback;
+using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Operations;
 using Slfx77.Multitool.WinUI.Tables;
 
@@ -16,20 +17,20 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
 {
     private readonly OwnedPreparation<CarveScanResult> _scanPreparation = new();
     private readonly List<Exception> _retirementFailures = [];
+    private readonly ExclusiveWorkflowOperation _actions;
     private WindowWorkflowContext? _context;
     private ExportJobPresenter<RecoveryExportItem, OperationAttempt<bool>>? _export;
     private CarveScanResult? _scanResult;
     private IReadOnlyList<RecoveryAssetRow> _rows = [];
     private RecoveryAssetRow? _selected;
-    private Task _activeTask = Task.CompletedTask;
     private Task? _disposeTask;
-    private bool _busy;
     private bool _projecting;
     private bool _disposed;
 
     /// <summary>Creates retained native controls without reading a source, writing output or acquiring window services.</summary>
     public RecoveryTab()
     {
+        _actions = new ExclusiveWorkflowOperation(RefreshAvailability, RefreshAvailability, PresentFailure);
         InitializeComponent();
         InitializeResultTable();
         SearchToolbar.SearchChanged += OnSearchChanged;
@@ -60,7 +61,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Whether this independent workflow can admit another source, picker or export action.</summary>
-    private bool CanStart => !_disposed && !_busy && _context is { IsClosing: false };
+    private bool CanStart => !_disposed && !_actions.IsBusy && _context is { IsClosing: false };
 
     /// <summary>Opens the owning window's file picker without publishing the choice to Explore.</summary>
     /// <param name="sender">The native file selection command.</param><param name="e">The activation event.</param>
@@ -228,40 +229,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
     /// <summary>Publishes a drain marker before admitting an independent picker, scan or export.</summary>
     /// <param name="action">The captured operation admitted only when this pane is idle.</param>
     /// <returns>The tracked completion; recoverable errors remain visible in this pane.</returns>
-    private Task RunExclusiveAsync(Func<Task> action)
-    {
-        if (!CanStart) return Task.CompletedTask;
-        _busy = true;
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _activeTask = completion.Task;
-        _ = CompleteExclusiveAsync(action, completion);
-        return completion.Task;
-    }
-
-    /// <summary>Keeps options fixed until processing and error presentation finish, including window retirement.</summary>
-    /// <param name="action">The single captured operation.</param>
-    /// <param name="completion">The marker already retained by shutdown.</param>
-    /// <returns>Completion after all processing and local presentation attempts settle.</returns>
-    private async Task CompleteExclusiveAsync(Func<Task> action, TaskCompletionSource completion)
-    {
-        try
-        {
-            RefreshAvailability();
-            await action();
-        }
-        catch (Exception error)
-        {
-            if (_disposed) _retirementFailures.Add(error);
-            else PresentFailure(error);
-        }
-        finally
-        {
-            _busy = false;
-            try { if (!_disposed) RefreshAvailability(); }
-            catch (Exception error) { _retirementFailures.Add(error); }
-            completion.TrySetResult();
-        }
-    }
+    private Task RunExclusiveAsync(Func<Task> action) => CanStart ? _actions.RunAsync(action) : Task.CompletedTask;
 
     /// <summary>Retains local error text and preserves diagnostic failures for the awaited window shutdown.</summary>
     /// <param name="error">The original operation or cancellation failure.</param>
@@ -329,14 +297,16 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _disposeTask = completion.Task;
         _disposed = true;
-        _ = DisposeCoreAsync(completion);
+        var actionRetirement = _actions.DisposeAsync().AsTask();
+        _ = DisposeCoreAsync(completion, actionRetirement);
         return new ValueTask(_disposeTask);
     }
 
     /// <summary>Attempts independent cleanup and retains every failure after the active operation has settled.</summary>
     /// <param name="completion">The retirement marker published before reentrant native callbacks.</param>
+    /// <param name="actionRetirement">Shared's full action drain, admitted before existing scan/export cancellation.</param>
     /// <returns>Completion once borrowed controls and owned source handles have retired.</returns>
-    private async Task DisposeCoreAsync(TaskCompletionSource completion)
+    private async Task DisposeCoreAsync(TaskCompletionSource completion, Task actionRetirement)
     {
         List<Exception> failures = [];
         Task scanRetirement = Task.CompletedTask;
@@ -346,8 +316,13 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         Release(() => SearchToolbar.SearchChanged -= OnSearchChanged, failures);
         if (_context is { } context)
             Release(() => context.Window.Localization.Language.Changed -= OnLanguageChanged, failures);
-        try { await Task.WhenAll(_activeTask, scanRetirement, exportRetirement); }
-        catch (Exception error) { failures.Add(error); }
+        var drain = Task.WhenAll(actionRetirement, scanRetirement, exportRetirement);
+        try { await drain; }
+        catch (Exception error)
+        {
+            if (drain.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
+            else failures.Add(error);
+        }
         if (_scanResult is { } scan)
         {
             _scanResult = null;

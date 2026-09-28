@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Operations;
 
 namespace AweMultitool;
@@ -13,11 +14,10 @@ namespace AweMultitool;
 public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
 {
     private readonly List<Exception> _retirementFailures = [];
+    private readonly ExclusiveWorkflowOperation _actions;
     private WindowWorkflowContext? _context;
     private ExportJobPresenter<GameSetupInvocation, GameSetupResult>? _jobs;
-    private Task _activeTask = Task.CompletedTask;
     private Task? _disposeTask;
-    private bool _busy;
     private bool _constructed;
     private bool _running;
     private bool _disposed;
@@ -26,6 +26,7 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
     /// <summary>Creates retained native inputs without inspecting or modifying any game directory.</summary>
     public GameSetupTab()
     {
+        _actions = new ExclusiveWorkflowOperation(RefreshControls, CompleteOperation, ReportFailure);
         InitializeComponent();
         _constructed = true;
     }
@@ -51,7 +52,7 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Whether another picker or complete setup invocation may be admitted.</summary>
-    private bool CanStart => !_disposed && !_busy && _context is { IsClosing: false };
+    private bool CanStart => !_disposed && !_actions.IsBusy && _context is { IsClosing: false };
 
     /// <summary>The invariant selected action, independent of localized ComboBox captions.</summary>
     private bool IsRestore => (ModeBox.SelectedItem as ComboBoxItem)?.Tag as string == "Restore";
@@ -192,36 +193,13 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
     /// <summary>Publishes complete shutdown tracking before invoking an admitted picker or setup operation.</summary>
     /// <param name="action">The captured task to run while inputs remain disabled.</param>
     /// <returns>The retained completion marker, including local error reporting.</returns>
-    private Task RunExclusiveAsync(Func<Task> action)
-    {
-        if (!CanStart) return Task.CompletedTask;
-        _busy = true;
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _activeTask = completion.Task;
-        _ = CompleteExclusiveAsync(action, completion);
-        return completion.Task;
-    }
+    private Task RunExclusiveAsync(Func<Task> action) => CanStart ? _actions.RunAsync(action) : Task.CompletedTask;
 
-    /// <summary>Drains the entire admitted task and presents failures without releasing the busy guard early.</summary>
-    /// <param name="action">The operation already registered with shutdown.</param>
-    /// <param name="completion">The marker published before any reentrant native callback.</param>
-    /// <returns>Completion once processing, result adoption and reporting all settle.</returns>
-    private async Task CompleteExclusiveAsync(Func<Task> action, TaskCompletionSource completion)
+    /// <summary>Retires per-step presentation before Shared refreshes this live pane's idle controls.</summary>
+    private void CompleteOperation()
     {
-        try { RefreshControls(); await action(); }
-        catch (Exception error)
-        {
-            if (_disposed) _retirementFailures.Add(error);
-            else ReportFailure(error);
-        }
-        finally
-        {
-            _busy = false;
-            _running = false;
-            try { if (!_disposed) RefreshControls(); }
-            catch (Exception error) { _retirementFailures.Add(error); }
-            completion.TrySetResult();
-        }
+        _running = false;
+        RefreshControls();
     }
 
     /// <summary>Keeps request options fixed during native picking and admitted work while retaining inactive mode choices.</summary>
@@ -259,21 +237,28 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
         _disposed = true;
         _running = false;
         ++_revision;
-        _ = DisposeCoreAsync(completion);
+        var actionRetirement = _actions.DisposeAsync().AsTask();
+        _ = DisposeCoreAsync(completion, actionRetirement);
         return new ValueTask(_disposeTask);
     }
 
     /// <summary>Retires shared jobs and their full native continuations before releasing structured presentation.</summary>
     /// <param name="completion">The retirement marker published before native callbacks can reenter.</param>
+    /// <param name="actionRetirement">Shared's complete picker/action drain, admitted before existing job cancellation.</param>
     /// <returns>Completion after all independent releases and reporting failures have been observed.</returns>
-    private async Task DisposeCoreAsync(TaskCompletionSource completion)
+    private async Task DisposeCoreAsync(TaskCompletionSource completion, Task actionRetirement)
     {
         List<Exception> failures = [];
         Task jobRetirement = Task.CompletedTask;
         try { jobRetirement = _jobs?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
         catch (Exception error) { failures.Add(error); }
-        try { await Task.WhenAll(_activeTask, jobRetirement); }
-        catch (Exception error) { failures.Add(error); }
+        var drain = Task.WhenAll(actionRetirement, jobRetirement);
+        try { await drain; }
+        catch (Exception error)
+        {
+            if (drain.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
+            else failures.Add(error);
+        }
         try { Results.Dispose(); }
         catch (Exception error) { failures.Add(error); }
         try { Workspace.Dispose(); }

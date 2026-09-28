@@ -45,7 +45,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private ListRow? _selectedRow;
     private bool _updatingModelProjection;
     private ApplicationThumbnailCache? _thumbnailCache;
-    private ModelThumbnailSession? _thumbnailSession;
+    private ThumbnailLoader<ModelPreviewRequest>? _thumbnailSession;
     private Task _thumbnailRetirement = Task.CompletedTask;
     private long _thumbnailSerial;
     private DisplayLanguage? _thumbnailLanguage;
@@ -906,7 +906,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="sender">The shared gallery.</param><param name="tile">The exact realized adapter item.</param>
     private void ModelThumbnailRequested(object? sender, ThumbnailTile tile)
     {
-        if (!_disposed && tile is ModelThumbnailTile model) _thumbnailSession?.Request(model);
+        if (!_disposed && tile is ModelThumbnailTile { CanRequestThumbnail: true } model) _thumbnailSession?.Request(model);
     }
 
     /// <summary>Refreshes display-only text without replacing artwork, selection, source or playback.</summary>
@@ -943,6 +943,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         await retirement;
         if (_disposed || serial != _thumbnailSerial || token.IsCancellationRequested) return;
         BrowserLease? lease = null;
+        ModelThumbnailSource? producer = null;
+        ThumbnailLoader<ModelPreviewRequest>? loader = null;
         try
         {
             if (_modelRoot is not null)
@@ -951,13 +953,27 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 if (lease is null || lease.Snapshot.CancellationToken != token) return;
             }
             var scale = XamlRoot is { RasterizationScale: > 0 } xaml ? xaml.RasterizationScale : 1;
-            _thumbnailSession = new ModelThumbnailSession(DispatcherQueue, scale, root, _thumbnailCache, lease, token);
+            producer = new ModelThumbnailSource(root, _thumbnailCache, lease?.Snapshot);
+            loader = new ThumbnailLoader<ModelPreviewRequest>(DispatcherQueue,
+                Math.Max(1, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale)), scale,
+                decoderOwner: producer, inputOwner: lease);
+            var decode = producer.Produce;
+            producer = null;
             lease = null;
+            loader.BeginContentSession(decode, token);
+            _thumbnailSession = loader;
+            loader = null;
             if (ModelGallery.ViewMode == BrowserViewMode.Thumbnails)
                 foreach (var tile in VisibleModelTiles)
-                    if (tile.IsRealized) _thumbnailSession.Request(tile);
+                    if (tile.IsRealized && tile.CanRequestThumbnail) _thumbnailSession.Request(tile);
         }
-        finally { if (lease is not null) await lease.DisposeAsync(); }
+        finally
+        {
+            if (loader is not null) await loader.DisposeAsync();
+            // These remain application-owned only if shared loader construction did not complete.
+            try { if (producer is not null) await producer.DisposeAsync(); }
+            finally { if (lease is not null) await lease.DisposeAsync(); }
+        }
     }
 
     /// <summary>Detaches obsolete work synchronously and retains every prior native/source retirement.</summary>

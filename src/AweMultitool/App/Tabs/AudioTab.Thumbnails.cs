@@ -11,7 +11,6 @@ public sealed partial class AudioTab
 {
     private ApplicationThumbnailCache? _thumbnailCache;
     private ThumbnailLoader<AudioRef>? _thumbnails;
-    private BrowserLease? _thumbnailLease;
     private BrowserSnapshot? _thumbnailSnapshot;
     private Task _thumbnailRetirement = Task.CompletedTask;
 
@@ -52,22 +51,24 @@ public sealed partial class AudioTab
     /// <exception cref="InvalidOperationException">The source retired before lease acquisition.</exception>
     private ThumbnailLoader<AudioRef> CreateAudioThumbnailLoader(BrowserSnapshot snapshot)
     {
-        var lease = snapshot.AcquireLease();
+        BrowserLease? lease = snapshot.AcquireLease();
         ThumbnailLoader<AudioRef>? loader = null;
         try
         {
             var scale = XamlRoot is { RasterizationScale: > 0 } root ? root.RasterizationScale : 1.0;
             var producer = new AudioArtworkProducer(snapshot.Source.Id, _thumbnailCache);
             loader = new ThumbnailLoader<AudioRef>(DispatcherQueue,
-                Math.Max(1, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale)), scale);
+                Math.Max(1, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale)), scale,
+                inputOwner: lease);
+            lease = null;
             loader.BeginContentSession(producer.Produce, snapshot.CancellationToken);
-            _thumbnailLease = lease;
             _thumbnails = loader;
             return loader;
         }
         catch
         {
-            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, ReleaseAudioThumbnailOwnerAsync(loader, lease));
+            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement,
+                loader?.DisposeAsync().AsTask() ?? lease!.DisposeAsync().AsTask());
             throw;
         }
     }
@@ -77,30 +78,10 @@ public sealed partial class AudioTab
     private ValueTask RetireAudioThumbnails()
     {
         var loader = _thumbnails;
-        var lease = _thumbnailLease;
         _thumbnails = null;
-        _thumbnailLease = null;
         _thumbnailSnapshot = null;
-        if (loader is not null || lease is not null)
-            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, ReleaseAudioThumbnailOwnerAsync(loader, lease));
+        if (loader is not null)
+            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, loader.DisposeAsync().AsTask());
         return new ValueTask(_thumbnailRetirement);
-    }
-
-    /// <summary>Drains file preparation, native artwork and cache access before releasing source ownership.</summary>
-    /// <param name="loader">The detached worker, or null after incomplete construction.</param>
-    /// <param name="lease">The source lease retained until all worker requests finish.</param>
-    /// <returns>Complete retirement, preserving independent cleanup failures.</returns>
-    private static async Task ReleaseAudioThumbnailOwnerAsync(ThumbnailLoader<AudioRef>? loader, BrowserLease? lease)
-    {
-        Exception? failure = null;
-        try { if (loader is not null) await loader.DisposeAsync().ConfigureAwait(false); }
-        catch (Exception error) { failure = error; }
-        try { if (lease is not null) await lease.DisposeAsync().ConfigureAwait(false); }
-        catch (Exception error)
-        {
-            failure = failure is null ? error : new AggregateException(
-                "Audio artwork worker and source cleanup both failed.", failure, error);
-        }
-        if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
     }
 }

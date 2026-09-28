@@ -147,7 +147,7 @@ public sealed class DdsMipPreviewTests
         using var fixture = new OmtThumbnailFixture();
         var result = TexturePreviewPreparation.Read(fixture.Source, fixture.Reference, 0,
             TestContext.Current.CancellationToken);
-        Assert.Equal(fixture.Source.Decode(fixture.Reference).Rgba, result.Image.Rgba);
+        Assert.Equal(fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken).Rgba, result.Image.Rgba);
         Assert.Null(result.Mips);
         Assert.Null(result.MipDiagnostic);
         Assert.Throws<NotSupportedException>(() => TexturePreviewPreparation.Read(fixture.Source,
@@ -216,8 +216,9 @@ public sealed class DdsMipPreviewTests
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(16), width);
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(20), pitch);
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(28), levels);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(80),
-            red == 0 && green == 0 && blue == 0 ? 0x2u : alpha == 0 ? 0x40u : 0x41u);
+        var pixelFlags = alpha == 0 ? 0x40u : 0x41u;
+        if (red == 0 && green == 0 && blue == 0) pixelFlags = 0x2;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(80), pixelFlags);
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(88), bits);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(92), red);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(96), green);

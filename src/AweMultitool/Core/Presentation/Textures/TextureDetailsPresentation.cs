@@ -46,10 +46,11 @@ internal static class TextureDetailsPresentation
             facts.Add(Fact("Fact.Storedbytes", DocumentText.Resource("Textures.Details.Count", reference.Length)));
         facts.Add(Fact("Fact.Decodedbytes", DocumentText.Resource("Textures.Details.Count", image.Rgba.Length)));
 
+        var note = reference.Origin == CanvasOrigin.Recovered ? DocumentText.Resource("Textures.Details.RecoveredNote") : null;
+        if (mipDiagnostic is not null)
+            note = DocumentText.Resource("Textures.Details.MipUnavailable", DocumentText.Raw(mipDiagnostic));
         return new StructuredDocument(domain, DocumentText.Raw(reference.Name), new InspectionTarget(domain, 0), facts: facts,
-            note: mipDiagnostic is not null
-                ? DocumentText.Resource("Textures.Details.MipUnavailable", DocumentText.Raw(mipDiagnostic))
-                : reference.Origin == CanvasOrigin.Recovered ? DocumentText.Resource("Textures.Details.RecoveredNote") : null);
+            note: note);
     }
 
     /// <summary>Copies declared depth/transparency and only those storage fields actually supplied by an OMT header.</summary>

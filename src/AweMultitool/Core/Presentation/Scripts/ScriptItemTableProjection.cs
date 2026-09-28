@@ -86,7 +86,13 @@ internal sealed class ScriptItemTableProjection
     internal static ScriptItemTableProjection ForScript(int index, Gen4ScriptLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
+        var classification = line switch
+        {
+            { IsLabel: true } => "label",
+            { Verb: not null } => "command",
+            _ => "text"
+        };
         return new(ScriptItemTableKind.Script, index, line.Raw, line.Verb ?? string.Empty,
-            line.IsLabel ? "label" : line.Verb is not null ? "command" : "text");
+            classification);
     }
 }

@@ -1,5 +1,23 @@
 # Authored scene-grid export
 
+## Scenes export command ownership — September 28, 2026
+
+Selected and complete-catalog scene exports now share the existing complete-action
+owner, covering destination capture, processing, status and source-lease cleanup.
+The source lease starts before the picker; original selection, current composite,
+layers, format and scene/chapter order remain captured. Destination Browse has its
+own owner. Selection/catalog refresh cannot reopen export admission mid-command.
+Shutdown cancels exports/scans/renders, drains actions before their presenter,
+then drains jobs before releasing preview controls and the current document.
+Unexpected cleanup exceptions settle the public shutdown task.
+
+AWE runtime `e639aee`, unchanged Shared pin `2efa1a6`, passes locked Windows
+Release with zero warnings and zero errors. Receipt: canonical Shared
+`TestOutput/archive-waveform-20260914/MapOwnersAweGuiBuild01`. This batch changes
+WinUI composition only; portable operations, CLI behavior and XAML are unchanged.
+No new GUI interaction or portable test run is claimed. Pending-picker source
+replacement/shutdown, cancellation and actual exports remain interaction checks.
+
 ## Gen4 export command ownership
 
 Gen4 selected/all exports now use Shared's existing `ExclusiveWorkflowOperation`

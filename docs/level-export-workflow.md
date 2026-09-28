@@ -1,5 +1,24 @@
 # Levels export workflow
 
+## Shared action ownership — September 28, 2026
+
+Levels now uses the existing Shared `ExclusiveWorkflowOperation` for export and
+independent destination browsing. It replaces the local busy flag and export use
+of preview-task tracking. Original level identity, layer/story options, overwrite
+and scene-preservation choices remain captured before picking; the source lease
+spans the complete action. Shutdown stops admission, cancels work and drains both
+actions before retiring presenters and controls. A completion bridge ensures an
+unexpected cleanup failure cannot leave the public shutdown task pending.
+
+AWE runtime `e639aee`, unchanged Shared pin `2efa1a6`, passes locked Windows
+Release with zero warnings and zero errors. Receipt: canonical Shared
+`TestOutput/archive-waveform-20260914/MapOwnersAweGuiBuild01`. This batch changes
+WinUI composition only; portable operations, CLI behavior and XAML are unchanged.
+No new GUI interaction or portable test run is claimed. Pending-picker source
+replacement/shutdown, cancellation and actual exports remain interaction checks.
+
+## Export behavior
+
 The native Levels inspector now has retained Details and Export panes. Its toolbar
 Export command opens the inspector even when collapsed. Changing inspector panes
 leaves the current scene, camera and source selection in place. Export assembles

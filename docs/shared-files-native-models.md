@@ -1,6 +1,25 @@
 # Shared native model previews in Files
 
-Current runtime checkpoint: **1511ba7**; exact Shared pin remains **d2596c5**.
+Initial compact-presentation checkpoint: **0864de2**, exact Shared pin **db89d21**.
+The warning InfoBar keeps its summary and count visible while a native **Details**
+flyout exposes all selectable, scrollable diagnostic text. Leaving the pane,
+replacing/canceling the source or disposing the control dismisses the flyout;
+language changes update its retained controls without scene work.
+
+Files properties now use a native Expander with separate session-only choices:
+Assets starts collapsed, Data starts expanded, and explicit **Open source** opens
+the relevant properties. Collapse does not replace the source, selection, camera
+or playback owners. Restarting restores the defaults.
+
+`CompactSceneAweGui01` Windows Release passes with 23 existing warnings and no
+errors. The actual GUI exposed centered Data properties and clipped flyout text.
+The follow-up stretches the Expander and adopts Shared **47aac1f**, which lets the
+root-bounded warning content determine its presenter's width. Final build and GUI
+validation remain pending. Earlier results describe their original checkpoints.
+
+## OMT integration checkpoint
+
+Runtime checkpoint: **1511ba7**; exact Shared pin **d2596c5**.
 Files now prepares OMT shape occurrences with their container-local material and
 canvas companions through the existing Models appearance builder. The portable
 `archive.prepare-model-preview` operation borrows the original source and returns

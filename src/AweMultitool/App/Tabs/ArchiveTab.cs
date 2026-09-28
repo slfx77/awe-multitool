@@ -65,6 +65,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private readonly Expander _detailsPanel = new()
     {
         IsExpanded = true, HorizontalAlignment = HorizontalAlignment.Stretch,
+        VerticalAlignment = VerticalAlignment.Stretch,
         HorizontalContentAlignment = HorizontalAlignment.Stretch,
         VerticalContentAlignment = VerticalAlignment.Stretch
     };

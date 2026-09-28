@@ -1,5 +1,30 @@
 # Shared animation and native rendering adoption
 
+## Typed Blender facing adoption
+
+Tested adoption **76d1dc2** pins canonical Shared
+**c7bb6e9660c2c54d2bd7eb0859ab018959314ad3**. New version-six Blender packages
+construct ten typed billboard rules using saved stock constraints and simple
+drivers, retaining source animation, pivot/anchor placement, explicit reflection,
+cone fallback and near-camera fallback. Earlier package layouts retain their
+existing behavior. Shared's native presentation also retains an unchanged
+near-camera world and inherited correction exactly.
+
+The shared real Blender 5.1.1 save/reopen check passes 195 matrix/geometry
+observations across all ten constructions. Core passes 42 focused cases,
+portable Blender 102 and importer Python 96. These are synthetic ideal-contract
+checks, separate from game/engine parity and reflected-face culling.
+
+AWE portable Release passes with 37 existing warnings, all **227** selected
+model/CLI/Granny cases pass, and Windows GUI Release passes with zero warnings
+or errors. The GUI was compiled, not launched. Receipts under canonical Shared
+`TestOutput/archive-waveform-20260914/` are `TypedFacingAweBuild01`,
+`TypedFacingAweTests01` and `TypedFacingAweGui01`. All checks used the default
+4 GiB admission, isolated compilation, one node and existing restore assets.
+No clean-publish or full migration claim is made. This adoption changes only
+the submodule pin and documentation; application readers and commands remain
+unchanged.
+
 ## Typed native billboard adoption
 
 AWE now pins canonical Shared **f9b94be92a80929cf5485977395a794198784a3a**.

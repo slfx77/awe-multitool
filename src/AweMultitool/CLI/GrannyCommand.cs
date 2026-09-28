@@ -1,6 +1,5 @@
 using System.CommandLine;
 using AweMultitool.Core.Formats.Granny;
-using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Operations;
 using Spectre.Console;
 
@@ -9,6 +8,8 @@ namespace AweMultitool.CLI;
 /// <summary>Reads Granny 1 and Granny 2 models and exports them as glTF.</summary>
 public static class GrannyCommand
 {
+    /// <summary>Creates the existing Granny inspection/conversion command and its explicit source options.</summary>
+    /// <returns>A command whose processing delegates to the portable operation registry.</returns>
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
@@ -59,12 +60,14 @@ public static class GrannyCommand
         return command;
     }
 
+    /// <summary>Runs static model inspection or export with the established default texture policy.</summary>
     internal static int Execute(string input, string? output, bool verbose,
         CancellationToken cancellationToken = default)
     {
         return Execute(input, output, null, false, null, verbose, cancellationToken);
     }
 
+    /// <summary>Runs inspection or export with an optional self-contained Granny 1 clip.</summary>
     internal static int Execute(
         string input, string? output, bool animate, bool verbose,
         CancellationToken cancellationToken = default)
@@ -72,6 +75,7 @@ public static class GrannyCommand
         return Execute(input, output, null, animate, null, verbose, cancellationToken);
     }
 
+    /// <summary>Runs inspection or export with one explicit animation source and no separate texture directory.</summary>
     internal static int Execute(
         string input,
         string? output,
@@ -83,6 +87,15 @@ public static class GrannyCommand
         return Execute(input, output, null, animate, animationPath, verbose, cancellationToken);
     }
 
+    /// <summary>Validates command options and presents ordered portable preparation and export results.</summary>
+    /// <param name="input">The original single source or recursively enumerated directory.</param>
+    /// <param name="output">Optional model-output root, using the existing source-relative layout.</param>
+    /// <param name="textureOutput">Optional texture-output root; GR2 textures precede model construction.</param>
+    /// <param name="animate">Includes a self-contained Granny 1 clip when one exists.</param>
+    /// <param name="animationPath">One explicit same-generation animation, requiring a single model source.</param>
+    /// <param name="verbose">Whether to print each model and committed texture.</param>
+    /// <param name="cancellationToken">Cancels reads and output without converting cancellation into a failed-model count.</param>
+    /// <returns>Zero when all source jobs succeed, or one for invalid options or any failed source.</returns>
     internal static int Execute(
         string input,
         string? output,
@@ -145,27 +158,14 @@ public static class GrannyCommand
             {
                 try
                 {
-                    var animationData = File.ReadAllBytes(animationPath);
-                    if (!Gr2Container.IsGranny2(animationData))
-                    {
-                        AnsiConsole.MarkupLine(
-                            $"[red]Error:[/] {Markup.Escape(Path.GetFileName(animationPath))} is not a Granny 2 file.");
-                        return 1;
-                    }
-
-                    animationTree = Gr2TypeTree.Parse(Gr2Container.Parse(
-                        animationData, Path.GetFileName(animationPath)));
-                    if (Gr2AnimationReader.Read(animationTree).Count == 0)
-                    {
-                        throw new InvalidDataException(
-                            "does not contain any Granny 2 animation clips.");
-                    }
+                    animationTree = AweOperations.PrepareGrannyAnimationAsync(animationPath, cancellationToken)
+                        .GetAwaiter().GetResult();
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     var animationName = Path.GetFileName(animationPath);
-                    var diagnostic = ex.Message.StartsWith(
-                        animationName + ":", StringComparison.Ordinal)
+                    var diagnostic = ex.Message.StartsWith(animationName + ":", StringComparison.Ordinal) ||
+                        string.Equals(ex.Message, $"{animationName} is not a Granny 2 file.", StringComparison.Ordinal)
                         ? ex.Message
                         : $"{animationName}: {ex.Message}";
                     AnsiConsole.MarkupLine(
@@ -198,75 +198,16 @@ public static class GrannyCommand
             // a build that throws, or an export the glTF layer rejects — is reported and skipped.
             try
             {
-                // The explicit Granny 1 loader owns its model and animation reads and binding.
-                var data = externalGranny1Animation ? Array.Empty<byte>() : File.ReadAllBytes(file);
-                var name = Path.GetFileNameWithoutExtension(file);
                 var relativeSource = plan.RelativeSourcePath;
-                if (animationTree is not null && !Gr2Container.IsGranny2(data))
-                {
-                    throw new InvalidDataException(
-                        $"Model '{Path.GetFileName(file)}' is not a Granny 2 file.");
-                }
-
-                LegacyModelDocument? document;
-                if (Gr2Container.IsGranny2(data))
-                {
-                    if (animate)
+                var document = AweOperations.PrepareGrannyModelAsync(new GrannyModelPreparationRequest(
+                    file, library, animate, animationPath, animationTree,
+                    textureOutput is null ? null : items =>
                     {
-                        throw new InvalidDataException(
-                            "--animate selects a self-contained Granny 1 animation and cannot be " +
-                            "used with a Granny 2 model. Use --animation <clip.gr2> instead.");
-                    }
-
-                    var modelTree = Gr2TypeTree.Parse(Gr2Container.Parse(
-                        data, Path.GetFileName(file)));
-                    if (textureOutput is not null)
-                    {
-                        var textureCounts = ExportTextures(
-                            GrannyTextureExporter.FromGranny2(modelTree, cancellationToken),
-                            textureOutput,
-                            relativeSource,
-                            verbose, cancellationToken);
+                        var textureCounts = ExportTextures(items, textureOutput, relativeSource, verbose, cancellationToken);
                         texturesExported += textureCounts.Exported;
                         proprietaryBinkSkipped += textureCounts.ProprietaryBinkSkipped;
                         unsupportedTexturesSkipped += textureCounts.UnsupportedSkipped;
-                    }
-
-                    Func<string, ModelTexture?> resolveTexture = textureName =>
-                        library.Resolve(file, textureName, false, cancellationToken);
-                    document = animationTree is null
-                        ? Gr2ModelBuilder.Build(modelTree, name, resolveTexture, cancellationToken: cancellationToken)
-                        : Gr2ModelBuilder.Build(
-                            modelTree, animationTree, name, resolveTexture, cancellationToken: cancellationToken);
-                }
-                else
-                {
-                    document = externalGranny1Animation
-                        ? GrannyModelLoader.Load(file, library, animationPath: animationPath, cancellationToken: cancellationToken)
-                        : GrnModelBuilder.Build(
-                            GrannyFile.Parse(data, Path.GetFileName(file)),
-                            name,
-                            textureName => library.Resolve(file, textureName, cancellationToken),
-                            animate);
-
-                    if (textureOutput is not null && document is not null)
-                    {
-                        var textureCounts = ExportTextures(
-                            GrannyTextureExporter.FromDocument(document),
-                            textureOutput,
-                            relativeSource,
-                            verbose, cancellationToken);
-                        texturesExported += textureCounts.Exported;
-                    }
-                }
-
-                if (animationPath is not null &&
-                    (document is null || !HasAnimationChannels(document)))
-                {
-                    throw new InvalidDataException(
-                        $"Animation '{Path.GetFileName(animationPath)}' has no channels matching " +
-                        $"model '{Path.GetFileName(file)}'.");
-                }
+                    }), cancellationToken).GetAwaiter().GetResult();
 
                 if (document is null)
                 {
@@ -387,17 +328,6 @@ public static class GrannyCommand
         }
 
         return new TextureExportCounts(exported, proprietaryBinkSkipped, unsupportedSkipped);
-    }
-
-    private static bool HasAnimationChannels(LegacyModelDocument document)
-    {
-        return document.SkeletalAnimations.Any(clip =>
-            clip.Tracks.Any(track =>
-                track.Translations is { Count: > 0 } ||
-                track.Rotations is { Count: > 0 } ||
-                track.Scales is { Count: > 0 }) ||
-            clip.MatrixTracks.Any(track =>
-                track.Times.Count > 0 && track.Matrices.Count > 0));
     }
 
     /// <summary>

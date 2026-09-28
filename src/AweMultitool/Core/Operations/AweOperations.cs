@@ -1,4 +1,5 @@
 using AweMultitool.Core.Install;
+using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Operations;
 
@@ -11,6 +12,8 @@ internal static class AweOperations
     private const string OriginalAssetBatchExportId = "asset.export-original.batch";
     private const string ModelExportId = "model.export-glb";
     private const string ModelTextureExportId = "model.export-texture";
+    private const string GrannyModelPreparationId = "model.granny.prepare-conversion";
+    private const string GrannyAnimationPreparationId = "model.granny.prepare-animation";
     private const string DialogueAudioId = "dialogue.prepare-audio";
     private const string AudioPreviewId = "audio.prepare-preview";
     private const string ArchivePreviewId = "archive.prepare-preview";
@@ -31,6 +34,8 @@ internal static class AweOperations
     private const string LevelExportId = "level.export-glb";
     private static readonly string[] AssetInputs = ["asset"];
     private static readonly string[] ModelInputs = ["ase", "omt", "grn", "gr2", "glb"];
+    private static readonly string[] GrannyInputs = ["grn", "gr2"];
+    private static readonly string[] GrannyAnimationInputs = ["gr2"];
     private static readonly string[] DialogueInputs = ["sbv"];
     private static readonly string[] AudioInputs = ["wav", "omt"];
     private static readonly string[] ArchiveInputs = ["hdr", "cab", "omt", "iso", "bin", "img", "cue"];
@@ -57,6 +62,23 @@ internal static class AweOperations
     /// <remarks>This reports registered processing contracts, not complete format-revision or renderer parity.</remarks>
     internal static Task WriteCapabilitiesAsync(Stream output, CancellationToken cancellationToken = default) =>
         CapabilityReportWriter.WriteAsync(Registry, output, cancellationToken);
+
+    /// <summary>Prevalidates an explicit Granny 2 animation before a conversion job starts emitting outputs.</summary>
+    /// <param name="animationPath">The exact selected source, retained by the caller through preparation.</param>
+    /// <param name="cancellationToken">The independent job cancellation token.</param>
+    /// <returns>A validated parsed tree owned by the caller and reusable by serialized model requests.</returns>
+    internal static Task<Gr2TypeTree> PrepareGrannyAnimationAsync(string animationPath,
+        CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<string, Gr2TypeTree>(GrannyAnimationPreparationId, animationPath, cancellationToken);
+
+    /// <summary>Prepares one Granny conversion through the same readers and builders used by interactive loading.</summary>
+    /// <param name="request">Captured source selection, borrowed resolver and optional ordered texture observer.</param>
+    /// <param name="cancellationToken">The independent job cancellation token.</param>
+    /// <returns>An owned model or null for animation-only input; failures retain earlier committed outputs.</returns>
+    internal static Task<LegacyModelDocument?> PrepareGrannyModelAsync(GrannyModelPreparationRequest request,
+        CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<GrannyModelPreparationRequest, LegacyModelDocument?>(
+            GrannyModelPreparationId, request, cancellationToken);
 
     /// <summary>Publishes a captured merged-table plan through the portable TSV operation.</summary>
     /// <param name="request">The ordered borrowed tables and exact independent output destination.</param>
@@ -193,6 +215,12 @@ internal static class AweOperations
     private static CapabilityRegistry CreateRegistry()
     {
         var registry = new CapabilityRegistry();
+        registry.Register<GrannyModelPreparationRequest, LegacyModelDocument?>(
+            new OperationCapability(GrannyModelPreparationId, "Operation.PrepareGrannyModel", GrannyInputs, PortablePlatforms, []),
+            new GrannyModelPreparationOperation());
+        registry.Register<string, Gr2TypeTree>(
+            new OperationCapability(GrannyAnimationPreparationId, "Operation.PrepareGrannyAnimation", GrannyAnimationInputs, PortablePlatforms, []),
+            new GrannyAnimationPreparationOperation());
         registry.Register<LevelExportRequest, LevelExportResult>(
             new OperationCapability(LevelExportId, "Operation.Export", LevelInputs, PortablePlatforms, []),
             new LevelExportOperation());

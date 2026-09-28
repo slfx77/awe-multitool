@@ -74,7 +74,7 @@ Receipts: canonical Shared `TestOutput/archive-waveform-20260914/FilesModelThumb
 PID27256 subsequently closed normally before the animation-source build above.
 Initial repaired compiler/analyzer/fixture findings and the cache failure remain
 recorded. At that checkpoint Files Granny clip selection remained unimplemented;
-the current increment above adds the chooser with GUI acceptance still pending.
+the current increment above adds the chooser with scoped synthetic GUI acceptance.
 Private-game fidelity, wider lifecycle/GUI,
 callable reviews and remaining migration/platform/release gates stay open.
 

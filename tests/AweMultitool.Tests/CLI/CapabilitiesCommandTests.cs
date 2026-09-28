@@ -14,6 +14,7 @@ public sealed class CapabilitiesCommandTests
         "asset.export-original", "asset.export-original.batch", "audio.export-wav",
         "audio.prepare-preview", "dialogue.prepare-audio", "entity.export-records", "game.setup", "image.export-png",
         "level.export-glb", "map.gen4.export-png", "model.export-glb", "model.export-texture",
+        "model.granny.prepare-animation", "model.granny.prepare-conversion",
         "scene.export-png", "scene.export-records", "script.export", "script.export-tsv"
     ];
     private static readonly string[] PortablePlatforms = ["windows", "linux", "macos"];

@@ -96,6 +96,48 @@ public static class GrannyModelLoader
             HasPreparedAnimationChannels, cancellationToken);
     }
 
+    /// <summary>Prepares legacy conversion through the same readers and builders as interactive loading.</summary>
+    /// <param name="modelPath">The exact model input, read in cancellable chunks under its existing conversion byte limit.</param>
+    /// <param name="textures">The caller's reusable installed-art resolver.</param>
+    /// <param name="animateOwnAnimation">Includes a Granny 1 clip when present; conversion permits a static result.</param>
+    /// <param name="animationPath">The explicit same-generation animation path, or null.</param>
+    /// <param name="granny2Animation">An already validated Granny 2 animation, retained across preparation.</param>
+    /// <param name="observeTextures">Optional synchronous texture consumer. Granny 2 textures precede model construction;
+    /// Granny 1 textures follow successful model and animation validation. Observer failures propagate unchanged.</param>
+    /// <param name="cancellationToken">Cancels bounded reads, texture work, and model preparation.</param>
+    /// <returns>The prepared model, or null for an animation-only source.</returns>
+    /// <remarks>Conversion preserves the established source-identity policy: implicit/self-contained input uses
+    /// builder identities, while an explicitly selected Granny 1 animation retains exact loader source paths.
+    /// Direct conversion retains its representable-array byte ceiling; explicit Granny 1 loading retains the
+    /// existing 512 MiB loader ceiling. Neither policy limits decoded geometry or texture allocations.</remarks>
+    internal static LegacyModelDocument? LoadForConversion(string modelPath, GrannyTextureLibrary textures,
+        bool animateOwnAnimation, string? animationPath, Gr2TypeTree? granny2Animation,
+        Action<IReadOnlyList<GrannyTextureExportItem>>? observeTextures, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(textures);
+        if (granny2Animation is not null && animationPath is null)
+            throw new ArgumentException("A prepared animation requires its original source path.", nameof(animationPath));
+        var granny2 = false;
+        var document = LoadCore(modelPath, animateOwnAnimation, animationPath, null,
+            (model, animation) => BuildGranny1(model, animation, modelPath, textures,
+                animateOwnAnimation, animationPath, cancellationToken, includeSourceIdentity: animationPath is not null),
+            (model, animation) =>
+            {
+                granny2 = true;
+                if (observeTextures is not null)
+                    observeTextures(GrannyTextureExporter.FromGranny2(model, cancellationToken));
+                cancellationToken.ThrowIfCancellationRequested();
+                return BuildGranny2(model, animation, modelPath, textures, animationPath, cancellationToken,
+                    includeSourceIdentity: animationPath is not null && granny2Animation is null);
+            }, HasAnimationChannels, cancellationToken,
+            conversion: animationPath is null || granny2Animation is not null,
+            preparedGranny2Animation: granny2Animation);
+        if (!granny2 && document is not null && observeTextures is not null)
+            observeTextures(GrannyTextureExporter.FromDocument(document));
+        cancellationToken.ThrowIfCancellationRequested();
+        return document;
+    }
+
     /// <summary>Reads selected sources once and applies the existing generation and animation-selection rules.</summary>
     /// <typeparam name="T">The caller's owned model or preview preparation.</typeparam>
     /// <param name="modelPath">The exact model source.</param>
@@ -106,25 +148,36 @@ public static class GrannyModelLoader
     /// <param name="prepareGranny2">Composes the parsed Granny 2 sources without reopening them.</param>
     /// <param name="hasAnimationChannels">Reports usable channels with the existing selection contract.</param>
     /// <param name="cancellationToken">Cancels source boundaries and publication.</param>
+    /// <param name="conversion">Retains conversion diagnostics and permits Granny 1's absent self-contained clip.</param>
+    /// <param name="preparedGranny2Animation">An explicitly prevalidated Granny 2 tree, or null to use normal companion reading.</param>
     /// <returns>Prepared content, or null for absent model geometry.</returns>
     /// <exception cref="InvalidDataException">The selected source generation or animation channels do not match.</exception>
     private static T? LoadCore<T>(string modelPath, bool animateOwnAnimation, string? animationPath,
         SourceReadFingerprint? content, Func<GrannyFile, GrannyFile?, T?> prepareGranny1,
         Func<Gr2TypeTree, Gr2TypeTree?, T?> prepareGranny2, Func<T, bool> hasAnimationChannels,
-        CancellationToken cancellationToken) where T : class
+        CancellationToken cancellationToken, bool conversion = false, Gr2TypeTree? preparedGranny2Animation = null) where T : class
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ValidateAnimationSelection(animateOwnAnimation, animationPath);
-        var modelData = SourceFileRead.ReadAllBytes(modelPath, MaximumSourceBytes, content, cancellationToken);
+        var modelData = SourceFileRead.ReadAllBytes(modelPath,
+            conversion ? Array.MaxLength : MaximumSourceBytes, content, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
+        if (preparedGranny2Animation is not null && !Gr2Container.IsGranny2(modelData))
+            throw new InvalidDataException($"Model '{Path.GetFileName(modelPath)}' is not a Granny 2 file.");
         if (Gr2Container.IsGranny2(modelData))
         {
             if (animateOwnAnimation)
+            {
+                if (conversion)
+                    throw new InvalidDataException("--animate selects a self-contained Granny 1 animation and cannot be " +
+                        "used with a Granny 2 model. Use --animation <clip.gr2> instead.");
                 throw new ArgumentException("A Granny 2 animation must be selected explicitly with animationPath.",
                     nameof(animateOwnAnimation));
+            }
             var modelTree = ParseGranny2(modelData, modelPath);
-            var animationTree = animationPath is null ? null : ReadGranny2Animation(animationPath, content, cancellationToken);
+            var animationTree = preparedGranny2Animation ??
+                (animationPath is null ? null : ReadGranny2Animation(animationPath, content, cancellationToken));
             cancellationToken.ThrowIfCancellationRequested();
             var prepared = prepareGranny2(modelTree, animationTree);
             if (animationPath is not null && (prepared is null || !hasAnimationChannels(prepared)))
@@ -133,14 +186,14 @@ public static class GrannyModelLoader
             cancellationToken.ThrowIfCancellationRequested();
             return prepared;
         }
-        if (!GrannyFile.IsGranny(modelData))
+        if (!conversion && !GrannyFile.IsGranny(modelData))
             throw new InvalidDataException($"{Path.GetFileName(modelPath)} is not a Granny 1 or Granny 2 file.");
         var modelFile = GrannyFile.Parse(modelData, Path.GetFileName(modelPath));
         cancellationToken.ThrowIfCancellationRequested();
         var animationFile = animationPath is null ? null : ReadGranny1Animation(animationPath, content, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var result = prepareGranny1(modelFile, animationFile);
-        if ((animateOwnAnimation || animationPath is not null) && (result is null || !hasAnimationChannels(result)))
+        if ((!conversion && animateOwnAnimation || animationPath is not null) && (result is null || !hasAnimationChannels(result)))
             throw new InvalidDataException(animationPath is null
                 ? $"{Path.GetFileName(modelPath)} does not contain a usable self-contained animation."
                 : $"Animation '{Path.GetFileName(animationPath)}' has no usable channels matching model '{Path.GetFileName(modelPath)}'.");
@@ -150,22 +203,24 @@ public static class GrannyModelLoader
 
     /// <summary>Uses the existing legacy Granny 1 composition over already parsed sources.</summary>
     private static LegacyModelDocument? BuildGranny1(GrannyFile model, GrannyFile? animation, string path,
-        GrannyTextureLibrary textures, bool animate, string? animationPath, CancellationToken cancellationToken) => animation is null
+        GrannyTextureLibrary textures, bool animate, string? animationPath, CancellationToken cancellationToken,
+        bool includeSourceIdentity = true) => animation is null
         ? GrnModelBuilder.Build(model, Path.GetFileNameWithoutExtension(path), name => textures.Resolve(path, name, cancellationToken),
-            animate, sourceIdentity: Path.GetFullPath(path))
+            animate, sourceIdentity: includeSourceIdentity ? Path.GetFullPath(path) : null)
         : GrnModelBuilder.Build(model, animation, Path.GetFileNameWithoutExtension(path),
-            name => textures.Resolve(path, name, cancellationToken), sourceIdentity: Path.GetFullPath(path),
-            animationSourceIdentity: Path.GetFullPath(animationPath!));
+            name => textures.Resolve(path, name, cancellationToken), sourceIdentity: includeSourceIdentity ? Path.GetFullPath(path) : null,
+            animationSourceIdentity: includeSourceIdentity ? Path.GetFullPath(animationPath!) : null);
 
     /// <summary>Preserves Granny 2 composition and texture fallback for both legacy and preview callers.</summary>
     private static LegacyModelDocument? BuildGranny2(Gr2TypeTree model, Gr2TypeTree? animation, string path,
-        GrannyTextureLibrary textures, string? animationPath, CancellationToken cancellationToken) => animation is null
+        GrannyTextureLibrary textures, string? animationPath, CancellationToken cancellationToken,
+        bool includeSourceIdentity = true) => animation is null
         ? Gr2ModelBuilder.Build(model, Path.GetFileNameWithoutExtension(path),
-            name => textures.Resolve(path, name, false, cancellationToken), sourceIdentity: Path.GetFullPath(path),
+            name => textures.Resolve(path, name, false, cancellationToken), sourceIdentity: includeSourceIdentity ? Path.GetFullPath(path) : null,
             cancellationToken: cancellationToken)
         : Gr2ModelBuilder.Build(model, animation, Path.GetFileNameWithoutExtension(path),
-            name => textures.Resolve(path, name, false, cancellationToken), sourceIdentity: Path.GetFullPath(path),
-            animationSourceIdentity: Path.GetFullPath(animationPath!), cancellationToken: cancellationToken);
+            name => textures.Resolve(path, name, false, cancellationToken), sourceIdentity: includeSourceIdentity ? Path.GetFullPath(path) : null,
+            animationSourceIdentity: includeSourceIdentity ? Path.GetFullPath(animationPath!) : null, cancellationToken: cancellationToken);
 
     /// <summary>Reports selected animation channels from either direct Shared or retained legacy preparation.</summary>
     private static bool HasPreparedAnimationChannels(ModelPreviewPreparation prepared) => prepared.SharedScene is { } scene
@@ -241,22 +296,26 @@ public static class GrannyModelLoader
     /// <param name="animationPath">The exact selected animation file.</param>
     /// <param name="content">Optional same-read fingerprint.</param>
     /// <param name="cancellationToken">Cancels bounded input reads and checks existing parser boundaries.</param>
+    /// <param name="maximumBytes">The caller's existing encoded-input limit; interactive callers retain 512 MiB.</param>
+    /// <param name="qualifyEmptyAnimation">Whether an empty-animation error includes its source name or leaves naming to the caller.</param>
     /// <returns>The parsed same-generation source with at least one animation clip.</returns>
     /// <exception cref="FileNotFoundException">The selected animation file is absent.</exception>
     /// <exception cref="InvalidDataException">The selected source is not Granny 2 or contains no clips.</exception>
-    private static Gr2TypeTree ReadGranny2Animation(string animationPath, SourceReadFingerprint? content,
-        CancellationToken cancellationToken)
+    internal static Gr2TypeTree ReadGranny2Animation(string animationPath, SourceReadFingerprint? content,
+        CancellationToken cancellationToken, int maximumBytes = MaximumSourceBytes, bool qualifyEmptyAnimation = true)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!File.Exists(animationPath))
             throw new FileNotFoundException("The selected Granny 2 animation file was not found.", animationPath);
-        var animationData = SourceFileRead.ReadAllBytes(animationPath, MaximumSourceBytes, content, cancellationToken);
+        var animationData = SourceFileRead.ReadAllBytes(animationPath, maximumBytes, content, cancellationToken);
         if (!Gr2Container.IsGranny2(animationData))
             throw new InvalidDataException($"{Path.GetFileName(animationPath)} is not a Granny 2 file.");
         var animationTree = ParseGranny2(animationData, animationPath);
         cancellationToken.ThrowIfCancellationRequested();
         if (Gr2AnimationReader.Read(animationTree).Count == 0)
-            throw new InvalidDataException($"{Path.GetFileName(animationPath)} does not contain any Granny 2 animation clips.");
+            throw new InvalidDataException(qualifyEmptyAnimation
+                ? $"{Path.GetFileName(animationPath)} does not contain any Granny 2 animation clips."
+                : "does not contain any Granny 2 animation clips.");
         cancellationToken.ThrowIfCancellationRequested();
         return animationTree;
     }

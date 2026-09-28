@@ -165,6 +165,8 @@
   "Archive.UnsupportedMediaTrack": "Track {0} ({1}) is unavailable: {2}",
   "Archive.AdditionalUnsupportedTracks": "{0} additional tracks are unavailable.",
   "Archive.Loading": "Reading the selected original...",
+  "Operation.PrepareGrannyModel": "Prepare Granny model",
+  "Operation.PrepareGrannyAnimation": "Prepare Granny animation",
   "Archive.WaveReady": "Original WAVE ready. Press Play to preview.",
   "Archive.ImageReady": "Original image · {0} × {1}",
   "Archive.ModelReady": "Original GLB · click a part to inspect it. Export retains the original file.",

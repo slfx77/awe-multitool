@@ -15,9 +15,14 @@ channel and zoom. Selected, checked and batch exports still use full-resolution
 pixels; a preview choice does not change CLI/export semantics or thumbnail
 recipes. Failed level changes restore the previously displayed level choice.
 
-Shared runtime **2ef42eb**; application integration is being checked. Portable
-and Windows GUI results are recorded separately in Shared WORKING-STATE. Native
-keyboard/localization/source-replacement interaction has not yet been accepted.
+Shared runtime **2ef42eb**, cleanup/pin **9598265**; AWE tested **93e61f6**.
+Portable Release passes with 14 existing warnings, all **343** selected
+DDS/image/texture-export/model/CLI cases pass, and Windows GUI Release passes
+with zero warnings/errors. The actual built application starts. Desktop capture
+did not correspond to AWE, so no input was sent and native mip, keyboard,
+localization and source-replacement interaction remain pending. Exact receipts,
+including initial repaired analyzer findings and a rejected test filter, are in
+Shared WORKING-STATE (`DdsMipAwe*`).
 
 ## Shared ordinary-image decoding
 

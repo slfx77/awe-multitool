@@ -23,8 +23,23 @@ none in changed files. Receipts `DdsSceneAweBuild01` and `DdsSceneAweTests01` ar
 under canonical Shared's `TestOutput/archive-waveform-20260914/`. Shared's own
 Release and 72 focused import/DDS cases pass at that pin.
 
-Windows output remains locked by running AWE PID 40592. No redundant failed build,
-forced closure, alternate payload or desktop interaction was used. Fresh Windows
-payload, actual GPU/window checks, private compressed-DDS model fixtures and
-Linux/macOS validation remain open. These portable results do not establish those
-gates or finish the full AWE migration/release checks.
+The owner subsequently authorized normal closure of the old AWE instance. AWE
+`45bd444` / the same Shared pin passes locked Windows Release with zero warnings
+and errors and starts from the normal output. Actual Textures mip selection,
+GIF/APNG frame choices, keyboard frame selection and live localization retaining
+the chosen frame pass. Meshes renders a synthetic compressed BC7 quad through
+the native viewer; the distinct green PNG fallback is not substituted. Clicking
+the quad highlights it and reports a rasterized triangle hit with source identity.
+
+AWE `0f00a94` also repairs two findings from that interaction: blank Preview /
+Contents captions and missing `.apng` thumbnail scheduling. Tested source
+`97b1554` passes portable Release, 31/31 focused thumbnail/frame cases and locked
+Windows Release with zero warnings/errors. The final GUI starts and its unopened
+and opened content-view selector displays the expected captions. It is left
+running for owner review. Shared runtime and pin are unchanged.
+
+Canonical Shared's `docs/awt-image-native-gui-20260928.md` records exact scope and
+receipts (`DdsSceneAweGui01`, `ArchiveGuiFixAweBuild03/Tests03/Gui01`). The final
+APNG gallery tile was not repeated after restart; actual produced pixels pass the
+consumer test. Private compressed-DDS models, broader material parity and platform
+validation remain open; these checks do not complete the full migration/release.

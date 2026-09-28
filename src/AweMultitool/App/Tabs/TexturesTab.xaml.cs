@@ -37,7 +37,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     /// <summary>The shared native view retaining source binding and preview selection.</summary>
     private GridView Gallery => TextureGallery.ItemsView;
 
-    private readonly OwnedPreparation<TextureSourcePreparation> _containerJob = new();
+    private readonly OwnedPreparation<ThumbnailLoader<CanvasRef>> _containerJob = new();
     private ExportJobPresenter<TextureExportRequest, OperationAttempt<bool>>? _export;
     private readonly BrowserFilterController<CanvasGalleryItem> _filter =
         new(item => CanvasBrowserFilter.SearchFields(item.Reference, item.DisplayName));
@@ -61,7 +61,6 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     private CanvasRef? _selected;
     private CanvasImage? _selectedImage;
     private ITextureSource? _source;
-    private TextureSourcePreparation? _preparedSource;
     private CancellationToken _sourceCancellation;
     private ThumbnailLoader<CanvasRef>? _thumbnails;
     private ApplicationThumbnailCache? _thumbnailCache;
@@ -168,8 +167,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         TextureGallery.ThumbnailRequested -= OnThumbnailRequested;
         if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
         _folder?.Dispose();
-        try { _thumbnails?.Dispose(); }
-        finally { RetireSource(); }
+        RetireSource();
         _filter.Dispose();
         TextureGallery.Dispose();
         DetailsPane.Dispose();
@@ -185,7 +183,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         // Also retire the source if an unrelated synchronous control cleanup failed first.
         RetireSource();
         var retirement = Task.WhenAll(_viewModeDisposal ?? Task.CompletedTask, _exportDisposal ?? Task.CompletedTask,
-            _containerDisposal ?? Task.CompletedTask,
+            _containerDisposal ?? StartRetirement(_containerJob.DisposeAsync),
             _previewDisposal ?? StartRetirement(_previewJob.DisposeAsync), _sourceRetirement, Preview.ChannelUpdate);
         await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (retirement.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
@@ -203,11 +201,11 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         catch (Exception exception) { return Task.FromException(exception); }
     }
 
-    /// <summary>Detaches the current source and tracks handle release without blocking the UI on admitted reads.</summary>
+    /// <summary>Detaches source presentation and lets Shared drain thumbnail work before releasing its prepared input.</summary>
     private void RetireSource()
     {
-        var owner = _preparedSource;
-        _preparedSource = null;
+        var owner = _thumbnails;
+        _thumbnails = null;
         _source = null;
         if (owner is not null)
             _sourceRetirement = Task.WhenAll(_sourceRetirement, StartRetirement(owner.DisposeAsync));
@@ -255,7 +253,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
 
     // Every async void handler below is wrapped: an exception escaping one has no caller to observe
     // it, so the runtime terminates the application rather than surfacing an error in the UI.
-    /// <summary>Initializes the shared toolbar and device-sized thumbnail loader for this pane.</summary>
+    /// <summary>Initializes the shared toolbar and source binding without opening a texture input.</summary>
     /// <param name="sender">The mounted texture pane.</param>
     /// <param name="e">The first native loaded notification.</param>
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -270,12 +268,6 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             await SearchToolbar.InitializeAsync(TextureGallery, Workflow.Window.Localization,
                 new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Textures"));
             if (_disposed) return;
-            // Generated at device resolution so a 150% display gets a sharp tile rather than one
-            // scaled up by the compositor.
-            var scale = XamlRoot is { RasterizationScale: > 0 } root ? root.RasterizationScale : 1.0;
-            _thumbnails = new ThumbnailLoader<CanvasRef>(
-                DispatcherQueue, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale), scale);
-
             Preview.SetPlaceholderKey("Viewer.IdleImage");
 
             _folder = new SharedFolderBinding(
@@ -324,9 +316,6 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         _previewImageRevision++;
         _displayedMipLevel = 0;
         _displayedFrameIndex = 0;
-#pragma warning disable S6966 // Drain before source release without yielding within the UI's source-reset boundary.
-        _thumbnails?.ClearSession();
-#pragma warning restore S6966
         RetireSource();
         _sources.Clear();
         _catalogue = [];
@@ -440,17 +429,78 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         var includeRecovered = RecoveredCheckBox.IsChecked == true && !source.IsLooseFiles;
         await using var lease = _folder?.AcquireCurrent();
         if (lease is null || lease.Snapshot.CancellationToken != _sourceCancellation) return;
+        var sourceCancellation = lease.Snapshot.CancellationToken;
+        TextureSourcePreparation? prepared = null;
         await _containerJob.RunAsync(
-            token => Task.Run(() => TextureSourcePreparation.Read(source, includeRecovered, token), token),
-            result => PresentSource(source, result, status), lease.Snapshot.CancellationToken);
+            async token =>
+            {
+                await _sourceRetirement.WaitAsync(token);
+                prepared = await Task.Run(() => TextureSourcePreparation.Read(source, includeRecovered, token), token);
+                return await PrepareThumbnailsAsync(prepared, sourceCancellation, token);
+            },
+            loader => PresentSource(source, prepared!, loader, status), sourceCancellation);
     }
 
-    /// <summary>Starts thumbnail decoding before exposing the new source's tile objects to shared filtering.</summary>
+    /// <summary>Transfers a prepared input to an independent shared loader before it can be adopted or retired.</summary>
+    /// <param name="prepared">The exclusively owned input and its exact occurrence catalog.</param>
+    /// <param name="sourceCancellation">The browser generation lifetime, retained after preparation completes.</param>
+    /// <param name="preparationCancellation">Cancels waiting for earlier retired workers and prevents obsolete publication.</param>
+    /// <returns>A loader owning the input even when later view adoption fails.</returns>
+    /// <remarks>Only the already retiring loader is awaited; the current preview stays usable during preparation.
+    /// New workers therefore do not accumulate behind an earlier retirement that ignores cancellation.</remarks>
+    private async Task<ThumbnailLoader<CanvasRef>> PrepareThumbnailsAsync(TextureSourcePreparation prepared,
+        CancellationToken sourceCancellation, CancellationToken preparationCancellation)
+    {
+        ThumbnailLoader<CanvasRef>? loader = null;
+        try
+        {
+            await _sourceRetirement.WaitAsync(preparationCancellation);
+            preparationCancellation.ThrowIfCancellationRequested();
+            var source = prepared.Source;
+            var omtThumbnails = source is OmtTextureSource omt
+                ? new OmtThumbnailProducer(omt, _thumbnailCache) : null;
+            var looseThumbnails = source is LooseTextureSource loose
+                ? new LooseImageThumbnailProducer(loose, _thumbnailCache) : null;
+            var scale = XamlRoot is { RasterizationScale: > 0 } root ? root.RasterizationScale : 1.0;
+            loader = new ThumbnailLoader<CanvasRef>(DispatcherQueue,
+                Math.Max(1, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale)), scale, inputOwner: prepared);
+            loader.BeginSession((reference, cellPixels, token) =>
+            {
+                token.ThrowIfCancellationRequested();
+                try
+                {
+                    if (omtThumbnails is not null) return omtThumbnails.Produce(reference, cellPixels, token);
+                    if (looseThumbnails is not null) return looseThumbnails.Produce(reference, cellPixels, token);
+                    return CanvasThumbnailer.FitDecoded(DecodeSource(source, reference, token), cellPixels, token);
+                }
+                catch (Exception error) when (LooseImageFile.IsDecodeFailure(error)) { return null; }
+            }, sourceCancellation);
+            return loader;
+        }
+        catch (Exception preparationFailure)
+        {
+            try
+            {
+                if (loader is not null) await loader.DisposeAsync();
+                else await prepared.DisposeAsync();
+            }
+            catch (Exception retirementFailure)
+            {
+                throw new AggregateException("Texture thumbnail preparation and input retirement failed.",
+                    preparationFailure, retirementFailure);
+            }
+            throw;
+        }
+    }
+
+    /// <summary>Adopts the prepared decoder and thumbnail owner before exposing its tile objects to shared filtering.</summary>
     /// <param name="source">The selected canvas container or loose-image group.</param>
     /// <param name="result">The opened decoder and its indexed or explicitly recovered references.</param>
+    /// <param name="loader">The shared worker/input owner; ownership transfers only after adoption returns normally.</param>
     /// <param name="status">Captured source and container-selection authority.</param>
     private void PresentSource(
-        CanvasSource source, TextureSourcePreparation result, IWindowWorkflowServices status)
+        CanvasSource source, TextureSourcePreparation result, ThumbnailLoader<CanvasRef> loader,
+        IWindowWorkflowServices status)
     {
         List<CanvasGalleryItem> items =
         [
@@ -462,33 +512,14 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             })
         ];
 
-        var thumbnailSource = result.Source;
-        var omtThumbnails = thumbnailSource is OmtTextureSource omt
-            ? new OmtThumbnailProducer(omt, _thumbnailCache) : null;
-        var looseThumbnails = thumbnailSource is LooseTextureSource loose
-            ? new LooseImageThumbnailProducer(loose, _thumbnailCache) : null;
         _previewJob.Cancel();
         _previewImageRevision++;
         _displayedMipLevel = 0;
         _displayedFrameIndex = 0;
         try
         {
-            // Retire old thumbnail workers before releasing their source, and start the new
-            // session before realizing any tiles. In-flight preview reads retain their own admission.
-            _thumbnails?.BeginSession((reference, cellPixels, token) =>
-            {
-                token.ThrowIfCancellationRequested();
-                try
-                {
-                    if (omtThumbnails is not null) return omtThumbnails.Produce(reference, cellPixels, token);
-                    if (looseThumbnails is not null) return looseThumbnails.Produce(reference, cellPixels, token);
-                    return CanvasThumbnailer.FitDecoded(DecodeSource(thumbnailSource, reference, token),
-                        cellPixels, token);
-                }
-                catch (Exception error) when (LooseImageFile.IsDecodeFailure(error)) { return null; }
-            }, _sourceCancellation);
             RetireSource();
-            _preparedSource = result;
+            _thumbnails = loader;
             _source = result.Source;
             _previewItem = null;
             _selected = null;
@@ -510,16 +541,14 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         {
             // Failed adoption leaves ownership with OwnedPreparation; detach every retained
             // callback before that owner releases the result.
-            _previewJob.Cancel();
-            try { _thumbnails?.ClearSession(); }
-            finally
+            if (ReferenceEquals(_thumbnails, loader))
             {
-                if (ReferenceEquals(_preparedSource, result))
-                {
-                    _preparedSource = null;
-                    _source = null;
-                }
+                _thumbnails = null;
+                _source = null;
             }
+            // Rejected views may already have requested tiles; include their worker in the next admission gate.
+            _sourceRetirement = Task.WhenAll(_sourceRetirement, StartRetirement(loader.DisposeAsync));
+            _previewJob.Cancel();
             throw;
         }
     }

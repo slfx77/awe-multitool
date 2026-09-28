@@ -236,7 +236,6 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             Detach(_groups.Dispose);
             foreach (var group in _all)
             {
-                group.Presentation.PropertyChanged -= OnBankCheckChanged;
                 ((INotifyCollectionChanged)group.Filter.VisibleItems).CollectionChanged -= OnProjectionChanged;
                 Detach(group.Dispose);
             }
@@ -365,7 +364,6 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         foreach (var group in _all)
         {
             _groupRows.Add(group.Presentation, group);
-            group.Presentation.PropertyChanged += OnBankCheckChanged;
             BindAudioChecks(group);
             ((INotifyCollectionChanged)group.Filter.VisibleItems).CollectionChanged += OnProjectionChanged;
         }
@@ -397,7 +395,6 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             AudioGallery.ResetScrollPositions();
             foreach (var group in _all)
             {
-                group.Presentation.PropertyChanged -= OnBankCheckChanged;
                 ((INotifyCollectionChanged)group.Filter.VisibleItems).CollectionChanged -= OnProjectionChanged;
                 group.Dispose();
             }

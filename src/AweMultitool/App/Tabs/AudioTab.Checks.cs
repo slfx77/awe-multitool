@@ -1,8 +1,6 @@
-using System.ComponentModel;
 using AweMultitool.Core.Browsing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Slfx77.Multitool.WinUI.Browsing;
 
 namespace AweMultitool;
 
@@ -10,26 +8,41 @@ namespace AweMultitool;
 public sealed partial class AudioTab
 {
     private AudioCheckSelection? _checks;
-    private bool _updatingChecks;
 
     /// <summary>Whether checked actions still address this pane's current, uncanceled source catalog.</summary>
     private bool HasCurrentChecks => !_disposed && _checks is { } checks &&
         !checks.Snapshot.CancellationToken.IsCancellationRequested && _folder?.IsCurrent(checks.Snapshot) == true;
 
-    /// <summary>Binds retained live and newly recovered rows to the current selection owner.</summary>
+    /// <summary>Checks the exact retained bank and selection owner before reading or changing export rules.</summary>
+    /// <param name="group">The bank presentation captured by a check callback.</param>
+    /// <param name="checks">The selection owner captured when the presentation was bound.</param>
+    /// <returns>Whether the same bank still belongs to the current, uncanceled source catalog.</returns>
+    private bool IsCurrentCheckGroup(AudioContainerRow group, AudioCheckSelection checks) =>
+        ReferenceEquals(_checks, checks) && HasCurrentChecks &&
+        _groupRows.TryGetValue(group.Presentation, out var current) && ReferenceEquals(current, group);
+
+    /// <summary>Binds the retained bank header, live rows and newly recovered rows to the current selection owner.</summary>
     /// <param name="group">The current bank whose row handles have already been registered.</param>
     private void BindAudioChecks(AudioContainerRow group)
     {
         if (_checks is not { } checks) return;
+        group.Presentation.BindExportGroupCheck(
+            () => IsCurrentCheckGroup(group, checks) ? checks.GetState(group.Source) : false,
+            value =>
+            {
+                if (!IsCurrentCheckGroup(group, checks)) return;
+                checks.SetChecked(group.Source, value);
+                RefreshAudioChecks();
+            });
         foreach (var item in group.Items)
         {
             item.ArtworkSnapshot = checks.Snapshot;
             item.BindExportCheck(
-                () => ReferenceEquals(_checks, checks) && HasCurrentChecks &&
+                () => IsCurrentCheckGroup(group, checks) &&
                     checks.Contains(group.Source, item.Reference) && checks.IsChecked(group.Source, item.Reference),
                 value =>
                 {
-                    if (!ReferenceEquals(_checks, checks) || !HasCurrentChecks ||
+                    if (!IsCurrentCheckGroup(group, checks) ||
                         !checks.Contains(group.Source, item.Reference)) return;
                     checks.SetChecked(group.Source, item.Reference, value);
                     RefreshAudioChecks();
@@ -37,33 +50,16 @@ public sealed partial class AudioTab
         }
     }
 
-    /// <summary>Applies a bank checkbox to every known and subsequently discovered sound in that bank.</summary>
-    /// <param name="sender">The retained shared header, independent of its expansion button.</param>
-    /// <param name="args">The changed native header property.</param>
-    private void OnBankCheckChanged(object? sender, PropertyChangedEventArgs args)
-    {
-        if (_updatingChecks || args.PropertyName != nameof(ThumbnailGroup.IsChecked) || !HasCurrentChecks ||
-            sender is not ThumbnailGroup presentation || !_groupRows.TryGetValue(presentation, out var group) ||
-            presentation.IsChecked is not { } value) return;
-        _checks!.SetChecked(group.Source, value);
-        RefreshAudioChecks();
-    }
-
     /// <summary>Refreshes adapter bindings and the complete checked count without mutating gallery focus or visibility.</summary>
     private void RefreshAudioChecks()
     {
         var current = HasCurrentChecks;
-        _updatingChecks = true;
-        try
+        foreach (var group in _all)
         {
-            foreach (var group in _all)
-            {
-                group.Presentation.CanCheck = current;
-                group.Presentation.IsChecked = current ? _checks!.GetState(group.Source) : false;
-                foreach (var item in group.Items) item.RefreshExportCheck();
-            }
+            group.Presentation.CanCheck = current;
+            group.Presentation.RefreshExportCheck();
+            foreach (var item in group.Items) item.RefreshExportCheck();
         }
-        finally { _updatingChecks = false; }
         var count = current ? _checks!.SelectedCount : 0;
         ExportCheckedButton.IsEnabled = count > 0;
         ClearChecksButton.IsEnabled = current && _all.Count > 0;

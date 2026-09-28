@@ -83,10 +83,12 @@ internal sealed class AudioContainerRow : IDisposable
             Source.DisplayName, Source.Path, Presentation.Summary);
     }
 
-    /// <summary>Cancels pending recovery and releases filtering references; the tracked operation retains its lease.</summary>
+    /// <summary>Retires check callbacks, cancels pending recovery and releases filtering; tracked work retains its lease.</summary>
     public void Dispose()
     {
         Revision++;
+        Presentation.ClearExportCheck();
+        Presentation.CanCheck = false;
         RecoveryCancellation?.Cancel();
         foreach (var item in Items) item.ClearExportCheck();
         Filter.Dispose();

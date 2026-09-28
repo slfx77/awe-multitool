@@ -1,5 +1,21 @@
 # Authored scene-grid export
 
+## Gen4 export command ownership
+
+Gen4 selected/all exports now use Shared's existing `ExclusiveWorkflowOperation`
+for the complete destination-picker, job and input-lease lifetime. The captured
+source lease starts before picking; source generation, selected entries and format
+cannot be retargeted by later selection changes. Destination browsing has an
+independent shared owner. The local `_exportUiActive` state is removed, so loading
+a replacement source cannot reopen export admission while the old action still runs.
+
+Previously the selected/all export handlers awaited destination capture outside
+the pane's pending-work list. Shutdown now stops admission, requests cancellation,
+drains complete actions and only then retires their presenters and borrowed
+controls. Existing scan/render tracking, writers, relative paths and CLI behavior
+are unchanged. Compilation and scoped application acceptance follow the source
+checkpoint; pending-picker replacement/shutdown still need actual GUI evidence.
+
 ## Shared destinations across asset workflows — September 28, 2026
 
 AWE `ead4c9c` pins canonical Shared `ac42ed0`. The shared `OutputFolderControl`

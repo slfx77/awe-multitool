@@ -15,18 +15,11 @@ public sealed partial class Gen4Tab
     private async void ExportDestination_BrowseRequested(object sender, RoutedEventArgs e)
     {
         if (_disposed || _workflowContext is not { IsClosing: false } context) return;
-        try
+        await _destinationActions.RunAsync(async () =>
         {
-            await Track(async () =>
-            {
-                await ExportDestination.PickAsync(() => context.Window.PickFolderAsync(),
-                    () => !_disposed && !context.IsClosing);
-            });
-        }
-        catch (Exception error)
-        {
-            if (!_disposed && !context.IsClosing) context.Window.ReportFailure(nameof(Gen4Tab), error);
-        }
+            await ExportDestination.PickAsync(() => context.Window.PickFolderAsync(),
+                () => !_disposed && !context.IsClosing);
+        });
     }
 
     /// <summary>Captures a selected level, format and source before opening the export destination picker.</summary>
@@ -34,7 +27,7 @@ public sealed partial class Gen4Tab
     /// <param name="e">The native activation event.</param>
     private async void ExportSelected_Click(object sender, RoutedEventArgs e)
     {
-        if (_mapSource is not { } snapshot || !CanExportSource(snapshot, _catalogGeneration)) return;
+        if (_exportActions.IsBusy || _mapSource is not { } snapshot || !CanExportSource(snapshot, _catalogGeneration)) return;
         var generation = _catalogGeneration;
         var format = ExportFormat;
         var status = WindowWorkflowContext.CaptureStatus(Workflow.CaptureSourceStatus(snapshot),
@@ -46,14 +39,9 @@ public sealed partial class Gen4Tab
                 return;
             }
 
-            var folder = await ExportDestination.CaptureAsync(() => Workflow.Window.PickFolderAsync(),
-                () => CanExportSource(snapshot, generation));
-            if (folder is not null && CanExportSource(snapshot, generation))
-            {
-                await ExportAsync([entry], folder, format, snapshot, generation, status);
-            }
+            await _exportActions.RunAsync(() => ExportAsync([entry], format, snapshot, generation, status));
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!_disposed)
         {
             status.ReportFailure(nameof(Gen4Tab), ex);
         }
@@ -64,7 +52,7 @@ public sealed partial class Gen4Tab
     /// <param name="e">The native activation event.</param>
     private async void ExportAll_Click(object sender, RoutedEventArgs e)
     {
-        if (_mapSource is not { } snapshot || !CanExportSource(snapshot, _catalogGeneration)) return;
+        if (_exportActions.IsBusy || _mapSource is not { } snapshot || !CanExportSource(snapshot, _catalogGeneration)) return;
         var generation = _catalogGeneration;
         var format = ExportFormat;
         var status = WindowWorkflowContext.CaptureStatus(Workflow.CaptureSourceStatus(snapshot),
@@ -77,28 +65,22 @@ public sealed partial class Gen4Tab
                 return;
             }
 
-            var folder = await ExportDestination.CaptureAsync(() => Workflow.Window.PickFolderAsync(),
-                () => CanExportSource(snapshot, generation));
-            if (folder is not null && CanExportSource(snapshot, generation))
-            {
-                await ExportAsync(entries, folder, format, snapshot, generation, status);
-            }
+            await _exportActions.RunAsync(() => ExportAsync(entries, format, snapshot, generation, status));
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!_disposed)
         {
             status.ReportFailure(nameof(Gen4Tab), ex);
         }
     }
 
-    /// <summary>Retains the captured source through the shared job and presents completion only for the current export.</summary>
+    /// <summary>Retains the captured source through destination picking, the shared job and complete action retirement.</summary>
     /// <param name="entries">Level entries captured by the initiating workflow action.</param>
-    /// <param name="folder">The independently selected output folder.</param>
     /// <param name="format">The format chosen before the picker opened, independent of later control changes.</param>
     /// <param name="snapshot">The original catalog source whose lease survives processing.</param>
     /// <param name="generation">The catalog revision that supplied the captured entries.</param>
     /// <param name="status">The initiating source's status service, without recapturing a replacement source.</param>
-    /// <returns>Completion after export and restoration of the existing workflow controls.</returns>
-    private async Task ExportAsync(IReadOnlyList<Gen4LevelEntry> entries, string folder,
+    /// <returns>Completion after picker, publication, result presentation and source-lease retirement.</returns>
+    private async Task ExportAsync(IReadOnlyList<Gen4LevelEntry> entries,
         SceneExportFormat format, BrowserSnapshot snapshot, long generation,
         Slfx77.Multitool.WinUI.Workflows.IWindowWorkflowServices status)
     {
@@ -106,13 +88,13 @@ public sealed partial class Gen4Tab
         var export = _export ?? throw new InvalidOperationException("The grid export presenter has not been bound to its window.");
         var revision = ++_exportRevision;
         status = WindowWorkflowContext.CaptureStatus(status, () => !_disposed && revision == _exportRevision);
-        BrowserLease? inputOwner = snapshot.AcquireLease();
-        _exportUiActive = true;
+        BrowserLease? inputOwner = null;
         try
         {
-            ExportSelectedButton.IsEnabled = false;
-            ExportAllButton.IsEnabled = false;
-            if (_disposed || revision != _exportRevision) return;
+            inputOwner = snapshot.AcquireLease();
+            var folder = await ExportDestination.CaptureAsync(() => Workflow.Window.PickFolderAsync(),
+                () => CanExportSource(snapshot, generation));
+            if (folder is null || !CanExportSource(snapshot, generation) || revision != _exportRevision) return;
             var requests = entries.Select(entry => new Gen4LevelExportRequest(entry.Path, folder, entry.RelativePath, format));
             var execution = export.RunAsync(new SequentialOperationRequest<Gen4LevelExportRequest, OperationAttempt<bool>>(requests),
                 RecoverableExportStatus.Create<Gen4LevelExportRequest, bool>(static written => written,
@@ -120,24 +102,28 @@ public sealed partial class Gen4Tab
                 inputOwner: inputOwner, cancellationToken: snapshot.CancellationToken);
             inputOwner = null;
             var presentation = await execution;
-            if (_disposed || Workflow.IsClosing) return;
             presentation.ThrowIfUnreportedFailure(static error =>
                 error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException);
+            if (_disposed || Workflow.IsClosing) return;
             if (revision == _exportRevision) status.SetStatus(ExportStatus.Text);
         }
-        catch (Exception error)
+        catch (OperationCanceledException) { /* Source replacement or explicit export cancellation retains completed outputs. */ }
+        catch (Exception error) when (!_disposed)
         {
             status.ReportFailure(nameof(Gen4Tab), error);
         }
         finally
         {
             if (inputOwner is not null) await inputOwner.DisposeAsync();
-            if (!_disposed && !Workflow.IsClosing && revision == _exportRevision)
-            {
-                _exportUiActive = false;
-                RefreshExportAvailability();
-            }
         }
+    }
+
+    /// <summary>Reports live owner callbacks or independent destination-picker failures without replacing source authority.</summary>
+    /// <param name="error">The original workflow or presentation error; retirement failures remain with the shared owner.</param>
+    private void ReportExportCommandFailure(Exception error)
+    {
+        if (!_disposed && _workflowContext is { IsClosing: false } context)
+            context.Window.ReportFailure(nameof(Gen4Tab), error);
     }
 
     /// <summary>Gets the invariant format tag while localized captions can change without resetting the selection.</summary>
@@ -160,10 +146,10 @@ public sealed partial class Gen4Tab
     /// <summary>Keeps PNG eligibility and its captions while enabling metadata for levels without a marked grid.</summary>
     private void RefreshExportAvailability()
     {
-        if (_disposed) return;
+        if (!_constructed || _disposed) return;
         var format = ExportFormat;
-        ExportSelectedButton.IsEnabled = !_exportUiActive && _selected is { } entry && IsExportable(entry, format);
-        ExportAllButton.IsEnabled = !_exportUiActive && _entries.Any(item => IsExportable(item, format));
+        ExportSelectedButton.IsEnabled = !_exportActions.IsBusy && _selected is { } entry && IsExportable(entry, format);
+        ExportAllButton.IsEnabled = !_exportActions.IsBusy && _entries.Any(item => IsExportable(item, format));
         UiText.Bind(ExportSelectedButton, Button.ContentProperty, format == SceneExportFormat.Png
             ? "Gui.Gen4Tab.ExportSelectedButton.Content" : "Gen4.ExportSelectedMetadata");
         UiText.Bind(ExportAllButton, Button.ContentProperty, format == SceneExportFormat.Png

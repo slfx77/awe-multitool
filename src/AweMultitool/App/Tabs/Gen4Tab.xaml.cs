@@ -1,5 +1,6 @@
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.Core.Browsing;
 using System.Globalization;
@@ -34,7 +35,8 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
     private Task? _disposeTask;
     private long _catalogGeneration;
     private long _exportRevision;
-    private bool _exportUiActive;
+    private readonly ExclusiveWorkflowOperation _exportActions;
+    private readonly ExclusiveWorkflowOperation _destinationActions;
     private readonly LatestOnlyJob _renderJob = new();
     private readonly BrowserTypeFilterSelection _gridTypes = new();
     private bool _updatingGridProjection;
@@ -51,6 +53,8 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
     /// <summary>Creates the retained grid controls; window services are supplied separately before loading.</summary>
     public Gen4Tab()
     {
+        _exportActions = new(RefreshExportAvailability, RefreshExportAvailability, ReportExportCommandFailure);
+        _destinationActions = new(static () => { }, static () => { }, ReportExportCommandFailure);
         InitializeComponent();
         RefreshGridTypes(0, 0);
         _gridTypes.Changed += OnGridTypesChanged;
@@ -111,11 +115,11 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
     private async Task DisposeCoreAsync(TaskCompletionSource completion)
     {
         List<Exception> failures = [];
-        Task exportRetirement = Task.CompletedTask;
-        try { exportRetirement = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
+        Task exportActions = Task.CompletedTask;
+        try { exportActions = _exportActions.DisposeAsync().AsTask(); }
         catch (Exception error) { failures.Add(error); }
-        Task toolbarRetirement = Task.CompletedTask;
-        try { toolbarRetirement = SearchToolbar.DisposeAsync().AsTask(); }
+        Task destinationActions = Task.CompletedTask;
+        try { destinationActions = _destinationActions.DisposeAsync().AsTask(); }
         catch (Exception error) { failures.Add(error); }
 
         // Retains one release failure while allowing independent releases to continue.
@@ -124,6 +128,21 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
             try { release(); }
             catch (Exception error) { failures.Add(error); }
         }
+
+        Detach(() => _export?.Cancel());
+        Detach(_scanJob.Cancel);
+        Detach(_renderJob.Cancel);
+        var actions = Task.WhenAll(exportActions, destinationActions);
+        await actions.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (actions.Exception is { } actionFailures) failures.AddRange(actionFailures.InnerExceptions);
+        else if (actions.IsCanceled) failures.Add(new TaskCanceledException(actions));
+
+        Task exportRetirement = Task.CompletedTask;
+        try { exportRetirement = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
+        catch (Exception error) { failures.Add(error); }
+        Task toolbarRetirement = Task.CompletedTask;
+        try { toolbarRetirement = SearchToolbar.DisposeAsync().AsTask(); }
+        catch (Exception error) { failures.Add(error); }
 
         Detach(() => Loaded -= OnLoaded);
         Detach(() => SearchToolbar.SearchChanged -= GridSearch_Changed);
@@ -254,7 +273,6 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         _mapSource = null;
         _mapPresentation = null;
         _exportRevision++;
-        _exportUiActive = false;
         _scanJob.Cancel();
         _renderJob.Cancel();
         _export?.Cancel();

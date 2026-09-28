@@ -7,6 +7,7 @@ using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Inspection;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Operations;
 using Slfx77.Multitool.WinUI.Workflows;
 
@@ -16,7 +17,8 @@ namespace AweMultitool;
 public sealed partial class LevelsTab
 {
     private ExportJobPresenter<LevelExportRequest, LevelExportResult>? _levelExport;
-    private bool _levelExportBusy;
+    private readonly ExclusiveWorkflowOperation _levelExportActions;
+    private readonly ExclusiveWorkflowOperation _levelDestinationActions;
     private long _levelExportRevision;
 
     /// <summary>Creates one shared native job owner and retains the default source-details inspector mode.</summary>
@@ -52,36 +54,34 @@ public sealed partial class LevelsTab
 
     /// <summary>Admits one captured source export before the destination picker or portable writer can yield.</summary>
     /// <param name="sender">The explicit GLB export command.</param><param name="args">The native activation event.</param>
-    private void ExportGlb_Click(object sender, RoutedEventArgs args)
+    private async void ExportGlb_Click(object sender, RoutedEventArgs args)
     {
-        if (_disposed || Workflow.IsClosing || _levelExportBusy || SelectedLevel is null) return;
-        _levelExportBusy = true;
+        if (_disposed || Workflow.IsClosing || _levelExportActions.IsBusy || SelectedLevel is not { } selected) return;
         var revision = ++_levelExportRevision;
         var status = Workflow.CaptureStatus(() => !_disposed && revision == _levelExportRevision);
-        ObserveDeferred(TrackPreview(_ => ExportSelectedLevelAsync(revision, status)), status);
+        await _levelExportActions.RunAsync(() => ExportSelectedLevelAsync(selected, revision, status));
     }
 
     /// <summary>Retains destination picking under pane shutdown without replacing the current source or preview.</summary>
     /// <param name="sender">The shared destination's browse command.</param>
     /// <param name="args">The native activation event.</param>
-    private void BrowseExportDestination_Click(object sender, RoutedEventArgs args)
+    private async void BrowseExportDestination_Click(object sender, RoutedEventArgs args)
     {
         if (_disposed || Workflow.IsClosing) return;
-        var status = Workflow.CaptureStatus(() => !_disposed);
-        ObserveDeferred(TrackPreview(_ => ExportDestination.PickAsync(Workflow.Window.PickFolderAsync,
-            () => !_disposed && !Workflow.IsClosing)), status);
+        await _levelDestinationActions.RunAsync(() => ExportDestination.PickAsync(Workflow.Window.PickFolderAsync,
+            () => !_disposed && !Workflow.IsClosing));
     }
 
     /// <summary>Retains the initiating snapshot through picking, assembly, writing and final lease cleanup.</summary>
+    /// <param name="selected">The exact level or prop captured before shared admission updates native controls.</param>
     /// <param name="revision">The exact admitted export identity, invalidated only by reload or shutdown.</param>
     /// <param name="status">The pane's captured publication authority, narrowed to the initiating source below.</param>
     /// <returns>Completion after the existing operation and input lease have fully retired.</returns>
-    private async Task ExportSelectedLevelAsync(long revision, IWindowWorkflowServices status)
+    private async Task ExportSelectedLevelAsync(LevelEntry selected, long revision, IWindowWorkflowServices status)
     {
         try
         {
-            RefreshLevelExportAvailability();
-            if (SelectedLevel is not { } selected || _levelExport is not { } export) return;
+            if (_levelExport is not { } export) return;
             await using var lease = _folder?.AcquireCurrent();
             if (lease is null || !CanExportLevelSource(lease.Snapshot, revision)) return;
             var snapshot = lease.Snapshot;
@@ -129,18 +129,19 @@ public sealed partial class LevelsTab
             presentation.ThrowIfUnreportedFailure();
         }
         catch (OperationCanceledException) { /* Original source or explicit export cancellation. */ }
-        catch (Exception error)
+        catch (Exception error) when (!_disposed)
         {
-            if (!_disposed && revision == _levelExportRevision)
+            if (revision == _levelExportRevision)
                 UiText.Bind(ExportStatus, TextBlock.TextProperty, "Levels.Export.Failed", error.Message);
             Report(error, status);
         }
-        finally
-        {
-            _levelExportBusy = false;
-            if (!_disposed) RefreshLevelExportAvailability();
-        }
     }
+
+    /// <summary>Reports live owner callbacks or independent destination picking; retired failures remain with the shared owner.</summary>
+    /// <param name="error">The original workflow or presentation failure.</param>
+    private void ReportLevelExportCommandFailure(Exception error) =>
+        Report(error, _workflowContext is { IsClosing: false } context
+            ? context.CaptureStatus(() => !_disposed) : null);
 
     /// <summary>Derives a deterministic output stem from the captured scenario or exact original prop occurrence.</summary>
     /// <param name="entry">The selected catalog record before any picker yields.</param>
@@ -164,10 +165,10 @@ public sealed partial class LevelsTab
     private void RefreshLevelExportAvailability()
     {
         if (!_constructed || _disposed) return;
-        ExportGlbButton.IsEnabled = !_levelExportBusy && _levelExport is not null && SelectedLevel is not null &&
+        ExportGlbButton.IsEnabled = !_levelExportActions.IsBusy && _levelExport is not null && SelectedLevel is not null &&
             _catalogStatus is not null && !_catalogSourceCancellation.IsCancellationRequested;
-        OverwriteExportBox.IsEnabled = !_levelExportBusy;
-        PreserveSceneExportBox.IsEnabled = !_levelExportBusy;
+        OverwriteExportBox.IsEnabled = !_levelExportActions.IsBusy;
+        PreserveSceneExportBox.IsEnabled = !_levelExportActions.IsBusy;
         if (SelectedLevel is { } selected)
             UiText.Bind(ExportSelection, TextBlock.TextProperty, "Levels.Export.Selection", selected.DisplayName);
         else UiText.Bind(ExportSelection, TextBlock.TextProperty, "Levels.Export.NoSelection");

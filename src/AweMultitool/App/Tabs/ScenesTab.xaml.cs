@@ -5,6 +5,7 @@ using Slfx77.Multitool.WinUI.Tables;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Presentation;
+using Slfx77.Multitool.Core.Workflows;
 using AweMultitool.Core.Formats.Scene;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Operations;
@@ -40,6 +41,8 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
 
     private ExportJobPresenter<SceneBrowserExportRequest, OperationAttempt<bool>>? _export;
+    private readonly ExclusiveWorkflowOperation _exportActions;
+    private readonly ExclusiveWorkflowOperation _destinationActions;
     private readonly List<Task> _pending = [];
     private Task? _disposeTask;
     private long _catalogRevision;
@@ -79,6 +82,8 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     /// <summary>Creates retained scene, layer and preview controls without starting a source scan.</summary>
     public ScenesTab()
     {
+        _exportActions = new(RefreshExportAvailability, RefreshExportAvailability, ReportExportCommandFailure);
+        _destinationActions = new(static () => { }, static () => { }, ReportExportCommandFailure);
         InitializeComponent();
         RefreshSceneTypes();
         _sceneTypes.Changed += SceneTypes_Changed;
@@ -122,6 +127,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
             static result => result.IsSuccess && result.Value);
         Workspace.Initialize(context.Window.Localization,
             "Gui.ScenesTab.Scenes.Text", "Gui.ScenesTab.DetailsPanelItem.Text", "Scenes");
+        RefreshExportAvailability();
     }
 
     /// <summary>Publishes one shutdown task before canceling and draining exports, scans and renders.</summary>
@@ -131,8 +137,17 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         if (_disposeTask is not null) return new ValueTask(_disposeTask);
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _disposeTask = completion.Task;
-        _ = DisposeCoreAsync(completion);
+        _ = CompleteDisposalAsync(completion);
         return new ValueTask(_disposeTask);
+    }
+
+    /// <summary>Settles the published shutdown marker even when an unexpected teardown failure escapes the owner-specific guards.</summary>
+    /// <param name="completion">The single retirement marker returned to every shutdown caller.</param>
+    /// <returns>Completion after the existing cleanup publishes its aggregate result or an unexpected failure is retained.</returns>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        try { await DisposeCoreAsync(completion); }
+        catch (Exception exception) { completion.TrySetException(exception); }
     }
 
     /// <summary>Detaches every independent owner and waits for accepted work before releasing the pane.</summary>
@@ -141,7 +156,22 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
     private async Task DisposeCoreAsync(TaskCompletionSource completion)
     {
         _disposed = true;
+        _catalogRevision++;
         List<Exception> failures = [];
+        Task exportActions = Task.CompletedTask;
+        try { exportActions = _exportActions.DisposeAsync().AsTask(); }
+        catch (Exception exception) { failures.Add(exception); }
+        Task destinationActions = Task.CompletedTask;
+        try { destinationActions = _destinationActions.DisposeAsync().AsTask(); }
+        catch (Exception exception) { failures.Add(exception); }
+        TryDetach(() => _export?.Cancel(), failures);
+        TryDetach(_scanJob.Cancel, failures);
+        TryDetach(_renderJob.Cancel, failures);
+        var actions = Task.WhenAll(exportActions, destinationActions);
+        await actions.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (actions.Exception is { } actionFailures) failures.AddRange(actionFailures.InnerExceptions);
+        else if (actions.IsCanceled) failures.Add(new TaskCanceledException(actions));
+
         Task exportRetirement;
         try { exportRetirement = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
         catch (Exception exception) { exportRetirement = Task.FromException(exception); }
@@ -166,18 +196,25 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         TryDetach(() => _folder?.Dispose(), failures);
         TryDetach(_scanJob.Dispose, failures);
         TryDetach(_renderJob.Dispose, failures);
+        try
+        {
+            var drain = Task.WhenAll(_pending.Append(exportRetirement).Append(toolbarRetirement)
+                    .Append(_scanJob.DisposeAsync().AsTask()).Append(_renderJob.DisposeAsync().AsTask()));
+            await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            if (drain.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
+            else if (drain.IsCanceled) failures.Add(new TaskCanceledException(drain));
+        }
+        catch (Exception exception) { failures.Add(exception); }
         TryDetach(Workspace.Dispose, failures);
         TryDetach(SummaryDetails.Dispose, failures);
         TryDetach(ChapterPreview.Dispose, failures);
         TryDetach(Preview.Dispose, failures);
-        TryDetach(() => ReplaceCurrent(null), failures);
+        var current = _current;
+        _current = null;
+        try { if (current is not null) await current.Document.DisposeAsync(); }
+        catch (Exception exception) { failures.Add(exception); }
         _mapPresentation = null;
         _mapSource = null;
-        var drain = Task.WhenAll(_pending.Append(exportRetirement).Append(toolbarRetirement)
-                .Append(_scanJob.DisposeAsync().AsTask()).Append(_renderJob.DisposeAsync().AsTask()));
-        await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
-        if (drain.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
-        else if (drain.IsCanceled) failures.Add(new TaskCanceledException(drain));
         if (failures.Count == 0) completion.TrySetResult();
         else completion.TrySetException(new AggregateException("Scene workflow cleanup failed.", failures));
     }
@@ -308,8 +345,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
             SynchronizeSceneSelection();
         }
         finally { _updatingSceneProjection = false; }
-        ExportSelectedButton.IsEnabled = false;
-        ExportAllButton.IsEnabled = false;
+        RefreshExportAvailability();
         ExportFormat.Visibility = Visibility.Collapsed;
         FileDiagnostics.Text = string.Empty;
         FileFailures.Visibility = Visibility.Collapsed;
@@ -349,8 +385,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         FileDiagnostics.Text = string.Join(Environment.NewLine, catalog.ChapterFailures.Select(failure =>
             $"{Path.GetRelativePath(root, failure.Path)}: {failure.Message}"));
         FileFailures.Visibility = catalog.ChapterFailures.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ExportSelectedButton.IsEnabled = _selectedBrowserItem is not null;
-        ExportAllButton.IsEnabled = _browserItems.Length > 0;
+        RefreshExportAvailability();
         ExportFormat.Visibility = _entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         var gen3 = _entries.Count(entry => entry.Generation == SceneGeneration.Generation3);
         status.SetStatusResource("Scenes.CatalogFound", _entries.Count, _entries.Count - gen3, gen3,
@@ -444,7 +479,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
             _selectedBrowserItem = requested;
             _selected = requested?.Scene;
             _mapPresentation = null;
-            ExportSelectedButton.IsEnabled = requested is not null;
+            RefreshExportAvailability();
             Preview.Clear();
             ChapterPreview.Clear();
             ResetDetails();

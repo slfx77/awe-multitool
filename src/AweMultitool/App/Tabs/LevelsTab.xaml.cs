@@ -85,6 +85,8 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <summary>Creates the retained shared browser projection and existing level presentation.</summary>
     public LevelsTab()
     {
+        _levelExportActions = new(RefreshLevelExportAvailability, RefreshLevelExportAvailability, ReportLevelExportCommandFailure);
+        _levelDestinationActions = new(static () => { }, static () => { }, ReportLevelExportCommandFailure);
         InitializeComponent();
         _levelTypes.ReplaceOptions(LevelBrowserCatalog.CreateTypeFilterOptions(_levels));
         _levelTypes.Changed += OnLevelTypesChanged;
@@ -290,14 +292,49 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
 
     /// <summary>Publishes asynchronous retirement once so shutdown drains preparation before releasing native owners.</summary>
     /// <returns>The same complete retirement for repeated calls.</returns>
-    public ValueTask DisposeAsync() => new(_disposeTask ??= DisposeCoreAsync());
+    public ValueTask DisposeAsync()
+    {
+        if (_disposeTask is not null) return new ValueTask(_disposeTask);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _disposeTask = completion.Task;
+        _disposed = true;
+        ++_levelExportRevision;
+        _ = CompleteDisposalAsync(completion);
+        return new ValueTask(_disposeTask);
+    }
+
+    /// <summary>Settles the published shutdown task even when cleanup fails outside an expected per-owner failure boundary.</summary>
+    /// <param name="completion">The shutdown marker published before cancellation or native callbacks can reenter.</param>
+    /// <returns>Completion after the public marker receives success, cancellation or the original cleanup failure.</returns>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        try
+        {
+            await DisposeCoreAsync();
+            completion.TrySetResult();
+        }
+        catch (OperationCanceledException error) { completion.TrySetCanceled(error.CancellationToken); }
+        catch (Exception error) { completion.TrySetException(error); }
+    }
 
     /// <summary>Unsubscribes sources, cancels requests and drains all work before retiring either viewer.</summary>
     /// <returns>Completion of ordered retirement; independent cleanup failures are aggregated.</returns>
     private async Task DisposeCoreAsync()
     {
-        _disposed = true;
         List<Exception> failures = [];
+        Task exportActions = Task.CompletedTask;
+        try { exportActions = _levelExportActions.DisposeAsync().AsTask(); }
+        catch (Exception failure) { failures.Add(failure); }
+        Task destinationActions = Task.CompletedTask;
+        try { destinationActions = _levelDestinationActions.DisposeAsync().AsTask(); }
+        catch (Exception failure) { failures.Add(failure); }
+        CollectCleanupFailure(() => _levelExport?.Cancel(), failures);
+        CollectCleanupFailure(CancelPreview, failures);
+        var actions = Task.WhenAll(exportActions, destinationActions);
+        await actions.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (actions.Exception is { } actionFailures) failures.AddRange(actionFailures.InnerExceptions);
+        else if (actions.IsCanceled) failures.Add(new TaskCanceledException(actions));
+
         Task exportRetirement = Task.CompletedTask;
         try { exportRetirement = _levelExport?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
         catch (Exception failure) { failures.Add(failure); }
@@ -321,7 +358,6 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
             CollectCleanupFailure(() => _nativePresenter.PresentationFailed -= OnNativePresentationFailed, failures);
             CollectCleanupFailure(() => _nativePresenter.SharedPresentationFailed -= OnNativePresentationFailed, failures);
         }
-        CollectCleanupFailure(CancelPreview, failures);
         var pending = _pendingPreviews.Append(exportRetirement).ToArray();
         try { await Task.WhenAll(pending); }
         catch (Exception)

@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.CommandLine;
 using System.CommandLine.Parsing;
+using System.Diagnostics.CodeAnalysis;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Level;
@@ -347,29 +348,8 @@ public static class CaptureCommand
 
         if (renderer != WebRenderer)
         {
-            ModelDocument? scene;
-            string? reason;
-            bool admitted;
-            if (source.Document is { } document)
-            {
-                if (portrait)
-                    admitted = NativeModelPreviewAdmission.TryAdapt(document, out scene, out reason, cancellationToken);
-                else if (viewState is null)
-                    admitted = NativeCaptureAdmission.TryAdapt(document, out scene, out reason, cancellationToken);
-                else
-                    admitted = NativeCaptureAdmission.TryAdapt(document, viewState, out scene, out reason, cancellationToken);
-            }
-            else
-            {
-                scene = source.SharedScene;
-                reason = source.NativeUnsupportedReason;
-                admitted = scene is not null && NativeGlbAdmission.TryAdmit(scene, viewState, !portrait, out reason, cancellationToken);
-                if (admitted)
-                {
-                    try { NativeCapture.ValidateImportedMaterials(scene!, viewState, cancellationToken); }
-                    catch (NotSupportedException failure) { admitted = false; reason = failure.Message; }
-                }
-            }
+            var admitted = TryAdmitNativeScene(source.Document, source.SharedScene, source.NativeUnsupportedReason,
+                viewState, portrait, NativeCapture.ValidateImportedMaterials, out var scene, out var reason, cancellationToken);
             if (!admitted)
             {
                 if (renderer == NativeRenderer)
@@ -417,6 +397,54 @@ public static class CaptureCommand
         return HeadlessCapture.Run(
             glb, source.IsLevel, pose, width, height, output, animation.TimeSeconds, force);
 #endif
+    }
+
+    /// <summary>Applies source and GPU material admission before capture acquires an owner or opens output.</summary>
+    /// <param name="document">The legacy assembled level or compatibility source, when present.</param>
+    /// <param name="sharedScene">The directly prepared source used when no legacy document is present.</param>
+    /// <param name="sourceUnsupportedReason">The retained reason when direct source preparation was unavailable.</param>
+    /// <param name="viewState">An optional copied original scene and animation selection.</param>
+    /// <param name="portrait">Whether the existing portrait policy uses selected-clip preview admission.</param>
+    /// <param name="validateMaterials">The platform's actual GPU material validator, called for either admitted source form.</param>
+    /// <param name="scene">The exact admitted native document, or null on refusal.</param>
+    /// <param name="reason">The unsupported source or GPU capability, or null on success.</param>
+    /// <param name="cancellationToken">Cancels source conversion and material validation.</param>
+    /// <returns>Whether native execution may begin; only unsupported capabilities permit renderer fallback.</returns>
+    /// <exception cref="OperationCanceledException">Admission was canceled.</exception>
+    internal static bool TryAdmitNativeScene(LegacyModelDocument? document, ModelDocument? sharedScene,
+        string? sourceUnsupportedReason, SceneCaptureState? viewState, bool portrait,
+        Action<ModelDocument, SceneCaptureState?, CancellationToken> validateMaterials,
+        [NotNullWhen(true)] out ModelDocument? scene, out string? reason, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(validateMaterials);
+        cancellationToken.ThrowIfCancellationRequested();
+        bool admitted;
+        if (document is not null)
+        {
+            if (portrait)
+                admitted = NativeModelPreviewAdmission.TryAdapt(document, out scene, out reason, cancellationToken);
+            else if (viewState is null)
+                admitted = NativeCaptureAdmission.TryAdapt(document, out scene, out reason, cancellationToken);
+            else
+                admitted = NativeCaptureAdmission.TryAdapt(document, viewState, out scene, out reason, cancellationToken);
+        }
+        else
+        {
+            scene = sharedScene;
+            reason = sourceUnsupportedReason;
+            admitted = scene is not null && NativeGlbAdmission.TryAdmit(scene, viewState, !portrait, out reason, cancellationToken);
+        }
+        if (admitted && scene is not null)
+        {
+            try
+            {
+                validateMaterials(scene, viewState, cancellationToken);
+                return true;
+            }
+            catch (NotSupportedException failure) { reason = failure.Message; }
+        }
+        scene = null;
+        return false;
     }
 
     /// <summary>Runs an admitted native capture once, preserving failure exit codes without retrying another renderer.</summary>

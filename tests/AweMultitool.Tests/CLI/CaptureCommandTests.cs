@@ -1,6 +1,9 @@
 using System.Buffers.Binary;
 using System.CommandLine;
 using AweMultitool.CLI;
+using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Formats.Mesh.Omt;
+using AweMultitool.Tests.Core.Formats.Mesh;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Models;
@@ -9,6 +12,99 @@ namespace AweMultitool.Tests.CLI;
 
 public sealed class CaptureCommandTests
 {
+    /// <summary>Parsed legacy OMT levels reach the same pre-execution GPU admission as directly prepared scenes.</summary>
+    /// <param name="legacySource">Whether the command receives the legacy level carrier used by ordinary OMT assembly.</param>
+    /// <param name="refuseMaterial">Whether the platform validator reports an unsupported GPU capability.</param>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void NativeSourceAdmissionAlwaysValidatesGpuMaterials(bool legacySource, bool refuseMaterial)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var document = CaptureLevel();
+        Assert.True(NativeCaptureAdmission.TryAdapt(document, out var prepared, out var prepareReason, token), prepareReason);
+        ModelDocument? checkedScene = null;
+        var calls = 0;
+
+        var admitted = CaptureCommand.TryAdmitNativeScene(legacySource ? document : null,
+            legacySource ? null : prepared, null, null, false, (scene, state, cancellationToken) =>
+            {
+                calls++;
+                checkedScene = scene;
+                Assert.Equal(document.SourceIdentity, scene.SourceIdentity);
+                Assert.Equal(document.Scenes[0].RootNodeIndices, Assert.Single(scene.Scenes).RootNodeIndices);
+                Assert.Equal(document.Meshes.Count, scene.Meshes.Count);
+                Assert.Null(state);
+                Assert.Equal(token, cancellationToken);
+                if (refuseMaterial) throw new NotSupportedException("Unsupported GPU surface");
+            }, out var actual, out var reason, token);
+
+        Assert.Equal(1, calls);
+        Assert.NotNull(checkedScene);
+        Assert.Equal(!refuseMaterial, admitted);
+        if (refuseMaterial)
+        {
+            Assert.Null(actual);
+            Assert.Equal("Unsupported GPU surface", reason);
+        }
+        else
+        {
+            Assert.Same(checkedScene, actual);
+            Assert.Null(reason);
+        }
+        if (!legacySource) Assert.Same(prepared, checkedScene);
+    }
+
+    /// <summary>Source refusal does not invoke GPU admission or publish a native scene.</summary>
+    [Fact]
+    public void NativeSourceAdmissionStopsAtUnsupportedSource()
+    {
+        var document = CaptureLevel();
+        document.Materials[0].AlphaMode = (ModelAlphaMode)99;
+        var checkedMaterials = false;
+
+        Assert.False(CaptureCommand.TryAdmitNativeScene(document, null, null, null, false,
+            (_, _, _) => checkedMaterials = true, out var scene, out var reason, TestContext.Current.CancellationToken));
+
+        Assert.False(checkedMaterials);
+        Assert.Null(scene);
+        Assert.Contains("alpha mode", reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>Unexpected GPU admission errors and cancellation propagate instead of permitting a different renderer.</summary>
+    /// <param name="canceled">Whether material admission observes command cancellation.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NativeSourceAdmissionPropagatesMaterialFailures(bool canceled)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var failure = canceled
+            ? (Exception)new OperationCanceledException("GPU admission canceled", token)
+            : new InvalidOperationException("Unexpected GPU admission failure");
+
+        var actual = Record.Exception(() => CaptureCommand.TryAdmitNativeScene(CaptureLevel(), null, null, null,
+            false, (_, _, _) => throw failure, out _, out _, token));
+
+        Assert.Same(failure, actual);
+    }
+
+    /// <summary>Cancellation precedes source conversion and GPU material inspection.</summary>
+    [Fact]
+    public void NativeSourceAdmissionChecksCancellationBeforePreparation()
+    {
+        var canceled = new CancellationToken(canceled: true);
+        var checkedMaterials = false;
+
+        var failure = Assert.Throws<OperationCanceledException>(() => CaptureCommand.TryAdmitNativeScene(
+            CaptureLevel(), null, null, null, false, (_, _, _) => checkedMaterials = true, out _, out _, canceled));
+
+        Assert.Equal(canceled, failure.CancellationToken);
+        Assert.False(checkedMaterials);
+    }
+
     /// <summary>A successful geometry capture still reports unsupported source content without interpreting source text as markup.</summary>
     [Fact]
     public void CaptureReportsRetainedTextureLimitationAndPreservesSuccess()
@@ -403,4 +499,9 @@ public sealed class CaptureCommandTests
         return command.Options.OfType<Option<T>>().Single(option =>
             option.Name == name || option.Aliases.Contains(name, StringComparer.Ordinal));
     }
+
+    /// <summary>Uses ordinary level assembly's OMT builder over the existing bounded parser fixture.</summary>
+    /// <returns>Real parsed legacy geometry with one scene and the caller's original source identity.</returns>
+    private static LegacyModelDocument CaptureLevel() => OmSceneBuilder.BuildScene(
+        OmtNativePreviewAdmissionTests.Container([]), "capture level", sourceIdentity: "fixture:capture-level.omt");
 }

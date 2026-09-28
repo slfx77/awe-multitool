@@ -70,6 +70,7 @@ public sealed partial class Gen4Tab
     }
 
     /// <summary>Retains complete localized row metadata in the tooltip even when the narrow name column is truncated.</summary>
+    /// <remarks>Popup content uses the explicit window context because it has no visual-tree localization owner.</remarks>
     /// <param name="sender">The realized or recycled metadata text.</param>
     /// <param name="args">The exact source row, or null while its tooltip retires.</param>
     private void GridMetadata_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
@@ -79,7 +80,7 @@ public sealed partial class Gen4Tab
             UiText.SetValue(sender, TextBlock.TextProperty, string.Empty);
             return;
         }
-        UiText.Bind(sender, TextBlock.TextProperty, entry.HasWalkGrid ? "Gen4.BrowserMarked" : "Gen4.BrowserEmpty",
+        Workflow.Window.Localization.Bind(sender, TextBlock.TextProperty, entry.HasWalkGrid ? "Gen4.BrowserMarked" : "Gen4.BrowserEmpty",
             entry.ObjectCount, entry.PropertyCount);
     }
 

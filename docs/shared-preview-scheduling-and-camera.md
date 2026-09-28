@@ -29,8 +29,29 @@ is in Shared's Core/Concurrency/NOTICE.md.
 
 ## Acceptance
 
-Implementation is committed before focused tests and the Windows GUI build.
-Results and exact source/payload identities will be recorded here after execution.
-Actual option-changing, rapid cancellation, mip selection and window-close GUI
-interaction remain a separate acceptance step; compilation does not prove them.
-The complete AWE migration and six-milestone program remain incomplete.
+Shared runtime is `b2417dddab087e3ff169720d4091893775be4afb`; the tested
+checkpoint and exact application pin are `38addc60297df22649b21893d041abcfe2244bef`.
+AWE portable code is tested at `aee1f07a77ff938648c5d384140fcf88eff779e6`;
+GUI cleanup is tested at `b3b39f96b8aac3b7ac4e7d786e22ee5ecb928c50`.
+
+Receipts are in canonical Shared's `TestOutput/archive-waveform-20260914/`:
+
+| Run | Result and scope |
+| --- | --- |
+| `SharedLatestJobCoreBuild02` | Release passes; 45 existing warnings, none in the moved/new scheduler files. |
+| `SharedLatestJobCoreTests01` | 22/22 migrated and new scheduler cases pass. |
+| `SharedLatestJobAweBuild01` | Portable Release passes; 37 existing warnings, none in changed files. |
+| `SharedLatestJobAweTests01` | 35/35 affected archive mip, texture mip/preparation and OMT lifetime cases pass. |
+| `SharedLatestJobAweGui02` | Windows GUI Release passes with zero warnings/errors; six actual payload hashes retained. |
+
+The first Shared build's four test-array warnings and GUI01's three async-disposal/
+parameter-order warnings were repaired; their receipts remain. The final AWE
+cleanup changes only GUI code, so its portable suite was not repeated. All
+processes are terminal. No memory override, copies of payloads, backups or public
+publication were used.
+
+The GUI was compiled, not launched for this increment. Actual option-changing,
+rapid cancellation, mip selection and window-close interaction remain separate
+acceptance steps; compilation does not prove them. Broader engine/corpus fidelity,
+other applications, release/platform checks and the complete six-milestone program
+remain incomplete.

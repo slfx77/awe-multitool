@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Scene;
 using Slfx77.Multitool.Core.Documents;
@@ -17,7 +18,7 @@ internal static class Gr2ModelIdleBinding
     internal const int ExecutableLength = 860_160;
     private const string ScenePath = "scenes/L3D_jellyfields/JF_prof.sb5";
     private const string ModelPath = "Models/biologist/biologist_model.GR2";
-    private const int MaximumSceneBytes = 512 * 1024;
+    internal const int MaximumSceneBytes = 512 * 1024;
 
     /// <summary>Reads bounded local revision evidence before admitting the measured engine-default clip.</summary>
     /// <param name="modelPath">The selected original model occurrence within its installation.</param>
@@ -66,6 +67,50 @@ internal static class Gr2ModelIdleBinding
             !HasDefaultNpcRole(scene, cancellationToken))
             return null;
         var animation = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(modelPath))!, "biologist_idle1.GR2");
+        return CreateBinding(animation);
+    }
+
+    /// <summary>Locates measured evidence inside the selected model's own source-relative installation prefix.</summary>
+    /// <param name="relativeModelPath">The canonical retained source path.</param>
+    /// <param name="executablePath">The source-local executable path on success, or empty on failure.</param>
+    /// <param name="scenePath">The source-local authored NPC evidence path on success, or empty on failure.</param>
+    /// <returns>Whether the exact measured source suffix is present without unsafe path aliases.</returns>
+    internal static bool TryGetSourceEvidence(string relativeModelPath, out string executablePath, out string scenePath)
+    {
+        executablePath = string.Empty;
+        scenePath = string.Empty;
+        if (!SourceRelativeFilePath.TryNormalize(relativeModelPath, out var path) ||
+            !path.EndsWith(ModelPath, StringComparison.OrdinalIgnoreCase)) return false;
+        var prefixLength = path.Length - ModelPath.Length;
+        if (prefixLength > 0 && path[prefixLength - 1] != '/') return false;
+        var prefix = path[..prefixLength];
+        executablePath = prefix + "sb_lcp.exe";
+        scenePath = prefix + ScenePath;
+        return true;
+    }
+
+    /// <summary>Matches a source-relative actor using the same executable revision and complete NPC declaration as physical browsing.</summary>
+    /// <param name="relativeModelPath">The original catalog path inside its installation prefix.</param>
+    /// <param name="executableSha256">Digest of the exact source-local executable occurrence.</param>
+    /// <param name="scene">The parsed source-local scene evidence, including its authored installation-relative self path.</param>
+    /// <param name="cancellationToken">Cancels admission before any result is returned.</param>
+    /// <returns>The verified source-relative idle and its provenance, or null for unsupported identity or evidence.</returns>
+    internal static ModelIdleBinding? MatchSource(string relativeModelPath, ReadOnlySpan<byte> executableSha256,
+        SceneDocument scene, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!TryGetSourceEvidence(relativeModelPath, out _, out _) || !HasVerifiedRevision(executableSha256) ||
+            !HasDefaultNpcRole(scene, cancellationToken)) return null;
+        SourceRelativeFilePath.TryNormalize(relativeModelPath, out var path);
+        return CreateBinding(path[..(path.LastIndexOf('/') + 1)] + "biologist_idle1.GR2");
+    }
+
+    /// <summary>Retains the same measured role and display evidence for either path representation.</summary>
+    /// <param name="animation">The caller's exact physical or source-relative sibling animation.</param>
+    /// <returns>The deterministic idle and original engine provenance.</returns>
+    private static ModelIdleBinding CreateBinding(string animation)
+    {
         return new ModelIdleBinding(animation, Profile, ExecutableRevision,
             DocumentText.Resource("Models.Thumbnail.EngineDefaultIdle", "idle1", "biologist_idle1.GR2", ExecutableRevision));
     }

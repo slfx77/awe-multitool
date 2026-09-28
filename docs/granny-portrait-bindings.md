@@ -60,8 +60,16 @@ exports retain their original metadata behavior.
 The thumbnail recipe is versioned to invalidate older full-body crops. Cache budget,
 source and companion fingerprints, source leases and cancellation remain unchanged.
 
-Files now resolves the same verified Granny anatomy before native capture. Its
-version-2 recipe invalidates earlier full-body artwork and its tooltip describes
-the actual portrait or full-model fallback. Files retains its existing source-default
-pose and animation timeline; Models’ game-specific idle discovery is not implied
-by adopting its anatomy binding.
+Files resolves the same verified Granny anatomy before native capture. Its
+version-3 recipe also selects verified idles from the retained catalog: Negatron’s
+registered Granny 1 model membership, or the measured LCP actor’s executable and
+NPC scene evidence. Matching uses source-relative paths and rejects duplicate
+evidence or animation occurrences; it never opens a physical neighbor outside
+the source. Executable hashing streams through 64 KiB and scene evidence is capped
+at 512 KiB. Evidence, model, clip and consumed textures enter one fingerprint.
+
+Explicit reader options keep priority. Unsupported or missing evidence retains the
+existing pose; a verified clip that cannot be prepared retains rest with the
+localized unavailable-idle notice. The existing one-clip and Granny 2 anatomy
+checks remain. The cache includes verified role/revision, clip path and fallback
+state; older full-body and default-pose entries cannot satisfy the new recipe.

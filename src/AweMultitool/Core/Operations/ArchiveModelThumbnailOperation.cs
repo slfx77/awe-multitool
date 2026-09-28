@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.Text.Json;
 using AweMultitool.Core.Browsing;
+using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Operations;
@@ -27,7 +28,7 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
     /// <summary>Runs existing model preparation and observes its actual primary and companion reads on one worker.</summary>
     /// <param name="request">Exact source occurrence and existing Files appearance choices; its lease remains caller-owned.</param>
     /// <param name="cancellationToken">Source and artwork lifetime, checked through reads and before publication.</param>
-    /// <returns>Owned model content, its retained timeline or first authored clip at zero or rest pose, and a bounded same-read fingerprint.</returns>
+    /// <returns>Owned content with a verified idle, explicit timeline or rest pose and a bounded same-read fingerprint.</returns>
     /// <exception cref="IOException">The source changed length or cannot supply the retained occurrence.</exception>
     /// <exception cref="InvalidDataException">A model or its required companion is malformed or exceeds import limits.</exception>
     /// <exception cref="NotSupportedException">A source revision or required model interpretation is unsupported.</exception>
@@ -50,16 +51,41 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
         if (!entry.CanRead || entry.Length > ArchiveCatalogEntry.MaximumEntryBytes)
             throw new NotSupportedException("The model exceeds the 256 MiB Files preview input limit.");
         using var fingerprint = new SourceReadFingerprint(token);
+        /// <summary>Transfers exact model, animation and evidence reads into this preparation's bounded transcript.</summary>
+        Stream ObserveRead(AssetReference reference, Stream input) => Observe(fingerprint, request.Source, reference, input);
+        var idle = await ArchiveModelIdleResolver.ResolveAsync(request, ObserveRead, token).ConfigureAwait(false);
+        string? unavailableIdle = null;
 
         ModelPreviewPreparation model;
         if (entry.OmtEntry is null && Path.GetExtension(entry.OriginalPath).Equals(".glb", StringComparison.OrdinalIgnoreCase))
             model = await PrepareGlbAsync(request, entry, fingerprint, token).ConfigureAwait(false);
         else
-            model = await ArchiveModelPreviewOperation.PrepareAsync(request, token,
-                (reference, input) => Observe(fingerprint, request.Source, reference, input)).ConfigureAwait(false);
+        {
+            var selected = idle is null ? request : new ArchiveModelPreviewRequest(request.Source, request.Reference,
+                request.IncludeCollision, GrannyConversionSelection.CaptureOptions(false, "./" + idle.AnimationPath, null));
+            try
+            {
+                model = await ArchiveModelPreviewOperation.PrepareAsync(selected, token, ObserveRead).ConfigureAwait(false);
+                if (idle is not null)
+                {
+                    if (model.SharedScene is not { } actor || actor.Animations.Count != 1)
+                        throw new InvalidDataException("A registered Granny idle must prepare one exact clip.");
+                    if (actor.SourceFormat == "Granny2" && Gr2PortraitBinding.TryCreate(actor, token) is null)
+                        throw new InvalidDataException("The model does not retain the measured Granny 2 NPC anatomy for its default idle.");
+                }
+            }
+            catch (Exception failure) when (idle is not null && failure is IOException or InvalidDataException or
+                UnauthorizedAccessException or NotSupportedException or ArgumentException)
+            {
+                token.ThrowIfCancellationRequested();
+                unavailableIdle = idle.AnimationPath;
+                idle = null;
+                model = await ArchiveModelPreviewOperation.PrepareAsync(request, token, ObserveRead).ConfigureAwait(false);
+            }
+        }
         token.ThrowIfCancellationRequested();
         var hash = fingerprint.Complete();
-        return ModelThumbnailPreparation.Create(model, hash, null, null,
+        return ModelThumbnailPreparation.Create(model, hash, idle, unavailableIdle,
             explicitAnimation: model.SharedScene?.Animations.Count > 0);
     }
 

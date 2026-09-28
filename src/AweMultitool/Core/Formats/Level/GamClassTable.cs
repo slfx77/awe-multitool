@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
+using AweMultitool.Core.BinaryIO;
 using Slfx77.Multitool.Media.IO;
 
 namespace AweMultitool.Core.Formats.Level;
@@ -75,6 +76,9 @@ public sealed class GamClassTable
 
     /// <summary>The verified executable's expected byte length, or null without revision evidence.</summary>
     public long? ExecutableLength { get; }
+
+    /// <summary>The exact executable length required by the source-relative Granny 1 idle profile.</summary>
+    internal static long? SourceModelIdleExecutableLength => Negatron.Value.ExecutableLength;
 
     /// <summary>Finds an authored IDLE role only for the selected registered file and a byte-verified installation.</summary>
     /// <param name="modelPath">The selected source itself, directly inside the installation's grn directory.</param>
@@ -171,6 +175,38 @@ public sealed class GamClassTable
         return candidate is not null && HasVerifiedDigest(candidate, executableSha256) ? candidate : null;
     }
 
+    /// <summary>Finds an unverified source-local candidate from exact authored model membership without opening any file.</summary>
+    /// <param name="relativeModelPath">Canonical path ending in grn and its direct model child.</param>
+    /// <param name="entries">Optional isolated class registrations; null uses the embedded catalog.</param>
+    /// <returns>A candidate with a source-relative executable path, or null for unsafe, unrelated or ambiguous membership.</returns>
+    /// <remarks>The candidate is only evidence lookup metadata. Its executable digest must be verified before selecting an idle.</remarks>
+    internal static GamAnimationBinding? GetSourceModelIdleCandidate(string relativeModelPath,
+        IEnumerable<GamClassEntry>? entries = null)
+    {
+        if (!SourceRelativeFilePath.TryNormalize(relativeModelPath, out var path)) return null;
+        var separator = path.LastIndexOf('/');
+        if (separator < 0) return null;
+        var directory = path[..separator];
+        var parent = directory.LastIndexOf('/');
+        if (!directory[(parent + 1)..].Equals("grn", StringComparison.OrdinalIgnoreCase)) return null;
+        var name = path[(separator + 1)..];
+        if (!name.EndsWith(".grn", StringComparison.OrdinalIgnoreCase)) return null;
+        var prefix = parent < 0 ? string.Empty : directory[..(parent + 1)];
+        return MatchModelMembership(name, prefix + Negatron.Value.Executable, entries ?? Negatron.Value.Entries);
+    }
+
+    /// <summary>Verifies source-relative model membership against the digest of the same source's executable.</summary>
+    /// <param name="relativeModelPath">The exact model path inside the retained catalog.</param>
+    /// <param name="executableSha256">The complete SHA-256 digest observed from the candidate's executable occurrence.</param>
+    /// <param name="entries">Optional isolated class registrations; null uses the embedded catalog.</param>
+    /// <returns>The verified source-local registration, or null when membership or revision is not admitted.</returns>
+    internal static GamAnimationBinding? MatchVerifiedIdleForSourceModel(string relativeModelPath,
+        ReadOnlySpan<byte> executableSha256, IEnumerable<GamClassEntry>? entries = null)
+    {
+        var candidate = GetSourceModelIdleCandidate(relativeModelPath, entries);
+        return candidate is not null && HasVerifiedDigest(candidate, executableSha256) ? candidate : null;
+    }
+
     /// <summary>Checks the exact digest without retaining evidence bytes or treating a partial hash as a revision.</summary>
     /// <param name="candidate">The catalog's immutable registration and revision evidence.</param>
     /// <param name="digest">The observed full SHA-256 digest.</param>
@@ -190,22 +226,33 @@ public sealed class GamClassTable
         if (directory?.Parent is not { } install ||
             !string.Equals(directory.Name, "grn", StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(model.Extension, ".grn", StringComparison.OrdinalIgnoreCase)) return null;
+        return MatchModelMembership(model.Name, Path.Combine(install.FullName, Negatron.Value.Executable), entries);
+    }
+
+    /// <summary>Applies one exact membership and role policy to physical and source-relative model identities.</summary>
+    /// <param name="modelName">The admitted direct model filename.</param>
+    /// <param name="executablePath">The caller's physical or source-relative executable identity.</param>
+    /// <param name="entries">The class catalog whose authored lists supply model membership.</param>
+    /// <returns>The unique verified catalog declaration, whose actual executable bytes still require verification.</returns>
+    private static GamAnimationBinding? MatchModelMembership(string modelName, string executablePath,
+        IEnumerable<GamClassEntry> entries)
+    {
         var table = Negatron.Value;
         if (table.ExecutableSha256 is not { Length: 64 } revision || table.ExecutableLength is not > 0) return null;
         GamAnimationBinding? result = null;
         foreach (var entry in entries)
         {
-            if (entry.GrnFiles?.Any(file => string.Equals(file, model.Name, StringComparison.OrdinalIgnoreCase)) != true)
+            if (entry.GrnFiles?.Any(file => string.Equals(file, modelName, StringComparison.OrdinalIgnoreCase)) != true)
                 continue;
             foreach (var registration in entry.AnimationRegistrations ?? [])
             {
                 if (!registration.Verified || registration.Tag != "IDLE") continue;
-                if (string.Equals(registration.File, model.Name, StringComparison.OrdinalIgnoreCase)) return null;
+                if (string.Equals(registration.File, modelName, StringComparison.OrdinalIgnoreCase)) return null;
                 if (!string.Equals(Path.GetExtension(registration.File), ".grn", StringComparison.OrdinalIgnoreCase) ||
                     registration.File.IndexOfAny(['/', '\\', ':']) >= 0) continue;
                 if (result is not null) return null;
                 result = new GamAnimationBinding(table.Game, entry.Code, entry.Class, registration,
-                    table.Executable, Path.Combine(install.FullName, table.Executable), revision);
+                    table.Executable, executablePath, revision);
             }
         }
         return result;

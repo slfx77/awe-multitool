@@ -14,6 +14,61 @@ public sealed class Gr2ModelIdleBindingTests
     private const string ScenePath = "scenes/L3D_jellyfields/JF_prof.sb5";
     private const string ModelName = "Models\\biologist\\biologist_model.GR2";
 
+    /// <summary>Source-relative admission keeps all measured evidence and the clip within the same catalog installation prefix.</summary>
+    /// <param name="model">The measured model with an optional retained-source prefix.</param>
+    /// <param name="prefix">The expected normalized installation prefix.</param>
+    [Theory]
+    [InlineData("Models/biologist/biologist_model.GR2", "")]
+    [InlineData("game/Models/biologist/biologist_model.GR2", "game/")]
+    [InlineData("archive\\game\\Models\\biologist\\biologist_model.GR2", "archive/game/")]
+    public void SourceEvidenceAndIdleRetainTheInstallationPrefix(string model, string prefix)
+    {
+        Assert.True(Gr2ModelIdleBinding.TryGetSourceEvidence(model, out var executable, out var scenePath));
+        Assert.Equal(prefix + "sb_lcp.exe", executable);
+        Assert.Equal(prefix + ScenePath, scenePath);
+        using var scene = Document(Chain());
+        var token = TestContext.Current.CancellationToken;
+        var binding = Gr2ModelIdleBinding.MatchSource(model, Convert.FromHexString(VerifiedDigest), scene, token);
+        Assert.NotNull(binding);
+        Assert.Equal(prefix + "Models/biologist/biologist_idle1.GR2", binding.AnimationPath);
+        Assert.Equal(Gr2ModelIdleBinding.Profile, binding.OwnerIdentity);
+        Assert.Equal(VerifiedDigest, binding.ExecutableSha256);
+        Assert.Null(Gr2ModelIdleBinding.MatchSource(model, [], scene, token));
+        using var changed = Document(Chain(ownerCode: "DOOR"));
+        Assert.Null(Gr2ModelIdleBinding.MatchSource(model, Convert.FromHexString(VerifiedDigest), changed, token));
+    }
+
+    /// <summary>Only a complete canonical source suffix may establish the measured installation boundary.</summary>
+    /// <param name="model">An unsafe or unrelated catalog identity.</param>
+    [Theory]
+    [InlineData("/Models/biologist/biologist_model.GR2")]
+    [InlineData("C:/Models/biologist/biologist_model.GR2")]
+    [InlineData("game/../Models/biologist/biologist_model.GR2")]
+    [InlineData("game//Models/biologist/biologist_model.GR2")]
+    [InlineData("game/./Models/biologist/biologist_model.GR2")]
+    [InlineData("OtherModels/biologist/biologist_model.GR2")]
+    [InlineData("Models/biologist/nested/biologist_model.GR2")]
+    public void SourceEvidenceRejectsAliasesAndPartialSuffixes(string model)
+    {
+        Assert.False(Gr2ModelIdleBinding.TryGetSourceEvidence(model, out var executable, out var scenePath));
+        Assert.Empty(executable);
+        Assert.Empty(scenePath);
+        using var scene = Document(Chain());
+        Assert.Null(Gr2ModelIdleBinding.MatchSource(model, Convert.FromHexString(VerifiedDigest), scene,
+            TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>A canceled source cannot publish a verified idle even when all immutable evidence matches.</summary>
+    [Fact]
+    public void SourceMatchHonorsCancellation()
+    {
+        using var scene = Document(Chain());
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+        Assert.Throws<OperationCanceledException>(() => Gr2ModelIdleBinding.MatchSource(
+            "Models/biologist/biologist_model.GR2", Convert.FromHexString(VerifiedDigest), scene, canceled.Token));
+    }
+
     /// <summary>A unique measured NPC with the default animation chain resolves the installation-local idle with provenance.</summary>
     [Fact]
     public void VerifiedNpcAndExecutableResolveMeasuredDefaultIdle()

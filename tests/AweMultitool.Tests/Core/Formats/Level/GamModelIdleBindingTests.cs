@@ -1,4 +1,5 @@
 using AweMultitool.Core.Formats.Level;
+using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Tests.Core.Operations;
 using Slfx77.Multitool.Media.IO;
 
@@ -9,6 +10,60 @@ public sealed class GamModelIdleBindingTests(TestPaths paths)
 {
     private const string VerifiedRevision = "67ae58738ac508e7ec81ba4f25c8d4538ec34647383a70449c317faceefd4ceb";
     private const int VerifiedExecutableLength = 1_327_104;
+
+    /// <summary>Source-relative registration keeps evidence and animation inside the same installation prefix without filesystem resolution.</summary>
+    /// <param name="model">The exact catalog model identity.</param>
+    /// <param name="executable">The required source-local executable evidence.</param>
+    /// <param name="animation">The registered source-local idle path.</param>
+    [Theory]
+    [InlineData("grn/jimmybase.grn", "Neutron2.exe", "grn/jimmyidle.grn")]
+    [InlineData("installed/game/GRN/CINDYBASE.GRN", "installed/game/Neutron2.exe", "installed/game/GRN/cindyidle.grn")]
+    [InlineData("game\\grn\\jimmybase.grn", "game/Neutron2.exe", "game/grn/jimmyidle.grn")]
+    public void SourceRegistrationRetainsItsInstallationPrefix(string model, string executable, string animation)
+    {
+        var candidate = GamClassTable.GetSourceModelIdleCandidate(model);
+        Assert.NotNull(candidate);
+        Assert.Equal(executable, candidate.ExecutablePath);
+        Assert.Equal(VerifiedExecutableLength, GamClassTable.SourceModelIdleExecutableLength);
+        var verified = GamClassTable.MatchVerifiedIdleForSourceModel(model, Convert.FromHexString(VerifiedRevision));
+        Assert.Equal(candidate, verified);
+        var binding = ModelIdleBinding.FromSourceRegistration(model, verified!);
+        Assert.Equal(animation, binding.AnimationPath);
+        Assert.Equal(candidate.Code, binding.OwnerIdentity);
+        var changed = Convert.FromHexString(VerifiedRevision);
+        changed[0] ^= 1;
+        Assert.Null(GamClassTable.MatchVerifiedIdleForSourceModel(model, changed));
+        Assert.Null(GamClassTable.MatchVerifiedIdleForSourceModel(model, []));
+    }
+
+    /// <summary>Unsafe aliases and unrelated source suffixes cannot authorize physical or cross-source idle lookup.</summary>
+    /// <param name="path">A source path that is unsafe or outside the authored membership profile.</param>
+    [Theory]
+    [InlineData("/grn/jimmybase.grn")]
+    [InlineData("C:/grn/jimmybase.grn")]
+    [InlineData("../grn/jimmybase.grn")]
+    [InlineData("game/../grn/jimmybase.grn")]
+    [InlineData("game//grn/jimmybase.grn")]
+    [InlineData("game/./grn/jimmybase.grn")]
+    [InlineData("models/jimmybase.grn")]
+    [InlineData("grn/nested/jimmybase.grn")]
+    public void SourceRegistrationRejectsUnsafeAndUnrelatedPaths(string path)
+    {
+        Assert.Null(GamClassTable.GetSourceModelIdleCandidate(path));
+        Assert.Null(GamClassTable.MatchVerifiedIdleForSourceModel(path, Convert.FromHexString(VerifiedRevision)));
+    }
+
+    /// <summary>Source-relative matching retains the same ambiguity rejection as installed-model matching.</summary>
+    [Fact]
+    public void SourceRegistrationRejectsAmbiguousCatalogRoles()
+    {
+        var one = Entry("ONE1", Registration("authored-idle.grn"));
+        var two = Entry("TWO2", Registration("authored-idle.grn"));
+        Assert.NotNull(GamClassTable.GetSourceModelIdleCandidate("game/grn/chosen.grn", [one]));
+        Assert.Null(GamClassTable.GetSourceModelIdleCandidate("game/grn/chosen.grn", [one, two]));
+        Assert.Null(GamClassTable.MatchVerifiedIdleForSourceModel("game/grn/chosen.grn",
+            Convert.FromHexString(VerifiedRevision), [one, two]));
+    }
 
     /// <summary>Exact catalog membership selects the registered IDLE without deriving a neighboring filename.</summary>
     /// <param name="model">The selected authored member.</param>

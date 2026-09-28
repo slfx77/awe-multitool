@@ -68,7 +68,11 @@ internal sealed class AseTextureStreamingStream(byte[] prefix, long length, bool
     }
 
     /// <inheritdoc />
-    protected override void Dispose(bool disposing) { if (disposing) Disposed = true; base.Dispose(disposing); }
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) Disposed = true;
+        base.Dispose(disposing);
+    }
     /// <inheritdoc />
     public override void Flush() => throw new NotSupportedException();
     /// <inheritdoc />

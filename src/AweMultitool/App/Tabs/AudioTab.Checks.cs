@@ -23,6 +23,7 @@ public sealed partial class AudioTab
         if (_checks is not { } checks) return;
         foreach (var item in group.Items)
         {
+            item.ArtworkSnapshot = checks.Snapshot;
             item.BindExportCheck(
                 () => ReferenceEquals(_checks, checks) && HasCurrentChecks &&
                     checks.Contains(group.Source, item.Reference) && checks.IsChecked(group.Source, item.Reference),

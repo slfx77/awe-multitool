@@ -92,7 +92,9 @@ internal sealed class ArchiveThumbnailProducer
                     guard.Position = 0;
                     var wave = WaveFile.Read(guard, token);
                     token.ThrowIfCancellationRequested();
-                    return new ThumbnailContent(null, mediaMetadata: new MediaFileMetadata(wave.DisplayDuration, 1, 0));
+                    var waveInput = new MediaDecoderInput(prepared.FilePath, Path.GetFileName(entry.OriginalPath), reference);
+                    return await AudioArtworkProducer.ReadPreparedAsync(waveInput,
+                        new MediaFileMetadata(wave.DisplayDuration, 1, 0), cellPixels, _cache, token).ConfigureAwait(false);
                 }
             }
             var input = new MediaDecoderInput(prepared.FilePath, Path.GetFileName(entry.OriginalPath), reference);

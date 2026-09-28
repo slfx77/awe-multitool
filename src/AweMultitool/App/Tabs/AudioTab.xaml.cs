@@ -82,6 +82,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         AutomationProperties.SetAutomationId(SoundList, "SoundList");
         SoundList.SelectionChanged += SoundList_SelectionChanged;
         AudioGallery.GroupExpansionRequested += OnGroupExpansionRequested;
+        AudioGallery.ThumbnailRequested += OnAudioThumbnailRequested;
         SearchToolbar.SearchChanged += Filter_TextChanged;
         SearchToolbar.SettingsFailed += OnViewSettingsFailed;
 
@@ -117,9 +118,10 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             "Gui.AudioTab.Sounds.Text", "Gui.AudioTab.DetailsPanelItem.Text", "Audio");
     }
 
-    /// <summary>Retires decoded and prepared audio when the window replaces its source, retaining native volume.</summary>
+    /// <summary>Retires audio and artwork when the window replaces its source, retaining native volume.</summary>
     internal void StopPlayback()
     {
+        _ = RetireAudioThumbnails();
         _selectionJob.Cancel();
         _selectedSnapshot = null;
         DetailsPane.Clear();
@@ -202,11 +204,13 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             Retire(SearchToolbar.DisposeAsync);
             Retire(_media.DisposeAsync);
             Retire(_selectionJob.DisposeAsync);
+            Retire(RetireAudioThumbnails);
             RetireSelectedAudio();
             Loaded -= OnLoaded;
             _media.Failed -= OnPlayerFailed;
             SoundList.SelectionChanged -= SoundList_SelectionChanged;
             AudioGallery.GroupExpansionRequested -= OnGroupExpansionRequested;
+            AudioGallery.ThumbnailRequested -= OnAudioThumbnailRequested;
             SearchToolbar.SearchChanged -= Filter_TextChanged;
             if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
             Detach(Workspace.Dispose);
@@ -355,6 +359,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         _catalogue = catalogue;
         var snapshot = Workflow.Workspace.Session.Current;
         if (snapshot is null || snapshot.CancellationToken != _catalogueCancellation) return;
+        _thumbnailSnapshot = snapshot;
         _checks = new AweMultitool.Core.Browsing.AudioCheckSelection(snapshot, catalogue);
         _all = catalogue.Select(source => new AudioContainerRow(source, Workflow.Window.Localization.Language.Catalog)).ToList();
         foreach (var group in _all)
@@ -375,6 +380,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     private void ResetForRootChange()
     {
         Interlocked.Increment(ref _rootGeneration);
+        _ = RetireAudioThumbnails();
         _selectionJob.Cancel();
         _export?.Cancel();
         _export?.ClearPresentation();

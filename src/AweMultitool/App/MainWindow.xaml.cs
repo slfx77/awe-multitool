@@ -96,6 +96,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         GameSetupTabContent.Bind(CreateWorkflowContext("GameSetup"));
         TexturesTabContent.ConfigureThumbnailCache(ThumbnailCache);
         ModelsTabContent.ConfigureThumbnailCache(ThumbnailCache);
+        AudioTabContent.ConfigureThumbnailCache(ThumbnailCache);
         ApplicationFrame.BindLocalization(Localization);
         AppNavigation.SelectionChanged += OnNavigationSelectionChanged;
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext((FrameworkElement)Content, Localization);

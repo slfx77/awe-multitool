@@ -1,16 +1,17 @@
 using System.Globalization;
 using AweMultitool.Core.Formats.Audio;
+using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.WinUI.Images;
 
 namespace AweMultitool;
 
-/// <summary>Supplies indexed audio facts to the shared native list and music-note tile.</summary>
-internal sealed class AudioEntryRow : ThumbnailTile
+/// <summary>Supplies indexed audio facts and optional artwork to the shared native list and gallery.</summary>
+internal sealed class AudioEntryRow : ThumbnailItem<AudioRef>
 {
     private IStringCatalog _catalog;
 
-    /// <summary>Creates a metadata-only tile without opening a file, decoder or persistent artwork cache.</summary>
+    /// <summary>Creates a retained tile without opening a file, decoder or persistent artwork cache.</summary>
     /// <param name="reference">The exact live, loose or recovered occurrence.</param>
     /// <param name="catalog">The current application display catalog.</param>
     [System.Diagnostics.CodeAnalysis.SetsRequiredMembers]
@@ -29,10 +30,11 @@ internal sealed class AudioEntryRow : ThumbnailTile
         }
     }
 
-    /// <summary>The retained occurrence used by the existing preview and export workflows.</summary>
-    internal AudioRef Reference { get; }
-    /// <summary>No artwork producer is registered for these sources, so realization performs no decoder work.</summary>
-    public override bool CanRequestThumbnail => false;
+    /// <summary>The borrowed catalog identity used to reject stale artwork requests without owning another lease.</summary>
+    internal BrowserSnapshot? ArtworkSnapshot { get; set; }
+
+    /// <summary>Requests optional artwork only for an admitted, bounded WAVE occurrence.</summary>
+    public override bool CanRequestThumbnail => AudioArtworkProducer.CanRequestThumbnail(Reference);
     /// <summary>A music note denotes absent artwork without marking the sound as a failed image.</summary>
     public override string NoArtworkGlyph => "\uE8D6";
     /// <summary>The declared duration, including explicit unknown timing and a valid zero-length sound.</summary>

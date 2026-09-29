@@ -1,5 +1,9 @@
 # Shared native antialiasing
 
+The later [programmable rendering adoption](shared-programmable-rendering-adoption.md)
+records Shared `7825bd3`, current application captures and startup/cleanup evidence.
+The original antialiasing measurements below retain their historical source pins.
+
 AWE runtime `eb8c116` adopts canonical Shared `a48c9a3`. Models, Levels,
 Files previews and native captures use the common renderer's four-sample color
 and depth when the graphics device supports them. No AWE drawing loop or shader

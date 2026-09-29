@@ -4,6 +4,59 @@ The existing ASE/Granny preview helpers and the registered Granny source readers
 use different ownership and provenance contracts. The historical preview-helper
 checks below do not validate the registered-reader change.
 
+## Retained loose and unknown-length companions — September 29, 2026
+
+Runtime `3c75f6e`, tested at `4c3449c`, removes whole encoded loose-image
+caching from the production Granny 1/2 conversion and preview resolver. The
+Shared pin remains `7825bd3`. Both the GUI model preview and CLI conversion
+already invoke these registered source readers.
+
+Each loose occurrence is captured once with Shared `SeekableInputSnapshot`.
+Identification, first-frame decoding and provenance consume that same captured
+input. Ordinary non-PNG artwork uses the existing first-frame RGBA decoder and
+PNG8 writer, preserving alpha classification. Original PNG output retains its
+original encoded bytes. Explicit inspection also retains original bytes; mixed
+inspection/conversion reuses the captured occurrence and charges its admission
+once. Decoding never reopens a physical path or changed source occurrence.
+
+Unknown-length forward-only sibling OMT inputs now use the same bounded snapshot
+instead of a whole-input array. Copying computes the complete original hash in
+the same pass. The existing 128 MiB aggregate companion admission still applies;
+`BudgetedBytes` records charged input extent, not retained RAM. Known-length
+staging and directly seekable sibling behavior are unchanged. Selected-leaf,
+decoded-pixel and inspection limits remain in force.
+
+Snapshots add bounded temporary-file I/O and live only for the reader scope.
+Snapshot and sibling cleanup are attempted independently, with failed cleanup
+retained for retry. Cancellation retires acquired inputs without taking ownership
+of the caller's source or model input. Returned pixels, original inspection bytes
+and provenance remain independent after retirement.
+
+Validation at `4c3449c / 7825bd3`:
+
+- Locked portable Release passes with 14 existing warnings and no changed-file
+  diagnostics. Windows GUI Release passes with zero warnings and errors.
+- All **103 affected cases pass**, no skips, including thirteen additional cases.
+  Virtual 16/32 MiB loose inputs allocate less than 8 MiB on the measured thread;
+  a virtual 32 MiB unknown-length sibling allocates less than 16 MiB. These are
+  focused allocation bounds, not a complete performance benchmark.
+- Checks retain exact pixels, soft alpha, original hashes and occurrences;
+  mixed inspection/conversion survives backing-byte mutation without reopening.
+  Cancellation and absent/false lengths cannot bypass admission or ownership.
+- The registered Granny reader and Shared GLB writer preserve actual texture
+  pixels and skin/mesh presence in independently reopened output.
+
+Receipts: canonical Shared `TestOutput/archive-waveform-20260914/`
+`GrannyRetainedStreamAwePortable03`, `Tests02` and `Gui01`, including actual
+built-payload hashes. Portable01 records a test-only ambiguous image import;
+Tests01 records the corrected use of legacy validation before source-unit
+lowering (102/103 passed). Production behavior and pixel expectations were not
+changed by either test correction.
+
+No application launch, private-corpus sweep, native visual comparison, publish or
+Linux/macOS execution was performed for this component. Nonlinear Granny 1
+animation semantics and remaining AWE migration/quality/release gates stay open.
+
 ## Registered Granny source readers — September 27, 2026
 
 Implementation `716063e4fa5fd4562e31f723c6b72b2a2e2652af` replaces the registered
@@ -86,7 +139,7 @@ cabinet records with duplicate filenames and different pixels. It checks exact
 record identity, selected shape/census, original canvas hashes, retired operation
 handles and continued source usability. All thirteen pass at `d51ff35`.
 
-## Current scoped validation
+## Historical September 27 validation
 
 - `GrannyCompanionStreamAweBuild04`: portable Release at **bf67a08 / f5db6e9**,
   14 existing warnings, zero errors and no changed-file diagnostic.

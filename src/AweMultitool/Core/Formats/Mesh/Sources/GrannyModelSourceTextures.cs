@@ -10,10 +10,12 @@ using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Models.Sources;
 using Slfx77.Multitool.Media.Images;
+using Slfx77.Multitool.Media.IO;
 
 namespace AweMultitool.Core.Formats.Mesh.Sources;
 
@@ -26,6 +28,8 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
     /// <summary>The maximum distinct external image occurrences retained by one model inspection.</summary>
     internal const int MaximumInspectedImages = 4096;
     private readonly Dictionary<AssetReference, byte[]> _bytes = [];
+    private readonly Dictionary<AssetReference, SeekableInputSnapshot> _looseSnapshots = [];
+    private readonly RetiredResourceDisposal _snapshotReleases = new();
     private readonly Dictionary<string, IReadOnlyList<SceneImage>> _inspections = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(AssetReference Reference, int CanvasOrdinal), SceneImage> _inspectedImages = [];
     private IReadOnlyList<CanvasRef>? _siblingCanvases;
@@ -170,15 +174,15 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
 
     /// <summary>Retains one exact source stream and records the unchanged complete-companion digest once.</summary>
     /// <remarks>The compatibility digest reads the entire sibling once with bounded working memory;
-    /// subsequent cataloging and decoding use ranges. Only unknown-length forward-only inputs need
-    /// the existing bounded whole-input fallback, whose bytes still consume the companion cache budget.</remarks>
+    /// subsequent cataloging and decoding use ranges. Unknown-length forward-only inputs consume
+    /// the existing companion budget while Shared snapshots provide bounded temporary storage.</remarks>
     private GrannySiblingTextureSource SiblingSource(ModelSourceItem item)
     {
         if (_siblingSource is not null) return _siblingSource;
         var source = GrannySiblingTextureSource.Open(item,
             checked(AseModelReadCache.MaximumCompanionBytes - (int)_retainedBytes), token);
         _siblingSource = source;
-        _retainedBytes += source.RetainedBytes;
+        _retainedBytes += source.BudgetedBytes;
         NativeStates.Add(new SceneNativeState(new(SceneElementKind.Document), "awt.granny.companion", 1,
             new JsonObject { ["path"] = item.Reference.Path, ["sourceId"] = item.Reference.SourceId,
                 ["occurrence"] = item.Reference.OccurrenceId, ["length"] = source.Length,
@@ -346,36 +350,75 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
     /// <summary>Gets the normalized virtual parent including its separator.</summary>
     private static string DirectoryName(string path) => path.LastIndexOf('/') is var index && index >= 0 ? path[..(index + 1)] : string.Empty;
 
-    /// <summary>Retains loose-image interpretation while sharing cancellable PNG encoding and alpha analysis under explicit pixel admission.</summary>
+    /// <summary>Prepares one exact loose occurrence from bounded stable storage, retaining encoded bytes only when required by inspection or PNG output.</summary>
+    /// <param name="item">The retained companion occurrence, opened at most once per resolver.</param>
+    /// <param name="stem">The existing material texture identity.</param>
+    /// <returns>Owned PNG artwork and actual pixel alpha classification.</returns>
+    /// <exception cref="NotSupportedException">The aggregate companion or decoded-pixel budget is exceeded.</exception>
+    /// <exception cref="OperationCanceledException">Source capture or image preparation is canceled.</exception>
     private ModelTexture FromLoose(ModelSourceItem item, string stem)
     {
-        var bytes = Read(item);
-        var (width, height) = DdsFile.IsDds(bytes)
-            ? DdsDimensions(bytes, item.Reference.Path)
-            : OrdinaryDimensions(bytes, token);
+        token.ThrowIfCancellationRequested();
+        if (_bytes.TryGetValue(item.Reference, out var bytes))
+        {
+            using var input = new MemoryStream(bytes, writable: false);
+            return PrepareLoose(input, item.Reference, stem, bytes);
+        }
+        var snapshot = SnapshotLoose(item);
+        snapshot.Stream.Position = 0;
+        return PrepareLoose(snapshot.Stream, item.Reference, stem);
+    }
+
+    /// <summary>Preserves root-frame RGBA, actual alpha and eight-bit non-PNG output while borrowing an already admitted source.</summary>
+    /// <param name="input">Stable complete encoded input positioned at zero, retained by the resolver.</param>
+    /// <param name="reference">Exact companion occurrence used by diagnostics and any required encoded-byte cache.</param>
+    /// <param name="stem">The existing material texture identity.</param>
+    /// <param name="originalBytes">Already retained inspection bytes, reused when the source is PNG.</param>
+    /// <returns>Owned normalized artwork with unchanged Granny appearance semantics.</returns>
+    private ModelTexture PrepareLoose(Stream input, AssetReference reference, string stem, byte[]? originalBytes = null)
+    {
+        var name = reference.Path;
+        Span<byte> header = stackalloc byte[148];
+        token.ThrowIfCancellationRequested();
+        var read = input.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
+        token.ThrowIfCancellationRequested();
+        input.Position = 0;
+        var isPng = PngExporter.IsPng(header[..read]);
+        var (width, height) = DdsFile.IsDds(header[..read])
+            ? DdsDimensions(header[..read], name)
+            : OrdinaryDimensions(input, token);
         ReservePixels(width, height);
         token.ThrowIfCancellationRequested();
-        var image = LooseImageFile.Decode(bytes, item.Reference.Path, token);
+        input.Position = 0;
+        var image = LooseImageFile.DecodeStream(input, name, token);
         token.ThrowIfCancellationRequested();
         var alpha = ImageAlphaAnalyzer.Analyze(image.Rgba, token);
-        var png = ImageWriter.IsPng(bytes) ? bytes :
+        input.Position = 0;
+        var png = isPng ? originalBytes ?? SourceFileRead.ReadRemainingBytes(input, name,
+            AseModelReadCache.MaximumCompanionBytes, cancellationToken: token) :
             PngExporter.Encode(new DecodedImage(image.Width, image.Height, image.Rgba), token);
         token.ThrowIfCancellationRequested();
+        if (isPng) _bytes.TryAdd(reference, png);
         return new ModelTexture { Name = stem, PngBytes = png, Width = image.Width, Height = image.Height,
             HasTransparency = alpha.HasTransparency, HasSoftAlpha = alpha.HasSoftAlpha };
     }
 
     /// <summary>Reads declared DDS dimensions without entering its pixel decoder.</summary>
-    private static (int Width, int Height) DdsDimensions(byte[] bytes, string name)
+    /// <param name="bytes">The complete DDS header, including any DX10 extension.</param>
+    /// <param name="name">The original source label for diagnostics.</param>
+    /// <returns>Declared top-mip dimensions used for pixel admission.</returns>
+    private static (int Width, int Height) DdsDimensions(ReadOnlySpan<byte> bytes, string name)
     {
         var info = DdsFile.ReadInfo(bytes, name);
         return (info.Width, info.Height);
     }
 
     /// <summary>Reads declared ordinary-image dimensions with source cancellation before pixel admission.</summary>
-    private static (int Width, int Height) OrdinaryDimensions(byte[] bytes, CancellationToken cancellationToken)
+    /// <param name="input">A borrowed stable encoded source positioned at zero and left open.</param>
+    /// <param name="cancellationToken">Cancels metadata identification.</param>
+    /// <returns>Declared root-frame dimensions used for pixel admission.</returns>
+    private static (int Width, int Height) OrdinaryDimensions(Stream input, CancellationToken cancellationToken)
     {
-        using var input = new MemoryStream(bytes, writable: false);
         var info = SixLabors.ImageSharp.Image.IdentifyAsync(input, cancellationToken).GetAwaiter().GetResult();
         return (info.Width, info.Height);
     }
@@ -417,30 +460,84 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
         _decodedBytes += 4L * width * height;
     }
 
-    /// <summary>Opens a companion once, retaining its original bytes, digest and complete source occurrence.</summary>
+    /// <summary>Captures an exact loose occurrence once with bounded copying and complete original provenance.</summary>
+    /// <param name="item">Borrowed source and exact occurrence; physical paths are never reopened.</param>
+    /// <returns>A resolver-owned stable stream that can also supply later encoded inspection.</returns>
+    private SeekableInputSnapshot SnapshotLoose(ModelSourceItem item)
+    {
+        if (_looseSnapshots.TryGetValue(item.Reference, out var existing)) return existing;
+        SeekableInputSnapshot? snapshot = null;
+        _snapshotReleases.Add(() => snapshot?.Dispose(), "Granny loose texture snapshot");
+        using var input = item.OpenReadAsync(token).AsTask().GetAwaiter().GetResult();
+        snapshot = SeekableInputSnapshot.Create(input,
+            checked(AseModelReadCache.MaximumCompanionBytes - (int)_retainedBytes), token);
+        _looseSnapshots.Add(item.Reference, snapshot);
+        _retainedBytes += snapshot.Length;
+        RememberLoose(item, snapshot.Length, snapshot.Sha256);
+        return snapshot;
+    }
+
+    /// <summary>Retains inspection bytes from the same captured companion, without reopening or charging a converted occurrence twice.</summary>
+    /// <param name="item">The exact source occurrence whose original encoded payload is required.</param>
+    /// <returns>Resolver-owned original bytes, also used by matching original-PNG output.</returns>
+    /// <exception cref="NotSupportedException">A newly captured occurrence exceeds the remaining companion budget.</exception>
+    /// <exception cref="OperationCanceledException">Capture or encoded-byte copying is canceled.</exception>
     private byte[] Read(ModelSourceItem item)
     {
         token.ThrowIfCancellationRequested();
         if (_bytes.TryGetValue(item.Reference, out var bytes)) return bytes;
+        if (_looseSnapshots.TryGetValue(item.Reference, out var snapshot))
+        {
+            snapshot.Stream.Position = 0;
+            bytes = SourceFileRead.ReadRemainingBytes(snapshot.Stream, item.Reference.Path,
+                checked((int)snapshot.Length), cancellationToken: token);
+            _bytes.Add(item.Reference, bytes);
+            return bytes;
+        }
         using var input = item.OpenReadAsync(token).AsTask().GetAwaiter().GetResult();
         bytes = AseModelSourceReader.ReadBytes(input, checked(AseModelReadCache.MaximumCompanionBytes - (int)_retainedBytes), token);
         _retainedBytes += bytes.Length;
         _bytes.Add(item.Reference, bytes);
-        NativeStates.Add(new SceneNativeState(new(SceneElementKind.Document), "awt.granny.companion", 1,
-            new JsonObject { ["path"] = item.Reference.Path, ["sourceId"] = item.Reference.SourceId,
-                ["occurrence"] = item.Reference.OccurrenceId, ["length"] = bytes.Length,
-                ["sha256"] = Convert.ToHexStringLower(SHA256.HashData(bytes)),
-                ["retention"] = "Original consumed companion identity and digest; image interpretation uses the existing Granny appearance rules." }.ToJsonString(),
-            new SceneSourceLocation(item.Reference.ToString(), assetReference: item.Reference)));
+        RememberLoose(item, bytes.Length, Convert.ToHexStringLower(SHA256.HashData(bytes)));
         return bytes;
     }
 
-    /// <summary>Retires the sibling stream and any prepared file after synchronous companion work ends.</summary>
+    /// <summary>Records one complete original digest without asserting image interpretation or changing the established metadata schema.</summary>
+    /// <param name="item">The exact consumed companion occurrence.</param>
+    /// <param name="length">Actual original byte count, independent of catalog metadata.</param>
+    /// <param name="sha256">Lowercase SHA-256 of precisely the bytes retained for decoding or inspection.</param>
+    private void RememberLoose(ModelSourceItem item, long length, string sha256)
+    {
+        NativeStates.Add(new SceneNativeState(new(SceneElementKind.Document), "awt.granny.companion", 1,
+            new JsonObject { ["path"] = item.Reference.Path, ["sourceId"] = item.Reference.SourceId,
+                ["occurrence"] = item.Reference.OccurrenceId, ["length"] = length,
+                ["sha256"] = sha256,
+                ["retention"] = "Original consumed companion identity and digest; image interpretation uses the existing Granny appearance rules." }.ToJsonString(),
+            new SceneSourceLocation(item.Reference.ToString(), assetReference: item.Reference)));
+    }
+
+    /// <summary>Retires loose snapshots and the sibling independently, retaining failed cleanup for a later attempt.</summary>
     /// <remarks>Owned output, native provenance and diagnostics remain available after retirement.</remarks>
     public void Dispose()
     {
         _disposed = true;
-        _siblingSource?.Dispose();
+        Exception? failure = null;
+        try
+        {
+            _snapshotReleases.Dispose();
+            _looseSnapshots.Clear();
+        }
+        catch (Exception snapshotFailure) { failure = snapshotFailure; }
+        try
+        {
+            _siblingSource?.Dispose();
+            _siblingSource = null;
+        }
+        catch (Exception siblingFailure)
+        {
+            failure = failure is null ? siblingFailure : new AggregateException(failure, siblingFailure);
+        }
+        if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
     }
 
     /// <summary>Retires owned input on failed admission, hashing, decoding or cancellation without hiding cleanup failures.</summary>

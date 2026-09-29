@@ -124,16 +124,18 @@ public sealed class GrannyStreamedCompanionTests
 
     /// <summary>Cancellation during initial copying or fingerprinting retires the opened sibling before it can publish provenance.</summary>
     /// <param name="seekable">Whether cancellation occurs in direct source hashing or nonseekable staging.</param>
+    /// <param name="unknownLength">Whether a forward-only source must discover its extent during snapshot capture.</param>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task CanceledAdmissionRetiresInputWithoutProvenance(bool seekable)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task CanceledAdmissionRetiresInputWithoutProvenance(bool seekable, bool unknownLength)
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         using var canvas = new OmtThumbnailFixture();
         var bytes = await ContainerAsync(("artwork", canvas.Payload));
         await using var source = new GrannyStreamedCompanionFixture(bytes, seekable,
-            beforeFirstRead: cancellation.Cancel);
+            beforeFirstRead: cancellation.Cancel, unknownLength: unknownLength);
         using var input = new MemoryStream();
         await using var cache = new AseModelReadCache();
         using var textures = new GrannyModelSourceTextures(new ModelReadContext(source.Model, input, cache), false, cancellation.Token);
@@ -185,27 +187,62 @@ public sealed class GrannyStreamedCompanionTests
         Assert.Contains(textures.Diagnostics, diagnostic => diagnostic.Code == "awt.granny.companion-fallback");
     }
 
-    /// <summary>An unknown forward-only extent keeps the bounded compatibility fallback and still opens its occurrence only once.</summary>
-    [Fact]
-    public async Task UnknownLengthNonseekableSiblingKeepsBoundedCompatibilityFallback()
+    /// <summary>An unknown forward-only extent is staged with bounded allocation and opens its occurrence only once.</summary>
+    /// <param name="directoryOffset">An optional directory offset beyond virtual padding, or zero for the ordinary small container.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(32 * 1024 * 1024)]
+    public async Task UnknownLengthNonseekableSiblingStreamsWithBoundedAllocation(int directoryOffset)
     {
         var token = TestContext.Current.CancellationToken;
         using var canvas = new OmtThumbnailFixture();
         var bytes = await ContainerAsync(("artwork", canvas.Payload));
-        await using var source = new GrannyStreamedCompanionFixture(bytes, seekable: false, unknownLength: true);
+        await using var source = new GrannyStreamedCompanionFixture(bytes, seekable: false, unknownLength: true,
+            relocatedDirectory: directoryOffset == 0 ? null : directoryOffset);
+        var expectedHash = source.ComputeSha256(token);
         using var input = new MemoryStream();
         await using var cache = new AseModelReadCache();
         using var textures = new GrannyModelSourceTextures(new ModelReadContext(source.Model, input, cache), false, token);
 
+        var before = GC.GetAllocatedBytesForCurrentThread();
         var image = Assert.Single(textures.Inspect("artwork.bmp"));
         Assert.NotNull(textures.Resolve("artwork.bmp"));
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(allocated < 16L * 1024 * 1024, $"The unknown-length sibling allocated {allocated:N0} bytes.");
         Assert.Equal(canvas.Payload, image.Source!.Original!.CopyContent());
         Assert.Equal(1, source.OpenCount);
         Assert.Equal(1, source.OpenedStream!.Disposals);
         Assert.False(source.Disposed);
         using var provenance = JsonDocument.Parse(Assert.Single(textures.NativeStates).PayloadJson);
-        Assert.Equal(bytes.Length, provenance.RootElement.GetProperty("length").GetInt64());
-        Assert.Equal(source.ComputeSha256(token), provenance.RootElement.GetProperty("sha256").GetString());
+        Assert.Equal(source.OpenedStream.BytesRead, provenance.RootElement.GetProperty("length").GetInt64());
+        Assert.Equal(expectedHash, provenance.RootElement.GetProperty("sha256").GetString());
+    }
+
+    /// <summary>Snapshot staging keeps the existing encoded admission limit and retires both its cursor and borrowed input.</summary>
+    [Fact]
+    public async Task UnknownLengthAdmissionLimitAndRetirementRemainExplicit()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var canvas = new OmtThumbnailFixture();
+        var bytes = await ContainerAsync(("artwork", canvas.Payload));
+        await using var source = new GrannyStreamedCompanionFixture(bytes, seekable: false, unknownLength: true);
+        var item = new ModelSourceItem(source, source.Sibling);
+
+        Assert.Throws<NotSupportedException>(() => GrannySiblingTextureSource.Open(item, bytes.Length - 1, token));
+        Assert.Equal(1, source.OpenedStream!.Disposals);
+        using var prepared = GrannySiblingTextureSource.Open(item, bytes.Length, token);
+        var cursor = prepared.Rewind();
+        Assert.True(cursor.CanRead);
+        Assert.True(cursor.CanSeek);
+        Assert.Equal(bytes.Length, prepared.BudgetedBytes);
+        Assert.Equal(bytes.Length, prepared.Length);
+        Assert.Equal(source.ComputeSha256(token), prepared.Sha256);
+        Assert.Equal(1, source.OpenedStream.Disposals);
+
+        prepared.Dispose();
+        Assert.False(cursor.CanRead);
+        Assert.Throws<ObjectDisposedException>(() => prepared.Rewind());
+        Assert.False(source.Disposed);
     }
 
     /// <summary>Uses the independent OMT fixture writer to retain distinct original directory ordinals and identifiers.</summary>

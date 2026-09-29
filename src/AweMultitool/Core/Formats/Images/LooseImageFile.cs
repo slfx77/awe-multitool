@@ -71,13 +71,13 @@ public static class LooseImageFile
     }
 
     /// <summary>Retains DDS interpretation while ordinary pixels come from the shared first-frame decoder.</summary>
-    /// <param name="input">A readable seekable input owned by the enclosing decode call, positioned at its first byte.</param>
+    /// <param name="input">A borrowed readable seekable input positioned at its first byte and left open.</param>
     /// <param name="name">The source label used only for DDS diagnostics.</param>
     /// <param name="token">Cancels sniffing, decoding and return of obsolete pixels.</param>
     /// <returns>Full-resolution pixels without a second copy of the shared decoder's owned array.</returns>
     /// <remarks>The managed RGBA representation bounds admission. Workflow-specific preview or thumbnail
     /// limits remain at their callers; conversion does not inherit thumbnail dimensions.</remarks>
-    private static CanvasImage DecodeStream(Stream input, string name, CancellationToken token)
+    internal static CanvasImage DecodeStream(Stream input, string name, CancellationToken token)
     {
         Span<byte> magic = stackalloc byte[4];
         token.ThrowIfCancellationRequested();

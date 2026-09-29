@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
+using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Models.Sources;
 using Slfx77.Multitool.Core.Playback;
 
@@ -8,12 +9,13 @@ namespace AweMultitool.Core.Formats.Mesh.Sources;
 
 /// <summary>Owns one seekable view of an exact sibling occurrence for the synchronous Granny reader.</summary>
 /// <remarks>Seekable inputs stay on their retained source. Known-length forward-only inputs use Shared's
-/// bounded temporary-file preparation. Unknown-length forward-only inputs retain the previous bounded
-/// memory fallback. The complete original digest still requires one full streaming pass.</remarks>
+/// bounded temporary-file preparation. Unknown-length forward-only inputs use a bounded Shared snapshot.
+/// The complete original digest still requires one full streaming pass.</remarks>
 internal sealed class GrannySiblingTextureSource : IDisposable
 {
     private Stream? _stream;
     private PreparedMediaFile? _prepared;
+    private SeekableInputSnapshot? _snapshot;
     private long _origin;
 
     /// <summary>The original payload extent, excluding a borrowed stream's incoming prefix.</summary>
@@ -22,8 +24,8 @@ internal sealed class GrannySiblingTextureSource : IDisposable
     /// <summary>The complete original sibling SHA-256 retained by the existing companion metadata schema.</summary>
     internal string Sha256 { get; private set; } = string.Empty;
 
-    /// <summary>Whole-input bytes retained only by the unknown-length forward-only compatibility fallback.</summary>
-    internal int RetainedBytes { get; private set; }
+    /// <summary>The unknown-length input extent charged against companion admission, without retaining it in memory.</summary>
+    internal int BudgetedBytes { get; private set; }
 
     /// <summary>Acquires one occurrence, prepares seeking when needed, and hashes all original bytes without a container array.</summary>
     /// <param name="item">The exact occurrence whose source remains retained by the caller.</param>
@@ -55,11 +57,11 @@ internal sealed class GrannySiblingTextureSource : IDisposable
                 }
                 else
                 {
-                    var bytes = AseModelSourceReader.ReadBytes(input, maximumFallbackBytes, cancellationToken);
+                    owner._snapshot = SeekableInputSnapshot.Create(input, maximumFallbackBytes, cancellationToken);
                     input.Dispose();
                     owner._stream = null;
-                    owner._stream = new MemoryStream(bytes, writable: false);
-                    owner.RetainedBytes = bytes.Length;
+                    owner._stream = owner._snapshot.Stream;
+                    owner.BudgetedBytes = checked((int)owner._snapshot.Length);
                 }
             }
             var stream = owner._stream;
@@ -68,7 +70,8 @@ internal sealed class GrannySiblingTextureSource : IDisposable
             owner.Length = stream.Length - owner._origin;
             if (owner._origin < 0 || owner.Length < 0)
                 throw new InvalidDataException("The sibling source position is outside its payload.");
-            owner.Sha256 = Convert.ToHexStringLower(SHA256.HashDataAsync(stream, cancellationToken).AsTask().GetAwaiter().GetResult());
+            owner.Sha256 = owner._snapshot?.Sha256 ??
+                Convert.ToHexStringLower(SHA256.HashDataAsync(stream, cancellationToken).AsTask().GetAwaiter().GetResult());
             stream.Position = owner._origin;
             cancellationToken.ThrowIfCancellationRequested();
             return owner;
@@ -91,7 +94,7 @@ internal sealed class GrannySiblingTextureSource : IDisposable
         return _stream;
     }
 
-    /// <summary>Closes the retained cursor and retires prepared storage, attempting both even if one fails.</summary>
+    /// <summary>Closes the retained cursor and retires prepared storage, attempting each owner even if another fails.</summary>
     /// <remarks>Successfully retired owners are cleared; a failed cleanup can be retried by the outer reader scope.</remarks>
     public void Dispose()
     {
@@ -110,6 +113,15 @@ internal sealed class GrannySiblingTextureSource : IDisposable
         catch (Exception cleanupFailure)
         {
             failure = failure is null ? cleanupFailure : new AggregateException(failure, cleanupFailure);
+        }
+        try
+        {
+            _snapshot?.Dispose();
+            _snapshot = null;
+        }
+        catch (Exception snapshotFailure)
+        {
+            failure = failure is null ? snapshotFailure : new AggregateException(failure, snapshotFailure);
         }
         if (failure is not null) ExceptionDispatchInfo.Capture(failure).Throw();
     }

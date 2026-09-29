@@ -4,7 +4,7 @@ using System.Text.Json;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Tests.Core.Operations;
-using SharpGLTF.Schema2;
+using ModelRoot = SharpGLTF.Schema2.ModelRoot;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Tga;
 using SixLabors.ImageSharp.PixelFormats;

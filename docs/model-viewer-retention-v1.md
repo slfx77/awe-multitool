@@ -1,5 +1,31 @@
 # Retained viewer activity and payload ownership
 
+## Source replacement and native failure handling
+
+AWE `c6fe736`, using unchanged Shared pin `a48c9a3`, invalidates folder-backed
+Models catalogs as soon as Explore publishes a replacement source. This also
+applies while Models is hidden or the replacement is an archive. Catalog status,
+pending scans, checks, thumbnails and prepared/native/browser previews retire
+through their existing owners. Independent direct-file models and already-admitted
+export jobs keep their separate lifetimes.
+
+Models and Levels now enter browser compatibility only after an explicit native
+capability refusal. A failed native execution or delayed presentation failure is
+reported against its original source/request; it does not trigger serialization
+and adoption in another backend. The presenter exposes legacy admission refusal
+through the same reason property already used by normalized scenes.
+
+The exact committed application passes locked Windows Release with zero warnings
+and errors (`PreviewRetirementAweGuiBuild01` in canonical Shared's ignored receipts).
+The focused folder-to-archive interaction remains pending: `PreviewRetirementAweGui01`
+timed out at the unchanged 4 GiB admission check before launching an application.
+There is no existing
+legacy failure-injection route, so no runtime coverage of that branch is claimed.
+These changes do not complete browser retirement, broader portrait coverage or
+the application's lifecycle and release gates.
+
+## Earlier retention checkpoint
+
 This increment follows native-preparation checkpoint `78e6805`. It corrects the
 retained fallback used by Models and Levels while richer native rendering and
 capture parity remain unfinished.

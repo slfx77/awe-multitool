@@ -183,7 +183,7 @@ public sealed class GrannyModelSourceTextureStreamingTests
         Assert.True(input.CanRead);
         AssertInput(source, art.Reference, length);
         var scene = result.Document;
-        SceneValidation.Validate(scene, token);
+        SceneValidation.ValidateStructure(scene, token);
         AssertIdentity(scene.NativeStates, art.Reference, bytes, length);
         Assert.Equal(SceneAlphaMode.Blend, Assert.Single(scene.Materials).AlphaMode);
         Assert.NotNull(scene.Materials[0].Texture);

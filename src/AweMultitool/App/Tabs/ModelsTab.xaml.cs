@@ -126,7 +126,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private bool _selectingModelSource;
     private Task? _disposeTask;
     private bool _presentationActive = true;
-    private Func<LegacyModelDocument, BrowserSnapshot?, long, Exception, Task>? _nativeFailureFallback;
+    private Action<LegacyModelDocument, BrowserSnapshot?, long, Exception>? _nativeFailureReporter;
     private Func<Task>? _resumeBrowserPreview;
     private long _browserFallbackSerial;
     private bool _browserFallbackLoading;
@@ -177,6 +177,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         ModelViewer.BindWindowServices(context.Window);
         _workflowContext = context;
+        context.Workspace.Changed += OnSourceChanged;
         ModelTypeFilters.Initialize(_modelTypes, context.Window.Localization, "Models.Filter.Types");
         ThumbnailCacheActions.Failed += OnThumbnailCacheFailed;
         if (_thumbnailCache is { } cache)
@@ -360,6 +361,24 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
     }
 
+    /// <summary>Revokes a replaced folder catalog immediately, even when Models is hidden or the new source is an archive.</summary>
+    /// <param name="sender">The existing window workspace.</param><param name="args">Its source-publication notification.</param>
+    /// <remarks>Independent direct-file catalogs and already-admitted export jobs retain their own lifetimes.
+    /// The existing folder binding remains responsible for loading a newly visible folder.</remarks>
+    private void OnSourceChanged(object? sender, EventArgs args)
+    {
+        if (_disposed || !_modelSourceCancellation.CanBeCanceled ||
+            _modelSourceCancellation == Workflow.Workspace.Session.Current?.CancellationToken) return;
+        _catalogStatusRequest = new object();
+        _catalogStatus = null;
+        _modelSourceCancellation = default;
+        _scanJob.Cancel();
+        var selecting = _selectingModelSource;
+        _selectingModelSource = true;
+        try { ObserveDeferredPreview(TrackPreview(_ => ResetCatalogue()), null); }
+        finally { _selectingModelSource = selecting; }
+    }
+
     /// <summary>Publishes shutdown before callbacks can reenter and drains conversion while the window remains mounted.</summary>
     /// <returns>The same complete retirement for repeated or reentrant calls.</returns>
     public ValueTask DisposeAsync()
@@ -420,6 +439,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         SearchToolbar.SettingsFailed -= ModelViewSettingsFailed;
         ThumbnailCacheActions.Failed -= OnThumbnailCacheFailed;
         if (_thumbnailLanguage is not null) _thumbnailLanguage.Changed -= ModelThumbnailLanguageChanged;
+        if (_workflowContext is not null) _workflowContext.Workspace.Changed -= OnSourceChanged;
         var thumbnailRetirement = RetireModelThumbnails();
         if (_nativePresenter is not null) _nativePresenter.PresentationFailed -= OnNativePresentationFailed;
         if (_nativePresenter is not null) _nativePresenter.SharedPresentationFailed -= OnSharedNativePresentationFailed;
@@ -584,6 +604,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             _catalogStatusRequest = request;
             status = Workflow.CaptureStatus(() => !_disposed && ReferenceEquals(_catalogStatusRequest, request));
             _catalogStatus = status;
+            _modelSourceCancellation = default;
             await ResetCatalogue();
             return entry;
         }, current =>
@@ -715,7 +736,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         _lastPreparation = null;
         _lastDetailsRequest = null;
         _lastDocument = null;
-        _nativeFailureFallback = null;
+        _nativeFailureReporter = null;
         _resumeBrowserPreview = null;
         ++_browserFallbackSerial;
         _browserFallbackLoading = false;
@@ -1342,7 +1363,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <returns>The complete presentation operation, including source-lease release.</returns>
     private Task ShowSelectedAsync(bool propagateFailure = false, bool preserveCamera = false)
     {
-        return TrackPreview(completion => ShowSelectedCoreAsync(propagateFailure, preserveCamera, completion));
+        return TrackPreview(_ => ShowSelectedCoreAsync(propagateFailure, preserveCamera));
     }
 
     /// <summary>Publishes lifetime ownership before invoking preview callbacks that may synchronously raise further events.</summary>
@@ -1358,7 +1379,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
     /// <summary>Transfers the original terminal state after the tracked work and all of its source ownership finish.</summary>
     /// <param name="start">The work factory, invoked only after tracking is published.</param>
-    /// <param name="completion">The published task used by shutdown and dependent fallback.</param>
+    /// <param name="completion">The published task used by shutdown and dependent preview work.</param>
     /// <returns>Completion of task-state transfer and pending-set removal.</returns>
     private async Task CompletePreviewAsync(Func<Task, Task> start, TaskCompletionSource completion)
     {
@@ -1414,22 +1435,25 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Transfers one exact presenter failure to the current selection's tracked fallback callback.</summary>
+    /// <summary>Reports one exact presenter failure through the current selection's captured authority without changing renderers.</summary>
     /// <param name="document">Original prepared model.</param><param name="snapshot">Original retained source.</param>
     /// <param name="request">Exact shared native request.</param><param name="failure">Observed presentation failure.</param>
     private void OnNativePresentationFailed(LegacyModelDocument document, BrowserSnapshot? snapshot, long request, Exception failure)
     {
-        if (_disposed || _nativeFailureFallback is not { } fallback) return;
+        if (_disposed || _nativeFailureReporter is not { } report) return;
         var owner = Volatile.Read(ref _previewCts);
-        ObserveDeferredPreview(TrackPreview(_ => fallback(document, snapshot, request, failure)), owner);
+        ObserveDeferredPreview(TrackPreview(_ =>
+        {
+            report(document, snapshot, request, failure);
+            return Task.CompletedTask;
+        }), owner);
     }
 
     /// <summary>Prepares one current selection for native admission, deactivating the hidden browser and retaining its exact Explore snapshot through fallback.</summary>
     /// <param name="propagateFailure">Whether invalid or unreadable fixture data must fail developer-route startup after resetting preview output.</param>
     /// <param name="preserveCamera">Whether this request recomposes an already presented model's animation or collision options.</param>
-    /// <param name="completion">This selection's complete tracked lifetime, awaited by any delayed native failure fallback.</param>
     /// <returns>Preparation and current-request publication, including the retained source lifetime.</returns>
-    private async Task ShowSelectedCoreAsync(bool propagateFailure, bool preserveCamera, Task completion)
+    private async Task ShowSelectedCoreAsync(bool propagateFailure, bool preserveCamera)
     {
         if (_disposed) return;
         RetireSourceChecks();
@@ -1583,9 +1607,11 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             }
 
             ModelViewer.CaptureOptions = captureOptions;
+            if (_nativePresenter is null && (result.SharedScene is not null || result.Document is not null))
+                throw new InvalidDataException("The native model renderer is unavailable.");
             if (result.SharedScene is { } importedScene && _nativePresenter is not null)
             {
-                _nativeFailureFallback = null;
+                _nativeFailureReporter = null;
                 NativeModelHost.Visibility = Visibility.Visible;
                 ModelViewer.Visibility = Visibility.Collapsed;
                 await ModelViewer.SetPresentationActiveAsync(false);
@@ -1615,43 +1641,32 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             if (_nativePresenter is not null && result.Document is { } nativeDocument)
             {
                 var snapshot = sourceLease?.Snapshot;
-                _nativeFailureFallback = (failedDocument, failedSource, request, failure) =>
-                    HandleNativeFailureAsync(result, entry, path, cts, snapshot, completion,
+                _nativeFailureReporter = (failedDocument, failedSource, request, failure) =>
+                    ReportNativeFailure(result, entry, cts, snapshot,
                         failedDocument, failedSource, request, failure, status, token);
                 NativeModelHost.Visibility = Visibility.Visible;
                 ModelViewer.Visibility = Visibility.Collapsed;
                 await ModelViewer.SetPresentationActiveAsync(false);
                 if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
-                try
-                {
-                    if (await _nativePresenter.TryShowAsync(nativeDocument, snapshot,
-                            preserveCamera: retainedCamera is not null, eyeHeight: null, retainedCamera,
-                            new NativeCaptureCommand(captureSource, captureOptions), token))
-                    {
-                        token.ThrowIfCancellationRequested();
-                        if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
-                        RememberPresentedCamera(entry, sourceSnapshot, native: true);
-                        await ModelViewer.ClearAsync();
-                        if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
-                        _nativePresenter.SetPresentationActive(_presentationActive && Visibility == Visibility.Visible);
-                        status.SetStatusResource("NativeModels.Loaded", entry.DisplayName);
-                        return;
-                    }
-                }
-                catch (OperationCanceledException) { throw; }
-                catch (Exception exception) when (!token.IsCancellationRequested &&
-                                                  ReferenceEquals(Volatile.Read(ref _previewCts), cts))
-                {
-                    _parityTrace?.Record("native-fallback", new { failure = exception.ToString() });
-                    // Cleanup failure is observable and must not be hidden by starting another backend.
-                    await _nativePresenter.ClearAsync();
-                }
+                var adopted = await _nativePresenter.TryShowAsync(nativeDocument, snapshot,
+                    preserveCamera: retainedCamera is not null, eyeHeight: null, retainedCamera,
+                    new NativeCaptureCommand(captureSource, captureOptions), token);
                 token.ThrowIfCancellationRequested();
                 if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
-                NativeModelHost.Visibility = Visibility.Collapsed;
-                ModelViewer.Visibility = Visibility.Visible;
+                if (adopted)
+                {
+                    RememberPresentedCamera(entry, sourceSnapshot, native: true);
+                    await ModelViewer.ClearAsync();
+                    if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
+                    _nativePresenter.SetPresentationActive(_presentationActive && Visibility == Visibility.Visible);
+                    status.SetStatusResource("NativeModels.Loaded", entry.DisplayName);
+                    return;
+                }
+                if (_nativePresenter.ImportedUnsupportedReason is not { } unsupported)
+                    throw new InvalidDataException("The native renderer could not prepare the model. See diagnostics for the native failure.");
+                _parityTrace?.Record("native-fallback", new { reason = unsupported, source = "legacy-model-admission" });
             }
-            _nativeFailureFallback = null;
+            _nativeFailureReporter = null;
             await ShowPreparedBrowserAsync(result, entry, path, cts, sourceLease?.Snapshot, propagateFailure, status, token, browserCameraRevision);
         }
         catch (OperationCanceledException exception)
@@ -1673,7 +1688,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
             ModelViewer.SetLoading(false);
             ResetPresentedCamera();
-            _nativeFailureFallback = null;
+            _nativeFailureReporter = null;
             _resumeBrowserPreview = null;
             NativeModelHost.Visibility = Visibility.Collapsed;
             ModelViewer.Visibility = Visibility.Visible;
@@ -1716,33 +1731,24 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ReferenceEquals(_lastPreparation, result) && ReferenceEquals(SelectedRow, entry) &&
         (snapshot is null || (_folder?.IsCurrent(snapshot) == true && snapshot.CancellationToken == _modelSourceCancellation));
 
-    /// <summary>Retains the failed source while draining initial adoption and retiring native ownership before fallback.</summary>
+    /// <summary>Reports an exact current legacy presentation failure without retiring its owner or starting another backend.</summary>
     /// <param name="result">Already prepared model, reused without parsing.</param><param name="entry">Original selected row.</param>
-    /// <param name="path">Original selected model/clip path.</param><param name="cts">Original selection owner.</param>
+    /// <param name="cts">Original selection owner.</param>
     /// <param name="token">Original linked selection/source token.</param><param name="snapshot">Original source snapshot.</param>
-    /// <param name="initialCompletion">Complete initial adoption task, including its lease release.</param>
     /// <param name="failedDocument">Document reported by the native presenter.</param><param name="failedSource">Reported source.</param>
     /// <param name="request">Reported exact native request.</param><param name="failure">Observed native failure.</param>
-    /// <returns>Full fallback or deferred-inactive completion, including release of its fresh source lease.</returns>
-    /// <param name="status">The original preview status authority retained through native fallback and inactive deferral.</param>
-    private async Task HandleNativeFailureAsync(ModelPreviewPreparation result, ModelEntry entry, string path,
-        CancellationTokenSource cts, BrowserSnapshot? snapshot, Task initialCompletion,
+    /// <param name="status">The original preview status authority retained through this native request.</param>
+    private void ReportNativeFailure(ModelPreviewPreparation result, ModelEntry entry,
+        CancellationTokenSource cts, BrowserSnapshot? snapshot,
         LegacyModelDocument failedDocument, BrowserSnapshot? failedSource, long request, Exception failure,
         IWindowWorkflowServices status, CancellationToken token)
     {
         if (!IsCurrentPreparation(result, entry, cts, snapshot, token) ||
             !ReferenceEquals(result.Document, failedDocument) || !ReferenceEquals(snapshot, failedSource) ||
             _nativePresenter?.IsCurrent(failedDocument, snapshot, request) != true) return;
-        await using var lease = snapshot?.AcquireLease();
-        try { await initialCompletion; }
-        catch (Exception) { return; } // Initial failure already belongs to the existing selection diagnostic boundary.
-        if (!IsCurrentPreparation(result, entry, cts, snapshot, token) ||
-            _nativePresenter?.IsCurrent(failedDocument, snapshot, request) != true) return;
-        _nativeFailureFallback = null;
+        _nativeFailureReporter = null;
         WritePreviewDiagnostic(failure);
-        await _nativePresenter.ClearAsync();
-        if (!IsCurrentPreparation(result, entry, cts, snapshot, token)) return;
-        await ShowPreparedBrowserAsync(result, entry, path, cts, snapshot, propagateFailure: false, status, token);
+        status.ReportFailure(nameof(ModelsTab), failure);
     }
 
     /// <summary>Reacquires the exact still-current source when an inactive pane later resumes its prepared fallback.</summary>

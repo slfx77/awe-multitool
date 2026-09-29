@@ -30,7 +30,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     internal event Action<LegacyModelDocument, BrowserSnapshot?, long, Exception>? PresentationFailed;
     /// <summary>Reports a failed prepared or imported shared scene with its exact retained identity.</summary>
     internal event Action<ModelDocument, BrowserSnapshot?, long, Exception>? SharedPresentationFailed;
-    /// <summary>Gets the explicit capability reason when the most recent shared scene was not admitted.</summary>
+    /// <summary>Gets the explicit capability reason when the most recent prepared or imported scene was not admitted.</summary>
     internal string? ImportedUnsupportedReason { get; private set; }
 
     /// <summary>Creates the shared presenter around the pane's retained native controls and borrowed window services.</summary>
@@ -203,8 +203,10 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         NativeCaptureCommand? captureCommand, MapCoordinateSpace? mapCoordinates, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
+        cancellationToken.ThrowIfCancellationRequested();
         _inspectionComposition = null;
         _inspectionLifetime = cancellationToken;
+        ImportedUnsupportedReason = null;
         return _presenter.TryShowAsync(async token =>
         {
             var admitted = await Task.Run(() =>
@@ -214,6 +216,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
                 return (Accepted: accepted, Scene: scene, Reason: reason, Bounds: bounds);
             }, token);
             token.ThrowIfCancellationRequested();
+            if (!admitted.Accepted) ImportedUnsupportedReason = admitted.Reason;
             _trace?.Record("admission", new
             {
                 profile = NativeModelPreviewAdmission.Profile, admitted.Accepted, admitted.Reason,

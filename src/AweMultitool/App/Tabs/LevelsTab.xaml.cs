@@ -68,7 +68,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     private NativeSceneCameraState? _recompositionCamera;
     private bool _selectingLevel;
     private bool _presentationActive = true;
-    private Func<object, BrowserSnapshot?, long, Exception, Task>? _nativeFailureFallback;
+    private Func<object, BrowserSnapshot?, long, Exception, Task>? _nativeFailureHandler;
     private Func<Task>? _resumeBrowserPreview;
     private long _browserLoadSerial;
     private bool _browserLoading;
@@ -265,7 +265,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     private void CancelPreview()
     {
         var previous = Interlocked.Exchange(ref _previewCts, null);
-        _nativeFailureFallback = null;
+        _nativeFailureHandler = null;
         _resumeBrowserPreview = null;
         _presentedEntry = null;
         _recompositionCamera = null;
@@ -393,7 +393,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Registers complete work before invoking callbacks that can yield or admit a replacement.</summary>
-    /// <param name="start">The source-owned operation, supplied with its published completion for dependent fallback.</param>
+    /// <param name="start">The source-owned operation, supplied with its published completion for delayed failure reporting.</param>
     /// <returns>The original terminal outcome after its source leases have retired.</returns>
     private Task TrackPreview(Func<Task, Task> start)
     {
@@ -688,7 +688,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <summary>Composes exact source-owned geometry and independent animation timing before viewer admission; GLB creation is deferred.</summary>
     /// <param name="preserveCamera">Whether this is a layer/story recomposition.</param>
     /// <param name="propagateFailure">Whether invalid fixture input must fail startup.</param>
-    /// <param name="completion">This operation's lifetime, awaited by late native failure fallback.</param>
+    /// <param name="completion">This operation's lifetime, awaited before reporting a late native failure.</param>
     /// <returns>Completion after the selected viewer has adopted the prepared data.</returns>
     private async Task ShowSelectedCoreAsync(bool preserveCamera, bool propagateFailure, Task completion)
     {
@@ -710,7 +710,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         var token = cts.Token;
         var previous = Interlocked.Exchange(ref _previewCts, cts);
         var status = CapturePreviewStatus(cts);
-        _nativeFailureFallback = null;
+        _nativeFailureHandler = null;
         _resumeBrowserPreview = null;
         ++_browserLoadSerial;
         _browserLoading = false;
@@ -746,8 +746,8 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
             ModelViewer.CaptureOptions = captureOptions;
             if (_nativePresenter is not null)
             {
-                _nativeFailureFallback = (document, failedSource, request, failure) =>
-                    HandleNativeFailureAsync(document, failedSource, request, failure, preparation, result,
+                _nativeFailureHandler = (document, failedSource, request, failure) =>
+                    HandleNativeFailureAsync(document, failedSource, request, failure, preparation,
                         entry, cts, snapshot, status, completion, token);
                 NativeLevelHost.Visibility = Visibility.Visible;
                 ModelViewer.Visibility = Visibility.Collapsed;
@@ -771,10 +771,14 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
                     return;
                 }
                 if (!IsCurrent(entry, cts, snapshot, token)) return;
-                _nativeFailureFallback = null;
-                if (preparation.SharedScene is not null && _nativePresenter.ImportedUnsupportedReason is null)
-                    throw new InvalidDataException("The native renderer could not prepare the shared model. See diagnostics for the native failure.");
+                _nativeFailureHandler = null;
+                if (_nativePresenter.ImportedUnsupportedReason is null)
+                    throw new InvalidDataException("The native renderer could not prepare the model. See diagnostics for the native failure.");
                 await _nativePresenter.ClearAsync();
+            }
+            else
+            {
+                throw new NotSupportedException("The native renderer is unavailable for this level preview.");
             }
             if (!IsCurrent(entry, cts, snapshot, token)) return;
             await ShowBrowserPreparedAsync(preparation, result, entry, cts, snapshot, status,
@@ -785,7 +789,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         {
             if (IsCurrent(entry, cts, snapshot, token))
             {
-                _nativeFailureFallback = null;
+                _nativeFailureHandler = null;
                 if (_nativePresenter is not null) await _nativePresenter.ClearAsync();
                 if (IsCurrent(entry, cts, snapshot, token))
                 {
@@ -807,26 +811,26 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         !_disposed && !token.IsCancellationRequested && ReferenceEquals(SelectedLevel, entry) &&
         ReferenceEquals(Volatile.Read(ref _previewCts), owner) && _folder?.IsCurrent(snapshot) == true;
 
-    /// <summary>Forwards one current native failure into tracked application-specific fallback.</summary>
+    /// <summary>Observes one current native failure without changing the selected rendering backend.</summary>
     /// <param name="document">The adopted model identity.</param><param name="snapshot">Its source.</param>
     /// <param name="request">The failed native request.</param><param name="failure">The renderer failure.</param>
     private void OnNativePresentationFailed(object document, BrowserSnapshot? snapshot, long request, Exception failure)
     {
-        if (_disposed || _nativeFailureFallback is not { } fallback) return;
+        if (_disposed || _nativeFailureHandler is not { } handler) return;
         var status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
-        ObserveDeferred(TrackPreview(_ => fallback(document, snapshot, request, failure)), status);
+        ObserveDeferred(TrackPreview(_ => handler(document, snapshot, request, failure)), status);
     }
 
-    /// <summary>Drains failed native adoption before reporting it; only the retained legacy path uses resource-failure fallback.</summary>
+    /// <summary>Waits for adoption to settle before reporting a still-current native failure; unsupported admission alone permits browser compatibility.</summary>
     /// <param name="document">The failed model identity.</param><param name="failedSource">The failed source identity.</param>
     /// <param name="request">The exact native request.</param><param name="failure">The original diagnostic.</param>
     /// <param name="preparation">The existing prepared data; geometry is not decoded again.</param>
-    /// <param name="result">The original assembly statistics and warnings.</param><param name="entry">The original row.</param>
+    /// <param name="entry">The original row.</param>
     /// <param name="owner">The original selection owner.</param><param name="snapshot">The original source.</param>
     /// <param name="status">The captured publisher.</param><param name="initialCompletion">The initial tracked adoption.</param>
-    /// <param name="token">The selection lifetime.</param><returns>The observed fallback and source cleanup.</returns>
+    /// <param name="token">The selection lifetime.</param><returns>Completion after current-request reporting and source cleanup.</returns>
     private async Task HandleNativeFailureAsync(object document, BrowserSnapshot? failedSource, long request,
-        Exception failure, ModelPreviewPreparation preparation, LevelPreviewResult result, LevelEntry entry,
+        Exception failure, ModelPreviewPreparation preparation, LevelEntry entry,
         CancellationTokenSource owner, BrowserSnapshot snapshot, IWindowWorkflowServices status,
         Task initialCompletion, CancellationToken token)
     {
@@ -837,14 +841,8 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         try { await initialCompletion; }
         catch (Exception) { return; } // The initial operation already owns its failure report.
         if (!IsCurrent(entry, owner, snapshot, token) || !IsCurrentNative(document, snapshot, request)) return;
-        _nativeFailureFallback = null;
+        _nativeFailureHandler = null;
         Report(failure, status);
-        if (document is ModelDocument) return;
-        if (_nativePresenter is not { } presenter) return;
-        await presenter.ClearAsync();
-        if (!IsCurrent(entry, owner, snapshot, token)) return;
-        await ShowBrowserPreparedAsync(preparation, result, entry, owner, snapshot, status,
-            preserveCamera: false, propagateFailure: false, token);
     }
 
     /// <summary>Checks the original document type against the single shared presenter's request and source authority.</summary>

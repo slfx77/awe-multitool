@@ -96,7 +96,8 @@ public sealed class NativeGlbTransmissionAnimationTests
     /// <param name="token">Cancellation for native pose evaluation.</param>
     private static void AssertTransmissionAnimation(ModelDocument scene, float factor, CancellationToken token)
     {
-        var material = Assert.Single(scene.Materials);
+        Assert.Equal(0, Assert.Single(Assert.Single(scene.Meshes).Primitives).MaterialIndex);
+        var material = scene.Materials[0];
         Assert.False(material.Unlit);
         Assert.Equal(.375f, material.BaseColor.W);
         Assert.Equal(factor, material.TransmissionFactor);

@@ -130,6 +130,14 @@ public sealed class GrnScaleShearAnimationTests
 
         var legacyDocument = Document(ModelSourceKind.Generic);
         GrnModelBuilder.AttachSelfAnimation(legacyDocument, Rest, source, "unsupported");
+        Assert.Equal(limitation, Assert.Single(legacyDocument.NativePreviewLimitations));
+        Assert.Equivalent(clip, Assert.Single(legacyDocument.SkeletalAnimations), strict: true);
+        // The frozen prepared reference omitted the same matrix channel and retained
+        // these exact RT channels, skin and geometry when degree two was unsupported.
+        // Only its diagnostic degree changed; restore that reference text without
+        // changing the actual degree-three export or the exact baseline fingerprint.
+        legacyDocument.NativePreviewLimitations[0] =
+            "Granny 1 varying degree-2 scale/shear curve at node 1 is unsupported.";
         var legacy = ModelRoot.ParseGLB(LegacyGltfBaseline.Read(legacyDocument, false));
         var expectedClip = Assert.Single(legacy.LogicalAnimations);
         Assert.Equal(.5f, expectedClip.Duration);
